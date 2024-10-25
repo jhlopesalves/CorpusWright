@@ -2,6 +2,7 @@ import os
 import sys
 import re
 import unicodedata
+from charset_normalizer import from_bytes
 import logging
 import json
 import urllib.request
@@ -11,39 +12,50 @@ import multiprocessing
 from threading import Lock
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QVBoxLayout, QHBoxLayout, QWidget, QPushButton, QSizePolicy,
-    QTextEdit, QProgressBar, QFileDialog, QLabel, QListWidget,
+    QTextEdit, QProgressBar, QFileDialog, QLabel, QListWidget, QToolButton, QStyle,
     QTabWidget, QLineEdit, QDialog, QDialogButtonBox, QCheckBox, QMessageBox,
     QSplitter, QToolBar, QStatusBar, QListWidgetItem,
-    QPlainTextEdit, QWizard, QWizardPage, QTableWidget, QComboBox, QHeaderView
+    QPlainTextEdit, QWizard, QWizardPage, QTableWidget, QComboBox, QHeaderView, QStackedWidget, QGridLayout
 )
-from PySide6.QtCore import Qt, Signal, QObject, QThread, QSize, QRunnable, QThreadPool, QUrl, QTimer
+from PySide6.QtCore import Qt, Signal, QObject, QThread, QSize, QRunnable, QThreadPool, QUrl, QTimer, QRegularExpression
 from PySide6.QtGui import (
-    QIcon, QFont, QColor, QAction, QPainter, QIntValidator, QTextCursor, QTextCharFormat, QSyntaxHighlighter, QDesktopServices, QKeySequence
+    QIcon, QFont, QColor, QAction, QPainter, QIntValidator, QTextCursor, QTextCharFormat, QSyntaxHighlighter, QDesktopServices, QKeySequence, QFontDatabase
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from bs4 import BeautifulSoup
-from collections import Counter
 import spacy
 from spacy.lang.en.stop_words import STOP_WORDS
-from spacy.language import Language
-from spacy.tokens import Token
 import threading
 
-def resource_path(relative_path):
+# resource_path function to get the path of the resource file
+def resource_path(relative_path): 
     if getattr(sys, 'frozen', False):
         base_path = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
     else:
         base_path = os.path.dirname(os.path.abspath(__file__))
     return os.path.join(base_path, relative_path)
 
-def get_spacy_model():
+def get_spacy_model(): 
     if not hasattr(get_spacy_model, 'lock'):
         get_spacy_model.lock = threading.Lock()
     with get_spacy_model.lock:
         if not hasattr(get_spacy_model, 'nlp'):
             get_spacy_model.nlp = spacy.load('en_core_web_sm', disable=['parser', 'ner'])
             get_spacy_model.nlp.add_pipe('sentencizer')
+            get_spacy_model.nlp.max_length = 200000000  
     return get_spacy_model.nlp
+
+def load_fonts():
+    font_db = QFontDatabase()
+    roboto_font_path = resource_path("fonts/Roboto-Regular.ttf")
+    if os.path.exists(roboto_font_path):
+        font_id = font_db.addApplicationFont(roboto_font_path)
+        if font_id != -1:
+            font_families = font_db.applicationFontFamilies(font_id)
+            if font_families:
+                QFont("Roboto")
+    else:
+        logging.warning("Roboto font not found. Falling back to default font.")
 
 class PreprocessingModule:
     def process(self, text):
@@ -58,22 +70,73 @@ class CharacterFilterModule(PreprocessingModule):
             text = text.replace(item, '')
         return text
 
+class LineBreakNormalizationModule(PreprocessingModule):
+    def __init__(self):
+        super().__init__()
+        self.scattered_chars_pattern = re.compile(r'(\b\w\b)', re.MULTILINE)
+        self.line_break_pattern = re.compile(r'(?<!\.\s)\n(?!\s*\n)', re.MULTILINE)
+
+    def process(self, text):
+        text = self.scattered_chars_pattern.sub('', text)
+        text = self.line_break_pattern.sub(' ', text)
+        text = re.sub(r'\s{2,}', ' ', text)
+        return text.strip()
+
+class PageNumberRemovalModule(PreprocessingModule):
+    def __init__(self):
+        super().__init__()
+        self.pattern = re.compile(r'(?:\n\s*){1,2}\d{1,4}(?:\s*\n){1,2}', re.MULTILINE)
+    
+    def process(self, text):
+        return self.pattern.sub('\n', text)
+
+class RomanPageNumberRemovalModule(PreprocessingModule):
+    def __init__(self):
+        super().__init__()
+        self.pattern = re.compile(
+            r'(?:\n\s*){1,2}'
+            r'(?P<roman>[IVXLCDM]{1,7})'
+            r'(?:\s*\n){1,2}',
+            re.MULTILINE
+        )
+    def process(self, text):
+        return self.pattern.sub('\n', text)
+
+class PageIndicatorRemovalModule(PreprocessingModule):
+    def __init__(self):
+        super().__init__()
+        self.pattern = re.compile(
+            r'\b(?:[Pp]age|[Pp]ag\.?)\s+'
+            r'(?P<number>\d+|[IVXLCDM]+)\b',
+            re.MULTILINE
+        )
+    def process(self, text):
+        return self.pattern.sub('', text)
+
 class WhitespaceNormalizationModule(PreprocessingModule):
     def process(self, text):
-        text = re.sub(r'\s+([.,?!;:])', r'\1', text)
-        text = re.sub(r'([.,?!;:])(\S)', r'\1 \2', text)
-        text = re.sub(r'\(\s+', '(', text)
-        text = re.sub(r'\s+\)', ')', text)
-        text = re.sub(r'\[\s+', '[', text)
-        text = re.sub(r'\s+\]', ']', text)
-        text = re.sub(r'\{\s+', '{', text)
-        text = re.sub(r'\s+\}', '}', text)
-        text = re.sub(r'\s{2,}', ' ', text)
+        text = re.sub(r'\s+([.,?!;:])', r'\1', text) # Remove whitespace before punctuation
+        text = re.sub(r'([.,?!;:])(\S)', r'\1 \2', text) # Add whitespace after punctuation
+        text = re.sub(r'\(\s+', '(', text) # Remove whitespace after opening parenthesis
+        text = re.sub(r'\s+\)', ')', text) # Remove whitespace before closing parenthesis
+        text = re.sub(r'\[\s+', '[', text) # Remove whitespace after opening bracket
+        text = re.sub(r'\s+\]', ']', text) # Remove whitespace before closing bracket
+        text = re.sub(r'\{\s+', '{', text) # Remove whitespace after opening brace
+        text = re.sub(r'\s+\}', '}', text) # Remove whitespace before closing brace
+        text = re.sub(r'\s{2,}', ' ', text) # Replace multiple spaces with a single space
         return text.strip()
 
 class LineBreakRemovalModule(PreprocessingModule):
     def process(self, text):
         return text.replace('\n', ' ')
+
+class BibliographicalReferenceRemovalModule(PreprocessingModule):
+    def __init__(self):
+        super().__init__()
+        self.pattern = re.compile(r'\([A-Z][a-z]+(?:[^()]*?\d{4}[^()]*?)?\)')
+    
+    def process(self, text: str) -> str:
+        return self.pattern.sub('', text)
 
 class LowercaseModule(PreprocessingModule):
     def process(self, text):
@@ -94,7 +157,7 @@ class TokenBasedModule(PreprocessingModule):
             tokens = text_or_tokens
         return self.process_tokens(tokens)
 
-class RegexSubstitutionModule(PreprocessingModule):
+class RegexSubstitutionModule(PreprocessingModule): 
     def __init__(self, pattern, replacement=''):
         super().__init__()
         try:
@@ -114,22 +177,11 @@ class RegexSubstitutionModule(PreprocessingModule):
             return new_text
         return text
 
-class LemmatizationModule(TokenBasedModule):
-    def process_tokens(self, tokens):
-        return [token.lemma_ for token in self.nlp(" ".join(tokens))]
-
-class SentenceTokenizationModule(TokenBasedModule):
-    def process(self, text):
-        doc = self.nlp(text)
-        sentences = [sent.text.strip() for sent in doc.sents]
-        return '\n'.join(sentences)
-
 class WordTokenizationModule(TokenBasedModule):
     def process(self, text):
         doc = self.nlp(text)
         tokens = [token.text for token in doc]
         return ' '.join(tokens)
-
 
 class StopWordRemovalModule(TokenBasedModule):
     def __init__(self):
@@ -181,29 +233,33 @@ class PreprocessingPipeline:
         return text.strip()
 
 class DocumentProcessor:
+    default_parameters = {
+        "remove_break_lines": False,
+        "lowercase": False,
+        "chars_to_remove": [],
+        "word_tokenization": False,
+        "remove_stop_words": False,
+        "regex_pattern": "",
+        "strip_html": False,
+        "remove_diacritics": False,
+        "remove_greek": False,
+        "remove_cyrillic": False,
+        "remove_super_sub_script": False,
+        "remove_roman_page_numbers": False,
+        "remove_page_indicators": False,
+        "remove_page_numbers": False,  
+        "remove_bibliographical_references": False,
+        "normalize_spacing": False,
+        "normalize_unicode": False,
+        "normalize_line_breaks": False,
+    }
+
     def __init__(self):
-        self.parameters = {
-            "remove_break_lines": False,
-            "lowercase": False,
-            "chars_to_remove": [],
-            "lemmatization": False,
-            "sentence_tokenization": False,
-            "word_tokenization": False,
-            "remove_stop_words": False,
-            "regex_pattern": "",  # Use singular to match the rest of your code
-            "strip_html": False,
-            "remove_diacritics": False,
-            "remove_greek": False,
-            "remove_cyrillic": False,
-            "remove_super_sub_script": False,
-            "normalize_spacing": False,
-            "normalize_unicode": False,
-        }
+        self.parameters = self.default_parameters.copy()
         self.update_pipeline()
 
     def set_parameters(self, parameters):
         try:
-            # Validate regex patterns
             if "regex_pattern" in parameters and parameters["regex_pattern"]:
                 re.compile(parameters["regex_pattern"])
             if "chars_to_remove" in parameters:
@@ -222,65 +278,64 @@ class DocumentProcessor:
             logging.error(f"Parameter validation error: {e}")
             QMessageBox.warning(None, "Parameter Error", str(e))
 
+    def reset_parameters(self):
+        self.parameters = self.default_parameters.copy()
+        self.update_pipeline()
+
     def update_pipeline(self):
         self.pipeline = PreprocessingPipeline()
+        #first
         if self.parameters["regex_pattern"]:
             self.pipeline.add_module(RegexSubstitutionModule(self.parameters["regex_pattern"]))
-            logging.debug("Added RegexSubstitutionModule to pipeline.")
-        if self.parameters["strip_html"]:
-            self.pipeline.add_module(HTMLStripperModule())
-            logging.debug("Added HTMLStripperModule to pipeline.")
-        if self.parameters["remove_break_lines"]:
-            self.pipeline.add_module(LineBreakRemovalModule())
-            logging.debug("Added LineBreakRemovalModule to pipeline.")
-        if self.parameters["lowercase"]:
-            self.pipeline.add_module(LowercaseModule())
-            logging.debug("Added LowercaseModule to pipeline.")
+        #second
         if self.parameters["chars_to_remove"]:
             self.pipeline.add_module(CharacterFilterModule(self.parameters["chars_to_remove"]))
-            logging.debug("Added CharacterFilterModule to pipeline.")
-        if self.parameters.get("lemmatization"):
-            self.pipeline.add_module(LemmatizationModule())
-            logging.debug("Added LemmatizationModule to pipeline.")
-        if self.parameters.get("sentence_tokenization"):
-            self.pipeline.add_module(SentenceTokenizationModule())
-            logging.debug("Added SentenceTokenizationModule to pipeline.")
-        if self.parameters.get("word_tokenization"):
+        #third
+        if self.parameters["remove_page_numbers"]:
+            self.pipeline.add_module(PageNumberRemovalModule())
+        if self.parameters["remove_roman_page_numbers"]:
+            self.pipeline.add_module(RomanPageNumberRemovalModule())
+        if self.parameters["remove_page_indicators"]:
+            self.pipeline.add_module(PageIndicatorRemovalModule())  
+        #fourth
+        if self.parameters["remove_bibliographical_references"]:
+            self.pipeline.add_module(BibliographicalReferenceRemovalModule())           
+        if self.parameters["strip_html"]:
+            self.pipeline.add_module(HTMLStripperModule())
+        if self.parameters["remove_break_lines"]:
+            self.pipeline.add_module(LineBreakRemovalModule())
+        if self.parameters["normalize_line_breaks"]:
+            self.pipeline.add_module(LineBreakNormalizationModule())
+        if self.parameters["lowercase"]:
+            self.pipeline.add_module(LowercaseModule())
+        if self.parameters["word_tokenization"]:
             self.pipeline.add_module(WordTokenizationModule())
-            logging.debug("Added WordTokenizationModule to pipeline.")
         if self.parameters["remove_stop_words"]:
             self.pipeline.add_module(StopWordRemovalModule())
-            logging.debug("Added StopWordRemovalModule to pipeline.")
         if self.parameters["remove_diacritics"]:
             self.pipeline.add_module(DiacriticRemovalModule())
-            logging.debug("Added DiacriticRemovalModule to pipeline.")
         if self.parameters["remove_greek"]:
             self.pipeline.add_module(GreekLetterRemovalModule())
-            logging.debug("Added GreekLetterRemovalModule to pipeline.")
         if self.parameters["remove_cyrillic"]:
             self.pipeline.add_module(CyrillicRemovalModule())
-            logging.debug("Added CyrillicRemovalModule to pipeline.")
         if self.parameters["remove_super_sub_script"]:
             categories_to_remove = {'No', 'Sk'}
             self.pipeline.add_module(UnicodeCategoryFilterModule(categories_to_remove))
-            logging.debug("Added UnicodeCategoryFilterModule to pipeline.")
         if self.parameters["normalize_spacing"]:
             self.pipeline.add_module(WhitespaceNormalizationModule())
-            logging.debug("Added WhitespaceNormalizationModule to pipeline.")
-        if self.parameters.get("normalize_unicode", False):
+        if self.parameters["normalize_unicode"]:
             self.pipeline.add_module(UnicodeNormalizationModule())
-            logging.debug("Added UnicodeNormalizationModule to pipeline.")
 
     def get_parameters(self):
         return self.parameters
 
     def process_file(self, text):
         if not any(self.parameters.values()):
-            return text  # Return the original text without processing
+            return text
         processed_text = self.pipeline.process(text)
         logging.debug("Processed text through pipeline.")
-        return processed_text
-
+        return processed_text.strip()
+    
 class ProcessingWorker(QRunnable):
     def __init__(self, processor, file_path, signals):
         super().__init__()
@@ -295,31 +350,35 @@ class ProcessingWorker(QRunnable):
         except Exception as e:
             self.signals.error.emit(self.file_path, f"Failed to get file size: {str(e)}")
             return
+
         try:
+            # Detect encoding
+            with open(self.file_path, 'rb') as f:
+                raw_data = f.read()
+                result = from_bytes(raw_data)
+                best_guess = result.best()
+                if best_guess:
+                    encoding = best_guess.encoding
+                else:
+                    encoding = 'utf-8'  # Fallback encoding
+
             start_time = time.time()
-            with open(self.file_path, 'r', encoding='utf-8', errors='ignore') as file:
-                text = file.read()
-        except FileNotFoundError as e:
-            self.signals.error.emit(self.file_path, f"File not found: {str(e)}")
-            return
-        except IOError as e:
-            self.signals.error.emit(self.file_path, f"I/O error while reading file: {str(e)}")
-            return
+            with open(self.file_path, 'r', encoding=encoding, errors='replace') as file:
+                original_text = file.read()
+
+            processed_text = self.processor.process_file(original_text)
+            end_time = time.time()
+            processing_time = end_time - start_time
+
+            self.signals.result.emit(self.file_path, original_text, processed_text, file_size, processing_time)
         except Exception as e:
             self.signals.error.emit(self.file_path, f"Unexpected error while reading file: {str(e)}")
             return
-        try:
-            processed_text = self.processor.process_file(text)
-            end_time = time.time()
-            processing_time = end_time - start_time
-            self.signals.result.emit(self.file_path, processed_text, file_size, processing_time)
-        except Exception as e:
-            self.signals.error.emit(self.file_path, f"Error processing file: {str(e)}")
         finally:
             self.signals.finished.emit()
 
 class ProcessingSignals(QObject):
-    result = Signal(str, str, int, float)
+    result = Signal(str, str, str, int, float) 
     error = Signal(str, str)
     warning = Signal(str, str)
     finished = Signal()
@@ -331,12 +390,12 @@ class FileManager:
     def __init__(self):
         self.files = []
 
-    def add_files(self, file_paths):
+    def add_files(self, file_paths): 
         new_files = [os.path.normpath(f) for f in file_paths if os.path.normpath(f) not in self.files]
         self.files.extend(new_files)
         return new_files
 
-    def add_directory(self, directory, signals, is_cancelled_callback):
+    def add_directory(self, directory, signals, is_cancelled_callback): 
         temp_files = []
         new_files = []
         total_files = 0
@@ -444,19 +503,38 @@ class ThemeManager:
             "text": "#FFFFFF",
             "accent": "#FFB900",
             "icon_dark": "#FFFFFF",
-            "icon_light": "#000000"
+            "icon_light": "#000000",
+            "border": "#3F3F3F",
+            "widget_background": "#2D2D2D",
+            "report_background": "#2D2D2D",
+            "report_text": "#FFFFFF",
+            "report_description": "#A0A0A0"
         }
 
     def toggle_theme(self):
         self.dark_theme = not self.dark_theme
+        if self.dark_theme:
+            self.custom_colors.update({
+                "background": "#1E1E1E",
+                "text": "#FFFFFF",
+                "widget_background": "#2D2D2D",
+                "report_background": "#2D2D2D",
+                "border": "#3F3F3F",
+                "report_text": "#FFFFFF",
+                "report_description": "#A0A0A0"
+            })
+        else:
+            self.custom_colors.update({
+                "background": "#F0F0F0",
+                "text": "#000000",
+                "widget_background": "#FFFFFF",
+                "report_background": "#FFFFFF",
+                "border": "#CCCCCC",
+                "report_text": "#000000",
+                "report_description": "#505050"
+            })
 
     def get_stylesheet(self):
-        if self.dark_theme:
-            return self._get_dark_stylesheet()
-        else:
-            return self._get_light_stylesheet()
-
-    def _get_dark_stylesheet(self):
         return f"""
             QMainWindow, QWidget {{
                 background-color: {self.custom_colors['background']};
@@ -472,88 +550,76 @@ class ThemeManager:
             QPushButton:hover {{
                 background-color: {self.custom_colors['secondary']};
             }}
-            QPushButton:pressed {{
-                background-color: {self.custom_colors['accent']};
+            QTextEdit, QListWidget, QPlainTextEdit, QWidget#reportWidget {{
+                border: 1px solid {self.custom_colors['border']};
+                background-color: {self.custom_colors['widget_background']};
+                color: {self.custom_colors['text']};
+                border-radius: 5px;
+                padding: 5px;
             }}
-            QLineEdit, QTextEdit, QListWidget, QPlainTextEdit {{
-                background-color: #2D2D2D;
-                border: 1px solid #3F3F3F;
-                padding: 3px;
+            QLabel#sectionLabel {{
+                color: {self.custom_colors['primary']};
+                font-size: 16px;
+                font-weight: bold;
+                margin-bottom: 10px;
             }}
-            QToolBar {{
-                border: 1px solid #3F3F3F;
+            QLabel#reportValue {{
+                color: {self.custom_colors['report_text']};
+                font-size: 24px;
+                font-weight: bold;
             }}
-            QMenu {{
-                background-color: #2D2D2D;
-                border: 1px solid #3F3F3F;
+            QLabel#reportDescription {{
+                color: {self.custom_colors['report_description']};
+                font-size: 12px;
             }}
-            QMenu::item:selected {{
-                background-color: {self.custom_colors['primary']};
+            QWidget#reportWidget {{
+                background-color: {self.custom_colors['report_background']};
             }}
             QTabWidget::pane {{
-                border-top: 2px solid #3F3F3F;
+                border: 1px solid {self.custom_colors['border']};
+                border-radius: 5px;
             }}
             QTabBar::tab {{
-                background: #2D2D2D;
+                background-color: {self.custom_colors['widget_background']};
                 color: {self.custom_colors['text']};
                 padding: 5px 10px;
                 border-top-left-radius: 3px;
                 border-top-right-radius: 3px;
             }}
             QTabBar::tab:selected {{
-                background: {self.custom_colors['primary']};
-            }}
-        """
-    def _get_light_stylesheet(self):
-        return f"""
-            QMainWindow, QWidget {{
-                background-color: #F0F0F0;
-                color: #000000;
-            }}
-            QPushButton {{
                 background-color: {self.custom_colors['primary']};
-                color: #FFFFFF;
-                border: none;
-                padding: 5px 10px;
+                color: {self.custom_colors['text']};
+            }}
+            QLineEdit {{
+                border: 1px solid {self.custom_colors['border']};
+                background-color: {self.custom_colors['widget_background']};
+                color: {self.custom_colors['text']};
+                padding: 3px;
                 border-radius: 3px;
             }}
-            QPushButton:hover {{
+            QMenuBar {{
+                background-color: {self.custom_colors['background']};
+                color: {self.custom_colors['text']};
+            }}
+            QMenuBar::item {{
+                background-color: transparent;
+            }}
+            QMenuBar::item:selected {{
                 background-color: {self.custom_colors['secondary']};
             }}
-            QPushButton:pressed {{
-                background-color: {self.custom_colors['accent']};
-            }}
-            QLineEdit, QTextEdit, QListWidget, QPlainTextEdit {{
-                background-color: #FFFFFF;
-                border: 1px solid #CCCCCC;
-                padding: 3px;
-            }}
-            QToolBar {{
-                border: 1px solid #CCCCCC;
+            QMenuBar::item:pressed {{
+                background-color: {self.custom_colors['primary']};
             }}
             QMenu {{
-                background-color: #FFFFFF;
-                border: 1px solid #CCCCCC;
+                background-color: {self.custom_colors['background']};
+                color: {self.custom_colors['text']};
+                border: 1px solid {self.custom_colors['border']};
             }}
             QMenu::item:selected {{
-                background-color: {self.custom_colors['primary']};
-                color: #FFFFFF;
-            }}
-            QTabWidget::pane {{
-                border-top: 2px solid #CCCCCC;
-            }}
-            QTabBar::tab {{
-                background: #E1E1E1;
-                color: #000000;
-                padding: 5px 10px;
-                border-top-left-radius: 3px;
-                border-top-right-radius: 3px;
-            }}
-            QTabBar::tab:selected {{
-                background: {self.custom_colors['primary']};
-                color: #FFFFFF;
+                background-color: {self.custom_colors['secondary']};
             }}
         """
+    
     def update_color(self, color_key, color_value):
         if color_key in self.custom_colors:
             self.custom_colors[color_key] = color_value
@@ -571,7 +637,6 @@ class AdvancedPatternBuilder(QWizard):
         page = QWizardPage()
         page.setTitle("Define Patterns")
         layout = QVBoxLayout()
-
         self.pattern_table = QTableWidget()
         self.pattern_table.setColumnCount(4)
         self.pattern_table.setHorizontalHeaderLabels(["Start Condition", "End Condition Type", "End Condition", "Number Length"])
@@ -581,11 +646,9 @@ class AdvancedPatternBuilder(QWizard):
         for i in range(4):
             header.setSectionResizeMode(i, QHeaderView.Stretch)
         layout.addWidget(self.pattern_table)
-
-        add_button = QPushButton("Add Pattern")
+        add_button = QPushButton("Create Pattern")
         add_button.clicked.connect(self.addPattern)
         layout.addWidget(add_button)
-
         options_layout = QHBoxLayout()
         self.case_sensitive = QCheckBox("Case sensitive")
         options_layout.addWidget(self.case_sensitive)
@@ -593,14 +656,12 @@ class AdvancedPatternBuilder(QWizard):
         options_layout.addWidget(self.whole_words)
         options_layout.addStretch()
         layout.addLayout(options_layout)
-
         page.setLayout(layout)
         return page
 
     def createPreviewPage(self):
         page = QWizardPage()
         page.setTitle("Preview and Test")
-
         layout = QVBoxLayout()
         self.pattern_preview = QPlainTextEdit()
         self.pattern_preview.setReadOnly(True)
@@ -626,7 +687,7 @@ class AdvancedPatternBuilder(QWizard):
         start_edit = QLineEdit()
         self.pattern_table.setCellWidget(row_position, 0, start_edit)
         end_type_combo = QComboBox()
-        end_type_combo.addItems(["Single Number", "Multiple Numbers", "Specific Word"])
+        end_type_combo.addItems(["Single Number", "Multiple Numbers", "Specific Sequence"])
         self.pattern_table.setCellWidget(row_position, 1, end_type_combo)
         end_type_combo.currentIndexChanged.connect(lambda index, row=row_position: self.updateEndCondition(row, index))
         end_edit = QLineEdit()
@@ -640,14 +701,14 @@ class AdvancedPatternBuilder(QWizard):
     def updateEndCondition(self, row, index):
         end_edit = self.pattern_table.cellWidget(row, 2)
         number_length_edit = self.pattern_table.cellWidget(row, 3)
-        if index == 0:  # Single Number
+        if index == 0:  
             end_edit.setEnabled(True)
             end_edit.setValidator(QIntValidator(0, 9, self))
             number_length_edit.setEnabled(False)
-        elif index == 1:  # Multiple Numbers
+        elif index == 1:  
             end_edit.setEnabled(False)
             number_length_edit.setEnabled(True)
-        elif index == 2:  # Specific Word
+        elif index == 2:  
             end_edit.setEnabled(True)
             end_edit.setValidator(None)
             number_length_edit.setEnabled(False)
@@ -714,7 +775,7 @@ class AdvancedPatternBuilder(QWizard):
             text_format.setBackground(Qt.yellow)
             cursor.beginEditBlock()
             cursor.select(QTextCursor.Document)
-            cursor.setCharFormat(QTextCharFormat())  # Clear existing formatting
+            cursor.setCharFormat(QTextCharFormat()) 
             cursor.clearSelection()
             for match in matches:
                 cursor.setPosition(match.start())
@@ -771,6 +832,41 @@ class RegexHighlighter(QSyntaxHighlighter):
             self.setFormat(index, 1, self.formats['literal'])
             index += 1
 
+class FileDisplayDialog(QDialog):
+    def __init__(self, total_files, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Select Number of Files to Display")
+        self.total_files = total_files
+
+        layout = QVBoxLayout(self)
+
+        label = QLabel(f"Total files selected: {total_files}\nHow many files would you like to display?")
+        layout.addWidget(label)
+
+        self.input_field = QLineEdit()
+        self.input_field.setValidator(QIntValidator(1, total_files))
+        self.input_field.setPlaceholderText(f"Enter a number between 1 and {total_files}")
+        self.input_field.setText("10")  # Default value
+        layout.addWidget(self.input_field)
+
+        button_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        layout.addWidget(button_box)
+
+        button_box.accepted.connect(self.validate_and_accept)
+        button_box.rejected.connect(self.reject)
+
+    def validate_and_accept(self):
+        text = self.input_field.text()
+        if text.isdigit():
+            value = int(text)
+            if 1 <= value <= self.total_files:
+                self.accept()
+                return
+        QMessageBox.warning(self, "Invalid Input", f"Please enter a valid number between 1 and {self.total_files}.")
+
+    def get_number_of_files(self):
+        return int(self.input_field.text())
+
 class ParametersDialog(QDialog):
     def __init__(self, current_parameters, parent=None):
         super().__init__(parent)
@@ -780,58 +876,88 @@ class ParametersDialog(QDialog):
         self.parameters = current_parameters.copy()
         self.pattern_data = self.parameters.get("pattern_data", [])
 
+        self.options = [
+            ("remove_page_numbers", "Remove Page Numbers"),
+            ("remove_roman_page_numbers", "Remove Roman Numeral Page Numbers"),
+            ("remove_page_indicators", "Remove Page Indicators (e.g., 'Page xvi')"),
+            ("remove_bibliographical_references", "Remove Bibliographical References"),
+            ("remove_greek", "Remove Greek letters"),
+            ("remove_cyrillic", "Remove Cyrillic Script"),
+            ("remove_super_sub_script", "Remove Superscript and Subscript Characters"),
+            ("remove_diacritics", "Diacritic Replacement"),
+            ("strip_html", "Strip HTML tags"),
+            ("lowercase", "Apply Lowercase"),
+            ("normalize_spacing", "Normalize Spacing"),
+            ("remove_stop_words", "Remove Stop Words"),
+            ("word_tokenization", "Word Tokenization"),
+            ("normalize_unicode", "Normalize Unicode"),
+            ("normalize_line_breaks", "Normalize Line Breaks"),
+            ("remove_break_lines", "Join Break Lines"),
+        ]
+
+        descriptions = {
+            "remove_diacritics": "Replace diacritical marks (accents) from characters, standardizing the text (e.g., 'João' becomes 'Joao').",
+            "normalize_spacing": "Adjust spacing to ensure consistent formatting throughout the text.",
+            "remove_stop_words": "Eliminate common stop words (prepositions, determiners, conjunctions and non-meaningful words)\nto focus on significant words in the corpus.",
+            "word_tokenization": "Split the text into individual words (tokens) for analysis.",
+            "remove_bibliographical_references": "Eliminate bibliographical citations such as (Alves 1994) from the text.\nIt matches all occurrences that follow this pattern: '(' + capitalized word + any characters in between + a four-digit number + ')'.",
+            "normalize_unicode": "Standardize text encoding to ensure consistency across the corpus.",
+            "remove_page_numbers": "Delete standalone page numbers that are isolated on their own lines within the text.",
+            "remove_roman_page_numbers": "Remove standalone Roman numeral page numbers that appear on their own lines.",
+            "remove_page_indicators": "Remove occurrences of page indicators like 'Page xvi', 'pag. xvi', considering different capitalizations and abbreviations.",
+            "normalize_line_breaks": "Automatically fix irregular line breaks and remove scattered characters resulting from PDF-to-text conversions, ensuring coherent and readable text.",
+        }
+
         tabs = QTabWidget()
         general_tab = QWidget()
         general_layout = QVBoxLayout(general_tab)
         advanced_tab = QWidget()
         advanced_layout = QVBoxLayout(advanced_tab)
 
-        # General Processing Options
-        options = [
-            ("remove_break_lines", "Remove break lines"),
-            ("lowercase", "Lowercase"),
-            ("strip_html", "Strip HTML tags"),
-            ("remove_diacritics", "Diacritic Removal"),
-            ("normalize_spacing", "Normalize Spacing"),
-            ("remove_stop_words", "Remove Stop Words"),
-            ("lemmatization", "Apply Lemmatization"),
-            ("sentence_tokenization", "Sentence Tokenization"),
-            ("word_tokenization", "Word Tokenization"),
-            ("remove_greek", "Remove Greek letters"),
-            ("remove_cyrillic", "Remove Cyrillic script"),
-            ("remove_super_sub_script", "Remove superscript and subscript characters"),
-            ("normalize_unicode", "Normalize Unicode"),
-        ]
-
         vbox_layout = QVBoxLayout()
-        for key, label in options:
+        for key, label in self.options:
+            h_layout = QHBoxLayout()
             checkbox = QCheckBox(label)
             checkbox.setChecked(self.parameters.get(key, False))
             checkbox.stateChanged.connect(lambda state, k=key: self.parameters.update({k: bool(state)}))
             checkbox.setToolTip(f"Enable or disable {label.lower()}")
-            vbox_layout.addWidget(checkbox)
+            h_layout.addWidget(checkbox)
+            if key in descriptions:
+                info_button = QToolButton()
+                info_button.setIcon(self.style().standardIcon(getattr(QStyle, 'SP_MessageBoxInformation')))
+                info_button.setFixedSize(16, 16)
+                info_button.setToolTip(descriptions[key])
+                info_button.setStyleSheet("QToolButton { border: none; background-color: transparent; }")
+                h_layout.addWidget(info_button)
+            h_layout.addStretch()
+            vbox_layout.addLayout(h_layout)
+
         general_layout.addLayout(vbox_layout)
         general_layout.addStretch()
 
-        # Advanced Options (Patterns, Characters to Remove, etc.)
-        regex_button = QPushButton("Set Pattern")
+        regex_button = QPushButton("Define Patterns with Regex")
         regex_button.clicked.connect(self.open_regex_dialog)
         regex_button.setToolTip("Define advanced regex patterns")
         advanced_layout.addWidget(regex_button)
+
         self.regex_display = QPlainTextEdit()
         self.regex_display.setReadOnly(True)
         self.regex_display.setPlainText(self.parameters.get("regex_pattern") or "None")
         self.regex_display.setFont(QFont("Courier New", 10))
         self.regex_display.setStyleSheet("background-color: #1E1E1E; color: #FFFFFF;")
         self.regex_highlighter = RegexHighlighter(self.regex_display.document())
+
         advanced_layout.addWidget(QLabel("Current pattern:"))
         advanced_layout.addWidget(self.regex_display)
-        char_remove_button = QPushButton("Select Characters to Remove")
+
+        char_remove_button = QPushButton("Select Characters or Sequences to Remove")
         char_remove_button.clicked.connect(self.open_char_selection)
         char_remove_button.setToolTip("Select specific characters or sequences to remove")
+
         advanced_layout.addWidget(char_remove_button)
         self.char_list_widget = QListWidget()
         self.update_char_list()
+
         advanced_layout.addWidget(QLabel("Selected items:"))
         advanced_layout.addWidget(self.char_list_widget)
         advanced_layout.addStretch()
@@ -840,11 +966,12 @@ class ParametersDialog(QDialog):
         tabs.addTab(advanced_tab, "Advanced")
         layout.addWidget(tabs)
 
-        # Dialog Buttons
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+        self.update_checkboxes()
 
     def open_regex_dialog(self):
         dialog = AdvancedPatternBuilder(self)
@@ -880,18 +1007,19 @@ class ParametersDialog(QDialog):
             list_item = QListWidgetItem(item)
             self.char_list_widget.addItem(list_item)
 
-    def delete_selected_chars(self):
-        for item in self.char_list_widget.selectedItems():
-            self.parameters["chars_to_remove"].remove(item.text())
-        self.update_char_list()
-
+    def update_checkboxes(self):
+        for checkbox in self.findChildren(QCheckBox):
+            key = next((k for k, v in self.options if v == checkbox.text()), None)
+            if key:
+                checkbox.setChecked(self.parameters.get(key, False))
+                
     def get_parameters(self):
         return self.parameters
-
+    
 class CharacterSelectionDialog(QDialog):
     def __init__(self, current_chars, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Select Characters to Remove")
+        self.setWindowTitle("Select Characeters or Sequences to Remove")
         self.setMinimumSize(400, 300)
         layout = QVBoxLayout(self)
         self.selected_chars = list(current_chars)
@@ -999,7 +1127,8 @@ class DirectoryLoadingWorker(QObject):
         return self._is_cancelled
 
 class ReportWorker(QObject):
-    finished = Signal(str, str)
+    progress = Signal(int)
+    finished = Signal(dict)
 
     def __init__(self, files, parameters, processed=False, processed_results=None):
         super().__init__()
@@ -1007,113 +1136,83 @@ class ReportWorker(QObject):
         self.parameters = parameters
         self.processed = processed
         self.processed_results = processed_results
-        self.nlp = get_spacy_model()  # Initialize the spaCy model once
+        self.nlp = get_spacy_model()
+        self.batch_size = 100
+        self.chunk_size = 100000  # Process text in chunks of 100,000 characters
 
     def run(self):
-        total_words = 0
-        total_sentences = 0
-        all_words = []
-        total_size = 0
-
         try:
-            if self.processed and self.processed_results:
-                # Use processed results directly
-                for file_path, processed_text in self.processed_results:
-                    total_size += len(processed_text.encode('utf-8'))
+            total_words = 0
+            total_size = 0
+            file_count = len(self.files)
 
-                    doc = None  # To avoid redundant processing
+            for i in range(0, file_count, self.batch_size):
+                batch = self.files[i:i+self.batch_size]
+                batch_words, batch_size = self.process_batch(batch)
+                
+                total_words += batch_words
+                total_size += batch_size
 
-                    # Word Counting
-                    if self.parameters.get("word_tokenization"):
-                        tokens = processed_text.split()
-                        total_words += len(tokens)
-                        # Collect words for frequency analysis
-                        all_words.extend([word.lower() for word in tokens if word.isalpha()])
-                    else:
-                        doc = self.nlp(processed_text)
-                        tokens = [token for token in doc if not token.is_space]
-                        total_words += len(tokens)
-                        # Collect words for frequency analysis
-                        all_words.extend([token.lemma_.lower() for token in tokens if token.is_alpha])
+                progress = min(100, int((i + len(batch)) / file_count * 100))
+                self.progress.emit(progress)
 
-                    # Sentence Counting
-                    if self.parameters.get("sentence_tokenization"):
-                        sentences = processed_text.strip().split('\n')
-                        total_sentences += len(sentences)
-                    else:
-                        if doc is None:
-                            doc = self.nlp(processed_text)
-                        total_sentences += len(list(doc.sents))
+            avg_words = total_words / file_count if file_count else 0
+            avg_size = total_size / file_count if file_count else 0
 
-            else:
-                # Process files directly
-                for file_path in self.files:
-                    total_size += os.path.getsize(file_path)
-                    with open(file_path, 'r', encoding='utf-8', errors='ignore') as file:
-                        text = file.read()
+            final_report = {
+                'total_files': file_count,
+                'total_size': total_size / (1024 * 1024),
+                'avg_size': avg_size / (1024 * 1024),
+                'total_words': total_words,
+                'avg_words': avg_words
+            }
 
-                    doc = self.nlp(text)
-
-                    # Word Counting (excluding spaces)
-                    tokens = [token for token in doc if not token.is_space]
-                    total_words += len(tokens)
-
-                    # Collect words for frequency analysis
-                    all_words.extend([token.lemma_.lower() for token in tokens if token.is_alpha])
-
-                    # Sentence Counting
-                    total_sentences += len(list(doc.sents))
-
-            # Calculate averages
-            num_files = len(self.files)
-            avg_words = total_words / num_files if num_files else 0
-            avg_sentences = total_sentences / num_files if num_files else 0
-            total_size_mb = total_size / (1024 * 1024)
-            avg_size_mb = total_size_mb / num_files if num_files else 0
-
-            # Generate the files report
-            files_report = f"<h3>{'Processed ' if self.processed else ''}Files Report</h3>"
-            files_report += f"<p><b>Total Files:</b> {num_files}</p>"
-            files_report += f"<p><b>Total Size:</b> {total_size_mb:.2f} MB</p>"
-            files_report += f"<p><b>Average Size per File:</b> {avg_size_mb:.2f} MB</p>"
-
-            if self.files:
-                # Get the earliest and latest modification times
-                earliest_mod = min(os.path.getmtime(file) for file in self.files)
-                latest_mod = max(os.path.getmtime(file) for file in self.files)
-                files_report += f"<p><b>Earliest File Modification:</b> {time.ctime(earliest_mod)}</p>"
-                files_report += f"<p><b>Latest File Modification:</b> {time.ctime(latest_mod)}</p>"
-
-            # Generate the corpus report
-            corpus_report = f"<h3>{'Processed ' if self.processed else ''}Corpus Report</h3>"
-            corpus_report += f"<p><b>Word Count:</b> {total_words}</p>"
-            corpus_report += f"<p><b>Average Word Count per File:</b> {avg_words:.2f}</p>"
-            corpus_report += f"<p><b>Sentences Count:</b> {total_sentences}</p>"
-            corpus_report += f"<p><b>Average Sentences Count per File:</b> {avg_sentences:.2f}</p>"
-
-            # Word frequency analysis
-            word_counts = Counter(word for word in all_words if word.isalnum() and len(word) > 1)
-            top_25_words = word_counts.most_common(25)
-
-            corpus_report += "<p><b>Word Frequency (Top 25):</b></p>"
-            corpus_report += "<ul>"
-            for word, count in top_25_words:
-                corpus_report += f"<li>{word}: {count}</li>"
-            corpus_report += "</ul>"
-
-            # Emit the finished signal with the generated reports
-            self.finished.emit(files_report, corpus_report)
-
+            self.finished.emit(final_report)
         except Exception as e:
-            # Handle any exceptions and log them
-            logging.exception(f"Error in ReportWorker: {str(e)}")
-            # Emit the finished signal with an error message
-            self.finished.emit("<p>Error generating report.</p>", "")
+            logging.error(f"Error in report generation: {str(e)}")
+
+    def process_batch(self, batch):
+        batch_words = 0
+        batch_size = 0
+        for file_path in batch:
+            if self.processed and self.processed_results:
+                _, _, text = next((r for r in self.processed_results if r[0] == file_path), (None, None, ''))
+            else:
+                # Detect encoding
+                with open(file_path, 'rb') as f:
+                    raw_data = f.read()
+                    result = from_bytes(raw_data)
+                    best_guess = result.best()
+                    if best_guess:
+                        encoding = best_guess.encoding
+                    else:
+                        encoding = 'utf-8'  
+
+                with open(file_path, 'r', encoding=encoding, errors='replace') as file:
+                    text = file.read()
+
+            batch_size += len(text.encode('utf-8'))
+
+            if self.parameters.get("word_tokenization"):
+                tokens = text.split()
+                batch_words += len(tokens)
+            else:
+                for i in range(0, len(text), self.chunk_size):
+                    chunk = text[i:i+self.chunk_size]
+                    doc = self.nlp(chunk)
+                    batch_words += len([token for token in doc if not token.is_space])
+
+        return batch_words, batch_size
+                                            
+class WorkerSignals(QObject):
+    result = Signal(str)
+    error = Signal(str)
+    finished = Signal()
 
 class PreprocessorGUI(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.version = "0.6"
+        self.version = "0.7"
         self.file_manager = FileManager()
         self.theme_manager = ThemeManager()
         self.processor = DocumentProcessor()
@@ -1125,14 +1224,18 @@ class PreprocessorGUI(QMainWindow):
         self.processed_results = []
         self.errors = []
         self.warnings = []
+        self.items_per_page = 10  # Default value, can be overridden by user input
         self.files_processed = 0
         self.total_size = 0
         self.total_time = 0
         self.processed_size = 0
         self.documentation_window = None
         self.report_thread = QThread()
+        self.report_worker = None
         self.lock = Lock()
         self.previous_search_term = ''
+        self.previous_text_edit = None
+
         self.init_ui()
 
     def init_ui(self):
@@ -1147,10 +1250,10 @@ class PreprocessorGUI(QMainWindow):
         self.create_toolbar()
         self.setup_central_widget()
         self.setup_status_bar()
-        self.text_tabs.currentChanged.connect(self.on_tab_change)
         self.search_input.returnPressed.connect(self.search_text)
         self.prev_button.clicked.connect(self.go_to_previous_occurrence)
         self.next_button.clicked.connect(self.go_to_next_occurrence)
+        self.text_tabs.currentChanged.connect(self.on_tab_changed)
         self.signals.update_progress.connect(self.update_progress)
         self.signals.result.connect(self.handle_result)
         self.signals.error.connect(self.handle_error)
@@ -1161,19 +1264,10 @@ class PreprocessorGUI(QMainWindow):
         self.showMaximized()
         QTimer.singleShot(1000, lambda: self.check_for_updates(manual_trigger=False))
 
-    def on_tab_change(self, index):
-        self.search_results = []
-        self.current_occurrence_index = -1
-        self.previous_search_term = ''
-        self.update_occurrence_label()
-        active_text_edit = self.text_tabs.widget(index)
-        if isinstance(active_text_edit, QPlainTextEdit):
-            active_text_edit.setExtraSelections([])
-
     def create_menu_bar(self):
         menu_bar = self.menuBar()
         file_menu = menu_bar.addMenu("&File")
-        self.new_action = self.create_action("New", "document-new", "Ctrl+N", "Start a new project", self.start_new_cleaning)
+        self.new_action = self.create_action("New", "document-new", "Ctrl+N", "Start a new project", self.confirm_start_new_cleaning)
         file_menu.addAction(self.new_action)
         self.open_files_action = self.create_action("Open Files", "document-open", "Ctrl+O", "Open files", self.open_file)
         file_menu.addAction(self.open_files_action)
@@ -1202,6 +1296,36 @@ class PreprocessorGUI(QMainWindow):
         self.check_updates_action = self.create_action("Check for Updates", "system-software-update", "", "Check for updates", lambda: self.check_for_updates(manual_trigger=True))
         help_menu.addAction(self.check_updates_action)
 
+    def start_new_cleaning(self):
+        self.file_manager.clear_files()
+        self.file_list.clear()
+        self.original_text.clear()
+        self.processed_text.clear()
+        self.current_file = None
+        self.corpus_name = "Untitled Corpus"
+        self.processor.reset_parameters()
+        self.clear_report()  
+        self.update_status_bar()
+
+        if self.report_worker:
+            self.report_thread.quit()
+            self.report_thread.wait()
+            self.report_worker = None
+
+        QMessageBox.information(self, "New Project", "A new project has been started.")
+
+    def confirm_start_new_cleaning(self):
+        reply = QMessageBox.question(self, 'Confirm New Project',
+                                     "Are you sure you want to start a new project? All current data will be lost.",
+                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if reply == QMessageBox.Yes:
+            self.start_new_cleaning()
+
+    def clear_report(self):
+        for key in self.report_items:
+            self.report_items[key].findChild(QLabel, "reportValue").setText("0")
+        self.summary_stack.setCurrentIndex(0)
+
     def create_toolbar(self):
         self.toolbar = QToolBar()
         self.addToolBar(self.toolbar)
@@ -1226,102 +1350,186 @@ class PreprocessorGUI(QMainWindow):
         action.setToolTip(tooltip)
         action.triggered.connect(callback)
         return action
-
+    
     def setup_central_widget(self):
         central_widget = QWidget()
         main_layout = QHBoxLayout(central_widget)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
+
+        # Left Panel
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
+        left_panel.setMinimumWidth(350)  # Set minimum width for visibility
+
+        # File List Widget
         file_list_widget = QWidget()
         file_list_layout = QVBoxLayout(file_list_widget)
         selected_files_label = QLabel("Selected Files:")
-        selected_files_label.setStyleSheet("""
-            font-size: 16px;
-            font-weight: bold;
-            color: #518FBC;
-            margin-bottom: 10px;
-        """)
+        selected_files_label.setObjectName("sectionLabel")
         file_list_layout.addWidget(selected_files_label)
+
         self.file_list = FileListWidget()
+        self.file_list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.file_list.files_added.connect(lambda files: self.update_report())
         file_list_layout.addWidget(self.file_list)
-        report_widget = self.create_report_area()
-        self.file_list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         left_layout.addWidget(file_list_widget)
+
+        # Report Widget
+        report_widget = self.create_report_area()
         left_layout.addWidget(report_widget)
+
+        left_layout.setStretch(0, 2)  # file_list_widget
+        left_layout.setStretch(1, 1)  # report_widget
+
+        # Text Display
         text_display = QWidget()
         text_layout = QVBoxLayout(text_display)
         text_display.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        left_panel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        left_panel.setMinimumWidth(300)
+
         self.text_tabs = QTabWidget()
         self.original_text = QPlainTextEdit()
+        self.original_text.setReadOnly(True)
         self.processed_text = QPlainTextEdit()
+        self.processed_text.setReadOnly(True)
         self.text_tabs.addTab(self.original_text, "Original Text")
         self.text_tabs.addTab(self.processed_text, "Processed Text")
+        self.text_tabs.currentChanged.connect(self.on_tab_changed)
+
         text_layout.addWidget(self.text_tabs)
+
+        # Search Layout
         search_layout = QHBoxLayout()
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Search in text...")
         self.search_input.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         search_layout.addWidget(self.search_input)
+
         self.prev_button = QPushButton()
         self.prev_button.setIcon(QIcon.fromTheme("go-previous"))
         self.prev_button.setToolTip("Previous occurrence")
         self.prev_button.clicked.connect(self.go_to_previous_occurrence)
         self.prev_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         search_layout.addWidget(self.prev_button)
+
         self.next_button = QPushButton()
         self.next_button.setIcon(QIcon.fromTheme("go-next"))
         self.next_button.setToolTip("Next occurrence")
         self.next_button.clicked.connect(self.go_to_next_occurrence)
         self.next_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         search_layout.addWidget(self.next_button)
+
         self.occurrence_label = QLabel("0/0")
         self.occurrence_label.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         search_layout.addWidget(self.occurrence_label)
+
         text_layout.addLayout(search_layout)
+
         self.current_occurrence_index = -1
         self.search_results = []
+
+        # Splitter to allow resizable panels
         splitter = QSplitter(Qt.Horizontal)
         splitter.addWidget(left_panel)
         splitter.addWidget(text_display)
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(0, 1)  # Left panel 
+        splitter.setStretchFactor(1, 2)  # Right panel (text display) gets more space
+
         main_layout.addWidget(splitter)
+
         self.setCentralWidget(central_widget)
 
     def create_report_area(self):
-        report_widget = QWidget()
-        report_layout = QVBoxLayout(report_widget)
-        report_label = QLabel("Summary Report")
-        report_label.setStyleSheet("""
-            font-size: 16px;
-            font-weight: bold;
-            color: #518FBC;
-            margin-bottom: 10px;
-        """)
-        self.report_tabs = QTabWidget()
-        self.files_report_text = QTextEdit()
-        self.files_report_text.setReadOnly(True)
-        self.corpus_report_text = QTextEdit()
-        self.corpus_report_text.setReadOnly(True)
-        self.report_tabs.addTab(self.files_report_text, "Files Report")
-        self.report_tabs.addTab(self.corpus_report_text, "Corpus Report")
-        report_layout.addWidget(report_label)
-        report_layout.addWidget(self.report_tabs)
-        return report_widget
+        outer_widget = QWidget()
+        outer_layout = QVBoxLayout(outer_widget)
 
+        report_label = QLabel("Summary Report:")
+        report_label.setObjectName("sectionLabel")
+        outer_layout.addWidget(report_label)
+
+        report_widget = QWidget()
+        report_widget.setObjectName("reportWidget")
+        report_layout = QVBoxLayout(report_widget)
+
+        self.summary_stack = QStackedWidget()
+        
+        empty_widget = QWidget()
+        self.summary_stack.addWidget(empty_widget)
+
+        loading_widget = QWidget()
+        loading_layout = QVBoxLayout(loading_widget)
+        self.loading_label = QLabel("Generating report...")
+        self.loading_label.setAlignment(Qt.AlignCenter)
+        loading_layout.addWidget(self.loading_label)
+        self.report_progress_bar = QProgressBar()
+        self.report_progress_bar.setRange(0, 100)
+        self.report_progress_bar.setValue(0)
+        loading_layout.addWidget(self.report_progress_bar)
+        self.summary_stack.addWidget(loading_widget)
+
+        self.report_grid = QGridLayout()
+        self.report_grid.setSpacing(10)
+
+        self.report_items = {
+            'total_files': self.create_report_item("Total Files Processed", "0"),
+            'total_size': self.create_report_item("Total Size of Processed Files", "0 MB"),
+            'avg_size': self.create_report_item("Average File Size", "0 MB"),
+            'total_words': self.create_report_item("Total Word Count", "0"),
+            'avg_words': self.create_report_item("Average Word Count per File", "0")
+        }
+
+        positions = [(i, j) for i in range(3) for j in range(2)]
+        for (key, widget), position in zip(self.report_items.items(), positions):
+            self.report_grid.addWidget(widget, *position)
+
+        report_content = QWidget()
+        report_content.setLayout(self.report_grid)
+        self.summary_stack.addWidget(report_content)
+
+        report_layout.addWidget(self.summary_stack)
+        
+        outer_layout.addWidget(report_widget)
+
+        return outer_widget
+
+    def create_report_item(self, label, value):
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        
+        value_label = QLabel(value)
+        value_label.setObjectName("reportValue")
+        value_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        
+        description_label = QLabel(label)
+        description_label.setObjectName("reportDescription")
+        description_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        
+        layout.addWidget(value_label)
+        layout.addWidget(description_label)
+        
+        return widget         
     def setup_status_bar(self):
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setMaximumWidth(200)
-        self.status_bar.addPermanentWidget(self.progress_bar)
         self.update_status_bar()
 
+    def get_report_stylesheet(self):
+        return """
+            QWidget#reportWidget {
+                background-color: palette(base);
+                border-radius: 2px;
+            }
+            QLabel#reportValue {
+                font-size: 24px;
+                font-weight: bold;
+                color: palette(text);
+            }
+            QLabel#reportDescription {
+                font-size: 12px;
+                color: palette(mid);
+            }
+        """
     def apply_theme(self):
         self.setStyleSheet(self.theme_manager.get_stylesheet())
         self.update_icon_colors()
@@ -1357,10 +1565,12 @@ class PreprocessorGUI(QMainWindow):
         files, _ = QFileDialog.getOpenFileNames(self, "Select files", "", "Text Files (*.txt)")
         if files:
             new_files = self.file_manager.add_files(files)
-            self.file_list.addItems(new_files)
-            self.update_status_bar()
-            self.update_report()
-            self.display_original_texts()
+            if new_files:
+                self.file_list.addItems(new_files)
+                self.update_status_bar()
+                self.process_files()
+            else:
+                QMessageBox.information(self, "No New Files", "All selected files are already loaded.")
 
     def open_directory(self):
         self.status_bar.clearMessage()
@@ -1377,6 +1587,8 @@ class PreprocessorGUI(QMainWindow):
             self.loading_thread.started.connect(self.loading_worker.run)
             self.loading_worker.finished.connect(self.on_directory_loading_finished)
             self.loading_dialog.cancelled.connect(self.cancel_loading)
+            self.loading_dialog.rejected.connect(self.cancel_loading)
+
             self.loading_thread.start()
 
     def cancel_loading(self):
@@ -1394,11 +1606,10 @@ class PreprocessorGUI(QMainWindow):
         if new_files:
             self.file_list.addItems(new_files)
             self.update_status_bar()
-            self.update_report()
-            self.display_original_texts()
+            self.process_files()
         else:
-            self.status_bar.showMessage("Operation cancelled.", 5000)
-
+            self.status_bar.showMessage("Operation cancelled or no new files added.", 5000)
+    
     def save_file(self):
         if self.processed_results:
             reply = QMessageBox.question(
@@ -1408,7 +1619,7 @@ class PreprocessorGUI(QMainWindow):
             )
             if reply == QMessageBox.Yes:
                 failed_files = []
-                for file_path, processed_text in self.processed_results:
+                for file_path, _, processed_text in self.processed_results:
                     try:
                         with open(file_path, 'w', encoding='utf-8') as file:
                             file.write(processed_text)
@@ -1422,17 +1633,24 @@ class PreprocessorGUI(QMainWindow):
                     QMessageBox.information(self, 'Save Successful', "All files have been saved successfully.")
         else:
             QMessageBox.warning(self, 'Save Failed', "No processed files to save.")
-
+            
     def process_files(self):
         self.status_bar.clearMessage()
         if not self.file_manager.get_files():
             QMessageBox.warning(self, "No Files", "Please select files to process.")
             return
+
+        total_files = len(self.file_manager.get_files())
+        dialog = FileDisplayDialog(total_files, self)
+        if dialog.exec():
+            number_to_display = dialog.get_number_of_files()
+            self.items_per_page = number_to_display
+        else:
+            return
+
         self.processing_dialog = FileLoadingDialog(self, title="Processing Files...")
         self.processing_dialog.show()
         self.signals.update_progress.connect(self.processing_dialog.update_progress)
-        self.progress_bar.setValue(0)
-        self.progress_bar.setMaximum(len(self.file_manager.get_files()))
         self.processed_results.clear()
         self.errors.clear()
         self.warnings.clear()
@@ -1440,13 +1658,13 @@ class PreprocessorGUI(QMainWindow):
         self.total_size = self.file_manager.get_total_size()
         self.total_time = 0
         self.processed_size = 0
+
         for file in self.file_manager.get_files():
             worker = ProcessingWorker(self.processor, file, self.signals)
             self.thread_pool.start(worker)
 
     def update_progress_info(self, message=None, error=None):
         progress = (self.files_processed / len(self.file_manager.get_files())) * 100 if self.file_manager.get_files() else 0
-        self.progress_bar.setValue(int(progress))
         avg_speed = self.processed_size / self.total_time if self.total_time > 0 else 0
         status_message = f"Progress: {progress:.2f}% | Avg. Speed: {avg_speed:.2f} B/s"
         if message:
@@ -1455,9 +1673,9 @@ class PreprocessorGUI(QMainWindow):
             status_message += f" | Error: {error}"
         self.status_bar.showMessage(status_message)
 
-    def handle_result(self, file_path, processed_text, file_size, processing_time):
+    def handle_result(self, file_path, original_text, processed_text, file_size, processing_time):  
         with self.lock:
-            self.processed_results.append((file_path, processed_text))
+            self.processed_results.append((file_path, original_text, processed_text))  
             self.total_time += processing_time
             self.files_processed += 1
             self.processed_size += file_size
@@ -1499,48 +1717,50 @@ class PreprocessorGUI(QMainWindow):
             self.update_status_bar()
             self.processing_dialog.close()
             self.display_results(self.processed_results, self.warnings)
-            self.update_report(processed=True, processed_results=self.processed_results)
+            self._generate_report(processed=True, processed_results=self.processed_results)
 
     def display_results(self, results, warnings):
-        if results:
-            self.original_text.clear()
-            self.processed_text.clear()
-            for file_path, processed_text in results:
-                try:
-                    with open(file_path, 'r', encoding='utf-8', errors='ignore') as file:
-                        original_text = file.read()
-                    self.original_text.appendPlainText(f"File: {file_path}\n\n{original_text}\n\n")
-                    
-                    # Format processed text based on tokenization
-                    if self.processor.parameters.get("sentence_tokenization"):
-                        
-                        # Display each sentence on a new line
-                        sentences = processed_text.split('\n')
-                        formatted_text = '\n'.join(sentences)
-                        self.processed_text.appendPlainText(f"File: {file_path}\n\n{formatted_text}\n\n")
-                    elif self.processor.parameters.get("word_tokenization"):
-                        
-                        # Display words separated by spaces
-                        words = processed_text.split(' ')
-                        formatted_text = ' '.join(words)
-                        self.processed_text.appendPlainText(f"File: {file_path}\n\n{formatted_text}\n\n")
-                    else:
-                        self.processed_text.appendPlainText(f"File: {file_path}\n\n{processed_text}\n\n")
-                except Exception as e:
-                    logging.error(f"Error reading file {file_path}: {str(e)}")
-            self.current_file = results[0][0]
+        self.results = results 
+        self.current_page = 0
+        self.display_page(items_per_page=self.items_per_page)  # Display specified number of files
+
         if warnings:
             warning_msg = "\n".join([f"{file}: {warning}" for file, warning in warnings])
             QMessageBox.warning(self, 'Processing Warnings', f"Warnings during processing:\n\n{warning_msg}")
 
+    def display_page(self, page_number=0, items_per_page=None):
+        if items_per_page is None:
+            page_results = self.results  
+        else:
+            start = page_number * items_per_page
+            end = start + items_per_page
+            page_results = self.results[start:end]
+
+        self.original_text.clear()
+        self.processed_text.clear()
+
+        for file_path, original_text, processed_text in page_results:
+            self.original_text.appendPlainText(f"File: {file_path}\n\n{original_text}\n\n")
+            self.processed_text.appendPlainText(f"File: {file_path}\n\n{processed_text}\n\n")
+            
     def display_original_texts(self):
         if self.file_manager.get_files():
             self.original_text.clear()
             self.processed_text.clear()
             for file_path in self.file_manager.get_files():
                 try:
-                    with open(file_path, 'r', encoding='utf-8', errors='ignore') as file:
+                    with open(file_path, 'rb') as f:
+                        raw_data = f.read()
+                        result = from_bytes(raw_data)
+                        best_guess = result.best()
+                        if best_guess:
+                            encoding = best_guess.encoding
+                        else:
+                            encoding = 'utf-8'  # Fallback encoding
+
+                    with open(file_path, 'r', encoding=encoding, errors='replace') as file:
                         original_text = file.read()
+
                     self.original_text.appendPlainText(f"File: {file_path}\n\n{original_text}\n\n")
                     self.processed_text.appendPlainText(f"File: {file_path}\n\n{original_text}\n\n")
                 except Exception as e:
@@ -1550,16 +1770,6 @@ class PreprocessorGUI(QMainWindow):
             self.original_text.clear()
             self.processed_text.clear()
             self.current_file = None
-
-    def start_new_cleaning(self):
-        self.file_manager.clear_files()
-        self.file_list.clear()
-        self.original_text.clear()
-        self.processed_text.clear()
-        self.current_file = None
-        self.corpus_name = "Untitled Corpus"
-        self.update_status_bar()
-        self.update_report()
 
     def open_parameters_dialog(self):
         dialog = ParametersDialog(self.processor.get_parameters(), self)
@@ -1634,6 +1844,7 @@ class PreprocessorGUI(QMainWindow):
             text_edit.centerCursor()
 
     def highlight_search_term(self, text_edit, search_term, current_index=-1):
+
         extra_selections = []
         self.search_results = []
 
@@ -1643,82 +1854,129 @@ class PreprocessorGUI(QMainWindow):
             return
 
         highlight_format = QTextCharFormat()
-        highlight_format.setBackground(QColor("#FFFF00"))
-        highlight_format.setForeground(QColor("#000000"))
+        highlight_format.setBackground(QColor("#FFFF00"))  # Yellow background
+        highlight_format.setForeground(QColor("#000000"))  # Black text
+        highlight_format.setFontWeight(QFont.Bold)
 
         current_highlight_format = QTextCharFormat()
-        current_highlight_format.setBackground(QColor("#FFA500"))
-        current_highlight_format.setForeground(QColor("#000000"))
+        current_highlight_format.setBackground(QColor("#FFA500"))  # Orange background
+        current_highlight_format.setForeground(QColor("#000000"))  # Black text
+        current_highlight_format.setFontWeight(QFont.Bold)
 
         document = text_edit.document()
         cursor = QTextCursor(document)
 
-        while True:
-            cursor = document.find(search_term, cursor)
-            if cursor.isNull():
-                break
+        regex_pattern = QRegularExpression.escape(search_term)
+        regex = QRegularExpression(regex_pattern)
+        regex.setPatternOptions(QRegularExpression.CaseInsensitiveOption)  
+
+        matches = regex.globalMatch(document.toPlainText())
+
+        while matches.hasNext():
+            match = matches.next()
+            match_cursor = QTextCursor(document)
+            match_cursor.setPosition(match.capturedStart())
+            match_cursor.setPosition(match.capturedEnd(), QTextCursor.KeepAnchor)
+
             selection = QTextEdit.ExtraSelection()
-            selection.cursor = QTextCursor(cursor)
+            selection.cursor = match_cursor
+
             if len(self.search_results) == current_index:
                 selection.format = current_highlight_format
             else:
                 selection.format = highlight_format
+
             extra_selections.append(selection)
-            self.search_results.append(QTextCursor(cursor))
+            self.search_results.append(match_cursor)
 
         text_edit.setExtraSelections(extra_selections)
         self.update_occurrence_label()
 
     def search_text(self):
-        search_term = self.search_input.text()
+        search_term = self.search_input.text().strip()
         active_text_edit = self.text_tabs.currentWidget()
         if not isinstance(active_text_edit, QPlainTextEdit):
             return
 
-        if search_term != self.previous_search_term:
-            self.previous_search_term = search_term
-            self.current_occurrence_index = 0
-        else:
-            self.go_to_next_occurrence()
-            return
-
-        self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
-        if self.search_results:
-            self.goto_occurrence(active_text_edit, self.current_occurrence_index)
-            self.update_occurrence_label()
-        else:
+        # If the search term is empty, clear highlights and exit
+        if not search_term:
+            self.search_results = []
             self.current_occurrence_index = -1
             self.update_occurrence_label()
-            QMessageBox.information(self, "Not Found", f"The text '{search_term}' was not found.")
+            active_text_edit.setExtraSelections([])
+            return
+
+        if search_term != self.previous_search_term or active_text_edit != self.previous_text_edit:
+            self.previous_search_term = search_term
+            self.previous_text_edit = active_text_edit
+            self.current_occurrence_index = 0
+
+            self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
+            if self.search_results:
+                self.goto_occurrence(active_text_edit, self.current_occurrence_index)
+                self.update_occurrence_label()
+            else:
+                self.current_occurrence_index = -1
+                self.update_occurrence_label()
+                QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found in the current text.")
+        else:
+            if self.search_results:
+                self.go_to_next_occurrence()
+            else:
+                QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found.")
 
     def go_to_next_occurrence(self):
-        search_term = self.search_input.text()
+        search_term = self.search_input.text().strip()
         active_text_edit = self.text_tabs.currentWidget()
         if not isinstance(active_text_edit, QPlainTextEdit):
             return
-        if not self.search_results or search_term != self.previous_search_term:
-            self.search_text()
-        else:
-            if self.search_results:
-                self.current_occurrence_index = (self.current_occurrence_index + 1) % len(self.search_results)
-                self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
-                self.goto_occurrence(active_text_edit, self.current_occurrence_index)
-                self.update_occurrence_label()
 
+        # If the search term is empty, do nothing
+        if not search_term:
+            return
+
+        if not self.search_results or search_term != self.previous_search_term or active_text_edit != self.previous_text_edit:
+            self.search_text()
+            return
+        if not self.search_results:
+            QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found.")
+            return
+
+        self.current_occurrence_index = (self.current_occurrence_index + 1) % len(self.search_results)
+        self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
+        self.goto_occurrence(active_text_edit, self.current_occurrence_index)
+        self.update_occurrence_label()
+
+        self.current_occurrence_index = (self.current_occurrence_index + 1) % len(self.search_results)
+        self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
+        self.goto_occurrence(active_text_edit, self.current_occurrence_index)
+        self.update_occurrence_label()
+        
     def go_to_previous_occurrence(self):
-        search_term = self.search_input.text()
+        search_term = self.search_input.text().strip()
         active_text_edit = self.text_tabs.currentWidget()
         if not isinstance(active_text_edit, QPlainTextEdit):
             return
-        if not self.search_results or search_term != self.previous_search_term:
-            self.search_text()
-        else:
-            if self.search_results:
-                self.current_occurrence_index = (self.current_occurrence_index - 1) % len(self.search_results)
-                self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
-                self.goto_occurrence(active_text_edit, self.current_occurrence_index)
-                self.update_occurrence_label()
 
+        # If the search term is empty, do nothing
+        if not search_term:
+            return
+
+        if not self.search_results or search_term != self.previous_search_term or active_text_edit != self.previous_text_edit:
+            self.search_text()
+            return
+        if not self.search_results:
+            QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found.")
+            return
+
+        self.current_occurrence_index = (self.current_occurrence_index - 1) % len(self.search_results)
+        self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
+        self.goto_occurrence(active_text_edit, self.current_occurrence_index)
+        self.update_occurrence_label()
+
+    def on_tab_changed(self, index):
+        self.search_text()        
+        
     def update_occurrence_label(self):
         total = len(self.search_results)
         current = self.current_occurrence_index + 1 if self.current_occurrence_index >= 0 else 0
@@ -1734,30 +1992,92 @@ class PreprocessorGUI(QMainWindow):
         if isinstance(active_text_edit, QPlainTextEdit):
             active_text_edit.redo()
 
-    def update_report(self, processed=False, processed_results=None):
-        if not self.file_manager.get_files():
-            self.files_report_text.clear()
-            self.corpus_report_text.clear()
+    def update_report_display(self, report_data):
+        self.summary_stack.setCurrentIndex(2)  
+        for key, value in report_data.items():
+            if key in self.report_items:
+                if isinstance(value, float):
+                    formatted_value = f"{value:.2f}"
+                else:
+                    formatted_value = str(value)
+                
+                if key.endswith('_size'):
+                    formatted_value += " MB"
+                
+                self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
+                
+    def _generate_report(self, processed=False, processed_results=None):
+        if self.report_worker is not None:
             return
-        if hasattr(self, 'report_thread') and self.report_thread.isRunning():
-            self.report_thread.quit()
-            self.report_thread.wait()
+        
         parameters = self.processor.get_parameters()
-        self.report_worker = ReportWorker(
-            self.file_manager.get_files(),
-            parameters,
-            processed,
-            processed_results
-        )
+        self.report_worker = ReportWorker(self.file_manager.get_files(), parameters, processed, processed_results)
+        self.report_thread = QThread()
         self.report_worker.moveToThread(self.report_thread)
+        self.report_worker.progress.connect(self.update_report_progress)
+        self.report_worker.finished.connect(self.display_final_report)
+        
         self.report_thread.started.connect(self.report_worker.run)
-        self.report_worker.finished.connect(self.display_report)
         self.report_thread.start()
 
-    def display_report(self, files_report, corpus_report):
-        self.files_report_text.setHtml(files_report)
-        self.corpus_report_text.setHtml(corpus_report)
+        # Show the loading widget while the report is being generated
+        self.summary_stack.setCurrentIndex(1)
+                    
+    def display_final_report(self, report_data):
+        self.summary_stack.setCurrentIndex(2)  
+        for key, value in report_data.items():
+            if key in self.report_items:
+                if isinstance(value, float):
+                    formatted_value = f"{value:.2f}"
+                else:
+                    formatted_value = str(value)
+                
+                if key.endswith('_size'):
+                    formatted_value += " MB"
+                
+                self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
+        
+        self._cleanup_report_worker()
 
+    def _cleanup_report_worker(self):
+        if self.report_worker:
+            self.report_worker.deleteLater()
+            self.report_worker = None
+        if self.report_thread:
+            self.report_thread.quit()
+            self.report_thread.wait()
+            self.report_thread.deleteLater()
+            self.report_thread = None
+
+    def update_report_progress(self, progress):
+        self.report_progress_bar.setValue(progress)
+        self.loading_label.setText(f"Generating report... {progress}%")
+
+    def handle_report_error(self, error_msg):
+        logging.error(f"Error in report generation: {error_msg}")
+        self.status_bar.showMessage("Error generating report", 5000)
+        self.summary_stack.setCurrentWidget(self.summary_text)
+        if hasattr(self, 'loading_movie'):
+            self.loading_movie.stop()
+        self.summary_text.setHtml(f"<div style='color: #FF0000;'>Error generating report: {error_msg}</div>")
+
+    def on_report_finished(self):
+        logging.info("Report generation finished")
+        if hasattr(self, 'report_progress_bar'):
+            self.report_progress_bar.setValue(100)
+        self.loading_label.setText("Report generation complete")
+        self.report_thread.quit()
+        self.report_thread.wait()
+        self._cleanup_report_worker()
+
+    def display_report(self, report_data):
+        self.summary_stack.setCurrentIndex(2)  
+        self.report_items['total_files'].findChild(QLabel, "reportValue").setText(str(report_data['total_files']))
+        self.report_items['total_size'].findChild(QLabel, "reportValue").setText(f"{report_data['total_size']:.2f} MB")
+        self.report_items['avg_size'].findChild(QLabel, "reportValue").setText(f"{report_data['avg_size']:.2f} MB")
+        self.report_items['total_words'].findChild(QLabel, "reportValue").setText(str(report_data['total_words']))
+        self.report_items['avg_words'].findChild(QLabel, "reportValue").setText(f"{report_data['avg_words']:.2f}")
+    
     def check_for_updates(self, manual_trigger=False):
         try:
             url = 'https://api.github.com/repos/jhlopesalves/CorpuScript/releases/latest'
@@ -1768,7 +2088,7 @@ class PreprocessorGUI(QMainWindow):
 
                 def parse_version(version_str):
                     return tuple(map(int, (version_str.strip('v').split('.'))))
-
+                
                 current_version = parse_version(self.version)
                 latest_version_parsed = parse_version(latest_version)
 
@@ -1791,8 +2111,13 @@ class PreprocessorGUI(QMainWindow):
             QMessageBox.warning(self, 'Error', f"An error occurred while checking for updates:\n{str(e)}")
 
     def closeEvent(self, event):
+        self.thread_pool.clear()
+        self.thread_pool.waitForDone()
         if hasattr(self, 'loading_thread') and self.loading_thread.isRunning():
             self.cancel_loading()
+        if self.report_thread:
+            self.report_thread.quit()
+            self.report_thread.wait()
         event.accept()
 
 def main():
@@ -1809,14 +2134,18 @@ def main():
     )
     logging.info("Application started.")
     try:
+        nlp = get_spacy_model()
+        logging.info("spaCy model loaded successfully.")
+        
         app = QApplication(sys.argv)
         icon_path = resource_path("my_icon.ico")
         if os.path.exists(icon_path):
             app.setWindowIcon(QIcon(icon_path))
         window = PreprocessorGUI()
         window.show()
-        logging.info("Main window shown.")
-        sys.exit(app.exec())
+        exit_code = app.exec()
+        logging.info("Application closed.")
+        sys.exit(exit_code)
     except Exception as e:
         logging.exception("An error occurred: %s", e)
 
