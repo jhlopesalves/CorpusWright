@@ -1,31 +1,54 @@
-import os
-import sys
-import re
-import unicodedata
-from charset_normalizer import from_bytes
-import logging
 import json
-import urllib.request
-import time
-import random
+import logging
 import multiprocessing
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import unicodedata
+import urllib.request
 from threading import Lock
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QVBoxLayout, QHBoxLayout, QWidget, QPushButton, QSizePolicy,
-    QTextEdit, QProgressBar, QFileDialog, QLabel, QListWidget, QToolButton, QStyle,
-    QTabWidget, QLineEdit, QDialog, QDialogButtonBox, QCheckBox, QMessageBox,
-    QSplitter, QToolBar, QStatusBar, QListWidgetItem,
-    QPlainTextEdit, QWizard, QWizardPage, QTableWidget, QComboBox, QHeaderView, QStackedWidget, QGridLayout
-)
-from PySide6.QtCore import Qt, Signal, QObject, QThread, QSize, QRunnable, QThreadPool, QUrl, QTimer, QRegularExpression
-from PySide6.QtGui import (
-    QIcon, QFont, QColor, QAction, QPainter, QIntValidator, QTextCursor, QTextCharFormat, QSyntaxHighlighter, QDesktopServices, QKeySequence, QFontDatabase
-)
-from PySide6.QtWebEngineWidgets import QWebEngineView
 from bs4 import BeautifulSoup
+from charset_normalizer import from_bytes
 import spacy
 from spacy.lang.en.stop_words import STOP_WORDS
-import threading
+
+from PySide6.QtCore import (
+    QObject, QRunnable, QRegularExpression, QSize, QThread, QThreadPool, QTimer, QUrl, Qt, Signal,
+    Slot,
+)
+from PySide6.QtGui import (
+    QAction, QColor, QDesktopServices, QFont, QFontDatabase, QIcon, QIntValidator, QKeySequence, QPainter, QSyntaxHighlighter, QTextCharFormat, QTextCursor,
+)
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QHeaderView, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
+    QSizePolicy, QSplitter, QStackedWidget, QStatusBar, QStyle, QTabWidget, QTableWidget, QTextEdit, QToolBar, QToolButton,
+    QVBoxLayout, QWidget, QWizard, QWizardPage,
+)
+
+class ErrorHandler:
+    @staticmethod
+    def show_error(message, title="Error", parent=None):
+        logging.error(message)
+        QMessageBox.warning(parent, title, message)
+    
+    @staticmethod
+    def show_warning(message, title="Warning", parent=None):
+        logging.warning(message)
+        QMessageBox.warning(parent, title, message)
+
+class AppSignals(QObject):
+    result = Signal(object, str, float)  # document, processed_text, processing_time
+    error = Signal(str, str)  # file_path, error_message
+    warning = Signal(str, str)  # file_path, warning_message
+    finished = Signal()
+    update_progress = Signal(int, int, float, str)  # current, total, time_remaining, error
+    processing_complete = Signal(list, list)  # processed_results, warnings
+
 
 # resource_path function to get the path of the resource file
 def resource_path(relative_path): 
@@ -63,16 +86,23 @@ class PreprocessingModule:
 
 class CharacterFilterModule(PreprocessingModule):
     def __init__(self, chars_to_remove):
-        self.chars_to_remove = sorted(chars_to_remove, key=len, reverse=True)
-
+        print(f"Received sequences to remove: {chars_to_remove}")  # Debug
+        # Escape special regex characters and preserve whitespace
+        escaped_sequences = [re.escape(seq) for seq in chars_to_remove]
+        print(f"Escaped sequences: {escaped_sequences}")  # Debug
+        # Join patterns with OR operator
+        pattern = '|'.join(f'(?:{seq})' for seq in escaped_sequences)
+        print(f"Final pattern: {pattern}")  # Debug
+        self.pattern = re.compile(pattern)
+    
     def process(self, text):
-        for item in self.chars_to_remove:
-            text = text.replace(item, '')
-        return text
+        print(f"Before filtering: {text}")  # Debug
+        result = self.pattern.sub('', text)
+        print(f"After filtering: {result}")  # Debug
+        return result
 
 class LineBreakNormalizationModule(PreprocessingModule):
     def __init__(self):
-        super().__init__()
         self.scattered_chars_pattern = re.compile(r'(\b\w\b)', re.MULTILINE)
         self.line_break_pattern = re.compile(r'(?<!\.\s)\n(?!\s*\n)', re.MULTILINE)
 
@@ -84,32 +114,41 @@ class LineBreakNormalizationModule(PreprocessingModule):
 
 class PageNumberRemovalModule(PreprocessingModule):
     def __init__(self):
-        super().__init__()
-        self.pattern = re.compile(r'(?:\n\s*){1,2}\d{1,4}(?:\s*\n){1,2}', re.MULTILINE)
-    
+        self.pattern = re.compile(r'^\s*\d{1,4}\s*$', re.MULTILINE)
+        
     def process(self, text):
-        return self.pattern.sub('\n', text)
+        return self.pattern.sub('', text)
 
 class RomanPageNumberRemovalModule(PreprocessingModule):
     def __init__(self):
-        super().__init__()
         self.pattern = re.compile(
-            r'(?:\n\s*){1,2}'
-            r'(?P<roman>[IVXLCDM]{1,7})'
-            r'(?:\s*\n){1,2}',
+            r'^\s*'                           # Start of line with optional whitespace
+            r'(?P<roman>[IiVvXxLlCcDdMm]{1,7})'  # Roman numerals (both cases)
+            r'\s*$',                          # End of line with optional whitespace
             re.MULTILINE
         )
+    
     def process(self, text):
-        return self.pattern.sub('\n', text)
-
+        return self.pattern.sub('', text)
+    
 class PageIndicatorRemovalModule(PreprocessingModule):
     def __init__(self):
-        super().__init__()
         self.pattern = re.compile(
             r'\b(?:[Pp]age|[Pp]ag\.?)\s+'
             r'(?P<number>\d+|[IVXLCDM]+)\b',
             re.MULTILINE
         )
+    def process(self, text):
+        return self.pattern.sub('', text)
+
+class PageDelimiterRemovalModule(PreprocessingModule):
+    def __init__(self):
+        # Pattern matches "--- Page X ---" where X is any number
+        self.pattern = re.compile(
+            r'---\s*Page\s+\d+\s*---',
+            re.MULTILINE
+        )
+    
     def process(self, text):
         return self.pattern.sub('', text)
 
@@ -132,7 +171,6 @@ class LineBreakRemovalModule(PreprocessingModule):
 
 class BibliographicalReferenceRemovalModule(PreprocessingModule):
     def __init__(self):
-        super().__init__()
         self.pattern = re.compile(r'\([A-Z][a-z]+(?:[^()]*?\d{4}[^()]*?)?\)')
     
     def process(self, text: str) -> str:
@@ -159,13 +197,12 @@ class TokenBasedModule(PreprocessingModule):
 
 class RegexSubstitutionModule(PreprocessingModule): 
     def __init__(self, pattern, replacement=''):
-        super().__init__()
         try:
             self.pattern = re.compile(pattern, re.DOTALL)
             logging.debug(f"Compiled regex pattern: {pattern}")
         except re.error as e:
             logging.error(f"Invalid regex pattern: {pattern}\nError: {str(e)}")
-            QMessageBox.warning(None, "Invalid Regex Pattern", f"The entered regex pattern is invalid:\n{str(e)}")
+            ErrorHandler.show_error(f"The entered regex pattern is invalid:\n{str(e)}", "Invalid Regex Pattern", parent=None)
             self.pattern = None
         self.replacement = replacement
 
@@ -232,6 +269,44 @@ class PreprocessingPipeline:
                 text = ' '.join(text)
         return text.strip()
 
+class Document:
+    def __init__(self, file_path):
+        self.file_path = os.path.normpath(file_path)
+        self.original_text = self.load_original_text()
+        self.processed_text = self.original_text
+        self.is_modified = False
+        self.history = [self.original_text]
+        self.history_index = 0
+
+    def load_original_text(self):
+        try:
+            with open(self.file_path, 'r', encoding='utf-8') as file:
+                return file.read()
+        except Exception as e:
+            logging.error(f"Error loading {self.file_path}: {e}")
+            return ""
+
+    def update_processed_text(self, new_text):
+        if new_text != self.processed_text:
+            self.processed_text = new_text
+            self.is_modified = True
+            if self.history_index < len(self.history) - 1:
+                self.history = self.history[:self.history_index + 1]
+            self.history.append(new_text)
+            self.history_index += 1
+
+    def undo(self):
+        if self.history_index > 0:
+            self.history_index -= 1
+            self.processed_text = self.history[self.history_index]
+            self.is_modified = self.processed_text != self.original_text
+
+    def redo(self):
+        if self.history_index < len(self.history) - 1:
+            self.history_index += 1
+            self.processed_text = self.history[self.history_index]
+            self.is_modified = self.processed_text != self.original_text
+
 class DocumentProcessor:
     default_parameters = {
         "remove_break_lines": False,
@@ -247,7 +322,8 @@ class DocumentProcessor:
         "remove_super_sub_script": False,
         "remove_roman_page_numbers": False,
         "remove_page_indicators": False,
-        "remove_page_numbers": False,  
+        "remove_page_numbers": False,
+        "remove_page_delimiters": False,  
         "remove_bibliographical_references": False,
         "normalize_spacing": False,
         "normalize_unicode": False,
@@ -273,10 +349,10 @@ class DocumentProcessor:
             logging.debug(f"Updated parameters: {self.parameters}")
         except re.error as e:
             logging.error(f"Invalid regex pattern: {e}")
-            QMessageBox.warning(None, "Invalid Regex Pattern", f"The entered regex pattern is invalid:\n{str(e)}")
+            ErrorHandler.show_error(f"The entered regex pattern is invalid:\n{str(e)}", "Invalid Regex Pattern", parent=None)
         except ValueError as e:
             logging.error(f"Parameter validation error: {e}")
-            QMessageBox.warning(None, "Parameter Error", str(e))
+            ErrorHandler.show_error(str(e), "Parameter Error", parent=None)
 
     def reset_parameters(self):
         self.parameters = self.default_parameters.copy()
@@ -284,20 +360,21 @@ class DocumentProcessor:
 
     def update_pipeline(self):
         self.pipeline = PreprocessingPipeline()
-        #first
+        # First
         if self.parameters["regex_pattern"]:
             self.pipeline.add_module(RegexSubstitutionModule(self.parameters["regex_pattern"]))
-        #second
+        # Second
         if self.parameters["chars_to_remove"]:
             self.pipeline.add_module(CharacterFilterModule(self.parameters["chars_to_remove"]))
-        #third
         if self.parameters["remove_page_numbers"]:
             self.pipeline.add_module(PageNumberRemovalModule())
         if self.parameters["remove_roman_page_numbers"]:
             self.pipeline.add_module(RomanPageNumberRemovalModule())
         if self.parameters["remove_page_indicators"]:
-            self.pipeline.add_module(PageIndicatorRemovalModule())  
-        #fourth
+            self.pipeline.add_module(PageIndicatorRemovalModule())
+        if self.parameters["remove_page_delimiters"]:
+            self.pipeline.add_module(PageDelimiterRemovalModule())  
+        # Third
         if self.parameters["remove_bibliographical_references"]:
             self.pipeline.add_module(BibliographicalReferenceRemovalModule())           
         if self.parameters["strip_html"]:
@@ -337,71 +414,41 @@ class DocumentProcessor:
         return processed_text.strip()
     
 class ProcessingWorker(QRunnable):
-    def __init__(self, processor, file_path, signals):
+    def __init__(self, processor, document, signals):
         super().__init__()
         self.processor = processor
-        self.file_path = file_path
+        self.document = document
         self.signals = signals
         self.setAutoDelete(True)
 
     def run(self):
         try:
-            file_size = os.path.getsize(self.file_path)
-        except Exception as e:
-            self.signals.error.emit(self.file_path, f"Failed to get file size: {str(e)}")
-            return
-
-        try:
-            # Detect encoding
-            with open(self.file_path, 'rb') as f:
-                raw_data = f.read()
-                result = from_bytes(raw_data)
-                best_guess = result.best()
-                if best_guess:
-                    encoding = best_guess.encoding
-                else:
-                    encoding = 'utf-8'  # Fallback encoding
-
             start_time = time.time()
-            with open(self.file_path, 'r', encoding=encoding, errors='replace') as file:
-                original_text = file.read()
-
-            processed_text = self.processor.process_file(original_text)
-            end_time = time.time()
-            processing_time = end_time - start_time
-
-            self.signals.result.emit(self.file_path, original_text, processed_text, file_size, processing_time)
+            processed_text = self.processor.process_file(self.document.original_text)
+            processing_time = time.time() - start_time
+            self.signals.result.emit(self.document, processed_text, processing_time)  # 3 arguments
         except Exception as e:
-            self.signals.error.emit(self.file_path, f"Unexpected error while reading file: {str(e)}")
-            return
+            self.signals.error.emit(self.document.file_path, f"Unexpected error during processing: {str(e)}")
         finally:
             self.signals.finished.emit()
 
-class ProcessingSignals(QObject):
-    result = Signal(str, str, str, int, float) 
-    error = Signal(str, str)
-    warning = Signal(str, str)
-    finished = Signal()
-    update_progress = Signal(int, int, float, str)
-    processing_complete = Signal(list, list)
-    report_ready = Signal(str, str)
-
 class FileManager:
     def __init__(self):
-        self.files = []
+        self.documents = []
 
-    def add_files(self, file_paths): 
-        new_files = [os.path.normpath(f) for f in file_paths if os.path.normpath(f) not in self.files]
-        self.files.extend(new_files)
-        return new_files
+    def add_files(self, file_paths):
+        new_documents = []
+        for path in file_paths:
+            normalized_path = os.path.normpath(path)
+            if not self.get_document_by_path(normalized_path):
+                doc = Document(normalized_path)
+                self.documents.append(doc)
+                new_documents.append(doc)
+        return new_documents
 
-    def add_directory(self, directory, signals, is_cancelled_callback): 
-        temp_files = []
-        new_files = []
-        total_files = 0
-        
-        for root, dirs, files in os.walk(directory):
-            total_files += len([f for f in files if f.endswith(".txt")])
+    def add_directory(self, directory, signals, is_cancelled_callback):
+        new_documents = []
+        total_files = sum([len([f for f in files if f.endswith(".txt")]) for _, _, files in os.walk(directory)])
         start_time = time.time()
         processed_files = 0
         for root, dirs, files in os.walk(directory):
@@ -409,15 +456,14 @@ class FileManager:
                 if is_cancelled_callback():
                     signals.update_progress.emit(processed_files, total_files, 0, "Operation cancelled.")
                     return []
-                
                 if file.endswith(".txt"):
                     file_path = os.path.join(root, file)
                     normalized_path = os.path.normpath(file_path)
-                    if normalized_path not in self.files and normalized_path not in temp_files:
+                    if not self.get_document_by_path(normalized_path):
                         try:
-                            time.sleep(random.uniform(0.01, 0.1))
-                            temp_files.append(normalized_path)
-                            new_files.append(normalized_path)
+                            doc = Document(normalized_path)
+                            self.documents.append(doc)
+                            new_documents.append(doc)
                             processed_files += 1
                             elapsed_time = time.time() - start_time
                             estimated_remaining_time = (elapsed_time / processed_files) * (total_files - processed_files) if processed_files > 0 else 0
@@ -426,22 +472,25 @@ class FileManager:
                             signals.update_progress.emit(processed_files, total_files, 0, f"OS error: {str(e)}")
                         except Exception as e:
                             signals.update_progress.emit(processed_files, total_files, 0, f"Unexpected error: {str(e)}")
-        self.files.extend(temp_files)
-        return new_files
+        return new_documents
 
     def remove_files(self, file_paths):
-        for file in file_paths:
-            if file in self.files:
-                self.files.remove(file)
+        self.documents = [doc for doc in self.documents if doc.file_path not in file_paths]
 
     def clear_files(self):
-        self.files.clear()
+        self.documents.clear()
 
     def get_files(self):
-        return self.files
+        return self.documents
+
+    def get_document_by_path(self, path):
+        for doc in self.documents:
+            if doc.file_path == path:
+                return doc
+        return None
 
     def get_total_size(self):
-        return sum(os.path.getsize(file) for file in self.files)
+        return sum(os.path.getsize(doc.file_path) for doc in self.documents)
 
 class FileListWidget(QListWidget):
     files_added = Signal(list)
@@ -743,7 +792,7 @@ class AdvancedPatternBuilder(QWizard):
                         raise ValueError("Number Length must be a positive integer for Multiple Numbers.")
                     end = r'\d{' + data["number_length"] + '}'
                     pattern = rf"{start}.*?{end}"
-                else:  # Specific Word
+                else:  # Specific Sequence
                     end = re.escape(data["end"])
                     pattern = rf"{start}.*?{end}"
                 patterns.append(pattern)
@@ -756,17 +805,17 @@ class AdvancedPatternBuilder(QWizard):
             self.explanation.setText(f"This pattern will match: {', '.join(patterns)}")
             logging.debug(f"Final regex pattern: {final_pattern} with flags: {flags}")
         except re.error as e:
-            QMessageBox.warning(self, "Invalid Pattern", f"The entered pattern is invalid:\n{str(e)}")
+            ErrorHandler.show_error(f"The entered pattern is invalid:\n{str(e)}", "Invalid Pattern", self)
             logging.error(f"Invalid regex pattern: {str(e)}")
         except ValueError as ve:
-            QMessageBox.warning(self, "Invalid Input", str(ve))
+            ErrorHandler.show_error(str(ve), "Invalid Input", self)
             logging.error(f"Invalid input for pattern: {str(ve)}")
 
     def testPattern(self):
         self.updatePattern()
         text = self.test_input.toPlainText()
         if not hasattr(self, 'final_pattern') or not self.final_pattern:
-            QMessageBox.warning(self, "No Pattern", "Please define a valid pattern first.")
+            ErrorHandler.show_error("Please define a valid pattern first.", "No Pattern Defined", self)
             return
         try:
             matches = list(self.final_pattern.finditer(text))
@@ -783,11 +832,11 @@ class AdvancedPatternBuilder(QWizard):
                 cursor.setCharFormat(text_format)
             cursor.endEditBlock()
             if not matches:
-                QMessageBox.information(self, "No Matches", "The pattern did not match any text in the sample.")
+                ErrorHandler.show_warning(f"The pattern did not match any text in the sample.", "No Matches Found", self)
             else:
-                QMessageBox.information(self, "Matches Found", f"Found {len(matches)} matches.")
+                ErrorHandler.show_warning(f"Found {len(matches)} matches.", "Matches Found", self)
         except Exception as e:
-            QMessageBox.warning(self, "Error", f"An error occurred while testing the pattern:\n{str(e)}")
+            ErrorHandler.show_error(f"An error occurred while testing the pattern:\n{str(e)}", "Error Testing Pattern", self)
             logging.error(f"Error testing pattern: {str(e)}")
 
     def getPattern(self):
@@ -862,7 +911,7 @@ class FileDisplayDialog(QDialog):
             if 1 <= value <= self.total_files:
                 self.accept()
                 return
-        QMessageBox.warning(self, "Invalid Input", f"Please enter a valid number between 1 and {self.total_files}.")
+        ErrorHandler.show_error(f"Please enter a valid number between 1 and {self.total_files}.", "Invalid Input", self)
 
     def get_number_of_files(self):
         return int(self.input_field.text())
@@ -871,80 +920,102 @@ class ParametersDialog(QDialog):
     def __init__(self, current_parameters, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Processing Parameters")
-        self.setMinimumSize(200, 400)
+        
+        # Set optimal dimensions
+        self.setMinimumSize(450, 300)  # Wider to show tabs, shorter height
+        self.setMaximumSize(600, 500)  # Prevent dialog from getting too large
+        
+        # Create main layout with reduced margins
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)  # Reduce outer margins
+        layout.setSpacing(5)  # Reduce spacing between elements
+        
+        # Initialize parameters
         self.parameters = current_parameters.copy()
         self.pattern_data = self.parameters.get("pattern_data", [])
 
-        self.options = [
-            ("remove_page_numbers", "Remove Page Numbers"),
-            ("remove_roman_page_numbers", "Remove Roman Numeral Page Numbers"),
-            ("remove_page_indicators", "Remove Page Indicators (e.g., 'Page xvi')"),
-            ("remove_bibliographical_references", "Remove Bibliographical References"),
-            ("remove_greek", "Remove Greek letters"),
-            ("remove_cyrillic", "Remove Cyrillic Script"),
-            ("remove_super_sub_script", "Remove Superscript and Subscript Characters"),
-            ("remove_diacritics", "Diacritic Replacement"),
-            ("strip_html", "Strip HTML tags"),
-            ("lowercase", "Apply Lowercase"),
-            ("normalize_spacing", "Normalize Spacing"),
-            ("remove_stop_words", "Remove Stop Words"),
-            ("word_tokenization", "Word Tokenization"),
-            ("normalize_unicode", "Normalize Unicode"),
-            ("normalize_line_breaks", "Normalize Line Breaks"),
-            ("remove_break_lines", "Join Break Lines"),
-        ]
-
-        descriptions = {
-            "remove_diacritics": "Replace diacritical marks (accents) from characters, standardizing the text (e.g., 'João' becomes 'Joao').",
-            "normalize_spacing": "Adjust spacing to ensure consistent formatting throughout the text.",
-            "remove_stop_words": "Eliminate common stop words (prepositions, determiners, conjunctions and non-meaningful words)\nto focus on significant words in the corpus.",
-            "word_tokenization": "Split the text into individual words (tokens) for analysis.",
-            "remove_bibliographical_references": "Eliminate bibliographical citations such as (Alves 1994) from the text.\nIt matches all occurrences that follow this pattern: '(' + capitalized word + any characters in between + a four-digit number + ')'.",
-            "normalize_unicode": "Standardize text encoding to ensure consistency across the corpus.",
+        self.descriptions = {
+            # Basic Cleanup
             "remove_page_numbers": "Delete standalone page numbers that are isolated on their own lines within the text.",
             "remove_roman_page_numbers": "Remove standalone Roman numeral page numbers that appear on their own lines.",
             "remove_page_indicators": "Remove occurrences of page indicators like 'Page xvi', 'pag. xvi', considering different capitalizations and abbreviations.",
-            "normalize_line_breaks": "Automatically fix irregular line breaks and remove scattered characters resulting from PDF-to-text conversions, ensuring coherent and readable text.",
+            "remove_page_delimiters": "Remove page delimiter markers (e.g., '--- Page 123 ---') that are created by the PDF converter.",
+            "normalize_spacing": "Adjust spacing to ensure consistent formatting throughout the text.",
+            "remove_break_lines": "Join all line breaks into a single continuous text.",
+            "normalize_line_breaks": "Fix irregular line breaks and remove scattered characters from PDF-to-text conversions.",
+            
+            # Text Transformation
+            "lowercase": "Convert all text to lowercase characters.",
+            "normalize_unicode": "Standardize text encoding to ensure consistency.",
+            "remove_diacritics": "Replace diacritical marks (accents) from characters (e.g., 'João' becomes 'Joao').",
+            "word_tokenization": "Split the text into individual words (tokens) for analysis.",
+            "remove_stop_words": "Eliminate common words (prepositions, articles, etc.) that typically don't carry significant meaning.",
+            
+            # Character Sets
+            "remove_greek": "Remove all Greek alphabet characters from the text.",
+            "remove_cyrillic": "Remove all Cyrillic alphabet characters from the text.",
+            "remove_super_sub_script": "Remove superscript and subscript characters.",
+            "strip_html": "Remove any HTML markup tags from the text.",
+            
+            # Advanced
+            "remove_bibliographical_references": "Remove citations like (Author 1994) from the text."
         }
 
         tabs = QTabWidget()
-        general_tab = QWidget()
-        general_layout = QVBoxLayout(general_tab)
+        
+        # Basic Cleanup Tab
+        basic_tab = QWidget()
+        basic_layout = QVBoxLayout(basic_tab)
+        basic_options = [
+            ("remove_page_delimiters", "Remove Page Delimiters (--- Page X ---)"),  
+            ("remove_page_numbers", "Remove Page Numbers"),
+            ("remove_roman_page_numbers", "Remove Roman Numeral Page Numbers"),
+            ("remove_page_indicators", "Remove Page Indicators (e.g., 'Page xvi')"),
+            ("normalize_spacing", "Normalize Spacing"),
+            ("remove_break_lines", "Join Break Lines"),
+            ("normalize_line_breaks", "Normalize Line Breaks")
+        ]
+
+        self.add_options_to_layout(basic_layout, basic_options)
+        tabs.addTab(basic_tab, "Basic Cleanup")
+
+        # Text Transformation Tab
+        transform_tab = QWidget()
+        transform_layout = QVBoxLayout(transform_tab)
+        transform_options = [
+            ("lowercase", "Apply Lowercase"),
+            ("normalize_unicode", "Normalize Unicode"),
+            ("remove_diacritics", "Diacritic Replacement"),
+            ("word_tokenization", "Word Tokenization"),
+            ("remove_stop_words", "Remove Stop Words")
+        ]
+        self.add_options_to_layout(transform_layout, transform_options)
+        tabs.addTab(transform_tab, "Text Transformation")
+
+        # Character Sets Tab
+        charset_tab = QWidget()
+        charset_layout = QVBoxLayout(charset_tab)
+        charset_options = [
+            ("remove_greek", "Remove Greek letters"),
+            ("remove_cyrillic", "Remove Cyrillic Script"),
+            ("remove_super_sub_script", "Remove Superscript and Subscript Characters"),
+            ("strip_html", "Strip HTML tags")
+        ]
+        self.add_options_to_layout(charset_layout, charset_options)
+        tabs.addTab(charset_tab, "Character Sets")
+
+        # Advanced Tab
         advanced_tab = QWidget()
         advanced_layout = QVBoxLayout(advanced_tab)
-
-        vbox_layout = QVBoxLayout()
-        for key, label in self.options:
-            h_layout = QHBoxLayout()
-            checkbox = QCheckBox(label)
-            checkbox.setChecked(self.parameters.get(key, False))
-            checkbox.stateChanged.connect(lambda state, k=key: self.parameters.update({k: bool(state)}))
-            checkbox.setToolTip(f"Enable or disable {label.lower()}")
-            h_layout.addWidget(checkbox)
-            if key in descriptions:
-                info_button = QToolButton()
-                info_button.setIcon(self.style().standardIcon(getattr(QStyle, 'SP_MessageBoxInformation')))
-                info_button.setFixedSize(16, 16)
-                info_button.setToolTip(descriptions[key])
-                info_button.setStyleSheet("QToolButton { border: none; background-color: transparent; }")
-                h_layout.addWidget(info_button)
-            h_layout.addStretch()
-            vbox_layout.addLayout(h_layout)
-
-        general_layout.addLayout(vbox_layout)
-        general_layout.addStretch()
-
+        
         regex_button = QPushButton("Define Patterns with Regex")
         regex_button.clicked.connect(self.open_regex_dialog)
-        regex_button.setToolTip("Define advanced regex patterns")
         advanced_layout.addWidget(regex_button)
 
         self.regex_display = QPlainTextEdit()
         self.regex_display.setReadOnly(True)
         self.regex_display.setPlainText(self.parameters.get("regex_pattern") or "None")
         self.regex_display.setFont(QFont("Courier New", 10))
-        self.regex_display.setStyleSheet("background-color: #1E1E1E; color: #FFFFFF;")
         self.regex_highlighter = RegexHighlighter(self.regex_display.document())
 
         advanced_layout.addWidget(QLabel("Current pattern:"))
@@ -952,18 +1023,20 @@ class ParametersDialog(QDialog):
 
         char_remove_button = QPushButton("Select Characters or Sequences to Remove")
         char_remove_button.clicked.connect(self.open_char_selection)
-        char_remove_button.setToolTip("Select specific characters or sequences to remove")
-
         advanced_layout.addWidget(char_remove_button)
+
         self.char_list_widget = QListWidget()
         self.update_char_list()
-
         advanced_layout.addWidget(QLabel("Selected items:"))
         advanced_layout.addWidget(self.char_list_widget)
-        advanced_layout.addStretch()
 
-        tabs.addTab(general_tab, "General")
+        advanced_options = [
+            ("remove_bibliographical_references", "Remove Bibliographical References")
+        ]
+        self.add_options_to_layout(advanced_layout, advanced_options)
+        
         tabs.addTab(advanced_tab, "Advanced")
+
         layout.addWidget(tabs)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -972,6 +1045,34 @@ class ParametersDialog(QDialog):
         layout.addWidget(buttons)
 
         self.update_checkboxes()
+
+    def add_options_to_layout(self, layout, options):
+        for key, label in options:
+            h_layout = QHBoxLayout()
+            
+            checkbox = QCheckBox(label)
+            checkbox.setChecked(self.parameters.get(key, False))
+            checkbox.stateChanged.connect(lambda state, k=key: self.parameters.update({k: bool(state)}))
+            
+            if key in self.descriptions:
+                checkbox.setToolTip(self.descriptions[key])
+                
+                info_button = QToolButton()
+                info_button.setIcon(self.style().standardIcon(QStyle.SP_MessageBoxInformation))
+                info_button.setToolTip(self.descriptions[key])
+                info_button.setFixedSize(16, 16)
+                info_button.setStyleSheet("QToolButton { border: none; background-color: transparent; }")
+                
+                h_layout.addWidget(checkbox)
+                h_layout.addWidget(info_button)
+                h_layout.addStretch()
+            else:
+                h_layout.addWidget(checkbox)
+                h_layout.addStretch()
+                
+            layout.addLayout(h_layout)
+            
+        layout.addStretch()
 
     def open_regex_dialog(self):
         dialog = AdvancedPatternBuilder(self)
@@ -993,7 +1094,7 @@ class ParametersDialog(QDialog):
                     self.pattern_data = dialog.getPatternData()
                     self.parameters["pattern_data"] = self.pattern_data
                 except re.error as e:
-                    QMessageBox.warning(self, "Invalid Pattern", f"The entered pattern is invalid:\n{str(e)}")
+                    ErrorHandler.show_error(f"The entered pattern is invalid:\n{str(e)}", "Invalid Pattern", self)
 
     def open_char_selection(self):
         dialog = CharacterSelectionDialog(self.parameters.get("chars_to_remove", []), self)
@@ -1009,17 +1110,35 @@ class ParametersDialog(QDialog):
 
     def update_checkboxes(self):
         for checkbox in self.findChildren(QCheckBox):
-            key = next((k for k, v in self.options if v == checkbox.text()), None)
+            key = next((k for k, v in [
+                ("remove_page_numbers", "Remove Page Numbers"),
+                ("remove_roman_page_numbers", "Remove Roman Numeral Page Numbers"),
+                ("remove_page_indicators", "Remove Page Indicators (e.g., 'Page xvi')"),
+                ("remove_page_delimiters", "Remove Page Delimiters (--- Page X ---)"),
+                ("remove_bibliographical_references", "Remove Bibliographical References"),
+                ("remove_greek", "Remove Greek letters"),
+                ("remove_cyrillic", "Remove Cyrillic Script"),
+                ("remove_super_sub_script", "Remove Superscript and Subscript Characters"),
+                ("remove_diacritics", "Diacritic Replacement"),
+                ("strip_html", "Strip HTML tags"),
+                ("lowercase", "Apply Lowercase"),
+                ("normalize_spacing", "Normalize Spacing"),
+                ("remove_stop_words", "Remove Stop Words"),
+                ("word_tokenization", "Word Tokenization"),
+                ("normalize_unicode", "Normalize Unicode"),
+                ("normalize_line_breaks", "Normalize Line Breaks"),
+                ("remove_break_lines", "Join Break Lines"),
+            ] if v == checkbox.text()), None)
             if key:
                 checkbox.setChecked(self.parameters.get(key, False))
-                
+
     def get_parameters(self):
         return self.parameters
     
 class CharacterSelectionDialog(QDialog):
     def __init__(self, current_chars, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Select Characeters or Sequences to Remove")
+        self.setWindowTitle("Select Characters or Sequences to Remove")
         self.setMinimumSize(400, 300)
         layout = QVBoxLayout(self)
         self.selected_chars = list(current_chars)
@@ -1040,9 +1159,9 @@ class CharacterSelectionDialog(QDialog):
         delete_button.clicked.connect(self.delete_selected)
         layout.addWidget(delete_button)
         button_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        layout.addWidget(button_box)
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
         ok_button = button_box.button(QDialogButtonBox.Ok)
         if ok_button:
             ok_button.setAutoDefault(False)
@@ -1107,7 +1226,8 @@ class FileLoadingDialog(QDialog):
         self.reject()
 
 class DirectoryLoadingWorker(QObject):
-    finished = Signal(list)
+    finished = Signal(list)                          # new_documents
+    update_progress = Signal(int, int, float, str)   # current, total, time_remaining, error
 
     def __init__(self, file_manager, directory, signals):
         super().__init__()
@@ -1116,9 +1236,21 @@ class DirectoryLoadingWorker(QObject):
         self.signals = signals
         self._is_cancelled = False
 
+    @Slot()
     def run(self):
-        new_files = self.file_manager.add_directory(self.directory, self.signals, self.is_cancelled)
-        self.finished.emit(new_files)
+        try:
+            new_documents = self.file_manager.add_directory(
+                self.directory,
+                self.signals,
+                self.is_cancelled
+            )
+            if not self._is_cancelled:
+                self.signals.processing_complete.emit(new_documents, [])  # Assuming no warnings here
+            self.finished.emit(new_documents)
+        except Exception as e:
+            logging.error(f"Error loading directory {self.directory}: {e}")
+            self.signals.loading_error.emit(str(e))
+            self.finished.emit([])
 
     def cancel(self):
         self._is_cancelled = True
@@ -1204,21 +1336,18 @@ class ReportWorker(QObject):
 
         return batch_words, batch_size
                                             
-class WorkerSignals(QObject):
-    result = Signal(str)
-    error = Signal(str)
-    finished = Signal()
-
+# Main PreprocessorGUI Class
 class PreprocessorGUI(QMainWindow):
     def __init__(self):
         super().__init__()
         self.version = "0.7"
         self.file_manager = FileManager()
         self.theme_manager = ThemeManager()
-        self.processor = DocumentProcessor()
-        self.signals = ProcessingSignals()
+        self.processor = DocumentProcessor()  # Ensure this class is defined
+        self.signals = AppSignals()
         self.current_file = None
         self.corpus_name = "Untitled Corpus"
+        self.thread_pool = multiprocessing.Pool(multiprocessing.cpu_count())
         self.thread_pool = QThreadPool()
         self.thread_pool.setMaxThreadCount(multiprocessing.cpu_count())
         self.processed_results = []
@@ -1235,15 +1364,14 @@ class PreprocessorGUI(QMainWindow):
         self.lock = Lock()
         self.previous_search_term = ''
         self.previous_text_edit = None
-
         self.init_ui()
 
     def init_ui(self):
         self.setFocusPolicy(Qt.StrongFocus)
-        self.setWindowTitle('CorpuScript')
+        self.setWindowTitle('CorpusAid')
         self.setGeometry(100, 100, 1200, 800)
         self.setFont(QFont("Roboto", 10))
-        icon_path = resource_path("my_icon.ico")
+        icon_path = self.resource_path("my_icon.ico")  # Implement resource_path method
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
         self.create_menu_bar()
@@ -1259,72 +1387,82 @@ class PreprocessorGUI(QMainWindow):
         self.signals.error.connect(self.handle_error)
         self.signals.warning.connect(self.handle_warning)
         self.signals.finished.connect(self.on_worker_finished)
-        self.signals.report_ready.connect(self.display_report)
+        self.signals.processing_complete.connect(self.display_report)
         self.apply_theme()
         self.showMaximized()
         QTimer.singleShot(1000, lambda: self.check_for_updates(manual_trigger=False))
 
+    def resource_path(self, relative_path):
+        """ Get absolute path to resource, works for dev and for PyInstaller """
+        try:
+            # PyInstaller creates a temp folder and stores path in _MEIPASS
+            base_path = sys._MEIPASS
+        except Exception:
+            base_path = os.path.abspath(".")
+        return os.path.join(base_path, relative_path)
+
     def create_menu_bar(self):
         menu_bar = self.menuBar()
+        # File Menu
         file_menu = menu_bar.addMenu("&File")
-        self.new_action = self.create_action("New", "document-new", "Ctrl+N", "Start a new project", self.confirm_start_new_cleaning)
+        self.new_action = self.create_action(
+            "New", "document-new", "Ctrl+N", "Start a new project", self.confirm_start_new_cleaning
+        )
         file_menu.addAction(self.new_action)
-        self.open_files_action = self.create_action("Open Files", "document-open", "Ctrl+O", "Open files", self.open_file)
+        self.open_files_action = self.create_action(
+            "Open Files", "document-open", "Ctrl+O", "Open files", self.open_file
+        )
         file_menu.addAction(self.open_files_action)
-        self.open_directory_action = self.create_action("Open Directory", "folder-open", "Ctrl+Shift+O", "Open directory", self.open_directory)
+        self.open_directory_action = self.create_action(
+            "Open Directory", "folder-open", "Ctrl+Shift+O", "Open directory", self.open_directory
+        )
         file_menu.addAction(self.open_directory_action)
-        self.save_action = self.create_action("Save", "document-save", "Ctrl+S", "Save current file", self.save_file)
+        self.save_action = self.create_action(
+            "Save", "document-save", "Ctrl+S", "Save current file", self.save_file
+        )
         file_menu.addAction(self.save_action)
         file_menu.addSeparator()
-        self.exit_action = self.create_action("Exit", "application-exit", "Ctrl+Q", "Exit the application", self.close)
+        self.exit_action = self.create_action(
+            "Exit", "application-exit", "Ctrl+Q", "Exit the application", self.close
+        )
         file_menu.addAction(self.exit_action)
+
+        # Edit Menu
         edit_menu = menu_bar.addMenu("&Edit")
-        self.undo_action = self.create_action("Undo", "edit-undo", "Ctrl+Z", "Undo last action", self.undo)
+        self.undo_action = self.create_action(
+            "Undo", "edit-undo", "Ctrl+Z", "Undo last action", self.undo
+        )
         edit_menu.addAction(self.undo_action)
-        self.redo_action = self.create_action("Redo", "edit-redo", "Ctrl+Y", "Redo last action", self.redo)
+        self.redo_action = self.create_action(
+            "Redo", "edit-redo", "Ctrl+Y", "Redo last action", self.redo
+        )
         edit_menu.addAction(self.redo_action)
+
+        # Settings Menu
         settings_menu = menu_bar.addMenu("&Settings")
-        self.toggle_theme_action = self.create_action("Toggle Theme", "preferences-desktop-theme", "", "Switch between light and dark theme", self.toggle_theme)
+        self.toggle_theme_action = self.create_action(
+            "Toggle Theme", "preferences-desktop-theme", "", "Switch between light and dark theme", self.toggle_theme
+        )
         settings_menu.addAction(self.toggle_theme_action)
-        self.processing_parameters_action = self.create_action("Processing Parameters", "preferences-system", "", "Configure processing options", self.open_parameters_dialog)
+        self.processing_parameters_action = self.create_action(
+            "Processing Parameters", "preferences-system", "", "Configure processing options", self.open_parameters_dialog
+        )
         settings_menu.addAction(self.processing_parameters_action)
+
+        # Help Menu
         help_menu = menu_bar.addMenu("&Help")
-        self.about_action = self.create_action("About", "help-about", "", "About this application", self.show_about_dialog)
+        self.about_action = self.create_action(
+            "About", "help-about", "", "About this application", self.show_about_dialog
+        )
         help_menu.addAction(self.about_action)
-        self.documentation_action = self.create_action("Documentation", "help-contents", "F1", "View documentation", self.show_documentation)
+        self.documentation_action = self.create_action(
+            "Documentation", "help-contents", "F1", "View documentation", self.show_documentation
+        )
         help_menu.addAction(self.documentation_action)
-        self.check_updates_action = self.create_action("Check for Updates", "system-software-update", "", "Check for updates", lambda: self.check_for_updates(manual_trigger=True))
+        self.check_updates_action = self.create_action(
+            "Check for Updates", "system-software-update", "", "Check for updates", lambda: self.check_for_updates(manual_trigger=True)
+        )
         help_menu.addAction(self.check_updates_action)
-
-    def start_new_cleaning(self):
-        self.file_manager.clear_files()
-        self.file_list.clear()
-        self.original_text.clear()
-        self.processed_text.clear()
-        self.current_file = None
-        self.corpus_name = "Untitled Corpus"
-        self.processor.reset_parameters()
-        self.clear_report()  
-        self.update_status_bar()
-
-        if self.report_worker:
-            self.report_thread.quit()
-            self.report_thread.wait()
-            self.report_worker = None
-
-        QMessageBox.information(self, "New Project", "A new project has been started.")
-
-    def confirm_start_new_cleaning(self):
-        reply = QMessageBox.question(self, 'Confirm New Project',
-                                     "Are you sure you want to start a new project? All current data will be lost.",
-                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if reply == QMessageBox.Yes:
-            self.start_new_cleaning()
-
-    def clear_report(self):
-        for key in self.report_items:
-            self.report_items[key].findChild(QLabel, "reportValue").setText("0")
-        self.summary_stack.setCurrentIndex(0)
 
     def create_toolbar(self):
         self.toolbar = QToolBar()
@@ -1350,7 +1488,7 @@ class PreprocessorGUI(QMainWindow):
         action.setToolTip(tooltip)
         action.triggered.connect(callback)
         return action
-    
+
     def setup_central_widget(self):
         central_widget = QWidget()
         main_layout = QHBoxLayout(central_widget)
@@ -1371,7 +1509,9 @@ class PreprocessorGUI(QMainWindow):
 
         self.file_list = FileListWidget()
         self.file_list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.file_list.files_added.connect(lambda files: self.update_report())
+        self.file_list.files_added.connect(lambda docs: self.update_report())
+        self.file_list.files_removed.connect(lambda paths: self.file_manager.remove_files(paths))
+        self.file_list.itemSelectionChanged.connect(self.refresh_display)
         file_list_layout.addWidget(self.file_list)
         left_layout.addWidget(file_list_widget)
 
@@ -1432,7 +1572,7 @@ class PreprocessorGUI(QMainWindow):
         splitter = QSplitter(Qt.Horizontal)
         splitter.addWidget(left_panel)
         splitter.addWidget(text_display)
-        splitter.setStretchFactor(0, 1)  # Left panel 
+        splitter.setStretchFactor(0, 1)  # Left panel
         splitter.setStretchFactor(1, 2)  # Right panel (text display) gets more space
 
         main_layout.addWidget(splitter)
@@ -1452,10 +1592,12 @@ class PreprocessorGUI(QMainWindow):
         report_layout = QVBoxLayout(report_widget)
 
         self.summary_stack = QStackedWidget()
-        
+
+        # Empty Widget
         empty_widget = QWidget()
         self.summary_stack.addWidget(empty_widget)
 
+        # Loading Widget
         loading_widget = QWidget()
         loading_layout = QVBoxLayout(loading_widget)
         self.loading_label = QLabel("Generating report...")
@@ -1467,6 +1609,7 @@ class PreprocessorGUI(QMainWindow):
         loading_layout.addWidget(self.report_progress_bar)
         self.summary_stack.addWidget(loading_widget)
 
+        # Report Content Widget
         self.report_grid = QGridLayout()
         self.report_grid.setSpacing(10)
 
@@ -1487,7 +1630,7 @@ class PreprocessorGUI(QMainWindow):
         self.summary_stack.addWidget(report_content)
 
         report_layout.addWidget(self.summary_stack)
-        
+
         outer_layout.addWidget(report_widget)
 
         return outer_widget
@@ -1496,46 +1639,35 @@ class PreprocessorGUI(QMainWindow):
         widget = QWidget()
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
-        
+
         value_label = QLabel(value)
         value_label.setObjectName("reportValue")
         value_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        
+
         description_label = QLabel(label)
         description_label.setObjectName("reportDescription")
         description_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        
+
         layout.addWidget(value_label)
         layout.addWidget(description_label)
-        
-        return widget         
+
+        return widget
+
     def setup_status_bar(self):
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
         self.update_status_bar()
 
-    def get_report_stylesheet(self):
-        return """
-            QWidget#reportWidget {
-                background-color: palette(base);
-                border-radius: 2px;
-            }
-            QLabel#reportValue {
-                font-size: 24px;
-                font-weight: bold;
-                color: palette(text);
-            }
-            QLabel#reportDescription {
-                font-size: 12px;
-                color: palette(mid);
-            }
-        """
     def apply_theme(self):
         self.setStyleSheet(self.theme_manager.get_stylesheet())
         self.update_icon_colors()
 
     def update_icon_colors(self):
-        icon_color = QColor(self.theme_manager.custom_colors['icon_dark' if self.theme_manager.dark_theme else 'icon_light'])
+        icon_color = QColor(
+            self.theme_manager.custom_colors['icon_dark']
+            if self.theme_manager.dark_theme else
+            self.theme_manager.custom_colors['icon_light']
+        )
         for action in self.toolbar.actions():
             if not action.isSeparator():
                 icon = action.icon()
@@ -1554,8 +1686,8 @@ class PreprocessorGUI(QMainWindow):
         self.apply_theme()
 
     def update_status_bar(self):
-        total_size_mb = sum(os.path.getsize(file) for file in self.file_manager.get_files()) / (1024 * 1024)
-        status_text = f"Files: {len(self.file_manager.get_files())} | Total Size: {total_size_mb:.2f} MB | Status: {'Processing' if self.thread_pool.activeThreadCount() > 0 else 'Idle'}"
+        total_size_mb = self.file_manager.get_total_size() / (1024 * 1024)
+        status_text = f"Files: {len(self.file_manager.documents)} | Total Size: {total_size_mb:.2f} MB | Status: {'Processing' if self.thread_pool.activeThreadCount() > 0 else 'Idle'}"
         self.status_bar.showMessage(status_text)
         if 'Idle' in status_text:
             self.status_bar.clearMessage()
@@ -1564,9 +1696,11 @@ class PreprocessorGUI(QMainWindow):
         self.status_bar.clearMessage()
         files, _ = QFileDialog.getOpenFileNames(self, "Select files", "", "Text Files (*.txt)")
         if files:
-            new_files = self.file_manager.add_files(files)
-            if new_files:
-                self.file_list.addItems(new_files)
+            new_documents = self.file_manager.add_files(files)
+            if new_documents:
+                for doc in new_documents:
+                    item = QListWidgetItem(doc.file_path)
+                    self.file_list.addItem(item)
                 self.update_status_bar()
                 self.process_files()
             else:
@@ -1597,57 +1731,70 @@ class PreprocessorGUI(QMainWindow):
         if hasattr(self, 'loading_thread'):
             self.loading_thread.quit()
             self.loading_thread.wait()
-        self.loading_dialog.close()
+        if hasattr(self, 'loading_dialog') and self.loading_dialog.isVisible():
+            self.loading_dialog.close()
 
-    def on_directory_loading_finished(self, new_files):
+    def on_directory_loading_finished(self, new_documents):
         self.loading_thread.quit()
         self.loading_thread.wait()
-        self.loading_dialog.close()
-        if new_files:
-            self.file_list.addItems(new_files)
+        if hasattr(self, 'loading_dialog') and self.loading_dialog.isVisible():
+            self.loading_dialog.close()
+        if new_documents:
+            for doc in new_documents:
+                item = QListWidgetItem(doc.file_path)
+                self.file_list.addItem(item)
             self.update_status_bar()
             self.process_files()
         else:
             self.status_bar.showMessage("Operation cancelled or no new files added.", 5000)
-    
+
     def save_file(self):
-        if self.processed_results:
-            reply = QMessageBox.question(
-                self, 'Confirm Save',
-                "This will overwrite the original files. Do you want to proceed?",
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-            )
-            if reply == QMessageBox.Yes:
-                failed_files = []
-                for file_path, _, processed_text in self.processed_results:
+        if not self.file_manager.documents:
+            QMessageBox.warning(self, 'Save Failed', "No files to save.")
+            return
+        reply = QMessageBox.question(
+            self, 'Confirm Save',
+            "This will overwrite the original files with the processed text. Do you want to proceed?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            failed_files = []
+            for doc in self.file_manager.documents:
+                if doc.is_modified:
+                    backup_path = f"{doc.file_path}.bak"
                     try:
-                        with open(file_path, 'w', encoding='utf-8') as file:
-                            file.write(processed_text)
+                        if not os.path.exists(backup_path):
+                            shutil.copy2(doc.file_path, backup_path)
+                        with open(doc.file_path, 'w', encoding='utf-8') as file:
+                            file.write(doc.processed_text)
+                        doc.is_modified = False
+                        self.mark_file_as_modified(doc)
                     except Exception as e:
-                        logging.error(f"Error saving file {file_path}: {str(e)}")
-                        failed_files.append(file_path)
-                if failed_files:
-                    QMessageBox.warning(self, 'Save Completed with Errors',
-                                        f"Some files could not be saved:\n{', '.join(failed_files)}")
-                else:
-                    QMessageBox.information(self, 'Save Successful', "All files have been saved successfully.")
-        else:
-            QMessageBox.warning(self, 'Save Failed', "No processed files to save.")
-            
+                        logging.error(f"Error saving file {doc.file_path}: {str(e)}")
+                        failed_files.append(doc.file_path)
+            if failed_files:
+                QMessageBox.warning(
+                    self, 'Save Completed with Errors',
+                    f"Some files could not be saved:\n{', '.join(failed_files)}"
+                )
+            else:
+                QMessageBox.information(
+                    self, 'Save Successful',
+                    "All files have been saved successfully."
+                )
+
     def process_files(self):
         self.status_bar.clearMessage()
-        if not self.file_manager.get_files():
+        if not self.file_manager.documents:
             QMessageBox.warning(self, "No Files", "Please select files to process.")
             return
-
-        total_files = len(self.file_manager.get_files())
+        total_files = len(self.file_manager.documents)
         dialog = FileDisplayDialog(total_files, self)
         if dialog.exec():
             number_to_display = dialog.get_number_of_files()
             self.items_per_page = number_to_display
         else:
             return
-
         self.processing_dialog = FileLoadingDialog(self, title="Processing Files...")
         self.processing_dialog.show()
         self.signals.update_progress.connect(self.processing_dialog.update_progress)
@@ -1658,35 +1805,36 @@ class PreprocessorGUI(QMainWindow):
         self.total_size = self.file_manager.get_total_size()
         self.total_time = 0
         self.processed_size = 0
-
-        for file in self.file_manager.get_files():
-            worker = ProcessingWorker(self.processor, file, self.signals)
+        for doc in self.file_manager.documents:
+            worker = ProcessingWorker(self.processor, doc, self.signals)
             self.thread_pool.start(worker)
 
     def update_progress_info(self, message=None, error=None):
-        progress = (self.files_processed / len(self.file_manager.get_files())) * 100 if self.file_manager.get_files() else 0
-        avg_speed = self.processed_size / self.total_time if self.total_time > 0 else 0
-        status_message = f"Progress: {progress:.2f}% | Avg. Speed: {avg_speed:.2f} B/s"
-        if message:
-            status_message += f" | {message}"
-        if error:
-            status_message += f" | Error: {error}"
-        self.status_bar.showMessage(status_message)
-
-    def handle_result(self, file_path, original_text, processed_text, file_size, processing_time):  
         with self.lock:
-            self.processed_results.append((file_path, original_text, processed_text))  
-            self.total_time += processing_time
+            progress = (self.files_processed / len(self.file_manager.documents)) * 100 if self.file_manager.documents else 0
+            avg_speed = self.processed_size / self.total_time if self.total_time > 0 else 0
+            status_message = f"Progress: {progress:.2f}% | Avg. Speed: {avg_speed:.2f} B/s"
+            if message:
+                status_message += f" | {message}"
+            if error:
+                status_message += f" | Error: {error}"
+            self.status_bar.showMessage(status_message)
+
+    def handle_result(self, document, processed_text, processing_time):
+        with self.lock:
+            document.update_processed_text(processed_text)
+            self.processed_results.append((document.file_path, document.original_text, processed_text))
             self.files_processed += 1
-            self.processed_size += file_size
-        remaining_files = len(self.file_manager.get_files()) - self.files_processed
-        self.update_progress_info(message=f"Processed {os.path.basename(file_path)} | Remaining files: {remaining_files}")
+            self.processed_size += len(processed_text.encode('utf-8'))
+            self.total_time += processing_time
+        remaining_files = len(self.file_manager.documents) - self.files_processed
+        self.update_progress_info(message=f"Processed {os.path.basename(document.file_path)} | Remaining files: {remaining_files}")
 
     def handle_error(self, file_path, error):
         with self.lock:
             self.errors.append((file_path, error))
             self.files_processed += 1
-        remaining_files = len(self.file_manager.get_files()) - self.files_processed
+        remaining_files = len(self.file_manager.documents) - self.files_processed
         error_message = f"Error in {os.path.basename(file_path)}: {error} | Remaining files: {remaining_files}"
         self.update_progress_info(error=error_message)
         logging.error(f"Error processing {file_path}: {error}")
@@ -1707,69 +1855,46 @@ class PreprocessorGUI(QMainWindow):
             logging.error(f"Error during loading: {error}")
 
     def on_worker_finished(self):
-        if self.files_processed == len(self.file_manager.get_files()):
+        if self.files_processed == len(self.file_manager.documents):
             self.signals.processing_complete.emit(self.processed_results, self.warnings)
             if self.errors:
                 error_msg = "\n".join([f"{file}: {error}" for file, error in self.errors])
-                QMessageBox.warning(self, 'Processing Completed with Errors', f"Errors occurred during processing:\n\n{error_msg}")
+                QMessageBox.warning(
+                    self, 'Processing Completed with Errors',
+                    f"Errors occurred during processing:\n\n{error_msg}"
+                )
             else:
                 self.status_bar.clearMessage()
             self.update_status_bar()
-            self.processing_dialog.close()
-            self.display_results(self.processed_results, self.warnings)
-            self._generate_report(processed=True, processed_results=self.processed_results)
+            if hasattr(self, 'processing_dialog') and self.processing_dialog.isVisible():
+                self.processing_dialog.close()
+            self.display_results()
+            self._generate_report(processed=True)
 
-    def display_results(self, results, warnings):
-        self.results = results 
+    def display_results(self):
         self.current_page = 0
-        self.display_page(items_per_page=self.items_per_page)  # Display specified number of files
-
-        if warnings:
-            warning_msg = "\n".join([f"{file}: {warning}" for file, warning in warnings])
-            QMessageBox.warning(self, 'Processing Warnings', f"Warnings during processing:\n\n{warning_msg}")
+        self.display_page(items_per_page=self.items_per_page)
+        if self.warnings:
+            warning_msg = "\n".join([f"{file}: {warning}" for file, warning in self.warnings])
+            QMessageBox.warning(
+                self, 'Processing Warnings',
+                f"Warnings during processing:\n\n{warning_msg}"
+            )
 
     def display_page(self, page_number=0, items_per_page=None):
         if items_per_page is None:
-            page_results = self.results  
+            page_documents = self.file_manager.documents
         else:
             start = page_number * items_per_page
             end = start + items_per_page
-            page_results = self.results[start:end]
+            page_documents = self.file_manager.documents[start:end]
 
         self.original_text.clear()
         self.processed_text.clear()
 
-        for file_path, original_text, processed_text in page_results:
-            self.original_text.appendPlainText(f"File: {file_path}\n\n{original_text}\n\n")
-            self.processed_text.appendPlainText(f"File: {file_path}\n\n{processed_text}\n\n")
-            
-    def display_original_texts(self):
-        if self.file_manager.get_files():
-            self.original_text.clear()
-            self.processed_text.clear()
-            for file_path in self.file_manager.get_files():
-                try:
-                    with open(file_path, 'rb') as f:
-                        raw_data = f.read()
-                        result = from_bytes(raw_data)
-                        best_guess = result.best()
-                        if best_guess:
-                            encoding = best_guess.encoding
-                        else:
-                            encoding = 'utf-8'  # Fallback encoding
-
-                    with open(file_path, 'r', encoding=encoding, errors='replace') as file:
-                        original_text = file.read()
-
-                    self.original_text.appendPlainText(f"File: {file_path}\n\n{original_text}\n\n")
-                    self.processed_text.appendPlainText(f"File: {file_path}\n\n{original_text}\n\n")
-                except Exception as e:
-                    logging.error(f"Error reading file {file_path}: {str(e)}")
-            self.current_file = self.file_manager.get_files()[0]
-        else:
-            self.original_text.clear()
-            self.processed_text.clear()
-            self.current_file = None
+        for doc in page_documents:
+            self.original_text.appendPlainText(f"File: {doc.file_path}\n\n{doc.original_text}\n\n")
+            self.processed_text.appendPlainText(f"File: {doc.file_path}\n\n{doc.processed_text}\n\n")
 
     def open_parameters_dialog(self):
         dialog = ParametersDialog(self.processor.get_parameters(), self)
@@ -1779,12 +1904,18 @@ class PreprocessorGUI(QMainWindow):
             self.processor.update_pipeline()
 
     def show_about_dialog(self):
-        QMessageBox.about(self, "About", f"CorpuScript\nVersion {self.version}\n\nDeveloped by Jhonatan Lopes")
+        QMessageBox.about(
+            self, "About",
+            f"CorpusAid\nVersion {self.version}\n\nDeveloped by Jhonatan Lopes"
+        )
 
     def show_documentation(self):
-        documentation_file = resource_path("documentation.html")
+        documentation_file = self.resource_path("documentation.html")
         if not os.path.exists(documentation_file):
-            QMessageBox.warning(self, "Documentation Not Found", f"The documentation.html file could not be found: {documentation_file}")
+            QMessageBox.warning(
+                self, "Documentation Not Found",
+                f"The documentation.html file could not be found: {documentation_file}"
+            )
             return
         with open(documentation_file, 'r', encoding='utf-8') as f:
             html_content = f.read()
@@ -1844,7 +1975,6 @@ class PreprocessorGUI(QMainWindow):
             text_edit.centerCursor()
 
     def highlight_search_term(self, text_edit, search_term, current_index=-1):
-
         extra_selections = []
         self.search_results = []
 
@@ -1868,7 +1998,7 @@ class PreprocessorGUI(QMainWindow):
 
         regex_pattern = QRegularExpression.escape(search_term)
         regex = QRegularExpression(regex_pattern)
-        regex.setPatternOptions(QRegularExpression.CaseInsensitiveOption)  
+        regex.setPatternOptions(QRegularExpression.CaseInsensitiveOption)
 
         matches = regex.globalMatch(document.toPlainText())
 
@@ -1878,7 +2008,7 @@ class PreprocessorGUI(QMainWindow):
             match_cursor.setPosition(match.capturedStart())
             match_cursor.setPosition(match.capturedEnd(), QTextCursor.KeepAnchor)
 
-            selection = QTextEdit.ExtraSelection()
+            selection = QPlainTextEdit.ExtraSelection()
             selection.cursor = match_cursor
 
             if len(self.search_results) == current_index:
@@ -1918,12 +2048,18 @@ class PreprocessorGUI(QMainWindow):
             else:
                 self.current_occurrence_index = -1
                 self.update_occurrence_label()
-                QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found in the current text.")
+                QMessageBox.information(
+                    self, "Not Found",
+                    f"The occurrence '{search_term}' was not found in the current text."
+                )
         else:
             if self.search_results:
                 self.go_to_next_occurrence()
             else:
-                QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found.")
+                QMessageBox.information(
+                    self, "Not Found",
+                    f"The occurrence '{search_term}' was not found."
+                )
 
     def go_to_next_occurrence(self):
         search_term = self.search_input.text().strip()
@@ -1939,7 +2075,10 @@ class PreprocessorGUI(QMainWindow):
             self.search_text()
             return
         if not self.search_results:
-            QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found.")
+            QMessageBox.information(
+                self, "Not Found",
+                f"The occurrence '{search_term}' was not found."
+            )
             return
 
         self.current_occurrence_index = (self.current_occurrence_index + 1) % len(self.search_results)
@@ -1947,11 +2086,6 @@ class PreprocessorGUI(QMainWindow):
         self.goto_occurrence(active_text_edit, self.current_occurrence_index)
         self.update_occurrence_label()
 
-        self.current_occurrence_index = (self.current_occurrence_index + 1) % len(self.search_results)
-        self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
-        self.goto_occurrence(active_text_edit, self.current_occurrence_index)
-        self.update_occurrence_label()
-        
     def go_to_previous_occurrence(self):
         search_term = self.search_input.text().strip()
         active_text_edit = self.text_tabs.currentWidget()
@@ -1966,7 +2100,10 @@ class PreprocessorGUI(QMainWindow):
             self.search_text()
             return
         if not self.search_results:
-            QMessageBox.information(self, "Not Found", f"The occurrence '{search_term}' was not found.")
+            QMessageBox.information(
+                self, "Not Found",
+                f"The occurrence '{search_term}' was not found."
+            )
             return
 
         self.current_occurrence_index = (self.current_occurrence_index - 1) % len(self.search_results)
@@ -1975,68 +2112,150 @@ class PreprocessorGUI(QMainWindow):
         self.update_occurrence_label()
 
     def on_tab_changed(self, index):
-        self.search_text()        
-        
+        self.search_text()
+
     def update_occurrence_label(self):
         total = len(self.search_results)
         current = self.current_occurrence_index + 1 if self.current_occurrence_index >= 0 else 0
         self.occurrence_label.setText(f"{current}/{total}")
 
     def undo(self):
-        active_text_edit = self.text_tabs.currentWidget()
-        if isinstance(active_text_edit, QPlainTextEdit):
-            active_text_edit.undo()
+        selected_items = self.file_list.selectedItems()
+        if selected_items:
+            selected_file = selected_items[0].text().strip("* ")
+            doc = self.file_manager.get_document_by_path(selected_file)
+            if doc:
+                doc.undo()
+                self.refresh_display()
+                self.mark_file_as_modified(doc)
 
     def redo(self):
-        active_text_edit = self.text_tabs.currentWidget()
-        if isinstance(active_text_edit, QPlainTextEdit):
-            active_text_edit.redo()
+        selected_items = self.file_list.selectedItems()
+        if selected_items:
+            selected_file = selected_items[0].text().strip("* ")
+            doc = self.file_manager.get_document_by_path(selected_file)
+            if doc:
+                doc.redo()
+                self.refresh_display()
+                self.mark_file_as_modified(doc)
+
+    def mark_file_as_modified(self, doc):
+        for index in range(self.file_list.count()):
+            item = self.file_list.item(index)
+            if item.text().strip("* ") == doc.file_path:
+                if doc.is_modified:
+                    if not item.text().startswith("* "):
+                        item.setText(f"* {doc.file_path}")
+                else:
+                    if item.text().startswith("* "):
+                        item.setText(doc.file_path)
+                break
+
+    def refresh_display(self):
+        selected_items = self.file_list.selectedItems()
+        if selected_items:
+            selected_file = selected_items[0].text().strip("* ")
+            doc = self.file_manager.get_document_by_path(selected_file)
+            if doc:
+                self.original_text.setPlainText(doc.original_text)
+                self.processed_text.setPlainText(doc.processed_text)
+                self.current_file = doc.file_path
+        elif self.file_manager.documents:
+            doc = self.file_manager.documents[0]
+            self.original_text.setPlainText(doc.original_text)
+            self.processed_text.setPlainText(doc.processed_text)
+            self.current_file = doc.file_path
+        else:
+            self.original_text.clear()
+            self.processed_text.clear()
+            self.current_file = None
+
+    def confirm_start_new_cleaning(self):
+        reply = QMessageBox.question(
+            self, 'Confirm New Project',
+            "Are you sure you want to start a new project? All current data will be lost.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            self.start_new_cleaning()
+
+    def start_new_cleaning(self):
+        self.file_manager.clear_files()
+        self.file_list.clear()
+        self.original_text.clear()
+        self.processed_text.clear()
+        self.current_file = None
+        self.corpus_name = "Untitled Corpus"
+        self.processor.reset_parameters()  # Ensure this method exists in DocumentProcessor
+        self.clear_report()
+        self.update_status_bar()
+
+        if self.report_worker:
+            self.report_thread.quit()
+            self.report_thread.wait()
+            self.report_worker = None
+
+        QMessageBox.information(self, "New Project", "A new project has been started.")
+
+    def clear_report(self):
+        for key in self.report_items:
+            self.report_items[key].findChild(QLabel, "reportValue").setText("0")
+        self.summary_stack.setCurrentIndex(0)  # Show empty widget
 
     def update_report_display(self, report_data):
-        self.summary_stack.setCurrentIndex(2)  
+        self.summary_stack.setCurrentIndex(2)  # Show report content
         for key, value in report_data.items():
             if key in self.report_items:
                 if isinstance(value, float):
                     formatted_value = f"{value:.2f}"
                 else:
                     formatted_value = str(value)
-                
                 if key.endswith('_size'):
                     formatted_value += " MB"
-                
                 self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
-                
-    def _generate_report(self, processed=False, processed_results=None):
+
+    def display_original_texts(self):
+        if self.file_manager.documents:
+            self.original_text.clear()
+            self.processed_text.clear()
+            for doc in self.file_manager.documents:
+                self.original_text.appendPlainText(f"File: {doc.file_path}\n\n{doc.original_text}\n\n")
+                self.processed_text.appendPlainText(f"File: {doc.file_path}\n\n{doc.processed_text}\n\n")
+            self.current_file = self.file_manager.documents[0].file_path
+        else:
+            self.original_text.clear()
+            self.processed_text.clear()
+            self.current_file = None
+
+    def _generate_report(self, processed=False):
         if self.report_worker is not None:
-            return
-        
+            return  # Report is already being generated
         parameters = self.processor.get_parameters()
-        self.report_worker = ReportWorker(self.file_manager.get_files(), parameters, processed, processed_results)
+        self.report_worker = ReportWorker(
+            [doc.file_path for doc in self.file_manager.documents],
+            parameters,
+            processed,
+            self.processed_results
+        )
         self.report_thread = QThread()
         self.report_worker.moveToThread(self.report_thread)
         self.report_worker.progress.connect(self.update_report_progress)
         self.report_worker.finished.connect(self.display_final_report)
-        
         self.report_thread.started.connect(self.report_worker.run)
         self.report_thread.start()
+        self.summary_stack.setCurrentIndex(1)  # Show loading widget
 
-        # Show the loading widget while the report is being generated
-        self.summary_stack.setCurrentIndex(1)
-                    
     def display_final_report(self, report_data):
-        self.summary_stack.setCurrentIndex(2)  
+        self.summary_stack.setCurrentIndex(2)  # Show report content
         for key, value in report_data.items():
             if key in self.report_items:
                 if isinstance(value, float):
                     formatted_value = f"{value:.2f}"
                 else:
                     formatted_value = str(value)
-                
                 if key.endswith('_size'):
                     formatted_value += " MB"
-                
                 self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
-        
         self._cleanup_report_worker()
 
     def _cleanup_report_worker(self):
@@ -2056,31 +2275,60 @@ class PreprocessorGUI(QMainWindow):
     def handle_report_error(self, error_msg):
         logging.error(f"Error in report generation: {error_msg}")
         self.status_bar.showMessage("Error generating report", 5000)
-        self.summary_stack.setCurrentWidget(self.summary_text)
-        if hasattr(self, 'loading_movie'):
-            self.loading_movie.stop()
-        self.summary_text.setHtml(f"<div style='color: #FF0000;'>Error generating report: {error_msg}</div>")
+        # Optionally, display error in the UI
+        QMessageBox.warning(
+            self, 'Report Generation Error',
+            f"An error occurred while generating the report:\n{error_msg}"
+        )
 
-    def on_report_finished(self):
-        logging.info("Report generation finished")
-        if hasattr(self, 'report_progress_bar'):
-            self.report_progress_bar.setValue(100)
-        self.loading_label.setText("Report generation complete")
-        self.report_thread.quit()
-        self.report_thread.wait()
-        self._cleanup_report_worker()
+    @Slot(list, list)
+    def display_report(self, processed_results, warnings):
+        # Generate report_data dictionary based on processed_results
+        report_data = {
+            'total_files': len(processed_results),
+            'total_size': self.calculate_total_size(processed_results),
+            'avg_size': self.calculate_average_size(processed_results),
+            'total_words': self.calculate_total_words(processed_results),
+            'avg_words': self.calculate_average_words(processed_results)
+        }
 
-    def display_report(self, report_data):
-        self.summary_stack.setCurrentIndex(2)  
-        self.report_items['total_files'].findChild(QLabel, "reportValue").setText(str(report_data['total_files']))
-        self.report_items['total_size'].findChild(QLabel, "reportValue").setText(f"{report_data['total_size']:.2f} MB")
-        self.report_items['avg_size'].findChild(QLabel, "reportValue").setText(f"{report_data['avg_size']:.2f} MB")
-        self.report_items['total_words'].findChild(QLabel, "reportValue").setText(str(report_data['total_words']))
-        self.report_items['avg_words'].findChild(QLabel, "reportValue").setText(f"{report_data['avg_words']:.2f}")
-    
+        for key, value in report_data.items():
+            if key in self.report_items:
+                if isinstance(value, float):
+                    formatted_value = f"{value:.2f}"
+                else:
+                    formatted_value = str(value)
+                if key.endswith('_size'):
+                    formatted_value += " MB"
+                self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
+
+
+    def calculate_total_size(self, processed_results):
+        total_size = 0
+        for _, _, processed in processed_results:
+            total_size += len(processed.encode('utf-8'))
+        return total_size / (1024 * 1024)  # Convert bytes to MB
+
+    def calculate_average_size(self, processed_results):
+        total_size = self.calculate_total_size(processed_results)
+        count = len(processed_results)
+        return total_size / count if count else 0
+
+    def calculate_total_words(self, processed_results):
+        total_words = 0
+        for _, _, processed in processed_results:
+            total_words += len(processed.split())
+        return total_words
+
+    def calculate_average_words(self, processed_results):
+        total_words = self.calculate_total_words(processed_results)
+        count = len(processed_results)
+        return total_words / count if count else 0
+
+
     def check_for_updates(self, manual_trigger=False):
         try:
-            url = 'https://api.github.com/repos/jhlopesalves/CorpuScript/releases/latest'
+            url = 'https://api.github.com/repos/jhlopesalves/CorpusAid/releases/latest'
             with urllib.request.urlopen(url) as response:
                 data = response.read()
                 latest_release = json.loads(data.decode('utf-8'))
@@ -2088,7 +2336,7 @@ class PreprocessorGUI(QMainWindow):
 
                 def parse_version(version_str):
                     return tuple(map(int, (version_str.strip('v').split('.'))))
-                
+
                 current_version = parse_version(self.version)
                 latest_version_parsed = parse_version(latest_version)
 
@@ -2104,18 +2352,27 @@ class PreprocessorGUI(QMainWindow):
                     QMessageBox.information(self, 'Up-to-Date', "You are using the latest version.")
         except urllib.error.HTTPError as e:
             if e.code == 404 and manual_trigger:
-                QMessageBox.information(self, 'No Releases', "No updates are available yet. You are using the latest version.")
+                QMessageBox.information(
+                    self, 'No Releases',
+                    "No updates are available yet. You are using the latest version."
+                )
             elif e.code != 404:
-                QMessageBox.warning(self, 'Error', f"An error occurred while checking for updates:\n{str(e)}")
+                QMessageBox.warning(
+                    self, 'Error',
+                    f"An error occurred while checking for updates:\n{str(e)}"
+                )
         except Exception as e:
-            QMessageBox.warning(self, 'Error', f"An error occurred while checking for updates:\n{str(e)}")
+            QMessageBox.warning(
+                self, 'Error',
+                f"An error occurred while checking for updates:\n{str(e)}"
+            )
 
     def closeEvent(self, event):
         self.thread_pool.clear()
         self.thread_pool.waitForDone()
         if hasattr(self, 'loading_thread') and self.loading_thread.isRunning():
             self.cancel_loading()
-        if self.report_thread:
+        if self.report_thread and self.report_thread.isRunning():
             self.report_thread.quit()
             self.report_thread.wait()
         event.accept()
@@ -2125,7 +2382,7 @@ def main():
     log_dir = os.path.join(base_dir, "logs")
     if not os.path.exists(log_dir):
         os.makedirs(log_dir)
-    log_file = os.path.join(log_dir, "CorpuScript.log")
+    log_file = os.path.join(log_dir, "CorpusAid.log")
     logging.basicConfig(
         filename=log_file,
         filemode='w',
