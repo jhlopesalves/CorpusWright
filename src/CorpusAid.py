@@ -13,22 +13,23 @@ import urllib.request
 from io import StringIO
 from threading import Lock
 
-import spacy
-from bs4 import BeautifulSoup
-from charset_normalizer import from_bytes
+from corpusaid.ingestion import (
+    UnsupportedDocumentTypeError,
+    can_overwrite_with_extracted_text,
+    extract_document,
+    load_document_preview,
+    scan_supported_paths,
+    supported_file_extensions,
+)
+from corpusaid.exporting import (
+    ProcessedDocumentRecord,
+    export_processed_corpus as write_processed_corpus_export,
+)
 
 try:
-    from corpus_preview import (
-        load_preview as rust_load_preview,
-        scan_directory as rust_scan_directory,
-        generate_report_summary as rust_generate_report_summary,
-        load_full_text as rust_load_full_text,
-    )
+    from corpus_preview import generate_report_summary as rust_generate_report_summary
 except ImportError:  # pragma: no cover - fallback when extension is unavailable
-    rust_load_preview = None
-    rust_scan_directory = None
     rust_generate_report_summary = None
-    rust_load_full_text = None
 
 from PySide6.QtCore import (
     QObject,
@@ -92,7 +93,6 @@ from PySide6.QtWidgets import (
     QWizard,
     QWizardPage,
 )
-from spacy.lang.en.stop_words import STOP_WORDS
 
 
 class ErrorHandler:
@@ -128,22 +128,95 @@ def resource_path(relative_path):
     return os.path.join(base_path, relative_path)
 
 
+def _log_ingestion_warnings(file_path, warnings):
+    for warning in warnings:
+        logging.warning("Document ingestion warning for %s: %s", file_path, warning)
+
+
+def load_extracted_document(file_path):
+    """Load full document content and provenance through the ingestion layer."""
+    try:
+        return extract_document(file_path)
+    except UnsupportedDocumentTypeError as exc:
+        logging.error("Unsupported document type for %s: %s", file_path, exc)
+        return None
+    except Exception as exc:
+        logging.error("Error loading %s: %s", file_path, exc)
+        return None
+
+
+def load_extracted_text(file_path):
+    """Load full file content through the document ingestion layer."""
+    document = load_extracted_document(file_path)
+    if document is None:
+        return ""
+
+    _log_ingestion_warnings(file_path, document.warnings)
+    return document.text
+
+
 def load_text_with_rust_fallback(file_path):
-    """Load full file content preferring the Rust binding, with Python fallback."""
-    text = None
-    if rust_load_full_text is not None:
-        try:
-            text = rust_load_full_text(file_path)
-        except Exception as exc:
-            logging.warning("Rust full text loader failed for %s: %s. Falling back to Python.", file_path, exc)
-    if text is None:
-        try:
-            with open(file_path, "r", encoding="utf-8", errors="replace") as file:
-                text = file.read()
-        except Exception as exc:
-            logging.error("Error loading %s: %s", file_path, exc)
-            return ""
-    return text
+    """Compatibility wrapper for older call sites."""
+    return load_extracted_text(file_path)
+
+
+def load_extracted_preview(file_path, limit):
+    """Load a text preview through the document ingestion layer."""
+    try:
+        preview = load_document_preview(file_path, limit)
+    except UnsupportedDocumentTypeError as exc:
+        logging.error("Unsupported document type for %s: %s", file_path, exc)
+        return "", False
+    except Exception as exc:
+        logging.error("Error loading preview for %s: %s", file_path, exc)
+        return "", False
+
+    _log_ingestion_warnings(file_path, preview.warnings)
+    return preview.text, preview.truncated
+
+
+def supported_file_dialog_filter():
+    patterns = " ".join(f"*{extension}" for extension in supported_file_extensions())
+    return f"Supported Documents ({patterns})"
+
+
+def is_supported_document_path(file_path):
+    extension = os.path.splitext(file_path)[1].lower()
+    return os.path.isfile(file_path) and extension in supported_file_extensions()
+
+
+def processed_text_export_path(output_directory, source_path, reserved_paths):
+    base_name = os.path.splitext(os.path.basename(source_path))[0] or "document"
+    candidate = os.path.join(output_directory, f"{base_name}.txt")
+    index = 2
+
+    def normalized(path):
+        return os.path.normcase(os.path.abspath(path))
+
+    while normalized(candidate) in reserved_paths or os.path.exists(candidate):
+        candidate = os.path.join(output_directory, f"{base_name}-{index}.txt")
+        index += 1
+
+    reserved_paths.add(normalized(candidate))
+    return candidate
+
+
+def processed_corpus_record_from_document(document):
+    """Build a PySide-free export record from a GUI document object."""
+    document.ensure_extraction_metadata()
+    original_text = document._original_text
+    return ProcessedDocumentRecord(
+        source_path=document.file_path,
+        original_text=original_text,
+        processed_text=document.processed_text,
+        document_type=document._document_type,
+        extraction_method=document._extraction_method,
+        warnings=list(document._extraction_warnings),
+        metadata=dict(document._extraction_metadata),
+        extracted_character_count=(
+            len(original_text) if original_text is not None else None
+        ),
+    )
 
 
 
@@ -164,6 +237,8 @@ PREVIEW_BATCH_SIZE = 20
 
 
 def get_spacy_model():
+    import spacy
+
     if not hasattr(get_spacy_model, "lock"):
         get_spacy_model.lock = threading.Lock()
     with get_spacy_model.lock:
@@ -376,6 +451,8 @@ class WordTokenizationModule(TokenBasedModule):
 class StopWordRemovalModule(TokenBasedModule):
     def __init__(self):
         super().__init__()
+        from spacy.lang.en.stop_words import STOP_WORDS
+
         self.stop_words = set(STOP_WORDS)
 
     def process_tokens(self, tokens):
@@ -384,6 +461,8 @@ class StopWordRemovalModule(TokenBasedModule):
 
 class HTMLStripperModule(PreprocessingModule):
     def process(self, text):
+        from bs4 import BeautifulSoup
+
         return BeautifulSoup(text, "html.parser").get_text()
 
 
@@ -449,6 +528,10 @@ class Document:
         self.file_path = os.path.normpath(file_path)
         self._original_text = None
         self._processed_text = None
+        self._document_type = None
+        self._extraction_method = None
+        self._extraction_warnings = []
+        self._extraction_metadata = {}
         self.is_modified = False
         self.history = []
         self.history_index = -1
@@ -457,8 +540,12 @@ class Document:
         if self._original_text is not None:
             return self._original_text
 
-        text = load_text_with_rust_fallback(self.file_path)
-        self._original_text = text
+        extracted_document = load_extracted_document(self.file_path)
+        if extracted_document is None:
+            self._original_text = ""
+        else:
+            _log_ingestion_warnings(self.file_path, extracted_document.warnings)
+            self._cache_extracted_document(extracted_document)
 
         if self._processed_text is None:
             self._processed_text = self._original_text
@@ -467,6 +554,29 @@ class Document:
             self.history_index = 0
 
         return self._original_text
+
+    def _cache_extracted_document(self, extracted_document):
+        self._original_text = extracted_document.text
+        self._document_type = extracted_document.document_type
+        self._extraction_method = extracted_document.extraction_method
+        self._extraction_warnings = list(extracted_document.warnings)
+        self._extraction_metadata = dict(extracted_document.metadata)
+
+    def ensure_extraction_metadata(self):
+        if self._extraction_method is not None and self._original_text is not None:
+            return
+
+        extracted_document = load_extracted_document(self.file_path)
+        if extracted_document is None:
+            if self._original_text is None:
+                self._original_text = ""
+            return
+
+        _log_ingestion_warnings(self.file_path, extracted_document.warnings)
+        existing_processed_text = self._processed_text
+        self._cache_extracted_document(extracted_document)
+        if existing_processed_text is not None:
+            self._processed_text = existing_processed_text
 
     @property
     def original_text(self):
@@ -493,31 +603,7 @@ class Document:
         if limit is None or limit <= 0:
             return self.original_text, False
 
-        if rust_load_preview is not None and limit > 0:
-            try:
-                preview_text, truncated = rust_load_preview(self.file_path, limit)
-            except Exception as exc:  # pragma: no cover - rust loader failure
-                logging.warning(
-                    "Rust preview loader failed for %s: %s", self.file_path, exc
-                )
-            else:
-                if not truncated:
-                    self._original_text = preview_text
-                    if self._processed_text is None:
-                        self._processed_text = preview_text
-                    if not self.history:
-                        self.history = [preview_text]
-                        self.history_index = 0
-                return preview_text, truncated
-        try:
-            with open(self.file_path, "r", encoding="utf-8", errors="replace") as file:
-                preview = file.read(limit + 1)
-        except Exception as e:
-            logging.error(f"Error loading preview for {self.file_path}: {e}")
-            return "", False
-
-        truncated = len(preview) > limit
-        preview_text = preview[:limit]
+        preview_text, truncated = load_extracted_preview(self.file_path, limit)
 
         if not truncated:
             # Cache the full content since it fits within the preview limit
@@ -734,26 +820,11 @@ class FileManager:
 
     def add_directory(self, directory, signals, is_cancelled_callback):
         new_documents = []
-        candidate_paths = []
-        rust_scan_failed = False
-
-        if rust_scan_directory is not None:
-            try:
-                candidate_paths = rust_scan_directory(directory)
-            except Exception as exc:  # pragma: no cover - rust failure path
-                rust_scan_failed = True
-                logging.warning(
-                    "Rust directory scan failed for %s: %s. Falling back to Python walker.",
-                    directory,
-                    exc,
-                )
-
-        if rust_scan_directory is None or rust_scan_failed:
+        try:
+            candidate_paths = scan_supported_paths(directory)
+        except Exception as exc:
+            logging.error("Error scanning directory %s: %s", directory, exc)
             candidate_paths = []
-            for root, _dirs, files in os.walk(directory):
-                for file in files:
-                    if file.lower().endswith(".txt"):
-                        candidate_paths.append(os.path.join(root, file))
 
         if not candidate_paths:
             signals.update_progress.emit(0, 0, 0, None)
@@ -855,9 +926,11 @@ class FileListWidget(QListWidget):
             links = []
             for url in event.mimeData().urls():
                 file_path = os.path.normpath(url.toLocalFile())
-                links.append(file_path)
-            self.addItems(links)
-            self.files_added.emit(links)
+                if is_supported_document_path(file_path):
+                    links.append(file_path)
+            if links:
+                self.addItems(links)
+                self.files_added.emit(links)
         else:
             super().dropEvent(event)
             source_row = self.currentRow()
@@ -1668,7 +1741,7 @@ class DocumentLoaderWorker(QObject):
         if self._cancelled:
             return
         try:
-            original_text = load_text_with_rust_fallback(self.file_path)
+            original_text = load_extracted_text(self.file_path)
             if self._cancelled:
                 return
             processed_text = (
@@ -1783,17 +1856,7 @@ class ReportWorker(QObject):
             if self.processed:
                 text = self._processed_lookup.get(file_path, "")
             else:
-                with open(file_path, "rb") as f:
-                    raw_data = f.read()
-                    result = from_bytes(raw_data)
-                    best_guess = result.best()
-                    if best_guess:
-                        encoding = best_guess.encoding
-                    else:
-                        encoding = "utf-8"
-
-                with open(file_path, "r", encoding=encoding, errors="replace") as file:
-                    text = file.read()
+                text = extract_document(file_path).text
 
             batch_size += len(text.encode("utf-8"))
 
@@ -1972,6 +2035,14 @@ class PreprocessorGUI(QMainWindow):
             "Save", "document-save", "Ctrl+S", "Save current file", self.save_file
         )
         file_menu.addAction(self.save_action)
+        self.export_processed_corpus_action = self.create_action(
+            "Export Processed Corpus...",
+            "document-export",
+            "Ctrl+Shift+E",
+            "Export processed corpus texts and manifests",
+            self.export_processed_corpus,
+        )
+        file_menu.addAction(self.export_processed_corpus_action)
         file_menu.addSeparator()
         self.exit_action = self.create_action(
             "Exit", "application-exit", "Ctrl+Q", "Exit the application", self.close
@@ -2038,6 +2109,7 @@ class PreprocessorGUI(QMainWindow):
         self.toolbar.addAction(self.open_files_action)
         self.toolbar.addAction(self.open_directory_action)
         self.toolbar.addAction(self.save_action)
+        self.toolbar.addAction(self.export_processed_corpus_action)
 
     def create_action(self, text, icon, shortcut, tooltip, callback):
         action = QAction(QIcon.fromTheme(icon, QIcon()), text, self)
@@ -2319,7 +2391,7 @@ class PreprocessorGUI(QMainWindow):
     def open_file(self):
         self.status_bar.clearMessage()
         files, _ = QFileDialog.getOpenFileNames(
-            self, "Select files", "", "Text Files (*.txt)"
+            self, "Select files", "", supported_file_dialog_filter()
         )
         if files:
             new_documents = self.file_manager.add_files(files)
@@ -2384,28 +2456,64 @@ class PreprocessorGUI(QMainWindow):
         if not self.file_manager.documents:
             QMessageBox.warning(self, "Save Failed", "No files to save.")
             return
+
+        modified_documents = [
+            doc for doc in self.file_manager.documents if doc.is_modified
+        ]
+        if not modified_documents:
+            QMessageBox.information(self, "Save", "No modified files to save.")
+            return
+
+        structured_documents = [
+            doc
+            for doc in modified_documents
+            if not can_overwrite_with_extracted_text(doc.file_path)
+        ]
+        if structured_documents:
+            QMessageBox.information(
+                self,
+                "Export Required",
+                (
+                    "Save only overwrites plain .txt sources that can safely receive "
+                    "processed text.\n\n"
+                    "Structured sources such as HTML, DOCX, and PDF must be exported with "
+                    "File > Export Processed Corpus... so originals are not overwritten "
+                    "and manifests are written."
+                ),
+            )
+            return
+
+        confirmation_message = (
+            "This will back up and overwrite the original .txt files with the "
+            "processed text. Do you want to proceed?"
+        )
+
         reply = QMessageBox.question(
             self,
             "Confirm Save",
-            "This will overwrite the original files with the processed text. Do you want to proceed?",
+            confirmation_message,
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
         if reply == QMessageBox.Yes:
             failed_files = []
-            for doc in self.file_manager.documents:
-                if doc.is_modified:
+            saved_in_place = 0
+
+            for doc in modified_documents:
+                try:
                     backup_path = f"{doc.file_path}.bak"
-                    try:
-                        if not os.path.exists(backup_path):
-                            shutil.copy2(doc.file_path, backup_path)
-                        with open(doc.file_path, "w", encoding="utf-8") as file:
-                            file.write(doc.processed_text)  # Save the processed text
-                        doc.is_modified = False
-                        self.mark_file_as_modified(doc)
-                    except Exception as e:
-                        logging.error(f"Error saving file {doc.file_path}: {str(e)}")
-                        failed_files.append(doc.file_path)
+                    if not os.path.exists(backup_path):
+                        shutil.copy2(doc.file_path, backup_path)
+                    with open(doc.file_path, "w", encoding="utf-8") as file:
+                        file.write(doc.processed_text)
+                    saved_in_place += 1
+
+                    doc.is_modified = False
+                    self.mark_file_as_modified(doc)
+                except Exception as e:
+                    logging.error(f"Error saving file {doc.file_path}: {str(e)}")
+                    failed_files.append(doc.file_path)
+
             if failed_files:
                 QMessageBox.warning(
                     self,
@@ -2413,9 +2521,94 @@ class PreprocessorGUI(QMainWindow):
                     f"Some files could not be saved:\n{', '.join(failed_files)}",
                 )
             else:
+                summary_parts = []
+                if saved_in_place:
+                    summary_parts.append(f"{saved_in_place} file(s) saved in place")
                 QMessageBox.information(
-                    self, "Save Successful", "All files have been saved successfully."
+                    self,
+                    "Save Successful",
+                    ". ".join(summary_parts) + ".",
                 )
+
+    def export_processed_corpus(self):
+        if not self.file_manager.documents:
+            QMessageBox.warning(self, "Export Failed", "No files to export.")
+            return
+
+        output_directory = QFileDialog.getExistingDirectory(
+            self, "Export Processed Corpus"
+        )
+        if not output_directory:
+            self.status_bar.showMessage("Export cancelled.", 5000)
+            return
+
+        reply = QMessageBox.question(
+            self,
+            "Confirm Export",
+            (
+                "All loaded documents will be exported as UTF-8 .txt files under "
+                "a texts folder. CorpusAid will also write manifest.json, "
+                "warnings.json, warnings.csv, config.json, and README.txt.\n\n"
+                "Original source files will not be modified. Continue?"
+            ),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.Yes,
+        )
+        if reply != QMessageBox.Yes:
+            self.status_bar.showMessage("Export cancelled.", 5000)
+            return
+
+        self._set_busy_cursor(True)
+        try:
+            records = [
+                processed_corpus_record_from_document(doc)
+                for doc in self.file_manager.documents
+            ]
+            result = write_processed_corpus_export(
+                records,
+                self.processor.get_parameters(),
+                output_directory,
+                app_version=self.version,
+            )
+        except FileExistsError as exc:
+            logging.error("Processed corpus export refused to overwrite files: %s", exc)
+            QMessageBox.warning(
+                self,
+                "Export Failed",
+                (
+                    "CorpusAid will not overwrite an existing export. Choose an empty "
+                    f"folder or remove the previous export files.\n\n{exc}"
+                ),
+            )
+            return
+        except Exception as exc:
+            logging.exception("Processed corpus export failed")
+            QMessageBox.warning(
+                self,
+                "Export Failed",
+                f"Unable to export processed corpus:\n{exc}",
+            )
+            return
+        finally:
+            self._set_busy_cursor(False)
+
+        for doc in self.file_manager.documents:
+            doc.is_modified = False
+            self.mark_file_as_modified(doc)
+
+        self.status_bar.showMessage(
+            f"Exported {result.files_exported} file(s) to {result.output_directory}",
+            5000,
+        )
+        QMessageBox.information(
+            self,
+            "Export Successful",
+            (
+                f"Exported {result.files_exported} file(s).\n"
+                f"Warnings recorded: {result.warning_count}.\n\n"
+                f"Manifest: {result.manifest_path}"
+            ),
+        )
 
     def process_files(self):
         if not self.file_manager.documents:
@@ -3195,9 +3388,6 @@ def main():
     logging.info("Application started.")
 
     try:
-        nlp = get_spacy_model()
-        logging.info("spaCy model loaded successfully.")
-
         app = QApplication(sys.argv)
 
         # Set application icon

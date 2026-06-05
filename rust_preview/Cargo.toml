@@ -12,5 +12,9 @@ pyo3 = { version = "0.21", features = ["extension-module"] }
 walkdir = "2"
 chardetng = "0.1"
 encoding_rs = "0.8"
+html2text = "0.17"
 unicode-segmentation = "1.11"
+quick-xml = "0.36"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+pdf-extract = "0.10"
 

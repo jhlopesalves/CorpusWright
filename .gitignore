@@ -118,3 +118,4 @@ rust_preview/.rustup/
 *.spec
 *.bmp
 setup_icon.ico
+AGENTS.md
