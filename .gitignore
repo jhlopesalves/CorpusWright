@@ -119,3 +119,5 @@ rust_preview/.rustup/
 *.bmp
 setup_icon.ico
 AGENTS.md
+smoke.html
+smoke.txt

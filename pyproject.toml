@@ -15,6 +15,9 @@ dependencies = [
     "spacy>=3.0.0",
 ]
 
+[project.scripts]
+corpusaid = "corpusaid.cli:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
