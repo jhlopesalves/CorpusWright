@@ -32,6 +32,11 @@ interface ScanReport {
   summary: CorpusSummary;
 }
 
+interface ExportReport {
+  files_exported: number;
+  warnings_count: number;
+}
+
 interface PreviewWarning {
   source_path?: string;
   relative_path?: string;
@@ -79,6 +84,15 @@ let visibleFiles: DocumentRecord[] = [];
 let selectedIndices: Set<number> = new Set();
 let debounceTimer: number | null = null;
 
+let activeCleaningConfig: CleaningConfig = {
+  lowercase: false,
+  normalize_line_endings: true,
+  trim_lines: true,
+  collapse_blank_lines: true,
+  remove_patterns: [],
+  replace_patterns: []
+};
+
 // DOM Elements
 const dirInput = document.getElementById("dir-input") as HTMLInputElement;
 const scanBtn = document.getElementById("scan-btn") as HTMLButtonElement;
@@ -97,10 +111,29 @@ const chkNormalize = document.getElementById("chk-normalize") as HTMLInputElemen
 const chkTrim = document.getElementById("chk-trim") as HTMLInputElement;
 const chkCollapse = document.getElementById("chk-collapse") as HTMLInputElement;
 
+const menuProcessingParams = document.getElementById("menu-processing-params") as HTMLDivElement;
+const settingsModal = document.getElementById("settings-modal") as HTMLDivElement;
+const cancelSettingsBtn = document.getElementById("cancel-settings-btn") as HTMLButtonElement;
+const applySettingsBtn = document.getElementById("apply-settings-btn") as HTMLButtonElement;
+
+const exportBtn = document.getElementById("export-btn") as HTMLButtonElement;
+const exportModal = document.getElementById("export-modal") as HTMLDivElement;
+const cancelExportBtn = document.getElementById("cancel-export-btn") as HTMLButtonElement;
+const confirmExportBtn = document.getElementById("confirm-export-btn") as HTMLButtonElement;
+const exportDirInput = document.getElementById("export-dir-input") as HTMLInputElement;
+const rescanBtn = document.getElementById("rescan-btn") as HTMLButtonElement;
+
 
 // Initialize
 function init() {
+  // Sync active config from initial HTML state
+  activeCleaningConfig.lowercase = chkLowercase.checked;
+  activeCleaningConfig.normalize_line_endings = chkNormalize.checked;
+  activeCleaningConfig.trim_lines = chkTrim.checked;
+  activeCleaningConfig.collapse_blank_lines = chkCollapse.checked;
+
   scanBtn.addEventListener("click", handleScan);
+  rescanBtn.addEventListener("click", handleScan);
   searchInput.addEventListener("input", handleSearch);
   
   tabs.forEach(tab => {
@@ -113,13 +146,56 @@ function init() {
     });
   });
 
-  [chkLowercase, chkNormalize, chkTrim, chkCollapse].forEach(chk => {
-    chk.addEventListener("change", () => {
-      if (selectedIndices.size > 0) {
-        if (debounceTimer) clearTimeout(debounceTimer);
-        debounceTimer = window.setTimeout(updatePreview, 150);
+  menuProcessingParams.addEventListener("click", () => {
+    // Populate draft state from active config
+    chkLowercase.checked = activeCleaningConfig.lowercase;
+    chkNormalize.checked = activeCleaningConfig.normalize_line_endings;
+    chkTrim.checked = activeCleaningConfig.trim_lines;
+    chkCollapse.checked = activeCleaningConfig.collapse_blank_lines;
+    settingsModal.classList.remove("hidden");
+  });
+  
+  cancelSettingsBtn.addEventListener("click", () => settingsModal.classList.add("hidden"));
+  
+  applySettingsBtn.addEventListener("click", () => {
+    // Save draft state to active config
+    activeCleaningConfig.lowercase = chkLowercase.checked;
+    activeCleaningConfig.normalize_line_endings = chkNormalize.checked;
+    activeCleaningConfig.trim_lines = chkTrim.checked;
+    activeCleaningConfig.collapse_blank_lines = chkCollapse.checked;
+    
+    settingsModal.classList.add("hidden");
+    
+    // Refresh preview if files are selected
+    if (selectedIndices.size > 0) {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(updatePreview, 150);
+    }
+  });
+
+  exportBtn.addEventListener("click", () => {
+    if (allFiles.length === 0) {
+      statusBar.textContent = "No files loaded to export.";
+      return;
+    }
+    exportDirInput.value = ""; // Clear or keep previous? Keeping is fine, let's just show it.
+    exportModal.classList.remove("hidden");
+    exportDirInput.focus();
+  });
+  
+  cancelExportBtn.addEventListener("click", () => exportModal.classList.add("hidden"));
+  confirmExportBtn.addEventListener("click", handleExport);
+
+  // Accessibility: Escape to close modals
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!settingsModal.classList.contains("hidden")) {
+        settingsModal.classList.add("hidden");
       }
-    });
+      if (!exportModal.classList.contains("hidden")) {
+        exportModal.classList.add("hidden");
+      }
+    }
   });
 }
 
@@ -259,15 +335,6 @@ async function updatePreview() {
 
   statusBar.textContent = `Previewing processed text...`;
 
-  const cleaningConfig: CleaningConfig = {
-    lowercase: chkLowercase.checked,
-    normalize_line_endings: chkNormalize.checked,
-    trim_lines: chkTrim.checked,
-    collapse_blank_lines: chkCollapse.checked,
-    remove_patterns: [],
-    replace_patterns: []
-  };
-
   try {
     const [original, processed] = await Promise.all([
       invoke<CombinedPreview>("preview_files_command", {
@@ -281,7 +348,7 @@ async function updatePreview() {
         maxCharsPerFile: 2000,
         includePaths: true,
         maxFiles: cap,
-        cleaningConfig
+        cleaningConfig: activeCleaningConfig
       })
     ]);
     
@@ -297,6 +364,35 @@ async function updatePreview() {
     previewContent.textContent = `Error loading preview: ${error}`;
     processedPreviewContent.textContent = `Error loading preview: ${error}`;
     statusBar.textContent = `Error loading preview.`;
+  }
+}
+
+async function handleExport() {
+  const outputDir = exportDirInput.value.trim();
+  if (!outputDir) {
+    alert("Please enter an output directory path.");
+    return;
+  }
+  
+  if (allFiles.length === 0) return;
+
+  exportModal.classList.add("hidden");
+  statusBar.textContent = "Exporting processed corpus...";
+  exportBtn.disabled = true;
+
+  try {
+    const report: ExportReport = await invoke("export_corpus_command", {
+      records: allFiles,
+      outputDir,
+      cleaningConfig: activeCleaningConfig
+    });
+    
+    statusBar.textContent = `Export complete: ${report.files_exported} files written.`;
+  } catch (error) {
+    statusBar.textContent = `Export error: ${error}`;
+    console.error("Export error", error);
+  } finally {
+    exportBtn.disabled = false;
   }
 }
 

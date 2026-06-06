@@ -1,4 +1,5 @@
 use corpusaid_core::clean::CleaningConfig;
+use corpusaid_core::export::{export_corpus, ExportOptions, ExportReport};
 use corpusaid_core::preview::{preview_files, preview_processed_files, CombinedPreview, PreviewOptions};
 use corpusaid_core::scan::{scan_directory, DocumentRecord, ScanReport};
 
@@ -38,6 +39,20 @@ fn preview_processed_files_command(
     preview_processed_files(&records, &options, &cleaning_config).map_err(|e| format!("{:?}", e))
 }
 
+#[tauri::command]
+fn export_corpus_command(
+    records: Vec<DocumentRecord>,
+    output_dir: String,
+    cleaning_config: CleaningConfig,
+) -> Result<ExportReport, String> {
+    let options = ExportOptions {
+        app_name: "CorpusAid 2 Spike".to_string(),
+        app_version: None,
+        overwrite: false,
+    };
+    export_corpus(&records, output_dir, &cleaning_config, &options).map_err(|e| format!("{:?}", e))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -45,7 +60,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             scan_directory_command,
             preview_files_command,
-            preview_processed_files_command
+            preview_processed_files_command,
+            export_corpus_command
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

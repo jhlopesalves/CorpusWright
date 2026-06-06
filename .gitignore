@@ -126,3 +126,4 @@ pdf_test.pdf
 # Rust build artefacts
 target/
 **/target/
+**/desktop-tauri-spike/tests

@@ -8,17 +8,33 @@
   </head>
   <body>
     <div id="app">
-      <header>
-        <h1>CorpusAid 2 Spike</h1>
-        <div class="controls">
-          <input id="dir-input" type="text" placeholder="Directory path..." value="" />
-          <button id="scan-btn">Scan</button>
+      <nav class="app-bar">
+        <div class="app-title">CorpusAid 2 Spike</div>
+        <div class="menu-items">
+          <span class="menu-item" tabindex="0">File</span>
+          <span class="menu-item" tabindex="0">Edit</span>
+          <div class="dropdown">
+            <span class="menu-item" tabindex="0" id="menu-settings">Settings</span>
+            <div class="dropdown-content">
+              <div class="dropdown-item" id="menu-processing-params" tabindex="0">Processing Parameters</div>
+            </div>
+          </div>
+          <span class="menu-item" tabindex="0">Help</span>
         </div>
-      </header>
+      </nav>
+      
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="dir-input" type="text" placeholder="Directory path..." value="" />
+          <button id="scan-btn">Open / Scan</button>
+          <button id="rescan-btn">Rescan</button>
+        </div>
+        <button id="export-btn" class="primary-btn">Export Processed Corpus</button>
+      </div>
 
       <main>
         <aside class="left-panel">
-          <h2>Files</h2>
+          <h2>Corpus Explorer</h2>
           <div class="status-line" id="files-status">0 loaded | 0 selected</div>
           <input id="search-input" type="text" placeholder="Search/filter..." />
           <div class="file-list-container">
@@ -30,12 +46,7 @@
         </aside>
 
         <section class="right-panel">
-          <div class="cleaning-controls">
-            <label><input type="checkbox" id="chk-lowercase" /> Lowercase</label>
-            <label><input type="checkbox" id="chk-normalize" checked /> Normalize line endings</label>
-            <label><input type="checkbox" id="chk-trim" checked /> Trim lines</label>
-            <label><input type="checkbox" id="chk-collapse" checked /> Collapse blank lines</label>
-          </div>
+
           <div class="tabs">
             <button class="tab active" data-target="original-text">Original Text</button>
             <button class="tab" data-target="processed-text">Processed Text</button>
@@ -52,6 +63,43 @@
       </main>
 
       <footer id="status-bar">Ready</footer>
+
+      <!-- Settings Modal -->
+      <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-content">
+          <h2 id="settings-title">Processing Parameters</h2>
+          <p class="modal-description">These settings affect processed previews and exported text. Source files are never modified.</p>
+          <div class="cleaning-controls-vertical">
+            <label><input type="checkbox" id="chk-lowercase" /> Lowercase</label>
+            <label><input type="checkbox" id="chk-normalize" checked /> Normalize line endings</label>
+            <label><input type="checkbox" id="chk-trim" checked /> Trim lines</label>
+            <label><input type="checkbox" id="chk-collapse" checked /> Collapse blank lines</label>
+          </div>
+          <div class="modal-actions">
+            <button id="cancel-settings-btn">Cancel</button>
+            <button id="apply-settings-btn" class="primary-btn">Apply</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export Modal -->
+      <div id="export-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="export-title">
+        <div class="modal-content">
+          <h2 id="export-title">Export Processed Corpus</h2>
+          <div class="export-form">
+            <label for="export-dir-input">Output directory:</label>
+            <input id="export-dir-input" type="text" placeholder="Directory path..." />
+          </div>
+          <div class="export-scope">
+            <strong>Scope:</strong> All loaded files
+          </div>
+          <p class="modal-description">Source files are never modified.</p>
+          <div class="modal-actions">
+            <button id="cancel-export-btn">Cancel</button>
+            <button id="confirm-export-btn" class="primary-btn">Export</button>
+          </div>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
