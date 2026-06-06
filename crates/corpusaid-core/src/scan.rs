@@ -107,6 +107,66 @@ pub fn scan_directory(root: impl AsRef<Path>) -> Result<ScanReport, ScanError> {
     })
 }
 
+/// Loads specific files, filtering for supported extensions, and returns a detailed report.
+/// This allows opening specific files instead of an entire directory.
+pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
+    let mut files = Vec::new();
+    let mut files_discovered = 0;
+    let mut files_ignored = 0;
+
+    // Use the parent of the first path as a synthetic root, or an empty path if none.
+    let root_path = paths
+        .first()
+        .and_then(|p| p.parent())
+        .unwrap_or_else(|| Path::new(""))
+        .to_path_buf();
+
+    for path in paths {
+        files_discovered += 1;
+
+        let Some(document_type) = document_type_for_path(&path) else {
+            files_ignored += 1;
+            continue;
+        };
+
+        let size_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
+        let relative_path = path.file_name().map(PathBuf::from).unwrap_or_else(|| path.clone());
+
+        files.push(DocumentRecord {
+            source_path,
+            relative_path,
+            document_type,
+            size_bytes,
+        });
+    }
+
+    files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+
+    let total_size_bytes = files.iter().map(|file| file.size_bytes).sum();
+    let document_type_counts = count_document_types(&files);
+    let files_supported = files.len();
+
+    let summary = CorpusSummary {
+        root: root_path.clone(),
+        files_discovered,
+        files_supported,
+        files_ignored,
+        total_size_bytes,
+        document_type_counts,
+    };
+
+    Ok(ScanReport {
+        root: root_path,
+        files,
+        files_discovered,
+        files_supported,
+        files_ignored,
+        total_size_bytes,
+        summary,
+    })
+}
+
 fn visit_dirs(
     dir: &Path,
     root_dir: &Path,
@@ -325,5 +385,38 @@ mod tests {
         assert_eq!(result.files[0].size_bytes, 11);
         assert_eq!(result.total_size_bytes, 11);
         assert_eq!(result.summary.total_size_bytes, 11);
+    }
+
+    #[test]
+    fn test_load_files() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+
+        let f1 = root.join("doc1.txt");
+        let f2 = root.join("doc2.pdf"); // Unsupported
+        let f3 = root.join("doc3.html");
+
+        File::create(&f1).unwrap();
+        File::create(&f2).unwrap();
+        File::create(&f3).unwrap();
+
+        let paths = vec![f1, f2, f3];
+        let result = load_files(paths).unwrap();
+
+        assert_eq!(result.files_discovered, 3);
+        assert_eq!(result.files_supported, 2);
+        assert_eq!(result.files_ignored, 1);
+        assert_eq!(result.files.len(), 2);
+        assert_eq!(result.summary.document_type_counts.text, 1);
+        assert_eq!(result.summary.document_type_counts.html, 1);
+
+        let names: Vec<_> = result
+            .files
+            .iter()
+            .map(|file| file.relative_path.file_name().unwrap().to_str().unwrap())
+            .collect();
+
+        assert!(names.contains(&"doc1.txt"));
+        assert!(names.contains(&"doc3.html"));
     }
 }

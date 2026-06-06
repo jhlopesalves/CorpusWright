@@ -27,12 +27,9 @@ fn main() {
             );
 
             let config = CleaningConfig {
-                normalize_line_endings: true,
+                lowercase: true,
                 trim_lines: true,
-                collapse_blank_lines: true,
-                lowercase: false,
-                remove_patterns: vec![],
-                replace_patterns: vec![],
+                ..CleaningConfig::default()
             };
 
             let options = ExportOptions {

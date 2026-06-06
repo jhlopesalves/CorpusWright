@@ -71,7 +71,7 @@ setup/
 
 # --- Logs & Runtime Artifacts ---
 logs/
-src/logs/
+legacy/pyside/src/logs/
 *.log
 *.tmp
 *.temp
@@ -108,9 +108,9 @@ ehthumbs.db
 *.iso
 
 # --- Rust Preview Module ---
-rust_preview/target/
-rust_preview/.cargo/
-rust_preview/.rustup/
+legacy/pyside/rust_preview/target/
+legacy/pyside/rust_preview/.cargo/
+legacy/pyside/rust_preview/.rustup/
 
 # --- Miscellaneous ---
 .svn/
@@ -126,4 +126,9 @@ pdf_test.pdf
 # Rust build artefacts
 target/
 **/target/
-**/desktop-tauri-spike/tests
+crates/**/target/
+apps/**/src-tauri/target/
+
+# Node/Web artefacts
+apps/**/node_modules/
+apps/**/dist/

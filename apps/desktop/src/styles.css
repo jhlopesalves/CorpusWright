@@ -10,6 +10,18 @@
   --modal-bg: #252526;
 }
 
+[data-theme="light"] {
+  --bg-color: #f3f3f3;
+  --panel-bg: #ffffff;
+  --text-color: #333333;
+  --text-muted: #666666;
+  --accent-color: #005fb8;
+  --border-color: #e5e5e5;
+  --hover-color: #e5f3ff;
+  --selected-color: #cce8ff;
+  --modal-bg: #ffffff;
+}
+
 body {
   margin: 0;
   font-family: Inter, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -78,8 +90,7 @@ body {
   padding: 4px 0;
 }
 
-.dropdown:hover .dropdown-content,
-.dropdown:focus-within .dropdown-content {
+.dropdown.is-open .dropdown-content {
   display: block;
 }
 
@@ -233,11 +244,53 @@ main {
 }
 
 .corpus-summary {
-  font-size: 0.85rem;
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.summary-header {
+  font-weight: bold;
+  font-size: 0.95rem;
+  color: var(--text-color);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 10px;
+}
+
+.summary-metric {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-metric.full-width {
+  grid-column: 1 / -1;
+}
+
+.summary-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.summary-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.summary-diagnostics {
+  font-size: 0.75rem;
   color: var(--text-muted);
   border-top: 1px solid var(--border-color);
-  padding-top: 10px;
-  line-height: 1.4;
+  padding-top: 8px;
 }
 
 .right-panel {
@@ -307,7 +360,7 @@ pre {
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace;
   font-size: 0.85rem;
   line-height: 1.6;
-  color: #d4d4d4;
+  color: var(--text-color);
   padding: 10px;
 }
 
