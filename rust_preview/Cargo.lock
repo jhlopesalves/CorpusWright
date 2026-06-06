@@ -130,6 +130,7 @@ dependencies = [
  "html2text",
  "pdf-extract",
  "pyo3",
+ "pyo3-build-config",
  "quick-xml",
  "unicode-segmentation",
  "walkdir",

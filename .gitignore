@@ -121,3 +121,8 @@ setup_icon.ico
 AGENTS.md
 smoke.html
 smoke.txt
+pdf_test.pdf
+
+# Rust build artefacts
+target/
+**/target/

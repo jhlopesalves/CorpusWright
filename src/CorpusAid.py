@@ -80,6 +80,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSplitter,
+    QSpinBox,
     QStackedWidget,
     QStatusBar,
     QStyle,
@@ -112,9 +113,7 @@ class AppSignals(QObject):
     error = Signal(str, str)  # file_path, error_message
     warning = Signal(str, str)  # file_path, warning_message
     finished = Signal()
-    update_progress = Signal(
-        int, int, float, str
-    )  # current, total, time_remaining, error
+    update_progress = Signal(int, int, float, str)  # current, total, time_remaining, error
     processing_complete = Signal(list, list)  # processed_results, warnings
 
 
@@ -213,12 +212,8 @@ def processed_corpus_record_from_document(document):
         extraction_method=document._extraction_method,
         warnings=list(document._extraction_warnings),
         metadata=dict(document._extraction_metadata),
-        extracted_character_count=(
-            len(original_text) if original_text is not None else None
-        ),
+        extracted_character_count=(len(original_text) if original_text is not None else None),
     )
-
-
 
 
 # Usage of resource_path updated to the new folder structure:
@@ -230,9 +225,7 @@ documentation_path = resource_path("docs/documentation.html")
 
 PREVIEW_CHAR_LIMIT = 5000
 MAX_DISPLAY_FILES = 5000
-PREVIEW_TRUNCATION_MARKER = (
-    "\n\n[Preview truncated. Open the file to view the full contents.]"
-)
+PREVIEW_TRUNCATION_MARKER = "\n\n[Preview truncated. Open the file to view the full contents.]"
 PREVIEW_BATCH_SIZE = 20
 
 
@@ -243,9 +236,7 @@ def get_spacy_model():
         get_spacy_model.lock = threading.Lock()
     with get_spacy_model.lock:
         if not hasattr(get_spacy_model, "nlp"):
-            get_spacy_model.nlp = spacy.load(
-                "en_core_web_sm", disable=["parser", "ner"]
-            )
+            get_spacy_model.nlp = spacy.load("en_core_web_sm", disable=["parser", "ner"])
             get_spacy_model.nlp.add_pipe("sentencizer")
             get_spacy_model.nlp.max_length = 200000000
     return get_spacy_model.nlp
@@ -359,25 +350,15 @@ class PageDelimiterRemovalModule(PreprocessingModule):
 
 class WhitespaceNormalizationModule(PreprocessingModule):
     def process(self, text):
-        text = re.sub(
-            r"\s+([.,?!;:])", r"\1", text
-        )  # Remove whitespace before punctuation
-        text = re.sub(
-            r"([.,?!;:])(\S)", r"\1 \2", text
-        )  # Add whitespace after punctuation
-        text = re.sub(
-            r"\(\s+", "(", text
-        )  # Remove whitespace after opening parenthesis
-        text = re.sub(
-            r"\s+\)", ")", text
-        )  # Remove whitespace before closing parenthesis
+        text = re.sub(r"\s+([.,?!;:])", r"\1", text)  # Remove whitespace before punctuation
+        text = re.sub(r"([.,?!;:])(\S)", r"\1 \2", text)  # Add whitespace after punctuation
+        text = re.sub(r"\(\s+", "(", text)  # Remove whitespace after opening parenthesis
+        text = re.sub(r"\s+\)", ")", text)  # Remove whitespace before closing parenthesis
         text = re.sub(r"\[\s+", "[", text)  # Remove whitespace after opening bracket
         text = re.sub(r"\s+\]", "]", text)  # Remove whitespace before closing bracket
         text = re.sub(r"\{\s+", "{", text)  # Remove whitespace after opening brace
         text = re.sub(r"\s+\}", "}", text)  # Remove whitespace before closing brace
-        text = re.sub(
-            r"\s{2,}", " ", text
-        )  # Replace multiple spaces with a single space
+        text = re.sub(r"\s{2,}", " ", text)  # Replace multiple spaces with a single space
         return text.strip()
 
 
@@ -469,9 +450,7 @@ class HTMLStripperModule(PreprocessingModule):
 class DiacriticRemovalModule(PreprocessingModule):
     def process(self, text):
         return "".join(
-            c
-            for c in unicodedata.normalize("NFD", text)
-            if unicodedata.category(c) != "Mn"
+            c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn"
         )
 
 
@@ -485,9 +464,7 @@ class GreekLetterRemovalModule(PreprocessingModule):
 class CyrillicRemovalModule(PreprocessingModule):
     def process(self, text):
         return "".join(
-            char
-            for char in text
-            if not unicodedata.name(char, "").startswith("CYRILLIC")
+            char for char in text if not unicodedata.name(char, "").startswith("CYRILLIC")
         )
 
 
@@ -502,9 +479,7 @@ class UnicodeCategoryFilterModule(PreprocessingModule):
 
     def process(self, text):
         return "".join(
-            char
-            for char in text
-            if unicodedata.category(char) not in self.categories_to_remove
+            char for char in text if unicodedata.category(char) not in self.categories_to_remove
         )
 
 
@@ -616,7 +591,6 @@ class Document:
 
         return preview_text, truncated
 
-
     def get_processed_preview(self, limit):
         if self._processed_text is None:
             return self.get_original_preview(limit)
@@ -638,18 +612,14 @@ class Document:
             self.history_index -= 1
             self._processed_text = self.history[self.history_index]
             self.is_modified = self._processed_text != self.original_text
-            logging.debug(
-                f"Undo performed. Current history index: {self.history_index}"
-            )
+            logging.debug(f"Undo performed. Current history index: {self.history_index}")
 
     def redo(self):
         if self.history_index < len(self.history) - 1:
             self.history_index += 1
             self._processed_text = self.history[self.history_index]
             self.is_modified = self._processed_text != self.original_text
-            logging.debug(
-                f"Redo performed. Current history index: {self.history_index}"
-            )
+            logging.debug(f"Redo performed. Current history index: {self.history_index}")
 
 
 class DocumentProcessor:
@@ -725,9 +695,7 @@ class DocumentProcessor:
 
         # **2. Removal Modules**
         if self.parameters["chars_to_remove"]:
-            self.pipeline.add_module(
-                CharacterFilterModule(self.parameters["chars_to_remove"])
-            )
+            self.pipeline.add_module(CharacterFilterModule(self.parameters["chars_to_remove"]))
         if self.parameters["remove_page_numbers"]:
             self.pipeline.add_module(PageNumberRemovalModule())
         if self.parameters["remove_roman_page_numbers"]:
@@ -762,9 +730,7 @@ class DocumentProcessor:
 
         # **6. Regex Substitution**
         if self.parameters["regex_pattern"]:
-            self.pipeline.add_module(
-                RegexSubstitutionModule(self.parameters["regex_pattern"])
-            )
+            self.pipeline.add_module(RegexSubstitutionModule(self.parameters["regex_pattern"]))
 
         # **7. Final Normalizations (if any)**
         # Removed redundant additions
@@ -876,9 +842,7 @@ class FileManager:
         return new_documents
 
     def remove_files(self, file_paths):
-        self.documents = [
-            doc for doc in self.documents if doc.file_path not in file_paths
-        ]
+        self.documents = [doc for doc in self.documents if doc.file_path not in file_paths]
 
     def clear_files(self):
         self.documents.clear()
@@ -934,7 +898,7 @@ class FileListWidget(QListWidget):
         else:
             super().dropEvent(event)
             source_row = self.currentRow()
-            destination_row = self.row(self.itemAt(event.pos()))
+            destination_row = self.row(self.itemAt(event.position().toPoint()))
             if source_row != destination_row:
                 item = self.takeItem(source_row)
                 self.insertItem(destination_row, item)
@@ -997,86 +961,86 @@ class ThemeManager:
     def get_stylesheet(self):
         return f"""
             QMainWindow, QWidget {{
-                background-color: {self.custom_colors['background']};
-                color: {self.custom_colors['text']};
+                background-color: {self.custom_colors["background"]};
+                color: {self.custom_colors["text"]};
             }}
             QPushButton {{
-                background-color: {self.custom_colors['primary']};
-                color: {self.custom_colors['text']};
+                background-color: {self.custom_colors["primary"]};
+                color: {self.custom_colors["text"]};
                 border: none;
                 padding: 5px 10px;
                 border-radius: 3px;
             }}
             QPushButton:hover {{
-                background-color: {self.custom_colors['secondary']};
+                background-color: {self.custom_colors["secondary"]};
             }}
             QTextEdit, QListWidget, QPlainTextEdit, QWidget#reportWidget {{
-                border: 1px solid {self.custom_colors['border']};
-                background-color: {self.custom_colors['widget_background']};
-                color: {self.custom_colors['text']};
+                border: 1px solid {self.custom_colors["border"]};
+                background-color: {self.custom_colors["widget_background"]};
+                color: {self.custom_colors["text"]};
                 border-radius: 5px;
                 padding: 5px;
             }}
             QLabel#sectionLabel {{
-                color: {self.custom_colors['primary']};
+                color: {self.custom_colors["primary"]};
                 font-size: 16px;
                 font-weight: bold;
                 margin-bottom: 10px;
             }}
             QLabel#reportValue {{
-                color: {self.custom_colors['report_text']};
+                color: {self.custom_colors["report_text"]};
                 font-size: 24px;
                 font-weight: bold;
             }}
             QLabel#reportDescription {{
-                color: {self.custom_colors['report_description']};
+                color: {self.custom_colors["report_description"]};
                 font-size: 12px;
             }}
             QWidget#reportWidget {{
-                background-color: {self.custom_colors['report_background']};
+                background-color: {self.custom_colors["report_background"]};
             }}
             QTabWidget::pane {{
-                border: 1px solid {self.custom_colors['border']};
+                border: 1px solid {self.custom_colors["border"]};
                 border-radius: 5px;
             }}
             QTabBar::tab {{
-                background-color: {self.custom_colors['widget_background']};
-                color: {self.custom_colors['text']};
+                background-color: {self.custom_colors["widget_background"]};
+                color: {self.custom_colors["text"]};
                 padding: 5px 10px;
                 border-top-left-radius: 3px;
                 border-top-right-radius: 3px;
             }}
             QTabBar::tab:selected {{
-                background-color: {self.custom_colors['primary']};
-                color: {self.custom_colors['text']};
+                background-color: {self.custom_colors["primary"]};
+                color: {self.custom_colors["text"]};
             }}
             QLineEdit {{
-                border: 1px solid {self.custom_colors['border']};
-                background-color: {self.custom_colors['widget_background']};
-                color: {self.custom_colors['text']};
+                border: 1px solid {self.custom_colors["border"]};
+                background-color: {self.custom_colors["widget_background"]};
+                color: {self.custom_colors["text"]};
                 padding: 3px;
                 border-radius: 3px;
             }}
             QMenuBar {{
-                background-color: {self.custom_colors['background']};
-                color: {self.custom_colors['text']};
+                background-color: {self.custom_colors["background"]};
+                color: {self.custom_colors["text"]};
             }}
             QMenuBar::item {{
                 background-color: transparent;
             }}
             QMenuBar::item:selected {{
-                background-color: {self.custom_colors['secondary']};
+                background-color: {self.custom_colors["secondary"]};
             }}
             QMenuBar::item:pressed {{
-                background-color: {self.custom_colors['primary']};
+                background-color: {self.custom_colors["primary"]};
             }}
             QMenu {{
-                background-color: {self.custom_colors['background']};
-                color: {self.custom_colors['text']};
-                border: 1px solid {self.custom_colors['border']};
+                background-color: {self.custom_colors["background"]};
+                color: {self.custom_colors["text"]};
+                border: 1px solid {self.custom_colors["border"]};
             }}
             QMenu::item:selected {{
-                background-color: {self.custom_colors['secondary']};
+                background-color: {self.custom_colors["secondary"]};
             }}
         """
 
@@ -1150,9 +1114,7 @@ class AdvancedPatternBuilder(QWizard):
         start_edit = QLineEdit()
         self.pattern_table.setCellWidget(row_position, 0, start_edit)
         end_type_combo = QComboBox()
-        end_type_combo.addItems(
-            ["Single Number", "Multiple Numbers", "Specific Sequence"]
-        )
+        end_type_combo.addItems(["Single Number", "Multiple Numbers", "Specific Sequence"])
         self.pattern_table.setCellWidget(row_position, 1, end_type_combo)
         end_type_combo.currentIndexChanged.connect(
             lambda index, row=row_position: self.updateEndCondition(row, index)
@@ -1221,9 +1183,7 @@ class AdvancedPatternBuilder(QWizard):
             final_pattern = "|".join(patterns)
             if self.whole_words.isChecked():
                 final_pattern = rf"\b({final_pattern})\b"
-            flags = re.DOTALL | (
-                0 if self.case_sensitive.isChecked() else re.IGNORECASE
-            )
+            flags = re.DOTALL | (0 if self.case_sensitive.isChecked() else re.IGNORECASE)
             self.final_pattern = re.compile(final_pattern, flags)
             self.pattern_preview.setPlainText(final_pattern)
             self.explanation.setText(f"This pattern will match: {', '.join(patterns)}")
@@ -1266,9 +1226,7 @@ class AdvancedPatternBuilder(QWizard):
                     self,
                 )
             else:
-                ErrorHandler.show_warning(
-                    f"Found {len(matches)} matches.", "Matches Found", self
-                )
+                ErrorHandler.show_warning(f"Found {len(matches)} matches.", "Matches Found", self)
         except Exception as e:
             ErrorHandler.show_error(
                 f"An error occurred while testing the pattern:\n{str(e)}",
@@ -1470,9 +1428,7 @@ class ParametersDialog(QDialog):
                 checkbox.setToolTip(self.descriptions[key])
 
                 info_button = QToolButton()
-                info_button.setIcon(
-                    self.style().standardIcon(QStyle.SP_MessageBoxInformation)
-                )
+                info_button.setIcon(self.style().standardIcon(QStyle.SP_MessageBoxInformation))
                 info_button.setToolTip(self.descriptions[key])
                 info_button.setFixedSize(16, 16)
                 info_button.setStyleSheet(
@@ -1496,15 +1452,11 @@ class ParametersDialog(QDialog):
             for row_data in self.pattern_data:
                 dialog.addPattern()
                 row_position = dialog.pattern_table.rowCount() - 1
-                dialog.pattern_table.cellWidget(row_position, 0).setText(
-                    row_data["start"]
-                )
+                dialog.pattern_table.cellWidget(row_position, 0).setText(row_data["start"])
                 dialog.pattern_table.cellWidget(row_position, 1).setCurrentText(
                     row_data["end_type"]
                 )
-                dialog.pattern_table.cellWidget(row_position, 2).setText(
-                    row_data["end"]
-                )
+                dialog.pattern_table.cellWidget(row_position, 2).setText(row_data["end"])
                 dialog.pattern_table.cellWidget(row_position, 3).setText(
                     row_data["number_length"]
                 )
@@ -1526,9 +1478,7 @@ class ParametersDialog(QDialog):
                     logging.error(f"Invalid regex pattern: {str(e)}")
 
     def open_char_selection(self):
-        dialog = CharacterSelectionDialog(
-            self.parameters.get("chars_to_remove", []), self
-        )
+        dialog = CharacterSelectionDialog(self.parameters.get("chars_to_remove", []), self)
         if dialog.exec():
             self.parameters["chars_to_remove"] = dialog.get_selected_chars()
             self.update_char_list()
@@ -1687,9 +1637,7 @@ class FileLoadingDialog(QDialog):
 
 class DirectoryLoadingWorker(QObject):
     finished = Signal(list)  # new_documents
-    update_progress = Signal(
-        int, int, float, str
-    )  # current, total, time_remaining, error
+    update_progress = Signal(int, int, float, str)  # current, total, time_remaining, error
 
     def __init__(self, file_manager, directory, signals):
         super().__init__()
@@ -1701,8 +1649,13 @@ class DirectoryLoadingWorker(QObject):
     @Slot()
     def run(self):
         try:
+            start_time = time.time()
             new_documents = self.file_manager.add_directory(
                 self.directory, self.signals, self.is_cancelled
+            )
+            elapsed = time.time() - start_time
+            logging.info(
+                f"Directory scan/load start and finish: {len(new_documents)} files in {elapsed:.2f}s"
             )
             if not self._is_cancelled:
                 self.signals.processing_complete.emit(
@@ -1719,7 +1672,6 @@ class DirectoryLoadingWorker(QObject):
 
     def is_cancelled(self):
         return self._is_cancelled
-
 
 
 class DocumentLoaderWorker(QObject):
@@ -1756,6 +1708,65 @@ class DocumentLoaderWorker(QObject):
         except Exception as exc:
             if not self._cancelled:
                 self.error.emit(self.token, self.file_path, str(exc))
+
+
+class CorpusPreviewWorker(QObject):
+    finished = Signal(int, str, str)  # token, original_preview, processed_preview
+    error = Signal(int, str)  # token, message
+
+    def __init__(self, documents, token, max_chars, include_paths, is_processed):
+        super().__init__()
+        self.documents = documents
+        self.token = token
+        self.max_chars = max_chars
+        self.include_paths = include_paths
+        self.is_processed = is_processed
+        self._cancelled = False
+
+    def cancel(self):
+        self._cancelled = True
+
+    @Slot()
+    def run(self):
+        if self._cancelled:
+            return
+        try:
+            start_time = time.time()
+            parts = []
+            total = len(self.documents)
+            for i, doc in enumerate(self.documents):
+                if self._cancelled:
+                    return
+                header = f"\nFILE {i + 1:03d} / {total}\n" if total > 1 else ""
+                if self.include_paths and header:
+                    header += f"{doc.file_path}\n"
+                elif total == 1 and self.include_paths:
+                    header = f"{doc.file_path}\n\n"
+
+                if self.is_processed:
+                    preview, trunc = doc.get_processed_preview(self.max_chars)
+                else:
+                    preview, trunc = doc.get_original_preview(self.max_chars)
+
+                if trunc:
+                    preview += "\n[...TRUNCATED...]"
+
+                parts.append(header + preview)
+
+            elapsed = time.time() - start_time
+            mode = "Preview Processed" if self.is_processed else "Preview Original"
+            logging.info(
+                f"Preview generated: mode={mode}, files={total}, chars={self.max_chars}, elapsed={elapsed:.2f}s"
+            )
+
+            result = "".join(parts).strip()
+            if self.is_processed:
+                self.finished.emit(self.token, "", result)
+            else:
+                self.finished.emit(self.token, result, "")
+        except Exception as exc:
+            if not self._cancelled:
+                self.error.emit(self.token, str(exc))
 
 
 class ReportWorker(QObject):
@@ -1872,7 +1883,6 @@ class ReportWorker(QObject):
         return batch_words, batch_size
 
 
-
 class PreprocessorGUI(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1884,9 +1894,7 @@ class PreprocessorGUI(QMainWindow):
         self.base_path = os.path.dirname(os.path.abspath(__file__))
         self.assets_path = os.path.join(self.base_path, "assets")
         self.icon_path = resource_path(os.path.join("assets", "my_icon.ico"))
-        self.font_path = resource_path(
-            os.path.join("assets", "fonts", "Roboto-Regular.ttf")
-        )
+        self.font_path = resource_path(os.path.join("assets", "fonts", "Roboto-Regular.ttf"))
         self.current_file = None
         self.corpus_name = "Untitled Corpus"
         self.thread_pool = QThreadPool()
@@ -1978,7 +1986,9 @@ class PreprocessorGUI(QMainWindow):
         self.text_tabs.setEnabled(False)
         self._set_busy_cursor(True)
 
-    def _update_loading_indicator(self, source, token, value=None, message=None, determinate=None):
+    def _update_loading_indicator(
+        self, source, token, value=None, message=None, determinate=None
+    ):
         if self._active_loading_token != (source, token):
             return
         if determinate is not None:
@@ -1998,6 +2008,7 @@ class PreprocessorGUI(QMainWindow):
             return
         self._set_busy_cursor(False)
         self._force_hide_loading_indicator()
+
     def resource_path(self, relative_path):
         """Get absolute path to resource, works for dev and for PyInstaller"""
         try:
@@ -2111,6 +2122,12 @@ class PreprocessorGUI(QMainWindow):
         self.toolbar.addAction(self.save_action)
         self.toolbar.addAction(self.export_processed_corpus_action)
 
+        self.process_corpus_action = QAction(
+            QIcon.fromTheme("system-run"), "Process Loaded Corpus", self
+        )
+        self.process_corpus_action.triggered.connect(self.process_files)
+        self.toolbar.addAction(self.process_corpus_action)
+
     def create_action(self, text, icon, shortcut, tooltip, callback):
         action = QAction(QIcon.fromTheme(icon, QIcon()), text, self)
         if shortcut:
@@ -2143,9 +2160,7 @@ class PreprocessorGUI(QMainWindow):
         self.file_list = FileListWidget()
         self.file_list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.file_list.files_added.connect(lambda docs: self.update_report())
-        self.file_list.files_removed.connect(
-            lambda paths: self.file_manager.remove_files(paths)
-        )
+        self.file_list.files_removed.connect(lambda paths: self.file_manager.remove_files(paths))
         self.file_list.itemSelectionChanged.connect(self.refresh_display)
         file_list_layout.addWidget(self.file_list)
         left_layout.addWidget(file_list_widget)
@@ -2173,6 +2188,49 @@ class PreprocessorGUI(QMainWindow):
         preview_loading_layout.addWidget(self.preview_loading_label)
         preview_loading_layout.addWidget(self.preview_loading_bar, 1)
         self.preview_loading_widget.hide()
+
+        # Preview Control Panel
+        preview_panel = QWidget()
+        preview_layout = QHBoxLayout(preview_panel)
+        preview_layout.setContentsMargins(0, 0, 0, 0)
+        preview_layout.setSpacing(10)
+
+        self.preview_mode_combo = QComboBox()
+        self.preview_mode_combo.addItems(["Selected file", "Selected files", "First N files"])
+        self.preview_mode_combo.currentTextChanged.connect(self._toggle_preview_controls)
+
+        self.preview_count_spin = QSpinBox()
+        self.preview_count_spin.setRange(1, 1000)
+        self.preview_count_spin.setValue(50)
+        self.preview_count_spin.setPrefix("Files: ")
+
+        self.preview_chars_spin = QSpinBox()
+        self.preview_chars_spin.setRange(100, 50000)
+        self.preview_chars_spin.setSingleStep(100)
+        self.preview_chars_spin.setValue(2000)
+        self.preview_chars_spin.setPrefix("Max chars: ")
+
+        self.preview_paths_check = QCheckBox("Paths")
+        self.preview_paths_check.setChecked(True)
+
+        self.preview_original_btn = QPushButton("Preview Original")
+        self.preview_original_btn.clicked.connect(self.preview_original_action)
+
+        self.preview_processed_btn = QPushButton("Preview Processed")
+        self.preview_processed_btn.clicked.connect(self.preview_processed_action)
+
+        preview_layout.addWidget(QLabel("Preview:"))
+        preview_layout.addWidget(self.preview_mode_combo)
+        preview_layout.addWidget(self.preview_count_spin)
+        preview_layout.addWidget(self.preview_chars_spin)
+        preview_layout.addWidget(self.preview_paths_check)
+        preview_layout.addStretch()
+        preview_layout.addWidget(self.preview_original_btn)
+        preview_layout.addWidget(self.preview_processed_btn)
+
+        self._toggle_preview_controls(self.preview_mode_combo.currentText())
+
+        text_layout.addWidget(preview_panel)
 
         self.text_tabs = QTabWidget()
         self.original_text = QPlainTextEdit()
@@ -2270,9 +2328,7 @@ class PreprocessorGUI(QMainWindow):
 
         self.report_items = {
             "total_files": self.create_report_item("Total Files Processed", "0"),
-            "total_size": self.create_report_item(
-                "Total Size of Processed Files", "0 MB"
-            ),
+            "total_size": self.create_report_item("Total Size of Processed Files", "0 MB"),
             "avg_size": self.create_report_item("Average File Size", "0 MB"),
             "total_words": self.create_report_item("Total Word Count", "0"),
             "avg_words": self.create_report_item("Average Word Count per File", "0"),
@@ -2333,9 +2389,7 @@ class PreprocessorGUI(QMainWindow):
                     if not pixmap.isNull():
                         painter = QPainter(pixmap)
                         if painter.isActive():
-                            painter.setCompositionMode(
-                                QPainter.CompositionMode_SourceIn
-                            )
+                            painter.setCompositionMode(QPainter.CompositionMode_SourceIn)
                             painter.fillRect(pixmap.rect(), icon_color)
                             painter.end()
                             action.setIcon(QIcon(pixmap))
@@ -2366,9 +2420,7 @@ class PreprocessorGUI(QMainWindow):
                 # Removed immediate processing to decouple registration from execution
                 # Optional: Highlight the added selection without altering scroll position
                 extra_selection = QTextEdit.ExtraSelection()
-                extra_selection.format.setBackground(
-                    QColor("#FFCCCC")
-                )  # Light red background
+                extra_selection.format.setBackground(QColor("#FFCCCC"))  # Light red background
                 extra_selection.cursor = self.processed_text.textCursor()
                 extra_selection.cursor.clearSelection()
                 self.processed_text.setExtraSelections([extra_selection])
@@ -2394,13 +2446,15 @@ class PreprocessorGUI(QMainWindow):
             self, "Select files", "", supported_file_dialog_filter()
         )
         if files:
+            start_time = time.time()
             new_documents = self.file_manager.add_files(files)
             if new_documents:
-                for doc in new_documents:
-                    item = QListWidgetItem(doc.file_path)
-                    self.file_list.addItem(item)
+                self.file_list.setUpdatesEnabled(False)
+                self.file_list.addItems([doc.file_path for doc in new_documents])
+                self.file_list.setUpdatesEnabled(True)
                 self.update_status_bar()
-                self.process_files()
+                elapsed = time.time() - start_time
+                logging.info(f"File list populated: {len(new_documents)} items in {elapsed:.2f}s")
             else:
                 QMessageBox.information(
                     self, "No New Files", "All selected files are already loaded."
@@ -2442,24 +2496,22 @@ class PreprocessorGUI(QMainWindow):
         if hasattr(self, "loading_dialog") and self.loading_dialog.isVisible():
             self.loading_dialog.close()
         if new_documents:
-            for doc in new_documents:
-                item = QListWidgetItem(doc.file_path)
-                self.file_list.addItem(item)
+            start_time = time.time()
+            self.file_list.setUpdatesEnabled(False)
+            self.file_list.addItems([doc.file_path for doc in new_documents])
+            self.file_list.setUpdatesEnabled(True)
             self.update_status_bar()
-            self.process_files()
+            elapsed = time.time() - start_time
+            logging.info(f"File list populated: {len(new_documents)} items in {elapsed:.2f}s")
         else:
-            self.status_bar.showMessage(
-                "Operation cancelled or no new files added.", 5000
-            )
+            self.status_bar.showMessage("Operation cancelled or no new files added.", 5000)
 
     def save_file(self):
         if not self.file_manager.documents:
             QMessageBox.warning(self, "Save Failed", "No files to save.")
             return
 
-        modified_documents = [
-            doc for doc in self.file_manager.documents if doc.is_modified
-        ]
+        modified_documents = [doc for doc in self.file_manager.documents if doc.is_modified]
         if not modified_documents:
             QMessageBox.information(self, "Save", "No modified files to save.")
             return
@@ -2535,9 +2587,7 @@ class PreprocessorGUI(QMainWindow):
             QMessageBox.warning(self, "Export Failed", "No files to export.")
             return
 
-        output_directory = QFileDialog.getExistingDirectory(
-            self, "Export Processed Corpus"
-        )
+        output_directory = QFileDialog.getExistingDirectory(self, "Export Processed Corpus")
         if not output_directory:
             self.status_bar.showMessage("Export cancelled.", 5000)
             return
@@ -2561,8 +2611,7 @@ class PreprocessorGUI(QMainWindow):
         self._set_busy_cursor(True)
         try:
             records = [
-                processed_corpus_record_from_document(doc)
-                for doc in self.file_manager.documents
+                processed_corpus_record_from_document(doc) for doc in self.file_manager.documents
             ]
             result = write_processed_corpus_export(
                 records,
@@ -2616,9 +2665,7 @@ class PreprocessorGUI(QMainWindow):
             return
 
         # Show the processing dialog
-        self.processing_dialog = FileLoadingDialog(
-            self, title="Processing Files..."
-        )
+        self.processing_dialog = FileLoadingDialog(self, title="Processing Files...")
         self.processing_dialog.show()
         self.signals.update_progress.connect(self.processing_dialog.update_progress)
 
@@ -2644,12 +2691,8 @@ class PreprocessorGUI(QMainWindow):
                 if self.file_manager.documents
                 else 0
             )
-            avg_speed = (
-                self.processed_size / self.total_time if self.total_time > 0 else 0
-            )
-            status_message = (
-                f"Progress: {progress:.2f}% | Avg. Speed: {avg_speed:.2f} B/s"
-            )
+            avg_speed = self.processed_size / self.total_time if self.total_time > 0 else 0
+            status_message = f"Progress: {progress:.2f}% | Avg. Speed: {avg_speed:.2f} B/s"
             if message:
                 status_message += f" | {message}"
             if error:
@@ -2726,17 +2769,12 @@ class PreprocessorGUI(QMainWindow):
         self.refresh_display()
 
         if self.warnings:
-            warning_msg = "\n".join(
-                f"{file}: {warning}" for file, warning in self.warnings
-            )
+            warning_msg = "\n".join(f"{file}: {warning}" for file, warning in self.warnings)
             QMessageBox.warning(
                 self,
                 "Processing Warnings",
                 f"Warnings during processing:\n\n{warning_msg}",
             )
-
-
-
 
     def open_parameters_dialog(self):
         dialog = ParametersDialog(self.processor.get_parameters(), self)
@@ -2744,6 +2782,10 @@ class PreprocessorGUI(QMainWindow):
             new_parameters = dialog.get_parameters()
             self.processor.set_parameters(new_parameters)
             self.processor.update_pipeline()
+            self.status_bar.showMessage(
+                "Processing settings updated. Click 'Preview Processed' to preview changes or 'Process Loaded Corpus' to process all loaded files.",
+                10000,
+            )
 
     def show_about_dialog(self):
         QMessageBox.about(
@@ -2935,9 +2977,7 @@ class PreprocessorGUI(QMainWindow):
         self.current_occurrence_index = (self.current_occurrence_index + 1) % len(
             self.search_results
         )
-        self.highlight_search_term(
-            active_text_edit, search_term, self.current_occurrence_index
-        )
+        self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
         self.goto_occurrence(active_text_edit, self.current_occurrence_index)
         self.update_occurrence_label()
 
@@ -2967,9 +3007,7 @@ class PreprocessorGUI(QMainWindow):
         self.current_occurrence_index = (self.current_occurrence_index - 1) % len(
             self.search_results
         )
-        self.highlight_search_term(
-            active_text_edit, search_term, self.current_occurrence_index
-        )
+        self.highlight_search_term(active_text_edit, search_term, self.current_occurrence_index)
         self.goto_occurrence(active_text_edit, self.current_occurrence_index)
         self.update_occurrence_label()
 
@@ -2978,11 +3016,7 @@ class PreprocessorGUI(QMainWindow):
 
     def update_occurrence_label(self):
         total = len(self.search_results)
-        current = (
-            self.current_occurrence_index + 1
-            if self.current_occurrence_index >= 0
-            else 0
-        )
+        current = self.current_occurrence_index + 1 if self.current_occurrence_index >= 0 else 0
         self.occurrence_label.setText(f"{current}/{total}")
 
     def undo(self):
@@ -3017,11 +3051,109 @@ class PreprocessorGUI(QMainWindow):
                         item.setText(doc.file_path)
                 break
 
+    def _toggle_preview_controls(self, mode_text):
+        enabled = mode_text == "First N files"
+        self.preview_count_spin.setEnabled(enabled)
+
+    def preview_original_action(self):
+        self._trigger_preview(is_processed=False)
+
+    def preview_processed_action(self):
+        self._trigger_preview(is_processed=True)
+
+    def _trigger_preview(self, is_processed):
+        mode = self.preview_mode_combo.currentText()
+        max_chars = self.preview_chars_spin.value()
+        include_paths = self.preview_paths_check.isChecked()
+
+        docs_to_preview = []
+        if mode == "First N files":
+            n_files = self.preview_count_spin.value()
+            docs_to_preview = self.file_manager.documents[:n_files]
+        elif mode == "Selected files":
+            paths = [item.text().strip("* ") for item in self.file_list.selectedItems()]
+            docs_to_preview = [self.file_manager.get_document_by_path(p) for p in paths if p]
+            docs_to_preview = [d for d in docs_to_preview if d]
+        elif mode == "Selected file":
+            selected_items = self.file_list.selectedItems()
+            if len(selected_items) == 1:
+                path = selected_items[0].text().strip("* ")
+                doc = self.file_manager.get_document_by_path(path)
+                if doc:
+                    docs_to_preview = [doc]
+            elif len(selected_items) > 1:
+                QMessageBox.warning(
+                    self,
+                    "Preview Error",
+                    "Multiple files selected. Please switch preview mode to 'Selected files'.",
+                )
+                return
+            else:
+                QMessageBox.warning(self, "Preview Error", "Please select a file to preview.")
+                return
+
+        if not docs_to_preview:
+            return
+
+        self.original_text.clear()
+        self.processed_text.clear()
+        self._load_corpus_preview_async(docs_to_preview, max_chars, include_paths, is_processed)
+
+    def _load_corpus_preview_async(self, documents, max_chars, include_paths, is_processed):
+        self._cancel_document_loader()
+        token = self._next_document_token()
+        self.document_loader_worker = CorpusPreviewWorker(
+            documents, token, max_chars, include_paths, is_processed
+        )
+        self.document_loader_thread = QThread()
+        self.document_loader_worker.moveToThread(self.document_loader_thread)
+        self.document_loader_thread.started.connect(self.document_loader_worker.run)
+        self.document_loader_worker.finished.connect(self._handle_corpus_preview_loaded)
+        self.document_loader_worker.error.connect(self._handle_document_error)
+        self.document_loader_worker.finished.connect(lambda *_: self._cleanup_document_loader())
+        self.document_loader_worker.error.connect(lambda *_: self._cleanup_document_loader())
+        self.document_loader_thread.start()
+
+        mode_str = "processed" if is_processed else "original"
+        message = f"Generating {mode_str} preview for {len(documents)} files..."
+        self._show_loading_indicator("document", token, message, determinate=False)
+        self.status_bar.showMessage(message)
+
+    def _handle_corpus_preview_loaded(self, token, original_preview, processed_preview):
+        if token != self.document_request_token:
+            return
+        self._hide_loading_indicator("document", token)
+
+        if original_preview:
+            self.original_text.setPlainText(original_preview)
+            self.text_tabs.setCurrentWidget(self.original_text)
+        elif processed_preview:
+            self.processed_text.setPlainText(processed_preview)
+            self.text_tabs.setCurrentWidget(self.processed_text)
+
+        self.status_bar.showMessage(f"Displaying corpus preview", 5000)
+
     def refresh_display(self):
         self.stop_corpus_preview()
         self._cancel_document_loader()
 
         selected_items = self.file_list.selectedItems()
+        mode = (
+            self.preview_mode_combo.currentText()
+            if hasattr(self, "preview_mode_combo")
+            else "Selected file"
+        )
+
+        if mode == "Selected files" and len(selected_items) > 1:
+            self.current_file = None
+            message = (
+                f"{len(selected_items)} files selected.\n\n"
+                "Click 'Preview Original' or 'Preview Processed' to generate a multi-file preview."
+            )
+            self.original_text.setPlainText(message)
+            self.processed_text.setPlainText(message)
+            self.status_bar.showMessage(f"{len(selected_items)} files selected.", 5000)
+            return
 
         if len(selected_items) == 1:
             selected_file_path = selected_items[0].text().strip("* ")
@@ -3044,12 +3176,11 @@ class PreprocessorGUI(QMainWindow):
                     self.processed_text.clear()
                     self._load_document_async(doc)
 
-
         elif len(selected_items) > 1:
             self.current_file = None
             message = (
                 f"{len(selected_items)} files selected.\n\n"
-                "Please select a single file to view its content."
+                "Please select a single file or switch preview mode to 'Selected files'."
             )
             self.original_text.setPlainText(message)
             self.processed_text.setPlainText(message)
@@ -3068,7 +3199,6 @@ class PreprocessorGUI(QMainWindow):
                 self.processed_text.clear()
             self.status_bar.clearMessage()
 
-
     def _next_document_token(self):
         self.document_request_token += 1
         return self.document_request_token
@@ -3076,7 +3206,9 @@ class PreprocessorGUI(QMainWindow):
     def _load_document_async(self, doc):
         self._cancel_document_loader()
         token = self._next_document_token()
-        self.document_loader_worker = DocumentLoaderWorker(doc.file_path, doc._processed_text, token)
+        self.document_loader_worker = DocumentLoaderWorker(
+            doc.file_path, doc._processed_text, token
+        )
         self.document_loader_thread = QThread()
         self.document_loader_worker.moveToThread(self.document_loader_thread)
         self.document_loader_thread.started.connect(self.document_loader_worker.run)
@@ -3101,7 +3233,9 @@ class PreprocessorGUI(QMainWindow):
             if not doc.history:
                 doc.history = [doc._processed_text]
                 doc.history_index = 0
-            display_processed = doc._processed_text if doc._processed_text is not None else processed_text
+            display_processed = (
+                doc._processed_text if doc._processed_text is not None else processed_text
+            )
         else:
             display_processed = processed_text
         self.original_text.setPlainText(original_text)
@@ -3121,7 +3255,6 @@ class PreprocessorGUI(QMainWindow):
             "Load Error",
             f"Unable to load {os.path.basename(path)}:\\n{message}",
         )
-
 
     def _cleanup_document_loader(self):
         if self.document_loader_worker:
@@ -3194,9 +3327,7 @@ class PreprocessorGUI(QMainWindow):
                     formatted_value = str(value)
                 if key.endswith("_size"):
                     formatted_value += " MB"
-                self.report_items[key].findChild(QLabel, "reportValue").setText(
-                    formatted_value
-                )
+                self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
 
     def display_original_texts(self):
         if self.file_manager.documents:
@@ -3236,9 +3367,7 @@ class PreprocessorGUI(QMainWindow):
                     formatted_value = str(value)
                 if key.endswith("_size"):
                     formatted_value += " MB"
-                self.report_items[key].findChild(QLabel, "reportValue").setText(
-                    formatted_value
-                )
+                self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
         self._cleanup_report_worker()
 
     def _cleanup_report_worker(self):
@@ -3284,9 +3413,7 @@ class PreprocessorGUI(QMainWindow):
                     formatted_value = str(value)
                 if key.endswith("_size"):
                     formatted_value += " MB"
-                self.report_items[key].findChild(QLabel, "reportValue").setText(
-                    formatted_value
-                )
+                self.report_items[key].findChild(QLabel, "reportValue").setText(formatted_value)
 
     def calculate_total_size(self, processed_results):
         total_size = 0

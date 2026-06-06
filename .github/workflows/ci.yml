@@ -48,11 +48,11 @@ jobs:
 
       - name: Check Rust crate
         working-directory: rust_preview
-        run: cargo check
+        run: cargo check --no-default-features
 
       - name: Run Rust tests
         working-directory: rust_preview
-        run: cargo test
+        run: cargo test --no-default-features
 
   native-extension:
     name: Native extension import (${{ matrix.os }})

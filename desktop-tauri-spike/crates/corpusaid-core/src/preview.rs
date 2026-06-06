@@ -1,0 +1,510 @@
+use crate::clean::{CleaningConfig, clean_text};
+use crate::scan::{DocumentRecord, DocumentType};
+use serde::{Deserialize, Serialize};
+use std::fs::File;
+use std::io::Read;
+use std::path::PathBuf;
+
+/// Configuration options for generating file previews.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PreviewOptions {
+    pub max_chars_per_file: usize,
+    pub include_paths: bool,
+    pub max_files: Option<usize>,
+}
+
+impl Default for PreviewOptions {
+    fn default() -> Self {
+        Self {
+            max_chars_per_file: 4_000,
+            include_paths: true,
+            max_files: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PreviewWarningKind {
+    InvalidUtf8,
+    Truncated,
+    MaxFilesReached,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PreviewWarning {
+    pub source_path: Option<PathBuf>,
+    pub relative_path: Option<PathBuf>,
+    pub kind: PreviewWarningKind,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FilePreview {
+    pub source_path: PathBuf,
+    pub relative_path: PathBuf,
+    pub document_type: DocumentType,
+    pub text: String,
+    pub source_size_bytes: u64,
+    pub included_char_count: usize,
+    pub truncated: bool,
+    pub warnings: Vec<PreviewWarning>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CombinedPreview {
+    pub files: Vec<FilePreview>,
+    pub combined_text: String,
+    pub total_files_previewed: usize,
+    pub total_characters_included: usize,
+    pub warnings: Vec<PreviewWarning>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum PreviewError {
+    Io { path: PathBuf, message: String },
+}
+
+pub fn preview_file(
+    record: &DocumentRecord,
+    options: &PreviewOptions,
+) -> Result<FilePreview, PreviewError> {
+    let read = read_bounded_lossy_text(&record.source_path, options.max_chars_per_file)?;
+    let mut warnings = Vec::new();
+
+    if read.invalid_utf8 {
+        warnings.push(PreviewWarning {
+            source_path: Some(record.source_path.clone()),
+            relative_path: Some(record.relative_path.clone()),
+            kind: PreviewWarningKind::InvalidUtf8,
+            message: "Invalid UTF-8 was replaced with the Unicode replacement character."
+                .to_string(),
+        });
+    }
+
+    if read.truncated {
+        warnings.push(PreviewWarning {
+            source_path: Some(record.source_path.clone()),
+            relative_path: Some(record.relative_path.clone()),
+            kind: PreviewWarningKind::Truncated,
+            message: format!(
+                "Preview was truncated to {} characters.",
+                options.max_chars_per_file
+            ),
+        });
+    }
+
+    Ok(FilePreview {
+        source_path: record.source_path.clone(),
+        relative_path: record.relative_path.clone(),
+        document_type: record.document_type.clone(),
+        source_size_bytes: record.size_bytes,
+        included_char_count: read.text.chars().count(),
+        text: read.text,
+        truncated: read.truncated,
+        warnings,
+    })
+}
+
+/// Generates a bounded raw text preview of the given files.
+///
+/// Reads up to `max_chars_per_file` per file and combines the results.
+pub fn preview_files(
+    records: &[DocumentRecord],
+    options: &PreviewOptions,
+) -> Result<CombinedPreview, PreviewError> {
+    let limit = options
+        .max_files
+        .unwrap_or(records.len())
+        .min(records.len());
+    let mut files = Vec::with_capacity(limit);
+    let mut warnings = Vec::new();
+
+    if limit < records.len() {
+        warnings.push(PreviewWarning {
+            source_path: None,
+            relative_path: None,
+            kind: PreviewWarningKind::MaxFilesReached,
+            message: format!("Preview was limited to {limit} files."),
+        });
+    }
+
+    for record in records.iter().take(limit) {
+        let preview = preview_file(record, options)?;
+        warnings.extend(preview.warnings.clone());
+        files.push(preview);
+    }
+
+    let combined_text = build_combined_preview_text(&files, options.include_paths);
+    let total_characters_included = files
+        .iter()
+        .map(|file| file.included_char_count)
+        .sum::<usize>();
+
+    Ok(CombinedPreview {
+        total_files_previewed: files.len(),
+        files,
+        combined_text,
+        total_characters_included,
+        warnings,
+    })
+}
+
+/// Generates a bounded preview with text cleaning rules applied.
+///
+/// Like `preview_files`, but applies the given `CleaningConfig` to the read text.
+pub fn preview_processed_files(
+    records: &[DocumentRecord],
+    preview_options: &PreviewOptions,
+    cleaning_config: &CleaningConfig,
+) -> Result<CombinedPreview, PreviewError> {
+    let mut preview = preview_files(records, preview_options)?;
+
+    for file in &mut preview.files {
+        file.text = clean_text(&file.text, cleaning_config);
+        file.included_char_count = file.text.chars().count();
+    }
+
+    preview.total_characters_included = preview
+        .files
+        .iter()
+        .map(|file| file.included_char_count)
+        .sum();
+    preview.combined_text =
+        build_combined_preview_text(&preview.files, preview_options.include_paths);
+
+    Ok(preview)
+}
+
+fn build_combined_preview_text(files: &[FilePreview], include_paths: bool) -> String {
+    let total = files.len();
+    let mut combined = String::new();
+
+    for (index, file) in files.iter().enumerate() {
+        if index > 0 {
+            combined.push_str("\n\n");
+        }
+
+        combined.push_str(&format!("FILE {:03} / {total}\n", index + 1));
+        if include_paths {
+            combined.push_str(&file.source_path.display().to_string());
+            combined.push('\n');
+        }
+        combined.push_str(&file.text);
+    }
+
+    combined
+}
+
+struct BoundedRead {
+    text: String,
+    truncated: bool,
+    invalid_utf8: bool,
+}
+
+fn read_bounded_lossy_text(
+    path: &std::path::Path,
+    max_chars: usize,
+) -> Result<BoundedRead, PreviewError> {
+    const CHUNK_SIZE: usize = 8 * 1024;
+
+    let mut file = File::open(path).map_err(|error| PreviewError::Io {
+        path: path.to_path_buf(),
+        message: error.to_string(),
+    })?;
+    let total_bytes = file
+        .metadata()
+        .map(|metadata| metadata.len())
+        .unwrap_or_default();
+
+    let target_chars = max_chars.saturating_add(1);
+    let mut pending = Vec::new();
+    let mut text = String::new();
+    let mut chars_seen = 0usize;
+    let mut invalid_utf8 = false;
+    let mut bytes_read = 0u64;
+    let mut reached_eof = false;
+
+    while chars_seen < target_chars {
+        let mut chunk = [0u8; CHUNK_SIZE];
+        let read = file.read(&mut chunk).map_err(|error| PreviewError::Io {
+            path: path.to_path_buf(),
+            message: error.to_string(),
+        })?;
+
+        if read == 0 {
+            reached_eof = true;
+            flush_pending(
+                &mut pending,
+                &mut text,
+                &mut chars_seen,
+                target_chars,
+                true,
+                &mut invalid_utf8,
+            );
+            break;
+        }
+
+        bytes_read += read as u64;
+        pending.extend_from_slice(&chunk[..read]);
+        flush_pending(
+            &mut pending,
+            &mut text,
+            &mut chars_seen,
+            target_chars,
+            false,
+            &mut invalid_utf8,
+        );
+    }
+
+    let truncated = chars_seen > max_chars || (!reached_eof && bytes_read < total_bytes);
+    let text = text.chars().take(max_chars).collect();
+
+    Ok(BoundedRead {
+        text,
+        truncated,
+        invalid_utf8,
+    })
+}
+
+fn flush_pending(
+    pending: &mut Vec<u8>,
+    text: &mut String,
+    chars_seen: &mut usize,
+    target_chars: usize,
+    eof: bool,
+    invalid_utf8: &mut bool,
+) {
+    loop {
+        if *chars_seen >= target_chars {
+            pending.clear();
+            return;
+        }
+
+        match std::str::from_utf8(pending) {
+            Ok(valid) => {
+                push_limited(text, valid, chars_seen, target_chars);
+                pending.clear();
+                return;
+            }
+            Err(error) => {
+                let valid_up_to = error.valid_up_to();
+                if valid_up_to > 0 {
+                    let valid = std::str::from_utf8(&pending[..valid_up_to]).unwrap();
+                    push_limited(text, valid, chars_seen, target_chars);
+                    pending.drain(..valid_up_to);
+                    if *chars_seen >= target_chars {
+                        pending.clear();
+                        return;
+                    }
+                }
+
+                if let Some(error_len) = error.error_len() {
+                    *invalid_utf8 = true;
+                    push_limited(text, "\u{fffd}", chars_seen, target_chars);
+                    pending.drain(..error_len);
+                } else if eof {
+                    *invalid_utf8 = true;
+                    push_limited(text, "\u{fffd}", chars_seen, target_chars);
+                    pending.clear();
+                    return;
+                } else {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+fn push_limited(text: &mut String, fragment: &str, chars_seen: &mut usize, target_chars: usize) {
+    for character in fragment.chars() {
+        if *chars_seen >= target_chars {
+            break;
+        }
+        text.push(character);
+        *chars_seen += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::clean::{CleaningConfig, ReplacementRule};
+    use crate::scan::scan_directory;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn previews_one_txt_file() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "Hello").unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+        let options = PreviewOptions::default();
+
+        let preview = preview_file(&report.files[0], &options).unwrap();
+
+        assert_eq!(preview.text, "Hello");
+        assert_eq!(preview.included_char_count, 5);
+        assert!(!preview.truncated);
+    }
+
+    #[test]
+    fn previews_multiple_files_with_combined_headers() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "A").unwrap();
+        fs::write(dir.path().join("b.html"), "<p>B</p>").unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+        let options = PreviewOptions::default();
+
+        let preview = preview_files(&report.files, &options).unwrap();
+
+        assert_eq!(preview.total_files_previewed, 2);
+        assert!(preview.combined_text.contains("FILE 001 / 2"));
+        assert!(preview.combined_text.contains("FILE 002 / 2"));
+        assert!(preview.combined_text.contains("<p>B</p>"));
+    }
+
+    #[test]
+    fn respects_max_chars_per_file_and_marks_truncated() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "abcdef").unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+        let options = PreviewOptions {
+            max_chars_per_file: 3,
+            ..PreviewOptions::default()
+        };
+
+        let preview = preview_file(&report.files[0], &options).unwrap();
+
+        assert_eq!(preview.text, "abc");
+        assert!(preview.truncated);
+        assert!(
+            preview
+                .warnings
+                .iter()
+                .any(|warning| warning.kind == PreviewWarningKind::Truncated)
+        );
+    }
+
+    #[test]
+    fn respects_max_files() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "A").unwrap();
+        fs::write(dir.path().join("b.txt"), "B").unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+        let options = PreviewOptions {
+            max_files: Some(1),
+            ..PreviewOptions::default()
+        };
+
+        let preview = preview_files(&report.files, &options).unwrap();
+
+        assert_eq!(preview.total_files_previewed, 1);
+        assert!(
+            preview
+                .warnings
+                .iter()
+                .any(|warning| warning.kind == PreviewWarningKind::MaxFilesReached)
+        );
+    }
+
+    #[test]
+    fn omits_paths_when_requested() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "A").unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+        let options = PreviewOptions {
+            include_paths: false,
+            ..PreviewOptions::default()
+        };
+
+        let preview = preview_files(&report.files, &options).unwrap();
+
+        assert_eq!(preview.combined_text, "FILE 001 / 1\nA");
+    }
+
+    #[test]
+    fn handles_invalid_utf8_lossily_with_warning() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("bad.txt"), [0x66, 0x80, 0x67]).unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+        let options = PreviewOptions::default();
+
+        let preview = preview_file(&report.files[0], &options).unwrap();
+
+        assert_eq!(preview.text, "f\u{fffd}g");
+        assert!(
+            preview
+                .warnings
+                .iter()
+                .any(|warning| warning.kind == PreviewWarningKind::InvalidUtf8)
+        );
+    }
+
+    #[test]
+    fn preview_does_not_modify_source_files() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("a.txt");
+        fs::write(&path, "Original").unwrap();
+        let before = fs::read(&path).unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+
+        preview_files(&report.files, &PreviewOptions::default()).unwrap();
+
+        assert_eq!(fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn processed_preview_reflects_cleaning_config() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "HELLO old\n\n\nWORLD").unwrap();
+        let report = scan_directory(dir.path()).unwrap();
+        let cleaning = CleaningConfig {
+            lowercase: true,
+            collapse_blank_lines: true,
+            replace_patterns: vec![ReplacementRule {
+                pattern: "old".to_string(),
+                replacement: "new".to_string(),
+            }],
+            ..CleaningConfig::default()
+        };
+
+        let preview =
+            preview_processed_files(&report.files, &PreviewOptions::default(), &cleaning).unwrap();
+
+        assert!(preview.combined_text.contains("hello new\n\nworld"));
+    }
+
+    #[test]
+    fn public_preview_structs_serialize_to_json() {
+        let preview = CombinedPreview {
+            files: Vec::new(),
+            combined_text: String::new(),
+            total_files_previewed: 0,
+            total_characters_included: 0,
+            warnings: Vec::new(),
+        };
+
+        let json = serde_json::to_string(&preview).unwrap();
+        assert!(json.contains("total_files_previewed"));
+    }
+
+    #[test]
+    fn performance_sanity_scans_and_previews_many_tiny_files() {
+        let dir = tempdir().unwrap();
+        for index in 0..100 {
+            fs::write(dir.path().join(format!("{index:03}.txt")), "x").unwrap();
+        }
+
+        let report = scan_directory(dir.path()).unwrap();
+        let options = PreviewOptions {
+            max_files: Some(25),
+            ..PreviewOptions::default()
+        };
+        let preview = preview_files(&report.files, &options).unwrap();
+
+        assert_eq!(report.files_supported, 100);
+        assert_eq!(preview.total_files_previewed, 25);
+    }
+}
