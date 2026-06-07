@@ -14,10 +14,9 @@
           <div class="dropdown">
             <span class="menu-item" tabindex="0">File</span>
             <div class="dropdown-content">
-              <div class="dropdown-item" id="menu-open-dir" tabindex="0">Open Corpus Directory...</div>
-              <div class="dropdown-item" id="menu-open-files" tabindex="0">Open Files...</div>
-              <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
-              <div class="dropdown-item" id="menu-save-corpus" tabindex="0">Save Processed Corpus...</div>
+              <div class="dropdown-item" id="menu-open-dir" tabindex="0">Open Corpus Directory</div>
+              <div class="dropdown-item" id="menu-open-files" tabindex="0">Open Files</div>
+              <div class="dropdown-item" id="menu-save-corpus" tabindex="0">Save Processed Corpus</div>
             </div>
           </div>
           <div class="dropdown">
@@ -30,13 +29,15 @@
           <div class="dropdown">
             <span class="menu-item" tabindex="0" id="menu-settings">Settings</span>
             <div class="dropdown-content">
-              <div class="dropdown-item" id="menu-processing-params" tabindex="0">Processing Parameters...</div>
-              <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
-              <div class="dropdown-item" id="menu-theme-dark" tabindex="0">Theme: Dark</div>
-              <div class="dropdown-item" id="menu-theme-light" tabindex="0">Theme: Light</div>
+              <div class="dropdown-item" id="menu-processing-params" tabindex="0">Processing Parameters</div>
             </div>
           </div>
           <span class="menu-item" tabindex="0">Help</span>
+        </div>
+        <div class="top-right-controls">
+          <button id="theme-toggle" class="icon-btn" title="Toggle Theme" aria-label="Toggle Theme">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          </button>
         </div>
       </nav>
 
@@ -52,7 +53,7 @@
             <!-- Summary card goes here -->
           </div>
         </aside>
-
+        <div class="sidebar-splitter" id="sidebar-splitter"></div>
         <section class="right-panel">
 
           <div class="tabs">
@@ -60,12 +61,24 @@
             <button class="tab" data-target="processed-text">Processed Text</button>
           </div>
           
+          <div class="preview-toolbar">
+            <div class="search-container">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="text" id="preview-search-input" placeholder="Search in active preview..." />
+              <span class="match-count" id="preview-match-count"></span>
+              <div class="search-nav">
+                <button id="search-prev" class="icon-btn search-nav-btn" aria-label="Previous match" title="Previous"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                <button id="search-next" class="icon-btn search-nav-btn" aria-label="Next match" title="Next"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+              </div>
+            </div>
+          </div>
+
           <div class="tab-content active" id="original-text">
-            <pre id="preview-content">Select files from the left panel to preview their contents.</pre>
+            <div id="preview-content" class="preview-cards-container">Select files from the left panel to preview their contents.</div>
           </div>
           
           <div class="tab-content" id="processed-text">
-            <pre id="processed-preview-content">Select files from the left panel to preview processed text.</pre>
+            <div id="processed-preview-content" class="preview-cards-container">Select files from the left panel to preview processed text.</div>
           </div>
         </section>
       </main>
@@ -78,11 +91,25 @@
           <h2 id="settings-title">Processing Parameters</h2>
           <p class="modal-description">These settings affect processed previews and exported text. Source files are never modified.</p>
           <div class="cleaning-controls-vertical">
+            <strong style="font-size: 0.95rem; color: var(--text-color);">Line & Page Cleanup</strong>
+            <label><input type="checkbox" id="chk-join-line-breaks" /> Join line breaks</label>
+            <label><input type="checkbox" id="chk-normalize-irregular-line-breaks" /> Normalize irregular line breaks</label>
+            <label><input type="checkbox" id="chk-remove-standalone-page-numbers" /> Remove standalone page numbers</label>
+            <label><input type="checkbox" id="chk-remove-standalone-roman-page-numbers" /> Remove standalone Roman numeral page numbers</label>
+            <label><input type="checkbox" id="chk-remove-page-indicators" /> Remove page indicators</label>
+            <label><input type="checkbox" id="chk-remove-page-delimiters" /> Remove page delimiters</label>
+            
+            <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
+            
+            <strong style="font-size: 0.95rem; color: var(--text-color);">Basic Cleaning</strong>
             <label><input type="checkbox" id="chk-lowercase" /> Lowercase</label>
             <label><input type="checkbox" id="chk-normalize" checked /> Normalize line endings</label>
             <label><input type="checkbox" id="chk-trim" checked /> Trim lines</label>
             <label><input type="checkbox" id="chk-collapse" checked /> Collapse blank lines</label>
-            <hr style="margin: 0; border: none; border-top: 1px solid var(--border-color);" />
+            
+            <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
+            
+            <strong style="font-size: 0.95rem; color: var(--text-color);">Encoding</strong>
             <label><input type="checkbox" id="chk-normalize-unicode" checked /> Normalize Unicode</label>
             <label><input type="checkbox" id="chk-replace-diacritics" /> Replace diacritics</label>
           </div>
@@ -93,20 +120,6 @@
         </div>
       </div>
 
-      <!-- Export Modal (Now technically Save but keeping ID for now) -->
-      <div id="export-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="export-title">
-        <div class="modal-content">
-          <h2 id="export-title">Save Processed Corpus</h2>
-          <div class="export-scope" style="margin-top: 10px; margin-bottom: 20px;">
-            <strong>Scope:</strong> All loaded files
-          </div>
-          <p class="modal-description">This action will output processed files to a directory of your choice. Source files are never modified.</p>
-          <div class="modal-actions">
-            <button id="cancel-export-btn">Cancel</button>
-            <button id="confirm-export-btn" class="primary-btn">Select Directory & Save...</button>
-          </div>
-        </div>
-      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

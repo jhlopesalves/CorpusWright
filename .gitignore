@@ -132,3 +132,21 @@ apps/**/src-tauri/target/
 # Node/Web artefacts
 apps/**/node_modules/
 apps/**/dist/
+
+# Local/private corpus data
+coragrarian/
+**/coragrarian/
+**/coragrarian/**
+
+
+# Local/private corpus data
+coragrarian/
+**/coragrarian/
+**/coragrarian/**
+
+
+# Local/private corpus data
+coragrarian/
+**/coragrarian/
+**/coragrarian/**
+

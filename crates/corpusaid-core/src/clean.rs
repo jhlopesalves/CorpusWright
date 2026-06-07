@@ -1,9 +1,26 @@
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
+use regex::Regex;
+use lazy_static::lazy_static;
+
+lazy_static! {
+    static ref RE_STANDALONE_ARABIC: Regex = Regex::new(r"(?m)^[ \t]*\d+[ \t]*(?:\r?\n|$)").unwrap();
+    static ref RE_STANDALONE_ROMAN: Regex = Regex::new(r"(?im)^[ \t]*[ivxlcdm]+[ \t]*(?:\r?\n|$)").unwrap();
+    static ref RE_PAGE_INDICATORS: Regex = Regex::new(r"(?i)\b(?:page|pag\.)[ \t]*(?:[0-9]+|[ivxlcdm]+)\b").unwrap();
+    static ref RE_PAGE_DELIMITERS: Regex = Regex::new(r"(?im)^[ \t]*-+[ \t]*(?:page|pag\.)[ \t]*(?:[0-9]+|[ivxlcdm]+)[ \t]*-+[ \t]*(?:\r?\n|$)").unwrap();
+    static ref RE_JOIN_LINE_BREAKS: Regex = Regex::new(r"[ \t]*\r?\n[ \t]*").unwrap();
+    static ref RE_EXCESSIVE_SPACES: Regex = Regex::new(r" {2,}").unwrap();
+}
 
 /// Configuration options for text cleaning operations.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CleaningConfig {
+    pub join_line_breaks: bool,
+    pub normalize_irregular_line_breaks: bool,
+    pub remove_standalone_page_numbers: bool,
+    pub remove_standalone_roman_page_numbers: bool,
+    pub remove_page_indicators: bool,
+    pub remove_page_delimiters: bool,
     pub lowercase: bool,
     pub trim_lines: bool,
     pub collapse_blank_lines: bool,
@@ -17,6 +34,12 @@ pub struct CleaningConfig {
 impl Default for CleaningConfig {
     fn default() -> Self {
         Self {
+            join_line_breaks: false,
+            normalize_irregular_line_breaks: false,
+            remove_standalone_page_numbers: false,
+            remove_standalone_roman_page_numbers: false,
+            remove_page_indicators: false,
+            remove_page_delimiters: false,
             lowercase: false,
             trim_lines: true,
             collapse_blank_lines: true,
@@ -60,6 +83,31 @@ pub fn clean_text(text: &str, config: &CleaningConfig) -> String {
         cleaned = cleaned.to_lowercase();
     }
 
+    if config.remove_page_delimiters {
+        cleaned = RE_PAGE_DELIMITERS.replace_all(&cleaned, "").to_string();
+    }
+
+    if config.remove_page_indicators {
+        cleaned = RE_PAGE_INDICATORS.replace_all(&cleaned, "").to_string();
+    }
+
+    if config.remove_standalone_page_numbers {
+        cleaned = RE_STANDALONE_ARABIC.replace_all(&cleaned, "").to_string();
+    }
+
+    if config.remove_standalone_roman_page_numbers {
+        cleaned = RE_STANDALONE_ROMAN.replace_all(&cleaned, "").to_string();
+    }
+
+    if config.normalize_irregular_line_breaks {
+        cleaned = normalize_irregular_line_breaks(&cleaned);
+    }
+
+    if config.join_line_breaks {
+        cleaned = RE_JOIN_LINE_BREAKS.replace_all(&cleaned, " ").to_string();
+        cleaned = RE_EXCESSIVE_SPACES.replace_all(&cleaned, " ").to_string();
+    }
+
     for pattern in &config.remove_patterns {
         if !pattern.is_empty() {
             cleaned = cleaned.replace(pattern, "");
@@ -85,6 +133,29 @@ pub fn clean_text(text: &str, config: &CleaningConfig) -> String {
     }
 
     cleaned
+}
+
+fn normalize_irregular_line_breaks(text: &str) -> String {
+    let norm_text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut paragraphs = Vec::new();
+    for para in norm_text.split("\n\n") {
+        let mut valid_lines = Vec::new();
+        for line in para.split('\n') {
+            let trimmed = line.trim();
+            if trimmed.chars().count() == 1 {
+                continue;
+            }
+            if !trimmed.is_empty() {
+                valid_lines.push(trimmed);
+            }
+        }
+        if !valid_lines.is_empty() {
+            let joined = valid_lines.join(" ");
+            let collapsed = RE_EXCESSIVE_SPACES.replace_all(&joined, " ").to_string();
+            paragraphs.push(collapsed);
+        }
+    }
+    paragraphs.join("\n\n")
 }
 
 fn collapse_blank_lines(text: &str) -> String {
@@ -116,7 +187,6 @@ mod tests {
             lowercase: true,
             ..CleaningConfig::default()
         };
-
         assert_eq!(clean_text("HELLO Mixed", &config), "hello mixed");
     }
 
@@ -126,7 +196,6 @@ mod tests {
             normalize_line_endings: true,
             ..CleaningConfig::default()
         };
-
         assert_eq!(clean_text("a\r\nb\rc", &config), "a\nb\nc");
     }
 
@@ -136,7 +205,6 @@ mod tests {
             trim_lines: true,
             ..CleaningConfig::default()
         };
-
         assert_eq!(clean_text("  a  \n\tb\t", &config), "a\nb");
     }
 
@@ -146,7 +214,6 @@ mod tests {
             collapse_blank_lines: true,
             ..CleaningConfig::default()
         };
-
         assert_eq!(clean_text("a\n\n\n\nb", &config), "a\n\nb");
     }
 
@@ -156,7 +223,6 @@ mod tests {
             remove_patterns: vec!["remove".to_string()],
             ..CleaningConfig::default()
         };
-
         assert_eq!(clean_text("keep remove keep", &config), "keep  keep");
     }
 
@@ -169,7 +235,6 @@ mod tests {
             }],
             ..CleaningConfig::default()
         };
-
         assert_eq!(clean_text("old value", &config), "new value");
     }
 
@@ -180,13 +245,8 @@ mod tests {
             replace_diacritics: false,
             ..CleaningConfig::default()
         };
-
-        // "é" represented as 'e' + combining acute accent
         let nfd_string = "e\u{0301}";
-        // "é" represented as single composed character
         let nfc_string = "é";
-
-        // Without normalize_unicode, it would remain NFD. With it, it becomes NFC.
         assert_eq!(clean_text(nfd_string, &config), nfc_string);
     }
 
@@ -197,8 +257,75 @@ mod tests {
             normalize_unicode: false,
             ..CleaningConfig::default()
         };
-
         assert_eq!(clean_text("áéíóúçü", &config), "aeioucu");
         assert_eq!(clean_text("ÁÉÍÓÚÇÜ", &config), "AEIOUCU");
+    }
+
+    #[test]
+    fn removes_standalone_arabic_page_numbers() {
+        let config = CleaningConfig {
+            remove_standalone_page_numbers: true,
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("hello\n12\nworld", &config), "hello\nworld");
+        assert_eq!(clean_text("12\nworld", &config), "world");
+        assert_eq!(clean_text("hello\n1042", &config), "hello\n");
+        assert_eq!(clean_text("hello 12 world", &config), "hello 12 world"); // preserved
+    }
+
+    #[test]
+    fn removes_standalone_roman_page_numbers() {
+        let config = CleaningConfig {
+            remove_standalone_roman_page_numbers: true,
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("hello\niv\nworld", &config), "hello\nworld");
+        assert_eq!(clean_text("hello\nXII\nworld", &config), "hello\nworld");
+        assert_eq!(clean_text("hello\nxxi\nworld", &config), "hello\nworld");
+        assert_eq!(clean_text("civic duty", &config), "civic duty"); // ordinary word not removed
+        assert_eq!(clean_text("I\nam", &config), "am");
+    }
+
+    #[test]
+    fn removes_page_indicators() {
+        let config = CleaningConfig {
+            remove_page_indicators: true,
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("hello Page 12 world", &config), "hello  world");
+        assert_eq!(clean_text("hello pag. xvi world", &config), "hello  world");
+        assert_eq!(clean_text("Page IV", &config), "");
+    }
+
+    #[test]
+    fn removes_page_delimiters() {
+        let config = CleaningConfig {
+            remove_page_delimiters: true,
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("hello\n--- Page 12 ---\nworld", &config), "hello\nworld");
+        assert_eq!(clean_text("--- pag. xvi ---", &config), "");
+        assert_eq!(clean_text("This is --- page 12 --- test", &config), "This is --- page 12 --- test"); // only removes whole line
+    }
+
+    #[test]
+    fn joins_line_breaks() {
+        let config = CleaningConfig {
+            join_line_breaks: true,
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("hello\nworld\n\nagain", &config), "hello world again");
+    }
+
+    #[test]
+    fn normalizes_irregular_line_breaks() {
+        let config = CleaningConfig {
+            normalize_irregular_line_breaks: true,
+            ..CleaningConfig::default()
+        };
+        let input = "Paragraph one\ncontinued.\n\nParagraph two\na\ncontinued.";
+        // 'a' is a single-character line and should be removed.
+        let expected = "Paragraph one continued.\n\nParagraph two continued.";
+        assert_eq!(clean_text(input, &config), expected);
     }
 }
