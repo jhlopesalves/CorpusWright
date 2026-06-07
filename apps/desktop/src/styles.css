@@ -217,27 +217,94 @@ main {
   border-color: var(--accent-color);
 }
 
+.list-controls-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--text-color);
+  margin-bottom: 2px;
+}
+
+.select-all-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.preview-cap-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#preview-cap-input {
+  width: 70px;
+  padding: 2px 4px;
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.warning-text {
+  color: #ff9800;
+  font-size: 0.8rem;
+  margin-bottom: 5px;
+}
+
 .file-list-container {
   flex: 1;
   overflow-y: auto;
   border: 1px solid var(--border-color);
   background: var(--bg-color);
+  position: relative;
+}
+
+/* Virtual scroll sentinel — sets total scrollable height */
+.virtual-scroll-sentinel {
+  width: 1px;
+  pointer-events: none;
 }
 
 #file-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform;
 }
 
 #file-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 4px 8px;
   cursor: pointer;
   font-size: 0.9rem;
   user-select: none;
   white-space: nowrap;
   overflow: hidden;
+  height: 26px;
+  box-sizing: border-box;
+}
+
+.file-checkbox {
+  cursor: pointer;
+  margin: 0;
+}
+
+.file-name {
+  overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1;
 }
 
 #file-list li:hover {
@@ -304,6 +371,36 @@ main {
   flex-direction: column;
   background-color: var(--bg-color);
   overflow: hidden;
+  position: relative; /* important for overlay */
+}
+
+.loading-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(30, 30, 30, 0.7);
+  backdrop-filter: blur(2px);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(255, 255, 255, 0.2);
+  border-left-color: var(--accent-color);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 15px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .cleaning-controls-vertical {
@@ -501,6 +598,84 @@ pre {
   color: var(--text-color);
 }
 
+/* Custom Removals */
+.custom-removals-input-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.custom-removals-input-group input {
+  flex: 1;
+}
+
+.custom-removals-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.btn-text {
+  background: none;
+  border: none;
+  color: var(--accent-color);
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+
+.btn-text:hover {
+  text-decoration: underline;
+}
+
+.text-danger {
+  color: #ff5e5e;
+}
+
+.custom-removals-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--sidebar-bg);
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  min-height: 48px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.sequence-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--text-color);
+}
+
+.sequence-pill-delete {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sequence-pill-delete:hover {
+  color: #ff5e5e;
+}
+
 .icon-btn:disabled {
   opacity: 0.3;
   cursor: default;
@@ -639,7 +814,20 @@ pre {
   white-space: pre-wrap;
   tab-size: 24;
   -moz-tab-size: 24;
-  word-break: break-all;
+  word-break: break-word;
+}
+
+.preview-ui-table {
+  border-collapse: collapse;
+  margin: 8px 0;
+  width: 100%;
+}
+
+.preview-ui-table td {
+  border: 1px solid var(--border-color);
+  padding: 6px 10px;
+  vertical-align: top;
+  word-break: break-word;
 }
 
 mark.search-match {
@@ -702,3 +890,85 @@ mark.search-match.current-match {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Custom Removals UI */
+.custom-removals-input-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+#custom-removal-input.settings-input {
+  flex: 1;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-family: "Inter", sans-serif;
+  font-size: 0.95rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+#custom-removal-input.settings-input:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.3);
+}
+
+.custom-removals-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.custom-removals-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 80px;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px dashed var(--border-color);
+  border-radius: 6px;
+  align-content: flex-start;
+}
+
+.removal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 0.85rem;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  color: var(--text-color);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.removal-pill:hover {
+  border-color: var(--accent-color);
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.removal-pill .remove-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.removal-pill .remove-btn:hover {
+  color: #ff5555;
+}

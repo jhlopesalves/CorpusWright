@@ -3,6 +3,7 @@ use lopdf::Document;
 pub struct ExtractedPdf {
     pub text: String,
     pub warnings: Vec<String>,
+    pub page_count: usize,
 }
 
 #[derive(Debug)]
@@ -18,7 +19,7 @@ impl std::fmt::Display for PdfExtractionError {
     }
 }
 
-pub fn extract_pdf(bytes: &[u8]) -> Result<ExtractedPdf, PdfExtractionError> {
+pub fn extract_pdf(bytes: &[u8], max_chars: Option<usize>) -> Result<ExtractedPdf, PdfExtractionError> {
     let doc = match Document::load_mem(bytes) {
         Ok(doc) => doc,
         Err(e) => {
@@ -39,12 +40,18 @@ pub fn extract_pdf(bytes: &[u8]) -> Result<ExtractedPdf, PdfExtractionError> {
     
     // get_pages() returns a BTreeMap<u32, ObjectId>
     let pages = doc.get_pages();
-    let _page_count = pages.len();
+    let page_count = pages.len();
     
     warnings.push("PDF reading order is not guaranteed. Formatting may be lost.".to_string());
 
     let mut has_any_text = false;
     for (page_number, _) in pages.iter() {
+        if let Some(limit) = max_chars {
+            if all_text.chars().count() >= limit {
+                break;
+            }
+        }
+        
         if let Ok(text) = doc.extract_text(&[*page_number]) {
             let trimmed = text.trim();
             if !trimmed.is_empty() {
@@ -59,19 +66,20 @@ pub fn extract_pdf(bytes: &[u8]) -> Result<ExtractedPdf, PdfExtractionError> {
     }
 
     if !has_any_text {
-        warnings.push("PDF produced no extractable text. It may be a scanned image-only document. OCR is not currently enabled.".to_string());
+        warnings.push("PDF produced no extractable text. It may be a scanned image-only document. OCR is experimental.".to_string());
     }
 
     Ok(ExtractedPdf {
         text: all_text,
         warnings,
+        page_count,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lopdf::{Document, Object, Dictionary, Stream, StringFormat, dictionary};
+    use lopdf::{Document, Object, Stream, StringFormat, dictionary};
     use lopdf::content::{Content, Operation};
 
     #[test]
@@ -101,15 +109,16 @@ mod tests {
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
         
-        let result = extract_pdf(&bytes).unwrap();
+        let result = extract_pdf(&bytes, None).unwrap();
         assert_eq!(result.text, "");
+        assert_eq!(result.page_count, 1);
         assert!(result.warnings.iter().any(|w| w.contains("no extractable text")));
     }
 
     #[test]
     fn test_extract_invalid_pdf() {
         let invalid = b"This is not a PDF file.";
-        let result = extract_pdf(invalid);
+        let result = extract_pdf(invalid, None);
         assert!(matches!(result, Err(PdfExtractionError::InvalidFormat(_))));
     }
 
@@ -167,8 +176,9 @@ mod tests {
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
         
-        let result = extract_pdf(&bytes).unwrap();
+        let result = extract_pdf(&bytes, None).unwrap();
         assert_eq!(result.text.trim(), "Hello World");
+        assert_eq!(result.page_count, 1);
         assert!(result.warnings.iter().any(|w| w.contains("PDF reading order is not guaranteed")));
     }
 }

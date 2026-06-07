@@ -653,6 +653,7 @@ dependencies = [
  "lazy_static",
  "lopdf",
  "quick-xml 0.36.2",
+ "rayon",
  "regex",
  "serde",
  "serde_json",
@@ -882,6 +883,7 @@ name = "desktop"
 version = "0.1.0"
 dependencies = [
  "corpusaid-core",
+ "rayon",
  "serde",
  "serde_json",
  "tauri",

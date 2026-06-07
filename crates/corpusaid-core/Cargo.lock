@@ -211,6 +211,7 @@ dependencies = [
  "lazy_static",
  "lopdf",
  "quick-xml",
+ "rayon",
  "regex",
  "serde",
  "serde_json",

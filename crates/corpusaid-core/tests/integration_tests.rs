@@ -69,6 +69,7 @@ fn test_end_to_end_corpus_pipeline() {
         temp_dir.path(),
         &config,
         &export_options,
+        None,
     )
     .expect("Failed to export corpus");
 

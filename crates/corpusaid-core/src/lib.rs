@@ -17,6 +17,7 @@ pub mod html;
 pub mod manifest;
 pub mod preview;
 pub mod scan;
+pub mod search;
 
 pub use clean::{CleaningConfig, ReplacementRule, clean_text};
 pub use export::{

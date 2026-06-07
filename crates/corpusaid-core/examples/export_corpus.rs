@@ -38,7 +38,7 @@ fn main() {
                 app_version: Some("0.1.0".to_string()),
             };
 
-            match export_corpus(&report.files, output_dir.clone(), &config, &options) {
+            match export_corpus(&report.files, output_dir.clone(), &config, &options, None) {
                 Ok(export) => {
                     println!("\nExport successful!");
                     println!("  Files exported: {}", export.files_exported);

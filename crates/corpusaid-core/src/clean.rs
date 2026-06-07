@@ -139,13 +139,15 @@ pub fn clean_text(text: &str, config: &CleaningConfig) -> String {
 
     for pattern in &config.remove_patterns {
         if !pattern.is_empty() {
-            cleaned = cleaned.replace(pattern, "");
+            let p = if config.lowercase { pattern.to_lowercase() } else { pattern.to_string() };
+            cleaned = cleaned.replace(&p, "");
         }
     }
 
     for rule in &config.replace_patterns {
         if !rule.pattern.is_empty() {
-            cleaned = cleaned.replace(&rule.pattern, &rule.replacement);
+            let p = if config.lowercase { rule.pattern.to_lowercase() } else { rule.pattern.to_string() };
+            cleaned = cleaned.replace(&p, &rule.replacement);
         }
     }
 

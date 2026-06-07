@@ -15,6 +15,8 @@ pub struct ManifestFileRecord {
     pub source_hash_sha256: String,
     pub processed_hash_sha256: String,
     pub warnings: Vec<String>,
+    pub extraction_method: Option<String>,
+    pub page_count: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

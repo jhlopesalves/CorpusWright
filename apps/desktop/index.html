@@ -46,6 +46,16 @@
           <h2>Corpus Explorer</h2>
           <div class="status-line" id="files-status">0 loaded | 0 selected</div>
           <input id="search-input" type="text" placeholder="Search/filter..." />
+          <div class="list-controls-bar">
+            <label class="select-all-label" title="Select all filtered files">
+              <input type="checkbox" id="select-all-checkbox" /> Select All
+            </label>
+            <div class="preview-cap-control" title="Automatically select and preview the first N files">
+              <label for="preview-cap-input">Preview Top:</label>
+              <input type="number" id="preview-cap-input" placeholder="e.g. 50" min="1" />
+            </div>
+          </div>
+          <div id="preview-cap-warning" class="warning-text" style="display: none;">Warning: High limits may cause lag.</div>
           <div class="file-list-container">
             <ul id="file-list"></ul>
           </div>
@@ -73,6 +83,11 @@
             </div>
           </div>
 
+          <div id="preview-loading-overlay" class="loading-overlay" style="display: none;">
+            <div class="spinner"></div>
+            <span id="preview-loading-text">Loading...</span>
+          </div>
+
           <div class="tab-content active" id="original-text">
             <div id="preview-content" class="preview-cards-container">Select files from the left panel to preview their contents.</div>
           </div>
@@ -94,6 +109,7 @@
             <button class="tab settings-tab active" data-target="tab-general" type="button" role="tab" aria-selected="true">General</button>
             <button class="tab settings-tab" data-target="tab-line-page" type="button" role="tab" aria-selected="false">Line & Page</button>
             <button class="tab settings-tab" data-target="tab-extraction" type="button" role="tab" aria-selected="false">Extraction</button>
+            <button class="tab settings-tab" data-target="tab-custom-removals" type="button" role="tab" aria-selected="false">Custom Removals</button>
           </div>
 
           <div id="tab-general" class="tab-content settings-tab-content active" role="tabpanel">
@@ -163,6 +179,30 @@
               </p>
             </div>
           </div>
+
+          <div id="tab-custom-removals" class="tab-content settings-tab-content" role="tabpanel">
+            <div class="cleaning-controls-vertical">
+              <strong style="font-size: 0.95rem; color: var(--text-color);">Exact Sequences to Remove</strong>
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0 0 10px 0;">
+                Add literal sequences to strip from the text. Great for removing specific HTML tags like <code>&lt;br /&gt;</code> or repetitive branding.
+              </p>
+              
+              <div class="custom-removals-input-group">
+                <input type="text" id="custom-removal-input" placeholder="Type exact sequence here..." class="settings-input" />
+                <button type="button" id="btn-add-custom-removal" class="primary-btn" style="padding: 8px 16px;">Add</button>
+              </div>
+
+              <div class="custom-removals-header">
+                <span style="font-size: 0.85rem; color: var(--text-muted);" id="custom-removals-count">0 items</span>
+                <button type="button" id="btn-clear-custom-removals" class="btn-text text-danger" style="font-size: 0.85rem;">Clear All</button>
+              </div>
+
+              <div id="custom-removals-list" class="custom-removals-list">
+                <!-- Pills will be rendered here dynamically -->
+              </div>
+            </div>
+          </div>
+
           <div class="modal-actions">
             <button id="cancel-settings-btn">Cancel</button>
             <button id="apply-settings-btn" class="primary-btn">Apply</button>

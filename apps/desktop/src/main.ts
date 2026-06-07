@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 // Models matching Rust core
 interface DocumentRecord {
@@ -103,6 +104,17 @@ let selectedIndices: Set<number> = new Set();
 let debounceTimer: number | null = null;
 let currentCorpusRoot: string | null = null;
 
+// Virtual scrolling constants
+const ITEM_HEIGHT = 26; // px, must match CSS #file-list li height
+const OVERSCAN = 10; // extra items rendered above/below viewport
+let vsScrollTop = 0;
+let vsContainerHeight = 0;
+
+// Preview Lazy Loading
+const PREVIEW_CHUNK_SIZE = 50;
+let currentPreviewOffset = 0;
+let isFetchingPreview = false;
+
 let activeCleaningConfig: CleaningConfig = {
   join_line_breaks: false,
   normalize_irregular_line_breaks: false,
@@ -129,13 +141,16 @@ let activeCleaningConfig: CleaningConfig = {
 };
 
 // DOM Elements
-// DOM Elements
 const fileList = document.getElementById("file-list") as HTMLUListElement;
 const searchInput = document.getElementById("search-input") as HTMLInputElement;
+const selectAllCheckbox = document.getElementById("select-all-checkbox") as HTMLInputElement;
+const previewCapInput = document.getElementById("preview-cap-input") as HTMLInputElement;
+const previewCapWarning = document.getElementById("preview-cap-warning") as HTMLDivElement;
 const filesStatus = document.getElementById("files-status") as HTMLDivElement;
 const corpusSummary = document.getElementById("corpus-summary") as HTMLDivElement;
 const previewContent = document.getElementById("preview-content") as HTMLDivElement;
 const processedPreviewContent = document.getElementById("processed-preview-content") as HTMLDivElement;
+const previewLoadingOverlay = document.getElementById("preview-loading-overlay") as HTMLDivElement;
 const statusBar = document.getElementById("status-bar") as HTMLElement;
 const previewTabs = document.querySelectorAll(".right-panel .tab");
 const previewTabContents = document.querySelectorAll(".right-panel .tab-content");
@@ -177,6 +192,14 @@ const settingsModal = document.getElementById("settings-modal") as HTMLDivElemen
 const cancelSettingsBtn = document.getElementById("cancel-settings-btn") as HTMLButtonElement;
 const applySettingsBtn = document.getElementById("apply-settings-btn") as HTMLButtonElement;
 
+const customRemovalInput = document.getElementById("custom-removal-input") as HTMLInputElement;
+const btnAddCustomRemoval = document.getElementById("btn-add-custom-removal") as HTMLButtonElement;
+const btnClearCustomRemovals = document.getElementById("btn-clear-custom-removals") as HTMLButtonElement;
+const customRemovalsList = document.getElementById("custom-removals-list") as HTMLDivElement;
+const customRemovalsCount = document.getElementById("custom-removals-count") as HTMLSpanElement;
+
+let tempRemovePatterns: string[] = [];
+
 const themeToggle = document.getElementById("theme-toggle") as HTMLButtonElement;
 
 const previewSearchInput = document.getElementById("preview-search-input") as HTMLInputElement;
@@ -187,6 +210,41 @@ const searchNext = document.getElementById("search-next") as HTMLButtonElement;
 let searchMatches: HTMLElement[] = [];
 let currentMatchIndex = -1;
 let currentSearchQuery = "";
+
+interface SearchResult {
+  total_matches: number;
+  matching_file_indices: number[];
+}
+
+let globalSearchMatches = 0;
+let globalSearchFileIndices: number[] = [];
+let isSearching = false;
+
+function renderCustomRemovals() {
+  customRemovalsList.innerHTML = "";
+  customRemovalsCount.textContent = `${tempRemovePatterns.length} item${tempRemovePatterns.length === 1 ? "" : "s"}`;
+  
+  tempRemovePatterns.forEach((pattern, index) => {
+    const pill = document.createElement("div");
+    pill.className = "sequence-pill";
+    
+    const textSpan = document.createElement("span");
+    textSpan.textContent = pattern; // This prevents HTML from rendering!
+    
+    const delBtn = document.createElement("button");
+    delBtn.className = "sequence-pill-delete";
+    delBtn.type = "button";
+    delBtn.innerHTML = "&times;";
+    delBtn.onclick = () => {
+      tempRemovePatterns.splice(index, 1);
+      renderCustomRemovals();
+    };
+    
+    pill.appendChild(textSpan);
+    pill.appendChild(delBtn);
+    customRemovalsList.appendChild(pill);
+  });
+}
 
 
 // Initialize
@@ -217,14 +275,38 @@ function init() {
   menuOpenFiles.addEventListener("click", handleOpenFiles);
   menuSaveCorpus.addEventListener("click", handleExport);
 
+  // Initialise virtual scrolling for file list
+  initVirtualScroll();
+
   themeToggle.addEventListener("click", () => {
     const current = document.documentElement.dataset.theme;
     document.documentElement.dataset.theme = current === "light" ? "dark" : "light";
   });
 
+  btnAddCustomRemoval.addEventListener("click", () => {
+    const val = customRemovalInput.value;
+    if (val) {
+      tempRemovePatterns.push(val);
+      customRemovalInput.value = "";
+      renderCustomRemovals();
+    }
+  });
+
+  customRemovalInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      btnAddCustomRemoval.click();
+    }
+  });
+
+  btnClearCustomRemovals.addEventListener("click", () => {
+    tempRemovePatterns = [];
+    renderCustomRemovals();
+  });
+
   previewSearchInput.addEventListener("input", () => {
     currentSearchQuery = previewSearchInput.value;
-    performPreviewSearch();
+    executeGlobalSearch();
   });
   searchPrev.addEventListener("click", () => navigateSearch(-1));
   searchNext.addEventListener("click", () => navigateSearch(1));
@@ -243,7 +325,7 @@ function init() {
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
       document.getElementById(target!)?.classList.add("active");
-      performPreviewSearch();
+      executeGlobalSearch();
     });
   });
 
@@ -285,6 +367,9 @@ function init() {
     chkRemoveComments.checked = activeCleaningConfig.remove_comments;
     chkRemoveToc.checked = activeCleaningConfig.remove_table_of_contents;
     
+    tempRemovePatterns = [...activeCleaningConfig.remove_patterns];
+    renderCustomRemovals();
+    
     // Reset modal to General tab by default when opened
     settingsTabs.forEach(t => {
       t.classList.remove("active");
@@ -325,6 +410,7 @@ function init() {
     activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
     activeCleaningConfig.remove_comments = chkRemoveComments.checked;
     activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
+    activeCleaningConfig.remove_patterns = [...tempRemovePatterns];
 
     settingsModal.classList.add("hidden");
 
@@ -332,6 +418,45 @@ function init() {
     if (selectedIndices.size > 0) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(updatePreview, 150);
+    }
+  });
+  selectAllCheckbox.addEventListener("change", (e) => {
+    const isChecked = (e.target as HTMLInputElement).checked;
+    if (isChecked) {
+      visibleFiles.forEach((_, i) => selectedIndices.add(i));
+    } else {
+      selectedIndices.clear();
+    }
+    renderVisibleItems();
+    filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
+    
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(updatePreview, 150);
+  });
+
+  previewCapInput.addEventListener("input", (e) => {
+    const valStr = (e.target as HTMLInputElement).value;
+    if (!valStr) return; // ignore empty
+    const val = parseInt(valStr, 10);
+    
+    if (val > 500) {
+      previewCapWarning.style.display = "block";
+    } else {
+      previewCapWarning.style.display = "none";
+    }
+    
+    if (!isNaN(val) && val > 0) {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        selectedIndices.clear();
+        const limit = Math.min(val, visibleFiles.length);
+        for (let i = 0; i < limit; i++) {
+          selectedIndices.add(i);
+        }
+        renderVisibleItems();
+        filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
+        updatePreview();
+      }, 500);
     }
   });
 
@@ -536,10 +661,29 @@ async function updateWordCount() {
     return;
   }
 
-  try {
-    const totalWords = await invoke<number>("compute_word_count_command", { records: allFiles });
-    const avgWords = totalWords / allFiles.length;
+  // Process word count in batches for progressive feedback
+  const BATCH_SIZE = 500;
+  let totalWords = 0;
+  const totalFiles = allFiles.length;
 
+  totalWordsEl.textContent = 'Counting...';
+  avgWordsEl.textContent = 'Counting...';
+
+  try {
+    for (let offset = 0; offset < totalFiles; offset += BATCH_SIZE) {
+      const batch = allFiles.slice(offset, offset + BATCH_SIZE);
+      const batchWords = await invoke<number>("compute_word_count_command", { records: batch });
+      totalWords += batchWords;
+
+      // Progressive update
+      const processed = Math.min(offset + BATCH_SIZE, totalFiles);
+      const avgWords = totalWords / processed;
+      totalWordsEl.textContent = `${totalWords.toLocaleString()} (${processed}/${totalFiles} files)`;
+      avgWordsEl.textContent = avgWords.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    }
+
+    // Final display
+    const avgWords = totalWords / totalFiles;
     totalWordsEl.textContent = totalWords.toLocaleString();
     avgWordsEl.textContent = avgWords.toLocaleString(undefined, { maximumFractionDigits: 2 });
   } catch (err) {
@@ -559,66 +703,147 @@ function handleSearch() {
     );
   }
   selectedIndices.clear();
+  
+  const container = document.querySelector('.file-list-container') as HTMLElement;
+  if (container) {
+    container.scrollTop = 0;
+    vsScrollTop = 0;
+  }
+  
   updateFileList();
+}
+
+function initVirtualScroll() {
+  const container = document.querySelector('.file-list-container') as HTMLElement;
+  if (!container) return;
+
+  // Create sentinel div that sets the total scrollable height
+  let sentinel = container.querySelector('.virtual-scroll-sentinel') as HTMLElement;
+  if (!sentinel) {
+    sentinel = document.createElement('div');
+    sentinel.className = 'virtual-scroll-sentinel';
+    container.insertBefore(sentinel, fileList);
+  }
+
+  container.addEventListener('scroll', () => {
+    vsScrollTop = container.scrollTop;
+    renderVisibleItems();
+  });
+
+  // Track container resize
+  const ro = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      vsContainerHeight = entry.contentRect.height;
+    }
+    renderVisibleItems();
+  });
+  ro.observe(container);
+  vsContainerHeight = container.clientHeight;
 }
 
 function updateFileList() {
   filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
 
-  // Clear list
-  fileList.innerHTML = '';
+  // Update sentinel height to reflect total list size
+  const container = document.querySelector('.file-list-container') as HTMLElement;
+  const sentinel = container?.querySelector('.virtual-scroll-sentinel') as HTMLElement;
+  if (sentinel) {
+    sentinel.style.height = `${visibleFiles.length * ITEM_HEIGHT}px`;
+  }
 
-  // Render visible files
-  // For thousands of files without virtualization, we just append them. It might be slightly slow but acceptable for a spike.
-  const fragment = document.createDocumentFragment();
-
-  visibleFiles.forEach((file, index) => {
-    const li = document.createElement("li");
-    // Extract basename for display
-    const parts = file.relative_path.split(/[/\\]/);
-    li.textContent = parts[parts.length - 1];
-    li.title = file.relative_path;
-
-    if (selectedIndices.has(index)) {
-      li.classList.add("selected");
-    }
-
-    li.addEventListener("click", (e) => handleFileSelect(e, index));
-    fragment.appendChild(li);
-  });
-
-  fileList.appendChild(fragment);
+  renderVisibleItems();
   updatePreview();
 }
 
-function handleFileSelect(event: MouseEvent, index: number) {
-  if (event.ctrlKey || event.metaKey) {
-    if (selectedIndices.has(index)) {
-      selectedIndices.delete(index);
-    } else {
-      selectedIndices.add(index);
+function renderVisibleItems() {
+  const totalItems = visibleFiles.length;
+
+  // Calculate which items are visible
+  const startIdx = Math.max(0, Math.floor(vsScrollTop / ITEM_HEIGHT) - OVERSCAN);
+  const visibleCount = Math.ceil(vsContainerHeight / ITEM_HEIGHT) + 2 * OVERSCAN;
+  const endIdx = Math.min(totalItems, startIdx + visibleCount);
+
+  // Position the UL using transform (avoids layout thrashing)
+  fileList.style.transform = `translateY(${startIdx * ITEM_HEIGHT}px)`;
+  fileList.innerHTML = '';
+
+  const fragment = document.createDocumentFragment();
+  for (let i = startIdx; i < endIdx; i++) {
+    const file = visibleFiles[i];
+    const li = document.createElement('li');
+    const parts = file.relative_path.split(/[/\\]/);
+    
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'file-checkbox';
+    checkbox.checked = selectedIndices.has(i);
+    
+    const span = document.createElement('span');
+    span.className = 'file-name';
+    span.textContent = parts[parts.length - 1];
+    
+    li.appendChild(checkbox);
+    li.appendChild(span);
+    li.title = file.relative_path;
+
+    if (selectedIndices.has(i)) {
+      li.classList.add('selected');
     }
-  } else if (event.shiftKey && selectedIndices.size > 0) {
-    const lastSelected = Array.from(selectedIndices).pop()!;
-    const start = Math.min(lastSelected, index);
-    const end = Math.max(lastSelected, index);
-    selectedIndices.clear();
-    for (let i = start; i <= end; i++) {
-      selectedIndices.add(i);
-    }
-  } else {
-    selectedIndices.clear();
-    selectedIndices.add(index);
+
+    checkbox.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleFileSelect(e, i, true);
+    });
+
+    li.addEventListener('click', (e) => {
+      handleFileSelect(e, i, false);
+    });
+    
+    fragment.appendChild(li);
   }
 
-  // Re-render selection classes (could be optimized)
-  Array.from(fileList.children).forEach((child, i) => {
-    if (selectedIndices.has(i)) {
-      child.classList.add("selected");
+  fileList.appendChild(fragment);
+}
+
+function handleFileSelect(event: MouseEvent, index: number, isCheckboxClick: boolean = false) {
+  if (isCheckboxClick) {
+    if (event.shiftKey && selectedIndices.size > 0) {
+      const lastSelected = Array.from(selectedIndices).pop()!;
+      const start = Math.min(lastSelected, index);
+      const end = Math.max(lastSelected, index);
+      for (let i = start; i <= end; i++) {
+        selectedIndices.add(i);
+      }
     } else {
-      child.classList.remove("selected");
+      if (selectedIndices.has(index)) {
+        selectedIndices.delete(index);
+      } else {
+        selectedIndices.add(index);
+      }
     }
-  });
+  } else {
+    if (event.ctrlKey || event.metaKey) {
+      if (selectedIndices.has(index)) {
+        selectedIndices.delete(index);
+      } else {
+        selectedIndices.add(index);
+      }
+    } else if (event.shiftKey && selectedIndices.size > 0) {
+      const lastSelected = Array.from(selectedIndices).pop()!;
+      const start = Math.min(lastSelected, index);
+      const end = Math.max(lastSelected, index);
+      selectedIndices.clear();
+      for (let i = start; i <= end; i++) {
+        selectedIndices.add(i);
+      }
+    } else {
+      selectedIndices.clear();
+      selectedIndices.add(index);
+    }
+  }
+
+  // Re-render only visible items (virtual scroll handles this efficiently)
+  renderVisibleItems();
 
   filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
 
@@ -639,42 +864,58 @@ async function updatePreview() {
   }
 
   const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
-  const cap = 100;
-  const isCapped = selectedRecords.length > cap;
-
+  currentPreviewOffset = 0;
+  
+  // Show loading overlay
+  previewLoadingOverlay.style.display = 'flex';
   statusBar.textContent = `Previewing processed text...`;
+
+  await fetchAndRenderPreviewChunk(selectedRecords, currentPreviewOffset, false);
+}
+
+async function fetchAndRenderPreviewChunk(selectedRecords: DocumentRecord[], offset: number, append: boolean) {
+  if (isFetchingPreview) return;
+  isFetchingPreview = true;
+
+  const chunk = selectedRecords.slice(offset, offset + PREVIEW_CHUNK_SIZE);
+  if (chunk.length === 0) {
+    isFetchingPreview = false;
+    return;
+  }
 
   try {
     const [original, processed] = await Promise.all([
       invoke<CombinedPreview>("preview_files_command", {
-        records: selectedRecords,
+        records: chunk,
         maxCharsPerFile: 2000,
         includePaths: true,
-        maxFiles: cap
+        maxFiles: chunk.length
       }),
       invoke<CombinedPreview>("preview_processed_files_command", {
-        records: selectedRecords,
+        records: chunk,
         maxCharsPerFile: 2000,
         includePaths: true,
-        maxFiles: cap,
+        maxFiles: chunk.length,
         cleaningConfig: activeCleaningConfig
       })
     ]);
 
-    renderPreviewCards(previewContent, original.files);
-    renderPreviewCards(processedPreviewContent, processed.files);
+    renderPreviewCards(previewContent, original.files, append, offset, selectedRecords.length);
+    renderPreviewCards(processedPreviewContent, processed.files, append, offset, selectedRecords.length);
 
-    performPreviewSearch();
+    highlightRenderedCards(); // Highlighting
 
-    if (isCapped) {
-      statusBar.textContent = `Processed preview ready for ${selectedRecords.length} selected files. Showing capped excerpts (max ${cap} files).`;
-    } else {
-      statusBar.textContent = `Processed preview ready for ${selectedRecords.length} selected files.`;
-    }
+    statusBar.textContent = `Processed preview ready for ${selectedRecords.length} selected files. (Loaded ${offset + chunk.length})`;
+    currentPreviewOffset += chunk.length;
   } catch (error) {
-    previewContent.textContent = `Error loading preview: ${error}`;
-    processedPreviewContent.textContent = `Error loading preview: ${error}`;
+    if (!append) {
+      previewContent.textContent = `Error loading preview: ${error}`;
+      processedPreviewContent.textContent = `Error loading preview: ${error}`;
+    }
     statusBar.textContent = `Error loading preview.`;
+  } finally {
+    previewLoadingOverlay.style.display = 'none';
+    isFetchingPreview = false;
   }
 }
 
@@ -742,8 +983,34 @@ function parseAndHighlightTables(text: string, query: string): string {
   return outHtml;
 }
 
-function renderPreviewCards(container: HTMLDivElement, files: FilePreview[]) {
-  container.innerHTML = "";
+let previewObserver: IntersectionObserver | null = null;
+let chunkSentinelObserver: IntersectionObserver | null = null;
+
+function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], append: boolean, offset: number, totalFiles: number) {
+  if (!append) {
+    container.innerHTML = "";
+  }
+  
+  // Remove existing sentinel if any
+  const existingSentinel = container.querySelector('.chunk-sentinel');
+  if (existingSentinel) existingSentinel.remove();
+
+  if (!previewObserver) {
+    previewObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const body = entry.target as HTMLElement;
+          const text = body.dataset.originalText || "";
+          body.innerHTML = parseAndHighlightTables(text, currentSearchQuery);
+          observer.unobserve(body);
+          
+          // Remove min-height after content is loaded
+          body.style.minHeight = 'auto';
+        }
+      });
+    }, { rootMargin: '200px 0px' });
+  }
+
   files.forEach((file, index) => {
     const card = document.createElement("div");
     card.className = "file-card";
@@ -756,7 +1023,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[]) {
 
     const fileNum = document.createElement("div");
     fileNum.className = "file-card-num";
-    fileNum.textContent = `File ${index + 1} of ${files.length}`;
+    fileNum.textContent = `File ${offset + index + 1} of ${totalFiles}`;
 
     const filename = document.createElement("div");
     filename.className = "file-card-title";
@@ -786,16 +1053,75 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[]) {
 
     const body = document.createElement("div");
     body.className = "file-card-body";
+    // Set a min-height so that cards aren't all 0 height initially
+    body.style.minHeight = '100px';
     (body as any).dataset.originalText = file.text;
-    body.innerHTML = parseAndHighlightTables(file.text, "");
+    
+    // Instead of rendering immediately, just append and observe
+    previewObserver!.observe(body);
 
     card.appendChild(header);
     card.appendChild(body);
     container.appendChild(card);
   });
+
+  if (offset + files.length < totalFiles) {
+    const sentinel = document.createElement('div');
+    sentinel.className = 'chunk-sentinel';
+    sentinel.style.height = '10px';
+    container.appendChild(sentinel);
+
+    if (!chunkSentinelObserver) {
+      chunkSentinelObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
+            fetchAndRenderPreviewChunk(selectedRecords, currentPreviewOffset, true);
+          }
+        });
+      }, { rootMargin: '400px 0px' });
+    }
+    chunkSentinelObserver.observe(sentinel);
+  }
 }
 
-function performPreviewSearch() {
+async function executeGlobalSearch() {
+  if (isSearching) return;
+  
+  if (!currentSearchQuery) {
+    globalSearchMatches = 0;
+    globalSearchFileIndices = [];
+    highlightRenderedCards();
+    return;
+  }
+
+  isSearching = true;
+  previewMatchCount.textContent = "Searching...";
+  
+  try {
+    const isProcessed = document.querySelector(".right-panel .tab.active")?.getAttribute("data-target") === "processed-text";
+    const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
+    
+    const result = await invoke<SearchResult>("search_corpus_command", {
+      records: selectedRecords,
+      query: currentSearchQuery,
+      isProcessed: isProcessed,
+      cleaningConfig: activeCleaningConfig,
+      maxCharsPerFile: 2000
+    });
+    
+    globalSearchMatches = result.total_matches;
+    globalSearchFileIndices = result.matching_file_indices;
+  } catch (err) {
+    console.error("Search failed", err);
+  } finally {
+    isSearching = false;
+  }
+
+  highlightRenderedCards();
+}
+
+function highlightRenderedCards() {
   // Clear previous matches by restoring original text
   const activeTabContent = document.querySelector(".right-panel .tab-content.active .preview-cards-container");
   if (!activeTabContent) return;
@@ -813,36 +1139,59 @@ function performPreviewSearch() {
     return;
   }
 
-  searchMatches = [];
-  const lowerQuery = currentSearchQuery.toLowerCase();
-
   bodies.forEach((body: any) => {
     const text = body.dataset.originalText || "";
-    if (!text.toLowerCase().includes(lowerQuery)) {
-      body.innerHTML = parseAndHighlightTables(text, "");
-      return;
-    }
-
     body.innerHTML = parseAndHighlightTables(text, currentSearchQuery);
   });
 
   searchMatches = Array.from(activeTabContent.querySelectorAll("mark.search-match")) as HTMLElement[];
-  currentMatchIndex = searchMatches.length > 0 ? 0 : -1;
+  
+  if (currentMatchIndex >= searchMatches.length) {
+    currentMatchIndex = searchMatches.length > 0 ? searchMatches.length - 1 : -1;
+  }
+  if (currentMatchIndex < 0 && searchMatches.length > 0) {
+    currentMatchIndex = 0;
+  }
 
-  if (currentMatchIndex >= 0) {
+  if (currentMatchIndex >= 0 && currentMatchIndex < searchMatches.length) {
     highlightCurrentMatch();
   }
   updateSearchUI();
 }
 
-function navigateSearch(dir: number) {
-  if (searchMatches.length === 0) return;
+async function navigateSearch(dir: number) {
+  if (globalSearchMatches === 0) return;
 
-  if (currentMatchIndex >= 0) {
+  if (currentMatchIndex >= 0 && searchMatches[currentMatchIndex]) {
     searchMatches[currentMatchIndex].classList.remove("current-match");
   }
 
   currentMatchIndex += dir;
+
+  // Check if we need to load more chunks for Next
+  if (currentMatchIndex >= searchMatches.length && dir > 0) {
+    // Find the next file index in globalSearchFileIndices that is >= currentPreviewOffset
+    const nextFileToLoad = globalSearchFileIndices.find(idx => idx >= currentPreviewOffset);
+    if (nextFileToLoad !== undefined) {
+      previewMatchCount.textContent = "Loading match...";
+      const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
+      
+      // Load chunks until the file is rendered
+      while (currentPreviewOffset <= nextFileToLoad) {
+        await fetchAndRenderPreviewChunk(selectedRecords, currentPreviewOffset, true);
+      }
+      
+      // Re-highlight because DOM changed
+      highlightRenderedCards();
+      
+      // Attempt to find the first newly added match
+      if (searchMatches.length > 0) {
+         currentMatchIndex = searchMatches.length - 1; 
+      }
+      return; 
+    }
+  }
+
   if (currentMatchIndex < 0) currentMatchIndex = searchMatches.length - 1;
   if (currentMatchIndex >= searchMatches.length) currentMatchIndex = 0;
 
@@ -851,26 +1200,31 @@ function navigateSearch(dir: number) {
 }
 
 function highlightCurrentMatch() {
+  if (searchMatches.length === 0 || currentMatchIndex < 0) return;
   const el = searchMatches[currentMatchIndex];
-  el.classList.add("current-match");
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (el) {
+    el.classList.add("current-match");
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 }
 
 function updateSearchUI() {
-  if (searchMatches.length > 0) {
-    previewMatchCount.textContent = `${currentMatchIndex + 1} of ${searchMatches.length} matches`;
-    searchPrev.disabled = false;
-    searchNext.disabled = false;
-  } else if (currentSearchQuery) {
-    previewMatchCount.textContent = "0 matches";
+  if (!currentSearchQuery) {
+    previewMatchCount.textContent = "";
     searchPrev.disabled = true;
     searchNext.disabled = true;
+  } else if (globalSearchMatches > 0) {
+    const renderedMatches = searchMatches.length;
+    previewMatchCount.textContent = `${currentMatchIndex + 1}/${renderedMatches} (Total: ${globalSearchMatches})`;
+    searchPrev.disabled = false;
+    searchNext.disabled = false;
   } else {
-    previewMatchCount.textContent = "";
+    previewMatchCount.textContent = "0 matches";
     searchPrev.disabled = true;
     searchNext.disabled = true;
   }
 }
+
 async function handleExport() {
   if (allFiles.length === 0) {
     statusBar.textContent = "No files loaded. Open a corpus before saving.";
@@ -896,7 +1250,7 @@ async function handleExport() {
   const separator = selected.includes("\\") ? "\\" : "/";
   const targetDir = `${selected}${selected.endsWith(separator) ? "" : separator}${exportDirName}`;
 
-  statusBar.textContent = "Saving processed corpus... please wait.";
+  statusBar.textContent = "Saving processed corpus... 0%";
   menuSaveCorpus.style.pointerEvents = "none";
   menuSaveCorpus.style.opacity = "0.5";
   document.body.style.cursor = "wait";
@@ -906,7 +1260,15 @@ async function handleExport() {
   await new Promise(requestAnimationFrame);
   await new Promise(resolve => setTimeout(resolve, 50));
 
+  // Listen for progress events from backend
+  let unlisten: UnlistenFn | null = null;
   try {
+    unlisten = await listen<{ current: number; total: number; current_file: string }>("export-progress", (event) => {
+      const { current, total, current_file } = event.payload;
+      const pct = Math.round((current / total) * 100);
+      statusBar.textContent = `Saving... ${pct}% (${current}/${total}) — ${current_file}`;
+    });
+
     const report: ExportReport = await invoke("export_corpus_command", {
       records: allFiles,
       outputDir: targetDir,
@@ -918,6 +1280,7 @@ async function handleExport() {
     statusBar.textContent = `Save error: ${error}`;
     console.error("Save error", error);
   } finally {
+    if (unlisten) unlisten();
     menuSaveCorpus.style.pointerEvents = "auto";
     menuSaveCorpus.style.opacity = "1";
     document.body.style.cursor = "default";

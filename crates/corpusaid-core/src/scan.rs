@@ -73,17 +73,33 @@ pub fn scan_directory(root: impl AsRef<Path>) -> Result<ScanReport, ScanError> {
         });
     }
 
-    let mut files = Vec::new();
-    let mut files_discovered = 0;
-    let mut files_ignored = 0;
-
-    visit_dirs(
-        root,
-        root,
-        &mut files,
-        &mut files_discovered,
-        &mut files_ignored,
-    )?;
+    let mut paths = Vec::new();
+    get_all_paths(root, &mut paths)?;
+    
+    let files_discovered = paths.len();
+    
+    use rayon::prelude::*;
+    let mut files: Vec<DocumentRecord> = paths
+        .into_par_iter()
+        .filter_map(|path| {
+            if let Some(document_type) = document_type_for_path(&path) {
+                let size_bytes = fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+                let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
+                let relative_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
+        
+                Some(DocumentRecord {
+                    source_path,
+                    relative_path,
+                    document_type,
+                    size_bytes,
+                })
+            } else {
+                None
+            }
+        })
+        .collect();
+        
+    let files_ignored = files_discovered - files.len();
 
     files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
 
@@ -114,10 +130,6 @@ pub fn scan_directory(root: impl AsRef<Path>) -> Result<ScanReport, ScanError> {
 /// Loads specific files, filtering for supported extensions, and returns a detailed report.
 /// This allows opening specific files instead of an entire directory.
 pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
-    let mut files = Vec::new();
-    let mut files_discovered = 0;
-    let mut files_ignored = 0;
-
     // Use the parent of the first path as a synthetic root, or an empty path if none.
     let root_path = paths
         .first()
@@ -125,25 +137,30 @@ pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
         .unwrap_or_else(|| Path::new(""))
         .to_path_buf();
 
-    for path in paths {
-        files_discovered += 1;
+    let files_discovered = paths.len();
+    
+    use rayon::prelude::*;
+    let mut files: Vec<DocumentRecord> = paths
+        .into_par_iter()
+        .filter_map(|path| {
+            if let Some(document_type) = document_type_for_path(&path) {
+                let size_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
+                let relative_path = path.file_name().map(PathBuf::from).unwrap_or_else(|| path.clone());
 
-        let Some(document_type) = document_type_for_path(&path) else {
-            files_ignored += 1;
-            continue;
-        };
-
-        let size_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
-        let relative_path = path.file_name().map(PathBuf::from).unwrap_or_else(|| path.clone());
-
-        files.push(DocumentRecord {
-            source_path,
-            relative_path,
-            document_type,
-            size_bytes,
-        });
-    }
+                Some(DocumentRecord {
+                    source_path,
+                    relative_path,
+                    document_type,
+                    size_bytes,
+                })
+            } else {
+                None
+            }
+        })
+        .collect();
+        
+    let files_ignored = files_discovered - files.len();
 
     files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
 
@@ -171,13 +188,7 @@ pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
     })
 }
 
-fn visit_dirs(
-    dir: &Path,
-    root_dir: &Path,
-    files: &mut Vec<DocumentRecord>,
-    discovered: &mut usize,
-    ignored: &mut usize,
-) -> Result<(), ScanError> {
+fn get_all_paths(dir: &Path, paths: &mut Vec<PathBuf>) -> Result<(), ScanError> {
     let entries = fs::read_dir(dir).map_err(|error| ScanError::Io {
         path: dir.to_path_buf(),
         message: error.to_string(),
@@ -191,26 +202,10 @@ fn visit_dirs(
         let path = entry.path();
 
         if path.is_dir() {
-            visit_dirs(&path, root_dir, files, discovered, ignored)?;
-            continue;
+            get_all_paths(&path, paths)?;
+        } else {
+            paths.push(path);
         }
-
-        *discovered += 1;
-        let Some(document_type) = document_type_for_path(&path) else {
-            *ignored += 1;
-            continue;
-        };
-
-        let size_bytes = entry.metadata().map(|metadata| metadata.len()).unwrap_or(0);
-        let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
-        let relative_path = path.strip_prefix(root_dir).unwrap_or(&path).to_path_buf();
-
-        files.push(DocumentRecord {
-            source_path,
-            relative_path,
-            document_type,
-            size_bytes,
-        });
     }
 
     Ok(())

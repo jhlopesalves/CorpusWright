@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::Read;
 use std::path::PathBuf;
+use rayon::prelude::*;
 
 /// Configuration options for generating file previews.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -94,7 +95,7 @@ pub fn preview_file(
             path: record.source_path.clone(),
             message: error.to_string(),
         })?;
-        match crate::pdf::extract_pdf(&bytes) {
+        match crate::pdf::extract_pdf(&bytes, Some(options.max_chars_per_file)) {
             Ok(extracted) => {
                 let truncated = extracted.text.chars().count() > options.max_chars_per_file;
                 let text: String = extracted.text.chars().take(options.max_chars_per_file).collect();
@@ -179,8 +180,13 @@ pub fn preview_files(
         });
     }
 
-    for record in records.iter().take(limit) {
-        let preview = preview_file(record, options)?;
+    let results: Result<Vec<_>, PreviewError> = records[..limit]
+        .par_iter()
+        .map(|record| preview_file(record, options))
+        .collect();
+
+    let previews = results?;
+    for preview in previews {
         warnings.extend(preview.warnings.clone());
         files.push(preview);
     }
@@ -210,7 +216,7 @@ pub fn preview_processed_files(
 ) -> Result<CombinedPreview, PreviewError> {
     let mut preview = preview_files(records, preview_options)?;
 
-    for (i, file_preview) in preview.files.iter_mut().enumerate() {
+    preview.files.par_iter_mut().enumerate().for_each(|(i, file_preview)| {
         let record = &records[i];
         let mut source_text = file_preview.text.clone();
         
@@ -224,13 +230,15 @@ pub fn preview_processed_files(
                     Err(_) => {}
                 }
             }
-        } else if record.document_type == DocumentType::Html && cleaning_config.extract_html {
+        }
+        
+        if cleaning_config.extract_html {
             source_text = crate::html::extract_html(&source_text);
         }
         
         file_preview.text = clean_text(&source_text, cleaning_config);
         file_preview.included_char_count = file_preview.text.chars().count();
-    }
+    });
 
     preview.total_characters_included = preview
         .files
@@ -263,13 +271,13 @@ fn build_combined_preview_text(files: &[FilePreview], include_paths: bool) -> St
     combined
 }
 
-struct BoundedRead {
-    text: String,
-    truncated: bool,
-    invalid_utf8: bool,
+pub struct BoundedRead {
+    pub text: String,
+    pub truncated: bool,
+    pub invalid_utf8: bool,
 }
 
-fn read_bounded_lossy_text(
+pub fn read_bounded_lossy_text(
     path: &std::path::Path,
     max_chars: usize,
 ) -> Result<BoundedRead, PreviewError> {
@@ -529,6 +537,7 @@ mod tests {
         let cleaning = CleaningConfig {
             lowercase: true,
             collapse_blank_lines: true,
+            extract_html: false,
             replace_patterns: vec![ReplacementRule {
                 pattern: "old".to_string(),
                 replacement: "new".to_string(),
