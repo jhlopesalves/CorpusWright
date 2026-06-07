@@ -15,8 +15,8 @@ fn test_end_to_end_corpus_pipeline() {
     // 2. Scan the directory
     let scan_report = scan_directory(&fixtures_dir).expect("Failed to scan directory");
 
-    assert_eq!(scan_report.summary.files_supported, 17);
-    assert_eq!(scan_report.files.len(), 17);
+    assert_eq!(scan_report.summary.files_supported, 21);
+    assert_eq!(scan_report.files.len(), 21);
 
     // 3. Setup aggressive cleaning config for the dirty text
     let mut config = CleaningConfig::default();
@@ -28,14 +28,14 @@ fn test_end_to_end_corpus_pipeline() {
 
     // 4. Preview files
     let preview_options = PreviewOptions {
-        max_files: Some(20),
+        max_files: Some(30),
         max_chars_per_file: 1000,
         include_paths: true,
     };
     let preview_result = preview_processed_files(&scan_report.files, &preview_options, &config)
         .expect("Failed to preview files");
 
-    assert_eq!(preview_result.files.len(), 17);
+    assert_eq!(preview_result.files.len(), 21);
     assert!(preview_result
         .files
         .iter()
@@ -72,7 +72,7 @@ fn test_end_to_end_corpus_pipeline() {
     )
     .expect("Failed to export corpus");
 
-    assert_eq!(export_report.files_exported, 17);
+    assert_eq!(export_report.files_exported, 21);
 
     // 6. Verify exported structure and content
     let texts_dir = temp_dir.path().join("texts");
@@ -81,7 +81,7 @@ fn test_end_to_end_corpus_pipeline() {
     // We don't know the exact filenames because export_corpus prepends indexing, e.g. "0001_clean_hash.txt"
     // So we just check there are 2 files in texts_dir
     let exported_files_count = fs::read_dir(&texts_dir).unwrap().count();
-    assert_eq!(exported_files_count, 17);
+    assert_eq!(exported_files_count, 21);
     
     assert!(temp_dir.path().join("manifest.json").exists());
     assert!(temp_dir.path().join("config.json").exists());

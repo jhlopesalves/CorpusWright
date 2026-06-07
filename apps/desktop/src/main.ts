@@ -13,6 +13,7 @@ interface DocumentTypeCounts {
   text: number;
   html: number;
   docx: number;
+  pdf: number;
 }
 
 interface CorpusSummary {
@@ -85,6 +86,12 @@ interface CleaningConfig {
   replace_diacritics: boolean;
   extract_html: boolean;
   table_extraction_strategy: string;
+  remove_headers: boolean;
+  remove_footers: boolean;
+  remove_footnotes: boolean;
+  remove_endnotes: boolean;
+  remove_comments: boolean;
+  remove_table_of_contents: boolean;
   remove_patterns: string[];
   replace_patterns: ReplacementRule[];
 }
@@ -111,6 +118,12 @@ let activeCleaningConfig: CleaningConfig = {
   replace_diacritics: false,
   extract_html: true,
   table_extraction_strategy: "TabSeparated",
+  remove_headers: false,
+  remove_footers: false,
+  remove_footnotes: false,
+  remove_endnotes: false,
+  remove_comments: false,
+  remove_table_of_contents: false,
   remove_patterns: [],
   replace_patterns: []
 };
@@ -146,6 +159,13 @@ const chkReplaceDiacritics = document.getElementById("chk-replace-diacritics") a
 
 const chkExtractHtml = document.getElementById("chk-extract-html") as HTMLInputElement;
 const selTableExtraction = document.getElementById("sel-table-extraction") as HTMLSelectElement;
+
+const chkRemoveHeaders = document.getElementById("chk-remove-headers") as HTMLInputElement;
+const chkRemoveFooters = document.getElementById("chk-remove-footers") as HTMLInputElement;
+const chkRemoveFootnotes = document.getElementById("chk-remove-footnotes") as HTMLInputElement;
+const chkRemoveEndnotes = document.getElementById("chk-remove-endnotes") as HTMLInputElement;
+const chkRemoveComments = document.getElementById("chk-remove-comments") as HTMLInputElement;
+const chkRemoveToc = document.getElementById("chk-remove-toc") as HTMLInputElement;
 
 const menuOpenDir = document.getElementById("menu-open-dir") as HTMLDivElement;
 const menuOpenFiles = document.getElementById("menu-open-files") as HTMLDivElement;
@@ -186,6 +206,12 @@ function init() {
   activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
   activeCleaningConfig.extract_html = chkExtractHtml.checked;
   activeCleaningConfig.table_extraction_strategy = selTableExtraction.value;
+  activeCleaningConfig.remove_headers = chkRemoveHeaders.checked;
+  activeCleaningConfig.remove_footers = chkRemoveFooters.checked;
+  activeCleaningConfig.remove_footnotes = chkRemoveFootnotes.checked;
+  activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
+  activeCleaningConfig.remove_comments = chkRemoveComments.checked;
+  activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
 
   menuOpenDir.addEventListener("click", handleOpenDir);
   menuOpenFiles.addEventListener("click", handleOpenFiles);
@@ -252,6 +278,12 @@ function init() {
     chkReplaceDiacritics.checked = activeCleaningConfig.replace_diacritics;
     chkExtractHtml.checked = activeCleaningConfig.extract_html;
     selTableExtraction.value = activeCleaningConfig.table_extraction_strategy;
+    chkRemoveHeaders.checked = activeCleaningConfig.remove_headers;
+    chkRemoveFooters.checked = activeCleaningConfig.remove_footers;
+    chkRemoveFootnotes.checked = activeCleaningConfig.remove_footnotes;
+    chkRemoveEndnotes.checked = activeCleaningConfig.remove_endnotes;
+    chkRemoveComments.checked = activeCleaningConfig.remove_comments;
+    chkRemoveToc.checked = activeCleaningConfig.remove_table_of_contents;
     
     // Reset modal to General tab by default when opened
     settingsTabs.forEach(t => {
@@ -287,6 +319,12 @@ function init() {
     activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
     activeCleaningConfig.extract_html = chkExtractHtml.checked;
     activeCleaningConfig.table_extraction_strategy = selTableExtraction.value;
+    activeCleaningConfig.remove_headers = chkRemoveHeaders.checked;
+    activeCleaningConfig.remove_footers = chkRemoveFooters.checked;
+    activeCleaningConfig.remove_footnotes = chkRemoveFootnotes.checked;
+    activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
+    activeCleaningConfig.remove_comments = chkRemoveComments.checked;
+    activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
 
     settingsModal.classList.add("hidden");
 
@@ -415,7 +453,7 @@ async function handleOpenDir() {
 async function handleOpenFiles() {
   const selected = await open({
     multiple: true,
-    filters: [{ name: "Supported Documents", extensions: ["txt", "html", "htm", "docx"] }]
+    filters: [{ name: "Supported Documents", extensions: ["txt", "html", "htm", "docx", "pdf"] }]
   });
   if (selected === null || !Array.isArray(selected)) {
     statusBar.textContent = "Open files cancelled.";
@@ -482,7 +520,7 @@ function renderSummary(summary: CorpusSummary) {
       </div>
     </div>
     <div class="summary-diagnostics">
-      Types: TXT ${summary.document_type_counts.text}, HTML ${summary.document_type_counts.html}, DOCX ${summary.document_type_counts.docx}
+      Types: TXT ${summary.document_type_counts.text}, HTML ${summary.document_type_counts.html}, DOCX ${summary.document_type_counts.docx}, PDF ${summary.document_type_counts.pdf}
     </div>
   `;
 }

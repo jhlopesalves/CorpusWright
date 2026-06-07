@@ -8,6 +8,7 @@ pub enum DocumentType {
     Text,
     Html,
     Docx,
+    Pdf,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -23,6 +24,7 @@ pub struct DocumentTypeCounts {
     pub text: usize,
     pub html: usize,
     pub docx: usize,
+    pub pdf: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -220,6 +222,7 @@ fn document_type_for_path(path: &Path) -> Option<DocumentType> {
         "txt" => Some(DocumentType::Text),
         "html" | "htm" => Some(DocumentType::Html),
         "docx" => Some(DocumentType::Docx),
+        "pdf" => Some(DocumentType::Pdf),
         _ => None,
     }
 }
@@ -231,6 +234,7 @@ fn count_document_types(files: &[DocumentRecord]) -> DocumentTypeCounts {
             DocumentType::Text => counts.text += 1,
             DocumentType::Html => counts.html += 1,
             DocumentType::Docx => counts.docx += 1,
+            DocumentType::Pdf => counts.pdf += 1,
         }
     }
     counts
@@ -318,14 +322,14 @@ mod tests {
         let root = dir.path();
 
         File::create(root.join("doc1.txt")).unwrap();
-        File::create(root.join("doc2.pdf")).unwrap();
+        File::create(root.join("doc2.png")).unwrap();
         File::create(root.join("doc3.docx")).unwrap();
-        File::create(root.join("doc4.png")).unwrap();
+        File::create(root.join("doc4.pdf")).unwrap();
         File::create(root.join("no_extension_file")).unwrap();
 
         let result = scan_directory(root).unwrap();
-        assert_eq!(result.files_supported, 2);
-        assert_eq!(result.files_ignored, 3);
+        assert_eq!(result.files_supported, 3);
+        assert_eq!(result.files_ignored, 2);
     }
 
     #[test]
@@ -397,7 +401,7 @@ mod tests {
         let root = dir.path();
 
         let f1 = root.join("doc1.txt");
-        let f2 = root.join("doc2.pdf"); // Unsupported
+        let f2 = root.join("doc2.png"); // Unsupported
         let f3 = root.join("doc3.html");
 
         File::create(&f1).unwrap();

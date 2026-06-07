@@ -125,7 +125,7 @@ pub fn export_corpus(
         let original_text = if record.document_type == DocumentType::Html && cleaning_config.extract_html {
             crate::html::extract_html(&raw_text)
         } else if record.document_type == DocumentType::Docx {
-            match crate::docx::extract_docx(&source_bytes, &cleaning_config.table_extraction_strategy) {
+            match crate::docx::extract_docx(&source_bytes, cleaning_config) {
                 Ok(extracted) => {
                     for w in extracted.warnings {
                         file_warnings.push(w.clone());
@@ -150,6 +150,32 @@ pub fn export_corpus(
                     String::new()
                 }
             }
+        } else if record.document_type == DocumentType::Pdf {
+            match crate::pdf::extract_pdf(&source_bytes) {
+                Ok(extracted) => {
+                    for w in extracted.warnings {
+                        file_warnings.push(w.clone());
+                        warnings.push(ExportWarning {
+                            source_path: Some(record.source_path.clone()),
+                            output_path: None,
+                            kind: ExportWarningKind::ExtractionWarning,
+                            message: w,
+                        });
+                    }
+                    extracted.text
+                }
+                Err(e) => {
+                    let msg = format!("PDF Extraction Failed: {}", e);
+                    file_warnings.push(msg.clone());
+                    warnings.push(ExportWarning {
+                        source_path: Some(record.source_path.clone()),
+                        output_path: None,
+                        kind: ExportWarningKind::ExtractionError,
+                        message: msg,
+                    });
+                    String::new()
+                }
+            }
         } else {
             raw_text
         };
@@ -158,7 +184,7 @@ pub fn export_corpus(
         let processed_bytes = processed_text.as_bytes();
         let processed_hash_sha256 = sha256_hex(processed_bytes);
 
-        if invalid_utf8 && record.document_type != DocumentType::Docx {
+        if invalid_utf8 && record.document_type != DocumentType::Docx && record.document_type != DocumentType::Pdf {
             let message =
                 "Invalid UTF-8 was replaced with the Unicode replacement character.".to_string();
             file_warnings.push(message.clone());

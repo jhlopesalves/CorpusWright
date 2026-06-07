@@ -12,6 +12,7 @@
 pub mod clean;
 pub mod docx;
 pub mod export;
+pub mod pdf;
 pub mod html;
 pub mod manifest;
 pub mod preview;

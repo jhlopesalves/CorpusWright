@@ -77,7 +77,7 @@ pub fn preview_file(
             path: record.source_path.clone(),
             message: error.to_string(),
         })?;
-        match crate::docx::extract_docx(&bytes, &crate::clean::TableExtractionStrategy::TabSeparated) {
+        match crate::docx::extract_docx(&bytes, &crate::clean::CleaningConfig::default()) {
             Ok(extracted) => {
                 let truncated = extracted.text.chars().count() > options.max_chars_per_file;
                 let text: String = extracted.text.chars().take(options.max_chars_per_file).collect();
@@ -86,6 +86,23 @@ pub fn preview_file(
             Err(e) => {
                 let mut warnings = Vec::new();
                 warnings.push(format!("DOCX Extraction Failed: {}", e));
+                (BoundedRead { text: String::new(), truncated: false, invalid_utf8: false }, warnings)
+            }
+        }
+    } else if record.document_type == DocumentType::Pdf {
+        let bytes = std::fs::read(&record.source_path).map_err(|error| PreviewError::Io {
+            path: record.source_path.clone(),
+            message: error.to_string(),
+        })?;
+        match crate::pdf::extract_pdf(&bytes) {
+            Ok(extracted) => {
+                let truncated = extracted.text.chars().count() > options.max_chars_per_file;
+                let text: String = extracted.text.chars().take(options.max_chars_per_file).collect();
+                (BoundedRead { text, truncated, invalid_utf8: false }, extracted.warnings)
+            }
+            Err(e) => {
+                let mut warnings = Vec::new();
+                warnings.push(format!("PDF Extraction Failed: {}", e));
                 (BoundedRead { text: String::new(), truncated: false, invalid_utf8: false }, warnings)
             }
         }
@@ -199,9 +216,12 @@ pub fn preview_processed_files(
         
         if record.document_type == DocumentType::Docx {
             // Re-extract DOCX with the correct strategy for processed preview
-            if let Ok(bytes) = std::fs::read(&record.source_path) {
-                if let Ok(extracted) = crate::docx::extract_docx(&bytes, &cleaning_config.table_extraction_strategy) {
-                    source_text = extracted.text.chars().take(preview_options.max_chars_per_file).collect();
+            if let Ok(source_bytes) = std::fs::read(&record.source_path) {
+                match crate::docx::extract_docx(&source_bytes, cleaning_config) {
+                    Ok(extracted) => {
+                        source_text = extracted.text.chars().take(preview_options.max_chars_per_file).collect();
+                    }
+                    Err(_) => {}
                 }
             }
         } else if record.document_type == DocumentType::Html && cleaning_config.extract_html {

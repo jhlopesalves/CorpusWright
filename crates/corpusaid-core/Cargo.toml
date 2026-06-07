@@ -14,6 +14,7 @@ unicode-normalization = "0.1.25"
 html2text = "0.13"
 zip = "8.6.0"
 quick-xml = "0.36.1"
+lopdf = "0.41.0"
 
 [dev-dependencies]
 tempfile = "3.10"

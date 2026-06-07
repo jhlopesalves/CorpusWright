@@ -31,85 +31,156 @@ pub struct ExtractedDocx {
 }
 
 /// Extracts text from a DOCX file byte slice.
-pub fn extract_docx(bytes: &[u8], strategy: &TableExtractionStrategy) -> Result<ExtractedDocx, DocxError> {
+pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Result<ExtractedDocx, DocxError> {
     let cursor = Cursor::new(bytes);
     let mut archive = ZipArchive::new(cursor).map_err(|_| DocxError::InvalidZip)?;
 
-    let mut xml_bytes = Vec::new();
-    {
-        let mut document_file = archive
-            .by_name("word/document.xml")
-            .map_err(|_| DocxError::MissingDocumentXml)?;
-        document_file
-            .read_to_end(&mut xml_bytes)
-            .map_err(|_| DocxError::MissingDocumentXml)?; // Treating read errors similarly
+    let mut header_files = Vec::new();
+    let mut footer_files = Vec::new();
+    let mut footnote_files = Vec::new();
+    let mut endnote_files = Vec::new();
+    let mut comment_files = Vec::new();
+
+    for i in 0..archive.len() {
+        if let Ok(file) = archive.by_index(i) {
+            let name = file.name().to_string();
+            if name.starts_with("word/header") && name.ends_with(".xml") {
+                header_files.push(name);
+            } else if name.starts_with("word/footer") && name.ends_with(".xml") {
+                footer_files.push(name);
+            } else if name == "word/footnotes.xml" {
+                footnote_files.push(name);
+            } else if name == "word/endnotes.xml" {
+                endnote_files.push(name);
+            } else if name == "word/comments.xml" {
+                comment_files.push(name);
+            }
+        }
     }
 
-    let xml_str = std::str::from_utf8(&xml_bytes)
-        .map_err(|e| DocxError::XmlParseError(format!("Invalid UTF-8 in document.xml: {}", e)))?;
+    header_files.sort();
+    footer_files.sort();
 
-    let mut reader = Reader::from_str(xml_str);
-    reader.config_mut().trim_text(false); // Do not aggressively trim
-    reader.config_mut().expand_empty_elements = true; // So we see `<w:tab/>` as Start and End, wait, if we don't, we can just match Empty
+    let mut files_to_parse = vec!["word/document.xml".to_string()];
+    if !config.remove_headers { files_to_parse.extend(header_files); }
+    if !config.remove_footers { files_to_parse.extend(footer_files); }
+    if !config.remove_footnotes { files_to_parse.extend(footnote_files); }
+    if !config.remove_endnotes { files_to_parse.extend(endnote_files); }
+    if !config.remove_comments { files_to_parse.extend(comment_files); }
 
     let mut text = String::new();
     let mut warnings = Vec::new();
-    let mut in_text = false;
 
-    // Track state to know if we are inside elements we want to warn about or extract
-    let mut in_unsupported = false;
-    let mut table_depth: usize = 0;
-
-    // We can loop over events
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(ref e)) => match e.name().as_ref() {
-                b"w:tbl" => table_depth += 1,
-                b"w:t" => in_text = true,
-                b"w:hdr" | b"w:ftr" | b"w:footnote" | b"w:endnote" | b"w:commentRangeStart"
-                | b"w:ins" | b"w:del" | b"w:drawing" => {
-                    in_unsupported = true;
-                    warnings.push(format!(
-                        "Unsupported element encountered: <{}>",
-                        String::from_utf8_lossy(e.name().as_ref())
-                    ));
+    for file_name in files_to_parse {
+        let mut xml_bytes = Vec::new();
+        {
+            let mut file = match archive.by_name(&file_name) {
+                Ok(f) => f,
+                Err(_) => {
+                    if file_name == "word/document.xml" {
+                        return Err(DocxError::MissingDocumentXml);
+                    }
+                    continue;
                 }
-                b"w:p" => {}
-                b"w:tr" => {
-                    if *strategy == TableExtractionStrategy::TabSeparated {
-                        if !text.is_empty() && !text.ends_with('\n') {
-                            text.push('\n');
+            };
+            if file.read_to_end(&mut xml_bytes).is_err() {
+                if file_name == "word/document.xml" {
+                    return Err(DocxError::MissingDocumentXml);
+                }
+                continue;
+            }
+        }
+
+        let xml_str = std::str::from_utf8(&xml_bytes)
+            .map_err(|e| DocxError::XmlParseError(format!("Invalid UTF-8 in {}: {}", file_name, e)))?;
+
+        let mut reader = Reader::from_str(xml_str);
+        reader.config_mut().trim_text(false);
+        reader.config_mut().expand_empty_elements = true;
+
+        let mut in_text = false;
+        let mut in_unsupported = false;
+        let mut table_depth: usize = 0;
+        let mut in_toc_p = false;
+
+        loop {
+            match reader.read_event() {
+                Ok(Event::Start(ref e)) => match e.name().as_ref() {
+                    b"w:tbl" => table_depth += 1,
+                    b"w:t" => in_text = true,
+                    b"w:commentRangeStart" | b"w:ins" | b"w:del" | b"w:drawing" => {
+                        in_unsupported = true;
+                        warnings.push(format!(
+                            "Unsupported element encountered: <{}>",
+                            String::from_utf8_lossy(e.name().as_ref())
+                        ));
+                    }
+                    b"w:p" => in_toc_p = false,
+                    b"w:pStyle" => {
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"w:val" {
+                                let val = String::from_utf8_lossy(&attr.value);
+                                if val.starts_with("TOC") {
+                                    in_toc_p = true;
+                                }
+                            }
                         }
                     }
+                    b"w:tr" => {
+                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated {
+                            if !text.is_empty() && !text.ends_with('\n') {
+                                text.push('\n');
+                            }
+                        }
+                    }
+                    b"w:br" => text.push('\n'),
+                    b"w:tab" => text.push('\t'),
+                    _ => (),
+                },
+                Ok(Event::Empty(ref e)) => match e.name().as_ref() {
+                    b"w:br" => text.push('\n'),
+                    b"w:tab" => text.push('\t'),
+                    b"w:pStyle" => {
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"w:val" {
+                                let val = String::from_utf8_lossy(&attr.value);
+                                if val.starts_with("TOC") {
+                                    in_toc_p = true;
+                                }
+                            }
+                        }
+                    }
+                    _ => (),
+                },
+                Ok(Event::Text(e)) => {
+                    let ignoring_table = table_depth > 0 && config.table_extraction_strategy == TableExtractionStrategy::Ignore;
+                    let ignoring_toc = in_toc_p && config.remove_table_of_contents;
+                    if in_text && !in_unsupported && !ignoring_table && !ignoring_toc {
+                        let unescaped = e
+                            .unescape()
+                            .map_err(|err| DocxError::XmlParseError(err.to_string()))?;
+                        text.push_str(&unescaped);
+                    }
                 }
-                b"w:br" => text.push('\n'),
-                b"w:tab" => text.push('\t'),
-                _ => (),
-            },
-            Ok(Event::Empty(ref e)) => match e.name().as_ref() {
-                b"w:br" => text.push('\n'),
-                b"w:tab" => text.push('\t'),
-                _ => (),
-            },
-            Ok(Event::Text(e)) => {
-                let ignoring_table = table_depth > 0 && *strategy == TableExtractionStrategy::Ignore;
-                if in_text && !in_unsupported && !ignoring_table {
-                    let unescaped = e
-                        .unescape()
-                        .map_err(|err| DocxError::XmlParseError(err.to_string()))?;
-                    text.push_str(&unescaped);
-                }
-            }
-            Ok(Event::End(ref e)) => match e.name().as_ref() {
-                b"w:t" => in_text = false,
-                b"w:hdr" | b"w:ftr" | b"w:footnote" | b"w:endnote" | b"w:commentRangeStart"
-                | b"w:ins" | b"w:del" | b"w:drawing" => {
-                    in_unsupported = false;
-                }
-                b"w:tc" => {
-                    if *strategy == TableExtractionStrategy::TabSeparated {
-                        text.push('\t');
-                    } else if *strategy == TableExtractionStrategy::FlattenParagraphs {
+                Ok(Event::End(ref e)) => match e.name().as_ref() {
+                    b"w:t" => in_text = false,
+                    b"w:commentRangeStart" | b"w:ins" | b"w:del" | b"w:drawing" => {
+                        in_unsupported = false;
+                    }
+                    b"w:tc" => {
+                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated {
+                            text.push('\t');
+                        } else if config.table_extraction_strategy == TableExtractionStrategy::FlattenParagraphs {
+                            if !text.ends_with("\n\n") {
+                                if text.ends_with('\n') {
+                                    text.push('\n');
+                                } else {
+                                    text.push_str("\n\n");
+                                }
+                            }
+                        }
+                    }
+                    b"w:p" => {
                         if !text.ends_with("\n\n") {
                             if text.ends_with('\n') {
                                 text.push('\n');
@@ -117,38 +188,38 @@ pub fn extract_docx(bytes: &[u8], strategy: &TableExtractionStrategy) -> Result<
                                 text.push_str("\n\n");
                             }
                         }
+                        in_toc_p = false;
                     }
-                }
-                b"w:p" => {
-                    // Paragraph end
-                    if !text.ends_with("\n\n") {
-                        if text.ends_with('\n') {
+                    b"w:tr" => {
+                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated {
                             text.push('\n');
-                        } else {
-                            text.push_str("\n\n");
                         }
                     }
-                }
-                b"w:tr" => {
-                    if *strategy == TableExtractionStrategy::TabSeparated {
-                        text.push('\n');
+                    b"w:tbl" => {
+                        if table_depth > 0 {
+                            table_depth -= 1;
+                        }
                     }
-                }
-                b"w:tbl" => {
-                    if table_depth > 0 {
-                        table_depth -= 1;
-                    }
-                }
+                    _ => (),
+                },
+                Ok(Event::Eof) => break,
+                Err(e) => return Err(DocxError::XmlParseError(e.to_string())),
                 _ => (),
-            },
-            Ok(Event::Eof) => break,
-            Err(e) => return Err(DocxError::XmlParseError(e.to_string())),
-            _ => (),
+            }
+        }
+        
+        // Add padding between files (e.g. between document and footnotes)
+        if !text.is_empty() && !text.ends_with("\n\n") {
+            if text.ends_with('\n') {
+                text.push('\n');
+            } else {
+                text.push_str("\n\n");
+            }
         }
     }
 
     // Clean up multiple trailing newlines and tabs
-    let mut cleaned = if *strategy == TableExtractionStrategy::TabSeparated {
+    let mut cleaned = if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated {
         text.replace("\n\n\t", "\t").replace("\t\n", "\n")
     } else {
         text.clone()
@@ -183,13 +254,17 @@ mod tests {
     use zip::write::FileOptions;
     use zip::ZipWriter;
 
-    fn create_mock_docx(document_xml: &str) -> Vec<u8> {
+    fn create_mock_docx(document_xml: &str, extras: Vec<(&str, &str)>) -> Vec<u8> {
         let mut bytes = Vec::new();
         {
             let mut zip = ZipWriter::new(Cursor::new(&mut bytes));
             let options: FileOptions<'_, ()> = FileOptions::default();
             zip.start_file("word/document.xml", options).unwrap();
             zip.write_all(document_xml.as_bytes()).unwrap();
+            for (name, content) in extras {
+                zip.start_file(name, options).unwrap();
+                zip.write_all(content.as_bytes()).unwrap();
+            }
             zip.finish().unwrap();
         }
         bytes
@@ -210,8 +285,8 @@ mod tests {
                 </w:body>
             </w:document>
         "#;
-        let bytes = create_mock_docx(xml);
-        let extracted = extract_docx(&bytes, &TableExtractionStrategy::TabSeparated).unwrap();
+        let bytes = create_mock_docx(xml, vec![]);
+        let extracted = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap();
         assert_eq!(extracted.text, "Hello world\n\nSecond paragraph");
         assert!(extracted.warnings.is_empty());
     }
@@ -234,14 +309,18 @@ mod tests {
                 </w:body>
             </w:document>
         "#;
-        let bytes = create_mock_docx(xml);
-        let extracted_tab = extract_docx(&bytes, &TableExtractionStrategy::TabSeparated).unwrap();
+        let bytes = create_mock_docx(xml, vec![]);
+        let extracted_tab = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap();
         assert_eq!(extracted_tab.text, "Header 1\tHeader 2\nCell 1\tCell 2");
 
-        let extracted_flat = extract_docx(&bytes, &TableExtractionStrategy::FlattenParagraphs).unwrap();
+        let mut config_flat = crate::clean::CleaningConfig::default();
+        config_flat.table_extraction_strategy = TableExtractionStrategy::FlattenParagraphs;
+        let extracted_flat = extract_docx(&bytes, &config_flat).unwrap();
         assert_eq!(extracted_flat.text, "Header 1\n\nHeader 2\n\nCell 1\n\nCell 2");
 
-        let extracted_ignore = extract_docx(&bytes, &TableExtractionStrategy::Ignore).unwrap();
+        let mut config_ignore = crate::clean::CleaningConfig::default();
+        config_ignore.table_extraction_strategy = TableExtractionStrategy::Ignore;
+        let extracted_ignore = extract_docx(&bytes, &config_ignore).unwrap();
         assert_eq!(extracted_ignore.text, "");
     }
 
@@ -256,9 +335,60 @@ mod tests {
                 </w:body>
             </w:document>
         "#;
-        let bytes = create_mock_docx(xml);
-        let extracted = extract_docx(&bytes, &TableExtractionStrategy::TabSeparated).unwrap();
+        let bytes = create_mock_docx(xml, vec![]);
+        let extracted = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap();
         assert_eq!(extracted.text, "Tom & Jerry <classic>");
+    }
+
+    #[test]
+    fn test_extract_structured_elements() {
+        let doc_xml = r#"
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                <w:body>
+                    <w:p><w:r><w:t>Main Document Content</w:t></w:r></w:p>
+                </w:body>
+            </w:document>
+        "#;
+        let header_xml = r#"
+            <w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                <w:p><w:r><w:t>Header Content</w:t></w:r></w:p>
+            </w:hdr>
+        "#;
+        let bytes = create_mock_docx(doc_xml, vec![("word/header1.xml", header_xml)]);
+        
+        let mut config = crate::clean::CleaningConfig::default();
+        config.remove_headers = false;
+        let extracted = extract_docx(&bytes, &config).unwrap();
+        assert_eq!(extracted.text, "Main Document Content\n\nHeader Content");
+
+        config.remove_headers = true;
+        let extracted_removed = extract_docx(&bytes, &config).unwrap();
+        assert_eq!(extracted_removed.text, "Main Document Content");
+    }
+
+    #[test]
+    fn test_extract_toc() {
+        let doc_xml = r#"
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                <w:body>
+                    <w:p>
+                        <w:pPr><w:pStyle w:val="TOC1"/></w:pPr>
+                        <w:r><w:t>Table of Contents Item 1</w:t></w:r>
+                    </w:p>
+                    <w:p><w:r><w:t>Main Content</w:t></w:r></w:p>
+                </w:body>
+            </w:document>
+        "#;
+        let bytes = create_mock_docx(doc_xml, vec![]);
+        
+        let mut config = crate::clean::CleaningConfig::default();
+        config.remove_table_of_contents = false;
+        let extracted = extract_docx(&bytes, &config).unwrap();
+        assert_eq!(extracted.text, "Table of Contents Item 1\n\nMain Content");
+
+        config.remove_table_of_contents = true;
+        let extracted_removed = extract_docx(&bytes, &config).unwrap();
+        assert_eq!(extracted_removed.text, "Main Content");
     }
 
     #[test]
@@ -277,15 +407,15 @@ mod tests {
                 </w:body>
             </w:document>
         "#;
-        let bytes = create_mock_docx(xml);
-        let extracted = extract_docx(&bytes, &TableExtractionStrategy::TabSeparated).unwrap();
+        let bytes = create_mock_docx(xml, vec![]);
+        let extracted = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap();
         assert_eq!(extracted.text, "Line 1\n\tLine 2");
     }
 
     #[test]
     fn test_invalid_zip() {
         let bytes = b"This is not a zip file";
-        let err = extract_docx(bytes, &TableExtractionStrategy::TabSeparated).unwrap_err();
+        let err = extract_docx(bytes, &crate::clean::CleaningConfig::default()).unwrap_err();
         assert!(matches!(err, DocxError::InvalidZip));
     }
 
@@ -299,7 +429,7 @@ mod tests {
             zip.write_all(b"<xml></xml>").unwrap();
             zip.finish().unwrap();
         }
-        let err = extract_docx(&bytes, &TableExtractionStrategy::TabSeparated).unwrap_err();
+        let err = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap_err();
         assert!(matches!(err, DocxError::MissingDocumentXml));
     }
 
@@ -311,16 +441,16 @@ mod tests {
                     <w:p>
                         <w:r><w:t>Normal text</w:t></w:r>
                         <w:drawing/>
-                        <w:footnote/>
+                        <w:del/>
                     </w:p>
                 </w:body>
             </w:document>
         "#;
-        let bytes = create_mock_docx(xml);
-        let extracted = extract_docx(&bytes, &TableExtractionStrategy::TabSeparated).unwrap();
+        let bytes = create_mock_docx(xml, vec![]);
+        let extracted = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap();
         assert_eq!(extracted.text, "Normal text");
         assert_eq!(extracted.warnings.len(), 2);
         assert!(extracted.warnings.contains(&"Unsupported element encountered: <w:drawing>".to_string()));
-        assert!(extracted.warnings.contains(&"Unsupported element encountered: <w:footnote>".to_string()));
+        assert!(extracted.warnings.contains(&"Unsupported element encountered: <w:del>".to_string()));
     }
 }
