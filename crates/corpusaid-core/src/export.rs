@@ -1,4 +1,4 @@
-use crate::clean::{CleaningConfig, clean_text};
+use crate::clean::{CleaningConfig, clean_text, PdfEmbeddedTextStrategy};
 use crate::manifest::{ExportManifest, ManifestFileRecord};
 use crate::scan::{DocumentRecord, DocumentType};
 use chrono::{SecondsFormat, Utc};
@@ -16,6 +16,7 @@ pub struct ExportOptions {
     pub app_name: String,
     pub app_version: Option<String>,
     pub overwrite: bool,
+
 }
 
 impl Default for ExportOptions {
@@ -24,6 +25,7 @@ impl Default for ExportOptions {
             app_name: "CorpusAid".to_string(),
             app_version: None,
             overwrite: false,
+
         }
     }
 }
@@ -138,7 +140,13 @@ pub fn export_corpus(
                 DocumentType::Text => Some("plain_text".to_string()),
                 DocumentType::Html => Some("html2text".to_string()),
                 DocumentType::Docx => Some("docx_zip_wordprocessingml".to_string()),
-                DocumentType::Pdf => Some("lopdf_embedded_text".to_string()),
+                DocumentType::Pdf => {
+                    match cleaning_config.pdf_embedded_text_strategy {
+                        PdfEmbeddedTextStrategy::PdfiumFlat => Some("pdfium_flat".to_string()),
+                        PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn => Some("pdfium_visual_single_column".to_string()),
+                        PdfEmbeddedTextStrategy::PdfiumVisualColumnsExperimental => Some("pdfium_visual_columns_experimental".to_string()),
+                    }
+                }
             };
 
             let original_text = if record.document_type == DocumentType::Docx {
@@ -168,7 +176,7 @@ pub fn export_corpus(
                     }
                 }
             } else if record.document_type == DocumentType::Pdf {
-                match crate::pdf::extract_pdf(&source_bytes, None) {
+                match crate::pdf::extract_pdf(&source_bytes, None, cleaning_config.pdf_embedded_text_strategy, true) {
                     Ok(extracted) => {
                         for w in extracted.warnings {
                             file_warnings.push(w.clone());

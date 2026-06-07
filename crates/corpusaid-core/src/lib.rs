@@ -13,6 +13,8 @@ pub mod clean;
 pub mod docx;
 pub mod export;
 pub mod pdf;
+pub mod pdf_ocr;
+pub mod pdf_quality;
 pub mod html;
 pub mod manifest;
 pub mod preview;

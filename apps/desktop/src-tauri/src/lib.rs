@@ -123,9 +123,11 @@ fn export_corpus_command(
 
 #[tauri::command(async)]
 fn compute_word_count_command(records: Vec<DocumentRecord>) -> Result<u64, String> {
-    use rayon::prelude::*;
+    // NOTE: This command currently does not have access to the active CleaningConfig.
+    // It defaults to PdfEmbeddedTextStrategy::PdfiumFlat as a fallback.
+    // TODO: Pass the active CleaningConfig/extraction strategy from the frontend to this command later.
     let total_words: u64 = records
-        .par_iter()
+        .iter()
         .map(|record| {
             if record.document_type == DocumentType::Docx {
                 if let Ok(bytes) = std::fs::read(&record.source_path) {
@@ -135,7 +137,12 @@ fn compute_word_count_command(records: Vec<DocumentRecord>) -> Result<u64, Strin
                 }
             } else if record.document_type == DocumentType::Pdf {
                 if let Ok(bytes) = std::fs::read(&record.source_path) {
-                    if let Ok(extracted) = corpusaid_core::pdf::extract_pdf(&bytes, None) {
+                    if let Ok(extracted) = corpusaid_core::pdf::extract_pdf(
+                        &bytes,
+                        None,
+                        corpusaid_core::clean::PdfEmbeddedTextStrategy::PdfiumFlat,
+                        false,
+                    ) {
                         return extracted.text.split_whitespace().count() as u64;
                     }
                 }

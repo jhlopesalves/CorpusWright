@@ -25,6 +25,19 @@ impl Default for TableExtractionStrategy {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum PdfEmbeddedTextStrategy {
+    PdfiumFlat,
+    PdfiumVisualSingleColumn,
+    PdfiumVisualColumnsExperimental,
+}
+
+impl Default for PdfEmbeddedTextStrategy {
+    fn default() -> Self {
+        Self::PdfiumFlat
+    }
+}
+
 /// Configuration options for text cleaning operations.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CleaningConfig {
@@ -50,6 +63,11 @@ pub struct CleaningConfig {
     pub remove_table_of_contents: bool,
     pub remove_patterns: Vec<String>,
     pub replace_patterns: Vec<ReplacementRule>,
+    /// PDF extraction strategy.
+    /// NOTE: This is an extraction-layer option specifying how raw PDF text
+    /// is reconstructed from the character stream, NOT a text-cleaning/sanitization transformation.
+    #[serde(default)]
+    pub pdf_embedded_text_strategy: PdfEmbeddedTextStrategy,
 }
 
 impl Default for CleaningConfig {
@@ -77,6 +95,7 @@ impl Default for CleaningConfig {
             remove_table_of_contents: false,
             remove_patterns: Vec::new(),
             replace_patterns: Vec::new(),
+            pdf_embedded_text_strategy: PdfEmbeddedTextStrategy::default(),
         }
     }
 }

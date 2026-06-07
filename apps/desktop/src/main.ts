@@ -140,6 +140,8 @@ let activeCleaningConfig: CleaningConfig = {
   replace_patterns: []
 };
 
+
+
 // DOM Elements
 const fileList = document.getElementById("file-list") as HTMLUListElement;
 const searchInput = document.getElementById("search-input") as HTMLInputElement;
@@ -181,6 +183,7 @@ const chkRemoveFootnotes = document.getElementById("chk-remove-footnotes") as HT
 const chkRemoveEndnotes = document.getElementById("chk-remove-endnotes") as HTMLInputElement;
 const chkRemoveComments = document.getElementById("chk-remove-comments") as HTMLInputElement;
 const chkRemoveToc = document.getElementById("chk-remove-toc") as HTMLInputElement;
+
 
 const menuOpenDir = document.getElementById("menu-open-dir") as HTMLDivElement;
 const menuOpenFiles = document.getElementById("menu-open-files") as HTMLDivElement;
@@ -270,6 +273,7 @@ function init() {
   activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
   activeCleaningConfig.remove_comments = chkRemoveComments.checked;
   activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
+
 
   menuOpenDir.addEventListener("click", handleOpenDir);
   menuOpenFiles.addEventListener("click", handleOpenFiles);
@@ -366,6 +370,7 @@ function init() {
     chkRemoveEndnotes.checked = activeCleaningConfig.remove_endnotes;
     chkRemoveComments.checked = activeCleaningConfig.remove_comments;
     chkRemoveToc.checked = activeCleaningConfig.remove_table_of_contents;
+
     
     tempRemovePatterns = [...activeCleaningConfig.remove_patterns];
     renderCustomRemovals();
@@ -410,6 +415,7 @@ function init() {
     activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
     activeCleaningConfig.remove_comments = chkRemoveComments.checked;
     activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
+
     activeCleaningConfig.remove_patterns = [...tempRemovePatterns];
 
     settingsModal.classList.add("hidden");
@@ -883,17 +889,19 @@ async function fetchAndRenderPreviewChunk(selectedRecords: DocumentRecord[], off
     return;
   }
 
+  const maxChars = selectedRecords.length === 1 ? 10000000 : 5000;
+
   try {
     const [original, processed] = await Promise.all([
       invoke<CombinedPreview>("preview_files_command", {
         records: chunk,
-        maxCharsPerFile: 2000,
+        maxCharsPerFile: maxChars,
         includePaths: true,
         maxFiles: chunk.length
       }),
       invoke<CombinedPreview>("preview_processed_files_command", {
         records: chunk,
-        maxCharsPerFile: 2000,
+        maxCharsPerFile: maxChars,
         includePaths: true,
         maxFiles: chunk.length,
         cleaningConfig: activeCleaningConfig
@@ -1044,7 +1052,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], app
     if (file.truncated) {
       const truncBadge = document.createElement("span");
       truncBadge.className = "badge";
-      truncBadge.textContent = "2,000 char preview";
+      truncBadge.textContent = "Preview capped";
       badges.appendChild(truncBadge);
       header.appendChild(badges);
     }

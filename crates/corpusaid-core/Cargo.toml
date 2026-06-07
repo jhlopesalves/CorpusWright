@@ -16,6 +16,13 @@ zip = "8.6.0"
 quick-xml = "0.36.1"
 lopdf = "0.41.0"
 rayon = "1.12.0"
+pdfium-render = "0.9.1"
+ocrs = "0.12.2"
+rten = "0.24.0"
+rten-tensor = "0.24.0"
+image = "0.25.10"
+ndarray = "0.17.2"
+anyhow = "1.0.102"
 
 [dev-dependencies]
 tempfile = "3.10"

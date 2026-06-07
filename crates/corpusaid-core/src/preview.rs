@@ -12,14 +12,16 @@ pub struct PreviewOptions {
     pub max_chars_per_file: usize,
     pub include_paths: bool,
     pub max_files: Option<usize>,
+
 }
 
 impl Default for PreviewOptions {
     fn default() -> Self {
         Self {
-            max_chars_per_file: 4_000,
+            max_chars_per_file: 5_000,
             include_paths: true,
             max_files: None,
+
         }
     }
 }
@@ -95,7 +97,7 @@ pub fn preview_file(
             path: record.source_path.clone(),
             message: error.to_string(),
         })?;
-        match crate::pdf::extract_pdf(&bytes, Some(options.max_chars_per_file)) {
+        match crate::pdf::extract_pdf(&bytes, Some(options.max_chars_per_file), crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat, true) {
             Ok(extracted) => {
                 let truncated = extracted.text.chars().count() > options.max_chars_per_file;
                 let text: String = extracted.text.chars().take(options.max_chars_per_file).collect();
@@ -226,6 +228,24 @@ pub fn preview_processed_files(
                 match crate::docx::extract_docx(&source_bytes, cleaning_config) {
                     Ok(extracted) => {
                         source_text = extracted.text.chars().take(preview_options.max_chars_per_file).collect();
+                    }
+                    Err(_) => {}
+                }
+            }
+        } else if record.document_type == DocumentType::Pdf {
+            // Re-extract PDF with the correct strategy for processed preview
+            if let Ok(source_bytes) = std::fs::read(&record.source_path) {
+                match crate::pdf::extract_pdf(&source_bytes, Some(preview_options.max_chars_per_file), cleaning_config.pdf_embedded_text_strategy, true) {
+                    Ok(extracted) => {
+                        source_text = extracted.text.chars().take(preview_options.max_chars_per_file).collect();
+                        for w in extracted.warnings {
+                            file_preview.warnings.push(PreviewWarning {
+                                source_path: Some(record.source_path.clone()),
+                                relative_path: Some(record.relative_path.clone()),
+                                kind: if w.contains("Failed") { PreviewWarningKind::ExtractionError } else { PreviewWarningKind::ExtractionWarning },
+                                message: w,
+                            });
+                        }
                     }
                     Err(_) => {}
                 }

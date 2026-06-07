@@ -33,9 +33,10 @@ fn main() {
             };
 
             let options = ExportOptions {
-                overwrite: true,
                 app_name: "CorpusAid2 Example".to_string(),
                 app_version: Some("0.1.0".to_string()),
+                overwrite: true,
+
             };
 
             match export_corpus(&report.files, output_dir.clone(), &config, &options, None) {

@@ -46,7 +46,7 @@ pub fn search_corpus(
                 }
             } else if record.document_type == DocumentType::Pdf {
                 if let Ok(bytes) = std::fs::read(&record.source_path) {
-                    if let Ok(extracted) = extract_pdf(&bytes, Some(max_chars_per_file)) {
+                    if let Ok(extracted) = extract_pdf(&bytes, Some(max_chars_per_file), cleaning_config.pdf_embedded_text_strategy, false) {
                         source_text = extracted.text;
                     }
                 }
