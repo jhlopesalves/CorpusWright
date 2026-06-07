@@ -90,28 +90,56 @@
         <div class="modal-content">
           <h2 id="settings-title">Processing Parameters</h2>
           <p class="modal-description">These settings affect processed previews and exported text. Source files are never modified.</p>
-          <div class="cleaning-controls-vertical">
-            <strong style="font-size: 0.95rem; color: var(--text-color);">Line & Page Cleanup</strong>
-            <label><input type="checkbox" id="chk-join-line-breaks" /> Join line breaks</label>
-            <label><input type="checkbox" id="chk-normalize-irregular-line-breaks" /> Normalize irregular line breaks</label>
-            <label><input type="checkbox" id="chk-remove-standalone-page-numbers" /> Remove standalone page numbers</label>
-            <label><input type="checkbox" id="chk-remove-standalone-roman-page-numbers" /> Remove standalone Roman numeral page numbers</label>
-            <label><input type="checkbox" id="chk-remove-page-indicators" /> Remove page indicators</label>
-            <label><input type="checkbox" id="chk-remove-page-delimiters" /> Remove page delimiters</label>
-            
-            <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
-            
-            <strong style="font-size: 0.95rem; color: var(--text-color);">Basic Cleaning</strong>
-            <label><input type="checkbox" id="chk-lowercase" /> Lowercase</label>
-            <label><input type="checkbox" id="chk-normalize" checked /> Normalize line endings</label>
-            <label><input type="checkbox" id="chk-trim" checked /> Trim lines</label>
-            <label><input type="checkbox" id="chk-collapse" checked /> Collapse blank lines</label>
-            
-            <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
-            
-            <strong style="font-size: 0.95rem; color: var(--text-color);">Encoding</strong>
-            <label><input type="checkbox" id="chk-normalize-unicode" checked /> Normalize Unicode</label>
-            <label><input type="checkbox" id="chk-replace-diacritics" /> Replace diacritics</label>
+          <div class="tabs">
+            <button class="tab settings-tab active" data-target="tab-general" type="button" role="tab" aria-selected="true">General</button>
+            <button class="tab settings-tab" data-target="tab-line-page" type="button" role="tab" aria-selected="false">Line & Page</button>
+            <button class="tab settings-tab" data-target="tab-html" type="button" role="tab" aria-selected="false">HTML</button>
+          </div>
+
+          <div id="tab-general" class="tab-content settings-tab-content active" role="tabpanel">
+            <div class="cleaning-controls-vertical">
+              <strong style="font-size: 0.95rem; color: var(--text-color);">Basic Cleaning</strong>
+              <label><input type="checkbox" id="chk-lowercase" /> Lowercase</label>
+              <label><input type="checkbox" id="chk-normalize" checked /> Normalize line endings</label>
+              <label><input type="checkbox" id="chk-trim" checked /> Trim lines</label>
+              <label><input type="checkbox" id="chk-collapse" checked /> Collapse blank lines</label>
+              
+              <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
+              
+              <strong style="font-size: 0.95rem; color: var(--text-color);">Encoding</strong>
+              <label><input type="checkbox" id="chk-normalize-unicode" checked /> Normalize Unicode</label>
+              <label><input type="checkbox" id="chk-replace-diacritics" /> Replace diacritics</label>
+            </div>
+          </div>
+
+          <div id="tab-line-page" class="tab-content settings-tab-content" role="tabpanel">
+            <div class="cleaning-controls-vertical">
+              <label><input type="checkbox" id="chk-join-line-breaks" /> Join line breaks</label>
+              <label><input type="checkbox" id="chk-normalize-irregular-line-breaks" /> Normalize irregular line breaks</label>
+              <label><input type="checkbox" id="chk-remove-standalone-page-numbers" /> Remove standalone page numbers</label>
+              <label><input type="checkbox" id="chk-remove-standalone-roman-page-numbers" /> Remove standalone Roman numeral page numbers</label>
+              <label><input type="checkbox" id="chk-remove-page-indicators" /> Remove page indicators</label>
+              <label><input type="checkbox" id="chk-remove-page-delimiters" /> Remove page delimiters</label>
+            </div>
+          </div>
+
+          <div id="tab-html" class="tab-content settings-tab-content" role="tabpanel">
+            <div class="cleaning-controls-vertical">
+              <label><input type="checkbox" id="chk-extract-html" checked /> Extract HTML to Plain Text</label>
+              <p style="font-size: 0.9rem; color: var(--text-color); margin: 10px 0;">
+                HTML files are extracted to readable plain text before normal cleaning is applied.
+              </p>
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0 0 10px 0;">
+                Current behaviour:<br/>
+                - strips HTML tags<br/>
+                - decodes HTML entities<br/>
+                - ignores script/style/noscript content<br/>
+                - preserves readable spacing between block elements
+              </p>
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+                This applies only to .html and .htm files. .txt files containing HTML-like text are treated as plain text.
+              </p>
+            </div>
           </div>
           <div class="modal-actions">
             <button id="cancel-settings-btn">Cancel</button>

@@ -71,6 +71,7 @@ pub fn preview_file(
     options: &PreviewOptions,
 ) -> Result<FilePreview, PreviewError> {
     let read = read_bounded_lossy_text(&record.source_path, options.max_chars_per_file)?;
+
     let mut warnings = Vec::new();
 
     if read.invalid_utf8 {
@@ -161,9 +162,16 @@ pub fn preview_processed_files(
 ) -> Result<CombinedPreview, PreviewError> {
     let mut preview = preview_files(records, preview_options)?;
 
-    for file in &mut preview.files {
-        file.text = clean_text(&file.text, cleaning_config);
-        file.included_char_count = file.text.chars().count();
+    for (i, file_preview) in preview.files.iter_mut().enumerate() {
+        let record = &records[i];
+        let mut source_text = file_preview.text.clone();
+        
+        if record.document_type == DocumentType::Html && cleaning_config.extract_html {
+            source_text = crate::html::extract_html(&source_text);
+        }
+        
+        file_preview.text = clean_text(&source_text, cleaning_config);
+        file_preview.included_char_count = file_preview.text.chars().count();
     }
 
     preview.total_characters_included = preview
@@ -362,7 +370,7 @@ mod tests {
         assert_eq!(preview.total_files_previewed, 2);
         assert!(preview.combined_text.contains("FILE 001 / 2"));
         assert!(preview.combined_text.contains("FILE 002 / 2"));
-        assert!(preview.combined_text.contains("<p>B</p>"));
+        assert!(preview.combined_text.contains("B"));
     }
 
     #[test]

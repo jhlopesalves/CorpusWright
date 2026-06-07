@@ -138,15 +138,7 @@ coragrarian/
 **/coragrarian/
 **/coragrarian/**
 
-
-# Local/private corpus data
-coragrarian/
-**/coragrarian/
-**/coragrarian/**
-
-
-# Local/private corpus data
-coragrarian/
-**/coragrarian/
-**/coragrarian/**
-
+.local-corpora/
+local-corpora/
+manual-corpora/
+sample-corpora-local/

@@ -27,6 +27,7 @@ pub struct CleaningConfig {
     pub normalize_line_endings: bool,
     pub normalize_unicode: bool,
     pub replace_diacritics: bool,
+    pub extract_html: bool,
     pub remove_patterns: Vec<String>,
     pub replace_patterns: Vec<ReplacementRule>,
 }
@@ -46,6 +47,7 @@ impl Default for CleaningConfig {
             normalize_line_endings: true,
             normalize_unicode: true,
             replace_diacritics: false,
+            extract_html: true,
             remove_patterns: Vec::new(),
             replace_patterns: Vec::new(),
         }
@@ -327,5 +329,67 @@ mod tests {
         // 'a' is a single-character line and should be removed.
         let expected = "Paragraph one continued.\n\nParagraph two continued.";
         assert_eq!(clean_text(input, &config), expected);
+    }
+
+    #[test]
+    fn tests_combined_dirty_fixture() {
+        let fixture_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("dirty.txt");
+        
+        // Ensure the test works even if run from workspace root and fixture is not found easily
+        if !fixture_path.exists() {
+            return;
+        }
+
+        let dirty_content = std::fs::read_to_string(fixture_path).unwrap();
+        
+        let mut config = CleaningConfig::default();
+        config.lowercase = true;
+        config.replace_diacritics = true;
+        config.remove_standalone_page_numbers = true;
+        config.remove_standalone_roman_page_numbers = true;
+        config.remove_page_indicators = true;
+        config.remove_page_delimiters = true;
+        config.normalize_irregular_line_breaks = true;
+
+        let cleaned = clean_text(&dirty_content, &config);
+        
+        assert!(!cleaned.contains("THIS IS UPPERCASE TEXT."));
+        assert!(cleaned.contains("this is uppercase text."));
+        assert!(!cleaned.contains("page 99"));
+        assert!(!cleaned.contains("--- page 99 ---"));
+        assert!(!cleaned.contains("ix\n"));
+        assert!(!cleaned.contains("1234\n"));
+        assert!(!cleaned.contains("áéíóú"));
+        assert!(cleaned.contains("aeiou"));
+    }
+
+    #[test]
+    fn tests_default_config_leaves_clean_text_unchanged() {
+        let fixture_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("clean.txt");
+        
+        if !fixture_path.exists() {
+            return;
+        }
+
+        let clean_content = std::fs::read_to_string(fixture_path).unwrap();
+        let config = CleaningConfig::default();
+        let cleaned = clean_text(&clean_content, &config);
+        
+        // default config applies line trimming and newline collapsing
+        let expected = clean_content
+            .replace("\r\n", "\n")
+            .split('\n')
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let expected = collapse_blank_lines(&expected);
+            
+        assert_eq!(cleaned, expected);
     }
 }

@@ -11,6 +11,7 @@
 
 pub mod clean;
 pub mod export;
+pub mod html;
 pub mod manifest;
 pub mod preview;
 pub mod scan;

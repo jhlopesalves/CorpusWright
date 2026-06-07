@@ -82,6 +82,7 @@ interface CleaningConfig {
   normalize_line_endings: boolean;
   normalize_unicode: boolean;
   replace_diacritics: boolean;
+  extract_html: boolean;
   remove_patterns: string[];
   replace_patterns: ReplacementRule[];
 }
@@ -106,6 +107,7 @@ let activeCleaningConfig: CleaningConfig = {
   collapse_blank_lines: true,
   normalize_unicode: true,
   replace_diacritics: false,
+  extract_html: true,
   remove_patterns: [],
   replace_patterns: []
 };
@@ -119,8 +121,11 @@ const corpusSummary = document.getElementById("corpus-summary") as HTMLDivElemen
 const previewContent = document.getElementById("preview-content") as HTMLDivElement;
 const processedPreviewContent = document.getElementById("processed-preview-content") as HTMLDivElement;
 const statusBar = document.getElementById("status-bar") as HTMLElement;
-const tabs = document.querySelectorAll(".tab");
-const tabContents = document.querySelectorAll(".tab-content");
+const previewTabs = document.querySelectorAll(".right-panel .tab");
+const previewTabContents = document.querySelectorAll(".right-panel .tab-content");
+
+const settingsTabs = document.querySelectorAll("#settings-modal .tab");
+const settingsTabContents = document.querySelectorAll("#settings-modal .tab-content");
 
 const chkJoinLineBreaks = document.getElementById("chk-join-line-breaks") as HTMLInputElement;
 const chkNormalizeIrregularLineBreaks = document.getElementById("chk-normalize-irregular-line-breaks") as HTMLInputElement;
@@ -135,6 +140,8 @@ const chkTrim = document.getElementById("chk-trim") as HTMLInputElement;
 const chkCollapse = document.getElementById("chk-collapse") as HTMLInputElement;
 const chkNormalizeUnicode = document.getElementById("chk-normalize-unicode") as HTMLInputElement;
 const chkReplaceDiacritics = document.getElementById("chk-replace-diacritics") as HTMLInputElement;
+
+const chkExtractHtml = document.getElementById("chk-extract-html") as HTMLInputElement;
 
 const menuOpenDir = document.getElementById("menu-open-dir") as HTMLDivElement;
 const menuOpenFiles = document.getElementById("menu-open-files") as HTMLDivElement;
@@ -173,6 +180,7 @@ function init() {
   activeCleaningConfig.collapse_blank_lines = chkCollapse.checked;
   activeCleaningConfig.normalize_unicode = chkNormalizeUnicode.checked;
   activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
+  activeCleaningConfig.extract_html = chkExtractHtml.checked;
 
   menuOpenDir.addEventListener("click", handleOpenDir);
   menuOpenFiles.addEventListener("click", handleOpenFiles);
@@ -192,14 +200,34 @@ function init() {
 
   searchInput.addEventListener("input", handleSearch);
 
-  tabs.forEach(tab => {
+  previewTabs.forEach(tab => {
     tab.addEventListener("click", () => {
       const target = tab.getAttribute("data-target");
-      tabs.forEach(t => t.classList.remove("active"));
-      tabContents.forEach(c => c.classList.remove("active"));
+      previewTabs.forEach(t => {
+        t.classList.remove("active");
+        t.setAttribute("aria-selected", "false");
+      });
+      previewTabContents.forEach(c => c.classList.remove("active"));
+      
       tab.classList.add("active");
+      tab.setAttribute("aria-selected", "true");
       document.getElementById(target!)?.classList.add("active");
       performPreviewSearch();
+    });
+  });
+
+  settingsTabs.forEach(tab => {
+    tab.addEventListener("click", () => {
+      const target = tab.getAttribute("data-target");
+      settingsTabs.forEach(t => {
+        t.classList.remove("active");
+        t.setAttribute("aria-selected", "false");
+      });
+      settingsTabContents.forEach(c => c.classList.remove("active"));
+      
+      tab.classList.add("active");
+      tab.setAttribute("aria-selected", "true");
+      document.getElementById(target!)?.classList.add("active");
     });
   });
 
@@ -217,6 +245,21 @@ function init() {
     chkCollapse.checked = activeCleaningConfig.collapse_blank_lines;
     chkNormalizeUnicode.checked = activeCleaningConfig.normalize_unicode;
     chkReplaceDiacritics.checked = activeCleaningConfig.replace_diacritics;
+    chkExtractHtml.checked = activeCleaningConfig.extract_html;
+    
+    // Reset modal to General tab by default when opened
+    settingsTabs.forEach(t => {
+      t.classList.remove("active");
+      t.setAttribute("aria-selected", "false");
+    });
+    settingsTabContents.forEach(c => c.classList.remove("active"));
+    const generalTab = document.querySelector('#settings-modal .tab[data-target="tab-general"]');
+    if (generalTab) {
+      generalTab.classList.add("active");
+      generalTab.setAttribute("aria-selected", "true");
+    }
+    document.getElementById("tab-general")?.classList.add("active");
+    
     settingsModal.classList.remove("hidden");
   });
 
@@ -236,6 +279,7 @@ function init() {
     activeCleaningConfig.collapse_blank_lines = chkCollapse.checked;
     activeCleaningConfig.normalize_unicode = chkNormalizeUnicode.checked;
     activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
+    activeCleaningConfig.extract_html = chkExtractHtml.checked;
 
     settingsModal.classList.add("hidden");
 
@@ -652,7 +696,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[]) {
 
 function performPreviewSearch() {
   // Clear previous matches by restoring original text
-  const activeTabContent = document.querySelector(".tab-content.active .preview-cards-container");
+  const activeTabContent = document.querySelector(".right-panel .tab-content.active .preview-cards-container");
   if (!activeTabContent) return;
 
   const pres = activeTabContent.querySelectorAll("pre.file-card-body");

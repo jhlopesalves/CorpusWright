@@ -1,6 +1,6 @@
 use crate::clean::{CleaningConfig, clean_text};
 use crate::manifest::{ExportManifest, ManifestFileRecord};
-use crate::scan::DocumentRecord;
+use crate::scan::{DocumentRecord, DocumentType};
 use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -116,7 +116,14 @@ pub fn export_corpus(
         })?;
         let source_hash_sha256 = sha256_hex(&source_bytes);
         let invalid_utf8 = std::str::from_utf8(&source_bytes).is_err();
-        let original_text = String::from_utf8_lossy(&source_bytes).into_owned();
+        let raw_text = String::from_utf8_lossy(&source_bytes).into_owned();
+        
+        let original_text = if record.document_type == DocumentType::Html && cleaning_config.extract_html {
+            crate::html::extract_html(&raw_text)
+        } else {
+            raw_text
+        };
+
         let processed_text = clean_text(&original_text, cleaning_config);
         let processed_bytes = processed_text.as_bytes();
         let processed_hash_sha256 = sha256_hex(processed_bytes);
