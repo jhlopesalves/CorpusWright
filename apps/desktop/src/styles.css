@@ -362,6 +362,8 @@ main {
 pre {
   margin: 0;
   white-space: pre-wrap;
+  tab-size: 24;
+  -moz-tab-size: 24;
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace;
   font-size: 0.85rem;
   line-height: 1.6;
@@ -635,6 +637,8 @@ pre {
   line-height: 1.5;
   color: var(--text-color);
   white-space: pre-wrap;
+  tab-size: 24;
+  -moz-tab-size: 24;
   word-break: break-all;
 }
 
@@ -679,4 +683,22 @@ mark.search-match.current-match {
 
 .search-nav-btn svg {
   stroke-width: 2.5;
+}
+
+/* UI Table for Preview */
+.preview-ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-family: inherit;
+  font-size: 0.85rem;
+  background-color: var(--card-bg);
+}
+
+.preview-ui-table td {
+  border: 1px solid var(--border-color);
+  padding: 6px 10px;
+  vertical-align: top;
+  white-space: pre-wrap;
+  word-break: break-word;
 }

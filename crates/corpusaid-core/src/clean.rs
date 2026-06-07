@@ -12,6 +12,19 @@ lazy_static! {
     static ref RE_EXCESSIVE_SPACES: Regex = Regex::new(r" {2,}").unwrap();
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum TableExtractionStrategy {
+    TabSeparated,
+    FlattenParagraphs,
+    Ignore,
+}
+
+impl Default for TableExtractionStrategy {
+    fn default() -> Self {
+        Self::TabSeparated
+    }
+}
+
 /// Configuration options for text cleaning operations.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CleaningConfig {
@@ -28,6 +41,7 @@ pub struct CleaningConfig {
     pub normalize_unicode: bool,
     pub replace_diacritics: bool,
     pub extract_html: bool,
+    pub table_extraction_strategy: TableExtractionStrategy,
     pub remove_patterns: Vec<String>,
     pub replace_patterns: Vec<ReplacementRule>,
 }
@@ -48,6 +62,7 @@ impl Default for CleaningConfig {
             normalize_unicode: true,
             replace_diacritics: false,
             extract_html: true,
+            table_extraction_strategy: TableExtractionStrategy::default(),
             remove_patterns: Vec::new(),
             replace_patterns: Vec::new(),
         }

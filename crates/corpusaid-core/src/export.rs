@@ -32,6 +32,8 @@ impl Default for ExportOptions {
 #[serde(rename_all = "snake_case")]
 pub enum ExportWarningKind {
     InvalidUtf8,
+    ExtractionWarning,
+    ExtractionError,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -118,8 +120,36 @@ pub fn export_corpus(
         let invalid_utf8 = std::str::from_utf8(&source_bytes).is_err();
         let raw_text = String::from_utf8_lossy(&source_bytes).into_owned();
         
+        let mut file_warnings = Vec::new();
+
         let original_text = if record.document_type == DocumentType::Html && cleaning_config.extract_html {
             crate::html::extract_html(&raw_text)
+        } else if record.document_type == DocumentType::Docx {
+            match crate::docx::extract_docx(&source_bytes, &cleaning_config.table_extraction_strategy) {
+                Ok(extracted) => {
+                    for w in extracted.warnings {
+                        file_warnings.push(w.clone());
+                        warnings.push(ExportWarning {
+                            source_path: Some(record.source_path.clone()),
+                            output_path: None,
+                            kind: ExportWarningKind::ExtractionWarning,
+                            message: w,
+                        });
+                    }
+                    extracted.text
+                }
+                Err(e) => {
+                    let msg = format!("DOCX Extraction Failed: {}", e);
+                    file_warnings.push(msg.clone());
+                    warnings.push(ExportWarning {
+                        source_path: Some(record.source_path.clone()),
+                        output_path: None,
+                        kind: ExportWarningKind::ExtractionError,
+                        message: msg,
+                    });
+                    String::new()
+                }
+            }
         } else {
             raw_text
         };
@@ -128,8 +158,7 @@ pub fn export_corpus(
         let processed_bytes = processed_text.as_bytes();
         let processed_hash_sha256 = sha256_hex(processed_bytes);
 
-        let mut file_warnings = Vec::new();
-        if invalid_utf8 {
+        if invalid_utf8 && record.document_type != DocumentType::Docx {
             let message =
                 "Invalid UTF-8 was replaced with the Unicode replacement character.".to_string();
             file_warnings.push(message.clone());

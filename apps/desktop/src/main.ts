@@ -12,6 +12,7 @@ interface DocumentRecord {
 interface DocumentTypeCounts {
   text: number;
   html: number;
+  docx: number;
 }
 
 interface CorpusSummary {
@@ -83,6 +84,7 @@ interface CleaningConfig {
   normalize_unicode: boolean;
   replace_diacritics: boolean;
   extract_html: boolean;
+  table_extraction_strategy: string;
   remove_patterns: string[];
   replace_patterns: ReplacementRule[];
 }
@@ -108,6 +110,7 @@ let activeCleaningConfig: CleaningConfig = {
   normalize_unicode: true,
   replace_diacritics: false,
   extract_html: true,
+  table_extraction_strategy: "TabSeparated",
   remove_patterns: [],
   replace_patterns: []
 };
@@ -142,6 +145,7 @@ const chkNormalizeUnicode = document.getElementById("chk-normalize-unicode") as 
 const chkReplaceDiacritics = document.getElementById("chk-replace-diacritics") as HTMLInputElement;
 
 const chkExtractHtml = document.getElementById("chk-extract-html") as HTMLInputElement;
+const selTableExtraction = document.getElementById("sel-table-extraction") as HTMLSelectElement;
 
 const menuOpenDir = document.getElementById("menu-open-dir") as HTMLDivElement;
 const menuOpenFiles = document.getElementById("menu-open-files") as HTMLDivElement;
@@ -181,6 +185,7 @@ function init() {
   activeCleaningConfig.normalize_unicode = chkNormalizeUnicode.checked;
   activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
   activeCleaningConfig.extract_html = chkExtractHtml.checked;
+  activeCleaningConfig.table_extraction_strategy = selTableExtraction.value;
 
   menuOpenDir.addEventListener("click", handleOpenDir);
   menuOpenFiles.addEventListener("click", handleOpenFiles);
@@ -246,6 +251,7 @@ function init() {
     chkNormalizeUnicode.checked = activeCleaningConfig.normalize_unicode;
     chkReplaceDiacritics.checked = activeCleaningConfig.replace_diacritics;
     chkExtractHtml.checked = activeCleaningConfig.extract_html;
+    selTableExtraction.value = activeCleaningConfig.table_extraction_strategy;
     
     // Reset modal to General tab by default when opened
     settingsTabs.forEach(t => {
@@ -280,6 +286,7 @@ function init() {
     activeCleaningConfig.normalize_unicode = chkNormalizeUnicode.checked;
     activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
     activeCleaningConfig.extract_html = chkExtractHtml.checked;
+    activeCleaningConfig.table_extraction_strategy = selTableExtraction.value;
 
     settingsModal.classList.add("hidden");
 
@@ -408,7 +415,7 @@ async function handleOpenDir() {
 async function handleOpenFiles() {
   const selected = await open({
     multiple: true,
-    filters: [{ name: "Supported Documents", extensions: ["txt", "html", "htm"] }]
+    filters: [{ name: "Supported Documents", extensions: ["txt", "html", "htm", "docx"] }]
   });
   if (selected === null || !Array.isArray(selected)) {
     statusBar.textContent = "Open files cancelled.";
@@ -475,7 +482,7 @@ function renderSummary(summary: CorpusSummary) {
       </div>
     </div>
     <div class="summary-diagnostics">
-      Types: TXT ${summary.document_type_counts.text}, HTML ${summary.document_type_counts.html}
+      Types: TXT ${summary.document_type_counts.text}, HTML ${summary.document_type_counts.html}, DOCX ${summary.document_type_counts.docx}
     </div>
   `;
 }
@@ -642,6 +649,61 @@ function escapeHtml(unsafe: string) {
     .replace(/'/g, "&#039;");
 }
 
+function parseAndHighlightTables(text: string, query: string): string {
+  const lines = text.split('\n');
+  let outHtml = "";
+  
+  const processStr = (s: string) => {
+    if (!query) return escapeHtml(s);
+    const lowerS = s.toLowerCase();
+    const lowerQ = query.toLowerCase();
+    let idx = 0;
+    let newHtml = "";
+    while (true) {
+      const found = lowerS.indexOf(lowerQ, idx);
+      if (found === -1) {
+        newHtml += escapeHtml(s.substring(idx));
+        break;
+      }
+      newHtml += escapeHtml(s.substring(idx, found));
+      newHtml += `<mark class="search-match">${escapeHtml(s.substring(found, found + lowerQ.length))}</mark>`;
+      idx = found + lowerQ.length;
+    }
+    return newHtml;
+  };
+
+  let tableActive = false;
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.includes('\t')) {
+      if (!tableActive) {
+        tableActive = true;
+        outHtml += '<table class="preview-ui-table"><tbody>';
+      }
+      outHtml += '<tr>';
+      const cells = line.split('\t');
+      for (const cell of cells) {
+        outHtml += `<td>${processStr(cell)}</td>`;
+      }
+      outHtml += '</tr>';
+    } else {
+      if (tableActive) {
+        tableActive = false;
+        outHtml += '</tbody></table>';
+      }
+      // Only append newline if it's not the very last empty line to prevent double spacing
+      outHtml += `${processStr(line)}${i < lines.length - 1 ? '\n' : ''}`;
+    }
+  }
+  
+  if (tableActive) {
+    outHtml += '</tbody></table>';
+  }
+  
+  return outHtml;
+}
+
 function renderPreviewCards(container: HTMLDivElement, files: FilePreview[]) {
   container.innerHTML = "";
   files.forEach((file, index) => {
@@ -684,9 +746,10 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[]) {
 
     header.appendChild(titleArea);
 
-    const body = document.createElement("pre");
+    const body = document.createElement("div");
     body.className = "file-card-body";
-    body.textContent = file.text; // Safe from injection
+    (body as any).dataset.originalText = file.text;
+    body.innerHTML = parseAndHighlightTables(file.text, "");
 
     card.appendChild(header);
     card.appendChild(body);
@@ -699,16 +762,12 @@ function performPreviewSearch() {
   const activeTabContent = document.querySelector(".right-panel .tab-content.active .preview-cards-container");
   if (!activeTabContent) return;
 
-  const pres = activeTabContent.querySelectorAll("pre.file-card-body");
+  const bodies = activeTabContent.querySelectorAll(".file-card-body");
 
   if (!currentSearchQuery) {
-    pres.forEach((pre: any) => {
-      if (pre.dataset.originalText) {
-        pre.textContent = pre.dataset.originalText;
-      } else {
-        // First time, store original text
-        pre.dataset.originalText = pre.textContent || "";
-      }
+    bodies.forEach((body: any) => {
+      const text = body.dataset.originalText || "";
+      body.innerHTML = parseAndHighlightTables(text, "");
     });
     searchMatches = [];
     currentMatchIndex = -1;
@@ -719,30 +778,14 @@ function performPreviewSearch() {
   searchMatches = [];
   const lowerQuery = currentSearchQuery.toLowerCase();
 
-  pres.forEach((pre: any) => {
-    if (!pre.dataset.originalText) {
-      pre.dataset.originalText = pre.textContent || "";
-    }
-    const text = pre.dataset.originalText;
+  bodies.forEach((body: any) => {
+    const text = body.dataset.originalText || "";
     if (!text.toLowerCase().includes(lowerQuery)) {
-      pre.textContent = text;
+      body.innerHTML = parseAndHighlightTables(text, "");
       return;
     }
 
-    // Simple highlighting: find all indices
-    let idx = 0;
-    let newHTML = "";
-    while (true) {
-      const found = text.toLowerCase().indexOf(lowerQuery, idx);
-      if (found === -1) {
-        newHTML += escapeHtml(text.substring(idx));
-        break;
-      }
-      newHTML += escapeHtml(text.substring(idx, found));
-      newHTML += `<mark class="search-match">${escapeHtml(text.substring(found, found + lowerQuery.length))}</mark>`;
-      idx = found + lowerQuery.length;
-    }
-    pre.innerHTML = newHTML;
+    body.innerHTML = parseAndHighlightTables(text, currentSearchQuery);
   });
 
   searchMatches = Array.from(activeTabContent.querySelectorAll("mark.search-match")) as HTMLElement[];

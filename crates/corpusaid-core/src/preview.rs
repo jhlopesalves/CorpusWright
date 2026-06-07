@@ -29,6 +29,8 @@ pub enum PreviewWarningKind {
     InvalidUtf8,
     Truncated,
     MaxFilesReached,
+    ExtractionWarning,
+    ExtractionError,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -70,9 +72,38 @@ pub fn preview_file(
     record: &DocumentRecord,
     options: &PreviewOptions,
 ) -> Result<FilePreview, PreviewError> {
-    let read = read_bounded_lossy_text(&record.source_path, options.max_chars_per_file)?;
+    let (read, extraction_warnings) = if record.document_type == DocumentType::Docx {
+        let bytes = std::fs::read(&record.source_path).map_err(|error| PreviewError::Io {
+            path: record.source_path.clone(),
+            message: error.to_string(),
+        })?;
+        match crate::docx::extract_docx(&bytes, &crate::clean::TableExtractionStrategy::TabSeparated) {
+            Ok(extracted) => {
+                let truncated = extracted.text.chars().count() > options.max_chars_per_file;
+                let text: String = extracted.text.chars().take(options.max_chars_per_file).collect();
+                (BoundedRead { text, truncated, invalid_utf8: false }, extracted.warnings)
+            }
+            Err(e) => {
+                let mut warnings = Vec::new();
+                warnings.push(format!("DOCX Extraction Failed: {}", e));
+                (BoundedRead { text: String::new(), truncated: false, invalid_utf8: false }, warnings)
+            }
+        }
+    } else {
+        let read = read_bounded_lossy_text(&record.source_path, options.max_chars_per_file)?;
+        (read, Vec::new())
+    };
 
     let mut warnings = Vec::new();
+
+    for w in extraction_warnings {
+        warnings.push(PreviewWarning {
+            source_path: Some(record.source_path.clone()),
+            relative_path: Some(record.relative_path.clone()),
+            kind: if w.contains("Failed") { PreviewWarningKind::ExtractionError } else { PreviewWarningKind::ExtractionWarning },
+            message: w,
+        });
+    }
 
     if read.invalid_utf8 {
         warnings.push(PreviewWarning {
@@ -166,7 +197,14 @@ pub fn preview_processed_files(
         let record = &records[i];
         let mut source_text = file_preview.text.clone();
         
-        if record.document_type == DocumentType::Html && cleaning_config.extract_html {
+        if record.document_type == DocumentType::Docx {
+            // Re-extract DOCX with the correct strategy for processed preview
+            if let Ok(bytes) = std::fs::read(&record.source_path) {
+                if let Ok(extracted) = crate::docx::extract_docx(&bytes, &cleaning_config.table_extraction_strategy) {
+                    source_text = extracted.text.chars().take(preview_options.max_chars_per_file).collect();
+                }
+            }
+        } else if record.document_type == DocumentType::Html && cleaning_config.extract_html {
             source_text = crate::html::extract_html(&source_text);
         }
         

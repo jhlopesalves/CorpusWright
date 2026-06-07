@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 pub enum DocumentType {
     Text,
     Html,
+    Docx,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub struct DocumentRecord {
 pub struct DocumentTypeCounts {
     pub text: usize,
     pub html: usize,
+    pub docx: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -217,6 +219,7 @@ fn document_type_for_path(path: &Path) -> Option<DocumentType> {
     match extension.as_str() {
         "txt" => Some(DocumentType::Text),
         "html" | "htm" => Some(DocumentType::Html),
+        "docx" => Some(DocumentType::Docx),
         _ => None,
     }
 }
@@ -227,6 +230,7 @@ fn count_document_types(files: &[DocumentRecord]) -> DocumentTypeCounts {
         match file.document_type {
             DocumentType::Text => counts.text += 1,
             DocumentType::Html => counts.html += 1,
+            DocumentType::Docx => counts.docx += 1,
         }
     }
     counts
@@ -320,8 +324,8 @@ mod tests {
         File::create(root.join("no_extension_file")).unwrap();
 
         let result = scan_directory(root).unwrap();
-        assert_eq!(result.files_supported, 1);
-        assert_eq!(result.files_ignored, 4);
+        assert_eq!(result.files_supported, 2);
+        assert_eq!(result.files_ignored, 3);
     }
 
     #[test]

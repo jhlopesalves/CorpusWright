@@ -1,8 +1,8 @@
 //! Rust core for the CorpusAid 2 desktop spike.
 //!
 //! This crate is intentionally UI-agnostic and Tauri-ready. It currently scans
-//! only `.txt`, `.html`, and `.htm` files. HTML preview/export reads the file as
-//! raw text for now; there is no PDF, DOCX, OCR, Tika, GUI, or NLP support in
+//! only `.txt`, `.html`, `.htm`, and `.docx` files. HTML preview/export reads the file as
+//! raw text for now; there is no PDF, OCR, Tika, GUI, or NLP support in
 //! this crate.
 //!
 //! Scanning records metadata without reading full file contents. Preview reads
@@ -10,6 +10,7 @@
 //! plus `manifest.json`, `config.json`, `warnings.json`, and `README.txt`.
 
 pub mod clean;
+pub mod docx;
 pub mod export;
 pub mod html;
 pub mod manifest;
