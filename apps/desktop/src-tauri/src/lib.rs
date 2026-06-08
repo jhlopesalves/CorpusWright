@@ -5,8 +5,14 @@ use corpusaid_core::preview::{
 };
 use corpusaid_core::search::{search_corpus, SearchResult};
 use corpusaid_core::scan::{load_files, scan_directory, DocumentRecord, DocumentType, ScanReport};
+use corpusaid_core::repeated_artifacts::{
+    RepeatedArtifactScanConfig, RepeatedArtifactCandidate, scan_repeated_artifacts_with_cancel,
+    CancellationFlag,
+};
 use serde::Serialize;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tauri::{Emitter, Window};
 
 #[derive(Clone, Serialize)]
@@ -163,11 +169,45 @@ fn compute_word_count_command(records: Vec<DocumentRecord>) -> Result<u64, Strin
     Ok(total_words)
 }
 
+#[tauri::command(async)]
+fn scan_repeated_artifacts_command(
+    records: Vec<DocumentRecord>,
+    config: RepeatedArtifactScanConfig,
+    cleaning_config: CleaningConfig,
+    state: tauri::State<'_, ScanState>,
+) -> Result<Vec<RepeatedArtifactCandidate>, String> {
+    // Reset cancellation flag for this scan
+    state.cancel.store(false, Ordering::Relaxed);
+    scan_repeated_artifacts_with_cancel(&records, &config, &cleaning_config, &state.cancel)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn cancel_repeated_artifacts_command(
+    state: tauri::State<'_, ScanState>,
+) -> Result<(), String> {
+    state.cancel.store(true, Ordering::Relaxed);
+    Ok(())
+}
+
+/// Managed Tauri state for scan cancellation.
+struct ScanState {
+    cancel: CancellationFlag,
+}
+
+#[tauri::command(async)]
+fn save_text_file_command(path: String, content: String) -> Result<(), String> {
+    std::fs::write(&path, content).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .manage(ScanState {
+            cancel: Arc::new(AtomicBool::new(false)),
+        })
         .invoke_handler(tauri::generate_handler![
             scan_directory_command,
             load_files_command,
@@ -175,7 +215,10 @@ pub fn run() {
             preview_files_command,
             preview_processed_files_command,
             export_corpus_command,
-            compute_word_count_command
+            compute_word_count_command,
+            scan_repeated_artifacts_command,
+            cancel_repeated_artifacts_command,
+            save_text_file_command
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

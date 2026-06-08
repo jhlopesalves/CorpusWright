@@ -20,6 +20,7 @@ pub mod manifest;
 pub mod preview;
 pub mod scan;
 pub mod search;
+pub mod repeated_artifacts;
 
 pub use clean::{CleaningConfig, ReplacementRule, clean_text};
 pub use export::{
@@ -34,4 +35,10 @@ pub use preview::{
 pub use scan::{
     CorpusSummary, DocumentRecord, DocumentType, DocumentTypeCounts, ScanError, ScanReport,
     scan_directory,
+};
+pub use repeated_artifacts::{
+    RepeatedArtifactScanConfig, RepeatedArtifactCandidate, RepeatedArtifactKind,
+    ArtifactRiskLabel, CandidateContentClass, PositionSummary, RepeatedArtifactExample,
+    scan_repeated_artifacts, scan_repeated_artifacts_with_cancel,
+    CancellationFlag, no_cancellation, classify_content,
 };

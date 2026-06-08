@@ -98,6 +98,8 @@ interface CleaningConfig {
   remove_repeated_pdf_headers_footers: boolean;
   remove_pdf_page_labels: boolean;
   remove_pdf_symbol_heavy_artifacts: boolean;
+  remove_pdf_code_like_blocks: boolean;
+  remove_pdf_formula_like_lines: boolean;
 }
 
 
@@ -143,7 +145,9 @@ let activeCleaningConfig: CleaningConfig = {
   replace_patterns: [],
   remove_repeated_pdf_headers_footers: false,
   remove_pdf_page_labels: false,
-  remove_pdf_symbol_heavy_artifacts: false
+  remove_pdf_symbol_heavy_artifacts: false,
+  remove_pdf_code_like_blocks: false,
+  remove_pdf_formula_like_lines: false
 };
 
 
@@ -192,6 +196,8 @@ const chkRemoveToc = document.getElementById("chk-remove-toc") as HTMLInputEleme
 const chkRemoveRepeatedPdfHeadersFooters = document.getElementById("chk-remove-repeated-pdf-headers-footers") as HTMLInputElement;
 const chkRemovePdfPageLabels = document.getElementById("chk-remove-pdf-page-labels") as HTMLInputElement;
 const chkRemovePdfSymbolHeavyArtifacts = document.getElementById("chk-remove-pdf-symbol-heavy-artifacts") as HTMLInputElement;
+const chkRemovePdfCodeLikeBlocks = document.getElementById("chk-remove-pdf-code-like-blocks") as HTMLInputElement;
+const chkRemovePdfFormulaLikeLines = document.getElementById("chk-remove-pdf-formula-like-lines") as HTMLInputElement;
 
 
 const menuOpenDir = document.getElementById("menu-open-dir") as HTMLDivElement;
@@ -235,14 +241,14 @@ let isSearching = false;
 function renderCustomRemovals() {
   customRemovalsList.innerHTML = "";
   customRemovalsCount.textContent = `${tempRemovePatterns.length} item${tempRemovePatterns.length === 1 ? "" : "s"}`;
-  
+
   tempRemovePatterns.forEach((pattern, index) => {
     const pill = document.createElement("div");
     pill.className = "sequence-pill";
-    
+
     const textSpan = document.createElement("span");
     textSpan.textContent = pattern; // This prevents HTML from rendering!
-    
+
     const delBtn = document.createElement("button");
     delBtn.className = "sequence-pill-delete";
     delBtn.type = "button";
@@ -251,7 +257,7 @@ function renderCustomRemovals() {
       tempRemovePatterns.splice(index, 1);
       renderCustomRemovals();
     };
-    
+
     pill.appendChild(textSpan);
     pill.appendChild(delBtn);
     customRemovalsList.appendChild(pill);
@@ -285,6 +291,8 @@ function init() {
   chkRemoveRepeatedPdfHeadersFooters.checked = activeCleaningConfig.remove_repeated_pdf_headers_footers;
   chkRemovePdfPageLabels.checked = activeCleaningConfig.remove_pdf_page_labels;
   chkRemovePdfSymbolHeavyArtifacts.checked = activeCleaningConfig.remove_pdf_symbol_heavy_artifacts;
+  chkRemovePdfCodeLikeBlocks.checked = activeCleaningConfig.remove_pdf_code_like_blocks;
+  chkRemovePdfFormulaLikeLines.checked = activeCleaningConfig.remove_pdf_formula_like_lines;
 
 
   menuOpenDir.addEventListener("click", handleOpenDir);
@@ -337,7 +345,7 @@ function init() {
         t.setAttribute("aria-selected", "false");
       });
       previewTabContents.forEach(c => c.classList.remove("active"));
-      
+
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
       document.getElementById(target!)?.classList.add("active");
@@ -353,7 +361,7 @@ function init() {
         t.setAttribute("aria-selected", "false");
       });
       settingsTabContents.forEach(c => c.classList.remove("active"));
-      
+
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
       document.getElementById(target!)?.classList.add("active");
@@ -385,11 +393,13 @@ function init() {
     chkRemoveRepeatedPdfHeadersFooters.checked = activeCleaningConfig.remove_repeated_pdf_headers_footers;
     chkRemovePdfPageLabels.checked = activeCleaningConfig.remove_pdf_page_labels;
     chkRemovePdfSymbolHeavyArtifacts.checked = activeCleaningConfig.remove_pdf_symbol_heavy_artifacts;
+    chkRemovePdfCodeLikeBlocks.checked = activeCleaningConfig.remove_pdf_code_like_blocks;
+    chkRemovePdfFormulaLikeLines.checked = activeCleaningConfig.remove_pdf_formula_like_lines;
 
-    
+
     tempRemovePatterns = [...activeCleaningConfig.remove_patterns];
     renderCustomRemovals();
-    
+
     // Reset modal to General tab by default when opened
     settingsTabs.forEach(t => {
       t.classList.remove("active");
@@ -402,7 +412,7 @@ function init() {
       generalTab.setAttribute("aria-selected", "true");
     }
     document.getElementById("tab-general")?.classList.add("active");
-    
+
     settingsModal.classList.remove("hidden");
   });
 
@@ -433,6 +443,8 @@ function init() {
     activeCleaningConfig.remove_repeated_pdf_headers_footers = chkRemoveRepeatedPdfHeadersFooters.checked;
     activeCleaningConfig.remove_pdf_page_labels = chkRemovePdfPageLabels.checked;
     activeCleaningConfig.remove_pdf_symbol_heavy_artifacts = chkRemovePdfSymbolHeavyArtifacts.checked;
+    activeCleaningConfig.remove_pdf_code_like_blocks = chkRemovePdfCodeLikeBlocks.checked;
+    activeCleaningConfig.remove_pdf_formula_like_lines = chkRemovePdfFormulaLikeLines.checked;
 
     activeCleaningConfig.remove_patterns = [...tempRemovePatterns];
 
@@ -453,7 +465,7 @@ function init() {
     }
     renderVisibleItems();
     filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
-    
+
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(updatePreview, 150);
   });
@@ -462,13 +474,13 @@ function init() {
     const valStr = (e.target as HTMLInputElement).value;
     if (!valStr) return; // ignore empty
     const val = parseInt(valStr, 10);
-    
+
     if (val > 500) {
       previewCapWarning.style.display = "block";
     } else {
       previewCapWarning.style.display = "none";
     }
-    
+
     if (!isNaN(val) && val > 0) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
@@ -557,6 +569,8 @@ function init() {
       }
     });
   }
+
+  initRepeatedArtifactFinder();
 }
 
 function clearStateForLoad() {
@@ -727,13 +741,13 @@ function handleSearch() {
     );
   }
   selectedIndices.clear();
-  
+
   const container = document.querySelector('.file-list-container') as HTMLElement;
   if (container) {
     container.scrollTop = 0;
     vsScrollTop = 0;
   }
-  
+
   updateFileList();
 }
 
@@ -796,16 +810,16 @@ function renderVisibleItems() {
     const file = visibleFiles[i];
     const li = document.createElement('li');
     const parts = file.relative_path.split(/[/\\]/);
-    
+
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.className = 'file-checkbox';
     checkbox.checked = selectedIndices.has(i);
-    
+
     const span = document.createElement('span');
     span.className = 'file-name';
     span.textContent = parts[parts.length - 1];
-    
+
     li.appendChild(checkbox);
     li.appendChild(span);
     li.title = file.relative_path;
@@ -822,7 +836,7 @@ function renderVisibleItems() {
     li.addEventListener('click', (e) => {
       handleFileSelect(e, i, false);
     });
-    
+
     fragment.appendChild(li);
   }
 
@@ -889,7 +903,7 @@ async function updatePreview() {
 
   const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
   currentPreviewOffset = 0;
-  
+
   // Show loading overlay
   previewLoadingOverlay.style.display = 'flex';
   statusBar.textContent = `Previewing processed text...`;
@@ -957,7 +971,7 @@ function escapeHtml(unsafe: string) {
 function parseAndHighlightTables(text: string, query: string): string {
   const lines = text.split('\n');
   let outHtml = "";
-  
+
   const processStr = (s: string) => {
     if (!query) return escapeHtml(s);
     const lowerS = s.toLowerCase();
@@ -978,7 +992,7 @@ function parseAndHighlightTables(text: string, query: string): string {
   };
 
   let tableActive = false;
-  
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.includes('\t')) {
@@ -1001,11 +1015,11 @@ function parseAndHighlightTables(text: string, query: string): string {
       outHtml += `${processStr(line)}${i < lines.length - 1 ? '\n' : ''}`;
     }
   }
-  
+
   if (tableActive) {
     outHtml += '</tbody></table>';
   }
-  
+
   return outHtml;
 }
 
@@ -1016,7 +1030,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], app
   if (!append) {
     container.innerHTML = "";
   }
-  
+
   // Remove existing sentinel if any
   const existingSentinel = container.querySelector('.chunk-sentinel');
   if (existingSentinel) existingSentinel.remove();
@@ -1029,7 +1043,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], app
           const text = body.dataset.originalText || "";
           body.innerHTML = parseAndHighlightTables(text, currentSearchQuery);
           observer.unobserve(body);
-          
+
           // Remove min-height after content is loaded
           body.style.minHeight = 'auto';
         }
@@ -1082,7 +1096,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], app
     // Set a min-height so that cards aren't all 0 height initially
     body.style.minHeight = '100px';
     (body as any).dataset.originalText = file.text;
-    
+
     // Instead of rendering immediately, just append and observe
     previewObserver!.observe(body);
 
@@ -1113,7 +1127,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], app
 
 async function executeGlobalSearch() {
   if (isSearching) return;
-  
+
   if (!currentSearchQuery) {
     globalSearchMatches = 0;
     globalSearchFileIndices = [];
@@ -1123,11 +1137,11 @@ async function executeGlobalSearch() {
 
   isSearching = true;
   previewMatchCount.textContent = "Searching...";
-  
+
   try {
     const isProcessed = document.querySelector(".right-panel .tab.active")?.getAttribute("data-target") === "processed-text";
     const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
-    
+
     const result = await invoke<SearchResult>("search_corpus_command", {
       records: selectedRecords,
       query: currentSearchQuery,
@@ -1135,7 +1149,7 @@ async function executeGlobalSearch() {
       cleaningConfig: activeCleaningConfig,
       maxCharsPerFile: 2000
     });
-    
+
     globalSearchMatches = result.total_matches;
     globalSearchFileIndices = result.matching_file_indices;
   } catch (err) {
@@ -1171,7 +1185,7 @@ function highlightRenderedCards() {
   });
 
   searchMatches = Array.from(activeTabContent.querySelectorAll("mark.search-match")) as HTMLElement[];
-  
+
   if (currentMatchIndex >= searchMatches.length) {
     currentMatchIndex = searchMatches.length > 0 ? searchMatches.length - 1 : -1;
   }
@@ -1201,20 +1215,20 @@ async function navigateSearch(dir: number) {
     if (nextFileToLoad !== undefined) {
       previewMatchCount.textContent = "Loading match...";
       const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
-      
+
       // Load chunks until the file is rendered
       while (currentPreviewOffset <= nextFileToLoad) {
         await fetchAndRenderPreviewChunk(selectedRecords, currentPreviewOffset, true);
       }
-      
+
       // Re-highlight because DOM changed
       highlightRenderedCards();
-      
+
       // Attempt to find the first newly added match
       if (searchMatches.length > 0) {
-         currentMatchIndex = searchMatches.length - 1; 
+         currentMatchIndex = searchMatches.length - 1;
       }
-      return; 
+      return;
     }
   }
 
@@ -1313,5 +1327,653 @@ async function handleExport() {
     document.body.classList.remove("is-exporting");
   }
 }
+
+interface RepeatedArtifactScanConfig {
+  analyse_processed_text: boolean;
+  include_exact_lines: boolean;
+  include_normalized_lines: boolean;
+  include_inline_artifacts: boolean;
+  include_two_line_blocks: boolean;
+  include_three_line_blocks: boolean;
+  include_text_dominant: boolean;
+  include_mixed_text_numbers: boolean;
+  include_numeric_dominant: boolean;
+  include_symbol_noise: boolean;
+  min_occurrences: number;
+  min_files: number;
+  max_candidates: number;
+  max_examples_per_candidate: number;
+  min_line_chars: number;
+  max_line_chars: number;
+}
+
+interface PositionSummary {
+  top_count: number;
+  middle_count: number;
+  bottom_count: number;
+  unknown_count: number;
+}
+
+interface RepeatedArtifactExample {
+  file_name: string;
+  file_path: string;
+  line_number: number | null;
+  page_number: number | null;
+  context_before: string | null;
+  matched_text: string;
+  context_after: string | null;
+}
+
+interface RepeatedArtifactCandidate {
+  candidate_id: string;
+  kind: string;
+  display_text: string;
+  normalized_key: string;
+  occurrence_count: number;
+  file_count: number;
+  example_count: number;
+  position_summary: PositionSummary;
+  risk_label: string;
+  content_class: string;
+  raw_variant_count: number;
+  examples: RepeatedArtifactExample[];
+}
+
+let lastScanCandidates: RepeatedArtifactCandidate[] = [];
+let selectedCandidateIds: Set<string> = new Set();
+
+function initRepeatedArtifactFinder() {
+  const menuRepeatedArtifactFinder = document.getElementById("menu-repeated-artifact-finder") as HTMLDivElement;
+  const repeatedArtifactModal = document.getElementById("repeated-artifact-modal") as HTMLDivElement;
+  const btnCloseArtifactModal = document.getElementById("btn-close-artifact-modal") as HTMLButtonElement;
+  const btnRunArtifactScan = document.getElementById("btn-run-artifact-scan") as HTMLButtonElement;
+  const btnCancelScan = document.getElementById("btn-cancel-artifact-scan") as HTMLButtonElement;
+  const tblArtifactCandidates = document.getElementById("tbl-artifact-candidates") as HTMLTableSectionElement;
+  const lblArtifactResultsCount = document.getElementById("lbl-artifact-results-count") as HTMLSpanElement;
+  const artifactDetailsContent = document.getElementById("artifact-details-content") as HTMLDivElement;
+  const lblScanTime = document.getElementById("lbl-artifact-scan-time") as HTMLSpanElement;
+
+  const btnAddSelectedRemovals = document.getElementById("btn-add-selected-removals") as HTMLButtonElement;
+  const lblArtifactAddStatus = document.getElementById("lbl-artifact-add-status") as HTMLSpanElement;
+
+  const chkArtifactExact = document.getElementById("chk-artifact-exact") as HTMLInputElement;
+  const chkArtifactNorm = document.getElementById("chk-artifact-norm") as HTMLInputElement;
+  const chkArtifactInline = document.getElementById("chk-artifact-inline") as HTMLInputElement;
+  const chkArtifact2Line = document.getElementById("chk-artifact-2line") as HTMLInputElement;
+  const chkArtifact3Line = document.getElementById("chk-artifact-3line") as HTMLInputElement;
+
+  const chkArtifactText = document.getElementById("chk-artifact-text") as HTMLInputElement;
+  const chkArtifactMixed = document.getElementById("chk-artifact-mixed") as HTMLInputElement;
+  const chkArtifactNumeric = document.getElementById("chk-artifact-numeric") as HTMLInputElement;
+  const chkArtifactSymbol = document.getElementById("chk-artifact-symbol") as HTMLInputElement;
+
+  const numArtifactMinOcc = document.getElementById("num-artifact-min-occ") as HTMLInputElement;
+  const numArtifactMinFiles = document.getElementById("num-artifact-min-files") as HTMLInputElement;
+  const numArtifactMaxCand = document.getElementById("num-artifact-max-cand") as HTMLInputElement;
+
+  if (!menuRepeatedArtifactFinder || !repeatedArtifactModal) return;
+
+  // Track scan state for cancellation and stale-result prevention
+  let scanGeneration = 0;
+  let scanTimerInterval: ReturnType<typeof setInterval> | null = null;
+  let currentAbortController: AbortController | null = null;
+
+  function setStatus(stage: string, elapsed?: number) {
+    const timeStr = elapsed !== undefined ? ` (${elapsed.toFixed(1)}s)` : "";
+    tblArtifactCandidates.innerHTML = `
+      <tr>
+        <td colspan="5" style="padding: 20px; text-align: center;">
+          <div class="spinner" style="margin: 0 auto 10px auto; width: 24px; height: 24px;"></div>
+          ${stage}${timeStr}
+        </td>
+      </tr>
+    `;
+    artifactDetailsContent.innerHTML = `<div style="color: var(--text-muted); text-align: center; margin-top: 40px;">${stage}...</div>`;
+  }
+
+  function resetScanControls() {
+    btnRunArtifactScan.style.display = "inline-block";
+    btnRunArtifactScan.disabled = false;
+    btnRunArtifactScan.textContent = "Run Scan";
+    btnCancelScan.style.display = "none";
+    if (scanTimerInterval) { clearInterval(scanTimerInterval); scanTimerInterval = null; }
+  }
+
+  function updateAddSelectedButtonState() {
+    btnAddSelectedRemovals.disabled = selectedCandidateIds.size === 0;
+  }
+
+  menuRepeatedArtifactFinder.addEventListener("click", () => {
+    repeatedArtifactModal.classList.remove("hidden");
+  });
+
+  btnCloseArtifactModal.addEventListener("click", () => {
+    // Cancel any running scan
+    scanGeneration++;
+    if (currentAbortController) { currentAbortController.abort(); currentAbortController = null; }
+    invoke("cancel_repeated_artifacts_command").catch(() => {});
+    resetScanControls();
+    lblScanTime.style.display = "none";
+    selectedCandidateIds.clear();
+    repeatedArtifactModal.classList.add("hidden");
+  });
+
+  btnAddSelectedRemovals.addEventListener("click", () => {
+    const count = selectedCandidateIds.size;
+    if (count === 0) return;
+
+    const existingSet = new Set(activeCleaningConfig.remove_patterns);
+    let addedCount = 0;
+
+    for (const id of selectedCandidateIds) {
+      const cand = lastScanCandidates.find(c => c.candidate_id === id);
+      if (!cand) continue;
+      // Only eligible kinds
+      if (cand.kind !== "exact_line" && cand.kind !== "inline_artifact" &&
+          cand.kind !== "two_line_block" && cand.kind !== "three_line_block") continue;
+      const text = cand.display_text;
+      if (!existingSet.has(text)) {
+        activeCleaningConfig.remove_patterns.push(text);
+        existingSet.add(text);
+        addedCount++;
+      }
+    }
+
+    if (addedCount > 0) {
+      tempRemovePatterns = [...activeCleaningConfig.remove_patterns];
+      renderCustomRemovals();
+    }
+
+    lblArtifactAddStatus.textContent = `Added ${addedCount} sequences to Custom Removals.`;
+    setTimeout(() => { lblArtifactAddStatus.textContent = ""; }, 3000);
+
+    // Refresh preview if files are selected
+    if (selectedIndices.size > 0) {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(updatePreview, 150);
+    }
+  });
+
+  btnCancelScan.addEventListener("click", () => {
+    // Cancel via Tauri managed state
+    invoke("cancel_repeated_artifacts_command").catch((e) => console.error(e));
+    btnCancelScan.disabled = true;
+    btnCancelScan.textContent = "Cancelling...";
+  });
+
+  btnRunArtifactScan.addEventListener("click", async () => {
+    if (allFiles.length === 0) {
+      alert("No files loaded in the corpus. Please open a directory or load files first.");
+      return;
+    }
+
+    const textMode = (document.querySelector('input[name="artifact-text-mode"]:checked') as HTMLInputElement)?.value || "original";
+    const analyseProcessed = textMode === "processed";
+
+    const config: RepeatedArtifactScanConfig = {
+      analyse_processed_text: analyseProcessed,
+      include_exact_lines: chkArtifactExact.checked,
+      include_normalized_lines: chkArtifactNorm.checked,
+      include_inline_artifacts: chkArtifactInline.checked,
+      include_two_line_blocks: chkArtifact2Line.checked,
+      include_three_line_blocks: chkArtifact3Line.checked,
+      include_text_dominant: chkArtifactText.checked,
+      include_mixed_text_numbers: chkArtifactMixed.checked,
+      include_numeric_dominant: chkArtifactNumeric.checked,
+      include_symbol_noise: chkArtifactSymbol.checked,
+      min_occurrences: parseInt(numArtifactMinOcc.value, 10) || 5,
+      min_files: parseInt(numArtifactMinFiles.value, 10) || 2,
+      max_candidates: parseInt(numArtifactMaxCand.value, 10) || 100,
+      max_examples_per_candidate: 5,
+      min_line_chars: 4,
+      max_line_chars: 300,
+    };
+
+    // Reset cancellation flag, show Cancel button
+    btnRunArtifactScan.style.display = "none";
+    btnCancelScan.style.display = "inline-block";
+    btnCancelScan.disabled = false;
+    btnCancelScan.textContent = "Cancel";
+    lblScanTime.style.display = "inline";
+    lblScanTime.textContent = "0.0s";
+
+    // Track this scan generation
+    const myGen = ++scanGeneration;
+    const startTime = performance.now();
+
+    // Status stages
+    setStatus("Preparing files...", 0);
+
+    if (scanTimerInterval) clearInterval(scanTimerInterval);
+    scanTimerInterval = setInterval(() => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      lblScanTime.textContent = `${elapsed.toFixed(1)}s`;
+      // Update status based on elapsed time
+      if (elapsed < 2) {
+        setStatus("Preparing files...", elapsed);
+      } else if (elapsed < 3) {
+        setStatus("Extracting text...", elapsed);
+      } else if (elapsed < 8) {
+        setStatus("Scanning lines...", elapsed);
+      } else if (elapsed < 30) {
+        setStatus("Merging candidates...", elapsed);
+      } else {
+        setStatus("Ranking candidates...", elapsed);
+      }
+    }, 500);
+
+    try {
+      lastScanCandidates = await invoke<RepeatedArtifactCandidate[]>("scan_repeated_artifacts_command", {
+        records: allFiles,
+        config: config,
+        cleaningConfig: activeCleaningConfig,
+      });
+
+      // Discard stale results or check for cancellation
+      if (myGen !== scanGeneration) return;
+
+      if (scanTimerInterval) { clearInterval(scanTimerInterval); scanTimerInterval = null; }
+
+      const totalElapsed = (performance.now() - startTime) / 1000;
+      lblScanTime.textContent = `Done in ${totalElapsed.toFixed(1)}s`;
+
+      // Clear stale detail panel
+      artifactDetailsContent.innerHTML = `<div style="color: var(--text-muted); text-align: center; margin-top: 40px; font-size: 0.9rem;">Select a candidate to inspect examples.</div>`;
+
+      renderCandidates(lastScanCandidates);
+    } catch (err) {
+      if (myGen !== scanGeneration) return;
+
+      if (scanTimerInterval) { clearInterval(scanTimerInterval); scanTimerInterval = null; }
+
+      const errStr = String(err);
+      // Check for cancellation
+      if (errStr.includes("cancelled") || errStr.includes("Cancelled") || errStr.includes("cancel")) {
+        lblScanTime.textContent = "Cancelled";
+        tblArtifactCandidates.innerHTML = `
+          <tr>
+            <td colspan="5" style="padding: 20px; text-align: center; color: var(--text-muted);">Scan was cancelled.</td>
+          </tr>
+        `;
+      } else {
+        lblScanTime.textContent = "Error";
+        console.error(err);
+        tblArtifactCandidates.innerHTML = `
+          <tr>
+            <td colspan="5" style="padding: 20px; text-align: center; color: #ff5e5e;">Error during scan: ${errStr}</td>
+          </tr>
+        `;
+      }
+
+    } finally {
+      if (myGen !== scanGeneration) return;
+      resetScanControls();
+    }
+  });
+
+  function renderCandidates(candidates: RepeatedArtifactCandidate[]) {
+    selectedCandidateIds.clear();
+    updateAddSelectedButtonState();
+
+    tblArtifactCandidates.innerHTML = "";
+    lblArtifactResultsCount.textContent = `${candidates.length} found`;
+
+    if (candidates.length === 0) {
+      tblArtifactCandidates.innerHTML = `
+        <tr>
+          <td colspan="8" style="padding: 20px; text-align: center; color: var(--text-muted);">No candidates found meeting the thresholds.</td>
+        </tr>
+      `;
+      return;
+    }
+
+    candidates.forEach((cand) => {
+      const tr = document.createElement("tr");
+      tr.dataset.id = cand.candidate_id;
+
+      // Checkbox column
+      const tdCheck = document.createElement("td");
+      tdCheck.style.padding = "6px 8px";
+      tdCheck.style.textAlign = "center";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      const isEligible = cand.kind === "exact_line" || cand.kind === "inline_artifact" ||
+        cand.kind === "two_line_block" || cand.kind === "three_line_block";
+      if (!isEligible) {
+        chk.disabled = true;
+        chk.title = "Normalised patterns are grouping keys. Copy or add exact examples manually.";
+      }
+      chk.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (chk.checked) {
+          selectedCandidateIds.add(cand.candidate_id);
+        } else {
+          selectedCandidateIds.delete(cand.candidate_id);
+        }
+        updateAddSelectedButtonState();
+      });
+      tdCheck.appendChild(chk);
+      tr.appendChild(tdCheck);
+
+      const tdText = document.createElement("td");
+      tdText.className = "candidate-text-cell";
+      tdText.textContent = cand.normalized_key && cand.kind === "normalized_line"
+        ? cand.normalized_key
+        : cand.display_text;
+      tdText.title = cand.display_text;
+
+      const tdKind = document.createElement("td");
+      tdKind.textContent = formatKind(cand.kind);
+
+      const tdContent = document.createElement("td");
+      tdContent.textContent = formatContentClass(cand.content_class);
+      tdContent.style.fontSize = "0.8rem";
+
+      const tdOcc = document.createElement("td");
+      tdOcc.textContent = cand.occurrence_count.toString();
+      tdOcc.style.textAlign = "right";
+
+      const tdFiles = document.createElement("td");
+      tdFiles.textContent = cand.file_count.toString();
+      tdFiles.style.textAlign = "right";
+
+      const tdPos = document.createElement("td");
+      tdPos.textContent = formatPosition(cand.position_summary);
+      tdPos.style.fontSize = "0.8rem";
+
+      const tdRisk = document.createElement("td");
+      const spanBadge = document.createElement("span");
+      spanBadge.className = `risk-badge ${cand.risk_label}`;
+      spanBadge.textContent = formatRiskLabel(cand.risk_label);
+      tdRisk.appendChild(spanBadge);
+
+      tr.appendChild(tdCheck);
+      tr.appendChild(tdText);
+      tr.appendChild(tdKind);
+      tr.appendChild(tdContent);
+      tr.appendChild(tdOcc);
+      tr.appendChild(tdFiles);
+      tr.appendChild(tdPos);
+      tr.appendChild(tdRisk);
+
+      tr.onclick = () => {
+        tblArtifactCandidates.querySelectorAll("tr").forEach((r) => r.classList.remove("selected"));
+        tr.classList.add("selected");
+        artifactDetailsContent.innerHTML = "";
+        showCandidateDetails(cand);
+      };
+
+      tblArtifactCandidates.appendChild(tr);
+    });
+
+    // Show a note if dedup removed normalized variants
+    const noteContainer = tblArtifactCandidates.closest(".repeated-artifact-table-container");
+    if (noteContainer) {
+      const existingNote = noteContainer.querySelector(".artifact-dedup-note");
+      if (existingNote) existingNote.remove();
+    }
+  }
+
+  function formatKind(kind: string): string {
+    switch (kind) {
+      case "exact_line": return "Exact";
+      case "normalized_line": return "Pattern";
+      case "two_line_block": return "2-Block";
+      case "three_line_block": return "3-Block";
+      case "inline_artifact": return "Inline";
+      default: return kind;
+    }
+  }
+
+  function formatContentClass(cls: string): string {
+    switch (cls) {
+      case "text_dominant": return "Text";
+      case "mixed_text_numbers": return "Mixed";
+      case "numeric_dominant": return "Numeric";
+      case "symbol_noise_dominant": return "Symbol";
+      default: return cls;
+    }
+  }
+
+  function formatPosition(ps: PositionSummary): string {
+    const total = ps.top_count + ps.middle_count + ps.bottom_count;
+    if (total === 0) return "Unknown";
+    const topPct = Math.round((ps.top_count / total) * 100);
+    const botPct = Math.round((ps.bottom_count / total) * 100);
+    return `${topPct}% / ${botPct}%`;
+  }
+
+  function formatRiskLabel(label: string): string {
+    switch (label) {
+      case "strong_header_footer_candidate": return "Header/Footer";
+      case "possible_boilerplate": return "Boilerplate";
+      case "common_section_heading_review_carefully": return "Heading";
+      case "symbol_or_noise_candidate": return "Noise";
+      case "ambiguous": return "Review";
+      default: return label;
+    }
+  }
+
+  function showCandidateDetails(cand: RepeatedArtifactCandidate) {
+    artifactDetailsContent.innerHTML = "";
+
+    // --- Normalised candidate grouping key note ---
+    if (cand.kind === "normalized_line") {
+      const normNote = document.createElement("div");
+      normNote.style.fontSize = "0.85rem";
+      normNote.style.color = "var(--text-muted)";
+      normNote.style.background = "rgba(255, 255, 100, 0.08)";
+      normNote.style.padding = "8px";
+      normNote.style.borderRadius = "4px";
+      normNote.style.borderLeft = "3px solid #d4a017";
+      normNote.innerHTML = `
+        <strong>Normalised grouping key:</strong><br/>
+        <code style="font-size:1rem;">${escapeHtml(cand.normalized_key)}</code><br/>
+        <span style="font-size:0.8rem;">This is a grouping pattern, not necessarily a literal removal string.
+        Raw variant count: ${cand.raw_variant_count}. Multiple raw text variants were grouped under this key.</span>
+      `;
+      artifactDetailsContent.appendChild(normNote);
+    }
+
+    // --- Numeric dominance caution ---
+    if (cand.content_class === "numeric_dominant") {
+      const numericCaution = document.createElement("div");
+      numericCaution.style.fontSize = "0.8rem";
+      numericCaution.style.color = "#e8a000";
+      numericCaution.style.background = "rgba(232, 160, 0, 0.08)";
+      numericCaution.style.padding = "6px 8px";
+      numericCaution.style.borderRadius = "4px";
+      numericCaution.style.borderLeft = "3px solid #e8a000";
+      numericCaution.textContent = "Numeric-dominant candidate — review carefully. These may group unrelated tables, formulas, axis ticks, or statistical output.";
+      artifactDetailsContent.appendChild(numericCaution);
+    }
+
+    // --- Header: kind, content class, variants ---
+    const metaDiv = document.createElement("div");
+    metaDiv.style.display = "flex";
+    metaDiv.style.flexWrap = "wrap";
+    metaDiv.style.gap = "12px";
+    metaDiv.style.fontSize = "0.85rem";
+    metaDiv.style.padding = "8px";
+    metaDiv.style.background = "var(--bg-color)";
+    metaDiv.style.borderRadius = "4px";
+    metaDiv.style.border = "1px solid var(--border-color)";
+    metaDiv.innerHTML = `
+      <span><strong>Kind:</strong> ${formatKind(cand.kind)}</span>
+      <span><strong>Content:</strong> ${formatContentClass(cand.content_class)}</span>
+      <span><strong>Occurrences:</strong> ${cand.occurrence_count}</span>
+      <span><strong>Files:</strong> ${cand.file_count}</span>
+      <span><strong>Raw variants:</strong> ${cand.raw_variant_count}</span>
+      <span><strong>Risk:</strong> ${formatRiskLabel(cand.risk_label)}</span>
+    `;
+    artifactDetailsContent.appendChild(metaDiv);
+
+    // --- Header: text + copy button ---
+    const headerDiv = document.createElement("div");
+    headerDiv.style.display = "flex";
+    headerDiv.style.justifyContent = "space-between";
+    headerDiv.style.alignItems = "center";
+
+    const textTitle = document.createElement("strong");
+    textTitle.style.fontSize = "0.95rem";
+    textTitle.style.color = "var(--text-color)";
+    textTitle.textContent = cand.kind === "normalized_line" ? "Representative Example" : "Candidate Text";
+
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "primary-btn";
+    copyBtn.style.padding = "4px 8px";
+    copyBtn.style.fontSize = "0.8rem";
+    copyBtn.style.borderRadius = "4px";
+    copyBtn.textContent = "Copy Representative Example";
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(cand.display_text);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => { copyBtn.textContent = "Copy Representative Example"; }, 1500);
+      } catch (_) {
+        alert("Failed to copy.");
+      }
+    };
+
+    headerDiv.appendChild(textTitle);
+    headerDiv.appendChild(copyBtn);
+
+    const previewBox = document.createElement("pre");
+    previewBox.style.background = "var(--bg-color)";
+    previewBox.style.border = "1px solid var(--border-color)";
+    previewBox.style.borderRadius = "4px";
+    previewBox.style.padding = "8px";
+    previewBox.style.maxHeight = "120px";
+    previewBox.style.overflowY = "auto";
+    previewBox.style.whiteSpace = "pre-wrap";
+    previewBox.style.fontSize = "0.85rem";
+    previewBox.style.color = "var(--text-color)";
+    previewBox.textContent = cand.display_text;
+
+    // --- Position summary ---
+    const posSummaryDiv = document.createElement("div");
+    posSummaryDiv.style.fontSize = "0.85rem";
+    posSummaryDiv.style.display = "flex";
+    posSummaryDiv.style.flexDirection = "column";
+    posSummaryDiv.style.gap = "4px";
+    posSummaryDiv.style.background = "var(--bg-color)";
+    posSummaryDiv.style.padding = "8px";
+    posSummaryDiv.style.borderRadius = "4px";
+    posSummaryDiv.style.border = "1px solid var(--border-color)";
+
+    const total = cand.position_summary.top_count + cand.position_summary.middle_count + cand.position_summary.bottom_count;
+    const topPct = total > 0 ? Math.round((cand.position_summary.top_count / total) * 100) : 0;
+    const midPct = total > 0 ? Math.round((cand.position_summary.middle_count / total) * 100) : 0;
+    const botPct = total > 0 ? Math.round((cand.position_summary.bottom_count / total) * 100) : 0;
+
+    posSummaryDiv.innerHTML = `
+      <strong>Estimated Layout Positions (Approximate):</strong>
+      <div style="display: flex; justify-content: space-between; margin-top: 4px;">
+        <span>Top: ${cand.position_summary.top_count} (${topPct}%)</span>
+        <span>Body: ${cand.position_summary.middle_count} (${midPct}%)</span>
+        <span>Bottom: ${cand.position_summary.bottom_count} (${botPct}%)</span>
+      </div>
+    `;
+
+    // --- Risk advisory ---
+    const riskAdvisoryDiv = document.createElement("div");
+    riskAdvisoryDiv.style.fontSize = "0.8rem";
+    riskAdvisoryDiv.style.color = "var(--text-muted)";
+    riskAdvisoryDiv.style.lineHeight = "1.4";
+    riskAdvisoryDiv.style.padding = "6px 8px";
+    riskAdvisoryDiv.style.background = "rgba(255, 255, 255, 0.02)";
+    riskAdvisoryDiv.style.borderLeft = "2px solid var(--border-color)";
+
+    let advisoryText = "";
+    switch (cand.risk_label) {
+      case "strong_header_footer_candidate":
+        advisoryText = "Notice (Advisory Only): This sequence is heavily concentrated at page headers or footers. It is a very strong candidate for cleanup.";
+        break;
+      case "possible_boilerplate":
+        advisoryText = "Notice (Advisory Only): This sequence occurs across multiple documents in similar forms, suggesting boilerplate (e.g. copyright notices or publisher headers).";
+        break;
+      case "common_section_heading_review_carefully":
+        advisoryText = "Notice (Advisory Only): This matches common academic sections (e.g. Introduction). Review carefully as removing this may alter document structure.";
+        break;
+      case "symbol_or_noise_candidate":
+        advisoryText = "Notice (Advisory Only): This contains a high proportion of non-alphanumeric symbols. It is highly likely to be extraction noise or page dividers.";
+        break;
+      default:
+        advisoryText = "Notice (Advisory Only): Classification is ambiguous. Review occurrences below to check if it represents noise or content.";
+    }
+    riskAdvisoryDiv.textContent = advisoryText;
+
+    // --- Examples ---
+    const examplesTitle = document.createElement("strong");
+    examplesTitle.style.fontSize = "0.9rem";
+    examplesTitle.style.marginTop = "8px";
+    examplesTitle.textContent = `Sample Occurrences (Capped at ${cand.examples.length})`;
+
+    const examplesListDiv = document.createElement("div");
+    examplesListDiv.style.display = "flex";
+    examplesListDiv.style.flexDirection = "column";
+    examplesListDiv.style.gap = "8px";
+
+    cand.examples.forEach((ex, idx) => {
+      const card = document.createElement("div");
+      card.className = "artifact-example-card";
+
+      const cardHeader = document.createElement("div");
+      cardHeader.className = "artifact-example-header";
+
+      const docSpan = document.createElement("span");
+      docSpan.textContent = `Instance ${idx + 1}: ${ex.file_name}`;
+      docSpan.style.fontWeight = "600";
+      docSpan.style.overflow = "hidden";
+      docSpan.style.textOverflow = "ellipsis";
+      docSpan.title = ex.file_path;
+
+      const posSpan = document.createElement("span");
+      const pageStr = ex.page_number !== null && ex.page_number !== undefined ? `Page ~${ex.page_number} (Approx)` : "";
+      const lineStr = ex.line_number !== null && ex.line_number !== undefined ? `Line ${ex.line_number}` : "";
+      posSpan.textContent = [pageStr, lineStr].filter(Boolean).join(", ");
+
+      cardHeader.appendChild(docSpan);
+      cardHeader.appendChild(posSpan);
+
+      const cardBody = document.createElement("div");
+      cardBody.className = "artifact-example-body";
+
+      if (ex.context_before) {
+        const lineBefore = document.createElement("div");
+        lineBefore.className = "artifact-context-line";
+        lineBefore.textContent = ex.context_before;
+        cardBody.appendChild(lineBefore);
+      }
+
+      const lineMatched = document.createElement("div");
+      lineMatched.className = "artifact-matched-line";
+      lineMatched.textContent = ex.matched_text;
+      cardBody.appendChild(lineMatched);
+
+      if (ex.context_after) {
+        const lineAfter = document.createElement("div");
+        lineAfter.className = "artifact-context-line";
+        lineAfter.textContent = ex.context_after;
+        cardBody.appendChild(lineAfter);
+      }
+
+      card.appendChild(cardHeader);
+      card.appendChild(cardBody);
+      examplesListDiv.appendChild(card);
+    });
+
+    artifactDetailsContent.appendChild(headerDiv);
+    artifactDetailsContent.appendChild(previewBox);
+    artifactDetailsContent.appendChild(posSummaryDiv);
+    artifactDetailsContent.appendChild(riskAdvisoryDiv);
+    artifactDetailsContent.appendChild(examplesTitle);
+    artifactDetailsContent.appendChild(examplesListDiv);
+  }
+
+  // v1 is diagnostic only — no automatic deletion.
+}
+
+document.addEventListener('DOMContentLoaded', init);
 
 document.addEventListener('DOMContentLoaded', init);
