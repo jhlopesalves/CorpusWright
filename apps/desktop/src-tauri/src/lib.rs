@@ -142,6 +142,11 @@ fn compute_word_count_command(records: Vec<DocumentRecord>) -> Result<u64, Strin
                         None,
                         corpusaid_core::clean::PdfEmbeddedTextStrategy::PdfiumFlat,
                         false,
+                        false,
+                        false,
+                        false,
+                        false,
+                        false,
                     ) {
                         return extracted.text.split_whitespace().count() as u64;
                     }

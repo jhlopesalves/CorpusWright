@@ -116,14 +116,14 @@
             <div class="cleaning-controls-vertical">
               <strong style="font-size: 0.95rem; color: var(--text-color);">Basic Cleaning</strong>
               <label><input type="checkbox" id="chk-lowercase" /> Lowercase</label>
-              <label><input type="checkbox" id="chk-normalize" checked /> Normalize line endings</label>
-              <label><input type="checkbox" id="chk-trim" checked /> Trim lines</label>
-              <label><input type="checkbox" id="chk-collapse" checked /> Collapse blank lines</label>
+              <label><input type="checkbox" id="chk-normalize" /> Normalize line endings</label>
+              <label><input type="checkbox" id="chk-trim" /> Trim lines</label>
+              <label><input type="checkbox" id="chk-collapse" /> Collapse blank lines</label>
               
               <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--border-color);" />
               
               <strong style="font-size: 0.95rem; color: var(--text-color);">Encoding</strong>
-              <label><input type="checkbox" id="chk-normalize-unicode" checked /> Normalize Unicode</label>
+              <label><input type="checkbox" id="chk-normalize-unicode" /> Normalize Unicode</label>
               <label><input type="checkbox" id="chk-replace-diacritics" /> Replace diacritics</label>
             </div>
           </div>
@@ -142,7 +142,7 @@
           <div id="tab-extraction" class="tab-content settings-tab-content" role="tabpanel">
             <div class="cleaning-controls-vertical">
               <strong style="font-size: 0.95rem; color: var(--text-color);">HTML Extraction</strong>
-              <label><input type="checkbox" id="chk-extract-html" checked /> Extract HTML to Plain Text</label>
+              <label><input type="checkbox" id="chk-extract-html" /> Extract HTML to Plain Text</label>
               <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0 0 10px 0; padding-left: 24px;">
                 HTML files are extracted to readable plain text before normal cleaning is applied. Strips tags, decodes entities, and preserves spacing.
               </p>
@@ -171,7 +171,17 @@
               <label><input type="checkbox" id="chk-remove-comments" /> Strip Comments</label>
               <label><input type="checkbox" id="chk-remove-toc" /> Strip Table of Contents</label>
               
-
+              <hr style="margin: 8px 0; border: none; border-top: 1px solid var(--border-color);" />
+              
+              <strong style="font-size: 0.95rem; color: var(--text-color);">PDF Cleanup</strong>
+              <label><input type="checkbox" id="chk-remove-repeated-pdf-headers-footers" /> Remove repeated PDF headers/footers</label>
+              <label><input type="checkbox" id="chk-remove-pdf-page-labels" /> Remove PDF page labels/page numbers</label>
+              <label><input type="checkbox" id="chk-remove-pdf-symbol-heavy-artifacts" /> Remove symbol-heavy PDF graphical artefacts</label>
+              <label><input type="checkbox" id="chk-remove-pdf-code-like-blocks" /> Remove code-like PDF blocks</label>
+              <label><input type="checkbox" id="chk-remove-pdf-formula-like-lines" /> Remove formula/math-heavy PDF lines</label>
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0 0 10px 0; padding-left: 24px;">
+                PDF cleanup options are conservative and apply only to PDF-derived text. These options may remove meaningful programming, statistical, or mathematical examples. Inspect processed preview before export.
+              </p>
             </div>
           </div>
 

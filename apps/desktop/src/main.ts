@@ -95,6 +95,9 @@ interface CleaningConfig {
   remove_table_of_contents: boolean;
   remove_patterns: string[];
   replace_patterns: ReplacementRule[];
+  remove_repeated_pdf_headers_footers: boolean;
+  remove_pdf_page_labels: boolean;
+  remove_pdf_symbol_heavy_artifacts: boolean;
 }
 
 
@@ -123,12 +126,12 @@ let activeCleaningConfig: CleaningConfig = {
   remove_page_indicators: false,
   remove_page_delimiters: false,
   lowercase: false,
-  normalize_line_endings: true,
-  trim_lines: true,
-  collapse_blank_lines: true,
-  normalize_unicode: true,
+  normalize_line_endings: false,
+  trim_lines: false,
+  collapse_blank_lines: false,
+  normalize_unicode: false,
   replace_diacritics: false,
-  extract_html: true,
+  extract_html: false,
   table_extraction_strategy: "TabSeparated",
   remove_headers: false,
   remove_footers: false,
@@ -137,7 +140,10 @@ let activeCleaningConfig: CleaningConfig = {
   remove_comments: false,
   remove_table_of_contents: false,
   remove_patterns: [],
-  replace_patterns: []
+  replace_patterns: [],
+  remove_repeated_pdf_headers_footers: false,
+  remove_pdf_page_labels: false,
+  remove_pdf_symbol_heavy_artifacts: false
 };
 
 
@@ -183,6 +189,9 @@ const chkRemoveFootnotes = document.getElementById("chk-remove-footnotes") as HT
 const chkRemoveEndnotes = document.getElementById("chk-remove-endnotes") as HTMLInputElement;
 const chkRemoveComments = document.getElementById("chk-remove-comments") as HTMLInputElement;
 const chkRemoveToc = document.getElementById("chk-remove-toc") as HTMLInputElement;
+const chkRemoveRepeatedPdfHeadersFooters = document.getElementById("chk-remove-repeated-pdf-headers-footers") as HTMLInputElement;
+const chkRemovePdfPageLabels = document.getElementById("chk-remove-pdf-page-labels") as HTMLInputElement;
+const chkRemovePdfSymbolHeavyArtifacts = document.getElementById("chk-remove-pdf-symbol-heavy-artifacts") as HTMLInputElement;
 
 
 const menuOpenDir = document.getElementById("menu-open-dir") as HTMLDivElement;
@@ -252,27 +261,30 @@ function renderCustomRemovals() {
 
 // Initialize
 function init() {
-  // Sync active config from initial HTML state
-  activeCleaningConfig.join_line_breaks = chkJoinLineBreaks.checked;
-  activeCleaningConfig.normalize_irregular_line_breaks = chkNormalizeIrregularLineBreaks.checked;
-  activeCleaningConfig.remove_standalone_page_numbers = chkRemoveStandalonePageNumbers.checked;
-  activeCleaningConfig.remove_standalone_roman_page_numbers = chkRemoveStandaloneRomanPageNumbers.checked;
-  activeCleaningConfig.remove_page_indicators = chkRemovePageIndicators.checked;
-  activeCleaningConfig.remove_page_delimiters = chkRemovePageDelimiters.checked;
-  activeCleaningConfig.lowercase = chkLowercase.checked;
-  activeCleaningConfig.normalize_line_endings = chkNormalize.checked;
-  activeCleaningConfig.trim_lines = chkTrim.checked;
-  activeCleaningConfig.collapse_blank_lines = chkCollapse.checked;
-  activeCleaningConfig.normalize_unicode = chkNormalizeUnicode.checked;
-  activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
-  activeCleaningConfig.extract_html = chkExtractHtml.checked;
-  activeCleaningConfig.table_extraction_strategy = selTableExtraction.value;
-  activeCleaningConfig.remove_headers = chkRemoveHeaders.checked;
-  activeCleaningConfig.remove_footers = chkRemoveFooters.checked;
-  activeCleaningConfig.remove_footnotes = chkRemoveFootnotes.checked;
-  activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
-  activeCleaningConfig.remove_comments = chkRemoveComments.checked;
-  activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
+  // Sync checkboxes and strategy dropdown to initial activeCleaningConfig state (all false/unchecked)
+  chkJoinLineBreaks.checked = activeCleaningConfig.join_line_breaks;
+  chkNormalizeIrregularLineBreaks.checked = activeCleaningConfig.normalize_irregular_line_breaks;
+  chkRemoveStandalonePageNumbers.checked = activeCleaningConfig.remove_standalone_page_numbers;
+  chkRemoveStandaloneRomanPageNumbers.checked = activeCleaningConfig.remove_standalone_roman_page_numbers;
+  chkRemovePageIndicators.checked = activeCleaningConfig.remove_page_indicators;
+  chkRemovePageDelimiters.checked = activeCleaningConfig.remove_page_delimiters;
+  chkLowercase.checked = activeCleaningConfig.lowercase;
+  chkNormalize.checked = activeCleaningConfig.normalize_line_endings;
+  chkTrim.checked = activeCleaningConfig.trim_lines;
+  chkCollapse.checked = activeCleaningConfig.collapse_blank_lines;
+  chkNormalizeUnicode.checked = activeCleaningConfig.normalize_unicode;
+  chkReplaceDiacritics.checked = activeCleaningConfig.replace_diacritics;
+  chkExtractHtml.checked = activeCleaningConfig.extract_html;
+  selTableExtraction.value = activeCleaningConfig.table_extraction_strategy;
+  chkRemoveHeaders.checked = activeCleaningConfig.remove_headers;
+  chkRemoveFooters.checked = activeCleaningConfig.remove_footers;
+  chkRemoveFootnotes.checked = activeCleaningConfig.remove_footnotes;
+  chkRemoveEndnotes.checked = activeCleaningConfig.remove_endnotes;
+  chkRemoveComments.checked = activeCleaningConfig.remove_comments;
+  chkRemoveToc.checked = activeCleaningConfig.remove_table_of_contents;
+  chkRemoveRepeatedPdfHeadersFooters.checked = activeCleaningConfig.remove_repeated_pdf_headers_footers;
+  chkRemovePdfPageLabels.checked = activeCleaningConfig.remove_pdf_page_labels;
+  chkRemovePdfSymbolHeavyArtifacts.checked = activeCleaningConfig.remove_pdf_symbol_heavy_artifacts;
 
 
   menuOpenDir.addEventListener("click", handleOpenDir);
@@ -370,6 +382,9 @@ function init() {
     chkRemoveEndnotes.checked = activeCleaningConfig.remove_endnotes;
     chkRemoveComments.checked = activeCleaningConfig.remove_comments;
     chkRemoveToc.checked = activeCleaningConfig.remove_table_of_contents;
+    chkRemoveRepeatedPdfHeadersFooters.checked = activeCleaningConfig.remove_repeated_pdf_headers_footers;
+    chkRemovePdfPageLabels.checked = activeCleaningConfig.remove_pdf_page_labels;
+    chkRemovePdfSymbolHeavyArtifacts.checked = activeCleaningConfig.remove_pdf_symbol_heavy_artifacts;
 
     
     tempRemovePatterns = [...activeCleaningConfig.remove_patterns];
@@ -415,6 +430,9 @@ function init() {
     activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
     activeCleaningConfig.remove_comments = chkRemoveComments.checked;
     activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
+    activeCleaningConfig.remove_repeated_pdf_headers_footers = chkRemoveRepeatedPdfHeadersFooters.checked;
+    activeCleaningConfig.remove_pdf_page_labels = chkRemovePdfPageLabels.checked;
+    activeCleaningConfig.remove_pdf_symbol_heavy_artifacts = chkRemovePdfSymbolHeavyArtifacts.checked;
 
     activeCleaningConfig.remove_patterns = [...tempRemovePatterns];
 

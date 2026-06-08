@@ -97,7 +97,7 @@ pub fn preview_file(
             path: record.source_path.clone(),
             message: error.to_string(),
         })?;
-        match crate::pdf::extract_pdf(&bytes, Some(options.max_chars_per_file), crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat, true) {
+        match crate::pdf::extract_pdf(&bytes, Some(options.max_chars_per_file), crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, true) {
             Ok(extracted) => {
                 let truncated = extracted.text.chars().count() > options.max_chars_per_file;
                 let text: String = extracted.text.chars().take(options.max_chars_per_file).collect();
@@ -235,7 +235,17 @@ pub fn preview_processed_files(
         } else if record.document_type == DocumentType::Pdf {
             // Re-extract PDF with the correct strategy for processed preview
             if let Ok(source_bytes) = std::fs::read(&record.source_path) {
-                match crate::pdf::extract_pdf(&source_bytes, Some(preview_options.max_chars_per_file), cleaning_config.pdf_embedded_text_strategy, true) {
+                match crate::pdf::extract_pdf(
+                    &source_bytes,
+                    Some(preview_options.max_chars_per_file),
+                    cleaning_config.pdf_embedded_text_strategy,
+                    cleaning_config.remove_repeated_pdf_headers_footers,
+                    cleaning_config.remove_pdf_page_labels,
+                    cleaning_config.remove_pdf_symbol_heavy_artifacts,
+                    cleaning_config.remove_pdf_code_like_blocks,
+                    cleaning_config.remove_pdf_formula_like_lines,
+                    true,
+                ) {
                     Ok(extracted) => {
                         source_text = extracted.text.chars().take(preview_options.max_chars_per_file).collect();
                         for w in extracted.warnings {

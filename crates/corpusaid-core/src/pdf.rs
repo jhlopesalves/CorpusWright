@@ -1,8 +1,183 @@
 use lopdf::Document;
 use std::sync::{Mutex, LazyLock};
 use crate::clean::PdfEmbeddedTextStrategy;
+use regex::Regex;
 
 pub static PDFIUM_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
+
+pub(crate) fn is_graphical_marker(c: char) -> bool {
+    matches!(
+        c,
+        '●' | '•' | '·' | '○' | '■' | '□' | '▲' | '△' | '◆' | '◇' |
+        '🞎' | '🞏' | '🞐' | '🞑' | '🞒' | '🞓' | '🞔' | '🞕' | '🞖' | '🞗' | '🞘' | '🞙' | '🞚' | '🞛' | '🞜' | '🞝' | '🞞' | '🞟'
+    )
+}
+
+pub(crate) fn is_noise_symbol(c: char) -> bool {
+    is_graphical_marker(c) || matches!(c, '.' | '*' | '+' | '-' | '_' | '|' | '~' | '^' | '=' | '°')
+}
+
+pub(crate) fn is_symbol_heavy_artifact(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+
+    let non_ws_chars: Vec<char> = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
+    if non_ws_chars.is_empty() {
+        return false;
+    }
+
+    // If the line consists entirely of noise symbols (and whitespace), it is a symbol-heavy artefact regardless of length.
+    if non_ws_chars.iter().all(|&c| is_noise_symbol(c)) {
+        return true;
+    }
+
+    if trimmed.chars().count() < 7 {
+        return false;
+    }
+
+    let non_ws_len = non_ws_chars.len();
+    let symbol_punct_count = non_ws_chars.iter().filter(|&&c| !c.is_alphanumeric()).count();
+    let alphabetic_count = non_ws_chars.iter().filter(|&&c| c.is_alphabetic()).count();
+
+    let symbol_ratio = symbol_punct_count as f32 / non_ws_len as f32;
+    let alphabetic_ratio = alphabetic_count as f32 / non_ws_len as f32;
+
+    if symbol_ratio < 0.70 || alphabetic_ratio > 0.20 {
+        return false;
+    }
+
+    let word_tokens_count = trimmed
+        .split_whitespace()
+        .filter(|token| token.chars().any(|c| c.is_alphanumeric()))
+        .count();
+
+    if word_tokens_count > 1 {
+        return false;
+    }
+
+    // Graphical markers count check
+    let graphical_markers_count = trimmed.chars().filter(|&c| is_graphical_marker(c)).count();
+    if graphical_markers_count >= 5 {
+        return true;
+    }
+
+    // Dominance check
+    let mut symbol_freqs = std::collections::HashMap::new();
+    for &c in &non_ws_chars {
+        if !c.is_alphanumeric() {
+            *symbol_freqs.entry(c).or_insert(0) += 1;
+        }
+    }
+    let max_symbol_count = symbol_freqs.values().max().cloned().unwrap_or(0);
+    if max_symbol_count as f32 / non_ws_len as f32 >= 0.70 {
+        return true;
+    }
+
+    // Obvious repeated run check
+    let collapsed_line: String = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
+    let collapsed_chars: Vec<char> = collapsed_line.chars().collect();
+    if collapsed_chars.len() >= 4 {
+        for i in 0..collapsed_chars.len() - 3 {
+            let c = collapsed_chars[i];
+            if !c.is_alphanumeric() &&
+               collapsed_chars[i + 1] == c &&
+               collapsed_chars[i + 2] == c &&
+               collapsed_chars[i + 3] == c {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+pub(crate) fn is_punctuation(c: char) -> bool {
+    matches!(
+        c,
+        '-' | '—' | '–' | '[' | ']' | '(' | ')' | '{' | '}' | '.' | ',' | '*' | '/' | '\\' | '_' | '|' | '•' | '°'
+    )
+}
+
+pub(crate) fn normalize_candidate_line(s: &str) -> String {
+    let trimmed = s.trim();
+    // Strip surrounding punctuation
+    let chars: Vec<char> = trimmed.chars().collect();
+    
+    let mut i = 0;
+    while i < chars.len() && is_punctuation(chars[i]) {
+        i += 1;
+    }
+    let start = i;
+    
+    let mut j = chars.len();
+    while j > start && is_punctuation(chars[j - 1]) {
+        j -= 1;
+    }
+    let end = j;
+    
+    let substring: String = chars[start..end].iter().collect();
+    let trimmed_sub = substring.trim();
+    
+    // Lowercase
+    let lower = trimmed_sub.to_lowercase();
+    
+    // Collapse internal whitespace and replace digit runs
+    static RE_DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").unwrap());
+    static RE_SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
+    
+    let with_replaced_digits = RE_DIGITS.replace_all(&lower, "#");
+    let collapsed_spaces = RE_SPACES.replace_all(&with_replaced_digits, " ");
+    
+    collapsed_spaces.trim().to_string()
+}
+
+pub(crate) fn is_page_label(line: &str) -> bool {
+    let s = line.trim();
+    if s.is_empty() {
+        return false;
+    }
+    
+    static RE_ARABIC: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+$").unwrap());
+    static RE_ROMAN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^M*(?:C[MD]|D?C{0,3})(?:X[CL]|L?X{0,3})(?:I[XV]|V?I{0,3})$").unwrap());
+    static RE_PAGE_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^page\s+(\S+)$").unwrap());
+    static RE_P_DOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^p\.\s*(\d+)$").unwrap());
+    static RE_DASHES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[-—–]\s*(\S+)\s*[-—–]$").unwrap());
+    static RE_OF_SLASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:page\s+)?(\d+)\s*(?:/|of)\s*(\d+)$").unwrap());
+    
+    if RE_ARABIC.is_match(s) {
+        return true;
+    }
+    
+    if RE_ROMAN.is_match(s) && !s.is_empty() {
+        return true;
+    }
+    
+    if let Some(caps) = RE_PAGE_WORD.captures(s) {
+        let val = caps.get(1).unwrap().as_str();
+        if RE_ARABIC.is_match(val) || (RE_ROMAN.is_match(val) && !val.is_empty()) {
+            return true;
+        }
+    }
+    
+    if RE_P_DOT.is_match(s) {
+        return true;
+    }
+    
+    if let Some(caps) = RE_DASHES.captures(s) {
+        let val = caps.get(1).unwrap().as_str();
+        if RE_ARABIC.is_match(val) || (RE_ROMAN.is_match(val) && !val.is_empty()) {
+            return true;
+        }
+    }
+    
+    if RE_OF_SLASH.is_match(s) {
+        return true;
+    }
+    
+    false
+}
 
 #[derive(Clone, Debug)]
 pub struct CharInfo {
@@ -105,6 +280,11 @@ pub fn extract_pdf(
     bytes: &[u8],
     max_chars: Option<usize>,
     strategy: PdfEmbeddedTextStrategy,
+    remove_repeated_pdf_headers_footers: bool,
+    remove_pdf_page_labels: bool,
+    remove_pdf_symbol_heavy_artifacts: bool,
+    remove_pdf_code_like_blocks: bool,
+    remove_pdf_formula_like_lines: bool,
     use_ocr: bool,
 ) -> Result<ExtractedPdf, PdfExtractionError> {
     // 1. Initial formats & encrypted check using lopdf
@@ -166,9 +346,12 @@ pub fn extract_pdf(
         warnings.push("Experimental two-column PDF extraction is currently unsupported/stubbed; falling back to visual single-column extraction.".to_string());
     }
 
+    let mut page_lines_list: Vec<(usize, Vec<String>)> = Vec::new();
+    let mut current_chars_count = 0;
+
     for page_index in 0..page_count {
         if let Some(limit) = max_chars {
-            if all_text.chars().count() >= limit {
+            if current_chars_count >= limit {
                 break;
             }
         }
@@ -253,6 +436,239 @@ pub fn extract_pdf(
             PdfEmbeddedTextStrategy::PdfiumVisualColumnsExperimental => visual_text_page,
         };
 
+        let lines: Vec<String> = page_text.lines().map(|s| s.to_string()).collect();
+        let page_chars: usize = lines.iter().map(|l| l.chars().count() + 1).sum();
+        current_chars_count += page_chars + 1;
+        page_lines_list.push((page_index + 1, lines));
+    }
+
+    let mut repeated_patterns = std::collections::HashSet::new();
+    let total_pages = page_lines_list.len();
+    
+    // Part B: Repeated header/footer removal
+    if remove_repeated_pdf_headers_footers && total_pages >= 3 {
+        let n = 3;
+        let mut candidate_counts = std::collections::HashMap::new();
+        
+        for (_, page) in &page_lines_list {
+            let len = page.len();
+            let top_limit = n.min(len);
+            let bottom_start = top_limit.max(len.saturating_sub(n));
+            
+            // Collect unique normalized candidates on this page to count page occurrences
+            let mut page_candidates = std::collections::HashSet::new();
+            
+            // Top candidates
+            for line in &page[0..top_limit] {
+                let norm = normalize_candidate_line(line);
+                if !norm.is_empty() {
+                    page_candidates.insert(norm);
+                }
+            }
+            
+            // Bottom candidates
+            for line in &page[bottom_start..len] {
+                let norm = normalize_candidate_line(line);
+                if !norm.is_empty() {
+                    page_candidates.insert(norm);
+                }
+            }
+            
+            for cand in page_candidates {
+                *candidate_counts.entry(cand).or_insert(0) += 1;
+            }
+        }
+        
+        // Find repeated patterns that meet the threshold: at least 3 pages AND at least 50% of pages
+        let threshold = 3.max((total_pages + 1) / 2);
+        for (cand, count) in candidate_counts {
+            if count >= threshold {
+                repeated_patterns.insert(cand);
+            }
+        }
+    }
+
+    let mut cleaned_pages = Vec::with_capacity(total_pages);
+    let mut header_footer_removed_pages_count = 0;
+    let mut page_labels_removed_pages_count = 0;
+    let mut header_footer_removed_patterns = std::collections::HashSet::new();
+    
+    let mut symbol_heavy_removed_pages: Vec<(usize, usize, usize)> = Vec::new(); // (page_num, lines_count, blocks_count)
+    let n = 3;
+    
+    let mut code_blocks_removed_total = 0;
+    let mut code_lines_removed_total = 0;
+    let mut code_pages_with_removals = 0;
+    let mut formula_lines_removed_total = 0;
+    let mut formula_pages_with_removals = 0;
+    
+    for (page_num, page) in page_lines_list {
+        let len = page.len();
+        let top_limit = n.min(len);
+        let bottom_start = top_limit.max(len.saturating_sub(n));
+        
+        let mut cleaned_page_lines = Vec::with_capacity(len);
+        let mut header_footer_removed_on_this_page = false;
+        let mut page_labels_removed_on_this_page = false;
+        
+        let mut symbol_heavy_removed_lines_on_this_page = 0;
+        let mut symbol_heavy_removed_blocks_on_this_page = 0;
+        let mut current_block_active = false;
+        
+        for (idx, line) in page.into_iter().enumerate() {
+            let is_in_candidate_zone = idx < top_limit || idx >= bottom_start;
+            let mut remove = false;
+            
+            if is_in_candidate_zone {
+                // Check repeated header/footer
+                if remove_repeated_pdf_headers_footers && total_pages >= 3 {
+                    let norm = normalize_candidate_line(&line);
+                    if !norm.is_empty() && repeated_patterns.contains(&norm) {
+                        remove = true;
+                        header_footer_removed_on_this_page = true;
+                        header_footer_removed_patterns.insert(norm);
+                    }
+                }
+                
+                // Check page labels/number
+                if !remove && remove_pdf_page_labels {
+                    if is_page_label(&line) {
+                        remove = true;
+                        page_labels_removed_on_this_page = true;
+                    }
+                }
+            }
+            
+            // Check symbol-heavy graphical artifacts
+            if !remove && remove_pdf_symbol_heavy_artifacts {
+                if is_symbol_heavy_artifact(&line) {
+                    remove = true;
+                    symbol_heavy_removed_lines_on_this_page += 1;
+                    if !current_block_active {
+                        symbol_heavy_removed_blocks_on_this_page += 1;
+                        current_block_active = true;
+                    }
+                } else {
+                    current_block_active = false;
+                }
+            } else {
+                current_block_active = false;
+            }
+            
+            if !remove {
+                cleaned_page_lines.push(line);
+            }
+        }
+        
+        if header_footer_removed_on_this_page {
+            header_footer_removed_pages_count += 1;
+        }
+        if page_labels_removed_on_this_page {
+            page_labels_removed_pages_count += 1;
+        }
+        if symbol_heavy_removed_lines_on_this_page > 0 {
+            symbol_heavy_removed_pages.push((page_num, symbol_heavy_removed_lines_on_this_page, symbol_heavy_removed_blocks_on_this_page));
+        }
+        
+        let mut final_page_lines = cleaned_page_lines;
+        let mut code_removed_on_this_page = 0;
+        let mut code_blocks_removed_on_this_page = 0;
+        let mut formula_removed_on_this_page = 0;
+        
+        if remove_pdf_code_like_blocks || remove_pdf_formula_like_lines {
+            let len = final_page_lines.len();
+            let mut classification = Vec::with_capacity(len);
+            for line in &final_page_lines {
+                classification.push(classify_pdf_line(line));
+            }
+            
+            let mut to_remove = vec![false; len];
+            
+            if remove_pdf_code_like_blocks {
+                let mut start_idx = None;
+                for i in 0..len {
+                    if classification[i] == PdfLineKind::CodeLike {
+                        if start_idx.is_none() {
+                            start_idx = Some(i);
+                        }
+                    } else {
+                        if let Some(start) = start_idx {
+                            let run_len = i - start;
+                            if run_len >= 2 {
+                                for k in start..i {
+                                    to_remove[k] = true;
+                                }
+                            } else {
+                                if is_extremely_code_like_single_line(&final_page_lines[start]) {
+                                    to_remove[start] = true;
+                                }
+                            }
+                            start_idx = None;
+                        }
+                    }
+                }
+                if let Some(start) = start_idx {
+                    let run_len = len - start;
+                    if run_len >= 2 {
+                        for k in start..len {
+                            to_remove[k] = true;
+                        }
+                    } else {
+                        if is_extremely_code_like_single_line(&final_page_lines[start]) {
+                            to_remove[start] = true;
+                        }
+                    }
+                }
+            }
+            
+            if remove_pdf_formula_like_lines {
+                for i in 0..len {
+                    if classification[i] == PdfLineKind::FormulaLike {
+                        to_remove[i] = true;
+                    }
+                }
+            }
+            
+            let mut filtered = Vec::with_capacity(len);
+            let mut in_code_block = false;
+            for i in 0..len {
+                if to_remove[i] {
+                    if classification[i] == PdfLineKind::CodeLike {
+                        code_removed_on_this_page += 1;
+                        if !in_code_block {
+                            code_blocks_removed_on_this_page += 1;
+                            in_code_block = true;
+                        }
+                    } else {
+                        in_code_block = false;
+                    }
+                    if classification[i] == PdfLineKind::FormulaLike {
+                        formula_removed_on_this_page += 1;
+                    }
+                } else {
+                    in_code_block = false;
+                    filtered.push(final_page_lines[i].clone());
+                }
+            }
+            final_page_lines = filtered;
+        }
+        
+        if code_removed_on_this_page > 0 {
+            code_lines_removed_total += code_removed_on_this_page;
+            code_blocks_removed_total += code_blocks_removed_on_this_page;
+            code_pages_with_removals += 1;
+        }
+        if formula_removed_on_this_page > 0 {
+            formula_lines_removed_total += formula_removed_on_this_page;
+            formula_pages_with_removals += 1;
+        }
+        
+        cleaned_pages.push(final_page_lines);
+    }
+
+    // Reconstruct all_text
+    for page_lines in cleaned_pages {
+        let page_text = page_lines.join("\n");
         let trimmed = page_text.trim();
         if !trimmed.is_empty() {
             has_any_text = true;
@@ -262,6 +678,57 @@ pub fn extract_pdf(
             }
             all_text.push_str(trimmed);
         }
+    }
+
+    if header_footer_removed_pages_count > 0 {
+        let mut patterns_vec: Vec<String> = header_footer_removed_patterns.into_iter().collect();
+        patterns_vec.sort();
+        let patterns_str = patterns_vec.iter().map(|p| format!("\"{}\"", p)).collect::<Vec<_>>().join(", ");
+        warnings.push(format!(
+            "Removed repeated PDF header/footer lines from {} pages (patterns: {}).",
+            header_footer_removed_pages_count, patterns_str
+        ));
+    }
+    if page_labels_removed_pages_count > 0 {
+        warnings.push(format!(
+            "Removed PDF page labels/page-number lines from {} pages.",
+            page_labels_removed_pages_count
+        ));
+    }
+    if !symbol_heavy_removed_pages.is_empty() {
+        let total_removed_lines: usize = symbol_heavy_removed_pages.iter().map(|(_, l, _)| l).sum();
+        let total_pages_with_removals = symbol_heavy_removed_pages.len();
+        
+        if total_pages_with_removals == 1 {
+            let (page_num, lines_count, blocks_count) = symbol_heavy_removed_pages[0];
+            warnings.push(format!(
+                "Removed {} symbol-heavy PDF graphical artefact lines (folded into {} block{}) from page {}.",
+                lines_count, blocks_count, if blocks_count == 1 { "" } else { "s" }, page_num
+            ));
+        } else {
+            let example_pages: Vec<String> = symbol_heavy_removed_pages
+                .iter()
+                .take(3)
+                .map(|(p, _, _)| p.to_string())
+                .collect();
+            let example_str = example_pages.join(", ");
+            warnings.push(format!(
+                "Removed {} symbol-heavy PDF graphical artefact lines across {} pages. Example pages: {}.",
+                total_removed_lines, total_pages_with_removals, example_str
+            ));
+        }
+    }
+    if code_lines_removed_total > 0 {
+        warnings.push(format!(
+            "Removed {} PDF code-like blocks containing {} lines across {} pages.",
+            code_blocks_removed_total, code_lines_removed_total, code_pages_with_removals
+        ));
+    }
+    if formula_lines_removed_total > 0 {
+        warnings.push(format!(
+            "Removed {} PDF formula-like lines across {} pages.",
+            formula_lines_removed_total, formula_pages_with_removals
+        ));
     }
 
     // Diagnostics / warning for visual vs flat drop
@@ -304,6 +771,262 @@ pub fn extract_pdf(
         warnings,
         page_count,
     })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PdfLineKind {
+    Prose,
+    CodeLike,
+    FormulaLike,
+    SymbolHeavy,
+    Ambiguous,
+}
+
+fn is_greek_or_math(c: char) -> bool {
+    matches!(c, '\u{0370}'..='\u{03FF}' | '\u{2200}'..='\u{22FF}' | '\u{02DB}')
+}
+
+fn has_function_call(line: &str) -> bool {
+    let chars: Vec<char> = line.chars().collect();
+    if chars.len() < 2 {
+        return false;
+    }
+    for i in 0..chars.len() - 1 {
+        if chars[i].is_alphabetic() && chars[i+1] == '(' {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_extremely_code_like_single_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    let len = trimmed.chars().count();
+    if len < 15 {
+        return false;
+    }
+    
+    let has_operators = trimmed.contains("<-") || trimmed.contains("|>") || trimmed.contains("%>%") || trimmed.contains("::");
+    let has_indexing = trimmed.contains("[[") || trimmed.contains("]]") || trimmed.contains("$");
+    let has_func = has_function_call(trimmed);
+    
+    let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+    let mut prose_tokens = 0;
+    for token in &tokens {
+        let clean = token.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace());
+        if clean.len() >= 2 && clean.chars().all(|c| c.is_alphabetic() || c == '-' || c == '\'') {
+            prose_tokens += 1;
+        }
+    }
+    
+    let prose_ratio = if !tokens.is_empty() {
+        prose_tokens as f64 / tokens.len() as f64
+    } else {
+        0.0
+    };
+    
+    let mut indicators = 0;
+    if has_operators { indicators += 2; }
+    if has_indexing { indicators += 2; }
+    if has_func { indicators += 1; }
+    if trimmed.ends_with(';') { indicators += 1; }
+    
+    if prose_ratio < 0.2 && indicators >= 2 {
+        return true;
+    }
+    if indicators >= 3 {
+        return true;
+    }
+    
+    false
+}
+
+fn classify_pdf_line(line: &str) -> PdfLineKind {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return PdfLineKind::Ambiguous;
+    }
+
+    let is_numeric_ticks = trimmed.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c.is_whitespace());
+    if is_numeric_ticks {
+        return PdfLineKind::Prose;
+    }
+
+    let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+    if tokens.is_empty() {
+        return PdfLineKind::Ambiguous;
+    }
+
+    let len = trimmed.chars().count();
+
+    let mut prose_score = 0i32;
+    let mut prose_tokens = 0;
+    let mut single_char_vars = 0;
+    let mut math_symbols_count = 0;
+
+    for token in &tokens {
+        let clean = token.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace());
+        if clean.is_empty() {
+            continue;
+        }
+        if clean == "a" || clean == "A" || clean == "i" || clean == "I" {
+            prose_tokens += 1;
+            continue;
+        }
+        if clean.len() == 1 {
+            let c = clean.chars().next().unwrap();
+            if c.is_alphabetic() {
+                single_char_vars += 1;
+            }
+        }
+        if clean.len() >= 2 && clean.chars().all(|c| c.is_alphabetic() || c == '-' || c == '\'') {
+            prose_tokens += 1;
+        }
+    }
+
+    let prose_ratio = if !tokens.is_empty() {
+        prose_tokens as f64 / tokens.len() as f64
+    } else {
+        0.0
+    };
+
+    prose_score += prose_tokens as i32 * 3;
+
+    if prose_ratio > 0.7 {
+        prose_score += 6;
+    }
+    if prose_ratio > 0.9 {
+        prose_score += 6;
+    }
+
+    let lower = trimmed.to_lowercase();
+    if lower.starts_with("figure") || lower.starts_with("table") || lower.starts_with("section") || lower.starts_with("chap") {
+        prose_score += 6;
+    }
+    if trimmed.starts_with('•') || trimmed.starts_with('-') || trimmed.starts_with('*') {
+        if prose_tokens > 0 {
+            prose_score += 5;
+        }
+    }
+
+    let mut code_score = 0i32;
+    if trimmed.contains("<-") { code_score += 5; }
+    if trimmed.contains(":=") { code_score += 5; }
+    if trimmed.contains("=>") { code_score += 3; }
+    if trimmed.contains("|>") { code_score += 5; }
+    if trimmed.contains("%>%") { code_score += 5; }
+    if trimmed.contains("::") { code_score += 4; }
+    if trimmed.contains("$") { code_score += 3; }
+
+    if has_function_call(trimmed) {
+        code_score += 3;
+        if prose_tokens == 0 {
+            code_score += 3;
+        }
+    }
+
+    let bracket_count = trimmed.chars().filter(|&c| matches!(c, '{' | '}' | '[' | ']')).count();
+    if bracket_count > 0 {
+        code_score += 2;
+        if trimmed.contains("[[") || trimmed.contains("]]") {
+            code_score += 3;
+        }
+    }
+
+    let mut keyword_count = 0;
+    for token in &tokens {
+        let clean = token.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace());
+        if matches!(clean, "for" | "while" | "if" | "else" | "function" | "return" | "def" | "class" | "lambda" | "let" | "mut" | "library" | "import" | "from") {
+            keyword_count += 1;
+        } else {
+            for kw in &["for", "while", "if", "else", "function", "return", "def", "class", "lambda", "let", "mut", "library", "import", "from"] {
+                if token.starts_with(&format!("{}(", kw)) {
+                    keyword_count += 1;
+                    break;
+                }
+            }
+        }
+    }
+    code_score += keyword_count * 4;
+
+    if trimmed.ends_with(';') {
+        code_score += 3;
+    }
+
+    if prose_ratio < 0.2 && tokens.len() >= 2 {
+        code_score += 4;
+    }
+    if prose_ratio > 0.7 {
+        code_score -= 6;
+    }
+
+    let mut formula_score = 0i32;
+    let has_greek_math = trimmed.chars().any(is_greek_or_math);
+    if has_greek_math {
+        formula_score += 4;
+    }
+
+    math_symbols_count += trimmed.chars().filter(|&c| matches!(c, '=' | '+' | '-' | '*' | '/' | '<' | '>' | '~' | '±' | '×' | '÷')).count();
+    if math_symbols_count > 0 {
+        formula_score += 3;
+    }
+
+    if trimmed.contains("H0") || trimmed.contains("H1") || trimmed.contains("E[") || trimmed.contains("Var(") || trimmed.contains("Pr(") {
+        formula_score += 5;
+    }
+
+    for token in &tokens {
+        if token.starts_with("p(") || token.starts_with("P(") || token.starts_with("Pr(") {
+            formula_score += 3;
+        }
+    }
+
+    if single_char_vars > 0 {
+        formula_score += 2;
+    }
+    
+    if prose_ratio < 0.2 && tokens.len() >= 2 {
+        formula_score += 4;
+    } else if prose_ratio < 0.4 && tokens.len() >= 2 {
+        formula_score += 2;
+    }
+    
+    if prose_ratio > 0.7 {
+        formula_score -= 6;
+    }
+
+    let mut symbol_score = 0i32;
+    let symbol_count = trimmed.chars().filter(|&c| !c.is_alphanumeric() && !c.is_whitespace()).count();
+    let symbol_ratio = symbol_count as f64 / len as f64;
+    symbol_score += symbol_count as i32 * 2;
+    if symbol_ratio > 0.7 {
+        symbol_score += 6;
+    }
+
+    if prose_score >= 8 && prose_ratio > 0.5 {
+        return PdfLineKind::Prose;
+    }
+
+    if code_score >= 5 {
+        prose_score -= 5;
+    }
+    if formula_score >= 5 {
+        prose_score -= 5;
+    }
+
+    if code_score >= 5 && code_score > formula_score && code_score > prose_score {
+        PdfLineKind::CodeLike
+    } else if formula_score >= 5 && formula_score > code_score && formula_score > prose_score {
+        if prose_ratio < 0.3 || (has_greek_math && prose_ratio < 0.5) || math_symbols_count >= 2 {
+            PdfLineKind::FormulaLike
+        } else {
+            PdfLineKind::Ambiguous
+        }
+    } else if symbol_score >= 8 && symbol_ratio > 0.8 {
+        PdfLineKind::SymbolHeavy
+    } else {
+        PdfLineKind::Ambiguous
+    }
 }
 
 #[cfg(test)]
@@ -408,7 +1131,7 @@ mod tests {
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
         
-        let result = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false).unwrap();
+        let result = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false).unwrap();
         assert_eq!(result.text, "");
         assert_eq!(result.page_count, 1);
         assert!(result.warnings.iter().any(|w| w.contains("no extractable text")));
@@ -417,7 +1140,7 @@ mod tests {
     #[test]
     fn test_extract_invalid_pdf() {
         let invalid = b"This is not a PDF file.";
-        let result = extract_pdf(invalid, None, PdfEmbeddedTextStrategy::PdfiumFlat, false);
+        let result = extract_pdf(invalid, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false);
         assert!(matches!(result, Err(PdfExtractionError::InvalidFormat(_))));
     }
 
@@ -475,9 +1198,349 @@ mod tests {
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
         
-        let result = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false).unwrap();
+        let result = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false).unwrap();
         assert_eq!(result.text.trim(), "Hello World");
         assert_eq!(result.page_count, 1);
         assert!(result.warnings.iter().any(|w| w.contains("PDF reading order is not guaranteed")));
+    }
+
+    #[test]
+    fn test_is_page_label() {
+        assert!(is_page_label("1"));
+        assert!(is_page_label("12"));
+        assert!(is_page_label("104"));
+        assert!(is_page_label("Page 12"));
+        assert!(is_page_label("page 12"));
+        assert!(is_page_label("p. 12"));
+        assert!(is_page_label("- 12 -"));
+        assert!(is_page_label("— 12 —"));
+        assert!(is_page_label("12 / 40"));
+        assert!(is_page_label("Page 12 of 40"));
+        assert!(is_page_label("i"));
+        assert!(is_page_label("iv"));
+        assert!(is_page_label("xii"));
+        assert!(is_page_label("Page iv"));
+        
+        // Negative test cases
+        assert!(!is_page_label(""));
+        assert!(!is_page_label("12 apples"));
+        assert!(!is_page_label("Chapter 12"));
+        assert!(!is_page_label("dim"));
+        assert!(!is_page_label("mid"));
+        assert!(!is_page_label("This is page 12 of the book"));
+    }
+
+    #[test]
+    fn test_normalize_candidate_line() {
+        assert_eq!(normalize_candidate_line("Page 1"), "page #");
+        assert_eq!(normalize_candidate_line("- 12 -"), "#");
+        assert_eq!(normalize_candidate_line("Chapter 2"), "chapter #");
+        assert_eq!(normalize_candidate_line("  Introduction  "), "introduction");
+    }
+
+    fn create_multipage_pdf(pages_content: &[Vec<&str>]) -> Vec<u8> {
+        let mut doc = Document::with_version("1.5");
+        let pages_id = doc.new_object_id();
+        
+        let font_id = doc.add_object(dictionary!(
+            "Type" => "Font",
+            "Subtype" => "Type1",
+            "BaseFont" => "Helvetica"
+        ));
+        
+        let resources_id = doc.add_object(dictionary!(
+            "Font" => dictionary!(
+                "F1" => font_id
+            )
+        ));
+        
+        let mut kids = Vec::new();
+        for page_lines in pages_content {
+            let mut ops = vec![
+                Operation::new("BT", vec![]),
+                Operation::new("Tf", vec!["F1".into(), 12.into()]),
+            ];
+            
+            let mut first = true;
+            for line in page_lines {
+                if first {
+                    ops.push(Operation::new("Td", vec![100.into(), 750.into()]));
+                    first = false;
+                } else {
+                    ops.push(Operation::new("Td", vec![0.into(), (-30.0).into()]));
+                }
+                ops.push(Operation::new("Tj", vec![Object::String(line.as_bytes().to_vec(), StringFormat::Literal)]));
+            }
+            ops.push(Operation::new("ET", vec![]));
+            
+            let content = Content { operations: ops };
+            let content_id = doc.add_object(Stream::new(dictionary!(), content.encode().unwrap()));
+            
+            let page_id = doc.add_object(dictionary!(
+                "Type" => "Page",
+                "Parent" => pages_id,
+                "Contents" => content_id,
+                "Resources" => resources_id,
+                "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()]
+            ));
+            kids.push(page_id.into());
+        }
+        
+        let pages = dictionary!(
+            "Type" => "Pages",
+            "Kids" => kids,
+            "Count" => pages_content.len() as i32
+        );
+        doc.objects.insert(pages_id, Object::Dictionary(pages));
+        
+        let catalog_id = doc.add_object(dictionary!(
+            "Type" => "Catalog",
+            "Pages" => pages_id
+        ));
+        doc.trailer.set("Root", catalog_id);
+        
+        let mut bytes = Vec::new();
+        doc.save_to(&mut bytes).unwrap();
+        bytes
+    }
+
+    #[test]
+    fn test_pdf_cleanup_repeated_headers_footers() {
+        let pages = vec![
+            vec!["Repeated Header", "Top 1-2", "Top 1-3", "Body Line 1", "Bottom 1-1", "Bottom 1-2", "Repeated Footer"],
+            vec!["Repeated Header", "Top 2-2", "Top 2-3", "Body Line 2", "Bottom 2-1", "Bottom 2-2", "Repeated Footer"],
+            vec!["Repeated Header", "Top 3-2", "Top 3-3", "Body Line 3", "Bottom 3-1", "Bottom 3-2", "Repeated Footer"],
+            vec!["Repeated Header", "Top 4-2", "Top 4-3", "Body Line 4", "Bottom 4-1", "Bottom 4-2", "Repeated Footer"],
+        ];
+        
+        let bytes = create_multipage_pdf(&pages);
+        
+        // 1. With repeated headers/footers removal disabled
+        let result_disabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false).unwrap();
+        assert!(result_disabled.text.contains("Repeated Header"));
+        assert!(result_disabled.text.contains("Repeated Footer"));
+        assert!(!result_disabled.warnings.iter().any(|w| w.contains("Removed repeated PDF header/footer")));
+        
+        // 2. With repeated headers/footers removal enabled
+        let result_enabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, true, false, false, false, false, false).unwrap();
+        assert!(!result_enabled.text.contains("Repeated Header"));
+        assert!(!result_enabled.text.contains("Repeated Footer"));
+        assert!(result_enabled.text.contains("Body Line 1"));
+        assert!(result_enabled.warnings.iter().any(|w| w.contains("Removed repeated PDF header/footer")));
+    }
+
+    #[test]
+    fn test_pdf_cleanup_body_line_preserved() {
+        // A repeated line in the body (not in top 3 or bottom 3 candidates) should not be removed
+        // We create pages with 7 lines: index 0,1,2 = top zone; index 3 = body; index 4,5,6 = bottom zone
+        let pages = vec![
+            vec!["Top 1", "Top 2", "Top 3", "Repeated Body", "Bottom 1", "Bottom 2", "Bottom 3"],
+            vec!["Top 1", "Top 2", "Top 3", "Repeated Body", "Bottom 1", "Bottom 2", "Bottom 3"],
+            vec!["Top 1", "Top 2", "Top 3", "Repeated Body", "Bottom 1", "Bottom 2", "Bottom 3"],
+            vec!["Top 1", "Top 2", "Top 3", "Repeated Body", "Bottom 1", "Bottom 2", "Bottom 3"],
+        ];
+        
+        let bytes = create_multipage_pdf(&pages);
+        
+        let result = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, true, false, false, false, false, false).unwrap();
+        // The repeated body line must be preserved
+        assert!(result.text.contains("Repeated Body"));
+    }
+
+    #[test]
+    fn test_pdf_cleanup_page_labels() {
+        let pages = vec![
+            vec!["Header", "Some text in the page body.", "1"],
+            vec!["Header", "Some text in the page body.", "Page 2"],
+            vec!["Header", "Some text in the page body.", "- 3 -"],
+            vec!["Header", "Some text in the page body.", "page iv"],
+        ];
+        
+        let bytes = create_multipage_pdf(&pages);
+        
+        // 1. With page labels removal disabled
+        let result_disabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false).unwrap();
+        assert!(result_disabled.text.contains("1"));
+        assert!(result_disabled.text.contains("Page 2"));
+        assert!(result_disabled.text.contains("- 3 -"));
+        assert!(result_disabled.text.contains("page iv"));
+        
+        // 2. With page labels removal enabled
+        let result_enabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, true, false, false, false, false).unwrap();
+        assert!(!result_enabled.text.contains("\n1\n") && !result_enabled.text.ends_with("\n1"));
+        assert!(!result_enabled.text.contains("Page 2"));
+        assert!(!result_enabled.text.contains("- 3 -"));
+        assert!(!result_enabled.text.contains("page iv"));
+        assert!(result_enabled.text.contains("Some text in the page body."));
+    }
+
+    #[test]
+    fn test_pdf_cleanup_short_pdf_conservative() {
+        let pages = vec![
+            vec!["Repeated Header", "Body Line 1", "Footer Line 1", "Repeated Footer"],
+            vec!["Repeated Header", "Body Line 2", "Footer Line 2", "Repeated Footer"],
+        ];
+        
+        let bytes = create_multipage_pdf(&pages);
+        
+        // With fewer than 3 pages, repeated header/footer removal is conservative and does not remove anything
+        let result = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, true, false, false, false, false, false).unwrap();
+        assert!(result.text.contains("Repeated Header"));
+        assert!(result.text.contains("Repeated Footer"));
+    }
+
+    #[test]
+    fn test_is_symbol_heavy_artifact() {
+        // Removable cases
+        assert!(is_symbol_heavy_artifact("● ● ● ● ● ● ● ● ● ● ● ● ●"));
+        assert!(is_symbol_heavy_artifact("● ● ● ●"));
+        assert!(is_symbol_heavy_artifact("---------"));
+        assert!(is_symbol_heavy_artifact("********"));
+        assert!(is_symbol_heavy_artifact("●●●●●●●●●●●●●●"));
+        
+        // Preserved cases: mathematically meaningful or code-like lines
+        assert!(!is_symbol_heavy_artifact("y = a + bx"));
+        assert!(!is_symbol_heavy_artifact("non-parametric / parametric"));
+        assert!(!is_symbol_heavy_artifact("C:/Users/example/Documents/sample.pdf"));
+        assert!(!is_symbol_heavy_artifact("x + y / z"));
+        
+        // Preserved cases: labels, prose, captions, lists
+        assert!(!is_symbol_heavy_artifact("Intercept, a"));
+        assert!(!is_symbol_heavy_artifact("35 40 45 50 55 60"));
+        assert!(!is_symbol_heavy_artifact("• This is a real bullet item."));
+        assert!(!is_symbol_heavy_artifact("Figure 9.6 100 posterior simulations"));
+        assert!(is_symbol_heavy_artifact("● ● ●")); // short pure graphical markers
+        assert!(is_symbol_heavy_artifact("●"));
+        assert!(is_symbol_heavy_artifact("● ●"));
+        assert!(is_symbol_heavy_artifact("● + ●")); // composed entirely of noise symbols
+        assert!(!is_symbol_heavy_artifact("● / ●")); // short, but contains non-noise symbol '/'
+        assert!(!is_symbol_heavy_artifact("{ }")); // braces are preserved
+        assert!(!is_symbol_heavy_artifact("[ ]")); // brackets are preserved
+    }
+
+    #[test]
+    fn test_pdf_cleanup_symbol_heavy_artifacts() {
+        let pages = vec![
+            vec!["* * * * * * * * *", "* * * * * * * * *", "Body Line 1", "More prose text."],
+            vec!["Another Body Line", "* * * * * * * * *", "* * * * * * * * *"],
+        ];
+        
+        let bytes = create_multipage_pdf(&pages);
+        
+        // 1. With symbol-heavy cleanup disabled
+        let result_disabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false).unwrap();
+        assert!(result_disabled.text.contains("* * * * * * * * *"));
+        assert!(result_disabled.warnings.iter().all(|w| !w.contains("symbol-heavy PDF graphical artefact")));
+        
+        // 2. With symbol-heavy cleanup enabled
+        let result_enabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, true, false, false, false).unwrap();
+        assert!(!result_enabled.text.contains("* * * * * * * * *"));
+        assert!(result_enabled.text.contains("Body Line 1"));
+        assert!(result_enabled.text.contains("Another Body Line"));
+        
+        // Check warnings format
+        let warning = result_enabled.warnings.iter().find(|w| w.contains("symbol-heavy PDF")).unwrap();
+        assert!(warning.contains("Removed 4 symbol-heavy PDF graphical artefact lines across 2 pages. Example pages: 1, 2."));
+    }
+
+    #[test]
+    fn test_pdf_cleanup_code_block_removal() {
+        let pages = vec![
+            vec![
+                "The null hypothesis H0 is rejected.",
+                "The function returns a value.",
+                "This function returns a vector.",
+                "The model y = a + bx is simple.",
+                "non-parametric / parametric",
+                "p-values are often misunderstood.",
+                "library(dplyr)",
+                "data <- read.csv(\"data.csv\")",
+                "data |> filter(group == \"A\")",
+                "Some final prose words in a sentence."
+            ],
+            vec![
+                "Ordinary header",
+                "y = a + bx",
+                "model <- lm(y ~ x, data = df)",
+                "summary(model)",
+                "plot(x, y)",
+                "This function returns a value."
+            ]
+        ];
+        let bytes = create_multipage_pdf(&pages);
+
+        // 1. With code removal disabled: everything code-like is preserved
+        let result_disabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false).unwrap();
+        assert!(result_disabled.text.contains("library(dplyr)"));
+        assert!(result_disabled.text.contains("data <- read.csv"));
+        assert!(result_disabled.text.contains("model <- lm"));
+        assert!(result_disabled.text.contains("summary(model)"));
+        assert!(!result_disabled.warnings.iter().any(|w| w.contains("code-like")));
+
+        // 2. With code removal enabled: code blocks are removed, but mixed/prose is preserved
+        let result_enabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, true, false, false).unwrap();
+        // Preserved mixed/prose
+        assert!(result_enabled.text.contains("The null hypothesis H0 is rejected."));
+        assert!(result_enabled.text.contains("The function returns a value."));
+        assert!(result_enabled.text.contains("This function returns a vector."));
+        assert!(result_enabled.text.contains("The model y = a + bx is simple."));
+        assert!(result_enabled.text.contains("non-parametric / parametric"));
+        assert!(result_enabled.text.contains("p-values are often misunderstood."));
+        assert!(result_enabled.text.contains("Some final prose words in a sentence."));
+        assert!(result_enabled.text.contains("y = a + bx")); // formula preserved when formula option disabled!
+
+        // Removed code blocks
+        assert!(!result_enabled.text.contains("library(dplyr)"));
+        assert!(!result_enabled.text.contains("data <- read.csv"));
+        assert!(!result_enabled.text.contains("model <- lm"));
+        assert!(!result_enabled.text.contains("summary(model)"));
+        assert!(!result_enabled.text.contains("plot(x, y)"));
+
+        // Warning generated
+        let warning = result_enabled.warnings.iter().find(|w| w.contains("code-like")).unwrap();
+        assert!(warning.contains("Removed 2 PDF code-like blocks containing 6 lines across 2 pages."));
+    }
+
+    #[test]
+    fn test_pdf_cleanup_formula_removal() {
+        let pages = vec![
+            vec![
+                "The null hypothesis H0 is rejected.",
+                "The model y = a + bx is simple.",
+                "p-values are often misunderstood.",
+                "non-parametric / parametric",
+                "y = a + bx",
+                "H0: β1 = 0",
+                "E[X] = μ",
+                "logit(p) = β0 + β1x",
+                "model <- lm(y ~ x, data = df)",
+                "summary(model)"
+            ]
+        ];
+        let bytes = create_multipage_pdf(&pages);
+
+        // 1. With formula removal disabled
+        let result_disabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, false, false).unwrap();
+        assert!(result_disabled.text.contains("y = a + bx"));
+        assert!(result_disabled.text.contains("E[X] = ˛…"));
+        assert!(result_disabled.text.contains("logit(p) = ˛†0 + ˛†1x"));
+        assert!(!result_disabled.warnings.iter().any(|w| w.contains("formula-like")));
+
+        // 2. With formula removal enabled: formulas removed, prose preserved
+        let result_enabled = extract_pdf(&bytes, None, PdfEmbeddedTextStrategy::PdfiumFlat, false, false, false, false, true, false).unwrap();
+        assert!(result_enabled.text.contains("The null hypothesis H0 is rejected."));
+        assert!(result_enabled.text.contains("The model y = a + bx is simple."));
+        assert!(result_enabled.text.contains("p-values are often misunderstood."));
+        assert!(result_enabled.text.contains("non-parametric / parametric"));
+        assert!(result_enabled.text.contains("model <- lm(y ~ x, data = df)")); // code block preserved when code option disabled!
+
+        assert!(!result_enabled.text.lines().any(|l| l.trim() == "y = a + bx"));
+        assert!(!result_enabled.text.lines().any(|l| l.trim() == "H0: ˛†1 = 0"));
+        assert!(!result_enabled.text.lines().any(|l| l.trim() == "E[X] = ˛…"));
+        assert!(!result_enabled.text.lines().any(|l| l.trim() == "logit(p) = ˛†0 + ˛†1x"));
+
+        // Warning generated
+        let warning = result_enabled.warnings.iter().find(|w| w.contains("formula-like")).unwrap();
+        assert!(warning.contains("Removed 4 PDF formula-like lines across 1 pages."));
     }
 }

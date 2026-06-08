@@ -176,7 +176,17 @@ pub fn export_corpus(
                     }
                 }
             } else if record.document_type == DocumentType::Pdf {
-                match crate::pdf::extract_pdf(&source_bytes, None, cleaning_config.pdf_embedded_text_strategy, true) {
+                match crate::pdf::extract_pdf(
+                    &source_bytes,
+                    None,
+                    cleaning_config.pdf_embedded_text_strategy,
+                    cleaning_config.remove_repeated_pdf_headers_footers,
+                    cleaning_config.remove_pdf_page_labels,
+                    cleaning_config.remove_pdf_symbol_heavy_artifacts,
+                    cleaning_config.remove_pdf_code_like_blocks,
+                    cleaning_config.remove_pdf_formula_like_lines,
+                    true,
+                ) {
                     Ok(extracted) => {
                         for w in extracted.warnings {
                             file_warnings.push(w.clone());

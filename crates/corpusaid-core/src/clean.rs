@@ -68,6 +68,21 @@ pub struct CleaningConfig {
     /// is reconstructed from the character stream, NOT a text-cleaning/sanitization transformation.
     #[serde(default)]
     pub pdf_embedded_text_strategy: PdfEmbeddedTextStrategy,
+    /// PDF-specific post-extraction cleanup option to remove repeated headers and footers across pages.
+    #[serde(default)]
+    pub remove_repeated_pdf_headers_footers: bool,
+    /// PDF-specific post-extraction cleanup option to remove page label/page number lines from top/bottom zones.
+    #[serde(default)]
+    pub remove_pdf_page_labels: bool,
+    /// PDF-specific post-extraction cleanup option to remove symbol-heavy graphical/plotting noise lines.
+    #[serde(default)]
+    pub remove_pdf_symbol_heavy_artifacts: bool,
+    /// PDF-specific post-extraction cleanup option to remove code-like blocks.
+    #[serde(default)]
+    pub remove_pdf_code_like_blocks: bool,
+    /// PDF-specific post-extraction cleanup option to remove formula/math-heavy lines.
+    #[serde(default)]
+    pub remove_pdf_formula_like_lines: bool,
 }
 
 impl Default for CleaningConfig {
@@ -80,12 +95,12 @@ impl Default for CleaningConfig {
             remove_page_indicators: false,
             remove_page_delimiters: false,
             lowercase: false,
-            trim_lines: true,
-            collapse_blank_lines: true,
-            normalize_line_endings: true,
-            normalize_unicode: true,
+            trim_lines: false,
+            collapse_blank_lines: false,
+            normalize_line_endings: false,
+            normalize_unicode: false,
             replace_diacritics: false,
-            extract_html: true,
+            extract_html: false,
             table_extraction_strategy: TableExtractionStrategy::default(),
             remove_headers: false,
             remove_footers: false,
@@ -96,6 +111,11 @@ impl Default for CleaningConfig {
             remove_patterns: Vec::new(),
             replace_patterns: Vec::new(),
             pdf_embedded_text_strategy: PdfEmbeddedTextStrategy::default(),
+            remove_repeated_pdf_headers_footers: false,
+            remove_pdf_page_labels: false,
+            remove_pdf_symbol_heavy_artifacts: false,
+            remove_pdf_code_like_blocks: false,
+            remove_pdf_formula_like_lines: false,
         }
     }
 }
@@ -429,15 +449,57 @@ mod tests {
         let config = CleaningConfig::default();
         let cleaned = clean_text(&clean_content, &config);
         
-        // default config applies line trimming and newline collapsing
-        let expected = clean_content
-            .replace("\r\n", "\n")
-            .split('\n')
-            .map(str::trim)
-            .collect::<Vec<_>>()
-            .join("\n");
-        let expected = collapse_blank_lines(&expected);
-            
-        assert_eq!(cleaned, expected);
+        assert_eq!(cleaned, clean_content);
+    }
+
+    #[test]
+    fn test_cleaning_config_defaults() {
+        let config = CleaningConfig::default();
+        assert!(!config.join_line_breaks);
+        assert!(!config.normalize_irregular_line_breaks);
+        assert!(!config.remove_standalone_page_numbers);
+        assert!(!config.remove_standalone_roman_page_numbers);
+        assert!(!config.remove_page_indicators);
+        assert!(!config.remove_page_delimiters);
+        assert!(!config.lowercase);
+        assert!(!config.trim_lines);
+        assert!(!config.collapse_blank_lines);
+        assert!(!config.normalize_line_endings);
+        assert!(!config.normalize_unicode);
+        assert!(!config.replace_diacritics);
+        assert!(!config.extract_html);
+        assert!(!config.remove_headers);
+        assert!(!config.remove_footers);
+        assert!(!config.remove_footnotes);
+        assert!(!config.remove_endnotes);
+        assert!(!config.remove_comments);
+        assert!(!config.remove_table_of_contents);
+        assert!(!config.remove_repeated_pdf_headers_footers);
+        assert!(!config.remove_pdf_page_labels);
+        assert!(!config.remove_pdf_symbol_heavy_artifacts);
+        assert!(!config.remove_pdf_code_like_blocks);
+        assert!(!config.remove_pdf_formula_like_lines);
+        assert_eq!(config.table_extraction_strategy, TableExtractionStrategy::TabSeparated);
+        assert_eq!(config.pdf_embedded_text_strategy, PdfEmbeddedTextStrategy::PdfiumFlat);
+    }
+
+    #[test]
+    fn tests_default_processing_leaves_simple_text_unchanged() {
+        let input = "  Some Text with Mixed CASE, \n  newlines, and áéíóú diacritics.  \n";
+        let config = CleaningConfig::default();
+        let cleaned = clean_text(input, &config);
+        assert_eq!(cleaned, input);
+    }
+
+    #[test]
+    fn tests_enabling_option_changes_text_as_expected() {
+        let input = "HELLO WORLD";
+        let mut config = CleaningConfig::default();
+        config.lowercase = true;
+        assert_eq!(clean_text(input, &config), "hello world");
+
+        let mut config = CleaningConfig::default();
+        config.trim_lines = true;
+        assert_eq!(clean_text("  hello  \n  world  ", &config), "hello\nworld");
     }
 }
