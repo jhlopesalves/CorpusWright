@@ -1,5 +1,5 @@
-use pdfium_render::prelude::*;
 use ocrs::{OcrEngine, OcrEngineParams};
+use pdfium_render::prelude::*;
 use rten::Model;
 use std::sync::OnceLock;
 
@@ -10,36 +10,49 @@ pub fn init_pdfium() -> anyhow::Result<&'static Pdfium> {
     if let Some(p) = PDFIUM_LIBRARY.get() {
         return Ok(p);
     }
-    
+
     static INIT_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = INIT_MUTEX.lock().unwrap();
-    
+
     if let Some(p) = PDFIUM_LIBRARY.get() {
         return Ok(p);
     }
-    
+
     let current_exe = std::env::current_exe()?;
-    let exe_dir = current_exe.parent().unwrap_or_else(|| std::path::Path::new(""));
-    
+    let exe_dir = current_exe
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new(""));
+
     let possible_paths = vec![
-        exe_dir.join("ocr"), // Production or adjacent
+        exe_dir.join("ocr"),                    // Production or adjacent
         exe_dir.join("../../../resources/ocr"), // Dev fallback: target/debug/../../../resources/ocr
         exe_dir.join("../../../../apps/desktop/src-tauri/resources/ocr"), // Dev fallback when running examples in core
-        std::path::PathBuf::from("resources/ocr"), // CWD relative fallback
+        std::path::PathBuf::from("resources/ocr"),                        // CWD relative fallback
         std::path::PathBuf::from("../../apps/desktop/src-tauri/resources/ocr"), // CWD relative fallback when in core crate
         std::path::PathBuf::from("apps/desktop/src-tauri/resources/ocr"), // CWD relative fallback when in root
     ];
-    let ocr_res_dir = possible_paths.into_iter().find(|p| p.exists()).unwrap_or_else(|| std::path::PathBuf::from("ocr"));
+    let ocr_res_dir = possible_paths
+        .into_iter()
+        .find(|p| p.exists())
+        .unwrap_or_else(|| std::path::PathBuf::from("ocr"));
 
     // Attempt standard locations
     let pdfium = Pdfium::new(
         Pdfium::bind_to_system_library()
-            .or_else(|_| Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(ocr_res_dir.to_string_lossy().as_ref())))
-            .or_else(|_| Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./ocr/")))
-            .map_err(|e| anyhow::anyhow!("Failed to bind to PDFium: {:?}", e))?
+            .or_else(|_| {
+                Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(
+                    ocr_res_dir.to_string_lossy().as_ref(),
+                ))
+            })
+            .or_else(|_| {
+                Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./ocr/"))
+            })
+            .map_err(|e| anyhow::anyhow!("Failed to bind to PDFium: {:?}", e))?,
     );
-    
-    PDFIUM_LIBRARY.set(pdfium).map_err(|_| anyhow::anyhow!("Failed to set PDFIUM_LIBRARY"))?;
+
+    PDFIUM_LIBRARY
+        .set(pdfium)
+        .map_err(|_| anyhow::anyhow!("Failed to set PDFIUM_LIBRARY"))?;
     Ok(PDFIUM_LIBRARY.get().unwrap())
 }
 
@@ -49,31 +62,51 @@ fn init_ocr_engine() -> anyhow::Result<&'static OcrEngine> {
     }
 
     let current_exe = std::env::current_exe()?;
-    let exe_dir = current_exe.parent().unwrap_or_else(|| std::path::Path::new(""));
-    
+    let exe_dir = current_exe
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new(""));
+
     let possible_paths = vec![
-        exe_dir.join("ocr"), // Production or adjacent
+        exe_dir.join("ocr"),                    // Production or adjacent
         exe_dir.join("../../../resources/ocr"), // Dev fallback: target/debug/../../../resources/ocr
         exe_dir.join("../../../../apps/desktop/src-tauri/resources/ocr"), // Dev fallback when running examples in core
-        std::path::PathBuf::from("resources/ocr"), // CWD relative fallback
+        std::path::PathBuf::from("resources/ocr"),                        // CWD relative fallback
         std::path::PathBuf::from("../../apps/desktop/src-tauri/resources/ocr"), // CWD relative fallback when in core crate
         std::path::PathBuf::from("apps/desktop/src-tauri/resources/ocr"), // CWD relative fallback when in root
     ];
-    let ocr_res_dir = possible_paths.into_iter().find(|p| p.exists()).unwrap_or_else(|| std::path::PathBuf::from("ocr"));
-    
+    let ocr_res_dir = possible_paths
+        .into_iter()
+        .find(|p| p.exists())
+        .unwrap_or_else(|| std::path::PathBuf::from("ocr"));
+
     let detection_path = ocr_res_dir.join("text-detection.rten");
     let recognition_path = ocr_res_dir.join("text-recognition.rten");
 
-    let detection_model = Model::load_file(&detection_path).map_err(|e| anyhow::anyhow!("Failed to load detection model from {:?}: {}", detection_path, e))?;
-    let recognition_model = Model::load_file(&recognition_path).map_err(|e| anyhow::anyhow!("Failed to load recognition model from {:?}: {}", recognition_path, e))?;
+    let detection_model = Model::load_file(&detection_path).map_err(|e| {
+        anyhow::anyhow!(
+            "Failed to load detection model from {:?}: {}",
+            detection_path,
+            e
+        )
+    })?;
+    let recognition_model = Model::load_file(&recognition_path).map_err(|e| {
+        anyhow::anyhow!(
+            "Failed to load recognition model from {:?}: {}",
+            recognition_path,
+            e
+        )
+    })?;
 
     let engine = OcrEngine::new(OcrEngineParams {
         detection_model: Some(detection_model),
         recognition_model: Some(recognition_model),
         ..Default::default()
-    }).map_err(|e| anyhow::anyhow!("Failed to init OCR engine: {}", e))?;
+    })
+    .map_err(|e| anyhow::anyhow!("Failed to init OCR engine: {}", e))?;
 
-    OCR_ENGINE.set(engine).map_err(|_| anyhow::anyhow!("Failed to set OCR_ENGINE"))?;
+    OCR_ENGINE
+        .set(engine)
+        .map_err(|_| anyhow::anyhow!("Failed to set OCR_ENGINE"))?;
     Ok(OCR_ENGINE.get().unwrap())
 }
 
@@ -107,18 +140,18 @@ pub fn extract_text_via_ocr(bytes: &[u8], max_chars: Option<usize>) -> anyhow::R
             let render_config = PdfRenderConfig::new()
                 .set_target_width(1200)
                 .set_clear_color(PdfColor::WHITE);
-                
+
             let bitmap = page.render_with_config(&render_config)?;
             bitmap.as_image()?
         };
         pages_processed += 1;
-        
+
         let rgb_image = image.into_rgb8();
         let (width, height) = rgb_image.dimensions();
-        
+
         let image_source = ocrs::ImageSource::from_bytes(rgb_image.as_raw(), (width, height))?;
         let ocr_input = engine.prepare_input(image_source)?;
-        
+
         let word_rects = engine.detect_words(&ocr_input)?;
         let line_rects = engine.find_text_lines(&ocr_input, &word_rects);
         let line_texts = engine.recognize_text(&ocr_input, &line_rects)?;

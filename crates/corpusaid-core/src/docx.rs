@@ -1,6 +1,6 @@
-use quick_xml::events::Event;
-use quick_xml::Reader;
 use crate::clean::TableExtractionStrategy;
+use quick_xml::Reader;
+use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
@@ -31,7 +31,10 @@ pub struct ExtractedDocx {
 }
 
 /// Extracts text from a DOCX file byte slice.
-pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Result<ExtractedDocx, DocxError> {
+pub fn extract_docx(
+    bytes: &[u8],
+    config: &crate::clean::CleaningConfig,
+) -> Result<ExtractedDocx, DocxError> {
     let cursor = Cursor::new(bytes);
     let mut archive = ZipArchive::new(cursor).map_err(|_| DocxError::InvalidZip)?;
 
@@ -62,11 +65,21 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
     footer_files.sort();
 
     let mut files_to_parse = vec!["word/document.xml".to_string()];
-    if !config.remove_headers { files_to_parse.extend(header_files); }
-    if !config.remove_footers { files_to_parse.extend(footer_files); }
-    if !config.remove_footnotes { files_to_parse.extend(footnote_files); }
-    if !config.remove_endnotes { files_to_parse.extend(endnote_files); }
-    if !config.remove_comments { files_to_parse.extend(comment_files); }
+    if !config.remove_headers {
+        files_to_parse.extend(header_files);
+    }
+    if !config.remove_footers {
+        files_to_parse.extend(footer_files);
+    }
+    if !config.remove_footnotes {
+        files_to_parse.extend(footnote_files);
+    }
+    if !config.remove_endnotes {
+        files_to_parse.extend(endnote_files);
+    }
+    if !config.remove_comments {
+        files_to_parse.extend(comment_files);
+    }
 
     let mut text = String::new();
     let mut warnings = Vec::new();
@@ -91,8 +104,9 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
             }
         }
 
-        let xml_str = std::str::from_utf8(&xml_bytes)
-            .map_err(|e| DocxError::XmlParseError(format!("Invalid UTF-8 in {}: {}", file_name, e)))?;
+        let xml_str = std::str::from_utf8(&xml_bytes).map_err(|e| {
+            DocxError::XmlParseError(format!("Invalid UTF-8 in {}: {}", file_name, e))
+        })?;
 
         let mut reader = Reader::from_str(xml_str);
         reader.config_mut().trim_text(false);
@@ -127,7 +141,8 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
                         }
                     }
                     b"w:tr" => {
-                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated {
+                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated
+                        {
                             if !text.is_empty() && !text.ends_with('\n') {
                                 text.push('\n');
                             }
@@ -153,7 +168,8 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
                     _ => (),
                 },
                 Ok(Event::Text(e)) => {
-                    let ignoring_table = table_depth > 0 && config.table_extraction_strategy == TableExtractionStrategy::Ignore;
+                    let ignoring_table = table_depth > 0
+                        && config.table_extraction_strategy == TableExtractionStrategy::Ignore;
                     let ignoring_toc = in_toc_p && config.remove_table_of_contents;
                     if in_text && !in_unsupported && !ignoring_table && !ignoring_toc {
                         let unescaped = e
@@ -168,9 +184,12 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
                         in_unsupported = false;
                     }
                     b"w:tc" => {
-                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated {
+                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated
+                        {
                             text.push('\t');
-                        } else if config.table_extraction_strategy == TableExtractionStrategy::FlattenParagraphs {
+                        } else if config.table_extraction_strategy
+                            == TableExtractionStrategy::FlattenParagraphs
+                        {
                             if !text.ends_with("\n\n") {
                                 if text.ends_with('\n') {
                                     text.push('\n');
@@ -191,7 +210,8 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
                         in_toc_p = false;
                     }
                     b"w:tr" => {
-                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated {
+                        if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated
+                        {
                             text.push('\n');
                         }
                     }
@@ -207,7 +227,7 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
                 _ => (),
             }
         }
-        
+
         // Add padding between files (e.g. between document and footnotes)
         if !text.is_empty() && !text.ends_with("\n\n") {
             if text.ends_with('\n') {
@@ -224,7 +244,7 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
     } else {
         text.clone()
     };
-    
+
     cleaned = cleaned
         .lines()
         .map(|line| line.trim_end_matches('\t')) // removes trailing tabs on rows
@@ -251,8 +271,8 @@ pub fn extract_docx(bytes: &[u8], config: &crate::clean::CleaningConfig) -> Resu
 mod tests {
     use super::*;
     use std::io::Write;
-    use zip::write::FileOptions;
     use zip::ZipWriter;
+    use zip::write::FileOptions;
 
     fn create_mock_docx(document_xml: &str, extras: Vec<(&str, &str)>) -> Vec<u8> {
         let mut bytes = Vec::new();
@@ -316,7 +336,10 @@ mod tests {
         let mut config_flat = crate::clean::CleaningConfig::default();
         config_flat.table_extraction_strategy = TableExtractionStrategy::FlattenParagraphs;
         let extracted_flat = extract_docx(&bytes, &config_flat).unwrap();
-        assert_eq!(extracted_flat.text, "Header 1\n\nHeader 2\n\nCell 1\n\nCell 2");
+        assert_eq!(
+            extracted_flat.text,
+            "Header 1\n\nHeader 2\n\nCell 1\n\nCell 2"
+        );
 
         let mut config_ignore = crate::clean::CleaningConfig::default();
         config_ignore.table_extraction_strategy = TableExtractionStrategy::Ignore;
@@ -355,7 +378,7 @@ mod tests {
             </w:hdr>
         "#;
         let bytes = create_mock_docx(doc_xml, vec![("word/header1.xml", header_xml)]);
-        
+
         let mut config = crate::clean::CleaningConfig::default();
         config.remove_headers = false;
         let extracted = extract_docx(&bytes, &config).unwrap();
@@ -380,7 +403,7 @@ mod tests {
             </w:document>
         "#;
         let bytes = create_mock_docx(doc_xml, vec![]);
-        
+
         let mut config = crate::clean::CleaningConfig::default();
         config.remove_table_of_contents = false;
         let extracted = extract_docx(&bytes, &config).unwrap();
@@ -450,7 +473,15 @@ mod tests {
         let extracted = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap();
         assert_eq!(extracted.text, "Normal text");
         assert_eq!(extracted.warnings.len(), 2);
-        assert!(extracted.warnings.contains(&"Unsupported element encountered: <w:drawing>".to_string()));
-        assert!(extracted.warnings.contains(&"Unsupported element encountered: <w:del>".to_string()));
+        assert!(
+            extracted
+                .warnings
+                .contains(&"Unsupported element encountered: <w:drawing>".to_string())
+        );
+        assert!(
+            extracted
+                .warnings
+                .contains(&"Unsupported element encountered: <w:del>".to_string())
+        );
     }
 }

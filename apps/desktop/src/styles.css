@@ -990,6 +990,16 @@ mark.search-match.current-match {
   color: #ff5555;
 }
 
+.artifact-scan-diagnostics {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  margin-bottom: 8px;
+}
+
 /* Repeated Artefact Finder Modal Styling */
 .repeated-artifact-table-container tbody tr {
   cursor: pointer;

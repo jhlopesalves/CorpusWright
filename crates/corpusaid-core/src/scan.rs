@@ -75,18 +75,20 @@ pub fn scan_directory(root: impl AsRef<Path>) -> Result<ScanReport, ScanError> {
 
     let mut paths = Vec::new();
     get_all_paths(root, &mut paths)?;
-    
+
     let files_discovered = paths.len();
-    
+
     use rayon::prelude::*;
     let mut files: Vec<DocumentRecord> = paths
         .into_par_iter()
         .filter_map(|path| {
             if let Some(document_type) = document_type_for_path(&path) {
-                let size_bytes = fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+                let size_bytes = fs::metadata(&path)
+                    .map(|metadata| metadata.len())
+                    .unwrap_or(0);
                 let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
                 let relative_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
-        
+
                 Some(DocumentRecord {
                     source_path,
                     relative_path,
@@ -98,7 +100,7 @@ pub fn scan_directory(root: impl AsRef<Path>) -> Result<ScanReport, ScanError> {
             }
         })
         .collect();
-        
+
     let files_ignored = files_discovered - files.len();
 
     files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
@@ -138,7 +140,7 @@ pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
         .to_path_buf();
 
     let files_discovered = paths.len();
-    
+
     use rayon::prelude::*;
     let mut files: Vec<DocumentRecord> = paths
         .into_par_iter()
@@ -146,7 +148,10 @@ pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
             if let Some(document_type) = document_type_for_path(&path) {
                 let size_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
-                let relative_path = path.file_name().map(PathBuf::from).unwrap_or_else(|| path.clone());
+                let relative_path = path
+                    .file_name()
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| path.clone());
 
                 Some(DocumentRecord {
                     source_path,
@@ -159,7 +164,7 @@ pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
             }
         })
         .collect();
-        
+
     let files_ignored = files_discovered - files.len();
 
     files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));

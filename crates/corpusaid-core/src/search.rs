@@ -1,11 +1,11 @@
 use crate::clean::{CleaningConfig, clean_text};
-use crate::scan::{DocumentRecord, DocumentType};
-use serde::{Deserialize, Serialize};
-use rayon::prelude::*;
-use crate::preview::read_bounded_lossy_text;
-use crate::pdf::extract_pdf;
 use crate::docx::extract_docx;
 use crate::html::extract_html;
+use crate::pdf::extract_pdf;
+use crate::preview::read_bounded_lossy_text;
+use crate::scan::{DocumentRecord, DocumentType};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchResult {
@@ -89,7 +89,7 @@ pub fn search_corpus(
         matching_file_indices.push(index);
         total_matches += count;
     }
-    
+
     matching_file_indices.sort_unstable();
 
     Ok(SearchResult {

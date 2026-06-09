@@ -1,13 +1,19 @@
+use lazy_static::lazy_static;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
-use regex::Regex;
-use lazy_static::lazy_static;
 
 lazy_static! {
-    static ref RE_STANDALONE_ARABIC: Regex = Regex::new(r"(?m)^[ \t]*\d+[ \t]*(?:\r?\n|$)").unwrap();
-    static ref RE_STANDALONE_ROMAN: Regex = Regex::new(r"(?im)^[ \t]*[ivxlcdm]+[ \t]*(?:\r?\n|$)").unwrap();
-    static ref RE_PAGE_INDICATORS: Regex = Regex::new(r"(?i)\b(?:page|pag\.)[ \t]*(?:[0-9]+|[ivxlcdm]+)\b").unwrap();
-    static ref RE_PAGE_DELIMITERS: Regex = Regex::new(r"(?im)^[ \t]*-+[ \t]*(?:page|pag\.)[ \t]*(?:[0-9]+|[ivxlcdm]+)[ \t]*-+[ \t]*(?:\r?\n|$)").unwrap();
+    static ref RE_STANDALONE_ARABIC: Regex =
+        Regex::new(r"(?m)^[ \t]*\d+[ \t]*(?:\r?\n|$)").unwrap();
+    static ref RE_STANDALONE_ROMAN: Regex =
+        Regex::new(r"(?im)^[ \t]*[ivxlcdm]+[ \t]*(?:\r?\n|$)").unwrap();
+    static ref RE_PAGE_INDICATORS: Regex =
+        Regex::new(r"(?i)\b(?:page|pag\.)[ \t]*(?:[0-9]+|[ivxlcdm]+)\b").unwrap();
+    static ref RE_PAGE_DELIMITERS: Regex = Regex::new(
+        r"(?im)^[ \t]*-+[ \t]*(?:page|pag\.)[ \t]*(?:[0-9]+|[ivxlcdm]+)[ \t]*-+[ \t]*(?:\r?\n|$)"
+    )
+    .unwrap();
     static ref RE_JOIN_LINE_BREAKS: Regex = Regex::new(r"[ \t]*\r?\n[ \t]*").unwrap();
     static ref RE_EXCESSIVE_SPACES: Regex = Regex::new(r" {2,}").unwrap();
 }
@@ -178,14 +184,22 @@ pub fn clean_text(text: &str, config: &CleaningConfig) -> String {
 
     for pattern in &config.remove_patterns {
         if !pattern.is_empty() {
-            let p = if config.lowercase { pattern.to_lowercase() } else { pattern.to_string() };
+            let p = if config.lowercase {
+                pattern.to_lowercase()
+            } else {
+                pattern.to_string()
+            };
             cleaned = cleaned.replace(&p, "");
         }
     }
 
     for rule in &config.replace_patterns {
         if !rule.pattern.is_empty() {
-            let p = if config.lowercase { rule.pattern.to_lowercase() } else { rule.pattern.to_string() };
+            let p = if config.lowercase {
+                rule.pattern.to_lowercase()
+            } else {
+                rule.pattern.to_string()
+            };
             cleaned = cleaned.replace(&p, &rule.replacement);
         }
     }
@@ -373,9 +387,15 @@ mod tests {
             remove_page_delimiters: true,
             ..CleaningConfig::default()
         };
-        assert_eq!(clean_text("hello\n--- Page 12 ---\nworld", &config), "hello\nworld");
+        assert_eq!(
+            clean_text("hello\n--- Page 12 ---\nworld", &config),
+            "hello\nworld"
+        );
         assert_eq!(clean_text("--- pag. xvi ---", &config), "");
-        assert_eq!(clean_text("This is --- page 12 --- test", &config), "This is --- page 12 --- test"); // only removes whole line
+        assert_eq!(
+            clean_text("This is --- page 12 --- test", &config),
+            "This is --- page 12 --- test"
+        ); // only removes whole line
     }
 
     #[test]
@@ -384,7 +404,10 @@ mod tests {
             join_line_breaks: true,
             ..CleaningConfig::default()
         };
-        assert_eq!(clean_text("hello\nworld\n\nagain", &config), "hello world again");
+        assert_eq!(
+            clean_text("hello\nworld\n\nagain", &config),
+            "hello world again"
+        );
     }
 
     #[test]
@@ -405,14 +428,14 @@ mod tests {
             .join("tests")
             .join("fixtures")
             .join("dirty.txt");
-        
+
         // Ensure the test works even if run from workspace root and fixture is not found easily
         if !fixture_path.exists() {
             return;
         }
 
         let dirty_content = std::fs::read_to_string(fixture_path).unwrap();
-        
+
         let mut config = CleaningConfig::default();
         config.lowercase = true;
         config.replace_diacritics = true;
@@ -423,7 +446,7 @@ mod tests {
         config.normalize_irregular_line_breaks = true;
 
         let cleaned = clean_text(&dirty_content, &config);
-        
+
         assert!(!cleaned.contains("THIS IS UPPERCASE TEXT."));
         assert!(cleaned.contains("this is uppercase text."));
         assert!(!cleaned.contains("page 99"));
@@ -440,7 +463,7 @@ mod tests {
             .join("tests")
             .join("fixtures")
             .join("clean.txt");
-        
+
         if !fixture_path.exists() {
             return;
         }
@@ -448,7 +471,7 @@ mod tests {
         let clean_content = std::fs::read_to_string(fixture_path).unwrap();
         let config = CleaningConfig::default();
         let cleaned = clean_text(&clean_content, &config);
-        
+
         assert_eq!(cleaned, clean_content);
     }
 
@@ -479,8 +502,14 @@ mod tests {
         assert!(!config.remove_pdf_symbol_heavy_artifacts);
         assert!(!config.remove_pdf_code_like_blocks);
         assert!(!config.remove_pdf_formula_like_lines);
-        assert_eq!(config.table_extraction_strategy, TableExtractionStrategy::TabSeparated);
-        assert_eq!(config.pdf_embedded_text_strategy, PdfEmbeddedTextStrategy::PdfiumFlat);
+        assert_eq!(
+            config.table_extraction_strategy,
+            TableExtractionStrategy::TabSeparated
+        );
+        assert_eq!(
+            config.pdf_embedded_text_strategy,
+            PdfEmbeddedTextStrategy::PdfiumFlat
+        );
     }
 
     #[test]

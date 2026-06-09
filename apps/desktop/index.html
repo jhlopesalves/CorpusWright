@@ -23,25 +23,17 @@
           </div>
         </div>
         <div class="dropdown">
-          <span class="menu-item" tabindex="0">Edit</span>
-          <div class="dropdown-content">
-            <div class="dropdown-item disabled" tabindex="-1" style="opacity: 0.5; cursor: default;">Undo</div>
-            <div class="dropdown-item disabled" tabindex="-1" style="opacity: 0.5; cursor: default;">Redo</div>
-          </div>
-        </div>
-        <div class="dropdown">
-          <span class="menu-item" tabindex="0" id="menu-settings">Settings</span>
+          <span class="menu-item" tabindex="0">Process</span>
           <div class="dropdown-content">
             <div class="dropdown-item" id="menu-processing-params" tabindex="0">Processing Parameters</div>
-          </div>
-        </div>
-        <div class="dropdown">
-          <span class="menu-item" tabindex="0">Tools</span>
-          <div class="dropdown-content">
             <div class="dropdown-item" id="menu-repeated-artifact-finder" tabindex="0">Repeated Artefact Finder</div>
           </div>
         </div>
-        <span class="menu-item" tabindex="0">Help</span>
+        <div class="dropdown">
+          <span class="menu-item" tabindex="0">Help</span>
+          <div class="dropdown-content">
+          </div>
+        </div>
       </div>
       <div class="top-right-controls">
         <button id="theme-toggle" class="icon-btn" title="Toggle Theme" aria-label="Toggle Theme">
@@ -361,6 +353,8 @@
             <span id="lbl-artifact-scan-time" style="font-size: 0.8rem; color: var(--text-muted); display: none;"></span>
           </div>
         </div>
+
+        <div id="artifact-scan-diagnostics" class="artifact-scan-diagnostics hidden"></div>
 
         <div style="display: flex; flex: 1; min-height: 0; gap: 16px;">
           <!-- Left Pane: Candidates Table -->

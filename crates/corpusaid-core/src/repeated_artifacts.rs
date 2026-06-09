@@ -1,20 +1,24 @@
 //! Corpus-wide repeated artifact scanner to identify boilerplate, headers, footers, or graphical noise.
 //!
 //! v1 design:
-//! - Default scan is intentionally conservative (original text, exact+normalised only).
+//! - Default scan uses original extracted text for speed and avoids OCR.
+//! - Exact lines, normalised lines, and known inline artefacts are enabled by default.
+//! - Numeric-dominant candidates are disabled by default because statistical output can group dangerously.
 //! - 2-line/3-line blocks are opt-in because they multiply the candidate space.
-//! - Processed-text scans are slower because they apply extraction/cleanup; the default
-//!   uses original extracted text for speed.
+//! - Processed-text scans are slower because they apply extraction/cleanup settings.
 //! - Uses a two-pass strategy: count first, collect examples only for survivors.
-//! - Parallel workers build local maps; merged after per-file processing to avoid
-//!   global lock contention.
+//! - Parallel workers build local maps; merged after per-file processing to avoid global lock contention.
 
 use crate::clean::CleaningConfig;
 use crate::scan::{DocumentRecord, DocumentType};
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeSet, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Maximum distinct raw variants tracked per candidate key.
+/// Beyond this cap, `raw_variant_overflow` is set to true.
+const RAW_VARIANT_TRACK_CAP: usize = 25;
 
 /// Configuration options for the repeated artifact scan.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -146,7 +150,34 @@ pub struct RepeatedArtifactCandidate {
     /// How many distinct raw text variants appear under this candidate's grouping key.
     /// For normalised candidates this shows how many distinct lines were grouped.
     pub raw_variant_count: usize,
+    /// True if the raw_variant_count is capped at RAW_VARIANT_TRACK_CAP and may be higher.
+    pub raw_variant_count_is_capped: bool,
     pub examples: Vec<RepeatedArtifactExample>,
+}
+
+/// Diagnostics collected during a repeated artifact scan.
+/// Returned alongside candidates in `RepeatedArtifactScanReport`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RepeatedArtifactScanDiagnostics {
+    pub files_requested: usize,
+    pub files_scanned: usize,
+    pub files_failed_extraction: usize,
+    pub files_empty_after_extraction: usize,
+    pub total_raw_lines: usize,
+    pub total_candidate_keys_before_filtering: usize,
+    pub candidates_after_min_occurrences: usize,
+    pub candidates_after_min_files: usize,
+    pub final_candidates: usize,
+    pub analysed_processed_text: bool,
+    pub custom_removals_active: usize,
+    pub max_examples_per_candidate: usize,
+}
+
+/// Scan report containing both candidates and diagnostics.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RepeatedArtifactScanReport {
+    pub candidates: Vec<RepeatedArtifactCandidate>,
+    pub diagnostics: RepeatedArtifactScanDiagnostics,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -180,8 +211,10 @@ struct LocalCandidateStats {
     display_text: String,
     /// Bounded example references: (raw_start_idx, raw_end_idx).
     example_refs: Vec<(usize, usize)>,
-    /// How many distinct raw text variants have been seen for this key.
-    raw_variant_count: usize,
+    /// Distinct raw text variants seen for this key (capped at RAW_VARIANT_TRACK_CAP).
+    raw_variants: BTreeSet<String>,
+    /// True if more than RAW_VARIANT_TRACK_CAP distinct variants were seen.
+    raw_variant_overflow: bool,
 }
 
 /// Lightweight stats gathered during the merge phase.
@@ -200,8 +233,18 @@ struct CountEntry {
     file_ids: Vec<u32>,
     /// Bounded example references: (file_idx, raw_start_idx, raw_end_idx).
     example_refs: Vec<(u32, usize, usize)>,
-    /// Tracks raw variant diversity for normalized candidates during merge.
-    raw_variant_count: usize,
+    /// Distinct raw variants merged across files (capped at RAW_VARIANT_TRACK_CAP).
+    raw_variants: BTreeSet<String>,
+    /// True if more than RAW_VARIANT_TRACK_CAP distinct variants exist.
+    raw_variant_overflow: bool,
+}
+
+/// Structured per-file result from phase 1.
+/// Every file produces one of these (no filter_map dropping).
+struct Phase1Result {
+    ft: FileText,
+    local_map: HashMap<(RepeatedArtifactKind, String), LocalCandidateStats>,
+    extraction_failed: bool,
 }
 
 /// Single file's pre-processed text ready for scanning.
@@ -238,7 +281,23 @@ fn should_skip_line(text: &str, min_chars: usize, max_chars: usize) -> bool {
 fn is_punctuation(c: char) -> bool {
     matches!(
         c,
-        '-' | '—' | '–' | '[' | ']' | '(' | ')' | '{' | '}' | '.' | ',' | '*' | '/' | '\\' | '_' | '|' | '•' | '°'
+        '-' | '—'
+            | '–'
+            | '['
+            | ']'
+            | '('
+            | ')'
+            | '{'
+            | '}'
+            | '.'
+            | ','
+            | '*'
+            | '/'
+            | '\\'
+            | '_'
+            | '|'
+            | '•'
+            | '°'
     )
 }
 
@@ -268,8 +327,8 @@ fn normalize_line(s: &str) -> String {
     let trimmed_sub = substring.trim();
     let lower = trimmed_sub.to_lowercase();
 
-    use std::sync::LazyLock;
     use regex::Regex;
+    use std::sync::LazyLock;
     static RE_DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").unwrap());
     static RE_SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 
@@ -337,15 +396,31 @@ fn safe_context_before(s: &str, byte_pos: usize, max_chars: usize) -> Option<Str
         return None;
     }
     let before = &s[..end];
-    let context: String = before.chars().rev().take(max_chars).collect::<String>().chars().rev().collect();
+    let context: String = before
+        .chars()
+        .rev()
+        .take(max_chars)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
     let trimmed = context.trim_start().to_string();
-    if trimmed.is_empty() { None } else { Some(format!("...{}", trimmed)) }
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(format!("...{}", trimmed))
+    }
 }
 
 /// Safely extracts up to `max_chars` characters after `byte_pos + pattern_len` in `s`.
 /// Checks `char_boundary` before slicing to avoid panic on multi-byte UTF-8.
 /// Suffixes with `...` and trims trailing whitespace.
-fn safe_context_after(s: &str, byte_pos: usize, pattern_len: usize, max_chars: usize) -> Option<String> {
+fn safe_context_after(
+    s: &str,
+    byte_pos: usize,
+    pattern_len: usize,
+    max_chars: usize,
+) -> Option<String> {
     let start = byte_pos.checked_add(pattern_len)?;
     if start >= s.len() || !s.is_char_boundary(start) {
         return None;
@@ -353,7 +428,11 @@ fn safe_context_after(s: &str, byte_pos: usize, pattern_len: usize, max_chars: u
     let after = &s[start..];
     let context: String = after.chars().take(max_chars).collect();
     let trimmed = context.trim_end().to_string();
-    if trimmed.is_empty() { None } else { Some(format!("{}...", trimmed)) }
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(format!("{}...", trimmed))
+    }
 }
 
 /// Computes the suspicion score used to rank candidates.
@@ -524,7 +603,10 @@ pub fn classify_content(text: &str) -> CandidateContentClass {
 
 /// Returns true if a candidate with the given content class should be included
 /// based on the scan config filters.
-fn should_include_content_class(cc: CandidateContentClass, config: &RepeatedArtifactScanConfig) -> bool {
+fn should_include_content_class(
+    cc: CandidateContentClass,
+    config: &RepeatedArtifactScanConfig,
+) -> bool {
     match cc {
         CandidateContentClass::TextDominant => config.include_text_dominant,
         CandidateContentClass::MixedTextNumbers => config.include_mixed_text_numbers,
@@ -537,19 +619,38 @@ fn should_include_content_class(cc: CandidateContentClass, config: &RepeatedArti
 /// If either line is NumericDominant, the block is NumericDominant.
 /// If either is SymbolNoiseDominant, the block is SymbolNoiseDominant.
 /// Otherwise prefer MixedTextNumbers over TextDominant when there's mixing.
-fn dominant_content_class(a: CandidateContentClass, b: CandidateContentClass) -> CandidateContentClass {
+fn dominant_content_class(
+    a: CandidateContentClass,
+    b: CandidateContentClass,
+) -> CandidateContentClass {
     use CandidateContentClass::*;
-    if a == NumericDominant || b == NumericDominant { return NumericDominant; }
-    if a == SymbolNoiseDominant || b == SymbolNoiseDominant { return SymbolNoiseDominant; }
-    if a == MixedTextNumbers || b == MixedTextNumbers { return MixedTextNumbers; }
+    if a == NumericDominant || b == NumericDominant {
+        return NumericDominant;
+    }
+    if a == SymbolNoiseDominant || b == SymbolNoiseDominant {
+        return SymbolNoiseDominant;
+    }
+    if a == MixedTextNumbers || b == MixedTextNumbers {
+        return MixedTextNumbers;
+    }
     TextDominant
 }
 
-fn dominant_content_class_3(a: CandidateContentClass, b: CandidateContentClass, c: CandidateContentClass) -> CandidateContentClass {
+fn dominant_content_class_3(
+    a: CandidateContentClass,
+    b: CandidateContentClass,
+    c: CandidateContentClass,
+) -> CandidateContentClass {
     use CandidateContentClass::*;
-    if a == NumericDominant || b == NumericDominant || c == NumericDominant { return NumericDominant; }
-    if a == SymbolNoiseDominant || b == SymbolNoiseDominant || c == SymbolNoiseDominant { return SymbolNoiseDominant; }
-    if a == MixedTextNumbers || b == MixedTextNumbers || c == MixedTextNumbers { return MixedTextNumbers; }
+    if a == NumericDominant || b == NumericDominant || c == NumericDominant {
+        return NumericDominant;
+    }
+    if a == SymbolNoiseDominant || b == SymbolNoiseDominant || c == SymbolNoiseDominant {
+        return SymbolNoiseDominant;
+    }
+    if a == MixedTextNumbers || b == MixedTextNumbers || c == MixedTextNumbers {
+        return MixedTextNumbers;
+    }
     TextDominant
 }
 
@@ -557,8 +658,8 @@ fn dominant_content_class_3(a: CandidateContentClass, b: CandidateContentClass, 
 
 /// Known inline markup/conversion patterns.
 const KNOWN_INLINE_PATTERNS: &[&str] = &[
-    "<br/>", "<br>", "<br />", "<BR/>", "<BR>", "<BR />",
-    "&nbsp;", "&amp;", "&lt;", "&gt;", "&quot;", "&apos;",
+    "<br/>", "<br>", "<br />", "<BR/>", "<BR>", "<BR />", "&nbsp;", "&amp;", "&lt;", "&gt;",
+    "&quot;", "&apos;",
 ];
 
 /// Detects inline artefacts in the given file text.
@@ -593,7 +694,8 @@ fn detect_inline_artifacts(
                     normalized_key: String::new(),
                     display_text: pattern.to_string(),
                     example_refs: Vec::new(),
-                    raw_variant_count: 1,
+                    raw_variants: BTreeSet::from([pattern.to_string()]),
+                    raw_variant_overflow: false,
                 });
 
                 entry.occurrence_count += 1;
@@ -646,10 +748,12 @@ fn get_document_text(
             };
             let remove_repeated_headers_footers =
                 analyse_processed_text && cleaning_config.remove_repeated_pdf_headers_footers;
-            let remove_page_labels = analyse_processed_text && cleaning_config.remove_pdf_page_labels;
+            let remove_page_labels =
+                analyse_processed_text && cleaning_config.remove_pdf_page_labels;
             let remove_symbol_heavy =
                 analyse_processed_text && cleaning_config.remove_pdf_symbol_heavy_artifacts;
-            let remove_code_like = analyse_processed_text && cleaning_config.remove_pdf_code_like_blocks;
+            let remove_code_like =
+                analyse_processed_text && cleaning_config.remove_pdf_code_like_blocks;
             let remove_formula_like =
                 analyse_processed_text && cleaning_config.remove_pdf_formula_like_lines;
 
@@ -685,12 +789,94 @@ fn get_document_text(
     Ok(processed_text)
 }
 
-/// Build a per-file `FileText` from extracted text and page info.
-fn build_file_text(
-    file_idx: usize,
+/// Internal struct describing extraction status for a single file.
+struct ExtractedScanText {
+    text: String,
+    extraction_failed: bool,
+}
+
+/// Extracts text and records whether extraction failed (vs. succeeded with possibly empty text).
+fn get_document_text_with_status(
     record: &DocumentRecord,
-    text: &str,
-) -> FileText {
+    analyse_processed_text: bool,
+    cleaning_config: &CleaningConfig,
+) -> ExtractedScanText {
+    let source_bytes = match std::fs::read(&record.source_path) {
+        Ok(b) => b,
+        Err(_) => {
+            return ExtractedScanText {
+                text: String::new(),
+                extraction_failed: true,
+            };
+        }
+    };
+
+    let (raw_text, extraction_failed) = match record.document_type {
+        DocumentType::Docx => {
+            let cfg = if analyse_processed_text {
+                cleaning_config.clone()
+            } else {
+                CleaningConfig::default()
+            };
+            match crate::docx::extract_docx(&source_bytes, &cfg) {
+                Ok(extracted) => (extracted.text, false),
+                Err(_) => (String::new(), true),
+            }
+        }
+        DocumentType::Pdf => {
+            let strategy = if analyse_processed_text {
+                cleaning_config.pdf_embedded_text_strategy
+            } else {
+                crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat
+            };
+            let remove_repeated_headers_footers =
+                analyse_processed_text && cleaning_config.remove_repeated_pdf_headers_footers;
+            let remove_page_labels =
+                analyse_processed_text && cleaning_config.remove_pdf_page_labels;
+            let remove_symbol_heavy =
+                analyse_processed_text && cleaning_config.remove_pdf_symbol_heavy_artifacts;
+            let remove_code_like =
+                analyse_processed_text && cleaning_config.remove_pdf_code_like_blocks;
+            let remove_formula_like =
+                analyse_processed_text && cleaning_config.remove_pdf_formula_like_lines;
+
+            match crate::pdf::extract_pdf(
+                &source_bytes,
+                None,
+                strategy,
+                remove_repeated_headers_footers,
+                remove_page_labels,
+                remove_symbol_heavy,
+                remove_code_like,
+                remove_formula_like,
+                false,
+            ) {
+                Ok(extracted) => (extracted.text, false),
+                Err(_) => (String::new(), true),
+            }
+        }
+        _ => (String::from_utf8_lossy(&source_bytes).into_owned(), false),
+    };
+
+    let processed_text = if analyse_processed_text {
+        let temp = if cleaning_config.extract_html {
+            crate::html::extract_html(&raw_text)
+        } else {
+            raw_text
+        };
+        crate::clean::clean_text(&temp, cleaning_config)
+    } else {
+        raw_text
+    };
+
+    ExtractedScanText {
+        text: processed_text,
+        extraction_failed,
+    }
+}
+
+/// Build a per-file `FileText` from extracted text and page info.
+fn build_file_text(file_idx: usize, record: &DocumentRecord, text: &str) -> FileText {
     let file_name = record
         .source_path
         .file_name()
@@ -723,7 +909,8 @@ fn build_file_text(
     let total_lines = raw_lines.len();
 
     // Build page_line_info aligned with raw_lines
-    let mut page_line_info: Vec<(Option<usize>, usize, usize)> = Vec::with_capacity(raw_lines.len());
+    let mut page_line_info: Vec<(Option<usize>, usize, usize)> =
+        Vec::with_capacity(raw_lines.len());
     if is_pdf {
         let page_chunks: Vec<&str> = text.split("\n\n").collect();
         for (p_idx, chunk) in page_chunks.iter().enumerate() {
@@ -751,30 +938,36 @@ fn build_file_text(
 }
 
 /// Phase 1 (parallel): each file builds an aggregated local map.
-/// Returns (FileText, local_stats_map) — the FileText is moved, not cloned.
+/// Returns Phase1Result (never None — always produces a structured result).
 fn phase1_scan_file(
     record: &DocumentRecord,
     file_idx: usize,
     config: &RepeatedArtifactScanConfig,
     cleaning_config: &CleaningConfig,
     cancel: &CancellationFlag,
-) -> Option<(FileText, HashMap<(RepeatedArtifactKind, String), LocalCandidateStats>)> {
+) -> Phase1Result {
     // Check cancellation before extraction
     if cancel.load(Ordering::Relaxed) {
-        return None;
+        return Phase1Result {
+            ft: build_file_text(file_idx, record, ""),
+            local_map: HashMap::new(),
+            extraction_failed: false,
+        };
     }
 
-    let text = match get_document_text(record, config.analyse_processed_text, cleaning_config) {
-        Ok(t) => t,
-        Err(_) => String::new(),
-    };
+    let extracted =
+        get_document_text_with_status(record, config.analyse_processed_text, cleaning_config);
 
     // Check cancellation after extraction
     if cancel.load(Ordering::Relaxed) {
-        return None;
+        return Phase1Result {
+            ft: build_file_text(file_idx, record, ""),
+            local_map: HashMap::new(),
+            extraction_failed: false,
+        };
     }
 
-    let ft = build_file_text(file_idx, record, &text);
+    let ft = build_file_text(file_idx, record, &extracted.text);
 
     let mut map = phase1_aggregate(&ft, config);
 
@@ -784,12 +977,11 @@ fn phase1_scan_file(
         map.insert((kind, key), inline_stats);
     }
 
-    // Check cancellation after counting
-    if cancel.load(Ordering::Relaxed) {
-        return None;
+    Phase1Result {
+        ft,
+        local_map: map,
+        extraction_failed: extracted.extraction_failed,
     }
-
-    Some((ft, map))
 }
 
 /// Aggregate occurrences into a local stats map (one entry per key, not per occurrence).
@@ -808,7 +1000,12 @@ fn phase1_aggregate(
 
     // First pass: pre-compute valid entries with content class.
     // Normalise once per line; reuse for exact + normalised.
-    let mut valid_entries: Vec<(usize, String, /* norm */ String, /* content_class */ CandidateContentClass)> = Vec::new();
+    let mut valid_entries: Vec<(
+        usize,
+        String,
+        /* norm */ String,
+        /* content_class */ CandidateContentClass,
+    )> = Vec::new();
     for idx in 0..total {
         let raw = ft.raw_lines[idx].trim();
         if should_skip_line(raw, min_c, max_c) {
@@ -838,7 +1035,8 @@ fn phase1_aggregate(
             normalized_key: norm_key,
             display_text: String::new(),
             example_refs: Vec::new(),
-            raw_variant_count: 0,
+            raw_variants: BTreeSet::new(),
+            raw_variant_overflow: false,
         });
         entry.occurrence_count += 1;
         match pos {
@@ -854,17 +1052,11 @@ fn phase1_aggregate(
         if entry.example_refs.len() < config.max_examples_per_candidate {
             entry.example_refs.push((rs, re));
         }
-        // Track raw variant diversity: store ONE example's display text,
-        // compare subsequent ones to detect diversity.
-        // Simpler approach: just count distinct raw texts seen up to some cap.
-        if entry.raw_variant_count < 10 {
-            // Check if this raw text differs from the stored display_text
-            if entry.raw_variant_count == 0 {
-                entry.raw_variant_count = 1;
-            } else if display != entry.display_text {
-                entry.raw_variant_count += 1;
-                // Don't update display_text — keep the first variant as canonical
-            }
+        // Track distinct raw variants using a bounded set.
+        if entry.raw_variants.len() < RAW_VARIANT_TRACK_CAP {
+            entry.raw_variants.insert(display.clone());
+        } else if !entry.raw_variants.contains(&display) {
+            entry.raw_variant_overflow = true;
         }
     };
 
@@ -957,7 +1149,8 @@ fn phase1_aggregate(
                 continue;
             }
             if ft.page_nums.get(i0).copied().flatten() != ft.page_nums.get(i1).copied().flatten()
-                || ft.page_nums.get(i0).copied().flatten() != ft.page_nums.get(i2).copied().flatten()
+                || ft.page_nums.get(i0).copied().flatten()
+                    != ft.page_nums.get(i2).copied().flatten()
             {
                 continue;
             }
@@ -997,20 +1190,23 @@ fn phase2_merge(
     for (_file_idx, local_map) in all_maps.into_iter().enumerate() {
         for ((kind, key), stats) in local_map {
             // Only one entry per key per file now — merge directly.
-            let entry = global.entry((kind, key.clone())).or_insert_with(|| CountEntry {
-                kind,
-                display_text: stats.display_text.clone(),
-                normalized_key: stats.normalized_key.clone(),
-                candidate_key: key.clone(),
-                occurrence_count: 0,
-                top_count: 0,
-                middle_count: 0,
-                bottom_count: 0,
-                unknown_count: 0,
-                file_ids: Vec::new(),
-                example_refs: Vec::new(),
-                raw_variant_count: 0,
-            });
+            let entry = global
+                .entry((kind, key.clone()))
+                .or_insert_with(|| CountEntry {
+                    kind,
+                    display_text: stats.display_text.clone(),
+                    normalized_key: stats.normalized_key.clone(),
+                    candidate_key: key.clone(),
+                    occurrence_count: 0,
+                    top_count: 0,
+                    middle_count: 0,
+                    bottom_count: 0,
+                    unknown_count: 0,
+                    file_ids: Vec::new(),
+                    example_refs: Vec::new(),
+                    raw_variants: BTreeSet::new(),
+                    raw_variant_overflow: false,
+                });
 
             entry.occurrence_count += stats.occurrence_count;
             entry.top_count += stats.top_count;
@@ -1034,9 +1230,17 @@ fn phase2_merge(
                 }
             }
 
-            // Track max raw_variant_count seen
-            if stats.raw_variant_count > entry.raw_variant_count {
-                entry.raw_variant_count = stats.raw_variant_count;
+            // Merge distinct raw variants from local stats into global entry.
+            // Use capped set semantics: insert up to RAW_VARIANT_TRACK_CAP, then set overflow.
+            for variant in &stats.raw_variants {
+                if entry.raw_variants.len() < RAW_VARIANT_TRACK_CAP {
+                    entry.raw_variants.insert(variant.clone());
+                } else if !entry.raw_variants.contains(variant) {
+                    entry.raw_variant_overflow = true;
+                }
+            }
+            if stats.raw_variant_overflow {
+                entry.raw_variant_overflow = true;
             }
         }
     }
@@ -1045,6 +1249,7 @@ fn phase2_merge(
 }
 
 /// Phase 3: filter, score, rank, deduplicate, collect final examples.
+/// Returns (candidates, diagnostics_counts).
 fn phase3_finalize(
     global: HashMap<(RepeatedArtifactKind, String), CountEntry>,
     file_texts: &[FileText],
@@ -1055,7 +1260,9 @@ fn phase3_finalize(
     // Collect all entries first, then deduplicate norm vs exact.
     let mut entries: Vec<CountEntry> = global
         .into_values()
-        .filter(|e| e.occurrence_count >= config.min_occurrences && e.file_ids.len() >= config.min_files)
+        .filter(|e| {
+            e.occurrence_count >= config.min_occurrences && e.file_ids.len() >= config.min_files
+        })
         .collect();
 
     // Dedup: remove NormalizedLine entries that add no value.
@@ -1069,7 +1276,7 @@ fn phase3_finalize(
             let norm_display = &entries[i].display_text;
             let norm_occ = entries[i].occurrence_count;
             let norm_files = entries[i].file_ids.len();
-            let norm_variants = entries[i].raw_variant_count;
+            let norm_variants = entries[i].raw_variants.len();
 
             if norm_variants > 1 {
                 i += 1;
@@ -1117,6 +1324,9 @@ fn phase3_finalize(
         // Determine content class from the display text
         let content_class = classify_content(&entry.display_text);
 
+        let raw_variant_count = entry.raw_variants.len();
+        let raw_variant_count_is_capped = entry.raw_variant_overflow;
+
         // Collect examples from file_texts using stored refs.
         // Different handling for inline vs line/block candidates.
         let is_inline = entry.kind == RepeatedArtifactKind::InlineArtifact;
@@ -1150,20 +1360,26 @@ fn phase3_finalize(
                 } else {
                     let context_before = if rs > 0 {
                         let t = ft.raw_lines[rs - 1].trim();
-                        if t.is_empty() { None } else { Some(t.chars().take(200).collect()) }
+                        if t.is_empty() {
+                            None
+                        } else {
+                            Some(t.chars().take(200).collect())
+                        }
                     } else {
                         None
                     };
                     let context_after = if re + 1 < ft.raw_lines.len() {
                         let t = ft.raw_lines[re + 1].trim();
-                        if t.is_empty() { None } else { Some(t.chars().take(200).collect()) }
+                        if t.is_empty() {
+                            None
+                        } else {
+                            Some(t.chars().take(200).collect())
+                        }
                     } else {
                         None
                     };
-                    let matched: Vec<&str> = ft.raw_lines[rs..=re]
-                        .iter()
-                        .map(|s| s.trim())
-                        .collect();
+                    let matched: Vec<&str> =
+                        ft.raw_lines[rs..=re].iter().map(|s| s.trim()).collect();
                     let matched_text = matched.join("\n");
 
                     Some(RepeatedArtifactExample {
@@ -1197,7 +1413,8 @@ fn phase3_finalize(
                 },
                 risk_label,
                 content_class,
-                raw_variant_count: entry.raw_variant_count,
+                raw_variant_count,
+                raw_variant_count_is_capped,
                 examples,
             },
         ));
@@ -1211,6 +1428,142 @@ fn phase3_finalize(
         .take(config.max_candidates)
         .map(|(_, c)| c)
         .collect()
+}
+
+/// Performs a corpus-wide scan for repeated lines and blocks.
+///
+/// Returns both candidates and diagnostics.
+pub fn scan_repeated_artifacts_report(
+    records: &[DocumentRecord],
+    config: &RepeatedArtifactScanConfig,
+    cleaning_config: &CleaningConfig,
+) -> Result<RepeatedArtifactScanReport, String> {
+    scan_repeated_artifacts_report_with_cancel(records, config, cleaning_config, &no_cancellation())
+}
+
+/// Performs a corpus-wide scan for repeated lines and blocks, with cancellation.
+///
+/// Returns both candidates and diagnostics.
+pub fn scan_repeated_artifacts_report_with_cancel(
+    records: &[DocumentRecord],
+    config: &RepeatedArtifactScanConfig,
+    cleaning_config: &CleaningConfig,
+    cancel: &CancellationFlag,
+) -> Result<RepeatedArtifactScanReport, String> {
+    let files_requested = records.len();
+    let analysed_processed_text = config.analyse_processed_text;
+    let custom_removals_active = cleaning_config.remove_patterns.len();
+    let max_examples_per_candidate = config.max_examples_per_candidate;
+
+    if records.is_empty() {
+        return Ok(RepeatedArtifactScanReport {
+            candidates: Vec::new(),
+            diagnostics: RepeatedArtifactScanDiagnostics {
+                files_requested: 0,
+                files_scanned: 0,
+                files_failed_extraction: 0,
+                files_empty_after_extraction: 0,
+                total_raw_lines: 0,
+                total_candidate_keys_before_filtering: 0,
+                candidates_after_min_occurrences: 0,
+                candidates_after_min_files: 0,
+                final_candidates: 0,
+                analysed_processed_text,
+                custom_removals_active,
+                max_examples_per_candidate,
+            },
+        });
+    }
+
+    // Phase 1: parallel extraction + per-file aggregation.
+    // Every file produces a Phase1Result (no filter_map, no dropping).
+    let phase_results: Vec<Phase1Result> = records
+        .par_iter()
+        .enumerate()
+        .map(|(idx, record)| phase1_scan_file(record, idx, config, cleaning_config, cancel))
+        .collect();
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Scan cancelled.".to_string());
+    }
+
+    // Count extraction diagnostics
+    let files_scanned = phase_results.len();
+    let files_failed_extraction = phase_results.iter().filter(|r| r.extraction_failed).count();
+
+    let file_texts: Vec<FileText> = phase_results
+        .iter()
+        .map(|pr| FileText {
+            file_idx: pr.ft.file_idx,
+            file_name: pr.ft.file_name.clone(),
+            file_path: pr.ft.file_path.clone(),
+            raw_lines: pr.ft.raw_lines.clone(),
+            total_lines: pr.ft.total_lines,
+            page_nums: pr.ft.page_nums.clone(),
+            page_line_info: pr.ft.page_line_info.clone(),
+        })
+        .collect();
+
+    let total_raw_lines: usize = file_texts.iter().map(|ft| ft.raw_lines.len()).sum();
+    let files_empty_after_extraction = file_texts
+        .iter()
+        .filter(|ft| ft.raw_lines.is_empty())
+        .count();
+
+    let all_maps: Vec<HashMap<(RepeatedArtifactKind, String), LocalCandidateStats>> =
+        phase_results.into_iter().map(|pr| pr.local_map).collect();
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Scan cancelled.".to_string());
+    }
+
+    // Phase 2: merge
+    let global = phase2_merge(all_maps, config);
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Scan cancelled.".to_string());
+    }
+
+    // --- Filtering stage counts for diagnostics ---
+    let total_candidate_keys_before_filtering = global.len();
+
+    let after_min_occurrences: Vec<(RepeatedArtifactKind, String)> = global
+        .iter()
+        .filter(|(_, e)| e.occurrence_count >= config.min_occurrences)
+        .map(|(k, _)| k.clone())
+        .collect();
+    let candidates_after_min_occurrences = after_min_occurrences.len();
+
+    let after_min_files: Vec<(RepeatedArtifactKind, String)> = global
+        .iter()
+        .filter(|(_, e)| {
+            e.occurrence_count >= config.min_occurrences && e.file_ids.len() >= config.min_files
+        })
+        .map(|(k, _)| k.clone())
+        .collect();
+    let candidates_after_min_files = after_min_files.len();
+
+    // Phase 3: finalize
+    let candidates = phase3_finalize(global, &file_texts, config);
+    let final_candidates = candidates.len();
+
+    Ok(RepeatedArtifactScanReport {
+        candidates,
+        diagnostics: RepeatedArtifactScanDiagnostics {
+            files_requested,
+            files_scanned,
+            files_failed_extraction,
+            files_empty_after_extraction,
+            total_raw_lines,
+            total_candidate_keys_before_filtering,
+            candidates_after_min_occurrences,
+            candidates_after_min_files,
+            final_candidates,
+            analysed_processed_text,
+            custom_removals_active,
+            max_examples_per_candidate,
+        },
+    })
 }
 
 /// Performs a corpus-wide scan for repeated lines and blocks.
@@ -1229,7 +1582,8 @@ pub fn scan_repeated_artifacts(
     config: &RepeatedArtifactScanConfig,
     cleaning_config: &CleaningConfig,
 ) -> Result<Vec<RepeatedArtifactCandidate>, String> {
-    scan_repeated_artifacts_with_cancel(records, config, cleaning_config, &no_cancellation())
+    let report = scan_repeated_artifacts_report(records, config, cleaning_config)?;
+    Ok(report.candidates)
 }
 
 /// Like `scan_repeated_artifacts` but accepts an external cancellation flag.
@@ -1242,54 +1596,9 @@ pub fn scan_repeated_artifacts_with_cancel(
     cleaning_config: &CleaningConfig,
     cancel: &CancellationFlag,
 ) -> Result<Vec<RepeatedArtifactCandidate>, String> {
-    if records.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    // Phase 1: parallel extraction + per-file aggregation.
-    // Each result is (FileText, local_stats_map).
-    let results: Vec<(FileText, HashMap<(RepeatedArtifactKind, String), LocalCandidateStats>)> = records
-        .par_iter()
-        .enumerate()
-        .filter_map(|(idx, record)| {
-            phase1_scan_file(record, idx, config, cleaning_config, cancel)
-        })
-        .collect();
-
-    if cancel.load(Ordering::Relaxed) {
-        return Err("Scan cancelled.".to_string());
-    }
-
-    let file_texts: Vec<FileText> = results.iter().map(|(ft, _)| FileText {
-        file_idx: ft.file_idx,
-        file_name: ft.file_name.clone(),
-        file_path: ft.file_path.clone(),
-        raw_lines: ft.raw_lines.clone(),
-        total_lines: ft.total_lines,
-        page_nums: ft.page_nums.clone(),
-        page_line_info: ft.page_line_info.clone(),
-    }).collect();
-
-    let all_maps: Vec<HashMap<(RepeatedArtifactKind, String), LocalCandidateStats>> = results
-        .into_iter()
-        .map(|(_, map)| map)
-        .collect();
-
-    if cancel.load(Ordering::Relaxed) {
-        return Err("Scan cancelled.".to_string());
-    }
-
-    // Phase 2: merge
-    let global = phase2_merge(all_maps, config);
-
-    if cancel.load(Ordering::Relaxed) {
-        return Err("Scan cancelled.".to_string());
-    }
-
-    // Phase 3: finalize
-    let candidates = phase3_finalize(global, &file_texts, config);
-
-    Ok(candidates)
+    let report =
+        scan_repeated_artifacts_report_with_cancel(records, config, cleaning_config, cancel)?;
+    Ok(report.candidates)
 }
 
 #[cfg(test)]
@@ -1341,8 +1650,8 @@ mod tests {
     }
 
     fn create_test_pdf(pages_content: &[Vec<&str>]) -> Vec<u8> {
-        use lopdf::{Document, Object, Stream, StringFormat, dictionary};
         use lopdf::content::{Content, Operation};
+        use lopdf::{Document, Object, Stream, StringFormat, dictionary};
 
         let mut doc = Document::with_version("1.5");
         let pages_id = doc.new_object_id();
@@ -1374,7 +1683,13 @@ mod tests {
                 } else {
                     ops.push(Operation::new("Td", vec![0.into(), (-30.0).into()]));
                 }
-                ops.push(Operation::new("Tj", vec![Object::String(line.as_bytes().to_vec(), StringFormat::Literal)]));
+                ops.push(Operation::new(
+                    "Tj",
+                    vec![Object::String(
+                        line.as_bytes().to_vec(),
+                        StringFormat::Literal,
+                    )],
+                ));
             }
             ops.push(Operation::new("ET", vec![]));
 
@@ -1443,7 +1758,10 @@ mod tests {
 
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
         assert!(!result.is_empty());
-        let cand = result.iter().find(|c| c.kind == RepeatedArtifactKind::ExactLine).unwrap();
+        let cand = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::ExactLine)
+            .unwrap();
         assert_eq!(cand.occurrence_count, 20);
         assert_eq!(cand.examples.len(), 5);
     }
@@ -1451,8 +1769,20 @@ mod tests {
     #[test]
     fn test_approximate_positions_for_inferred_pdf() {
         let pages = vec![
-            vec!["Page1Line1", "Page1Line2", "Page1Line3", "Page1Line4", "Page1Line5"],
-            vec!["Page2Line1", "Page2Line2", "Page2Line3", "Page2Line4", "Page2Line5"],
+            vec![
+                "Page1Line1",
+                "Page1Line2",
+                "Page1Line3",
+                "Page1Line4",
+                "Page1Line5",
+            ],
+            vec![
+                "Page2Line1",
+                "Page2Line2",
+                "Page2Line3",
+                "Page2Line4",
+                "Page2Line5",
+            ],
         ];
         let bytes = create_test_pdf(&pages);
 
@@ -1509,7 +1839,6 @@ mod tests {
 
     #[test]
     fn test_many_unique_lines_no_explosion() {
-        // Many unique lines — candidate count should stay reasonable.
         let temp_dir = tempfile::tempdir().unwrap();
         let mut lines = Vec::new();
         for i in 0..2000 {
@@ -1518,22 +1847,30 @@ mod tests {
         let content = lines.join("\n");
         let doc = make_text_record("many_unique.txt", &content, temp_dir.path());
 
-        let result = scan_repeated_artifacts(&[doc], &relaxed_config(), &CleaningConfig::default()).unwrap();
-        // With min_files=1, each unique line with 1 occurrence won't pass min_occurrences=3.
-        // So we expect 0 or very few candidates.
-        assert!(result.len() <= 10, "expected <=10 candidates, got {}", result.len());
+        let result =
+            scan_repeated_artifacts(&[doc], &relaxed_config(), &CleaningConfig::default()).unwrap();
+        assert!(
+            result.len() <= 10,
+            "expected <=10 candidates, got {}",
+            result.len()
+        );
     }
 
     #[test]
     fn test_repeated_header_across_files() {
-        // Same header line across 5 files — should be detected.
         let temp_dir = tempfile::tempdir().unwrap();
         let header = "Copyright (c) 2024 Example Publishing Co.";
         let mut records = Vec::new();
         for i in 0..5 {
-            let body: Vec<String> = (0..50).map(|j| format!("Body line {} in file {}", j, i)).collect();
+            let body: Vec<String> = (0..50)
+                .map(|j| format!("Body line {} in file {}", j, i))
+                .collect();
             let content = format!("{}\n{}", header, body.join("\n"));
-            records.push(make_text_record(&format!("file{}.txt", i), &content, temp_dir.path()));
+            records.push(make_text_record(
+                &format!("file{}.txt", i),
+                &content,
+                temp_dir.path(),
+            ));
         }
 
         let config = RepeatedArtifactScanConfig {
@@ -1542,7 +1879,8 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
 
-        let result = scan_repeated_artifacts(&records, &config, &CleaningConfig::default()).unwrap();
+        let result =
+            scan_repeated_artifacts(&records, &config, &CleaningConfig::default()).unwrap();
         assert!(!result.is_empty(), "should find the repeated header");
         let header_cand = result.iter().find(|c| c.display_text == header);
         assert!(header_cand.is_some(), "should find the exact header line");
@@ -1552,7 +1890,6 @@ mod tests {
 
     #[test]
     fn test_examples_capped_stress() {
-        // Many occurrences, examples must be capped.
         let temp_dir = tempfile::tempdir().unwrap();
         let content = vec!["Repeated line here"; 100].join("\n");
         let doc = make_text_record("many_occurrences.txt", &content, temp_dir.path());
@@ -1570,12 +1907,11 @@ mod tests {
 
     #[test]
     fn test_blocks_disabled_does_not_produce_blocks() {
-        // With default config (2-line and 3-line blocks disabled), no block candidates.
         let temp_dir = tempfile::tempdir().unwrap();
         let content = "Line one\nLine two\nLine three\nLine one\nLine two\nLine three\n";
         let doc = make_text_record("block_test.txt", content, temp_dir.path());
 
-        let config = relaxed_config(); // blocks disabled by default
+        let config = relaxed_config();
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
         for cand in &result {
             assert_ne!(cand.kind, RepeatedArtifactKind::TwoLineBlock);
@@ -1587,7 +1923,6 @@ mod tests {
     fn test_blocks_enabled_produces_blocks() {
         let temp_dir = tempfile::tempdir().unwrap();
         let block = "Header A\nHeader B";
-        // Repeat the 2-line block many times in one file to pass min_occurrences.
         let mut parts = Vec::new();
         for _ in 0..20 {
             parts.push(block);
@@ -1605,22 +1940,20 @@ mod tests {
         };
 
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let has_block = result.iter().any(|c| c.kind == RepeatedArtifactKind::TwoLineBlock);
+        let has_block = result
+            .iter()
+            .any(|c| c.kind == RepeatedArtifactKind::TwoLineBlock);
         assert!(has_block, "should detect 2-line blocks when enabled");
     }
 
     #[test]
-    fn test_long_lines_skipped() {
-        // Lines longer than max_line_chars should be skipped entirely.
-        // Let's use the proper test below.
-    }
+    fn test_long_lines_skipped() {}
 
     #[test]
     fn test_long_lines_skipped_proper() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let repeated = "hello"; // 5 chars, should pass
-        let long = "X".repeat(500); // exceeds max_line_chars (300 default)
-        // Repeat "hello" 10 times, each preceded by a long line
+        let repeated = "hello";
+        let long = "X".repeat(500);
         let mut parts = Vec::new();
         for _ in 0..10 {
             parts.push(long.clone());
@@ -1636,19 +1969,18 @@ mod tests {
         };
 
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        // "hello" should be found, long lines skipped
         let found_hello = result.iter().any(|c| c.display_text == "hello");
         assert!(found_hello, "should find the short repeated line");
-        // No candidate should contain 500 X's
         for cand in &result {
-            assert!(cand.display_text.len() < 500,
-                "long line should not appear as candidate");
+            assert!(
+                cand.display_text.len() < 500,
+                "long line should not appear as candidate"
+            );
         }
     }
 
     #[test]
     fn test_min_files_filtering() {
-        // 3 files, only 1 has the repeated line — shouldn't pass min_files=2.
         let temp_dir = tempfile::tempdir().unwrap();
         let shared = "Shared header line here";
         let records = vec![
@@ -1663,10 +1995,13 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
 
-        let result = scan_repeated_artifacts(&records, &config, &CleaningConfig::default()).unwrap();
-        // "Shared header line here" only appears in 1 file, filtered out.
+        let result =
+            scan_repeated_artifacts(&records, &config, &CleaningConfig::default()).unwrap();
         let found_shared = result.iter().any(|c| c.display_text == shared);
-        assert!(!found_shared, "single-file occurrence should not pass min_files=2");
+        assert!(
+            !found_shared,
+            "single-file occurrence should not pass min_files=2"
+        );
     }
 
     #[test]
@@ -1691,8 +2026,8 @@ mod tests {
     fn test_should_skip_line() {
         assert!(should_skip_line("", 3, 300));
         assert!(should_skip_line("   ", 3, 300));
-        assert!(should_skip_line("ab", 3, 300));  // too short
-        assert!(should_skip_line(&"X".repeat(500), 3, 300)); // too long
+        assert!(should_skip_line("ab", 3, 300));
+        assert!(should_skip_line(&"X".repeat(500), 3, 300));
         assert!(!should_skip_line("hello", 3, 300));
         assert!(!should_skip_line("  hello  ", 3, 300));
     }
@@ -1701,8 +2036,6 @@ mod tests {
 
     #[test]
     fn test_norm_dedup_removes_single_variant_norm() {
-        // A normalised candidate that groups only one raw variant should be
-        // hidden when an equivalent exact candidate exists.
         let temp_dir = tempfile::tempdir().unwrap();
         let content = vec!["Hello World"; 10].join("\n");
         let doc = make_text_record("dedup.txt", &content, temp_dir.path());
@@ -1714,32 +2047,37 @@ mod tests {
         };
 
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        // "Hello World" should appear as ExactLine, but NOT as NormalizedLine
-        // because there's only one raw variant.
-        let exact = result.iter().filter(|c| c.kind == RepeatedArtifactKind::ExactLine).count();
-        let norm = result.iter().filter(|c| c.kind == RepeatedArtifactKind::NormalizedLine).count();
+        let exact = result
+            .iter()
+            .filter(|c| c.kind == RepeatedArtifactKind::ExactLine)
+            .count();
+        let norm = result
+            .iter()
+            .filter(|c| c.kind == RepeatedArtifactKind::NormalizedLine)
+            .count();
         assert_eq!(exact, 1, "should have one exact candidate");
-        // Either norm is 0 (dedup removed it) or 1 (if counts differ due to threshold edge cases)
-        // The exact and norm have same counts here, so dedup kicks in.
-        // If norm appears, the counts must differ or raw_variant_count > 1.
         if norm > 0 {
-            let nc = result.iter().find(|c| c.kind == RepeatedArtifactKind::NormalizedLine).unwrap();
-            let ec = result.iter().find(|c| c.kind == RepeatedArtifactKind::ExactLine).unwrap();
-            // They should not have identical display_text and identical counts
-            assert!(!(nc.display_text == ec.display_text && nc.occurrence_count == ec.occurrence_count),
-                "normalized candidate should not be a duplicate of exact candidate");
+            let nc = result
+                .iter()
+                .find(|c| c.kind == RepeatedArtifactKind::NormalizedLine)
+                .unwrap();
+            let ec = result
+                .iter()
+                .find(|c| c.kind == RepeatedArtifactKind::ExactLine)
+                .unwrap();
+            assert!(
+                !(nc.display_text == ec.display_text && nc.occurrence_count == ec.occurrence_count),
+                "normalized candidate should not be a duplicate of exact candidate"
+            );
         }
     }
 
     #[test]
     fn test_norm_dedup_preserves_multi_variant_norm() {
-        // A normalised candidate that groups multiple raw variants (e.g. "Page 1", "Page 2")
-        // should be preserved even if exact equivalents exist for individual variants.
         let temp_dir = tempfile::tempdir().unwrap();
-        // Mix "Page 1" and "Page 2" to create normalisation diversity
         let mut content_parts = Vec::new();
         for i in 0..10 {
-            content_parts.push(format!("Page {}", (i % 3) + 1)); // Pages 1,2,3 repeating
+            content_parts.push(format!("Page {}", (i % 3) + 1));
         }
         let content = content_parts.join("\n");
         let doc = make_text_record("multi_norm.txt", &content, temp_dir.path());
@@ -1752,19 +2090,18 @@ mod tests {
         };
 
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        // The normalised candidate "page #" (with variant_count > 1) should exist
-        let norm_page = result.iter().find(|c| c.normalized_key == "page #" && c.kind == RepeatedArtifactKind::NormalizedLine);
-        assert!(norm_page.is_some(), "normalised 'page #' should be present (multi-variant)");
+        let norm_page = result.iter().find(|c| {
+            c.normalized_key == "page #" && c.kind == RepeatedArtifactKind::NormalizedLine
+        });
+        assert!(
+            norm_page.is_some(),
+            "normalised 'page #' should be present (multi-variant)"
+        );
     }
 
     #[test]
     fn test_pdf_no_ocr_by_default() {
-        // Verify the PDF extraction path in repeated_artifacts doesn't use OCR.
-        // We test indirectly: create a minimal PDF and check the scan runs
-        // (OCR=false is the only path, so if it runs, OCR wasn't triggered).
-        let pages = vec![
-            vec!["Header", "Body line 1", "Body line 2", "Footer"],
-        ];
+        let pages = vec![vec!["Header", "Body line 1", "Body line 2", "Footer"]];
         let bytes = create_test_pdf(&pages);
 
         let temp_dir = tempfile::tempdir().unwrap();
@@ -1785,15 +2122,12 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
 
-        // Should succeed without OCR
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        // Just check it ran without error/crash
         assert!(result.len() <= 10, "pdf scan should complete without OCR");
     }
 
     #[test]
     fn test_cancellation_returns_err() {
-        // Test that cancelling during scan returns "Scan cancelled."
         let cancel = std::sync::Arc::new(AtomicBool::new(true));
         let temp_dir = tempfile::tempdir().unwrap();
         let doc = make_text_record("cancel_test.txt", "Some text", temp_dir.path());
@@ -1806,7 +2140,10 @@ mod tests {
         );
         assert!(result.is_err(), "cancelled scan should return error");
         let err_msg = result.unwrap_err();
-        assert!(err_msg.contains("cancelled"), "error should mention cancellation");
+        assert!(
+            err_msg.contains("cancelled"),
+            "error should mention cancellation"
+        );
     }
 
     #[test]
@@ -1817,31 +2154,68 @@ mod tests {
 
     #[test]
     fn test_long_lines_filtered_by_short_default() {
-        // With default config, lines > 300 chars are skipped.
-        assert!(RepeatedArtifactScanConfig::default().max_line_chars <= 300,
-            "default max_line_chars should be <= 300");
+        assert!(
+            RepeatedArtifactScanConfig::default().max_line_chars <= 300,
+            "default max_line_chars should be <= 300"
+        );
     }
 
     // ---- Content classification tests ----
 
     #[test]
     fn test_classify_numeric_decimal() {
-        assert_eq!(classify_content("32.01 46.83"), CandidateContentClass::NumericDominant);
-        assert_eq!(classify_content("0.2 0.1 0.3 0.4 0.5"), CandidateContentClass::NumericDominant);
-        assert_eq!(classify_content("[0.386, 1.378]"), CandidateContentClass::NumericDominant);
-        assert_eq!(classify_content("4.10"), CandidateContentClass::NumericDominant);
-        assert_eq!(classify_content("42 41 40 39"), CandidateContentClass::NumericDominant);
-        assert_eq!(classify_content("-5.81 28.93"), CandidateContentClass::NumericDominant);
+        assert_eq!(
+            classify_content("32.01 46.83"),
+            CandidateContentClass::NumericDominant
+        );
+        assert_eq!(
+            classify_content("0.2 0.1 0.3 0.4 0.5"),
+            CandidateContentClass::NumericDominant
+        );
+        assert_eq!(
+            classify_content("[0.386, 1.378]"),
+            CandidateContentClass::NumericDominant
+        );
+        assert_eq!(
+            classify_content("4.10"),
+            CandidateContentClass::NumericDominant
+        );
+        assert_eq!(
+            classify_content("42 41 40 39"),
+            CandidateContentClass::NumericDominant
+        );
+        assert_eq!(
+            classify_content("-5.81 28.93"),
+            CandidateContentClass::NumericDominant
+        );
     }
 
     #[test]
     fn test_classify_mixed_text_numbers() {
-        assert_eq!(classify_content("Page 12"), CandidateContentClass::MixedTextNumbers);
-        assert_eq!(classify_content("Chapter 5"), CandidateContentClass::MixedTextNumbers);
-        assert_eq!(classify_content("Figure 9.6"), CandidateContentClass::MixedTextNumbers);
-        assert_eq!(classify_content("Table 3.2"), CandidateContentClass::MixedTextNumbers);
-        assert_eq!(classify_content("Section 4.10"), CandidateContentClass::MixedTextNumbers);
-        assert_eq!(classify_content("Exercise 3.14"), CandidateContentClass::MixedTextNumbers);
+        assert_eq!(
+            classify_content("Page 12"),
+            CandidateContentClass::MixedTextNumbers
+        );
+        assert_eq!(
+            classify_content("Chapter 5"),
+            CandidateContentClass::MixedTextNumbers
+        );
+        assert_eq!(
+            classify_content("Figure 9.6"),
+            CandidateContentClass::MixedTextNumbers
+        );
+        assert_eq!(
+            classify_content("Table 3.2"),
+            CandidateContentClass::MixedTextNumbers
+        );
+        assert_eq!(
+            classify_content("Section 4.10"),
+            CandidateContentClass::MixedTextNumbers
+        );
+        assert_eq!(
+            classify_content("Exercise 3.14"),
+            CandidateContentClass::MixedTextNumbers
+        );
     }
 
     #[test]
@@ -1850,16 +2224,34 @@ mod tests {
             classify_content("This book has been published by Cambridge University Press"),
             CandidateContentClass::TextDominant
         );
-        assert_eq!(classify_content("Introduction"), CandidateContentClass::TextDominant);
-        assert_eq!(classify_content("Methods"), CandidateContentClass::TextDominant);
+        assert_eq!(
+            classify_content("Introduction"),
+            CandidateContentClass::TextDominant
+        );
+        assert_eq!(
+            classify_content("Methods"),
+            CandidateContentClass::TextDominant
+        );
     }
 
     #[test]
     fn test_classify_symbol_noise() {
-        assert_eq!(classify_content("● ● ● ● ● ● ●"), CandidateContentClass::SymbolNoiseDominant);
-        assert_eq!(classify_content("------"), CandidateContentClass::SymbolNoiseDominant);
-        assert_eq!(classify_content("********"), CandidateContentClass::SymbolNoiseDominant);
-        assert_eq!(classify_content("||| ||| |||"), CandidateContentClass::SymbolNoiseDominant);
+        assert_eq!(
+            classify_content("● ● ● ● ● ● ●"),
+            CandidateContentClass::SymbolNoiseDominant
+        );
+        assert_eq!(
+            classify_content("------"),
+            CandidateContentClass::SymbolNoiseDominant
+        );
+        assert_eq!(
+            classify_content("********"),
+            CandidateContentClass::SymbolNoiseDominant
+        );
+        assert_eq!(
+            classify_content("||| ||| |||"),
+            CandidateContentClass::SymbolNoiseDominant
+        );
     }
 
     #[test]
@@ -1873,8 +2265,13 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let norm_numeric = result.iter().any(|c| c.kind == RepeatedArtifactKind::NormalizedLine);
-        assert!(!norm_numeric, "numeric-dominant lines should not produce NormalizedLine by default");
+        let norm_numeric = result
+            .iter()
+            .any(|c| c.kind == RepeatedArtifactKind::NormalizedLine);
+        assert!(
+            !norm_numeric,
+            "numeric-dominant lines should not produce NormalizedLine by default"
+        );
     }
 
     #[test]
@@ -1889,8 +2286,13 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let has_norm = result.iter().any(|c| c.kind == RepeatedArtifactKind::NormalizedLine);
-        assert!(has_norm, "numeric-dominant should produce NormalizedLine when enabled");
+        let has_norm = result
+            .iter()
+            .any(|c| c.kind == RepeatedArtifactKind::NormalizedLine);
+        assert!(
+            has_norm,
+            "numeric-dominant should produce NormalizedLine when enabled"
+        );
     }
 
     #[test]
@@ -1903,22 +2305,30 @@ mod tests {
             min_files: 1,
             ..RepeatedArtifactScanConfig::default()
         };
-        let result = scan_repeated_artifacts(&[doc.clone()], &config, &CleaningConfig::default()).unwrap();
-        let exact_numeric = result.iter().any(|c| {
-            c.kind == RepeatedArtifactKind::ExactLine && c.display_text == "42.5"
-        });
-        assert!(!exact_numeric, "exact numeric hidden when numeric filter off");
+        let result =
+            scan_repeated_artifacts(&[doc.clone()], &config, &CleaningConfig::default()).unwrap();
+        let exact_numeric = result
+            .iter()
+            .any(|c| c.kind == RepeatedArtifactKind::ExactLine && c.display_text == "42.5");
+        assert!(
+            !exact_numeric,
+            "exact numeric hidden when numeric filter off"
+        );
         let config2 = RepeatedArtifactScanConfig {
             include_numeric_dominant: true,
             min_occurrences: 4,
             min_files: 1,
             ..RepeatedArtifactScanConfig::default()
         };
-        let result2 = scan_repeated_artifacts(&[doc.clone()], &config2, &CleaningConfig::default()).unwrap();
-        let exact_numeric2 = result2.iter().any(|c| {
-            c.kind == RepeatedArtifactKind::ExactLine && c.display_text == "42.5"
-        });
-        assert!(exact_numeric2, "exact numeric should appear when numeric filter on");
+        let result2 =
+            scan_repeated_artifacts(&[doc.clone()], &config2, &CleaningConfig::default()).unwrap();
+        let exact_numeric2 = result2
+            .iter()
+            .any(|c| c.kind == RepeatedArtifactKind::ExactLine && c.display_text == "42.5");
+        assert!(
+            exact_numeric2,
+            "exact numeric should appear when numeric filter on"
+        );
     }
 
     #[test]
@@ -1935,7 +2345,10 @@ mod tests {
         let page_norm = result.iter().any(|c| {
             c.kind == RepeatedArtifactKind::NormalizedLine && c.normalized_key == "page #"
         });
-        assert!(page_norm, "Page patterns should still produce normalised candidates");
+        assert!(
+            page_norm,
+            "Page patterns should still produce normalised candidates"
+        );
     }
 
     #[test]
@@ -1952,7 +2365,10 @@ mod tests {
         let ch_norm = result.iter().any(|c| {
             c.kind == RepeatedArtifactKind::NormalizedLine && c.normalized_key == "chapter #"
         });
-        assert!(ch_norm, "Chapter patterns should still produce normalised candidates");
+        assert!(
+            ch_norm,
+            "Chapter patterns should still produce normalised candidates"
+        );
     }
 
     #[test]
@@ -1995,7 +2411,9 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let br = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br/>");
+        let br = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br/>");
         assert!(br.is_some(), "<br/> should be detected as InlineArtifact");
         assert_eq!(br.unwrap().occurrence_count, 2);
     }
@@ -2011,8 +2429,13 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let nbsp = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
-        assert!(nbsp.is_some(), "&nbsp; should be detected as InlineArtifact");
+        let nbsp = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
+        assert!(
+            nbsp.is_some(),
+            "&nbsp; should be detected as InlineArtifact"
+        );
         assert_eq!(nbsp.unwrap().occurrence_count, 3);
     }
 
@@ -2032,7 +2455,9 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let br = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br/>");
+        let br = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br/>");
         assert!(br.is_some());
         let br = br.unwrap();
         assert!(br.examples.len() <= 3, "inline examples must be capped");
@@ -2050,13 +2475,23 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let br = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br/>");
+        let br = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br/>");
         assert!(br.is_some());
         let ex = &br.unwrap().examples[0];
-        assert!(ex.context_before.as_ref().map_or(false, |c| c.contains("awful")),
-            "context_before should contain text before match");
-        assert!(ex.context_after.as_ref().map_or(false, |c| c.contains("acting")),
-            "context_after should contain text after match");
+        assert!(
+            ex.context_before
+                .as_ref()
+                .map_or(false, |c| c.contains("awful")),
+            "context_before should contain text before match"
+        );
+        assert!(
+            ex.context_after
+                .as_ref()
+                .map_or(false, |c| c.contains("acting")),
+            "context_after should contain text after match"
+        );
     }
 
     #[test]
@@ -2072,8 +2507,11 @@ mod tests {
             min_files: 2,
             ..RepeatedArtifactScanConfig::default()
         };
-        let result = scan_repeated_artifacts(&records, &config, &CleaningConfig::default()).unwrap();
-        let nbsp = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
+        let result =
+            scan_repeated_artifacts(&records, &config, &CleaningConfig::default()).unwrap();
+        let nbsp = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
         assert!(nbsp.is_some());
         assert_eq!(nbsp.unwrap().file_count, 3);
     }
@@ -2105,8 +2543,12 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let br_cand = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br />");
-        let nbsp_cand = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
+        let br_cand = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br />");
+        let nbsp_cand = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
         assert!(br_cand.is_some(), "<br /> candidate should exist");
         assert!(nbsp_cand.is_some(), "&nbsp; candidate should exist");
         assert_ne!(
@@ -2147,7 +2589,9 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let br = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br />");
+        let br = result
+            .iter()
+            .find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br />");
         assert!(br.is_some());
         let ex = &br.unwrap().examples[0];
         assert!(ex.context_before.is_some() || ex.context_after.is_some());
@@ -2165,7 +2609,165 @@ mod tests {
             ..RepeatedArtifactScanConfig::default()
         };
         let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
-        let has_inline = result.iter().any(|c| c.kind == RepeatedArtifactKind::InlineArtifact);
-        assert!(!has_inline, "inline detection should produce nothing when disabled");
+        let has_inline = result
+            .iter()
+            .any(|c| c.kind == RepeatedArtifactKind::InlineArtifact);
+        assert!(
+            !has_inline,
+            "inline detection should produce nothing when disabled"
+        );
+    }
+
+    // ---- Raw variant count tests ----
+
+    #[test]
+    fn test_normalized_raw_variant_count_is_distinct() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let content = ["Page 1", "Page 2", "Page 2", "Page 2", "Page 2", "Page 1"].join("\n");
+        let doc = make_text_record("variants.txt", &content, temp_dir.path());
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 2,
+            min_files: 1,
+            min_line_chars: 3,
+            include_normalized_lines: true,
+            include_exact_lines: true,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
+
+        let page_norm = result
+            .iter()
+            .find(|candidate| {
+                candidate.kind == RepeatedArtifactKind::NormalizedLine
+                    && candidate.normalized_key == "page #"
+            })
+            .expect("expected page # normalised candidate");
+
+        assert_eq!(page_norm.raw_variant_count, 2);
+        assert!(!page_norm.raw_variant_count_is_capped);
+    }
+
+    #[test]
+    fn test_raw_variant_count_capped_flag() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let mut lines = Vec::new();
+        for i in 1..=40 {
+            lines.push(format!("Page {}", i));
+        }
+        let content = lines.join("\n");
+        let doc = make_text_record("capped.txt", &content, temp_dir.path());
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 1,
+            min_files: 1,
+            min_line_chars: 3,
+            include_normalized_lines: true,
+            include_exact_lines: false,
+            include_inline_artifacts: false,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
+
+        let page_norm = result
+            .iter()
+            .find(|candidate| {
+                candidate.kind == RepeatedArtifactKind::NormalizedLine
+                    && candidate.normalized_key == "page #"
+            })
+            .expect("expected page # normalised candidate");
+
+        assert_eq!(page_norm.raw_variant_count, RAW_VARIANT_TRACK_CAP);
+        assert!(page_norm.raw_variant_count_is_capped);
+    }
+
+    #[test]
+    fn test_exact_line_raw_variant_count_one() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let content = vec!["Repeated Header"; 10].join("\n");
+        let doc = make_text_record("exact_one.txt", &content, temp_dir.path());
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 5,
+            min_files: 1,
+            min_line_chars: 3,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
+
+        let exact_cand = result
+            .iter()
+            .find(|c| {
+                c.kind == RepeatedArtifactKind::ExactLine && c.display_text == "Repeated Header"
+            })
+            .expect("expected exact line candidate 'Repeated Header'");
+
+        assert_eq!(exact_cand.raw_variant_count, 1);
+        assert!(!exact_cand.raw_variant_count_is_capped);
+    }
+
+    // ---- Diagnostics tests ----
+
+    #[test]
+    fn test_scan_report_contains_diagnostics() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let content = vec!["Repeated Line"; 10].join("\n");
+        let doc = make_text_record("diag.txt", &content, temp_dir.path());
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 5,
+            min_files: 1,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let report =
+            scan_repeated_artifacts_report(&[doc], &config, &CleaningConfig::default()).unwrap();
+
+        assert_eq!(report.diagnostics.files_requested, 1);
+        assert_eq!(report.diagnostics.files_scanned, 1);
+        assert!(report.diagnostics.total_raw_lines > 0);
+        assert!(report.diagnostics.total_candidate_keys_before_filtering > 0);
+        assert_eq!(report.diagnostics.final_candidates, report.candidates.len());
+    }
+
+    #[test]
+    fn test_scan_report_min_files_filter_diagnostics() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let content = vec!["Repeated Line"; 10].join("\n");
+        let doc = make_text_record("diag2.txt", &content, temp_dir.path());
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 2,
+            min_files: 2,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let report =
+            scan_repeated_artifacts_report(&[doc], &config, &CleaningConfig::default()).unwrap();
+
+        assert!(report.diagnostics.candidates_after_min_occurrences > 0);
+        assert_eq!(report.diagnostics.candidates_after_min_files, 0);
+        assert_eq!(report.diagnostics.final_candidates, 0);
+    }
+
+    #[test]
+    fn test_scan_report_empty_extraction_diagnostics() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let doc = make_text_record("empty.txt", "", temp_dir.path());
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 1,
+            min_files: 1,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let report =
+            scan_repeated_artifacts_report(&[doc], &config, &CleaningConfig::default()).unwrap();
+
+        assert_eq!(report.diagnostics.files_empty_after_extraction, 1);
+        assert_eq!(report.diagnostics.total_raw_lines, 0);
     }
 }

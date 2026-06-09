@@ -30,7 +30,6 @@ fn main() {
                 max_chars_per_file: 200,
                 include_paths: true,
                 max_files: Some(5),
-
             };
 
             match preview_files(&report.files, &options) {

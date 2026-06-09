@@ -1,6 +1,6 @@
 use corpusaid_core::{
-    clean_text, export_corpus, preview_processed_files, scan_directory, CleaningConfig,
-    ExportOptions, PreviewOptions,
+    CleaningConfig, ExportOptions, PreviewOptions, clean_text, export_corpus,
+    preview_processed_files, scan_directory,
 };
 use std::fs;
 use std::path::Path;
@@ -14,7 +14,9 @@ fn test_end_to_end_corpus_pipeline() {
 
     // 2. Scan the directory
     let mut scan_report = scan_directory(&fixtures_dir).expect("Failed to scan directory");
-    scan_report.files.retain(|f| !f.source_path.to_string_lossy().contains("non-tracked"));
+    scan_report
+        .files
+        .retain(|f| !f.source_path.to_string_lossy().contains("non-tracked"));
     scan_report.summary.files_supported = scan_report.files.len();
 
     assert_eq!(scan_report.summary.files_supported, 20);
@@ -33,20 +35,23 @@ fn test_end_to_end_corpus_pipeline() {
         max_chars_per_file: 50,
         include_paths: true,
         max_files: None,
-
     };
     let preview_result = preview_processed_files(&scan_report.files, &preview_options, &config)
         .expect("Failed to preview files");
 
     assert_eq!(preview_result.files.len(), 20);
-    assert!(preview_result
-        .files
-        .iter()
-        .any(|p| p.relative_path.to_string_lossy().contains("clean.txt")));
-    assert!(preview_result
-        .files
-        .iter()
-        .any(|p| p.relative_path.to_string_lossy().contains("dirty.txt")));
+    assert!(
+        preview_result
+            .files
+            .iter()
+            .any(|p| p.relative_path.to_string_lossy().contains("clean.txt"))
+    );
+    assert!(
+        preview_result
+            .files
+            .iter()
+            .any(|p| p.relative_path.to_string_lossy().contains("dirty.txt"))
+    );
 
     // Ensure the dirty preview shows the text has been cleaned (e.g. no PAGE artifacts)
     for file in &preview_result.files {
@@ -61,11 +66,10 @@ fn test_end_to_end_corpus_pipeline() {
 
     // 5. Export Corpus
     let temp_dir = TempDir::new().expect("Failed to create temp dir");
-    let export_options = ExportOptions { 
+    let export_options = ExportOptions {
         app_name: "IntegrationTest".to_string(),
         app_version: Some("1.0.0".to_string()),
         overwrite: true,
-
     };
 
     let export_report = export_corpus(
@@ -82,12 +86,12 @@ fn test_end_to_end_corpus_pipeline() {
     // 6. Verify exported structure and content
     let texts_dir = temp_dir.path().join("texts");
     assert!(texts_dir.exists());
-    
+
     // We don't know the exact filenames because export_corpus prepends indexing, e.g. "0001_clean_hash.txt"
     // So we just check there are 2 files in texts_dir
     let exported_files_count = fs::read_dir(&texts_dir).unwrap().count();
     assert_eq!(exported_files_count, 20);
-    
+
     assert!(temp_dir.path().join("manifest.json").exists());
     assert!(temp_dir.path().join("config.json").exists());
     assert!(temp_dir.path().join("warnings.json").exists());
@@ -98,9 +102,9 @@ fn test_end_to_end_corpus_pipeline() {
 fn test_clean_text_direct_api() {
     let mut config = CleaningConfig::default();
     config.lowercase = true;
-    
+
     let original = "HELLO WORLD\nThis is normal.\n";
     let cleaned = clean_text(original, &config);
-    
+
     assert_eq!(cleaned, "hello world\nthis is normal.\n");
 }

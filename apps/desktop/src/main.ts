@@ -1377,7 +1377,28 @@ interface RepeatedArtifactCandidate {
   risk_label: string;
   content_class: string;
   raw_variant_count: number;
+  raw_variant_count_is_capped: boolean;
   examples: RepeatedArtifactExample[];
+}
+
+interface RepeatedArtifactScanDiagnostics {
+  files_requested: number;
+  files_scanned: number;
+  files_failed_extraction: number;
+  files_empty_after_extraction: number;
+  total_raw_lines: number;
+  total_candidate_keys_before_filtering: number;
+  candidates_after_min_occurrences: number;
+  candidates_after_min_files: number;
+  final_candidates: number;
+  analysed_processed_text: boolean;
+  custom_removals_active: number;
+  max_examples_per_candidate: number;
+}
+
+interface RepeatedArtifactScanReport {
+  candidates: RepeatedArtifactCandidate[];
+  diagnostics: RepeatedArtifactScanDiagnostics;
 }
 
 let lastScanCandidates: RepeatedArtifactCandidate[] = [];
@@ -1400,6 +1421,7 @@ function initRepeatedArtifactFinder() {
   const btnAddSelectedRemovals = document.getElementById("btn-add-selected-removals") as HTMLButtonElement;
   const lblArtifactAddStatus = document.getElementById("lbl-artifact-add-status") as HTMLSpanElement;
   const artifactProcessedWarning = document.getElementById("artifact-processed-warning") as HTMLDivElement;
+  const artifactDiagnostics = document.getElementById("artifact-scan-diagnostics") as HTMLDivElement;
 
   const chkArtifactExact = document.getElementById("chk-artifact-exact") as HTMLInputElement;
   const chkArtifactNorm = document.getElementById("chk-artifact-norm") as HTMLInputElement;
@@ -1468,6 +1490,36 @@ function initRepeatedArtifactFinder() {
     btnAddSelectedRemovals.disabled = selectedCandidateIds.size === 0;
   }
 
+  function renderDiagnostics(diags: RepeatedArtifactScanDiagnostics) {
+    let parts: string[] = [];
+    parts.push(`Files: ${diags.files_scanned}/${diags.files_requested} scanned`);
+    parts.push(`Lines: ${diags.total_raw_lines.toLocaleString()}`);
+    parts.push(`Candidate keys: ${diags.total_candidate_keys_before_filtering}`);
+    parts.push(`After occurrence filter: ${diags.candidates_after_min_occurrences}`);
+    parts.push(`After file filter: ${diags.candidates_after_min_files}`);
+    parts.push(`Final: ${diags.final_candidates}`);
+
+    const failureParts: string[] = [];
+    if (diags.files_failed_extraction > 0) {
+      failureParts.push(`Extraction failures: ${diags.files_failed_extraction}`);
+    }
+    if (diags.files_empty_after_extraction > 0) {
+      failureParts.push(`Empty extractions: ${diags.files_empty_after_extraction}`);
+    }
+
+    let text = parts.join(" · ");
+    if (failureParts.length > 0) {
+      text += " · " + failureParts.join(" · ");
+    }
+
+    if (diags.analysed_processed_text && diags.custom_removals_active > 0) {
+      text += ` · Processed scan applied ${diags.custom_removals_active} active Custom Removal sequence(s).`;
+    }
+
+    artifactDiagnostics.textContent = text;
+    artifactDiagnostics.classList.remove("hidden");
+  }
+
   menuRepeatedArtifactFinder.addEventListener("click", () => {
     repeatedArtifactModal.classList.remove("hidden");
     updateProcessedWarning();
@@ -1481,6 +1533,7 @@ function initRepeatedArtifactFinder() {
     resetScanControls();
     lblScanTime.style.display = "none";
     selectedCandidateIds.clear();
+    artifactDiagnostics.classList.add("hidden");
     repeatedArtifactModal.classList.add("hidden");
   });
 
@@ -1596,7 +1649,7 @@ function initRepeatedArtifactFinder() {
     }, 500);
 
     try {
-      lastScanCandidates = await invoke<RepeatedArtifactCandidate[]>("scan_repeated_artifacts_command", {
+      const report = await invoke<RepeatedArtifactScanReport>("scan_repeated_artifacts_command", {
         records: allFiles,
         config: config,
         cleaningConfig: activeCleaningConfig,
@@ -1610,10 +1663,15 @@ function initRepeatedArtifactFinder() {
       const totalElapsed = (performance.now() - startTime) / 1000;
       lblScanTime.textContent = `Done in ${totalElapsed.toFixed(1)}s`;
 
+      lastScanCandidates = report.candidates;
+
+      // Render diagnostics
+      renderDiagnostics(report.diagnostics);
+
       // Clear stale detail panel
       artifactDetailsContent.innerHTML = `<div style="color: var(--text-muted); text-align: center; margin-top: 40px; font-size: 0.9rem;">Select a candidate to inspect examples.</div>`;
 
-      renderCandidates(lastScanCandidates);
+      renderCandidates(report.candidates, report.diagnostics);
     } catch (err) {
       if (myGen !== scanGeneration) return;
 
@@ -1649,7 +1707,7 @@ function initRepeatedArtifactFinder() {
     radio.addEventListener("change", updateProcessedWarning);
   });
 
-  function renderCandidates(candidates: RepeatedArtifactCandidate[]) {
+  function renderCandidates(candidates: RepeatedArtifactCandidate[], diagnostics: RepeatedArtifactScanDiagnostics | null) {
     selectedCandidateIds.clear();
     updateAddSelectedButtonState();
 
@@ -1657,10 +1715,25 @@ function initRepeatedArtifactFinder() {
     lblArtifactResultsCount.textContent = `${candidates.length} found`;
 
     if (candidates.length === 0) {
-      let msg = "No candidates found meeting the thresholds.";
-      if (scanWasProcessed && removalCountAtScanStart > 0) {
-        msg += `<br/><span style="font-size: 0.85rem; color: var(--text-muted);">Note: processed scans apply current Custom Removals, so already-removed artefacts will not appear. Try scanning Original extracted text to find raw artefacts.</span>`;
+      let msg: string;
+
+      if (diagnostics && diagnostics.total_raw_lines === 0) {
+        msg = "No candidates found because no text lines were extracted. Check whether the documents are scanned/image-only PDFs or whether extraction failed.";
+        if (diagnostics.files_failed_extraction > 0) {
+          msg += ` Extraction failures were reported for ${diagnostics.files_failed_extraction} file(s).`;
+        }
+      } else if (diagnostics && diagnostics.total_candidate_keys_before_filtering > 0 && diagnostics.candidates_after_min_occurrences === 0) {
+        msg = "Candidate keys were found, but none met Min Occurrences. Try lowering Min Occurrences.";
+      } else if (diagnostics && diagnostics.candidates_after_min_occurrences > 0 && diagnostics.candidates_after_min_files === 0) {
+        msg = "Candidates were found, but none appeared in enough distinct files. Try Min Files = 1 for repeated artefacts inside a single PDF/book.";
+      } else {
+        msg = "No candidates found meeting the thresholds.";
       }
+
+      if (scanWasProcessed && removalCountAtScanStart > 0) {
+        msg += " Processed scans apply current Custom Removals, so already-removed artefacts will not appear. Scan Original extracted text to rediscover raw artefacts.";
+      }
+
       tblArtifactCandidates.innerHTML = `
         <tr>
           <td colspan="8" style="padding: 20px; text-align: center; color: var(--text-muted);">${msg}</td>
@@ -1815,12 +1888,20 @@ function initRepeatedArtifactFinder() {
     metaDiv.style.background = "var(--bg-color)";
     metaDiv.style.borderRadius = "4px";
     metaDiv.style.border = "1px solid var(--border-color)";
+
+    let rawVariantsText: string;
+    if (cand.raw_variant_count_is_capped) {
+      rawVariantsText = `${cand.raw_variant_count}+`;
+    } else {
+      rawVariantsText = String(cand.raw_variant_count);
+    }
+
     metaDiv.innerHTML = `
       <span><strong>Kind:</strong> ${formatKind(cand.kind)}</span>
       <span><strong>Content:</strong> ${formatContentClass(cand.content_class)}</span>
       <span><strong>Occurrences:</strong> ${cand.occurrence_count}</span>
       <span><strong>Files:</strong> ${cand.file_count}</span>
-      <span><strong>Raw variants:</strong> ${cand.raw_variant_count}</span>
+      <span><strong>Raw variants:</strong> ${rawVariantsText}</span>
       <span><strong>Risk:</strong> ${formatRiskLabel(cand.risk_label)}</span>
     `;
     artifactDetailsContent.appendChild(metaDiv);

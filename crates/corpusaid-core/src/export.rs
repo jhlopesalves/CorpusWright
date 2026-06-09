@@ -1,4 +1,4 @@
-use crate::clean::{CleaningConfig, clean_text, PdfEmbeddedTextStrategy};
+use crate::clean::{CleaningConfig, PdfEmbeddedTextStrategy, clean_text};
 use crate::manifest::{ExportManifest, ManifestFileRecord};
 use crate::scan::{DocumentRecord, DocumentType};
 use chrono::{SecondsFormat, Utc};
@@ -16,7 +16,6 @@ pub struct ExportOptions {
     pub app_name: String,
     pub app_version: Option<String>,
     pub overwrite: bool,
-
 }
 
 impl Default for ExportOptions {
@@ -25,7 +24,6 @@ impl Default for ExportOptions {
             app_name: "CorpusAid".to_string(),
             app_version: None,
             overwrite: false,
-
         }
     }
 }
@@ -131,22 +129,24 @@ pub fn export_corpus(
             let source_hash_sha256 = sha256_hex(&source_bytes);
             let invalid_utf8 = std::str::from_utf8(&source_bytes).is_err();
             let raw_text = String::from_utf8_lossy(&source_bytes).into_owned();
-            
+
             let mut file_warnings = Vec::new();
             let mut warnings = Vec::new();
             let mut page_count = None;
-            
+
             let extraction_method = match record.document_type {
                 DocumentType::Text => Some("plain_text".to_string()),
                 DocumentType::Html => Some("html2text".to_string()),
                 DocumentType::Docx => Some("docx_zip_wordprocessingml".to_string()),
-                DocumentType::Pdf => {
-                    match cleaning_config.pdf_embedded_text_strategy {
-                        PdfEmbeddedTextStrategy::PdfiumFlat => Some("pdfium_flat".to_string()),
-                        PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn => Some("pdfium_visual_single_column".to_string()),
-                        PdfEmbeddedTextStrategy::PdfiumVisualColumnsExperimental => Some("pdfium_visual_columns_experimental".to_string()),
+                DocumentType::Pdf => match cleaning_config.pdf_embedded_text_strategy {
+                    PdfEmbeddedTextStrategy::PdfiumFlat => Some("pdfium_flat".to_string()),
+                    PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn => {
+                        Some("pdfium_visual_single_column".to_string())
                     }
-                }
+                    PdfEmbeddedTextStrategy::PdfiumVisualColumnsExperimental => {
+                        Some("pdfium_visual_columns_experimental".to_string())
+                    }
+                },
             };
 
             let original_text = if record.document_type == DocumentType::Docx {
@@ -224,9 +224,12 @@ pub fn export_corpus(
             let processed_bytes = processed_text.as_bytes();
             let processed_hash_sha256 = sha256_hex(processed_bytes);
 
-            if invalid_utf8 && record.document_type != DocumentType::Docx && record.document_type != DocumentType::Pdf {
-                let message =
-                    "Invalid UTF-8 was replaced with the Unicode replacement character.".to_string();
+            if invalid_utf8
+                && record.document_type != DocumentType::Docx
+                && record.document_type != DocumentType::Pdf
+            {
+                let message = "Invalid UTF-8 was replaced with the Unicode replacement character."
+                    .to_string();
                 file_warnings.push(message.clone());
                 warnings.push(ExportWarning {
                     source_path: Some(record.source_path.clone()),
@@ -260,7 +263,9 @@ pub fn export_corpus(
             // Emit progress if callback is provided
             let current_count = processed_count.fetch_add(1, Ordering::SeqCst) + 1;
             if let Some(cb) = &progress_callback {
-                let display_name = record.relative_path.file_name()
+                let display_name = record
+                    .relative_path
+                    .file_name()
                     .and_then(|n| n.to_str())
                     .unwrap_or("unknown");
                 cb(current_count, display_name);
@@ -676,7 +681,14 @@ mod tests {
             ..ExportOptions::default()
         };
         assert!(
-            export_corpus(&report.files, &output, &CleaningConfig::default(), &options, None).is_ok()
+            export_corpus(
+                &report.files,
+                &output,
+                &CleaningConfig::default(),
+                &options,
+                None
+            )
+            .is_ok()
         );
     }
 

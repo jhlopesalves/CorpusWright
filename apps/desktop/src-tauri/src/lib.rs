@@ -6,7 +6,7 @@ use corpusaid_core::preview::{
 use corpusaid_core::search::{search_corpus, SearchResult};
 use corpusaid_core::scan::{load_files, scan_directory, DocumentRecord, DocumentType, ScanReport};
 use corpusaid_core::repeated_artifacts::{
-    RepeatedArtifactScanConfig, RepeatedArtifactCandidate, scan_repeated_artifacts_with_cancel,
+    RepeatedArtifactScanConfig, RepeatedArtifactScanReport, scan_repeated_artifacts_report_with_cancel,
     CancellationFlag,
 };
 use serde::Serialize;
@@ -175,10 +175,10 @@ fn scan_repeated_artifacts_command(
     config: RepeatedArtifactScanConfig,
     cleaning_config: CleaningConfig,
     state: tauri::State<'_, ScanState>,
-) -> Result<Vec<RepeatedArtifactCandidate>, String> {
+) -> Result<RepeatedArtifactScanReport, String> {
     // Reset cancellation flag for this scan
     state.cancel.store(false, Ordering::Relaxed);
-    scan_repeated_artifacts_with_cancel(&records, &config, &cleaning_config, &state.cancel)
+    scan_repeated_artifacts_report_with_cancel(&records, &config, &cleaning_config, &state.cancel)
         .map_err(|e| e.to_string())
 }
 

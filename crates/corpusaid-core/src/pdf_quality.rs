@@ -128,9 +128,18 @@ pub fn evaluate(text: &str) -> (ExtractionQuality, QualityMetrics) {
         } else {
             ExtractionQuality::Good
         }
-    } else if replacement_ratio > 0.05 || symbol_ratio > 0.3 || word_like_ratio < 0.4 || alphabetic_ratio < 0.3 || average_token_length > 40.0 {
+    } else if replacement_ratio > 0.05
+        || symbol_ratio > 0.3
+        || word_like_ratio < 0.4
+        || alphabetic_ratio < 0.3
+        || average_token_length > 40.0
+    {
         ExtractionQuality::Poor
-    } else if symbol_ratio > 0.15 || word_like_ratio < 0.6 || alphabetic_ratio < 0.5 || average_token_length > 20.0 {
+    } else if symbol_ratio > 0.15
+        || word_like_ratio < 0.6
+        || alphabetic_ratio < 0.5
+        || average_token_length > 20.0
+    {
         ExtractionQuality::Suspicious
     } else {
         ExtractionQuality::Good

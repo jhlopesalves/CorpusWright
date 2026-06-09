@@ -21,9 +21,9 @@ pub fn extract_html(html: &str) -> String {
     // The library uses `html5ever` internally which gracefully handles malformed HTML.
     let extracted = html2text::config::with_decorator(html2text::render::TrivialDecorator::new())
         .string_from_read(cleaned_html.as_bytes(), 100_000);
-    
-    // Some versions of html2text can return Result depending on features, but 
-    // `html2text::from_read` in 0.13 returns a Result string, or just unwraps. 
+
+    // Some versions of html2text can return Result depending on features, but
+    // `html2text::from_read` in 0.13 returns a Result string, or just unwraps.
     // From our test, we know it returns a Result that we can unwrap, but let's be safe.
     match extracted {
         Ok(text) => text.trim().to_string(),
