@@ -960,12 +960,13 @@ async function fetchAndRenderPreviewChunk(selectedRecords: DocumentRecord[], off
 }
 
 function escapeHtml(unsafe: string) {
-  return unsafe
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+  const map: Record<string, string> = {};
+  map["&"] = String.fromCharCode(38, 97, 109, 112, 59);
+  map["<"] = String.fromCharCode(38, 108, 116, 59);
+  map[">"] = String.fromCharCode(38, 103, 116, 59);
+  map['"'] = String.fromCharCode(38, 113, 117, 111, 116, 59);
+  map["'"] = String.fromCharCode(38, 35, 48, 51, 57, 59);
+  return unsafe.replace(/[&<>"']/g, (ch) => map[ch] || ch);
 }
 
 function parseAndHighlightTables(text: string, query: string): string {
@@ -1381,6 +1382,9 @@ interface RepeatedArtifactCandidate {
 
 let lastScanCandidates: RepeatedArtifactCandidate[] = [];
 let selectedCandidateIds: Set<string> = new Set();
+/// Tracks scan state for zero-result explanation
+let scanWasProcessed = false;
+let removalCountAtScanStart = 0;
 
 function initRepeatedArtifactFinder() {
   const menuRepeatedArtifactFinder = document.getElementById("menu-repeated-artifact-finder") as HTMLDivElement;
@@ -1395,6 +1399,7 @@ function initRepeatedArtifactFinder() {
 
   const btnAddSelectedRemovals = document.getElementById("btn-add-selected-removals") as HTMLButtonElement;
   const lblArtifactAddStatus = document.getElementById("lbl-artifact-add-status") as HTMLSpanElement;
+  const artifactProcessedWarning = document.getElementById("artifact-processed-warning") as HTMLDivElement;
 
   const chkArtifactExact = document.getElementById("chk-artifact-exact") as HTMLInputElement;
   const chkArtifactNorm = document.getElementById("chk-artifact-norm") as HTMLInputElement;
@@ -1410,6 +1415,9 @@ function initRepeatedArtifactFinder() {
   const numArtifactMinOcc = document.getElementById("num-artifact-min-occ") as HTMLInputElement;
   const numArtifactMinFiles = document.getElementById("num-artifact-min-files") as HTMLInputElement;
   const numArtifactMaxCand = document.getElementById("num-artifact-max-cand") as HTMLInputElement;
+  const numArtifactMaxExamples = document.getElementById("num-artifact-max-examples") as HTMLInputElement;
+
+  const radioModes = document.querySelectorAll('input[name="artifact-text-mode"]') as NodeListOf<HTMLInputElement>;
 
   if (!menuRepeatedArtifactFinder || !repeatedArtifactModal) return;
 
@@ -1418,11 +1426,28 @@ function initRepeatedArtifactFinder() {
   let scanTimerInterval: ReturnType<typeof setInterval> | null = null;
   let currentAbortController: AbortController | null = null;
 
+  function updateProcessedWarning() {
+    const isProcessed = (document.querySelector('input[name="artifact-text-mode"]:checked') as HTMLInputElement)?.value === "processed";
+    if (isProcessed && activeCleaningConfig.remove_patterns.length > 0) {
+      const removals = activeCleaningConfig.remove_patterns;
+      const count = removals.length;
+      let previewText = `Processed scans apply ${count} active Custom Removal sequence(s).`;
+      if (count > 0) {
+        const examples = removals.slice(0, 3);
+        previewText += ` Active removals include: ${examples.join(", ")}${count > 3 ? ", ..." : ""}.`;
+      }
+      artifactProcessedWarning.textContent = previewText;
+      artifactProcessedWarning.style.display = "block";
+    } else {
+      artifactProcessedWarning.style.display = "none";
+    }
+  }
+
   function setStatus(stage: string, elapsed?: number) {
     const timeStr = elapsed !== undefined ? ` (${elapsed.toFixed(1)}s)` : "";
     tblArtifactCandidates.innerHTML = `
       <tr>
-        <td colspan="5" style="padding: 20px; text-align: center;">
+        <td colspan="8" style="padding: 20px; text-align: center;">
           <div class="spinner" style="margin: 0 auto 10px auto; width: 24px; height: 24px;"></div>
           ${stage}${timeStr}
         </td>
@@ -1445,6 +1470,7 @@ function initRepeatedArtifactFinder() {
 
   menuRepeatedArtifactFinder.addEventListener("click", () => {
     repeatedArtifactModal.classList.remove("hidden");
+    updateProcessedWarning();
   });
 
   btnCloseArtifactModal.addEventListener("click", () => {
@@ -1487,6 +1513,9 @@ function initRepeatedArtifactFinder() {
     lblArtifactAddStatus.textContent = `Added ${addedCount} sequences to Custom Removals.`;
     setTimeout(() => { lblArtifactAddStatus.textContent = ""; }, 3000);
 
+    // Update processed warning
+    updateProcessedWarning();
+
     // Refresh preview if files are selected
     if (selectedIndices.size > 0) {
       if (debounceTimer) clearTimeout(debounceTimer);
@@ -1510,6 +1539,10 @@ function initRepeatedArtifactFinder() {
     const textMode = (document.querySelector('input[name="artifact-text-mode"]:checked') as HTMLInputElement)?.value || "original";
     const analyseProcessed = textMode === "processed";
 
+    // Capture scan state at start
+    scanWasProcessed = analyseProcessed;
+    removalCountAtScanStart = activeCleaningConfig.remove_patterns.length;
+
     const config: RepeatedArtifactScanConfig = {
       analyse_processed_text: analyseProcessed,
       include_exact_lines: chkArtifactExact.checked,
@@ -1522,9 +1555,9 @@ function initRepeatedArtifactFinder() {
       include_numeric_dominant: chkArtifactNumeric.checked,
       include_symbol_noise: chkArtifactSymbol.checked,
       min_occurrences: parseInt(numArtifactMinOcc.value, 10) || 5,
-      min_files: parseInt(numArtifactMinFiles.value, 10) || 2,
+      min_files: parseInt(numArtifactMinFiles.value, 10) || 1,
       max_candidates: parseInt(numArtifactMaxCand.value, 10) || 100,
-      max_examples_per_candidate: 5,
+      max_examples_per_candidate: Math.min(Math.max(parseInt(numArtifactMaxExamples.value, 10) || 25, 1), 100),
       min_line_chars: 4,
       max_line_chars: 300,
     };
@@ -1592,7 +1625,7 @@ function initRepeatedArtifactFinder() {
         lblScanTime.textContent = "Cancelled";
         tblArtifactCandidates.innerHTML = `
           <tr>
-            <td colspan="5" style="padding: 20px; text-align: center; color: var(--text-muted);">Scan was cancelled.</td>
+            <td colspan="8" style="padding: 20px; text-align: center; color: var(--text-muted);">Scan was cancelled.</td>
           </tr>
         `;
       } else {
@@ -1600,7 +1633,7 @@ function initRepeatedArtifactFinder() {
         console.error(err);
         tblArtifactCandidates.innerHTML = `
           <tr>
-            <td colspan="5" style="padding: 20px; text-align: center; color: #ff5e5e;">Error during scan: ${errStr}</td>
+            <td colspan="8" style="padding: 20px; text-align: center; color: #ff5e5e;">Error during scan: ${errStr}</td>
           </tr>
         `;
       }
@@ -1611,6 +1644,11 @@ function initRepeatedArtifactFinder() {
     }
   });
 
+  // Listen for radio changes to update the warning
+  radioModes.forEach(radio => {
+    radio.addEventListener("change", updateProcessedWarning);
+  });
+
   function renderCandidates(candidates: RepeatedArtifactCandidate[]) {
     selectedCandidateIds.clear();
     updateAddSelectedButtonState();
@@ -1619,9 +1657,13 @@ function initRepeatedArtifactFinder() {
     lblArtifactResultsCount.textContent = `${candidates.length} found`;
 
     if (candidates.length === 0) {
+      let msg = "No candidates found meeting the thresholds.";
+      if (scanWasProcessed && removalCountAtScanStart > 0) {
+        msg += `<br/><span style="font-size: 0.85rem; color: var(--text-muted);">Note: processed scans apply current Custom Removals, so already-removed artefacts will not appear. Try scanning Original extracted text to find raw artefacts.</span>`;
+      }
       tblArtifactCandidates.innerHTML = `
         <tr>
-          <td colspan="8" style="padding: 20px; text-align: center; color: var(--text-muted);">No candidates found meeting the thresholds.</td>
+          <td colspan="8" style="padding: 20px; text-align: center; color: var(--text-muted);">${msg}</td>
         </tr>
       `;
       return;
@@ -1653,7 +1695,6 @@ function initRepeatedArtifactFinder() {
         updateAddSelectedButtonState();
       });
       tdCheck.appendChild(chk);
-      tr.appendChild(tdCheck);
 
       const tdText = document.createElement("td");
       tdText.className = "candidate-text-cell";
@@ -1757,38 +1798,14 @@ function initRepeatedArtifactFinder() {
   function showCandidateDetails(cand: RepeatedArtifactCandidate) {
     artifactDetailsContent.innerHTML = "";
 
-    // --- Normalised candidate grouping key note ---
-    if (cand.kind === "normalized_line") {
-      const normNote = document.createElement("div");
-      normNote.style.fontSize = "0.85rem";
-      normNote.style.color = "var(--text-muted)";
-      normNote.style.background = "rgba(255, 255, 100, 0.08)";
-      normNote.style.padding = "8px";
-      normNote.style.borderRadius = "4px";
-      normNote.style.borderLeft = "3px solid #d4a017";
-      normNote.innerHTML = `
-        <strong>Normalised grouping key:</strong><br/>
-        <code style="font-size:1rem;">${escapeHtml(cand.normalized_key)}</code><br/>
-        <span style="font-size:0.8rem;">This is a grouping pattern, not necessarily a literal removal string.
-        Raw variant count: ${cand.raw_variant_count}. Multiple raw text variants were grouped under this key.</span>
-      `;
-      artifactDetailsContent.appendChild(normNote);
-    }
+    const isLiteral = cand.kind === "exact_line" ||
+      cand.kind === "inline_artifact" ||
+      cand.kind === "two_line_block" ||
+      cand.kind === "three_line_block";
 
-    // --- Numeric dominance caution ---
-    if (cand.content_class === "numeric_dominant") {
-      const numericCaution = document.createElement("div");
-      numericCaution.style.fontSize = "0.8rem";
-      numericCaution.style.color = "#e8a000";
-      numericCaution.style.background = "rgba(232, 160, 0, 0.08)";
-      numericCaution.style.padding = "6px 8px";
-      numericCaution.style.borderRadius = "4px";
-      numericCaution.style.borderLeft = "3px solid #e8a000";
-      numericCaution.textContent = "Numeric-dominant candidate — review carefully. These may group unrelated tables, formulas, axis ticks, or statistical output.";
-      artifactDetailsContent.appendChild(numericCaution);
-    }
+    const isNormalized = cand.kind === "normalized_line";
 
-    // --- Header: kind, content class, variants ---
+    // --- Metadata summary box (always shown) ---
     const metaDiv = document.createElement("div");
     metaDiv.style.display = "flex";
     metaDiv.style.flexWrap = "wrap";
@@ -1808,72 +1825,97 @@ function initRepeatedArtifactFinder() {
     `;
     artifactDetailsContent.appendChild(metaDiv);
 
-    // --- Header: text + copy button ---
-    const headerDiv = document.createElement("div");
-    headerDiv.style.display = "flex";
-    headerDiv.style.justifyContent = "space-between";
-    headerDiv.style.alignItems = "center";
+    // --- Numeric dominance caution ---
+    if (cand.content_class === "numeric_dominant") {
+      const numericCaution = document.createElement("div");
+      numericCaution.style.fontSize = "0.8rem";
+      numericCaution.style.color = "#e8a000";
+      numericCaution.style.background = "rgba(232, 160, 0, 0.08)";
+      numericCaution.style.padding = "6px 8px";
+      numericCaution.style.borderRadius = "4px";
+      numericCaution.style.borderLeft = "3px solid #e8a000";
+      numericCaution.textContent = "Numeric-dominant candidate — review carefully. These may group unrelated tables, formulas, axis ticks, or statistical output.";
+      artifactDetailsContent.appendChild(numericCaution);
+    }
 
-    const textTitle = document.createElement("strong");
-    textTitle.style.fontSize = "0.95rem";
-    textTitle.style.color = "var(--text-color)";
-    textTitle.textContent = cand.kind === "normalized_line" ? "Representative Example" : "Candidate Text";
+    // --- Literal candidate display block (only for literal kinds) ---
+    if (isLiteral) {
+      const dispBlock = document.createElement("div");
+      dispBlock.className = "candidate-display-block";
+      const dispHeader = document.createElement("div");
+      dispHeader.className = "candidate-display-header";
+      dispHeader.textContent = "Candidate";
+      const dispText = document.createElement("div");
+      dispText.className = "candidate-display-text";
+      dispText.textContent = cand.display_text;
+      dispBlock.appendChild(dispHeader);
+      dispBlock.appendChild(dispText);
+      artifactDetailsContent.appendChild(dispBlock);
 
-    const copyBtn = document.createElement("button");
-    copyBtn.className = "primary-btn";
-    copyBtn.style.padding = "4px 8px";
-    copyBtn.style.fontSize = "0.8rem";
-    copyBtn.style.borderRadius = "4px";
-    copyBtn.textContent = "Copy Representative Example";
-    copyBtn.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(cand.display_text);
-        copyBtn.textContent = "Copied!";
-        setTimeout(() => { copyBtn.textContent = "Copy Representative Example"; }, 1500);
-      } catch (_) {
-        alert("Failed to copy.");
-      }
-    };
+      // Copy Candidate button for literal candidates
+      const copyBtn = document.createElement("button");
+      copyBtn.className = "btn-copy-candidate";
+      copyBtn.textContent = "Copy Candidate";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(cand.display_text);
+          copyBtn.textContent = "Copied";
+          setTimeout(() => { copyBtn.textContent = "Copy Candidate"; }, 2000);
+        } catch (_) {
+          copyBtn.textContent = "Copy failed";
+        }
+      });
+      artifactDetailsContent.appendChild(copyBtn);
+    }
 
-    headerDiv.appendChild(textTitle);
-    headerDiv.appendChild(copyBtn);
+    // --- Normalised candidate grouping key display block ---
+    if (isNormalized) {
+      const dispBlock = document.createElement("div");
+      dispBlock.className = "candidate-display-block";
+      const dispHeader = document.createElement("div");
+      dispHeader.className = "candidate-display-header";
+      dispHeader.textContent = "Normalised grouping key";
+      const dispText = document.createElement("div");
+      dispText.className = "candidate-display-text";
+      dispText.textContent = cand.normalized_key || cand.display_text;
+      dispBlock.appendChild(dispHeader);
+      dispBlock.appendChild(dispText);
+      artifactDetailsContent.appendChild(dispBlock);
 
-    const previewBox = document.createElement("pre");
-    previewBox.style.background = "var(--bg-color)";
-    previewBox.style.border = "1px solid var(--border-color)";
-    previewBox.style.borderRadius = "4px";
-    previewBox.style.padding = "8px";
-    previewBox.style.maxHeight = "120px";
-    previewBox.style.overflowY = "auto";
-    previewBox.style.whiteSpace = "pre-wrap";
-    previewBox.style.fontSize = "0.85rem";
-    previewBox.style.color = "var(--text-color)";
-    previewBox.textContent = cand.display_text;
+      // Note: no copy button for normalized candidates
+      const normNote = document.createElement("div");
+      normNote.className = "detail-note detail-note-info";
+      normNote.textContent = "This is a grouping pattern, not a literal removal string. Use the sample occurrences to inspect exact variants.";
+      artifactDetailsContent.appendChild(normNote);
+    }
 
     // --- Position summary ---
-    const posSummaryDiv = document.createElement("div");
-    posSummaryDiv.style.fontSize = "0.85rem";
-    posSummaryDiv.style.display = "flex";
-    posSummaryDiv.style.flexDirection = "column";
-    posSummaryDiv.style.gap = "4px";
-    posSummaryDiv.style.background = "var(--bg-color)";
-    posSummaryDiv.style.padding = "8px";
-    posSummaryDiv.style.borderRadius = "4px";
-    posSummaryDiv.style.border = "1px solid var(--border-color)";
+    if (cand.position_summary) {
+      const posSummaryDiv = document.createElement("div");
+      posSummaryDiv.style.fontSize = "0.85rem";
+      posSummaryDiv.style.display = "flex";
+      posSummaryDiv.style.flexDirection = "column";
+      posSummaryDiv.style.gap = "4px";
+      posSummaryDiv.style.background = "var(--bg-color)";
+      posSummaryDiv.style.padding = "8px";
+      posSummaryDiv.style.borderRadius = "4px";
+      posSummaryDiv.style.border = "1px solid var(--border-color)";
 
-    const total = cand.position_summary.top_count + cand.position_summary.middle_count + cand.position_summary.bottom_count;
-    const topPct = total > 0 ? Math.round((cand.position_summary.top_count / total) * 100) : 0;
-    const midPct = total > 0 ? Math.round((cand.position_summary.middle_count / total) * 100) : 0;
-    const botPct = total > 0 ? Math.round((cand.position_summary.bottom_count / total) * 100) : 0;
+      const total = cand.position_summary.top_count + cand.position_summary.middle_count + cand.position_summary.bottom_count;
+      const topPct = total > 0 ? Math.round((cand.position_summary.top_count / total) * 100) : 0;
+      const midPct = total > 0 ? Math.round((cand.position_summary.middle_count / total) * 100) : 0;
+      const botPct = total > 0 ? Math.round((cand.position_summary.bottom_count / total) * 100) : 0;
 
-    posSummaryDiv.innerHTML = `
-      <strong>Estimated Layout Positions (Approximate):</strong>
-      <div style="display: flex; justify-content: space-between; margin-top: 4px;">
-        <span>Top: ${cand.position_summary.top_count} (${topPct}%)</span>
-        <span>Body: ${cand.position_summary.middle_count} (${midPct}%)</span>
-        <span>Bottom: ${cand.position_summary.bottom_count} (${botPct}%)</span>
-      </div>
-    `;
+      posSummaryDiv.innerHTML = `
+        <strong>Estimated Layout Positions (Approximate):</strong>
+        <div style="display: flex; justify-content: space-between; margin-top: 4px;">
+          <span>Top: ${cand.position_summary.top_count} (${topPct}%)</span>
+          <span>Body: ${cand.position_summary.middle_count} (${midPct}%)</span>
+          <span>Bottom: ${cand.position_summary.bottom_count} (${botPct}%)</span>
+        </div>
+      `;
+      artifactDetailsContent.appendChild(posSummaryDiv);
+    }
 
     // --- Risk advisory ---
     const riskAdvisoryDiv = document.createElement("div");
@@ -1902,78 +1944,79 @@ function initRepeatedArtifactFinder() {
         advisoryText = "Notice (Advisory Only): Classification is ambiguous. Review occurrences below to check if it represents noise or content.";
     }
     riskAdvisoryDiv.textContent = advisoryText;
-
-    // --- Examples ---
-    const examplesTitle = document.createElement("strong");
-    examplesTitle.style.fontSize = "0.9rem";
-    examplesTitle.style.marginTop = "8px";
-    examplesTitle.textContent = `Sample Occurrences (Capped at ${cand.examples.length})`;
-
-    const examplesListDiv = document.createElement("div");
-    examplesListDiv.style.display = "flex";
-    examplesListDiv.style.flexDirection = "column";
-    examplesListDiv.style.gap = "8px";
-
-    cand.examples.forEach((ex, idx) => {
-      const card = document.createElement("div");
-      card.className = "artifact-example-card";
-
-      const cardHeader = document.createElement("div");
-      cardHeader.className = "artifact-example-header";
-
-      const docSpan = document.createElement("span");
-      docSpan.textContent = `Instance ${idx + 1}: ${ex.file_name}`;
-      docSpan.style.fontWeight = "600";
-      docSpan.style.overflow = "hidden";
-      docSpan.style.textOverflow = "ellipsis";
-      docSpan.title = ex.file_path;
-
-      const posSpan = document.createElement("span");
-      const pageStr = ex.page_number !== null && ex.page_number !== undefined ? `Page ~${ex.page_number} (Approx)` : "";
-      const lineStr = ex.line_number !== null && ex.line_number !== undefined ? `Line ${ex.line_number}` : "";
-      posSpan.textContent = [pageStr, lineStr].filter(Boolean).join(", ");
-
-      cardHeader.appendChild(docSpan);
-      cardHeader.appendChild(posSpan);
-
-      const cardBody = document.createElement("div");
-      cardBody.className = "artifact-example-body";
-
-      if (ex.context_before) {
-        const lineBefore = document.createElement("div");
-        lineBefore.className = "artifact-context-line";
-        lineBefore.textContent = ex.context_before;
-        cardBody.appendChild(lineBefore);
-      }
-
-      const lineMatched = document.createElement("div");
-      lineMatched.className = "artifact-matched-line";
-      lineMatched.textContent = ex.matched_text;
-      cardBody.appendChild(lineMatched);
-
-      if (ex.context_after) {
-        const lineAfter = document.createElement("div");
-        lineAfter.className = "artifact-context-line";
-        lineAfter.textContent = ex.context_after;
-        cardBody.appendChild(lineAfter);
-      }
-
-      card.appendChild(cardHeader);
-      card.appendChild(cardBody);
-      examplesListDiv.appendChild(card);
-    });
-
-    artifactDetailsContent.appendChild(headerDiv);
-    artifactDetailsContent.appendChild(previewBox);
-    artifactDetailsContent.appendChild(posSummaryDiv);
     artifactDetailsContent.appendChild(riskAdvisoryDiv);
-    artifactDetailsContent.appendChild(examplesTitle);
-    artifactDetailsContent.appendChild(examplesListDiv);
+
+    // --- Sample occurrences ---
+    if (cand.examples && cand.examples.length > 0) {
+      const examplesTitle = document.createElement("strong");
+      examplesTitle.style.fontSize = "0.9rem";
+      examplesTitle.style.marginTop = "8px";
+      if (cand.occurrence_count > cand.examples.length) {
+        examplesTitle.textContent = `Sample Occurrences (showing ${cand.examples.length} of ${cand.occurrence_count})`;
+      } else {
+        examplesTitle.textContent = `Sample Occurrences (showing all ${cand.examples.length})`;
+      }
+
+      const examplesListDiv = document.createElement("div");
+      examplesListDiv.style.display = "flex";
+      examplesListDiv.style.flexDirection = "column";
+      examplesListDiv.style.gap = "8px";
+
+      cand.examples.forEach((ex, idx) => {
+        const card = document.createElement("div");
+        card.className = "artifact-example-card";
+
+        const cardHeader = document.createElement("div");
+        cardHeader.className = "artifact-example-header";
+
+        const docSpan = document.createElement("span");
+        docSpan.textContent = `Instance ${idx + 1}: ${ex.file_name}`;
+        docSpan.style.fontWeight = "600";
+        docSpan.style.overflow = "hidden";
+        docSpan.style.textOverflow = "ellipsis";
+        docSpan.title = ex.file_path;
+
+        const posSpan = document.createElement("span");
+        const pageStr = ex.page_number !== null && ex.page_number !== undefined ? `Page ~${ex.page_number} (Approx)` : "";
+        const lineStr = ex.line_number !== null && ex.line_number !== undefined ? `Line ${ex.line_number}` : "";
+        posSpan.textContent = [pageStr, lineStr].filter(Boolean).join(", ");
+
+        cardHeader.appendChild(docSpan);
+        cardHeader.appendChild(posSpan);
+
+        const cardBody = document.createElement("div");
+        cardBody.className = "artifact-example-body";
+
+        if (ex.context_before) {
+          const lineBefore = document.createElement("div");
+          lineBefore.className = "artifact-context-line";
+          lineBefore.textContent = ex.context_before;
+          cardBody.appendChild(lineBefore);
+        }
+
+        const lineMatched = document.createElement("div");
+        lineMatched.className = "artifact-matched-line";
+        lineMatched.textContent = ex.matched_text;
+        cardBody.appendChild(lineMatched);
+
+        if (ex.context_after) {
+          const lineAfter = document.createElement("div");
+          lineAfter.className = "artifact-context-line";
+          lineAfter.textContent = ex.context_after;
+          cardBody.appendChild(lineAfter);
+        }
+
+        card.appendChild(cardHeader);
+        card.appendChild(cardBody);
+        examplesListDiv.appendChild(card);
+      });
+
+      artifactDetailsContent.appendChild(examplesTitle);
+      artifactDetailsContent.appendChild(examplesListDiv);
+    }
   }
 
   // v1 is diagnostic only — no automatic deletion.
 }
-
-document.addEventListener('DOMContentLoaded', init);
 
 document.addEventListener('DOMContentLoaded', init);

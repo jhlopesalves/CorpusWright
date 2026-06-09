@@ -1059,6 +1059,62 @@ mark.search-match.current-match {
   color: #828282;
 }
 
+/* Candidate detail panel display block */
+.candidate-display-block {
+  margin: 12px 0;
+}
+
+.candidate-display-header {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-color);
+  margin-bottom: 6px;
+}
+
+.candidate-display-text {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  line-height: 1.45;
+  color: var(--text-color);
+}
+
+.btn-copy-candidate {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.btn-copy-candidate:hover {
+  background: var(--hover-color);
+}
+
+.detail-note {
+  font-size: 0.85rem;
+  padding: 8px;
+  border-radius: 4px;
+  margin: 8px 0;
+}
+
+.detail-note-info {
+  color: var(--text-muted);
+  background: rgba(255, 255, 100, 0.08);
+  border-left: 3px solid #d4a017;
+}
+
 .artifact-example-card {
   background: var(--panel-bg);
   border: 1px solid var(--border-color);

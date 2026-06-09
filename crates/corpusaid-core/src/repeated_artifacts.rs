@@ -61,9 +61,9 @@ impl Default for RepeatedArtifactScanConfig {
             include_numeric_dominant: false,
             include_symbol_noise: true,
             min_occurrences: 5,
-            min_files: 2,
+            min_files: 1,
             max_candidates: 100,
-            max_examples_per_candidate: 5,
+            max_examples_per_candidate: 25,
             min_line_chars: 4,
             max_line_chars: 300,
         }
@@ -190,6 +190,7 @@ struct CountEntry {
     kind: RepeatedArtifactKind,
     display_text: String,
     normalized_key: String,
+    candidate_key: String,
     occurrence_count: usize,
     top_count: usize,
     middle_count: usize,
@@ -214,6 +215,9 @@ struct FileText {
     total_lines: usize,
     /// Page boundaries: for each raw line, which page (None for non-PDF).
     page_nums: Vec<Option<usize>>,
+    /// Per-line page metadata: (page_number, line_index_within_page, total_lines_on_page).
+    /// Always aligned with raw_lines[i].
+    page_line_info: Vec<(Option<usize>, usize, usize)>,
 }
 
 // ---- Utility functions ----
@@ -275,27 +279,32 @@ fn normalize_line(s: &str) -> String {
     collapsed_spaces.trim().to_string()
 }
 
-/// Computes the layout position of a line within a file or page.
-fn compute_position(line_idx: usize, total_lines: usize, page_num: Option<usize>) -> LinePosition {
-    if page_num.is_some() {
-        // Page-level position (top/bottom 3 lines are header/footer zones).
-        if line_idx < 3 {
-            LinePosition::Top
-        } else if line_idx >= total_lines.saturating_sub(3) {
-            LinePosition::Bottom
-        } else {
-            LinePosition::Middle
+/// Computes the layout position of a line using per-line page metadata from `FileText`.
+/// For PDFs (page_num is Some): uses line-in-page index and total-lines-on-page for
+/// top/bottom detection (first/last 3 lines of each page).
+/// For non-PDFs: falls back to file-level 10% rule.
+fn compute_position_for_line(ft: &FileText, line_idx: usize) -> LinePosition {
+    if let Some(&(page_num_opt, line_in_page, page_total)) = ft.page_line_info.get(line_idx) {
+        if let Some(_) = page_num_opt {
+            // Page-aware: first 3 / last 3 lines of this page
+            if line_in_page < 3 {
+                return LinePosition::Top;
+            } else if line_in_page >= page_total.saturating_sub(3) {
+                return LinePosition::Bottom;
+            } else {
+                return LinePosition::Middle;
+            }
         }
+    }
+    // Fallback to file-level position
+    let total_lines = ft.total_lines;
+    let ten_percent = (total_lines / 10).max(1);
+    if line_idx < ten_percent {
+        LinePosition::Top
+    } else if line_idx >= total_lines.saturating_sub(ten_percent) {
+        LinePosition::Bottom
     } else {
-        // File-level position (top/bottom 10% are header/footer zones).
-        let ten_percent = (total_lines / 10).max(1);
-        if line_idx < ten_percent {
-            LinePosition::Top
-        } else if line_idx >= total_lines.saturating_sub(ten_percent) {
-            LinePosition::Bottom
-        } else {
-            LinePosition::Middle
-        }
+        LinePosition::Middle
     }
 }
 
@@ -313,6 +322,38 @@ fn compute_stable_id(kind: &RepeatedArtifactKind, key: &str) -> String {
         RepeatedArtifactKind::InlineArtifact => "inline",
     };
     format!("{}_{:.16}", kind_str, hash_str)
+}
+
+/// Safely extracts up to `max_chars` characters before `byte_pos` in `s`.
+/// Walks back to the nearest char boundary, then takes up to `max_chars` chars.
+/// Prefixes with `...` and trims leading whitespace.
+fn safe_context_before(s: &str, byte_pos: usize, max_chars: usize) -> Option<String> {
+    if byte_pos == 0 {
+        return None;
+    }
+    // Walk back to a valid char boundary
+    let end = (0..=byte_pos).rev().find(|&i| s.is_char_boundary(i))?;
+    if end == 0 {
+        return None;
+    }
+    let before = &s[..end];
+    let context: String = before.chars().rev().take(max_chars).collect::<String>().chars().rev().collect();
+    let trimmed = context.trim_start().to_string();
+    if trimmed.is_empty() { None } else { Some(format!("...{}", trimmed)) }
+}
+
+/// Safely extracts up to `max_chars` characters after `byte_pos + pattern_len` in `s`.
+/// Checks `char_boundary` before slicing to avoid panic on multi-byte UTF-8.
+/// Suffixes with `...` and trims trailing whitespace.
+fn safe_context_after(s: &str, byte_pos: usize, pattern_len: usize, max_chars: usize) -> Option<String> {
+    let start = byte_pos.checked_add(pattern_len)?;
+    if start >= s.len() || !s.is_char_boundary(start) {
+        return None;
+    }
+    let after = &s[start..];
+    let context: String = after.chars().take(max_chars).collect();
+    let trimmed = context.trim_end().to_string();
+    if trimmed.is_empty() { None } else { Some(format!("{}...", trimmed)) }
 }
 
 /// Computes the suspicion score used to rank candidates.
@@ -556,8 +597,7 @@ fn detect_inline_artifacts(
                 });
 
                 entry.occurrence_count += 1;
-                let pos_class = compute_position(line_idx, ft.total_lines,
-                    ft.page_nums.get(line_idx).copied().flatten());
+                let pos_class = compute_position_for_line(ft, line_idx);
                 match pos_class {
                     LinePosition::Top => entry.top_count += 1,
                     LinePosition::Middle => entry.middle_count += 1,
@@ -682,6 +722,23 @@ fn build_file_text(
 
     let total_lines = raw_lines.len();
 
+    // Build page_line_info aligned with raw_lines
+    let mut page_line_info: Vec<(Option<usize>, usize, usize)> = Vec::with_capacity(raw_lines.len());
+    if is_pdf {
+        let page_chunks: Vec<&str> = text.split("\n\n").collect();
+        for (p_idx, chunk) in page_chunks.iter().enumerate() {
+            let page_lines: Vec<&str> = chunk.lines().collect();
+            let total_on_page = page_lines.len();
+            for (line_in_page, _line) in page_lines.iter().enumerate() {
+                page_line_info.push((Some(p_idx + 1), line_in_page, total_on_page));
+            }
+        }
+    } else {
+        for idx in 0..raw_lines.len() {
+            page_line_info.push((None, idx, raw_lines.len()));
+        }
+    }
+
     FileText {
         file_idx,
         file_name,
@@ -689,6 +746,7 @@ fn build_file_text(
         raw_lines,
         total_lines,
         page_nums,
+        page_line_info,
     }
 }
 
@@ -816,7 +874,7 @@ fn phase1_aggregate(
             if !should_include_content_class(cc, config) {
                 continue;
             }
-            let pos = compute_position(idx, total, ft.page_nums.get(idx).copied().flatten());
+            let pos = compute_position_for_line(ft, idx);
             upsert(
                 RepeatedArtifactKind::ExactLine,
                 line.clone(),
@@ -842,7 +900,7 @@ fn phase1_aggregate(
             if cc == CandidateContentClass::NumericDominant && !config.include_numeric_dominant {
                 continue;
             }
-            let pos = compute_position(idx, total, ft.page_nums.get(idx).copied().flatten());
+            let pos = compute_position_for_line(ft, idx);
             upsert(
                 RepeatedArtifactKind::NormalizedLine,
                 norm.clone(),
@@ -875,7 +933,7 @@ fn phase1_aggregate(
             if !should_include_content_class(block_cc, config) {
                 continue;
             }
-            let pos = compute_position(i0, total, ft.page_nums.get(i0).copied().flatten());
+            let pos = compute_position_for_line(ft, i0);
             upsert(
                 RepeatedArtifactKind::TwoLineBlock,
                 text_block.clone(),
@@ -909,7 +967,7 @@ fn phase1_aggregate(
             if !should_include_content_class(block_cc, config) {
                 continue;
             }
-            let pos = compute_position(i0, total, ft.page_nums.get(i0).copied().flatten());
+            let pos = compute_position_for_line(ft, i0);
             upsert(
                 RepeatedArtifactKind::ThreeLineBlock,
                 text_block.clone(),
@@ -939,10 +997,11 @@ fn phase2_merge(
     for (_file_idx, local_map) in all_maps.into_iter().enumerate() {
         for ((kind, key), stats) in local_map {
             // Only one entry per key per file now — merge directly.
-            let entry = global.entry((kind, key)).or_insert_with(|| CountEntry {
+            let entry = global.entry((kind, key.clone())).or_insert_with(|| CountEntry {
                 kind,
                 display_text: stats.display_text.clone(),
                 normalized_key: stats.normalized_key.clone(),
+                candidate_key: key.clone(),
                 occurrence_count: 0,
                 top_count: 0,
                 middle_count: 0,
@@ -1053,7 +1112,7 @@ fn phase3_finalize(
             entry.bottom_count,
         );
 
-        let candidate_id = compute_stable_id(&entry.kind, &entry.normalized_key);
+        let candidate_id = compute_stable_id(&entry.kind, &entry.candidate_key);
 
         // Determine content class from the display text
         let content_class = classify_content(&entry.display_text);
@@ -1075,20 +1134,8 @@ fn phase3_finalize(
                     let pattern = &entry.display_text;
                     let plen = pattern.len();
 
-                    let context_before = if char_pos > 0 {
-                        let start = char_pos.saturating_sub(80);
-                        let before = &line[start..char_pos];
-                        let trimmed = before.trim_start();
-                        if trimmed.is_empty() { None } else { Some(format!("...{}", trimmed)) }
-                    } else {
-                        None
-                    };
-                    let context_after = {
-                        let end = (char_pos + plen).min(line.len());
-                        let after = &line[end..];
-                        let trimmed = after.chars().take(80).collect::<String>();
-                        if trimmed.is_empty() { None } else { Some(format!("{}...", trimmed.trim_end())) }
-                    };
+                    let context_before = safe_context_before(line, char_pos, 80);
+                    let context_after = safe_context_after(line, char_pos, plen, 80);
                     let matched_text = pattern.to_string();
 
                     Some(RepeatedArtifactExample {
@@ -1217,9 +1264,10 @@ pub fn scan_repeated_artifacts_with_cancel(
         file_idx: ft.file_idx,
         file_name: ft.file_name.clone(),
         file_path: ft.file_path.clone(),
-        raw_lines: ft.raw_lines.clone(),  // small clone of Vec<String> — unavoidable for phase 3 context
+        raw_lines: ft.raw_lines.clone(),
         total_lines: ft.total_lines,
         page_nums: ft.page_nums.clone(),
+        page_line_info: ft.page_line_info.clone(),
     }).collect();
 
     let all_maps: Vec<HashMap<(RepeatedArtifactKind, String), LocalCandidateStats>> = results
@@ -1762,9 +1810,9 @@ mod tests {
     }
 
     #[test]
-    fn test_default_min_files_is_two() {
+    fn test_default_min_files_is_one() {
         let cfg = RepeatedArtifactScanConfig::default();
-        assert_eq!(cfg.min_files, 2, "default min_files should be 2");
+        assert_eq!(cfg.min_files, 1, "default min_files should be 1");
     }
 
     #[test]
@@ -2028,6 +2076,81 @@ mod tests {
         let nbsp = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
         assert!(nbsp.is_some());
         assert_eq!(nbsp.unwrap().file_count, 3);
+    }
+
+    // ---- Candidate ID tests ----
+
+    #[test]
+    fn test_inline_candidate_ids_distinct() {
+        let id1 = compute_stable_id(&RepeatedArtifactKind::InlineArtifact, "<br />");
+        let id2 = compute_stable_id(&RepeatedArtifactKind::InlineArtifact, "&nbsp;");
+        assert_ne!(id1, id2);
+    }
+
+    #[test]
+    fn test_exact_lines_same_norm_different_ids() {
+        let id1 = compute_stable_id(&RepeatedArtifactKind::ExactLine, "Hello World 1");
+        let id2 = compute_stable_id(&RepeatedArtifactKind::ExactLine, "Hello World 2");
+        assert_ne!(id1, id2);
+    }
+
+    #[test]
+    fn test_inline_candidate_ids_distinct_in_pipeline() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let content = "café naïve <br /> texto &nbsp; mais\noutra linha &nbsp; aqui <br /> ali\n";
+        let doc = make_text_record("inline_ids_pipeline.txt", content, temp_dir.path());
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 1,
+            min_files: 1,
+            ..RepeatedArtifactScanConfig::default()
+        };
+        let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
+        let br_cand = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br />");
+        let nbsp_cand = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "&nbsp;");
+        assert!(br_cand.is_some(), "<br /> candidate should exist");
+        assert!(nbsp_cand.is_some(), "&nbsp; candidate should exist");
+        assert_ne!(
+            br_cand.unwrap().candidate_id,
+            nbsp_cand.unwrap().candidate_id,
+            "distinct inline patterns must produce distinct candidate IDs"
+        );
+    }
+
+    // ---- UTF-8 context safety tests ----
+
+    #[test]
+    fn test_safe_context_before_non_ascii() {
+        let text = "café naïve façade <br /> texto";
+        let pos = text.find("<br />").unwrap();
+        let ctx = safe_context_before(text, pos, 80);
+        assert!(ctx.is_some());
+        assert!(ctx.unwrap().contains("café"));
+    }
+
+    #[test]
+    fn test_safe_context_after_non_ascii() {
+        let text = "ação é ótima <br /> continuação";
+        let pos = text.find("<br />").unwrap();
+        let ctx = safe_context_after(text, pos, "<br />".len(), 80);
+        assert!(ctx.is_some());
+        assert!(ctx.unwrap().contains("continuação"));
+    }
+
+    #[test]
+    fn test_inline_context_utf8_safe() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let content = "café naïve façade <br /> texto\n";
+        let doc = make_text_record("utf8_inline.txt", content, temp_dir.path());
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 1,
+            min_files: 1,
+            ..RepeatedArtifactScanConfig::default()
+        };
+        let result = scan_repeated_artifacts(&[doc], &config, &CleaningConfig::default()).unwrap();
+        let br = result.iter().find(|c| c.kind == RepeatedArtifactKind::InlineArtifact && c.display_text == "<br />");
+        assert!(br.is_some());
+        let ex = &br.unwrap().examples[0];
+        assert!(ex.context_before.is_some() || ex.context_after.is_some());
     }
 
     #[test]
