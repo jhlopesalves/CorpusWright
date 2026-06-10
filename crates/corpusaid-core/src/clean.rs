@@ -1,6 +1,7 @@
 use lazy_static::lazy_static;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 use unicode_normalization::UnicodeNormalization;
 
 lazy_static! {
@@ -18,34 +19,27 @@ lazy_static! {
     static ref RE_EXCESSIVE_SPACES: Regex = Regex::new(r" {2,}").unwrap();
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub enum TableExtractionStrategy {
+    #[default]
     TabSeparated,
     FlattenParagraphs,
     Ignore,
 }
 
-impl Default for TableExtractionStrategy {
-    fn default() -> Self {
-        Self::TabSeparated
-    }
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub enum PdfEmbeddedTextStrategy {
+    #[default]
     PdfiumFlat,
     PdfiumVisualSingleColumn,
     PdfiumVisualColumnsExperimental,
 }
 
-impl Default for PdfEmbeddedTextStrategy {
-    fn default() -> Self {
-        Self::PdfiumFlat
-    }
-}
-
 /// Configuration options for text cleaning operations.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub struct CleaningConfig {
     pub join_line_breaks: bool,
     pub normalize_irregular_line_breaks: bool,
@@ -91,42 +85,8 @@ pub struct CleaningConfig {
     pub remove_pdf_formula_like_lines: bool,
 }
 
-impl Default for CleaningConfig {
-    fn default() -> Self {
-        Self {
-            join_line_breaks: false,
-            normalize_irregular_line_breaks: false,
-            remove_standalone_page_numbers: false,
-            remove_standalone_roman_page_numbers: false,
-            remove_page_indicators: false,
-            remove_page_delimiters: false,
-            lowercase: false,
-            trim_lines: false,
-            collapse_blank_lines: false,
-            normalize_line_endings: false,
-            normalize_unicode: false,
-            replace_diacritics: false,
-            extract_html: false,
-            table_extraction_strategy: TableExtractionStrategy::default(),
-            remove_headers: false,
-            remove_footers: false,
-            remove_footnotes: false,
-            remove_endnotes: false,
-            remove_comments: false,
-            remove_table_of_contents: false,
-            remove_patterns: Vec::new(),
-            replace_patterns: Vec::new(),
-            pdf_embedded_text_strategy: PdfEmbeddedTextStrategy::default(),
-            remove_repeated_pdf_headers_footers: false,
-            remove_pdf_page_labels: false,
-            remove_pdf_symbol_heavy_artifacts: false,
-            remove_pdf_code_like_blocks: false,
-            remove_pdf_formula_like_lines: false,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub struct ReplacementRule {
     pub pattern: String,
     pub replacement: String,
@@ -436,14 +396,16 @@ mod tests {
 
         let dirty_content = std::fs::read_to_string(fixture_path).unwrap();
 
-        let mut config = CleaningConfig::default();
-        config.lowercase = true;
-        config.replace_diacritics = true;
-        config.remove_standalone_page_numbers = true;
-        config.remove_standalone_roman_page_numbers = true;
-        config.remove_page_indicators = true;
-        config.remove_page_delimiters = true;
-        config.normalize_irregular_line_breaks = true;
+        let config = CleaningConfig {
+            lowercase: true,
+            replace_diacritics: true,
+            remove_standalone_page_numbers: true,
+            remove_standalone_roman_page_numbers: true,
+            remove_page_indicators: true,
+            remove_page_delimiters: true,
+            normalize_irregular_line_breaks: true,
+            ..CleaningConfig::default()
+        };
 
         let cleaned = clean_text(&dirty_content, &config);
 
@@ -523,12 +485,16 @@ mod tests {
     #[test]
     fn tests_enabling_option_changes_text_as_expected() {
         let input = "HELLO WORLD";
-        let mut config = CleaningConfig::default();
-        config.lowercase = true;
+        let config = CleaningConfig {
+            lowercase: true,
+            ..CleaningConfig::default()
+        };
         assert_eq!(clean_text(input, &config), "hello world");
 
-        let mut config = CleaningConfig::default();
-        config.trim_lines = true;
+        let config = CleaningConfig {
+            trim_lines: true,
+            ..CleaningConfig::default()
+        };
         assert_eq!(clean_text("  hello  \n  world  ", &config), "hello\nworld");
     }
 }

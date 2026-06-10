@@ -39,20 +39,20 @@ pub fn search_corpus(
             let mut source_text = String::new();
 
             if record.document_type == DocumentType::Docx {
-                if let Ok(bytes) = std::fs::read(&record.source_path) {
-                    if let Ok(extracted) = extract_docx(&bytes, cleaning_config) {
-                        source_text = extracted.text.chars().take(max_chars_per_file).collect();
-                    }
+                if let Ok(bytes) = std::fs::read(&record.source_path)
+                    && let Ok(extracted) = extract_docx(&bytes, cleaning_config)
+                {
+                    source_text = extracted.text.chars().take(max_chars_per_file).collect();
                 }
             } else if record.document_type == DocumentType::Pdf {
-                if let Ok(bytes) = std::fs::read(&record.source_path) {
-                    if let Ok(extracted) = extract_pdf(
+                if let Ok(bytes) = std::fs::read(&record.source_path)
+                    && let Ok(extracted) = extract_pdf(
                         &bytes,
                         Some(max_chars_per_file),
                         crate::pdf::PdfExtractionOptions::from_cleaning_config(cleaning_config),
-                    ) {
-                        source_text = extracted.text;
-                    }
+                    )
+                {
+                    source_text = extracted.text;
                 }
             } else {
                 if let Ok(read) = read_bounded_lossy_text(&record.source_path, max_chars_per_file) {

@@ -1,13 +1,21 @@
-//! Rust core for the CorpusAid 2 desktop spike.
+//! Rust core for the CorpusAid desktop application.
 //!
-//! This crate is intentionally UI-agnostic and Tauri-ready. It currently scans
-//! only `.txt`, `.html`, `.htm`, and `.docx` files. HTML preview/export reads the file as
-//! raw text for now; there is no PDF, OCR, Tika, GUI, or NLP support in
-//! this crate.
+//! This crate is UI-agnostic and Tauri-ready. It provides:
 //!
-//! Scanning records metadata without reading full file contents. Preview reads
-//! bounded text for selected files. Export writes processed UTF-8 `.txt` files
-//! plus `manifest.json`, `config.json`, `warnings.json`, and `README.txt`.
+//! - **scanning** — recursive directory scanning with metadata collection;
+//! - **cleaning** — configurable text cleaning with replacement rules;
+//! - **plain-text extraction** — `.txt` file handling;
+//! - **DOCX extraction** — main document body extraction from `.docx` files;
+//! - **HTML extraction** — plain-text extraction from `.html` and `.htm` files;
+//! - **PDF extraction** — embedded-text extraction from born-digital PDFs;
+//! - **PDF OCR** — optical character recognition for scanned PDFs;
+//! - **PDF quality assessment** — quality metrics for PDF pages;
+//! - **repeated-artifact detection** — identification of recurring boilerplate;
+//! - **preview** — bounded text preview for individual and multiple files;
+//! - **search** — text search across corpus documents;
+//! - **word counting** — word-level statistics;
+//! - **export** — export processed UTF-8 `.txt` files with `manifest.json` and
+//!   metadata artifacts.
 
 pub mod clean;
 pub mod docx;

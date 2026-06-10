@@ -273,22 +273,19 @@ pub fn preview_processed_files(
 
             if record.document_type == DocumentType::Docx {
                 // Re-extract DOCX with the correct strategy for processed preview
-                if let Ok(source_bytes) = std::fs::read(&record.source_path) {
-                    match crate::docx::extract_docx(&source_bytes, cleaning_config) {
-                        Ok(extracted) => {
-                            source_text = extracted
-                                .text
-                                .chars()
-                                .take(preview_options.max_chars_per_file)
-                                .collect();
-                        }
-                        Err(_) => {}
-                    }
+                if let Ok(source_bytes) = std::fs::read(&record.source_path)
+                    && let Ok(extracted) = crate::docx::extract_docx(&source_bytes, cleaning_config)
+                {
+                    source_text = extracted
+                        .text
+                        .chars()
+                        .take(preview_options.max_chars_per_file)
+                        .collect();
                 }
             } else if record.document_type == DocumentType::Pdf {
                 // Re-extract PDF with the correct strategy for processed preview
-                if let Ok(source_bytes) = std::fs::read(&record.source_path) {
-                    match crate::pdf::extract_pdf(
+                if let Ok(source_bytes) = std::fs::read(&record.source_path)
+                    && let Ok(extracted) = crate::pdf::extract_pdf(
                         &source_bytes,
                         Some(preview_options.max_chars_per_file),
                         crate::pdf::PdfExtractionOptions {
@@ -297,27 +294,24 @@ pub fn preview_processed_files(
                                 cleaning_config,
                             )
                         },
-                    ) {
-                        Ok(extracted) => {
-                            source_text = extracted
-                                .text
-                                .chars()
-                                .take(preview_options.max_chars_per_file)
-                                .collect();
-                            for w in extracted.warnings {
-                                file_preview.warnings.push(PreviewWarning {
-                                    source_path: Some(record.source_path.clone()),
-                                    relative_path: Some(record.relative_path.clone()),
-                                    kind: if w.contains("Failed") {
-                                        PreviewWarningKind::ExtractionError
-                                    } else {
-                                        PreviewWarningKind::ExtractionWarning
-                                    },
-                                    message: w,
-                                });
-                            }
-                        }
-                        Err(_) => {}
+                    )
+                {
+                    source_text = extracted
+                        .text
+                        .chars()
+                        .take(preview_options.max_chars_per_file)
+                        .collect();
+                    for w in extracted.warnings {
+                        file_preview.warnings.push(PreviewWarning {
+                            source_path: Some(record.source_path.clone()),
+                            relative_path: Some(record.relative_path.clone()),
+                            kind: if w.contains("Failed") {
+                                PreviewWarningKind::ExtractionError
+                            } else {
+                                PreviewWarningKind::ExtractionWarning
+                            },
+                            message: w,
+                        });
                     }
                 }
             }

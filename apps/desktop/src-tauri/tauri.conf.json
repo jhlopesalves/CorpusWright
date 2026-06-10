@@ -3,6 +3,7 @@
   "productName": "CorpusAid",
   "version": "0.1.0",
   "identifier": "com.jhlopesalves.corpusaid",
+  "mainBinaryName": "corpusaid-desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -10,7 +11,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "title": "CorpusAid",
@@ -19,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1420; img-src 'self' asset: http://asset.localhost; form-action 'none'"
     }
   },
   "bundle": {

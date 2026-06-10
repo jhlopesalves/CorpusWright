@@ -133,6 +133,11 @@
         <h2 id="settings-title">Processing Parameters</h2>
         <p class="modal-description">These settings affect processed previews and exported text. Source files are never
           modified.</p>
+        <div class="modal-config-toolbar">
+          <button type="button" id="btn-load-config">Load Config...</button>
+          <button type="button" id="btn-save-config">Save Config...</button>
+          <span id="modal-config-status" class="modal-config-status"></span>
+        </div>
         <div class="tabs">
           <button class="tab settings-tab active" data-target="tab-general" type="button" role="tab"
             aria-selected="true">General</button>
@@ -196,6 +201,21 @@
                 </select>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin: 6px 0 0 0;">
                   Defines how tabular data (e.g., DOCX tables) should be transformed into plain text.
+                </p>
+              </div>
+            </details>
+
+            <details open>
+              <summary>PDF Embedded Text Strategy</summary>
+              <div style="padding-left: 0; margin-top: 4px;">
+                <select id="sel-pdf-embedded-text-strategy" class="settings-select"
+                  style="width: 100%; padding: 6px; border-radius: 4px; background: var(--bg-color); border: 1px solid var(--border-color); color: var(--text-color);">
+                  <option value="PdfiumFlat">Flat text order</option>
+                  <option value="PdfiumVisualSingleColumn">Visual single column</option>
+                  <option value="PdfiumVisualColumnsExperimental">Visual columns experimental</option>
+                </select>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin: 6px 0 0 0;">
+                  Controls how raw PDF text is reconstructed from the character stream. Reload preview after changing.
                 </p>
               </div>
             </details>

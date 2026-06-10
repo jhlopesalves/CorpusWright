@@ -458,10 +458,10 @@ pub fn extract_pdf(
     let mut current_chars_count = 0;
 
     for page_index in 0..page_count {
-        if let Some(limit) = max_chars {
-            if current_chars_count >= limit {
-                break;
-            }
+        if let Some(limit) = max_chars
+            && current_chars_count >= limit
+        {
+            break;
         }
 
         // Lock strictly to read page and extract characters once
@@ -485,7 +485,7 @@ pub fn extract_pdf(
                     Some(s) => s,
                     None => continue,
                 };
-                if txt == "\n" || txt == "\r" || txt.as_bytes().first().map_or(false, |&b| b < 32) {
+                if txt == "\n" || txt == "\r" || txt.as_bytes().first().is_some_and(|&b| b < 32) {
                     continue;
                 }
                 let bounds = c.loose_bounds();
@@ -594,7 +594,7 @@ pub fn extract_pdf(
         }
 
         // Find repeated patterns that meet the threshold: at least 3 pages AND at least 50% of pages
-        let threshold = 3.max((total_pages + 1) / 2);
+        let threshold = 3.max(total_pages.div_ceil(2));
         for (cand, count) in candidate_counts {
             if count >= threshold {
                 repeated_patterns.insert(cand);
@@ -645,11 +645,9 @@ pub fn extract_pdf(
                 }
 
                 // Check page labels/number
-                if !remove && remove_page_labels {
-                    if is_page_label(&line) {
-                        remove = true;
-                        page_labels_removed_on_this_page = true;
-                    }
+                if !remove && remove_page_labels && is_page_label(&line) {
+                    remove = true;
+                    page_labels_removed_on_this_page = true;
                 }
             }
 
@@ -704,8 +702,8 @@ pub fn extract_pdf(
 
             if remove_code_like_blocks {
                 let mut start_idx = None;
-                for i in 0..len {
-                    if classification[i] == PdfLineKind::CodeLike {
+                for (i, class) in classification.iter().enumerate() {
+                    if *class == PdfLineKind::CodeLike {
                         if start_idx.is_none() {
                             start_idx = Some(i);
                         }
@@ -713,8 +711,8 @@ pub fn extract_pdf(
                         if let Some(start) = start_idx {
                             let run_len = i - start;
                             if run_len >= 2 {
-                                for k in start..i {
-                                    to_remove[k] = true;
+                                for item in to_remove.iter_mut().take(i).skip(start) {
+                                    *item = true;
                                 }
                             } else {
                                 if is_extremely_code_like_single_line(&final_page_lines[start]) {
@@ -728,8 +726,8 @@ pub fn extract_pdf(
                 if let Some(start) = start_idx {
                     let run_len = len - start;
                     if run_len >= 2 {
-                        for k in start..len {
-                            to_remove[k] = true;
+                        for item in to_remove.iter_mut().take(len).skip(start) {
+                            *item = true;
                         }
                     } else {
                         if is_extremely_code_like_single_line(&final_page_lines[start]) {
@@ -1036,7 +1034,7 @@ fn classify_pdf_line(line: &str) -> PdfLineKind {
         0.0
     };
 
-    prose_score += prose_tokens as i32 * 3;
+    prose_score += prose_tokens * 3;
 
     if prose_ratio > 0.7 {
         prose_score += 6;
@@ -1053,10 +1051,10 @@ fn classify_pdf_line(line: &str) -> PdfLineKind {
     {
         prose_score += 6;
     }
-    if trimmed.starts_with('•') || trimmed.starts_with('-') || trimmed.starts_with('*') {
-        if prose_tokens > 0 {
-            prose_score += 5;
-        }
+    if (trimmed.starts_with('•') || trimmed.starts_with('-') || trimmed.starts_with('*'))
+        && prose_tokens > 0
+    {
+        prose_score += 5;
     }
 
     let mut code_score = 0i32;

@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+import type { CleaningConfig, PdfEmbeddedTextStrategy, ReplacementRule, TableExtractionStrategy } from "./generated/CleaningConfig.js";
 
 // Models matching Rust core
 interface DocumentRecord {
@@ -36,6 +38,11 @@ interface ScanReport {
   summary: CorpusSummary;
 }
 
+interface CorpusLoadResult {
+  report: ScanReport;
+  corpusVersion: number;
+}
+
 interface ExportReport {
   files_exported: number;
   warnings_count: number;
@@ -67,47 +74,16 @@ interface CombinedPreview {
   warnings: PreviewWarning[];
 }
 
-interface ReplacementRule {
-  pattern: string;
-  replacement: string;
-}
-
-interface CleaningConfig {
-  join_line_breaks: boolean;
-  normalize_irregular_line_breaks: boolean;
-  remove_standalone_page_numbers: boolean;
-  remove_standalone_roman_page_numbers: boolean;
-  remove_page_indicators: boolean;
-  remove_page_delimiters: boolean;
-  lowercase: boolean;
-  trim_lines: boolean;
-  collapse_blank_lines: boolean;
-  normalize_line_endings: boolean;
-  normalize_unicode: boolean;
-  replace_diacritics: boolean;
-  extract_html: boolean;
-  table_extraction_strategy: string;
-  remove_headers: boolean;
-  remove_footers: boolean;
-  remove_footnotes: boolean;
-  remove_endnotes: boolean;
-  remove_comments: boolean;
-  remove_table_of_contents: boolean;
-  remove_patterns: string[];
-  replace_patterns: ReplacementRule[];
-  remove_repeated_pdf_headers_footers: boolean;
-  remove_pdf_page_labels: boolean;
-  remove_pdf_symbol_heavy_artifacts: boolean;
-  remove_pdf_code_like_blocks: boolean;
-  remove_pdf_formula_like_lines: boolean;
-}
-
-
+let currentCorpusVersion = 0;
 let allFiles: DocumentRecord[] = [];
-let visibleFiles: DocumentRecord[] = [];
-let selectedIndices: Set<number> = new Set();
+let visibleFiles: { corpusIndex: number; record: DocumentRecord }[] = [];
+let selectedCorpusIndices: Set<number> = new Set();
 let debounceTimer: number | null = null;
 let currentCorpusRoot: string | null = null;
+let lastSelectedCorpusIndex: number | null = null;
+let previewGeneration = 0;
+let activePreviewGeneration = 0;
+let wordCountGeneration = 0;
 
 // Virtual scrolling constants
 const ITEM_HEIGHT = 26; // px, must match CSS #file-list li height
@@ -120,35 +96,40 @@ const PREVIEW_CHUNK_SIZE = 50;
 let currentPreviewOffset = 0;
 let isFetchingPreview = false;
 
-let activeCleaningConfig: CleaningConfig = {
-  join_line_breaks: false,
-  normalize_irregular_line_breaks: false,
-  remove_standalone_page_numbers: false,
-  remove_standalone_roman_page_numbers: false,
-  remove_page_indicators: false,
-  remove_page_delimiters: false,
-  lowercase: false,
-  normalize_line_endings: false,
-  trim_lines: false,
-  collapse_blank_lines: false,
-  normalize_unicode: false,
-  replace_diacritics: false,
-  extract_html: false,
-  table_extraction_strategy: "TabSeparated",
-  remove_headers: false,
-  remove_footers: false,
-  remove_footnotes: false,
-  remove_endnotes: false,
-  remove_comments: false,
-  remove_table_of_contents: false,
-  remove_patterns: [],
-  replace_patterns: [],
-  remove_repeated_pdf_headers_footers: false,
-  remove_pdf_page_labels: false,
-  remove_pdf_symbol_heavy_artifacts: false,
-  remove_pdf_code_like_blocks: false,
-  remove_pdf_formula_like_lines: false
-};
+function createDefaultCleaningConfig(): CleaningConfig {
+  return {
+    join_line_breaks: false,
+    normalize_irregular_line_breaks: false,
+    remove_standalone_page_numbers: false,
+    remove_standalone_roman_page_numbers: false,
+    remove_page_indicators: false,
+    remove_page_delimiters: false,
+    lowercase: false,
+    normalize_line_endings: false,
+    trim_lines: false,
+    collapse_blank_lines: false,
+    normalize_unicode: false,
+    replace_diacritics: false,
+    extract_html: false,
+    table_extraction_strategy: "TabSeparated" as TableExtractionStrategy,
+    remove_headers: false,
+    remove_footers: false,
+    remove_footnotes: false,
+    remove_endnotes: false,
+    remove_comments: false,
+    remove_table_of_contents: false,
+    remove_patterns: [],
+    replace_patterns: [],
+    pdf_embedded_text_strategy: "PdfiumFlat",
+    remove_repeated_pdf_headers_footers: false,
+    remove_pdf_page_labels: false,
+    remove_pdf_symbol_heavy_artifacts: false,
+    remove_pdf_code_like_blocks: false,
+    remove_pdf_formula_like_lines: false
+  };
+}
+
+let activeCleaningConfig = createDefaultCleaningConfig();
 
 // DOM Elements
 const fileList = document.getElementById("file-list") as HTMLUListElement;
@@ -184,6 +165,7 @@ const chkReplaceDiacritics = document.getElementById("chk-replace-diacritics") a
 
 const chkExtractHtml = document.getElementById("chk-extract-html") as HTMLInputElement;
 const selTableExtraction = document.getElementById("sel-table-extraction") as HTMLSelectElement;
+const selPdfEmbeddedTextStrategy = document.getElementById("sel-pdf-embedded-text-strategy") as HTMLSelectElement;
 
 const chkRemoveHeaders = document.getElementById("chk-remove-headers") as HTMLInputElement;
 const chkRemoveFooters = document.getElementById("chk-remove-footers") as HTMLInputElement;
@@ -202,8 +184,8 @@ const chkRemovePdfFormulaLikeLines = document.getElementById("chk-remove-pdf-for
 // syncCheckboxesFromConfig / readCheckboxesIntoConfig replace the three
 // repeated manual sync blocks in init(), modal-open and apply.
 type BooleanCleaningConfigKey = {
-  [K in keyof CleaningConfig]: CleaningConfig[K] extends boolean ? K : never;
-}[keyof CleaningConfig];
+  [K in keyof CleaningConfig & string]: CleaningConfig[K] extends boolean ? K : never;
+}[keyof CleaningConfig & string];
 
 interface CheckboxBinding {
   configKey: BooleanCleaningConfigKey;
@@ -266,6 +248,30 @@ const customRemovalsList = document.getElementById("custom-removals-list") as HT
 const customRemovalsCount = document.getElementById("custom-removals-count") as HTMLSpanElement;
 
 let tempRemovePatterns: string[] = [];
+let tempReplacePatterns: ReplacementRule[] = [];
+
+const ALLOWED_TABLE_STRATEGIES = ["TabSeparated", "FlattenParagraphs", "Ignore"] as const;
+
+const ALLOWED_PDF_EMBEDDED_TEXT_STRATEGIES = [
+  "PdfiumFlat",
+  "PdfiumVisualSingleColumn",
+  "PdfiumVisualColumnsExperimental",
+] as const;
+
+function isPdfEmbeddedTextStrategy(value: unknown): value is PdfEmbeddedTextStrategy {
+  return (
+    typeof value === "string" &&
+    (ALLOWED_PDF_EMBEDDED_TEXT_STRATEGIES as readonly string[]).includes(value)
+  );
+}
+
+const btnLoadConfig = document.getElementById("btn-load-config") as HTMLButtonElement;
+const btnSaveConfig = document.getElementById("btn-save-config") as HTMLButtonElement;
+const modalConfigStatus = document.getElementById("modal-config-status") as HTMLSpanElement;
+
+function setModalConfigStatus(message: string): void {
+  modalConfigStatus.textContent = message;
+}
 
 const themeToggle = document.getElementById("theme-toggle") as HTMLButtonElement;
 
@@ -314,11 +320,144 @@ function renderCustomRemovals() {
 }
 
 
+// ── Config load/save helpers ─────────────────────────────────────────────
+
+function normaliseCleaningConfig(raw: unknown): CleaningConfig {
+  if (raw === null || raw === undefined || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Invalid config: expected a JSON object.");
+  }
+
+  const config = createDefaultCleaningConfig();
+  const obj = raw as Record<string, unknown>;
+
+  // Boolean fields from checkbox bindings
+  const configAny = config as unknown as Record<string, unknown>;
+  for (const { configKey } of cleaningCheckboxBindings) {
+    const val = obj[configKey];
+    if (typeof val === "boolean") {
+      configAny[configKey] = val;
+    }
+  }
+
+  // table_extraction_strategy
+  if (typeof obj.table_extraction_strategy === "string" &&
+      (ALLOWED_TABLE_STRATEGIES as ReadonlyArray<string>).includes(obj.table_extraction_strategy)) {
+    config.table_extraction_strategy = obj.table_extraction_strategy as TableExtractionStrategy;
+  }
+
+  // pdf_embedded_text_strategy
+  if (isPdfEmbeddedTextStrategy(obj.pdf_embedded_text_strategy)) {
+    config.pdf_embedded_text_strategy = obj.pdf_embedded_text_strategy;
+  }
+
+  // remove_patterns
+  if (Array.isArray(obj.remove_patterns) && obj.remove_patterns.every((p: unknown) => typeof p === "string")) {
+    config.remove_patterns = [...obj.remove_patterns];
+  }
+
+  // replace_patterns
+  if (Array.isArray(obj.replace_patterns) &&
+      obj.replace_patterns.every(
+        (r: unknown) =>
+          typeof r === "object" &&
+          r !== null &&
+          typeof (r as Record<string, unknown>).pattern === "string" &&
+          typeof (r as Record<string, unknown>).replacement === "string"
+      )) {
+    config.replace_patterns = [...obj.replace_patterns];
+  }
+
+  return config;
+}
+
+function buildConfigFromModalControls(): CleaningConfig {
+  const config = createDefaultCleaningConfig();
+  readCheckboxesIntoConfig(config);
+  config.table_extraction_strategy = selTableExtraction.value as TableExtractionStrategy;
+  config.pdf_embedded_text_strategy = selPdfEmbeddedTextStrategy.value as PdfEmbeddedTextStrategy;
+  config.remove_patterns = [...tempRemovePatterns];
+  config.replace_patterns = [...tempReplacePatterns];
+  return config;
+}
+
+function syncModalControlsFromConfig(config: CleaningConfig): void {
+  syncCheckboxesFromConfig(config);
+  selTableExtraction.value = config.table_extraction_strategy;
+  selPdfEmbeddedTextStrategy.value = config.pdf_embedded_text_strategy;
+  tempRemovePatterns = [...config.remove_patterns];
+  tempReplacePatterns = [...config.replace_patterns];
+  renderCustomRemovals();
+}
+
+// ── Load / Save Config handlers ──────────────────────────────────────────
+
+async function handleLoadConfig(): Promise<void> {
+  setModalConfigStatus("");
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: "JSON Config", extensions: ["json"] }]
+  });
+  if (selected === null) return;
+
+  let fileContent: string;
+  try {
+    fileContent = await invoke<string>("read_config_file_command", { path: selected });
+  } catch (err) {
+    setModalConfigStatus(`Error reading file: ${err}`);
+    return;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fileContent);
+  } catch {
+    setModalConfigStatus("Error: Invalid JSON file.");
+    return;
+  }
+
+  // Accept { cleaning_config: ... } wrapper if present
+  if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) &&
+      "cleaning_config" in (parsed as Record<string, unknown>)) {
+    parsed = (parsed as Record<string, unknown>).cleaning_config;
+  }
+
+  let normalised: CleaningConfig;
+  try {
+    normalised = normaliseCleaningConfig(parsed);
+  } catch (err) {
+    setModalConfigStatus(`Error: ${err}`);
+    return;
+  }
+
+  syncModalControlsFromConfig(normalised);
+  setModalConfigStatus("Loaded config. Click Apply to use it.");
+}
+
+async function handleSaveConfig(): Promise<void> {
+  setModalConfigStatus("");
+  const config = buildConfigFromModalControls();
+  const json = JSON.stringify(config, null, 2);
+
+  const selected = await save({
+    defaultPath: "corpusaid-processing-config.json",
+    filters: [{ name: "JSON Config", extensions: ["json"] }]
+  });
+  if (selected === null) return;
+
+  try {
+    await invoke("save_config_file_command", { path: selected, content: json });
+    setModalConfigStatus("Saved processing config.");
+  } catch (err) {
+    setModalConfigStatus(`Error saving config: ${err}`);
+  }
+}
+
 // Initialize
 function init() {
   // Sync checkboxes and strategy dropdown to initial activeCleaningConfig state (all false/unchecked)
   syncCheckboxesFromConfig(activeCleaningConfig);
   selTableExtraction.value = activeCleaningConfig.table_extraction_strategy;
+  selPdfEmbeddedTextStrategy.value = activeCleaningConfig.pdf_embedded_text_strategy;
 
   menuOpenDir.addEventListener("click", handleOpenDir);
   menuOpenFiles.addEventListener("click", handleOpenFiles);
@@ -393,11 +532,19 @@ function init() {
     });
   });
 
+  // Config load/save buttons
+  btnLoadConfig.addEventListener("click", handleLoadConfig);
+  btnSaveConfig.addEventListener("click", handleSaveConfig);
+
   menuProcessingParams.addEventListener("click", () => {
+    // Clear any previous modal status
+    setModalConfigStatus("");
     // Populate draft state from active config
     syncCheckboxesFromConfig(activeCleaningConfig);
     selTableExtraction.value = activeCleaningConfig.table_extraction_strategy;
+    selPdfEmbeddedTextStrategy.value = activeCleaningConfig.pdf_embedded_text_strategy;
     tempRemovePatterns = [...activeCleaningConfig.remove_patterns];
+    tempReplacePatterns = [...activeCleaningConfig.replace_patterns];
     renderCustomRemovals();
 
     // Reset modal to General tab by default when opened
@@ -416,21 +563,27 @@ function init() {
     settingsModal.classList.remove("hidden");
   });
 
-  cancelSettingsBtn.addEventListener("click", () => settingsModal.classList.add("hidden"));
+  cancelSettingsBtn.addEventListener("click", () => {
+    setModalConfigStatus("");
+    settingsModal.classList.add("hidden");
+  });
 
   applySettingsBtn.addEventListener("click", () => {
     // Save draft state to active config
     readCheckboxesIntoConfig(activeCleaningConfig);
-    activeCleaningConfig.table_extraction_strategy = selTableExtraction.value;
+    activeCleaningConfig.table_extraction_strategy = selTableExtraction.value as TableExtractionStrategy;
+    activeCleaningConfig.pdf_embedded_text_strategy = selPdfEmbeddedTextStrategy.value as PdfEmbeddedTextStrategy;
     activeCleaningConfig.remove_patterns = [...tempRemovePatterns];
+    activeCleaningConfig.replace_patterns = [...tempReplacePatterns];
 
+    setModalConfigStatus("");
     settingsModal.classList.add("hidden");
 
     // Recompute word count with the updated cleaning config
     updateWordCount();
 
     // Refresh preview if files are selected
-    if (selectedIndices.size > 0) {
+    if (selectedCorpusIndices.size > 0) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(updatePreview, 150);
     }
@@ -438,12 +591,14 @@ function init() {
   selectAllCheckbox.addEventListener("change", (e) => {
     const isChecked = (e.target as HTMLInputElement).checked;
     if (isChecked) {
-      visibleFiles.forEach((_, i) => selectedIndices.add(i));
+      visibleFiles.forEach(vf => selectedCorpusIndices.add(vf.corpusIndex));
     } else {
-      selectedIndices.clear();
+      selectedCorpusIndices.clear();
     }
+    previewGeneration += 1;
+    activePreviewGeneration = previewGeneration;
     renderVisibleItems();
-    filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
+    filesStatus.textContent = `${allFiles.length} loaded | ${selectedCorpusIndices.size} selected`;
 
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(updatePreview, 150);
@@ -463,13 +618,15 @@ function init() {
     if (!isNaN(val) && val > 0) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
-        selectedIndices.clear();
+        selectedCorpusIndices.clear();
         const limit = Math.min(val, visibleFiles.length);
         for (let i = 0; i < limit; i++) {
-          selectedIndices.add(i);
+          selectedCorpusIndices.add(visibleFiles[i].corpusIndex);
         }
+        previewGeneration += 1;
+        activePreviewGeneration = previewGeneration;
         renderVisibleItems();
-        filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
+        filesStatus.textContent = `${allFiles.length} loaded | ${selectedCorpusIndices.size} selected`;
         updatePreview();
       }, 500);
     }
@@ -553,9 +710,10 @@ function init() {
 }
 
 function clearStateForLoad() {
+  currentCorpusVersion = 0;
   allFiles = [];
   visibleFiles = [];
-  selectedIndices.clear();
+  selectedCorpusIndices.clear();
   previewContent.textContent = "Select files from the left panel to preview their contents.";
   processedPreviewContent.textContent = "Select files from the left panel to preview processed text.";
   updateFileList();
@@ -575,13 +733,14 @@ async function handleOpenDir() {
     statusBar.textContent = "Scanning...";
     clearStateForLoad();
 
-    const report: ScanReport = await invoke("scan_directory_command", { path: selected });
+    const result = await invoke<CorpusLoadResult>("scan_directory_command", { path: selected });
 
-    currentCorpusRoot = report.root;
-    allFiles = report.files;
-    visibleFiles = [...allFiles];
+    currentCorpusVersion = result.corpusVersion;
+    currentCorpusRoot = result.report.root;
+    allFiles = result.report.files;
+    visibleFiles = allFiles.map((record, i) => ({ corpusIndex: i, record }));
 
-    renderSummary(report.summary);
+    renderSummary(result.report.summary);
     updateFileList();
 
     statusBar.textContent = `Loaded ${allFiles.length} files.`;
@@ -606,13 +765,14 @@ async function handleOpenFiles() {
     statusBar.textContent = "Loading files...";
     clearStateForLoad();
 
-    const report: ScanReport = await invoke("load_files_command", { paths: selected });
+    const result = await invoke<CorpusLoadResult>("load_files_command", { paths: selected });
 
-    currentCorpusRoot = report.root;
-    allFiles = report.files;
-    visibleFiles = [...allFiles];
+    currentCorpusVersion = result.corpusVersion;
+    currentCorpusRoot = result.report.root;
+    allFiles = result.report.files;
+    visibleFiles = allFiles.map((record, i) => ({ corpusIndex: i, record }));
 
-    renderSummary(report.summary);
+    renderSummary(result.report.summary);
     updateFileList();
 
     statusBar.textContent = `Loaded ${allFiles.length} files.`;
@@ -654,7 +814,7 @@ function renderSummary(summary: CorpusSummary) {
       </div>
       <div class="summary-metric">
         <div class="summary-value" id="summary-total-words">Calculating...</div>
-        <div class="summary-label" id="summary-word-label">Total Word Count</div>
+        <div class="summary-label" id="summary-word-label">Cleaned Token Count</div>
       </div>
       <div class="summary-metric full-width">
         <div class="summary-value" id="summary-avg-words">Calculating...</div>
@@ -668,6 +828,8 @@ function renderSummary(summary: CorpusSummary) {
 }
 
 async function updateWordCount() {
+  const myWordCountGeneration = ++wordCountGeneration;
+  const myVersion = currentCorpusVersion;
   const totalWordsEl = document.getElementById('summary-total-words');
   const avgWordsEl = document.getElementById('summary-avg-words');
   const wordLabelEl = document.getElementById('summary-word-label');
@@ -686,27 +848,38 @@ async function updateWordCount() {
 
   totalWordsEl.textContent = 'Counting...';
   avgWordsEl.textContent = 'Counting...';
-  if (wordLabelEl) wordLabelEl.textContent = 'Known Word Count';
+  if (wordLabelEl) wordLabelEl.textContent = 'Known Cleaned Tokens';
 
   try {
     for (let offset = 0; offset < totalFiles; offset += BATCH_SIZE) {
-      const batch = allFiles.slice(offset, offset + BATCH_SIZE);
-      const batchWords = await invoke<number>("compute_word_count_command", { records: batch, cleaningConfig: activeCleaningConfig });
+      const batchSize = Math.min(BATCH_SIZE, totalFiles - offset);
+      const batchIndices = Array.from({ length: batchSize }, (_, batchIndex) => offset + batchIndex);
+      const batchWords = await invoke<number>("compute_word_count_command", {
+        indices: batchIndices,
+        corpusVersion: myVersion,
+        cleaningConfig: activeCleaningConfig
+      });
       totalWords += batchWords;
 
       // Progressive update
       const processed = Math.min(offset + BATCH_SIZE, totalFiles);
       const avgWords = totalWords / processed;
+      if (myVersion !== currentCorpusVersion || myWordCountGeneration !== wordCountGeneration) return;
       totalWordsEl.textContent = `${totalWords.toLocaleString()} (${processed}/${totalFiles} files)`;
       avgWordsEl.textContent = avgWords.toLocaleString(undefined, { maximumFractionDigits: 2 });
     }
 
+    if (myVersion !== currentCorpusVersion || myWordCountGeneration !== wordCountGeneration) return;
     // Final display
-    if (wordLabelEl) wordLabelEl.textContent = 'Total Word Count';
+    if (wordLabelEl) {
+      wordLabelEl.textContent = 'Cleaned Token Count';
+      wordLabelEl.title = 'Counts whitespace-separated tokens after cleaning. PDF OCR is not used for this count.';
+    }
     const avgWords = totalWords / totalFiles;
     totalWordsEl.textContent = totalWords.toLocaleString();
     avgWordsEl.textContent = avgWords.toLocaleString(undefined, { maximumFractionDigits: 2 });
   } catch (err) {
+    if (myVersion !== currentCorpusVersion || myWordCountGeneration !== wordCountGeneration) return;
     totalWordsEl.textContent = 'Error';
     avgWordsEl.textContent = 'Error';
     console.error("Failed to compute word count", err);
@@ -715,14 +888,12 @@ async function updateWordCount() {
 
 function handleSearch() {
   const query = searchInput.value.toLowerCase();
-  if (!query) {
-    visibleFiles = [...allFiles];
-  } else {
-    visibleFiles = allFiles.filter(f =>
-      f.relative_path.toLowerCase().includes(query)
-    );
-  }
-  selectedIndices.clear();
+  visibleFiles = allFiles
+    .map((record, corpusIndex) => ({ corpusIndex, record }))
+    .filter(({ record }) => !query || record.relative_path.toLowerCase().includes(query));
+  selectedCorpusIndices.clear();
+  previewGeneration += 1;
+  activePreviewGeneration = previewGeneration;
 
   const container = document.querySelector('.file-list-container') as HTMLElement;
   if (container) {
@@ -762,7 +933,7 @@ function initVirtualScroll() {
 }
 
 function updateFileList() {
-  filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
+  filesStatus.textContent = `${allFiles.length} loaded | ${selectedCorpusIndices.size} selected`;
 
   // Update sentinel height to reflect total list size
   const container = document.querySelector('.file-list-container') as HTMLElement;
@@ -789,14 +960,14 @@ function renderVisibleItems() {
 
   const fragment = document.createDocumentFragment();
   for (let i = startIdx; i < endIdx; i++) {
-    const file = visibleFiles[i];
+    const { corpusIndex, record } = visibleFiles[i];
     const li = document.createElement('li');
-    const parts = file.relative_path.split(/[/\\]/);
+    const parts = record.relative_path.split(/[/\\]/);
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.className = 'file-checkbox';
-    checkbox.checked = selectedIndices.has(i);
+    checkbox.checked = selectedCorpusIndices.has(corpusIndex);
 
     const span = document.createElement('span');
     span.className = 'file-name';
@@ -804,9 +975,9 @@ function renderVisibleItems() {
 
     li.appendChild(checkbox);
     li.appendChild(span);
-    li.title = file.relative_path;
+    li.title = record.relative_path;
 
-    if (selectedIndices.has(i)) {
+    if (selectedCorpusIndices.has(corpusIndex)) {
       li.classList.add('selected');
     }
 
@@ -825,47 +996,60 @@ function renderVisibleItems() {
   fileList.appendChild(fragment);
 }
 
-function handleFileSelect(event: MouseEvent, index: number, isCheckboxClick: boolean = false) {
+function handleFileSelect(event: MouseEvent, visibleIndex: number, isCheckboxClick: boolean = false) {
+  const corpusIndex = visibleFiles[visibleIndex].corpusIndex;
+
   if (isCheckboxClick) {
-    if (event.shiftKey && selectedIndices.size > 0) {
-      const lastSelected = Array.from(selectedIndices).pop()!;
-      const start = Math.min(lastSelected, index);
-      const end = Math.max(lastSelected, index);
-      for (let i = start; i <= end; i++) {
-        selectedIndices.add(i);
+    if (event.shiftKey && lastSelectedCorpusIndex !== null) {
+      const lastVis = visibleFiles.findIndex(vf => vf.corpusIndex === lastSelectedCorpusIndex);
+      if (lastVis !== -1) {
+        const startVis = Math.min(lastVis, visibleIndex);
+        const endVis = Math.max(lastVis, visibleIndex);
+        for (let vi = startVis; vi <= endVis; vi++) {
+          selectedCorpusIndices.add(visibleFiles[vi].corpusIndex);
+        }
       }
     } else {
-      if (selectedIndices.has(index)) {
-        selectedIndices.delete(index);
+      if (selectedCorpusIndices.has(corpusIndex)) {
+        selectedCorpusIndices.delete(corpusIndex);
       } else {
-        selectedIndices.add(index);
+        selectedCorpusIndices.add(corpusIndex);
       }
     }
   } else {
     if (event.ctrlKey || event.metaKey) {
-      if (selectedIndices.has(index)) {
-        selectedIndices.delete(index);
+      if (selectedCorpusIndices.has(corpusIndex)) {
+        selectedCorpusIndices.delete(corpusIndex);
       } else {
-        selectedIndices.add(index);
+        selectedCorpusIndices.add(corpusIndex);
       }
-    } else if (event.shiftKey && selectedIndices.size > 0) {
-      const lastSelected = Array.from(selectedIndices).pop()!;
-      const start = Math.min(lastSelected, index);
-      const end = Math.max(lastSelected, index);
-      selectedIndices.clear();
-      for (let i = start; i <= end; i++) {
-        selectedIndices.add(i);
+    } else if (event.shiftKey && lastSelectedCorpusIndex !== null) {
+      const lastVis = visibleFiles.findIndex(vf => vf.corpusIndex === lastSelectedCorpusIndex);
+      selectedCorpusIndices.clear();
+      if (lastVis !== -1) {
+        const startVis = Math.min(lastVis, visibleIndex);
+        const endVis = Math.max(lastVis, visibleIndex);
+        for (let vi = startVis; vi <= endVis; vi++) {
+          selectedCorpusIndices.add(visibleFiles[vi].corpusIndex);
+        }
       }
     } else {
-      selectedIndices.clear();
-      selectedIndices.add(index);
+      selectedCorpusIndices.clear();
+      selectedCorpusIndices.add(corpusIndex);
     }
   }
+
+  // Update shift-click anchor — after a normal click or shift-click, anchor is the clicked item
+  lastSelectedCorpusIndex = corpusIndex;
+
+  // Invalidate current preview session
+  previewGeneration += 1;
+  activePreviewGeneration = previewGeneration;
 
   // Re-render only visible items (virtual scroll handles this efficiently)
   renderVisibleItems();
 
-  filesStatus.textContent = `${allFiles.length} loaded | ${selectedIndices.size} selected`;
+  filesStatus.textContent = `${allFiles.length} loaded | ${selectedCorpusIndices.size} selected`;
 
   // Debounce preview
   if (debounceTimer) {
@@ -876,60 +1060,70 @@ function handleFileSelect(event: MouseEvent, index: number, isCheckboxClick: boo
 
 
 async function updatePreview() {
-  if (selectedIndices.size === 0) {
+  const myVersion = currentCorpusVersion;
+  const myPreviewGeneration = ++previewGeneration;
+  activePreviewGeneration = myPreviewGeneration;
+
+  if (selectedCorpusIndices.size === 0) {
+    if (myVersion !== currentCorpusVersion) return;
     previewContent.innerHTML = "Select files from the left panel to preview their contents.";
     processedPreviewContent.innerHTML = "Select files from the left panel to preview processed text.";
     statusBar.textContent = `Loaded ${allFiles.length} files.`;
     return;
   }
 
-  const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
+  const selectedIndices = Array.from(selectedCorpusIndices);
   currentPreviewOffset = 0;
 
   // Show loading overlay
   previewLoadingOverlay.style.display = 'flex';
   statusBar.textContent = `Previewing processed text...`;
 
-  await fetchAndRenderPreviewChunk(selectedRecords, currentPreviewOffset, false);
+  await fetchAndRenderPreviewChunk(selectedIndices, currentPreviewOffset, false, myVersion, myPreviewGeneration);
 }
 
-async function fetchAndRenderPreviewChunk(selectedRecords: DocumentRecord[], offset: number, append: boolean) {
+async function fetchAndRenderPreviewChunk(indices: number[], offset: number, append: boolean, myVersion: number, myPreviewGeneration: number) {
   if (isFetchingPreview) return;
   isFetchingPreview = true;
 
-  const chunk = selectedRecords.slice(offset, offset + PREVIEW_CHUNK_SIZE);
-  if (chunk.length === 0) {
+  const chunkIndices = indices.slice(offset, offset + PREVIEW_CHUNK_SIZE);
+  if (chunkIndices.length === 0) {
     isFetchingPreview = false;
     return;
   }
 
-  const maxChars = selectedRecords.length === 1 ? 10000000 : 5000;
+  const maxChars = indices.length === 1 ? 10000000 : 5000;
 
   try {
     const [original, processed] = await Promise.all([
       invoke<CombinedPreview>("preview_files_command", {
-        records: chunk,
+        indices: chunkIndices,
+        corpusVersion: myVersion,
         maxCharsPerFile: maxChars,
         includePaths: true,
-        maxFiles: chunk.length
+        maxFiles: chunkIndices.length
       }),
       invoke<CombinedPreview>("preview_processed_files_command", {
-        records: chunk,
+        indices: chunkIndices,
+        corpusVersion: myVersion,
         maxCharsPerFile: maxChars,
         includePaths: true,
-        maxFiles: chunk.length,
+        maxFiles: chunkIndices.length,
         cleaningConfig: activeCleaningConfig
       })
     ]);
 
-    renderPreviewCards(previewContent, original.files, append, offset, selectedRecords.length);
-    renderPreviewCards(processedPreviewContent, processed.files, append, offset, selectedRecords.length);
+    if (myVersion !== currentCorpusVersion || myPreviewGeneration !== activePreviewGeneration) return;
+
+    renderPreviewCards(previewContent, original.files, append, offset, indices.length);
+    renderPreviewCards(processedPreviewContent, processed.files, append, offset, indices.length);
 
     highlightRenderedCards(); // Highlighting
 
-    statusBar.textContent = `Processed preview ready for ${selectedRecords.length} selected files. (Loaded ${offset + chunk.length})`;
-    currentPreviewOffset += chunk.length;
+    statusBar.textContent = `Processed preview ready for ${indices.length} selected files. (Loaded ${offset + chunkIndices.length})`;
+    currentPreviewOffset += chunkIndices.length;
   } catch (error) {
+    if (myVersion !== currentCorpusVersion || myPreviewGeneration !== activePreviewGeneration) return;
     if (!append) {
       previewContent.textContent = `Error loading preview: ${error}`;
       processedPreviewContent.textContent = `Error loading preview: ${error}`;
@@ -1077,8 +1271,10 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], app
       chunkSentinelObserver = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
           if (entry.isIntersecting) {
-            const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
-            fetchAndRenderPreviewChunk(selectedRecords, currentPreviewOffset, true);
+            const myVersion = currentCorpusVersion;
+            const myPreviewGeneration = activePreviewGeneration;
+            const selectedIndices = Array.from(selectedCorpusIndices);
+            fetchAndRenderPreviewChunk(selectedIndices, currentPreviewOffset, true, myVersion, myPreviewGeneration);
           }
         });
       }, { rootMargin: '400px 0px' });
@@ -1101,16 +1297,20 @@ async function executeGlobalSearch() {
   previewMatchCount.textContent = "Searching...";
 
   try {
+    const myVersion = currentCorpusVersion;
     const isProcessed = document.querySelector(".right-panel .tab.active")?.getAttribute("data-target") === "processed-text";
-    const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
+    const indices = Array.from(selectedCorpusIndices);
 
     const result = await invoke<SearchResult>("search_corpus_command", {
-      records: selectedRecords,
+      indices,
+      corpusVersion: myVersion,
       query: currentSearchQuery,
       isProcessed: isProcessed,
       cleaningConfig: activeCleaningConfig,
       maxCharsPerFile: 2000
     });
+
+    if (myVersion !== currentCorpusVersion) return;
 
     globalSearchMatches = result.total_matches;
     globalSearchFileIndices = result.matching_file_indices;
@@ -1176,11 +1376,13 @@ async function navigateSearch(dir: number) {
     const nextFileToLoad = globalSearchFileIndices.find(idx => idx >= currentPreviewOffset);
     if (nextFileToLoad !== undefined) {
       previewMatchCount.textContent = "Loading match...";
-      const selectedRecords = Array.from(selectedIndices).map(i => visibleFiles[i]);
+      const myVersion = currentCorpusVersion;
+      const myPreviewGeneration = activePreviewGeneration;
+      const selectedIndices = Array.from(selectedCorpusIndices);
 
       // Load chunks until the file is rendered
       while (currentPreviewOffset <= nextFileToLoad) {
-        await fetchAndRenderPreviewChunk(selectedRecords, currentPreviewOffset, true);
+        await fetchAndRenderPreviewChunk(selectedIndices, currentPreviewOffset, true, myVersion, myPreviewGeneration);
       }
 
       // Re-highlight because DOM changed
@@ -1291,11 +1493,20 @@ const now = new Date();
       statusBar.textContent = `Saving... ${pct}% (${current}/${total}) — ${current_file}`;
     });
 
+    const myVersion = currentCorpusVersion;
+    const indices = Array.from(
+      { length: allFiles.length },
+      (_, corpusIndex) => corpusIndex
+    );
+
     const report: ExportReport = await invoke("export_corpus_command", {
-      records: allFiles,
+      indices,
+      corpusVersion: myVersion,
       outputDir: targetDir,
       cleaningConfig: activeCleaningConfig
     });
+
+    if (myVersion !== currentCorpusVersion) return;
 
     statusBar.textContent = `Saved processed corpus: ${report.files_exported} files written to ${targetDir}`;
   } catch (error) {
@@ -1551,7 +1762,7 @@ function initRepeatedArtifactFinder() {
     updateProcessedWarning();
 
     // Refresh preview if files are selected
-    if (selectedIndices.size > 0) {
+    if (selectedCorpusIndices.size > 0) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(updatePreview, 150);
     }
@@ -1629,12 +1840,21 @@ function initRepeatedArtifactFinder() {
       }
     }, 500);
 
+    const myVersion = currentCorpusVersion;
+    const indices = Array.from(
+      { length: allFiles.length },
+      (_, corpusIndex) => corpusIndex
+    );
+
     try {
       const report = await invoke<RepeatedArtifactScanReport>("scan_repeated_artifacts_command", {
-        records: allFiles,
+        indices,
+        corpusVersion: myVersion,
         config: config,
         cleaningConfig: activeCleaningConfig,
       });
+
+      if (myVersion !== currentCorpusVersion) return;
 
       // Discard stale results or check for cancellation
       if (myGen !== scanGeneration) return;
@@ -1670,11 +1890,14 @@ function initRepeatedArtifactFinder() {
       } else {
         lblScanTime.textContent = "Error";
         console.error(err);
-        tblArtifactCandidates.innerHTML = `
-          <tr>
-            <td colspan="8" style="padding: 20px; text-align: center; color: #ff5e5e;">Error during scan: ${errStr}</td>
-          </tr>
-        `;
+        tblArtifactCandidates.innerHTML = "";
+        const errorRow = document.createElement("tr");
+        const errorCell = document.createElement("td");
+        errorCell.colSpan = 8;
+        errorCell.style.cssText = "padding: 20px; text-align: center; color: #ff5e5e;";
+        errorCell.textContent = `Error during scan: ${errStr}`;
+        errorRow.appendChild(errorCell);
+        tblArtifactCandidates.appendChild(errorRow);
       }
 
     } finally {

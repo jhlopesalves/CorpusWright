@@ -27,20 +27,20 @@ use crate::scan::{DocumentRecord, DocumentType};
 /// the pre-existing error-handling behaviour of the raw word-count command.
 pub fn count_words_for_record(record: &DocumentRecord, cleaning_config: &CleaningConfig) -> usize {
     if record.document_type == DocumentType::Docx {
-        if let Ok(bytes) = std::fs::read(&record.source_path) {
-            if let Ok(extracted) = crate::docx::extract_docx(&bytes, cleaning_config) {
-                return count_words_in_processed_text(&extracted.text, cleaning_config);
-            }
+        if let Ok(bytes) = std::fs::read(&record.source_path)
+            && let Ok(extracted) = crate::docx::extract_docx(&bytes, cleaning_config)
+        {
+            return count_words_in_processed_text(&extracted.text, cleaning_config);
         }
     } else if record.document_type == DocumentType::Pdf {
-        if let Ok(bytes) = std::fs::read(&record.source_path) {
-            if let Ok(extracted) = crate::pdf::extract_pdf(
+        if let Ok(bytes) = std::fs::read(&record.source_path)
+            && let Ok(extracted) = crate::pdf::extract_pdf(
                 &bytes,
                 None,
                 crate::pdf::PdfExtractionOptions::from_cleaning_config(cleaning_config),
-            ) {
-                return count_words_in_processed_text(&extracted.text, cleaning_config);
-            }
+            )
+        {
+            return count_words_in_processed_text(&extracted.text, cleaning_config);
         }
     } else {
         // Plain text, HTML, or other textual files

@@ -1,19 +1,93 @@
 use corpusaid_core::clean::CleaningConfig;
-use corpusaid_core::export::{export_corpus, ExportError, ExportOptions, ExportReport};
+use corpusaid_core::export::{ExportError, ExportOptions, ExportReport, export_corpus};
 use corpusaid_core::preview::{
-    preview_files, preview_processed_files, CombinedPreview, PreviewOptions,
+    CombinedPreview, PreviewOptions, preview_files, preview_processed_files,
 };
 use corpusaid_core::repeated_artifacts::{
-    scan_repeated_artifacts_report_with_cancel, CancellationFlag, RepeatedArtifactScanConfig,
-    RepeatedArtifactScanReport,
+    CancellationFlag, RepeatedArtifactScanConfig, RepeatedArtifactScanReport,
+    scan_repeated_artifacts_report_with_cancel,
 };
-use corpusaid_core::scan::{load_files, scan_directory, DocumentRecord, ScanReport};
-use corpusaid_core::search::{search_corpus, SearchResult};
+use corpusaid_core::scan::{DocumentRecord, ScanReport, load_files, scan_directory};
+use corpusaid_core::search::{SearchResult, search_corpus};
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use tauri::{Emitter, Window};
+
+/// Managed Tauri state for scan cancellation.
+struct ScanState {
+    cancel: CancellationFlag,
+}
+
+/// Inner state for the corpus, protected by RwLock.
+struct CorpusStateInner {
+    version: u64,
+    root: Option<PathBuf>,
+    records: Vec<DocumentRecord>,
+}
+
+impl CorpusStateInner {
+    fn empty() -> Self {
+        Self {
+            version: 0,
+            root: None,
+            records: vec![],
+        }
+    }
+
+    fn load(&mut self, root: Option<PathBuf>, records: Vec<DocumentRecord>) {
+        self.version += 1;
+        self.root = root;
+        self.records = records;
+    }
+
+    fn clear(&mut self) {
+        self.version += 1;
+        self.root = None;
+        self.records.clear();
+    }
+}
+
+/// Public wrapper for CorpusStateInner protected by RwLock.
+struct CorpusState {
+    inner: RwLock<CorpusStateInner>,
+}
+
+impl CorpusState {
+    fn records_for_indices(
+        &self,
+        indices: &[usize],
+        corpus_version: u64,
+    ) -> Result<Vec<DocumentRecord>, String> {
+        let inner = self.inner.read().unwrap();
+        if inner.version != corpus_version {
+            return Err(
+                "Corpus has been reloaded. Please re-select files and try again.".to_string(),
+            );
+        }
+        let records = &inner.records;
+        let mut result = Vec::with_capacity(indices.len());
+        for &i in indices {
+            let record = records.get(i).ok_or_else(|| {
+                format!(
+                    "Index {} is out of bounds (corpus has {} records).",
+                    i,
+                    records.len()
+                )
+            })?;
+            result.push(record.clone());
+        }
+        Ok(result)
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CorpusLoadResult {
+    report: ScanReport,
+    corpus_version: u64,
+}
 
 #[derive(Clone, Serialize)]
 struct ExportProgress {
@@ -23,24 +97,57 @@ struct ExportProgress {
 }
 
 #[tauri::command(async)]
-fn scan_directory_command(path: String) -> Result<ScanReport, String> {
-    scan_directory(&path).map_err(|e| format!("{:?}", e))
+fn scan_directory_command(
+    path: String,
+    corpus_state: tauri::State<'_, CorpusState>,
+) -> Result<CorpusLoadResult, String> {
+    let report = scan_directory(&path).map_err(|e| format!("{:?}", e))?;
+    let version = {
+        let mut inner = corpus_state.inner.write().unwrap();
+        inner.load(Some(PathBuf::from(&path)), report.files.clone());
+        inner.version
+    };
+    Ok(CorpusLoadResult {
+        report,
+        corpus_version: version,
+    })
 }
 
 #[tauri::command(async)]
-fn load_files_command(paths: Vec<String>) -> Result<ScanReport, String> {
+fn load_files_command(
+    paths: Vec<String>,
+    corpus_state: tauri::State<'_, CorpusState>,
+) -> Result<CorpusLoadResult, String> {
     let path_bufs = paths.into_iter().map(PathBuf::from).collect();
-    load_files(path_bufs).map_err(|e| format!("{:?}", e))
+    let report = load_files(path_bufs).map_err(|e| format!("{:?}", e))?;
+    let version = {
+        let mut inner = corpus_state.inner.write().unwrap();
+        inner.load(None, report.files.clone());
+        inner.version
+    };
+    Ok(CorpusLoadResult {
+        report,
+        corpus_version: version,
+    })
+}
+
+#[tauri::command(async)]
+fn clear_corpus_command(corpus_state: tauri::State<'_, CorpusState>) -> Result<(), String> {
+    corpus_state.inner.write().unwrap().clear();
+    Ok(())
 }
 
 #[tauri::command(async)]
 fn search_corpus_command(
-    records: Vec<DocumentRecord>,
+    indices: Vec<usize>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
     query: String,
     is_processed: bool,
     cleaning_config: CleaningConfig,
     max_chars_per_file: usize,
 ) -> Result<SearchResult, String> {
+    let records = corpus.records_for_indices(&indices, corpus_version)?;
     search_corpus(
         &records,
         &query,
@@ -52,11 +159,14 @@ fn search_corpus_command(
 
 #[tauri::command(async)]
 fn preview_files_command(
-    records: Vec<DocumentRecord>,
+    indices: Vec<usize>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
     max_chars_per_file: usize,
     include_paths: bool,
     max_files: Option<usize>,
 ) -> Result<CombinedPreview, String> {
+    let records = corpus.records_for_indices(&indices, corpus_version)?;
     let options = PreviewOptions {
         max_chars_per_file,
         include_paths,
@@ -67,12 +177,15 @@ fn preview_files_command(
 
 #[tauri::command(async)]
 fn preview_processed_files_command(
-    records: Vec<DocumentRecord>,
+    indices: Vec<usize>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
     max_chars_per_file: usize,
     include_paths: bool,
     max_files: Option<usize>,
     cleaning_config: CleaningConfig,
 ) -> Result<CombinedPreview, String> {
+    let records = corpus.records_for_indices(&indices, corpus_version)?;
     let options = PreviewOptions {
         max_chars_per_file,
         include_paths,
@@ -84,10 +197,13 @@ fn preview_processed_files_command(
 #[tauri::command(async)]
 fn export_corpus_command(
     window: Window,
-    records: Vec<DocumentRecord>,
+    indices: Vec<usize>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
     output_dir: String,
     cleaning_config: CleaningConfig,
 ) -> Result<ExportReport, String> {
+    let records = corpus.records_for_indices(&indices, corpus_version)?;
     let total = records.len();
     let options = ExportOptions {
         app_name: "CorpusAid".to_string(),
@@ -135,9 +251,12 @@ fn export_corpus_command(
 
 #[tauri::command(async)]
 fn compute_word_count_command(
-    records: Vec<DocumentRecord>,
+    indices: Vec<usize>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
     cleaning_config: CleaningConfig,
 ) -> Result<u64, String> {
+    let records = corpus.records_for_indices(&indices, corpus_version)?;
     // Compute configured/processed word count using the active CleaningConfig.
     let total_words: u64 = records
         .iter()
@@ -150,11 +269,14 @@ fn compute_word_count_command(
 
 #[tauri::command(async)]
 fn scan_repeated_artifacts_command(
-    records: Vec<DocumentRecord>,
+    indices: Vec<usize>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
     config: RepeatedArtifactScanConfig,
     cleaning_config: CleaningConfig,
     state: tauri::State<'_, ScanState>,
 ) -> Result<RepeatedArtifactScanReport, String> {
+    let records = corpus.records_for_indices(&indices, corpus_version)?;
     // Reset cancellation flag for this scan
     state.cancel.store(false, Ordering::Relaxed);
     scan_repeated_artifacts_report_with_cancel(&records, &config, &cleaning_config, &state.cancel)
@@ -167,14 +289,80 @@ fn cancel_repeated_artifacts_command(state: tauri::State<'_, ScanState>) -> Resu
     Ok(())
 }
 
-/// Managed Tauri state for scan cancellation.
-struct ScanState {
-    cancel: CancellationFlag,
+/// Checks whether the given path has a `.json` extension (case-insensitive).
+fn is_json_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.eq_ignore_ascii_case("json"))
+        .unwrap_or(false)
 }
 
+const MAX_CONFIG_SIZE: u64 = 1_048_576; // 1 MB
+
+/// Reads a config JSON file from an arbitrary user-chosen path.
+///
+/// Validates that:
+/// - The path has a `.json` extension (case-insensitive).
+/// - The file exists and is a regular file.
+/// - The file does not exceed the maximum config size.
+/// - The content is valid JSON.
+///
+/// # Security note
+///
+/// Users still choose the path and an injected webview caller could still read
+/// writable `.json` paths within process permissions. This is defense-in-depth,
+/// not a complete filesystem sandbox.
 #[tauri::command(async)]
-fn save_text_file_command(path: String, content: String) -> Result<(), String> {
-    std::fs::write(&path, content).map_err(|e| e.to_string())
+fn read_config_file_command(path: String) -> Result<String, String> {
+    let path_buf = PathBuf::from(&path);
+    if !is_json_path(&path_buf) {
+        return Err("Only .json config files are supported.".to_string());
+    }
+    let metadata = std::fs::metadata(&path).map_err(|e| format!("Cannot access file: {}", e))?;
+    if !metadata.is_file() {
+        return Err("Path is not a regular file.".to_string());
+    }
+    if metadata.len() > MAX_CONFIG_SIZE {
+        return Err(format!(
+            "File exceeds {} MB size limit.",
+            MAX_CONFIG_SIZE / 1_048_576
+        ));
+    }
+    let content = std::fs::read_to_string(&path).map_err(|e| format!("Cannot read file: {}", e))?;
+    // Validate that the file is valid JSON before returning it.
+    let _: serde_json::Value =
+        serde_json::from_str(&content).map_err(|e| format!("File is not valid JSON: {}", e))?;
+    Ok(content)
+}
+
+/// Writes a config JSON string to an arbitrary user-chosen path.
+///
+/// Validates that:
+/// - The path has a `.json` extension (case-insensitive).
+/// - The content does not exceed the maximum config size.
+/// - The content is valid JSON.
+///
+/// # Security note
+///
+/// Users still choose the path and an injected webview caller could still write
+/// to writable `.json` paths within process permissions. This is defense-in-depth,
+/// not a complete filesystem sandbox.
+#[tauri::command(async)]
+fn save_config_file_command(path: String, content: String) -> Result<(), String> {
+    let path_buf = PathBuf::from(&path);
+    if !is_json_path(&path_buf) {
+        return Err("Only .json config files are supported.".to_string());
+    }
+    if content.len() as u64 > MAX_CONFIG_SIZE {
+        return Err(format!(
+            "Config exceeds {} MB size limit.",
+            MAX_CONFIG_SIZE / 1_048_576
+        ));
+    }
+    // Validate that the content is valid JSON before writing it.
+    let _: serde_json::Value =
+        serde_json::from_str(&content).map_err(|e| format!("Content is not valid JSON: {}", e))?;
+    std::fs::write(&path, &content).map_err(|e| format!("Cannot write file: {}", e))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -185,9 +373,13 @@ pub fn run() {
         .manage(ScanState {
             cancel: Arc::new(AtomicBool::new(false)),
         })
+        .manage(CorpusState {
+            inner: RwLock::new(CorpusStateInner::empty()),
+        })
         .invoke_handler(tauri::generate_handler![
             scan_directory_command,
             load_files_command,
+            clear_corpus_command,
             search_corpus_command,
             preview_files_command,
             preview_processed_files_command,
@@ -195,7 +387,8 @@ pub fn run() {
             compute_word_count_command,
             scan_repeated_artifacts_command,
             cancel_repeated_artifacts_command,
-            save_text_file_command
+            save_config_file_command,
+            read_config_file_command
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

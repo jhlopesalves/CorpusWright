@@ -23,12 +23,14 @@ fn test_end_to_end_corpus_pipeline() {
     assert_eq!(scan_report.files.len(), 20);
 
     // 3. Setup aggressive cleaning config for the dirty text
-    let mut config = CleaningConfig::default();
-    config.lowercase = true;
-    config.remove_standalone_page_numbers = true;
-    config.remove_page_indicators = true;
-    config.collapse_blank_lines = true;
-    config.normalize_irregular_line_breaks = true;
+    let config = CleaningConfig {
+        lowercase: true,
+        remove_standalone_page_numbers: true,
+        remove_page_indicators: true,
+        collapse_blank_lines: true,
+        normalize_irregular_line_breaks: true,
+        ..CleaningConfig::default()
+    };
 
     // 4. Preview files
     let preview_options = PreviewOptions {
@@ -112,8 +114,10 @@ fn test_end_to_end_corpus_pipeline() {
 
 #[test]
 fn test_clean_text_direct_api() {
-    let mut config = CleaningConfig::default();
-    config.lowercase = true;
+    let config = CleaningConfig {
+        lowercase: true,
+        ..CleaningConfig::default()
+    };
 
     let original = "HELLO WORLD\nThis is normal.\n";
     let cleaned = clean_text(original, &config);

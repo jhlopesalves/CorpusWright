@@ -1,11 +1,9 @@
 [package]
-name = "desktop"
+name = "corpusaid-desktop"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-edition = "2021"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+description = "CorpusAid — corpus preprocessing and cleaning desktop app"
+authors = { workspace = true }
+edition = { workspace = true }
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary
@@ -20,8 +18,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
 corpusaid-core = { path = "../../../crates/corpusaid-core" }
 tauri-plugin-dialog = "2.7.1"
-rayon = "1.12.0"
+rayon = { workspace = true }

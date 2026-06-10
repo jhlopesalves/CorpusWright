@@ -119,7 +119,6 @@ pub fn extract_text_via_ocr(bytes: &[u8], max_chars: Option<usize>) -> anyhow::R
         pdfium.load_pdf_from_byte_slice(bytes, None)?
     };
     let mut all_text = String::new();
-    let mut pages_processed = 0;
 
     let page_count = {
         let _lock = crate::pdf::PDFIUM_LOCK.lock().unwrap();
@@ -127,10 +126,10 @@ pub fn extract_text_via_ocr(bytes: &[u8], max_chars: Option<usize>) -> anyhow::R
     };
 
     for page_index in 0..page_count {
-        if let Some(limit) = max_chars {
-            if all_text.chars().count() >= limit || pages_processed >= 1 {
-                break;
-            }
+        if let Some(limit) = max_chars
+            && all_text.chars().count() >= limit
+        {
+            break;
         }
 
         let image = {
@@ -144,7 +143,6 @@ pub fn extract_text_via_ocr(bytes: &[u8], max_chars: Option<usize>) -> anyhow::R
             let bitmap = page.render_with_config(&render_config)?;
             bitmap.as_image()?
         };
-        pages_processed += 1;
 
         let rgb_image = image.into_rgb8();
         let (width, height) = rgb_image.dimensions();

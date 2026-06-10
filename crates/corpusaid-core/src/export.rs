@@ -73,12 +73,14 @@ pub enum ExportError {
 ///
 /// This applies cleaning rules and writes the processed texts as well as
 /// a manifest, configuration log, and warnings log.
+type ExportProgressCallback<'a> = &'a (dyn Fn(usize, &str) + Sync);
+
 pub fn export_corpus(
     records: &[DocumentRecord],
     output_dir: impl AsRef<Path>,
     cleaning_config: &CleaningConfig,
     options: &ExportOptions,
-    progress_callback: Option<&(dyn Fn(usize, &str) + Sync)>,
+    progress_callback: Option<ExportProgressCallback<'_>>,
 ) -> Result<ExportReport, ExportError> {
     let output_dir = output_dir.as_ref();
     validate_output_path(records, output_dir)?;
@@ -861,13 +863,13 @@ mod tests {
             export
                 .exported_files
                 .iter()
-                .any(|f| f.output_path == PathBuf::from("texts/one/same.txt"))
+                .any(|f| f.output_path == *"texts/one/same.txt")
         );
         assert!(
             export
                 .exported_files
                 .iter()
-                .any(|f| f.output_path == PathBuf::from("texts/two/same.txt"))
+                .any(|f| f.output_path == *"texts/two/same.txt")
         );
         assert_eq!(
             fs::read_to_string(export.texts_dir.join("one/same.txt")).unwrap(),
@@ -913,14 +915,14 @@ mod tests {
 
     fn walkdir(dir: &Path) -> Vec<std::fs::DirEntry> {
         let mut entries = Vec::new();
-        if dir.is_dir() {
-            if let Ok(read_dir) = fs::read_dir(dir) {
-                for entry in read_dir.flatten() {
-                    if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-                        entries.extend(walkdir(&entry.path()));
-                    } else {
-                        entries.push(entry);
-                    }
+        if dir.is_dir()
+            && let Ok(read_dir) = fs::read_dir(dir)
+        {
+            for entry in read_dir.flatten() {
+                if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                    entries.extend(walkdir(&entry.path()));
+                } else {
+                    entries.push(entry);
                 }
             }
         }

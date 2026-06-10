@@ -343,16 +343,16 @@ fn normalize_line(s: &str) -> String {
 /// top/bottom detection (first/last 3 lines of each page).
 /// For non-PDFs: falls back to file-level 10% rule.
 fn compute_position_for_line(ft: &FileText, line_idx: usize) -> LinePosition {
-    if let Some(&(page_num_opt, line_in_page, page_total)) = ft.page_line_info.get(line_idx) {
-        if let Some(_) = page_num_opt {
-            // Page-aware: first 3 / last 3 lines of this page
-            if line_in_page < 3 {
-                return LinePosition::Top;
-            } else if line_in_page >= page_total.saturating_sub(3) {
-                return LinePosition::Bottom;
-            } else {
-                return LinePosition::Middle;
-            }
+    if let Some(&(page_num_opt, line_in_page, page_total)) = ft.page_line_info.get(line_idx)
+        && page_num_opt.is_some()
+    {
+        // Page-aware: first 3 / last 3 lines of this page
+        if line_in_page < 3 {
+            return LinePosition::Top;
+        } else if line_in_page >= page_total.saturating_sub(3) {
+            return LinePosition::Bottom;
+        } else {
+            return LinePosition::Middle;
         }
     }
     // Fallback to file-level position
@@ -1268,8 +1268,8 @@ fn phase3_finalize(
 
                 if is_inline {
                     // rs = line_idx, re = char position within line
-                    let line_idx = rs as usize;
-                    let char_pos = re as usize;
+                    let line_idx = rs;
+                    let char_pos = re;
                     let line = ft.raw_lines.get(line_idx)?;
                     let pattern = &entry.display_text;
                     let plen = pattern.len();
@@ -1853,10 +1853,7 @@ mod tests {
     fn test_blocks_enabled_produces_blocks() {
         let temp_dir = tempfile::tempdir().unwrap();
         let block = "Header A\nHeader B";
-        let mut parts = Vec::new();
-        for _ in 0..20 {
-            parts.push(block);
-        }
+        let parts = vec![block; 20];
         let content = parts.join("\n");
         let doc = make_text_record("blocks.txt", &content, temp_dir.path());
 
@@ -1967,7 +1964,7 @@ mod tests {
     #[test]
     fn test_norm_dedup_removes_single_variant_norm() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let content = vec!["Hello World"; 10].join("\n");
+        let content = ["Hello World"; 10].join("\n");
         let doc = make_text_record("dedup.txt", &content, temp_dir.path());
 
         let config = RepeatedArtifactScanConfig {
@@ -2235,8 +2232,12 @@ mod tests {
             min_files: 1,
             ..RepeatedArtifactScanConfig::default()
         };
-        let result =
-            scan_repeated_artifacts(&[doc.clone()], &config, &CleaningConfig::default()).unwrap();
+        let result = scan_repeated_artifacts(
+            std::slice::from_ref(&doc),
+            &config,
+            &CleaningConfig::default(),
+        )
+        .unwrap();
         let exact_numeric = result
             .iter()
             .any(|c| c.kind == RepeatedArtifactKind::ExactLine && c.display_text == "42.5");
@@ -2250,8 +2251,12 @@ mod tests {
             min_files: 1,
             ..RepeatedArtifactScanConfig::default()
         };
-        let result2 =
-            scan_repeated_artifacts(&[doc.clone()], &config2, &CleaningConfig::default()).unwrap();
+        let result2 = scan_repeated_artifacts(
+            std::slice::from_ref(&doc),
+            &config2,
+            &CleaningConfig::default(),
+        )
+        .unwrap();
         let exact_numeric2 = result2
             .iter()
             .any(|c| c.kind == RepeatedArtifactKind::ExactLine && c.display_text == "42.5");
@@ -2372,10 +2377,7 @@ mod tests {
     #[test]
     fn test_inline_examples_are_capped() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let mut parts = Vec::new();
-        for _ in 0..100 {
-            parts.push("<br/>");
-        }
+        let parts = vec!["<br/>"; 100];
         let content = parts.join(" ");
         let doc = make_text_record("br_many.txt", &content, temp_dir.path());
         let config = RepeatedArtifactScanConfig {
@@ -2413,13 +2415,13 @@ mod tests {
         assert!(
             ex.context_before
                 .as_ref()
-                .map_or(false, |c| c.contains("awful")),
+                .is_some_and(|c| c.contains("awful")),
             "context_before should contain text before match"
         );
         assert!(
             ex.context_after
                 .as_ref()
-                .map_or(false, |c| c.contains("acting")),
+                .is_some_and(|c| c.contains("acting")),
             "context_after should contain text after match"
         );
     }
@@ -2616,7 +2618,7 @@ mod tests {
     #[test]
     fn test_exact_line_raw_variant_count_one() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let content = vec!["Repeated Header"; 10].join("\n");
+        let content = ["Repeated Header"; 10].join("\n");
         let doc = make_text_record("exact_one.txt", &content, temp_dir.path());
 
         let config = RepeatedArtifactScanConfig {
@@ -2644,7 +2646,7 @@ mod tests {
     #[test]
     fn test_scan_report_contains_diagnostics() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let content = vec!["Repeated Line"; 10].join("\n");
+        let content = ["Repeated Line"; 10].join("\n");
         let doc = make_text_record("diag.txt", &content, temp_dir.path());
 
         let config = RepeatedArtifactScanConfig {
@@ -2666,7 +2668,7 @@ mod tests {
     #[test]
     fn test_scan_report_min_files_filter_diagnostics() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let content = vec!["Repeated Line"; 10].join("\n");
+        let content = ["Repeated Line"; 10].join("\n");
         let doc = make_text_record("diag2.txt", &content, temp_dir.path());
 
         let config = RepeatedArtifactScanConfig {

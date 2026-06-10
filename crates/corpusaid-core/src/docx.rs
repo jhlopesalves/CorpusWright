@@ -142,10 +142,10 @@ pub fn extract_docx(
                     }
                     b"w:tr" => {
                         if config.table_extraction_strategy == TableExtractionStrategy::TabSeparated
+                            && !text.is_empty()
+                            && !text.ends_with('\n')
                         {
-                            if !text.is_empty() && !text.ends_with('\n') {
-                                text.push('\n');
-                            }
+                            text.push('\n');
                         }
                     }
                     b"w:br" => text.push('\n'),
@@ -189,13 +189,12 @@ pub fn extract_docx(
                             text.push('\t');
                         } else if config.table_extraction_strategy
                             == TableExtractionStrategy::FlattenParagraphs
+                            && !text.ends_with("\n\n")
                         {
-                            if !text.ends_with("\n\n") {
-                                if text.ends_with('\n') {
-                                    text.push('\n');
-                                } else {
-                                    text.push_str("\n\n");
-                                }
+                            if text.ends_with('\n') {
+                                text.push('\n');
+                            } else {
+                                text.push_str("\n\n");
                             }
                         }
                     }
@@ -215,10 +214,8 @@ pub fn extract_docx(
                             text.push('\n');
                         }
                     }
-                    b"w:tbl" => {
-                        if table_depth > 0 {
-                            table_depth -= 1;
-                        }
+                    b"w:tbl" if table_depth > 0 => {
+                        table_depth = table_depth.saturating_sub(1);
                     }
                     _ => (),
                 },
@@ -333,16 +330,20 @@ mod tests {
         let extracted_tab = extract_docx(&bytes, &crate::clean::CleaningConfig::default()).unwrap();
         assert_eq!(extracted_tab.text, "Header 1\tHeader 2\nCell 1\tCell 2");
 
-        let mut config_flat = crate::clean::CleaningConfig::default();
-        config_flat.table_extraction_strategy = TableExtractionStrategy::FlattenParagraphs;
+        let config_flat = crate::clean::CleaningConfig {
+            table_extraction_strategy: TableExtractionStrategy::FlattenParagraphs,
+            ..crate::clean::CleaningConfig::default()
+        };
         let extracted_flat = extract_docx(&bytes, &config_flat).unwrap();
         assert_eq!(
             extracted_flat.text,
             "Header 1\n\nHeader 2\n\nCell 1\n\nCell 2"
         );
 
-        let mut config_ignore = crate::clean::CleaningConfig::default();
-        config_ignore.table_extraction_strategy = TableExtractionStrategy::Ignore;
+        let config_ignore = crate::clean::CleaningConfig {
+            table_extraction_strategy: TableExtractionStrategy::Ignore,
+            ..crate::clean::CleaningConfig::default()
+        };
         let extracted_ignore = extract_docx(&bytes, &config_ignore).unwrap();
         assert_eq!(extracted_ignore.text, "");
     }
@@ -379,8 +380,10 @@ mod tests {
         "#;
         let bytes = create_mock_docx(doc_xml, vec![("word/header1.xml", header_xml)]);
 
-        let mut config = crate::clean::CleaningConfig::default();
-        config.remove_headers = false;
+        let mut config = crate::clean::CleaningConfig {
+            remove_headers: false,
+            ..crate::clean::CleaningConfig::default()
+        };
         let extracted = extract_docx(&bytes, &config).unwrap();
         assert_eq!(extracted.text, "Main Document Content\n\nHeader Content");
 
@@ -404,12 +407,14 @@ mod tests {
         "#;
         let bytes = create_mock_docx(doc_xml, vec![]);
 
-        let mut config = crate::clean::CleaningConfig::default();
-        config.remove_table_of_contents = false;
+        let config = crate::clean::CleaningConfig::default();
         let extracted = extract_docx(&bytes, &config).unwrap();
         assert_eq!(extracted.text, "Table of Contents Item 1\n\nMain Content");
 
-        config.remove_table_of_contents = true;
+        let config = crate::clean::CleaningConfig {
+            remove_table_of_contents: true,
+            ..crate::clean::CleaningConfig::default()
+        };
         let extracted_removed = extract_docx(&bytes, &config).unwrap();
         assert_eq!(extracted_removed.text, "Main Content");
     }
