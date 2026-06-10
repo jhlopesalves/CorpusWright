@@ -717,78 +717,6 @@ fn detect_inline_artifacts(
     map
 }
 
-/// Extracts text of a document record.
-///
-/// CRITICAL: Repeated Artefact Finder must NOT trigger OCR by default.
-/// This function passes `use_ocr = false` regardless of analysis mode.
-/// If explicit OCR support is added later, it must be a separate opt-in option.
-fn get_document_text(
-    record: &DocumentRecord,
-    analyse_processed_text: bool,
-    cleaning_config: &CleaningConfig,
-) -> Result<String, std::io::Error> {
-    let source_bytes = std::fs::read(&record.source_path)?;
-    let raw_text = match record.document_type {
-        DocumentType::Docx => {
-            let cfg = if analyse_processed_text {
-                cleaning_config.clone()
-            } else {
-                CleaningConfig::default()
-            };
-            match crate::docx::extract_docx(&source_bytes, &cfg) {
-                Ok(extracted) => extracted.text,
-                Err(_) => String::new(),
-            }
-        }
-        DocumentType::Pdf => {
-            let strategy = if analyse_processed_text {
-                cleaning_config.pdf_embedded_text_strategy
-            } else {
-                crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat
-            };
-            let remove_repeated_headers_footers =
-                analyse_processed_text && cleaning_config.remove_repeated_pdf_headers_footers;
-            let remove_page_labels =
-                analyse_processed_text && cleaning_config.remove_pdf_page_labels;
-            let remove_symbol_heavy =
-                analyse_processed_text && cleaning_config.remove_pdf_symbol_heavy_artifacts;
-            let remove_code_like =
-                analyse_processed_text && cleaning_config.remove_pdf_code_like_blocks;
-            let remove_formula_like =
-                analyse_processed_text && cleaning_config.remove_pdf_formula_like_lines;
-
-            match crate::pdf::extract_pdf(
-                &source_bytes,
-                None,
-                strategy,
-                remove_repeated_headers_footers,
-                remove_page_labels,
-                remove_symbol_heavy,
-                remove_code_like,
-                remove_formula_like,
-                false, // use_ocr = false — never OCR in Repeated Artefact Finder
-            ) {
-                Ok(extracted) => extracted.text,
-                Err(_) => String::new(),
-            }
-        }
-        _ => String::from_utf8_lossy(&source_bytes).into_owned(),
-    };
-
-    let processed_text = if analyse_processed_text {
-        let temp = if cleaning_config.extract_html {
-            crate::html::extract_html(&raw_text)
-        } else {
-            raw_text
-        };
-        crate::clean::clean_text(&temp, cleaning_config)
-    } else {
-        raw_text
-    };
-
-    Ok(processed_text)
-}
-
 /// Internal struct describing extraction status for a single file.
 struct ExtractedScanText {
     text: String,
@@ -843,13 +771,15 @@ fn get_document_text_with_status(
             match crate::pdf::extract_pdf(
                 &source_bytes,
                 None,
-                strategy,
-                remove_repeated_headers_footers,
-                remove_page_labels,
-                remove_symbol_heavy,
-                remove_code_like,
-                remove_formula_like,
-                false,
+                crate::pdf::PdfExtractionOptions {
+                    strategy,
+                    use_ocr: false,
+                    remove_repeated_headers_footers,
+                    remove_page_labels,
+                    remove_symbol_heavy_artifacts: remove_symbol_heavy,
+                    remove_code_like_blocks: remove_code_like,
+                    remove_formula_like_lines: remove_formula_like,
+                },
             ) {
                 Ok(extracted) => (extracted.text, false),
                 Err(_) => (String::new(), true),

@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CorpusAid 2 Spike</title>
+  <title>CorpusAid</title>
   <link rel="icon" type="image/svg+xml" href="/ico.svg" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
@@ -12,13 +12,13 @@
 <body>
   <div id="app">
     <nav class="app-bar">
-      <div class="app-title">CorpusAid 2 Spike</div>
+      <div class="app-title">CorpusAid</div>
       <div class="menu-items">
         <div class="dropdown">
           <span class="menu-item" tabindex="0">File</span>
           <div class="dropdown-content">
-            <div class="dropdown-item" id="menu-open-dir" tabindex="0">Open Corpus Directory</div>
             <div class="dropdown-item" id="menu-open-files" tabindex="0">Open Files</div>
+            <div class="dropdown-item" id="menu-open-dir" tabindex="0">Open Folder</div>
             <div class="dropdown-item" id="menu-save-corpus" tabindex="0">Save Processed Corpus</div>
           </div>
         </div>
@@ -55,7 +55,7 @@
 
     <main>
       <aside class="left-panel">
-        <h2>Corpus Explorer</h2>
+        <h2>Corpus</h2>
         <div class="status-line" id="files-status">0 loaded | 0 selected</div>
         <input id="search-input" type="text" placeholder="Search/filter..." />
         <div class="list-controls-bar">

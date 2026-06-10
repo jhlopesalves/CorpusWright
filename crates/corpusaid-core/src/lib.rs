@@ -21,6 +21,7 @@ pub mod preview;
 pub mod repeated_artifacts;
 pub mod scan;
 pub mod search;
+pub mod word_count;
 
 pub use clean::{CleaningConfig, ReplacementRule, clean_text};
 pub use export::{

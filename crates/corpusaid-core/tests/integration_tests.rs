@@ -87,9 +87,21 @@ fn test_end_to_end_corpus_pipeline() {
     let texts_dir = temp_dir.path().join("texts");
     assert!(texts_dir.exists());
 
-    // We don't know the exact filenames because export_corpus prepends indexing, e.g. "0001_clean_hash.txt"
-    // So we just check there are 2 files in texts_dir
-    let exported_files_count = fs::read_dir(&texts_dir).unwrap().count();
+    // Count all files recursively under texts_dir
+    fn count_files_recursively(dir: &Path) -> usize {
+        let mut count = 0;
+        if let Ok(entries) = fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                if entry.file_type().unwrap().is_dir() {
+                    count += count_files_recursively(&entry.path());
+                } else {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+    let exported_files_count = count_files_recursively(&texts_dir);
     assert_eq!(exported_files_count, 20);
 
     assert!(temp_dir.path().join("manifest.json").exists());

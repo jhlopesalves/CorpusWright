@@ -116,13 +116,10 @@ pub fn preview_file(
         match crate::pdf::extract_pdf(
             &bytes,
             Some(options.max_chars_per_file),
-            crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            true,
+            crate::pdf::PdfExtractionOptions {
+                use_ocr: true,
+                ..crate::pdf::PdfExtractionOptions::raw_default()
+            },
         ) {
             Ok(extracted) => {
                 let truncated = extracted.text.chars().count() > options.max_chars_per_file;
@@ -294,13 +291,12 @@ pub fn preview_processed_files(
                     match crate::pdf::extract_pdf(
                         &source_bytes,
                         Some(preview_options.max_chars_per_file),
-                        cleaning_config.pdf_embedded_text_strategy,
-                        cleaning_config.remove_repeated_pdf_headers_footers,
-                        cleaning_config.remove_pdf_page_labels,
-                        cleaning_config.remove_pdf_symbol_heavy_artifacts,
-                        cleaning_config.remove_pdf_code_like_blocks,
-                        cleaning_config.remove_pdf_formula_like_lines,
-                        true,
+                        crate::pdf::PdfExtractionOptions {
+                            use_ocr: true,
+                            ..crate::pdf::PdfExtractionOptions::from_cleaning_config(
+                                cleaning_config,
+                            )
+                        },
                     ) {
                         Ok(extracted) => {
                             source_text = extracted

@@ -5,6 +5,47 @@ use std::sync::{LazyLock, Mutex};
 
 pub static PDFIUM_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
+/// Named options for PDF extraction, replacing anonymous boolean parameters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PdfExtractionOptions {
+    pub strategy: PdfEmbeddedTextStrategy,
+    pub use_ocr: bool,
+    pub remove_repeated_headers_footers: bool,
+    pub remove_page_labels: bool,
+    pub remove_symbol_heavy_artifacts: bool,
+    pub remove_code_like_blocks: bool,
+    pub remove_formula_like_lines: bool,
+}
+
+impl PdfExtractionOptions {
+    /// Build options from a `CleaningConfig`. OCR defaults to `false`;
+    /// call sites that need OCR must override it explicitly.
+    pub fn from_cleaning_config(config: &crate::clean::CleaningConfig) -> Self {
+        Self {
+            strategy: config.pdf_embedded_text_strategy,
+            use_ocr: false,
+            remove_repeated_headers_footers: config.remove_repeated_pdf_headers_footers,
+            remove_page_labels: config.remove_pdf_page_labels,
+            remove_symbol_heavy_artifacts: config.remove_pdf_symbol_heavy_artifacts,
+            remove_code_like_blocks: config.remove_pdf_code_like_blocks,
+            remove_formula_like_lines: config.remove_pdf_formula_like_lines,
+        }
+    }
+
+    /// Default options for raw extraction: PdfiumFlat strategy, no cleanup, no OCR.
+    pub fn raw_default() -> Self {
+        Self {
+            strategy: PdfEmbeddedTextStrategy::PdfiumFlat,
+            use_ocr: false,
+            remove_repeated_headers_footers: false,
+            remove_page_labels: false,
+            remove_symbol_heavy_artifacts: false,
+            remove_code_like_blocks: false,
+            remove_formula_like_lines: false,
+        }
+    }
+}
+
 pub(crate) fn is_graphical_marker(c: char) -> bool {
     matches!(
         c,
@@ -339,14 +380,18 @@ pub fn reconstruct_visual_single_column(mut char_infos: Vec<CharInfo>) -> String
 pub fn extract_pdf(
     bytes: &[u8],
     max_chars: Option<usize>,
-    strategy: PdfEmbeddedTextStrategy,
-    remove_repeated_pdf_headers_footers: bool,
-    remove_pdf_page_labels: bool,
-    remove_pdf_symbol_heavy_artifacts: bool,
-    remove_pdf_code_like_blocks: bool,
-    remove_pdf_formula_like_lines: bool,
-    use_ocr: bool,
+    options: PdfExtractionOptions,
 ) -> Result<ExtractedPdf, PdfExtractionError> {
+    let PdfExtractionOptions {
+        strategy,
+        use_ocr,
+        remove_repeated_headers_footers,
+        remove_page_labels,
+        remove_symbol_heavy_artifacts,
+        remove_code_like_blocks,
+        remove_formula_like_lines,
+    } = options;
+
     // 1. Initial formats & encrypted check using lopdf
     let doc = match Document::load_mem(bytes) {
         Ok(doc) => doc,
@@ -515,7 +560,7 @@ pub fn extract_pdf(
     let total_pages = page_lines_list.len();
 
     // Part B: Repeated header/footer removal
-    if remove_repeated_pdf_headers_footers && total_pages >= 3 {
+    if remove_repeated_headers_footers && total_pages >= 3 {
         let n = 3;
         let mut candidate_counts = std::collections::HashMap::new();
 
@@ -590,7 +635,7 @@ pub fn extract_pdf(
 
             if is_in_candidate_zone {
                 // Check repeated header/footer
-                if remove_repeated_pdf_headers_footers && total_pages >= 3 {
+                if remove_repeated_headers_footers && total_pages >= 3 {
                     let norm = normalize_candidate_line(&line);
                     if !norm.is_empty() && repeated_patterns.contains(&norm) {
                         remove = true;
@@ -600,7 +645,7 @@ pub fn extract_pdf(
                 }
 
                 // Check page labels/number
-                if !remove && remove_pdf_page_labels {
+                if !remove && remove_page_labels {
                     if is_page_label(&line) {
                         remove = true;
                         page_labels_removed_on_this_page = true;
@@ -609,7 +654,7 @@ pub fn extract_pdf(
             }
 
             // Check symbol-heavy graphical artifacts
-            if !remove && remove_pdf_symbol_heavy_artifacts {
+            if !remove && remove_symbol_heavy_artifacts {
                 if is_symbol_heavy_artifact(&line) {
                     remove = true;
                     symbol_heavy_removed_lines_on_this_page += 1;
@@ -648,7 +693,7 @@ pub fn extract_pdf(
         let mut code_blocks_removed_on_this_page = 0;
         let mut formula_removed_on_this_page = 0;
 
-        if remove_pdf_code_like_blocks || remove_pdf_formula_like_lines {
+        if remove_code_like_blocks || remove_formula_like_lines {
             let len = final_page_lines.len();
             let mut classification = Vec::with_capacity(len);
             for line in &final_page_lines {
@@ -657,7 +702,7 @@ pub fn extract_pdf(
 
             let mut to_remove = vec![false; len];
 
-            if remove_pdf_code_like_blocks {
+            if remove_code_like_blocks {
                 let mut start_idx = None;
                 for i in 0..len {
                     if classification[i] == PdfLineKind::CodeLike {
@@ -694,7 +739,7 @@ pub fn extract_pdf(
                 }
             }
 
-            if remove_pdf_formula_like_lines {
+            if remove_formula_like_lines {
                 for i in 0..len {
                     if classification[i] == PdfLineKind::FormulaLike {
                         to_remove[i] = true;
@@ -1189,8 +1234,48 @@ fn classify_pdf_line(line: &str) -> PdfLineKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clean::{CleaningConfig, PdfEmbeddedTextStrategy};
     use lopdf::content::{Content, Operation};
     use lopdf::{Document, Object, Stream, StringFormat, dictionary};
+
+    #[test]
+    fn test_pdf_extraction_options_from_cleaning_config() {
+        let config = CleaningConfig {
+            pdf_embedded_text_strategy: PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn,
+            remove_repeated_pdf_headers_footers: true,
+            remove_pdf_page_labels: true,
+            remove_pdf_symbol_heavy_artifacts: false,
+            remove_pdf_code_like_blocks: true,
+            remove_pdf_formula_like_lines: false,
+            ..CleaningConfig::default()
+        };
+        let options = PdfExtractionOptions::from_cleaning_config(&config);
+        assert_eq!(
+            options.strategy,
+            PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn
+        );
+        assert!(
+            !options.use_ocr,
+            "from_cleaning_config must set use_ocr = false"
+        );
+        assert!(options.remove_repeated_headers_footers);
+        assert!(options.remove_page_labels);
+        assert!(!options.remove_symbol_heavy_artifacts);
+        assert!(options.remove_code_like_blocks);
+        assert!(!options.remove_formula_like_lines);
+    }
+
+    #[test]
+    fn test_pdf_extraction_options_raw_default() {
+        let options = PdfExtractionOptions::raw_default();
+        assert_eq!(options.strategy, PdfEmbeddedTextStrategy::PdfiumFlat);
+        assert!(!options.use_ocr);
+        assert!(!options.remove_repeated_headers_footers);
+        assert!(!options.remove_page_labels);
+        assert!(!options.remove_symbol_heavy_artifacts);
+        assert!(!options.remove_code_like_blocks);
+        assert!(!options.remove_formula_like_lines);
+    }
 
     #[test]
     fn test_reconstruct_visual_single_column_preserves_line_order() {
@@ -1482,18 +1567,7 @@ mod tests {
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
 
-        let result = extract_pdf(
-            &bytes,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        )
-        .unwrap();
+        let result = extract_pdf(&bytes, None, PdfExtractionOptions::raw_default()).unwrap();
         assert_eq!(result.text, "");
         assert_eq!(result.page_count, 1);
         assert!(
@@ -1507,17 +1581,7 @@ mod tests {
     #[test]
     fn test_extract_invalid_pdf() {
         let invalid = b"This is not a PDF file.";
-        let result = extract_pdf(
-            invalid,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        );
+        let result = extract_pdf(invalid, None, PdfExtractionOptions::raw_default());
         assert!(matches!(result, Err(PdfExtractionError::InvalidFormat(_))));
     }
 
@@ -1581,18 +1645,7 @@ mod tests {
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
 
-        let result = extract_pdf(
-            &bytes,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        )
-        .unwrap();
+        let result = extract_pdf(&bytes, None, PdfExtractionOptions::raw_default()).unwrap();
         assert_eq!(result.text.trim(), "Hello World");
         assert_eq!(result.page_count, 1);
         assert!(
@@ -1753,18 +1806,8 @@ mod tests {
         let bytes = create_multipage_pdf(&pages);
 
         // 1. With repeated headers/footers removal disabled
-        let result_disabled = extract_pdf(
-            &bytes,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        )
-        .unwrap();
+        let result_disabled =
+            extract_pdf(&bytes, None, PdfExtractionOptions::raw_default()).unwrap();
         assert!(result_disabled.text.contains("Repeated Header"));
         assert!(result_disabled.text.contains("Repeated Footer"));
         assert!(
@@ -1778,13 +1821,10 @@ mod tests {
         let result_enabled = extract_pdf(
             &bytes,
             None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            true,
-            false,
-            false,
-            false,
-            false,
-            false,
+            PdfExtractionOptions {
+                remove_repeated_headers_footers: true,
+                ..PdfExtractionOptions::raw_default()
+            },
         )
         .unwrap();
         assert!(!result_enabled.text.contains("Repeated Header"));
@@ -1846,13 +1886,10 @@ mod tests {
         let result = extract_pdf(
             &bytes,
             None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            true,
-            false,
-            false,
-            false,
-            false,
-            false,
+            PdfExtractionOptions {
+                remove_repeated_headers_footers: true,
+                ..PdfExtractionOptions::raw_default()
+            },
         )
         .unwrap();
         // The repeated body line must be preserved
@@ -1871,18 +1908,8 @@ mod tests {
         let bytes = create_multipage_pdf(&pages);
 
         // 1. With page labels removal disabled
-        let result_disabled = extract_pdf(
-            &bytes,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        )
-        .unwrap();
+        let result_disabled =
+            extract_pdf(&bytes, None, PdfExtractionOptions::raw_default()).unwrap();
         assert!(result_disabled.text.contains("1"));
         assert!(result_disabled.text.contains("Page 2"));
         assert!(result_disabled.text.contains("- 3 -"));
@@ -1892,13 +1919,10 @@ mod tests {
         let result_enabled = extract_pdf(
             &bytes,
             None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            true,
-            false,
-            false,
-            false,
-            false,
+            PdfExtractionOptions {
+                remove_page_labels: true,
+                ..PdfExtractionOptions::raw_default()
+            },
         )
         .unwrap();
         assert!(!result_enabled.text.contains("\n1\n") && !result_enabled.text.ends_with("\n1"));
@@ -1931,13 +1955,10 @@ mod tests {
         let result = extract_pdf(
             &bytes,
             None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            true,
-            false,
-            false,
-            false,
-            false,
-            false,
+            PdfExtractionOptions {
+                remove_repeated_headers_footers: true,
+                ..PdfExtractionOptions::raw_default()
+            },
         )
         .unwrap();
         assert!(result.text.contains("Repeated Header"));
@@ -1994,18 +2015,8 @@ mod tests {
         let bytes = create_multipage_pdf(&pages);
 
         // 1. With symbol-heavy cleanup disabled
-        let result_disabled = extract_pdf(
-            &bytes,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        )
-        .unwrap();
+        let result_disabled =
+            extract_pdf(&bytes, None, PdfExtractionOptions::raw_default()).unwrap();
         assert!(result_disabled.text.contains("* * * * * * * * *"));
         assert!(
             result_disabled
@@ -2018,13 +2029,10 @@ mod tests {
         let result_enabled = extract_pdf(
             &bytes,
             None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            true,
-            false,
-            false,
-            false,
+            PdfExtractionOptions {
+                remove_symbol_heavy_artifacts: true,
+                ..PdfExtractionOptions::raw_default()
+            },
         )
         .unwrap();
         assert!(!result_enabled.text.contains("* * * * * * * * *"));
@@ -2067,18 +2075,8 @@ mod tests {
         let bytes = create_multipage_pdf(&pages);
 
         // 1. With code removal disabled: everything code-like is preserved
-        let result_disabled = extract_pdf(
-            &bytes,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        )
-        .unwrap();
+        let result_disabled =
+            extract_pdf(&bytes, None, PdfExtractionOptions::raw_default()).unwrap();
         assert!(result_disabled.text.contains("library(dplyr)"));
         assert!(result_disabled.text.contains("data <- read.csv"));
         assert!(result_disabled.text.contains("model <- lm"));
@@ -2094,13 +2092,10 @@ mod tests {
         let result_enabled = extract_pdf(
             &bytes,
             None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            true,
-            false,
-            false,
+            PdfExtractionOptions {
+                remove_code_like_blocks: true,
+                ..PdfExtractionOptions::raw_default()
+            },
         )
         .unwrap();
         // Preserved mixed/prose
@@ -2172,18 +2167,8 @@ mod tests {
         let bytes = create_multipage_pdf(&pages);
 
         // 1. With formula removal disabled
-        let result_disabled = extract_pdf(
-            &bytes,
-            None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-        )
-        .unwrap();
+        let result_disabled =
+            extract_pdf(&bytes, None, PdfExtractionOptions::raw_default()).unwrap();
         assert!(result_disabled.text.contains("y = a + bx"));
         assert!(result_disabled.text.contains("E[X] = ˛…"));
         assert!(result_disabled.text.contains("logit(p) = ˛†0 + ˛†1x"));
@@ -2198,13 +2183,10 @@ mod tests {
         let result_enabled = extract_pdf(
             &bytes,
             None,
-            PdfEmbeddedTextStrategy::PdfiumFlat,
-            false,
-            false,
-            false,
-            false,
-            true,
-            false,
+            PdfExtractionOptions {
+                remove_formula_like_lines: true,
+                ..PdfExtractionOptions::raw_default()
+            },
         )
         .unwrap();
         assert!(

@@ -150,8 +150,6 @@ let activeCleaningConfig: CleaningConfig = {
   remove_pdf_formula_like_lines: false
 };
 
-
-
 // DOM Elements
 const fileList = document.getElementById("file-list") as HTMLUListElement;
 const searchInput = document.getElementById("search-input") as HTMLInputElement;
@@ -199,6 +197,57 @@ const chkRemovePdfSymbolHeavyArtifacts = document.getElementById("chk-remove-pdf
 const chkRemovePdfCodeLikeBlocks = document.getElementById("chk-remove-pdf-code-like-blocks") as HTMLInputElement;
 const chkRemovePdfFormulaLikeLines = document.getElementById("chk-remove-pdf-formula-like-lines") as HTMLInputElement;
 
+// ── Data-driven checkbox binding table ──────────────────────────────────────
+// Maps CleaningConfig boolean fields → checkbox DOM elements so that
+// syncCheckboxesFromConfig / readCheckboxesIntoConfig replace the three
+// repeated manual sync blocks in init(), modal-open and apply.
+type BooleanCleaningConfigKey = {
+  [K in keyof CleaningConfig]: CleaningConfig[K] extends boolean ? K : never;
+}[keyof CleaningConfig];
+
+interface CheckboxBinding {
+  configKey: BooleanCleaningConfigKey;
+  element: HTMLInputElement;
+}
+
+const cleaningCheckboxBindings: CheckboxBinding[] = [
+  { configKey: "join_line_breaks",                           element: chkJoinLineBreaks },
+  { configKey: "normalize_irregular_line_breaks",            element: chkNormalizeIrregularLineBreaks },
+  { configKey: "remove_standalone_page_numbers",             element: chkRemoveStandalonePageNumbers },
+  { configKey: "remove_standalone_roman_page_numbers",       element: chkRemoveStandaloneRomanPageNumbers },
+  { configKey: "remove_page_indicators",                     element: chkRemovePageIndicators },
+  { configKey: "remove_page_delimiters",                     element: chkRemovePageDelimiters },
+  { configKey: "lowercase",                                  element: chkLowercase },
+  { configKey: "normalize_line_endings",                     element: chkNormalize },
+  { configKey: "trim_lines",                                 element: chkTrim },
+  { configKey: "collapse_blank_lines",                       element: chkCollapse },
+  { configKey: "normalize_unicode",                          element: chkNormalizeUnicode },
+  { configKey: "replace_diacritics",                         element: chkReplaceDiacritics },
+  { configKey: "extract_html",                               element: chkExtractHtml },
+  { configKey: "remove_headers",                             element: chkRemoveHeaders },
+  { configKey: "remove_footers",                             element: chkRemoveFooters },
+  { configKey: "remove_footnotes",                           element: chkRemoveFootnotes },
+  { configKey: "remove_endnotes",                            element: chkRemoveEndnotes },
+  { configKey: "remove_comments",                            element: chkRemoveComments },
+  { configKey: "remove_table_of_contents",                   element: chkRemoveToc },
+  { configKey: "remove_repeated_pdf_headers_footers",        element: chkRemoveRepeatedPdfHeadersFooters },
+  { configKey: "remove_pdf_page_labels",                     element: chkRemovePdfPageLabels },
+  { configKey: "remove_pdf_symbol_heavy_artifacts",          element: chkRemovePdfSymbolHeavyArtifacts },
+  { configKey: "remove_pdf_code_like_blocks",                element: chkRemovePdfCodeLikeBlocks },
+  { configKey: "remove_pdf_formula_like_lines",              element: chkRemovePdfFormulaLikeLines },
+];
+
+function syncCheckboxesFromConfig(config: CleaningConfig): void {
+  for (const { configKey, element } of cleaningCheckboxBindings) {
+    element.checked = config[configKey];
+  }
+}
+
+function readCheckboxesIntoConfig(config: CleaningConfig): void {
+  for (const { configKey, element } of cleaningCheckboxBindings) {
+    config[configKey] = element.checked;
+  }
+}
 
 const menuOpenDir = document.getElementById("menu-open-dir") as HTMLDivElement;
 const menuOpenFiles = document.getElementById("menu-open-files") as HTMLDivElement;
@@ -268,32 +317,8 @@ function renderCustomRemovals() {
 // Initialize
 function init() {
   // Sync checkboxes and strategy dropdown to initial activeCleaningConfig state (all false/unchecked)
-  chkJoinLineBreaks.checked = activeCleaningConfig.join_line_breaks;
-  chkNormalizeIrregularLineBreaks.checked = activeCleaningConfig.normalize_irregular_line_breaks;
-  chkRemoveStandalonePageNumbers.checked = activeCleaningConfig.remove_standalone_page_numbers;
-  chkRemoveStandaloneRomanPageNumbers.checked = activeCleaningConfig.remove_standalone_roman_page_numbers;
-  chkRemovePageIndicators.checked = activeCleaningConfig.remove_page_indicators;
-  chkRemovePageDelimiters.checked = activeCleaningConfig.remove_page_delimiters;
-  chkLowercase.checked = activeCleaningConfig.lowercase;
-  chkNormalize.checked = activeCleaningConfig.normalize_line_endings;
-  chkTrim.checked = activeCleaningConfig.trim_lines;
-  chkCollapse.checked = activeCleaningConfig.collapse_blank_lines;
-  chkNormalizeUnicode.checked = activeCleaningConfig.normalize_unicode;
-  chkReplaceDiacritics.checked = activeCleaningConfig.replace_diacritics;
-  chkExtractHtml.checked = activeCleaningConfig.extract_html;
+  syncCheckboxesFromConfig(activeCleaningConfig);
   selTableExtraction.value = activeCleaningConfig.table_extraction_strategy;
-  chkRemoveHeaders.checked = activeCleaningConfig.remove_headers;
-  chkRemoveFooters.checked = activeCleaningConfig.remove_footers;
-  chkRemoveFootnotes.checked = activeCleaningConfig.remove_footnotes;
-  chkRemoveEndnotes.checked = activeCleaningConfig.remove_endnotes;
-  chkRemoveComments.checked = activeCleaningConfig.remove_comments;
-  chkRemoveToc.checked = activeCleaningConfig.remove_table_of_contents;
-  chkRemoveRepeatedPdfHeadersFooters.checked = activeCleaningConfig.remove_repeated_pdf_headers_footers;
-  chkRemovePdfPageLabels.checked = activeCleaningConfig.remove_pdf_page_labels;
-  chkRemovePdfSymbolHeavyArtifacts.checked = activeCleaningConfig.remove_pdf_symbol_heavy_artifacts;
-  chkRemovePdfCodeLikeBlocks.checked = activeCleaningConfig.remove_pdf_code_like_blocks;
-  chkRemovePdfFormulaLikeLines.checked = activeCleaningConfig.remove_pdf_formula_like_lines;
-
 
   menuOpenDir.addEventListener("click", handleOpenDir);
   menuOpenFiles.addEventListener("click", handleOpenFiles);
@@ -370,33 +395,8 @@ function init() {
 
   menuProcessingParams.addEventListener("click", () => {
     // Populate draft state from active config
-    chkJoinLineBreaks.checked = activeCleaningConfig.join_line_breaks;
-    chkNormalizeIrregularLineBreaks.checked = activeCleaningConfig.normalize_irregular_line_breaks;
-    chkRemoveStandalonePageNumbers.checked = activeCleaningConfig.remove_standalone_page_numbers;
-    chkRemoveStandaloneRomanPageNumbers.checked = activeCleaningConfig.remove_standalone_roman_page_numbers;
-    chkRemovePageIndicators.checked = activeCleaningConfig.remove_page_indicators;
-    chkRemovePageDelimiters.checked = activeCleaningConfig.remove_page_delimiters;
-    chkLowercase.checked = activeCleaningConfig.lowercase;
-    chkNormalize.checked = activeCleaningConfig.normalize_line_endings;
-    chkTrim.checked = activeCleaningConfig.trim_lines;
-    chkCollapse.checked = activeCleaningConfig.collapse_blank_lines;
-    chkNormalizeUnicode.checked = activeCleaningConfig.normalize_unicode;
-    chkReplaceDiacritics.checked = activeCleaningConfig.replace_diacritics;
-    chkExtractHtml.checked = activeCleaningConfig.extract_html;
+    syncCheckboxesFromConfig(activeCleaningConfig);
     selTableExtraction.value = activeCleaningConfig.table_extraction_strategy;
-    chkRemoveHeaders.checked = activeCleaningConfig.remove_headers;
-    chkRemoveFooters.checked = activeCleaningConfig.remove_footers;
-    chkRemoveFootnotes.checked = activeCleaningConfig.remove_footnotes;
-    chkRemoveEndnotes.checked = activeCleaningConfig.remove_endnotes;
-    chkRemoveComments.checked = activeCleaningConfig.remove_comments;
-    chkRemoveToc.checked = activeCleaningConfig.remove_table_of_contents;
-    chkRemoveRepeatedPdfHeadersFooters.checked = activeCleaningConfig.remove_repeated_pdf_headers_footers;
-    chkRemovePdfPageLabels.checked = activeCleaningConfig.remove_pdf_page_labels;
-    chkRemovePdfSymbolHeavyArtifacts.checked = activeCleaningConfig.remove_pdf_symbol_heavy_artifacts;
-    chkRemovePdfCodeLikeBlocks.checked = activeCleaningConfig.remove_pdf_code_like_blocks;
-    chkRemovePdfFormulaLikeLines.checked = activeCleaningConfig.remove_pdf_formula_like_lines;
-
-
     tempRemovePatterns = [...activeCleaningConfig.remove_patterns];
     renderCustomRemovals();
 
@@ -420,35 +420,14 @@ function init() {
 
   applySettingsBtn.addEventListener("click", () => {
     // Save draft state to active config
-    activeCleaningConfig.join_line_breaks = chkJoinLineBreaks.checked;
-    activeCleaningConfig.normalize_irregular_line_breaks = chkNormalizeIrregularLineBreaks.checked;
-    activeCleaningConfig.remove_standalone_page_numbers = chkRemoveStandalonePageNumbers.checked;
-    activeCleaningConfig.remove_standalone_roman_page_numbers = chkRemoveStandaloneRomanPageNumbers.checked;
-    activeCleaningConfig.remove_page_indicators = chkRemovePageIndicators.checked;
-    activeCleaningConfig.remove_page_delimiters = chkRemovePageDelimiters.checked;
-    activeCleaningConfig.lowercase = chkLowercase.checked;
-    activeCleaningConfig.normalize_line_endings = chkNormalize.checked;
-    activeCleaningConfig.trim_lines = chkTrim.checked;
-    activeCleaningConfig.collapse_blank_lines = chkCollapse.checked;
-    activeCleaningConfig.normalize_unicode = chkNormalizeUnicode.checked;
-    activeCleaningConfig.replace_diacritics = chkReplaceDiacritics.checked;
-    activeCleaningConfig.extract_html = chkExtractHtml.checked;
+    readCheckboxesIntoConfig(activeCleaningConfig);
     activeCleaningConfig.table_extraction_strategy = selTableExtraction.value;
-    activeCleaningConfig.remove_headers = chkRemoveHeaders.checked;
-    activeCleaningConfig.remove_footers = chkRemoveFooters.checked;
-    activeCleaningConfig.remove_footnotes = chkRemoveFootnotes.checked;
-    activeCleaningConfig.remove_endnotes = chkRemoveEndnotes.checked;
-    activeCleaningConfig.remove_comments = chkRemoveComments.checked;
-    activeCleaningConfig.remove_table_of_contents = chkRemoveToc.checked;
-    activeCleaningConfig.remove_repeated_pdf_headers_footers = chkRemoveRepeatedPdfHeadersFooters.checked;
-    activeCleaningConfig.remove_pdf_page_labels = chkRemovePdfPageLabels.checked;
-    activeCleaningConfig.remove_pdf_symbol_heavy_artifacts = chkRemovePdfSymbolHeavyArtifacts.checked;
-    activeCleaningConfig.remove_pdf_code_like_blocks = chkRemovePdfCodeLikeBlocks.checked;
-    activeCleaningConfig.remove_pdf_formula_like_lines = chkRemovePdfFormulaLikeLines.checked;
-
     activeCleaningConfig.remove_patterns = [...tempRemovePatterns];
 
     settingsModal.classList.add("hidden");
+
+    // Recompute word count with the updated cleaning config
+    updateWordCount();
 
     // Refresh preview if files are selected
     if (selectedIndices.size > 0) {
@@ -675,7 +654,7 @@ function renderSummary(summary: CorpusSummary) {
       </div>
       <div class="summary-metric">
         <div class="summary-value" id="summary-total-words">Calculating...</div>
-        <div class="summary-label">Total Word Count</div>
+        <div class="summary-label" id="summary-word-label">Total Word Count</div>
       </div>
       <div class="summary-metric full-width">
         <div class="summary-value" id="summary-avg-words">Calculating...</div>
@@ -691,6 +670,7 @@ function renderSummary(summary: CorpusSummary) {
 async function updateWordCount() {
   const totalWordsEl = document.getElementById('summary-total-words');
   const avgWordsEl = document.getElementById('summary-avg-words');
+  const wordLabelEl = document.getElementById('summary-word-label');
   if (!totalWordsEl || !avgWordsEl) return;
 
   if (allFiles.length === 0) {
@@ -706,11 +686,12 @@ async function updateWordCount() {
 
   totalWordsEl.textContent = 'Counting...';
   avgWordsEl.textContent = 'Counting...';
+  if (wordLabelEl) wordLabelEl.textContent = 'Known Word Count';
 
   try {
     for (let offset = 0; offset < totalFiles; offset += BATCH_SIZE) {
       const batch = allFiles.slice(offset, offset + BATCH_SIZE);
-      const batchWords = await invoke<number>("compute_word_count_command", { records: batch });
+      const batchWords = await invoke<number>("compute_word_count_command", { records: batch, cleaningConfig: activeCleaningConfig });
       totalWords += batchWords;
 
       // Progressive update
@@ -721,6 +702,7 @@ async function updateWordCount() {
     }
 
     // Final display
+    if (wordLabelEl) wordLabelEl.textContent = 'Total Word Count';
     const avgWords = totalWords / totalFiles;
     totalWordsEl.textContent = totalWords.toLocaleString();
     avgWordsEl.textContent = avgWords.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -969,7 +951,11 @@ function escapeHtml(unsafe: string) {
   return unsafe.replace(/[&<>"']/g, (ch) => map[ch] || ch);
 }
 
-function parseAndHighlightTables(text: string, query: string): string {
+/**
+ * Renders preview text as escaped plain text with optional search highlighting.
+ * Tabs are rendered inline (expanded via CSS tab-size) — no table or column inference.
+ */
+function highlightPreviewText(text: string, query: string): string {
   const lines = text.split('\n');
   let outHtml = "";
 
@@ -992,33 +978,8 @@ function parseAndHighlightTables(text: string, query: string): string {
     return newHtml;
   };
 
-  let tableActive = false;
-
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.includes('\t')) {
-      if (!tableActive) {
-        tableActive = true;
-        outHtml += '<table class="preview-ui-table"><tbody>';
-      }
-      outHtml += '<tr>';
-      const cells = line.split('\t');
-      for (const cell of cells) {
-        outHtml += `<td>${processStr(cell)}</td>`;
-      }
-      outHtml += '</tr>';
-    } else {
-      if (tableActive) {
-        tableActive = false;
-        outHtml += '</tbody></table>';
-      }
-      // Only append newline if it's not the very last empty line to prevent double spacing
-      outHtml += `${processStr(line)}${i < lines.length - 1 ? '\n' : ''}`;
-    }
-  }
-
-  if (tableActive) {
-    outHtml += '</tbody></table>';
+    outHtml += `${processStr(lines[i])}${i < lines.length - 1 ? '\n' : ''}`;
   }
 
   return outHtml;
@@ -1042,7 +1003,7 @@ function renderPreviewCards(container: HTMLDivElement, files: FilePreview[], app
         if (entry.isIntersecting) {
           const body = entry.target as HTMLElement;
           const text = body.dataset.originalText || "";
-          body.innerHTML = parseAndHighlightTables(text, currentSearchQuery);
+          body.innerHTML = highlightPreviewText(text, currentSearchQuery);
           observer.unobserve(body);
 
           // Remove min-height after content is loaded
@@ -1172,7 +1133,7 @@ function highlightRenderedCards() {
   if (!currentSearchQuery) {
     bodies.forEach((body: any) => {
       const text = body.dataset.originalText || "";
-      body.innerHTML = parseAndHighlightTables(text, "");
+      body.innerHTML = highlightPreviewText(text, "");
     });
     searchMatches = [];
     currentMatchIndex = -1;
@@ -1182,7 +1143,7 @@ function highlightRenderedCards() {
 
   bodies.forEach((body: any) => {
     const text = body.dataset.originalText || "";
-    body.innerHTML = parseAndHighlightTables(text, currentSearchQuery);
+    body.innerHTML = highlightPreviewText(text, currentSearchQuery);
   });
 
   searchMatches = Array.from(activeTabContent.querySelectorAll("mark.search-match")) as HTMLElement[];
@@ -1266,6 +1227,17 @@ function updateSearchUI() {
   }
 }
 
+/**
+ * Sanitise a folder name for safe filesystem use.
+ * Replaces Windows-invalid filename characters and control characters with '_',
+ * trims trailing dots/whitespace.
+ */
+function sanitizeFolderName(name: string): string {
+  return name.replace(/[<>:"\/\\|?*\x00-\x1f]/g, '_')
+    .replace(/\.+$/, '')
+    .trim() || "CorpusAid";
+}
+
 async function handleExport() {
   if (allFiles.length === 0) {
     statusBar.textContent = "No files loaded. Open a corpus before saving.";
@@ -1284,10 +1256,19 @@ async function handleExport() {
     return;
   }
 
-  const now = new Date();
+const now = new Date();
   const pad = (n: number) => n.toString().padStart(2, '0');
   const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  const exportDirName = `CorpusAid_Export_${timestamp}`;
+  // Derive corpus name from currentCorpusRoot basename
+  let corpusName = "";
+  if (currentCorpusRoot) {
+    const parts = currentCorpusRoot.replace(/\\/g, '/').split('/');
+    const basename = parts[parts.length - 1] || "";
+    corpusName = sanitizeFolderName(basename);
+  }
+  const exportDirName = corpusName
+    ? `${corpusName}_corpusaid_processed_${timestamp}`
+    : `CorpusAid_processed_${timestamp}`;
   const separator = selected.includes("\\") ? "\\" : "/";
   const targetDir = `${selected}${selected.endsWith(separator) ? "" : separator}${exportDirName}`;
 

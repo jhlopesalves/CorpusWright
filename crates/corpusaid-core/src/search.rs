@@ -49,13 +49,7 @@ pub fn search_corpus(
                     if let Ok(extracted) = extract_pdf(
                         &bytes,
                         Some(max_chars_per_file),
-                        cleaning_config.pdf_embedded_text_strategy,
-                        cleaning_config.remove_repeated_pdf_headers_footers,
-                        cleaning_config.remove_pdf_page_labels,
-                        cleaning_config.remove_pdf_symbol_heavy_artifacts,
-                        cleaning_config.remove_pdf_code_like_blocks,
-                        cleaning_config.remove_pdf_formula_like_lines,
-                        false,
+                        crate::pdf::PdfExtractionOptions::from_cleaning_config(cleaning_config),
                     ) {
                         source_text = extracted.text;
                     }

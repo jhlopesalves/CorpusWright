@@ -476,8 +476,8 @@ main {
 pre {
   margin: 0;
   white-space: pre-wrap;
-  tab-size: 24;
-  -moz-tab-size: 24;
+  tab-size: 4;
+  -moz-tab-size: 4;
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace;
   font-size: 0.85rem;
   line-height: 1.6;
@@ -829,22 +829,10 @@ pre {
   line-height: 1.5;
   color: var(--text-color);
   white-space: pre-wrap;
-  tab-size: 24;
-  -moz-tab-size: 24;
-  word-break: break-word;
-}
-
-.preview-ui-table {
-  border-collapse: collapse;
-  margin: 8px 0;
-  width: 100%;
-}
-
-.preview-ui-table td {
-  border: 1px solid var(--border-color);
-  padding: 6px 10px;
-  vertical-align: top;
-  word-break: break-word;
+  tab-size: 4;
+  -moz-tab-size: 4;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 mark.search-match {
@@ -888,24 +876,6 @@ mark.search-match.current-match {
 
 .search-nav-btn svg {
   stroke-width: 2.5;
-}
-
-/* UI Table for Preview */
-.preview-ui-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 10px 0;
-  font-family: inherit;
-  font-size: 0.85rem;
-  background-color: var(--card-bg);
-}
-
-.preview-ui-table td {
-  border: 1px solid var(--border-color);
-  padding: 6px 10px;
-  vertical-align: top;
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 /* Custom Removals UI */
@@ -1165,12 +1135,18 @@ mark.search-match.current-match {
   font-weight: 500;
 }
 
-/* Extraction tab accordion */
+/* Extraction tab accordion — lightweight sections with subtle dividers */
 .extraction-accordion details {
-  margin-bottom: 4px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  background: var(--bg-color);
+  border-bottom: 1px solid var(--border-color);
+  padding: 8px 0;
+}
+
+.extraction-accordion details:last-of-type {
+  border-bottom: none;
+}
+
+.extraction-accordion details[open] {
+  padding-bottom: 4px;
 }
 
 .extraction-accordion summary {
@@ -1178,8 +1154,7 @@ mark.search-match.current-match {
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--text-color);
-  padding: 8px 10px;
-  border-radius: 4px;
+  padding: 4px 0;
   user-select: none;
 }
 
@@ -1190,6 +1165,6 @@ mark.search-match.current-match {
 .extraction-accordion details > label,
 .extraction-accordion details > div,
 .extraction-accordion details > p {
-  margin-left: 10px;
-  margin-right: 10px;
+  margin-left: 4px;
+  margin-right: 0;
 }
