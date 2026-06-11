@@ -6,7 +6,6 @@ use corpusaid_core::preview::{
 };
 use corpusaid_core::repeated_artifacts::{
     CancellationFlag, RepeatedArtifactScanConfig, RepeatedArtifactScanReport,
-    scan_repeated_artifacts_report_with_cancel,
 };
 use corpusaid_core::scan::{DocumentRecord, ScanReport, load_files, scan_directory};
 use corpusaid_core::search::{SearchResult, search_corpus};
@@ -177,6 +176,7 @@ fn preview_files_command(
     max_chars_per_file: usize,
     include_paths: bool,
     max_files: Option<usize>,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<CombinedPreview, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
     let options = PreviewOptions {
@@ -184,9 +184,10 @@ fn preview_files_command(
         include_paths,
         max_files,
     };
-    preview_files(&records, &options).map_err(|e| format!("{:?}", e))
+    preview_files(&records, &options, Some(&*cache)).map_err(|e| format!("{:?}", e))
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 fn preview_processed_files_command(
     indices: Vec<usize>,
@@ -196,6 +197,7 @@ fn preview_processed_files_command(
     include_paths: bool,
     max_files: Option<usize>,
     cleaning_config: CleaningConfig,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<CombinedPreview, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
     let options = PreviewOptions {
@@ -203,7 +205,8 @@ fn preview_processed_files_command(
         include_paths,
         max_files,
     };
-    preview_processed_files(&records, &options, &cleaning_config).map_err(|e| format!("{:?}", e))
+    preview_processed_files(&records, &options, &cleaning_config, Some(&*cache))
+        .map_err(|e| format!("{:?}", e))
 }
 
 #[tauri::command(async)]
@@ -214,6 +217,7 @@ fn export_corpus_command(
     corpus: tauri::State<'_, CorpusState>,
     output_dir: String,
     cleaning_config: CleaningConfig,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<ExportReport, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
     let total = records.len();
@@ -241,6 +245,7 @@ fn export_corpus_command(
         &cleaning_config,
         &options,
         Some(&progress_callback),
+        Some(&*cache),
     )
     .map_err(|e| match e {
         ExportError::UnsafeOutputDirectory { .. } => {
@@ -292,12 +297,19 @@ fn scan_repeated_artifacts_command(
     config: RepeatedArtifactScanConfig,
     cleaning_config: CleaningConfig,
     state: tauri::State<'_, ScanState>,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<RepeatedArtifactScanReport, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
     // Reset cancellation flag for this scan
     state.cancel.store(false, Ordering::Relaxed);
-    scan_repeated_artifacts_report_with_cancel(&records, &config, &cleaning_config, &state.cancel)
-        .map_err(|e| e.to_string())
+    corpusaid_core::repeated_artifacts::scan_repeated_artifacts_report_with_cancel_and_cache(
+        &records,
+        &config,
+        &cleaning_config,
+        Some(&*cache),
+        &state.cancel,
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]

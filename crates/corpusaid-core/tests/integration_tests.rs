@@ -38,8 +38,9 @@ fn test_end_to_end_corpus_pipeline() {
         include_paths: true,
         max_files: None,
     };
-    let preview_result = preview_processed_files(&scan_report.files, &preview_options, &config)
-        .expect("Failed to preview files");
+    let preview_result =
+        preview_processed_files(&scan_report.files, &preview_options, &config, None)
+            .expect("Failed to preview files");
 
     assert_eq!(preview_result.files.len(), 20);
     assert!(
@@ -79,6 +80,7 @@ fn test_end_to_end_corpus_pipeline() {
         temp_dir.path(),
         &config,
         &export_options,
+        None,
         None,
     )
     .expect("Failed to export corpus");

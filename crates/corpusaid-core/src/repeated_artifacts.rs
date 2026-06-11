@@ -9,7 +9,9 @@
 //! - Uses a two-pass strategy: count first, collect examples only for survivors.
 //! - Parallel workers build local maps; merged after per-file processing to avoid global lock contention.
 
+use crate::cache::ExtractionCache;
 use crate::clean::CleaningConfig;
+use crate::pdf::PdfExtractionOptions;
 use crate::scan::{DocumentRecord, DocumentType};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -18,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Maximum distinct raw variants tracked per candidate key.
 /// Beyond this cap, `raw_variant_overflow` is set to true.
-const RAW_VARIANT_TRACK_CAP: usize = 25;
+const RAW_VARIANT_TRACK_CAP: usize = 200;
 
 /// Configuration options for the repeated artifact scan.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -152,6 +154,11 @@ pub struct RepeatedArtifactCandidate {
     pub raw_variant_count: usize,
     /// True if the raw_variant_count is capped at RAW_VARIANT_TRACK_CAP and may be higher.
     pub raw_variant_count_is_capped: bool,
+    /// The actual distinct raw text variants tracked for this candidate.
+    /// For exact-line candidates this contains the single literal string.
+    /// For normalised candidates this contains all distinct raw lines that
+    /// normalise to the same grouping key (up to RAW_VARIANT_TRACK_CAP).
+    pub raw_variants: Vec<String>,
     pub examples: Vec<RepeatedArtifactExample>,
 }
 
@@ -717,6 +724,62 @@ fn detect_inline_artifacts(
     map
 }
 
+/// Build the PDF extraction options used by repeated artefact scanning.
+///
+/// OCR is always `false` regardless of `cleaning_config`.
+/// When `analyse_processed_text` is true, uses the user's config for cleanup flags
+/// and strategy; otherwise uses PdfiumFlat and all cleanup flags disabled.
+fn build_repeated_artifact_pdf_options(
+    analyse_processed_text: bool,
+    cleaning_config: &CleaningConfig,
+) -> PdfExtractionOptions {
+    if analyse_processed_text {
+        PdfExtractionOptions {
+            strategy: cleaning_config.pdf_embedded_text_strategy,
+            use_ocr: false,
+            remove_repeated_headers_footers: cleaning_config.remove_repeated_pdf_headers_footers,
+            remove_page_labels: cleaning_config.remove_pdf_page_labels,
+            remove_symbol_heavy_artifacts: cleaning_config.remove_pdf_symbol_heavy_artifacts,
+            remove_code_like_blocks: cleaning_config.remove_pdf_code_like_blocks,
+            remove_formula_like_lines: cleaning_config.remove_pdf_formula_like_lines,
+        }
+    } else {
+        PdfExtractionOptions {
+            strategy: crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat,
+            use_ocr: false,
+            remove_repeated_headers_footers: false,
+            remove_page_labels: false,
+            remove_symbol_heavy_artifacts: false,
+            remove_code_like_blocks: false,
+            remove_formula_like_lines: false,
+        }
+    }
+}
+
+/// Build the DOCX extraction config used by repeated artefact scanning.
+fn build_repeated_artifact_docx_config(
+    analyse_processed_text: bool,
+    cleaning_config: &CleaningConfig,
+) -> CleaningConfig {
+    if analyse_processed_text {
+        cleaning_config.clone()
+    } else {
+        CleaningConfig::default()
+    }
+}
+
+/// Apply post-extraction processing (HTML extraction + cleaning) that is
+/// currently done after text extraction when `analyse_processed_text` is true.
+/// This preserves the exact same ordering as the non-cache path.
+fn apply_scan_post_processing(raw_text: &str, cleaning_config: &CleaningConfig) -> String {
+    let temp = if cleaning_config.extract_html {
+        crate::html::extract_html(raw_text)
+    } else {
+        raw_text.to_string()
+    };
+    crate::clean::clean_text(&temp, cleaning_config)
+}
+
 /// Internal struct describing extraction status for a single file.
 struct ExtractedScanText {
     text: String,
@@ -724,11 +787,52 @@ struct ExtractedScanText {
 }
 
 /// Extracts text and records whether extraction failed (vs. succeeded with possibly empty text).
+///
+/// If a cache is provided, uses `cache.get_or_extract` to avoid re-extracting documents
+/// that have been previously extracted with compatible options. Post-extraction cleaning
+/// is applied *after* cache retrieval to preserve the existing order (cache stores raw
+/// extracted text only).
 fn get_document_text_with_status(
     record: &DocumentRecord,
     analyse_processed_text: bool,
     cleaning_config: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
 ) -> ExtractedScanText {
+    // ── Cache path ───────────────────────────────────────────────────────
+    if let Some(cache) = cache {
+        let pdf_opts = if record.document_type == DocumentType::Pdf {
+            Some(build_repeated_artifact_pdf_options(
+                analyse_processed_text,
+                cleaning_config,
+            ))
+        } else {
+            None
+        };
+        let docx_config =
+            build_repeated_artifact_docx_config(analyse_processed_text, cleaning_config);
+
+        match cache.get_or_extract(record, pdf_opts, &docx_config) {
+            Ok(entry) => {
+                let processed_text = if analyse_processed_text {
+                    apply_scan_post_processing(&entry.extracted_text, cleaning_config)
+                } else {
+                    entry.extracted_text
+                };
+                return ExtractedScanText {
+                    text: processed_text,
+                    extraction_failed: false,
+                };
+            }
+            Err(_) => {
+                return ExtractedScanText {
+                    text: String::new(),
+                    extraction_failed: true,
+                };
+            }
+        }
+    }
+
+    // ── Direct extraction path (no cache) ────────────────────────────────
     let source_bytes = match std::fs::read(&record.source_path) {
         Ok(b) => b,
         Err(_) => {
@@ -741,46 +845,16 @@ fn get_document_text_with_status(
 
     let (raw_text, extraction_failed) = match record.document_type {
         DocumentType::Docx => {
-            let cfg = if analyse_processed_text {
-                cleaning_config.clone()
-            } else {
-                CleaningConfig::default()
-            };
+            let cfg = build_repeated_artifact_docx_config(analyse_processed_text, cleaning_config);
             match crate::docx::extract_docx(&source_bytes, &cfg) {
                 Ok(extracted) => (extracted.text, false),
                 Err(_) => (String::new(), true),
             }
         }
         DocumentType::Pdf => {
-            let strategy = if analyse_processed_text {
-                cleaning_config.pdf_embedded_text_strategy
-            } else {
-                crate::clean::PdfEmbeddedTextStrategy::PdfiumFlat
-            };
-            let remove_repeated_headers_footers =
-                analyse_processed_text && cleaning_config.remove_repeated_pdf_headers_footers;
-            let remove_page_labels =
-                analyse_processed_text && cleaning_config.remove_pdf_page_labels;
-            let remove_symbol_heavy =
-                analyse_processed_text && cleaning_config.remove_pdf_symbol_heavy_artifacts;
-            let remove_code_like =
-                analyse_processed_text && cleaning_config.remove_pdf_code_like_blocks;
-            let remove_formula_like =
-                analyse_processed_text && cleaning_config.remove_pdf_formula_like_lines;
-
-            match crate::pdf::extract_pdf(
-                &source_bytes,
-                None,
-                crate::pdf::PdfExtractionOptions {
-                    strategy,
-                    use_ocr: false,
-                    remove_repeated_headers_footers,
-                    remove_page_labels,
-                    remove_symbol_heavy_artifacts: remove_symbol_heavy,
-                    remove_code_like_blocks: remove_code_like,
-                    remove_formula_like_lines: remove_formula_like,
-                },
-            ) {
+            let pdf_opts =
+                build_repeated_artifact_pdf_options(analyse_processed_text, cleaning_config);
+            match crate::pdf::extract_pdf(&source_bytes, None, pdf_opts) {
                 Ok(extracted) => (extracted.text, false),
                 Err(_) => (String::new(), true),
             }
@@ -789,12 +863,7 @@ fn get_document_text_with_status(
     };
 
     let processed_text = if analyse_processed_text {
-        let temp = if cleaning_config.extract_html {
-            crate::html::extract_html(&raw_text)
-        } else {
-            raw_text
-        };
-        crate::clean::clean_text(&temp, cleaning_config)
+        apply_scan_post_processing(&raw_text, cleaning_config)
     } else {
         raw_text
     };
@@ -874,6 +943,7 @@ fn phase1_scan_file(
     file_idx: usize,
     config: &RepeatedArtifactScanConfig,
     cleaning_config: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
     cancel: &CancellationFlag,
 ) -> Phase1Result {
     // Check cancellation before extraction
@@ -885,8 +955,12 @@ fn phase1_scan_file(
         };
     }
 
-    let extracted =
-        get_document_text_with_status(record, config.analyse_processed_text, cleaning_config);
+    let extracted = get_document_text_with_status(
+        record,
+        config.analyse_processed_text,
+        cleaning_config,
+        cache,
+    );
 
     // Check cancellation after extraction
     if cancel.load(Ordering::Relaxed) {
@@ -1345,6 +1419,7 @@ fn phase3_finalize(
                 content_class,
                 raw_variant_count,
                 raw_variant_count_is_capped,
+                raw_variants: entry.raw_variants.into_iter().collect(),
                 examples,
             },
         ));
@@ -1360,7 +1435,7 @@ fn phase3_finalize(
         .collect()
 }
 
-/// Performs a corpus-wide scan for repeated lines and blocks.
+/// Performs a corpus-wide scan for repeated lines and blocks, with optional cache.
 ///
 /// Returns both candidates and diagnostics.
 pub fn scan_repeated_artifacts_report(
@@ -1371,7 +1446,8 @@ pub fn scan_repeated_artifacts_report(
     scan_repeated_artifacts_report_with_cancel(records, config, cleaning_config, &no_cancellation())
 }
 
-/// Performs a corpus-wide scan for repeated lines and blocks, with cancellation.
+/// Performs a corpus-wide scan for repeated lines and blocks, with optional cache
+/// and cancellation.
 ///
 /// Returns both candidates and diagnostics.
 pub fn scan_repeated_artifacts_report_with_cancel(
@@ -1379,6 +1455,26 @@ pub fn scan_repeated_artifacts_report_with_cancel(
     config: &RepeatedArtifactScanConfig,
     cleaning_config: &CleaningConfig,
     cancel: &CancellationFlag,
+) -> Result<RepeatedArtifactScanReport, String> {
+    scan_repeated_artifacts_report_with_cancel_and_cache(
+        records,
+        config,
+        cleaning_config,
+        None,
+        cancel,
+    )
+}
+
+/// Performs a corpus-wide scan for repeated lines and blocks, with optional cache
+/// and cancellation.
+///
+/// Returns both candidates and diagnostics.
+pub fn scan_repeated_artifacts_report_with_cancel_and_cache<'a>(
+    records: &'a [DocumentRecord],
+    config: &'a RepeatedArtifactScanConfig,
+    cleaning_config: &'a CleaningConfig,
+    cache: Option<&'a ExtractionCache>,
+    cancel: &'a CancellationFlag,
 ) -> Result<RepeatedArtifactScanReport, String> {
     let files_requested = records.len();
     let analysed_processed_text = config.analyse_processed_text;
@@ -1410,7 +1506,7 @@ pub fn scan_repeated_artifacts_report_with_cancel(
     let phase_results: Vec<Phase1Result> = records
         .par_iter()
         .enumerate()
-        .map(|(idx, record)| phase1_scan_file(record, idx, config, cleaning_config, cancel))
+        .map(|(idx, record)| phase1_scan_file(record, idx, config, cleaning_config, cache, cancel))
         .collect();
 
     if cancel.load(Ordering::Relaxed) {
@@ -2584,8 +2680,10 @@ mod tests {
     #[test]
     fn test_raw_variant_count_capped_flag() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let mut lines = Vec::new();
-        for i in 1..=40 {
+        // Generate more unique variants than RAW_VARIANT_TRACK_CAP (200) to trigger overflow.
+        let variant_count = RAW_VARIANT_TRACK_CAP + 10;
+        let mut lines = Vec::with_capacity(variant_count);
+        for i in 1..=variant_count {
             lines.push(format!("Page {}", i));
         }
         let content = lines.join("\n");
@@ -2701,5 +2799,236 @@ mod tests {
 
         assert_eq!(report.diagnostics.files_empty_after_extraction, 1);
         assert_eq!(report.diagnostics.total_raw_lines, 0);
+    }
+
+    // ---- Cache equivalence tests ----
+
+    #[test]
+    fn test_repeated_artifacts_with_cache_equals_without_cache() {
+        let temp_dir = tempfile::tempdir().unwrap();
+
+        // Create a few text files with repeated lines
+        let content1 =
+            "Header\nBody line A\nBody line B\nFooter\nHeader\nBody line C\nBody line D\nFooter\n";
+        let content2 = "Header\nBody line X\nBody line Y\nFooter\nHeader\nBody line Z\nFooter\n";
+
+        let records = vec![
+            make_text_record("file1.txt", content1, temp_dir.path()),
+            make_text_record("file2.txt", content2, temp_dir.path()),
+        ];
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 2,
+            min_files: 1,
+            min_line_chars: 3,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let cleaning_config = CleaningConfig::default();
+        let cancel = no_cancellation();
+
+        // Run without cache
+        let report_no_cache = scan_repeated_artifacts_report_with_cancel_and_cache(
+            &records,
+            &config,
+            &cleaning_config,
+            None,
+            &cancel,
+        )
+        .expect("scan without cache should succeed");
+
+        // Run with cache (first call populates)
+        let cache = ExtractionCache::new();
+        let report_with_cache_first = scan_repeated_artifacts_report_with_cancel_and_cache(
+            &records,
+            &config,
+            &cleaning_config,
+            Some(&cache),
+            &cancel,
+        )
+        .expect("scan with cache (first) should succeed");
+
+        // Run with cache again (should be cache hits)
+        let report_with_cache_second = scan_repeated_artifacts_report_with_cancel_and_cache(
+            &records,
+            &config,
+            &cleaning_config,
+            Some(&cache),
+            &cancel,
+        )
+        .expect("scan with cache (second) should succeed");
+
+        // Compare candidates: same count
+        assert_eq!(
+            report_no_cache.candidates.len(),
+            report_with_cache_first.candidates.len(),
+            "candidate count should match between cache and no-cache (first)"
+        );
+        assert_eq!(
+            report_no_cache.candidates.len(),
+            report_with_cache_second.candidates.len(),
+            "candidate count should match between cache and no-cache (second)"
+        );
+
+        // Compare deterministic fields of each candidate
+        // Sort by candidate_id for deterministic comparison (order may differ due to Rayon)
+        let mut no_cache_sorted: Vec<_> = report_no_cache.candidates.iter().collect();
+        no_cache_sorted.sort_by(|a, b| a.candidate_id.cmp(&b.candidate_id));
+
+        for (report_candidates, label) in [
+            (&report_with_cache_first.candidates, "first cache pass"),
+            (&report_with_cache_second.candidates, "second cache pass"),
+        ] {
+            let mut cache_sorted: Vec<_> = report_candidates.iter().collect();
+            cache_sorted.sort_by(|a, b| a.candidate_id.cmp(&b.candidate_id));
+
+            assert_eq!(
+                no_cache_sorted.len(),
+                cache_sorted.len(),
+                "candidate count mismatch for {}",
+                label
+            );
+
+            for (nc, cc) in no_cache_sorted.iter().zip(cache_sorted.iter()) {
+                assert_eq!(
+                    nc.candidate_id, cc.candidate_id,
+                    "candidate_id mismatch for {}",
+                    label
+                );
+                assert_eq!(
+                    nc.kind, cc.kind,
+                    "kind mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.display_text, cc.display_text,
+                    "display_text mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.normalized_key, cc.normalized_key,
+                    "normalized_key mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.occurrence_count, cc.occurrence_count,
+                    "occurrence_count mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.file_count, cc.file_count,
+                    "file_count mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.position_summary, cc.position_summary,
+                    "position_summary mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.risk_label, cc.risk_label,
+                    "risk_label mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.content_class, cc.content_class,
+                    "content_class mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                // Preserves raw_variants
+                assert_eq!(
+                    nc.raw_variants, cc.raw_variants,
+                    "raw_variants mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.raw_variant_count, cc.raw_variant_count,
+                    "raw_variant_count mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+                assert_eq!(
+                    nc.raw_variant_count_is_capped, cc.raw_variant_count_is_capped,
+                    "raw_variant_count_is_capped mismatch for candidate {} in {}",
+                    nc.candidate_id, label
+                );
+            }
+        }
+
+        // Check cache was actually used (at least some entries populated)
+        assert!(!cache.is_empty(), "cache should have entries after scan");
+
+        // Verify diagnostics are equivalent (failed_extraction should be 0 for both)
+        assert_eq!(
+            report_no_cache.diagnostics.files_failed_extraction,
+            report_with_cache_first.diagnostics.files_failed_extraction
+        );
+        assert_eq!(
+            report_no_cache.diagnostics.files_scanned,
+            report_with_cache_first.diagnostics.files_scanned
+        );
+    }
+
+    #[test]
+    fn test_repeated_artifacts_with_cache_preserves_raw_variants() {
+        let temp_dir = tempfile::tempdir().unwrap();
+
+        // Test with normalised candidates that have multiple raw variants
+        let content_parts = ["Page 1", "Page 2", "Page 1", "Page 3", "Page 2", "Page 1"];
+        let content = content_parts.join("\n");
+        let doc = make_text_record("multivariant.txt", &content, temp_dir.path());
+
+        let config = RepeatedArtifactScanConfig {
+            min_occurrences: 2,
+            min_files: 1,
+            min_line_chars: 3,
+            include_exact_lines: true,
+            include_normalized_lines: true,
+            include_inline_artifacts: false,
+            ..RepeatedArtifactScanConfig::default()
+        };
+
+        let cleaning_config = CleaningConfig::default();
+        let cancel = no_cancellation();
+        let cache = ExtractionCache::new();
+
+        let report = scan_repeated_artifacts_report_with_cancel_and_cache(
+            &[doc],
+            &config,
+            &cleaning_config,
+            Some(&cache),
+            &cancel,
+        )
+        .expect("scan should succeed");
+
+        // Check that normalised "page #" candidate exists and has raw_variants
+        let page_norm = report.candidates.iter().find(|c| {
+            c.kind == RepeatedArtifactKind::NormalizedLine && c.normalized_key == "page #"
+        });
+
+        assert!(
+            page_norm.is_some(),
+            "normalised page # candidate should exist"
+        );
+        let page_norm = page_norm.unwrap();
+        assert!(
+            page_norm.raw_variant_count >= 2,
+            "should have at least 2 raw variants, got {}",
+            page_norm.raw_variant_count
+        );
+        assert!(
+            !page_norm.raw_variants.is_empty(),
+            "raw_variants should not be empty"
+        );
+        // All variants should be present (up to cap)
+        for expected_variant in &["Page 1", "Page 2", "Page 3"] {
+            assert!(
+                page_norm
+                    .raw_variants
+                    .contains(&expected_variant.to_string()),
+                "raw_variants should contain '{}', got {:?}",
+                expected_variant,
+                page_norm.raw_variants
+            );
+        }
     }
 }

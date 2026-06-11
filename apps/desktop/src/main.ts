@@ -1736,6 +1736,7 @@ interface RepeatedArtifactCandidate {
   content_class: string;
   raw_variant_count: number;
   raw_variant_count_is_capped: boolean;
+  raw_variants: string[];
   examples: RepeatedArtifactExample[];
 }
 
@@ -1908,18 +1909,38 @@ function initRepeatedArtifactFinder() {
 
     const existingSet = new Set(activeCleaningConfig.remove_patterns);
     let addedCount = 0;
+    let skippedDuplicates = 0;
+    let groupedCandidatesExpanded = 0;
 
     for (const id of selectedCandidateIds) {
       const cand = lastScanCandidates.find(c => c.candidate_id === id);
       if (!cand) continue;
-      // Only eligible kinds
-      if (cand.kind !== "exact_line" && cand.kind !== "inline_artifact" &&
-          cand.kind !== "two_line_block" && cand.kind !== "three_line_block") continue;
-      const text = cand.display_text;
-      if (!existingSet.has(text)) {
-        activeCleaningConfig.remove_patterns.push(text);
-        existingSet.add(text);
-        addedCount++;
+
+      const isNormalized = cand.kind === "normalized_line";
+
+      if (isNormalized) {
+        // Grouped candidate: add each raw variant string individually
+        if (!cand.raw_variants || cand.raw_variants.length === 0) continue;
+        groupedCandidatesExpanded++;
+        for (const variant of cand.raw_variants) {
+          if (!existingSet.has(variant)) {
+            activeCleaningConfig.remove_patterns.push(variant);
+            existingSet.add(variant);
+            addedCount++;
+          } else {
+            skippedDuplicates++;
+          }
+        }
+      } else {
+        // Literal candidate: add display_text as before
+        const text = cand.display_text;
+        if (!existingSet.has(text)) {
+          activeCleaningConfig.remove_patterns.push(text);
+          existingSet.add(text);
+          addedCount++;
+        } else {
+          skippedDuplicates++;
+        }
       }
     }
 
@@ -1928,8 +1949,17 @@ function initRepeatedArtifactFinder() {
       renderCustomRemovals();
     }
 
-    lblArtifactAddStatus.textContent = `Added ${addedCount} sequences to Custom Removals.`;
-    setTimeout(() => { lblArtifactAddStatus.textContent = ""; }, 3000);
+    // Build informative status message
+    let statusParts: string[] = [];
+    statusParts.push(`Added ${addedCount} sequence${addedCount === 1 ? "" : "s"} to Custom Removals`);
+    if (groupedCandidatesExpanded > 0) {
+      statusParts.push(`(${groupedCandidatesExpanded} grouped candidate${groupedCandidatesExpanded === 1 ? "" : "s"} expanded)`);
+    }
+    if (skippedDuplicates > 0) {
+      statusParts.push(`${skippedDuplicates} duplicate${skippedDuplicates === 1 ? "" : "s"} skipped`);
+    }
+    lblArtifactAddStatus.textContent = statusParts.join(". ") + ".";
+    setTimeout(() => { lblArtifactAddStatus.textContent = ""; }, 5000);
 
     // Update processed warning
     updateProcessedWarning();
@@ -2129,11 +2159,13 @@ function initRepeatedArtifactFinder() {
       tdCheck.style.textAlign = "center";
       const chk = document.createElement("input");
       chk.type = "checkbox";
-      const isEligible = cand.kind === "exact_line" || cand.kind === "inline_artifact" ||
-        cand.kind === "two_line_block" || cand.kind === "three_line_block";
-      if (!isEligible) {
+      const isNormalized = cand.kind === "normalized_line";
+      if (isNormalized && (!cand.raw_variants || cand.raw_variants.length === 0)) {
         chk.disabled = true;
-        chk.title = "Normalised patterns are grouping keys. Copy or add exact examples manually.";
+        chk.title = "This grouped pattern has no actionable raw variants to add.";
+      } else if (isNormalized) {
+        const cappedNote = cand.raw_variant_count_is_capped ? ` (${cand.raw_variant_count}+ known, may be incomplete)` : "";
+        chk.title = `Selecting adds all ${cand.raw_variants.length} exact raw variant${cand.raw_variants.length === 1 ? "" : "s"} to Custom Removals${cappedNote}.`;
       }
       chk.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -2345,6 +2377,69 @@ function initRepeatedArtifactFinder() {
       normNote.className = "detail-note detail-note-info";
       normNote.textContent = "This is a grouping pattern, not a literal removal string. Use the sample occurrences to inspect exact variants.";
       artifactDetailsContent.appendChild(normNote);
+
+      // --- Show actionable raw variants for grouped candidates ---
+      if (cand.raw_variants && cand.raw_variants.length > 0) {
+        const variantsActionDiv = document.createElement("div");
+        variantsActionDiv.style.fontSize = "0.85rem";
+        variantsActionDiv.style.padding = "8px";
+        variantsActionDiv.style.background = "rgba(80, 200, 120, 0.06)";
+        variantsActionDiv.style.borderRadius = "4px";
+        variantsActionDiv.style.borderLeft = "3px solid #50c878";
+
+        let variantsLabel = `Selecting this candidate adds all ${cand.raw_variants.length} exact raw variant${cand.raw_variants.length === 1 ? "" : "s"} to Custom Removals`;
+        if (cand.raw_variant_count_is_capped) {
+          variantsLabel += ` (tracking capped at ${cand.raw_variants.length} — the actual count is ${cand.raw_variant_count}+; some rare variants may not be included)`;
+        }
+        variantsLabel += ".";
+        const variantsLabelP = document.createElement("div");
+        variantsLabelP.textContent = variantsLabel;
+        variantsLabelP.style.marginBottom = "6px";
+        variantsActionDiv.appendChild(variantsLabelP);
+
+        // Toggle to show/hide the variant list
+        const toggleBtn = document.createElement("button");
+        toggleBtn.textContent = "Show raw variants";
+        toggleBtn.style.cssText = "font-size: 0.8rem; padding: 3px 10px; border-radius: 3px; cursor: pointer; background: var(--bg-secondary); color: var(--text-color); border: 1px solid var(--border-color);";
+        variantsActionDiv.appendChild(toggleBtn);
+
+        const variantsList = document.createElement("div");
+        variantsList.style.display = "none";
+        variantsList.style.marginTop = "6px";
+        variantsList.style.maxHeight = "200px";
+        variantsList.style.overflowY = "auto";
+        variantsList.style.fontFamily = "monospace";
+        variantsList.style.fontSize = "0.8rem";
+        variantsList.style.lineHeight = "1.5";
+
+        for (const variant of cand.raw_variants) {
+          const varLine = document.createElement("div");
+          varLine.style.padding = "2px 4px";
+          varLine.style.borderBottom = "1px solid var(--border-color)";
+          varLine.style.whiteSpace = "pre-wrap";
+          varLine.style.wordBreak = "break-all";
+          varLine.textContent = variant;
+          variantsList.appendChild(varLine);
+        }
+        variantsActionDiv.appendChild(variantsList);
+
+        toggleBtn.addEventListener("click", () => {
+          if (variantsList.style.display === "none") {
+            variantsList.style.display = "block";
+            toggleBtn.textContent = "Hide raw variants";
+          } else {
+            variantsList.style.display = "none";
+            toggleBtn.textContent = "Show raw variants";
+          }
+        });
+
+        artifactDetailsContent.appendChild(variantsActionDiv);
+      } else {
+        const noVariantsNote = document.createElement("div");
+        noVariantsNote.className = "detail-note detail-note-warning";
+        noVariantsNote.textContent = "No raw variants were tracked for this candidate. It cannot be added to Custom Removals.";
+        artifactDetailsContent.appendChild(noVariantsNote);
+      }
     }
 
     // --- Position summary ---

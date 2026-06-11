@@ -32,7 +32,7 @@ fn main() {
                 max_files: Some(5),
             };
 
-            match preview_files(&report.files, &options) {
+            match preview_files(&report.files, &options, None) {
                 Ok(preview) => {
                     println!("\n{}", preview.combined_text);
                 }

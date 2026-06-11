@@ -1,3 +1,4 @@
+use crate::cache::ExtractionCache;
 use crate::clean::{CleaningConfig, PdfEmbeddedTextStrategy, clean_text};
 use crate::manifest::{ExportManifest, ManifestFileRecord};
 use crate::scan::{DocumentRecord, DocumentType};
@@ -81,6 +82,7 @@ pub fn export_corpus(
     cleaning_config: &CleaningConfig,
     options: &ExportOptions,
     progress_callback: Option<ExportProgressCallback<'_>>,
+    cache: Option<&ExtractionCache>,
 ) -> Result<ExportReport, ExportError> {
     let output_dir = output_dir.as_ref();
     validate_output_path(records, output_dir)?;
@@ -155,63 +157,119 @@ pub fn export_corpus(
             let manifest_output_path = PathBuf::from("texts").join(relative_path);
 
             let original_text = if record.document_type == DocumentType::Docx {
-                match crate::docx::extract_docx(&source_bytes, cleaning_config) {
-                    Ok(extracted) => {
-                        for w in extracted.warnings {
-                            file_warnings.push(w.clone());
+                if let Some(cache) = cache {
+                    match cache.get_or_extract(record, None, cleaning_config) {
+                        Ok(entry) => {
+                            for w in &entry.warnings {
+                                file_warnings.push(w.clone());
+                                warnings.push(ExportWarning {
+                                    source_path: Some(record.source_path.clone()),
+                                    output_path: Some(manifest_output_path.clone()),
+                                    kind: ExportWarningKind::ExtractionWarning,
+                                    message: w.clone(),
+                                });
+                            }
+                            entry.extracted_text
+                        }
+                        Err(e) => {
+                            let msg = format!("DOCX Extraction Failed: {}", e);
+                            file_warnings.push(msg.clone());
                             warnings.push(ExportWarning {
                                 source_path: Some(record.source_path.clone()),
                                 output_path: Some(manifest_output_path.clone()),
-                                kind: ExportWarningKind::ExtractionWarning,
-                                message: w,
+                                kind: ExportWarningKind::ExtractionError,
+                                message: msg,
                             });
+                            String::new()
                         }
-                        extracted.text
                     }
-                    Err(e) => {
-                        let msg = format!("DOCX Extraction Failed: {}", e);
-                        file_warnings.push(msg.clone());
-                        warnings.push(ExportWarning {
-                            source_path: Some(record.source_path.clone()),
-                            output_path: Some(manifest_output_path.clone()),
-                            kind: ExportWarningKind::ExtractionError,
-                            message: msg,
-                        });
-                        String::new()
+                } else {
+                    // No cache — direct extraction
+                    match crate::docx::extract_docx(&source_bytes, cleaning_config) {
+                        Ok(extracted) => {
+                            for w in extracted.warnings {
+                                file_warnings.push(w.clone());
+                                warnings.push(ExportWarning {
+                                    source_path: Some(record.source_path.clone()),
+                                    output_path: Some(manifest_output_path.clone()),
+                                    kind: ExportWarningKind::ExtractionWarning,
+                                    message: w,
+                                });
+                            }
+                            extracted.text
+                        }
+                        Err(e) => {
+                            let msg = format!("DOCX Extraction Failed: {}", e);
+                            file_warnings.push(msg.clone());
+                            warnings.push(ExportWarning {
+                                source_path: Some(record.source_path.clone()),
+                                output_path: Some(manifest_output_path.clone()),
+                                kind: ExportWarningKind::ExtractionError,
+                                message: msg,
+                            });
+                            String::new()
+                        }
                     }
                 }
             } else if record.document_type == DocumentType::Pdf {
-                match crate::pdf::extract_pdf(
-                    &source_bytes,
-                    None,
-                    crate::pdf::PdfExtractionOptions {
-                        use_ocr: true,
-                        ..crate::pdf::PdfExtractionOptions::from_cleaning_config(cleaning_config)
-                    },
-                ) {
-                    Ok(extracted) => {
-                        for w in extracted.warnings {
-                            file_warnings.push(w.clone());
+                let pdf_options = crate::pdf::PdfExtractionOptions {
+                    use_ocr: true,
+                    ..crate::pdf::PdfExtractionOptions::from_cleaning_config(cleaning_config)
+                };
+                if let Some(cache) = cache {
+                    match cache.get_or_extract(record, Some(pdf_options), cleaning_config) {
+                        Ok(entry) => {
+                            for w in &entry.warnings {
+                                file_warnings.push(w.clone());
+                                warnings.push(ExportWarning {
+                                    source_path: Some(record.source_path.clone()),
+                                    output_path: Some(manifest_output_path.clone()),
+                                    kind: ExportWarningKind::ExtractionWarning,
+                                    message: w.clone(),
+                                });
+                            }
+                            page_count = entry.page_count;
+                            entry.extracted_text
+                        }
+                        Err(e) => {
+                            let msg = format!("PDF Extraction Failed: {}", e);
+                            file_warnings.push(msg.clone());
                             warnings.push(ExportWarning {
                                 source_path: Some(record.source_path.clone()),
                                 output_path: Some(manifest_output_path.clone()),
-                                kind: ExportWarningKind::ExtractionWarning,
-                                message: w,
+                                kind: ExportWarningKind::ExtractionError,
+                                message: msg,
                             });
+                            String::new()
                         }
-                        page_count = Some(extracted.page_count);
-                        extracted.text
                     }
-                    Err(e) => {
-                        let msg = format!("PDF Extraction Failed: {}", e);
-                        file_warnings.push(msg.clone());
-                        warnings.push(ExportWarning {
-                            source_path: Some(record.source_path.clone()),
-                            output_path: Some(manifest_output_path.clone()),
-                            kind: ExportWarningKind::ExtractionError,
-                            message: msg,
-                        });
-                        String::new()
+                } else {
+                    // No cache — direct extraction
+                    match crate::pdf::extract_pdf(&source_bytes, None, pdf_options) {
+                        Ok(extracted) => {
+                            for w in extracted.warnings {
+                                file_warnings.push(w.clone());
+                                warnings.push(ExportWarning {
+                                    source_path: Some(record.source_path.clone()),
+                                    output_path: Some(manifest_output_path.clone()),
+                                    kind: ExportWarningKind::ExtractionWarning,
+                                    message: w,
+                                });
+                            }
+                            page_count = Some(extracted.page_count);
+                            extracted.text
+                        }
+                        Err(e) => {
+                            let msg = format!("PDF Extraction Failed: {}", e);
+                            file_warnings.push(msg.clone());
+                            warnings.push(ExportWarning {
+                                source_path: Some(record.source_path.clone()),
+                                output_path: Some(manifest_output_path.clone()),
+                                kind: ExportWarningKind::ExtractionError,
+                                message: msg,
+                            });
+                            String::new()
+                        }
                     }
                 }
             } else {
@@ -774,9 +832,6 @@ mod tests {
         };
         let mut used = HashSet::new();
         let out = unique_output_relative_path(&rec, &mut used);
-        // file_stem of ".hidden" is "hidden" on some OS. Let me be more explicit:
-        // Actually ".hidden" has file_stem "hidden" on most systems. Let's use something
-        // that truly has no stem.
         assert!(!out.as_os_str().is_empty());
     }
 
@@ -795,6 +850,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -823,6 +879,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -853,6 +910,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -895,6 +953,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -942,6 +1001,7 @@ mod tests {
             &CleaningConfig::default(),
             &ExportOptions::default(),
             None,
+            None,
         )
         .unwrap();
 
@@ -963,6 +1023,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -989,6 +1050,7 @@ mod tests {
             &CleaningConfig::default(),
             &ExportOptions::default(),
             None,
+            None,
         );
         assert!(matches!(
             result,
@@ -1005,7 +1067,8 @@ mod tests {
                 &output,
                 &CleaningConfig::default(),
                 &options,
-                None
+                None,
+                None,
             )
             .is_ok()
         );
@@ -1030,6 +1093,7 @@ mod tests {
             &config,
             &ExportOptions::default(),
             None,
+            None,
         )
         .unwrap();
 
@@ -1047,6 +1111,7 @@ mod tests {
             source.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         );
 
@@ -1078,6 +1143,7 @@ mod tests {
             &config,
             &ExportOptions::default(),
             None,
+            None,
         )
         .unwrap();
 
@@ -1097,6 +1163,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -1129,6 +1196,7 @@ mod tests {
             &CleaningConfig::default(),
             &ExportOptions::default(),
             None,
+            None,
         )
         .unwrap();
 
@@ -1155,6 +1223,7 @@ mod tests {
             &CleaningConfig::default(),
             &ExportOptions::default(),
             None,
+            None,
         )
         .unwrap();
 
@@ -1178,6 +1247,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -1216,6 +1286,7 @@ mod tests {
             &CleaningConfig::default(),
             &ExportOptions::default(),
             None,
+            None,
         )
         .unwrap();
 
@@ -1242,6 +1313,7 @@ mod tests {
             &CleaningConfig::default(),
             &ExportOptions::default(),
             None,
+            None,
         )
         .unwrap();
 
@@ -1266,6 +1338,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -1296,6 +1369,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -1344,6 +1418,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
@@ -1395,6 +1470,7 @@ mod tests {
             output_parent.path().join("export"),
             &CleaningConfig::default(),
             &ExportOptions::default(),
+            None,
             None,
         )
         .unwrap();
