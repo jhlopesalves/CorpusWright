@@ -19,7 +19,7 @@ lazy_static! {
     static ref RE_EXCESSIVE_SPACES: Regex = Regex::new(r" {2,}").unwrap();
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash, TS)]
 #[ts(export)]
 pub enum TableExtractionStrategy {
     #[default]
@@ -28,7 +28,7 @@ pub enum TableExtractionStrategy {
     Ignore,
 }
 
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash, TS)]
 #[ts(export)]
 pub enum PdfEmbeddedTextStrategy {
     #[default]

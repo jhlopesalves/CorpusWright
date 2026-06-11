@@ -1,3 +1,4 @@
+use corpusaid_core::cache::ExtractionCache;
 use corpusaid_core::clean::CleaningConfig;
 use corpusaid_core::export::{ExportError, ExportOptions, ExportReport, export_corpus};
 use corpusaid_core::preview::{
@@ -100,7 +101,9 @@ struct ExportProgress {
 fn scan_directory_command(
     path: String,
     corpus_state: tauri::State<'_, CorpusState>,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<CorpusLoadResult, String> {
+    cache.clear();
     let report = scan_directory(&path).map_err(|e| format!("{:?}", e))?;
     let version = {
         let mut inner = corpus_state.inner.write().unwrap();
@@ -117,7 +120,9 @@ fn scan_directory_command(
 fn load_files_command(
     paths: Vec<String>,
     corpus_state: tauri::State<'_, CorpusState>,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<CorpusLoadResult, String> {
+    cache.clear();
     let path_bufs = paths.into_iter().map(PathBuf::from).collect();
     let report = load_files(path_bufs).map_err(|e| format!("{:?}", e))?;
     let version = {
@@ -132,11 +137,16 @@ fn load_files_command(
 }
 
 #[tauri::command(async)]
-fn clear_corpus_command(corpus_state: tauri::State<'_, CorpusState>) -> Result<(), String> {
+fn clear_corpus_command(
+    corpus_state: tauri::State<'_, CorpusState>,
+    cache: tauri::State<'_, ExtractionCache>,
+) -> Result<(), String> {
+    cache.clear();
     corpus_state.inner.write().unwrap().clear();
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 fn search_corpus_command(
     indices: Vec<usize>,
@@ -145,7 +155,8 @@ fn search_corpus_command(
     query: String,
     is_processed: bool,
     cleaning_config: CleaningConfig,
-    max_chars_per_file: usize,
+    max_hits: usize,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<SearchResult, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
     search_corpus(
@@ -153,7 +164,8 @@ fn search_corpus_command(
         &query,
         is_processed,
         &cleaning_config,
-        max_chars_per_file,
+        max_hits,
+        Some(&*cache),
     )
 }
 
@@ -255,13 +267,18 @@ fn compute_word_count_command(
     corpus_version: u64,
     corpus: tauri::State<'_, CorpusState>,
     cleaning_config: CleaningConfig,
+    cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<u64, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
     // Compute configured/processed word count using the active CleaningConfig.
     let total_words: u64 = records
         .iter()
         .map(|record| {
-            corpusaid_core::word_count::count_words_for_record(record, &cleaning_config) as u64
+            corpusaid_core::word_count::count_words_for_record(
+                record,
+                &cleaning_config,
+                Some(&*cache),
+            ) as u64
         })
         .sum();
     Ok(total_words)
@@ -376,6 +393,7 @@ pub fn run() {
         .manage(CorpusState {
             inner: RwLock::new(CorpusStateInner::empty()),
         })
+        .manage(ExtractionCache::new())
         .invoke_handler(tauri::generate_handler![
             scan_directory_command,
             load_files_command,

@@ -519,6 +519,10 @@ pre {
   border-radius: 6px;
 }
 
+.modal-content {
+  position: relative;
+}
+
 .modal-content h2 {
   margin-top: 0;
   font-size: 1.15rem;
@@ -585,6 +589,37 @@ pre {
 .modal-actions button:focus {
   background: var(--hover-color);
   outline: none;
+}
+
+/* ── Modal close button (top-right ×) ─────────────────────────────────── */
+.modal-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.modal-close-btn:hover {
+  background: var(--hover-color);
+  color: var(--text-color);
+}
+
+.modal-close-btn:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
 }
 
 .export-form {

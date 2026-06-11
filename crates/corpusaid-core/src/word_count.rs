@@ -10,6 +10,7 @@
 //! enable OCR for PDFs, the word count may slightly undercount those files,
 //! though this is typically negligible.
 
+use crate::cache::ExtractionCache;
 use crate::clean::{CleaningConfig, clean_text};
 use crate::scan::{DocumentRecord, DocumentType};
 
@@ -25,31 +26,56 @@ use crate::scan::{DocumentRecord, DocumentType};
 ///
 /// Errors (I/O, extraction failure, etc.) silently yield `0`, preserving
 /// the pre-existing error-handling behaviour of the raw word-count command.
-pub fn count_words_for_record(record: &DocumentRecord, cleaning_config: &CleaningConfig) -> usize {
-    if record.document_type == DocumentType::Docx {
-        if let Ok(bytes) = std::fs::read(&record.source_path)
-            && let Ok(extracted) = crate::docx::extract_docx(&bytes, cleaning_config)
-        {
-            return count_words_in_processed_text(&extracted.text, cleaning_config);
-        }
-    } else if record.document_type == DocumentType::Pdf {
-        if let Ok(bytes) = std::fs::read(&record.source_path)
-            && let Ok(extracted) = crate::pdf::extract_pdf(
-                &bytes,
-                None,
-                crate::pdf::PdfExtractionOptions::from_cleaning_config(cleaning_config),
-            )
-        {
-            return count_words_in_processed_text(&extracted.text, cleaning_config);
+pub fn count_words_for_record(
+    record: &DocumentRecord,
+    cleaning_config: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
+) -> usize {
+    let source_text = if let Some(cache) = cache {
+        let pdf_options = if record.document_type == DocumentType::Pdf {
+            Some(crate::pdf::PdfExtractionOptions::from_cleaning_config(
+                cleaning_config,
+            ))
+        } else {
+            None
+        };
+        match cache.get_or_extract(record, pdf_options, cleaning_config) {
+            Ok(entry) => entry.extracted_text,
+            Err(_) => return 0,
         }
     } else {
-        // Plain text, HTML, or other textual files
-        if let Ok(bytes) = std::fs::read(&record.source_path) {
-            let content = String::from_utf8_lossy(&bytes);
-            return count_words_in_processed_text(&content, cleaning_config);
+        // Fallback: direct extraction (no cache available)
+        if record.document_type == DocumentType::Docx {
+            if let Ok(bytes) = std::fs::read(&record.source_path)
+                && let Ok(extracted) = crate::docx::extract_docx(&bytes, cleaning_config)
+            {
+                extracted.text
+            } else {
+                return 0;
+            }
+        } else if record.document_type == DocumentType::Pdf {
+            if let Ok(bytes) = std::fs::read(&record.source_path)
+                && let Ok(extracted) = crate::pdf::extract_pdf(
+                    &bytes,
+                    None,
+                    crate::pdf::PdfExtractionOptions::from_cleaning_config(cleaning_config),
+                )
+            {
+                extracted.text
+            } else {
+                return 0;
+            }
+        } else {
+            // Plain text, HTML, or other textual files
+            if let Ok(bytes) = std::fs::read(&record.source_path) {
+                String::from_utf8_lossy(&bytes).into_owned()
+            } else {
+                return 0;
+            }
         }
-    }
-    0
+    };
+
+    count_words_in_processed_text(&source_text, cleaning_config)
 }
 
 /// Apply HTML extraction (if enabled) and `clean_text`, then count words.
@@ -96,7 +122,7 @@ mod tests {
             ..CleaningConfig::default()
         };
 
-        let count = count_words_for_record(&record, &config);
+        let count = count_words_for_record(&record, &config, None);
         assert_eq!(
             count, 2,
             "expected 2 words after removing REMOVE, got {count}"
@@ -110,7 +136,7 @@ mod tests {
         let record = text_record(dir.path(), "hello REMOVE world");
 
         let config = CleaningConfig::default();
-        let count = count_words_for_record(&record, &config);
+        let count = count_words_for_record(&record, &config, None);
         assert_eq!(
             count, 3,
             "expected 3 words with default config, got {count}"
@@ -127,7 +153,7 @@ mod tests {
             lowercase: true,
             ..CleaningConfig::default()
         };
-        let count = count_words_for_record(&record, &config);
+        let count = count_words_for_record(&record, &config, None);
         assert_eq!(count, 2, "lowercase should not change the word count");
     }
 
@@ -145,7 +171,7 @@ mod tests {
             }],
             ..CleaningConfig::default()
         };
-        let count = count_words_for_record(&record, &config);
+        let count = count_words_for_record(&record, &config, None);
         assert_eq!(count, 2, "expected 2 words after replacing 'old' with ''");
     }
 
@@ -159,7 +185,7 @@ mod tests {
             size_bytes: 0,
         };
         let config = CleaningConfig::default();
-        let count = count_words_for_record(&record, &config);
+        let count = count_words_for_record(&record, &config, None);
         assert_eq!(count, 0, "missing file should yield 0");
     }
 }

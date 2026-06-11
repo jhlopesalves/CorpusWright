@@ -130,6 +130,14 @@
     <!-- Settings Modal -->
     <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="modal-content">
+        <button
+          id="btn-close-settings-modal-top"
+          class="modal-close-btn"
+          type="button"
+          aria-label="Close Processing Parameters"
+        >
+          &times;
+        </button>
         <h2 id="settings-title">Processing Parameters</h2>
         <p class="modal-description">These settings affect processed previews and exported text. Source files are never
           modified.</p>
@@ -287,6 +295,14 @@
       aria-labelledby="repeated-artifact-title">
       <div class="modal-content"
         style="width: min(96vw, 1500px); max-width: 96vw; height: min(92vh, 950px); display: flex; flex-direction: column;">
+        <button
+          id="btn-close-artifact-modal-top"
+          class="modal-close-btn"
+          type="button"
+          aria-label="Close Repeated Artefact Finder"
+        >
+          &times;
+        </button>
         <h2 id="repeated-artifact-title">Repeated Artefact Finder</h2>
         <p class="modal-description" style="margin-bottom: 12px;">Scan the corpus to find repeated lines or blocks of
           lines (likely boilerplate, headers/footers, or graphical noise). <strong>Diagnostic only — no files are modified.</strong></p>

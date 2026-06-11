@@ -6,7 +6,7 @@ use std::sync::{LazyLock, Mutex};
 pub static PDFIUM_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
 /// Named options for PDF extraction, replacing anonymous boolean parameters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PdfExtractionOptions {
     pub strategy: PdfEmbeddedTextStrategy,
     pub use_ocr: bool,

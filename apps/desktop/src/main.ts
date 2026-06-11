@@ -280,18 +280,34 @@ const previewMatchCount = document.getElementById("preview-match-count") as HTML
 const searchPrev = document.getElementById("search-prev") as HTMLButtonElement;
 const searchNext = document.getElementById("search-next") as HTMLButtonElement;
 
-let searchMatches: HTMLElement[] = [];
 let currentMatchIndex = -1;
 let currentSearchQuery = "";
+let lastSearchedQuery = "";
+let isSearching = false;
+let searchGeneration = 0;
+let pendingSearchAfterCurrent = false;
+let pendingSearchNavigation: -1 | 0 | 1 = 0;
+let searchDebounceTimer: number | undefined;
+
+interface SearchHit {
+  corpus_index: number;
+  relative_path: string;
+  source_path?: string;
+  context_before: string;
+  match_text: string;
+  context_after: string;
+  file_match_index: number;
+}
 
 interface SearchResult {
   total_matches: number;
   matching_file_indices: number[];
+  returned_hits: number;
+  truncated: boolean;
+  hits: SearchHit[];
 }
 
-let globalSearchMatches = 0;
-let globalSearchFileIndices: number[] = [];
-let isSearching = false;
+let lastSearchResult: SearchResult | null = null;
 
 function renderCustomRemovals() {
   customRemovalsList.innerHTML = "";
@@ -494,8 +510,53 @@ function init() {
 
   previewSearchInput.addEventListener("input", () => {
     currentSearchQuery = previewSearchInput.value;
-    executeGlobalSearch();
+    searchGeneration += 1;          // immediately invalidate any in-flight search
+    pendingSearchNavigation = 0;    // cancel queued navigation
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = window.setTimeout(() => {
+      executeGlobalSearch();
+    }, 250);
   });
+
+  previewSearchInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!currentSearchQuery) return;
+
+    const dir = e.shiftKey ? -1 : 1;
+
+    // Flush debounce
+    if (searchDebounceTimer) {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = undefined;
+    }
+
+    if (isSearching) {
+      // Search in flight — queue for after it completes
+      // Invalidate current search if query changed
+      if (currentSearchQuery !== lastSearchedQuery) {
+        searchGeneration += 1;
+      }
+      pendingSearchAfterCurrent = true;
+      pendingSearchNavigation = dir;
+      return;
+    }
+
+    // Not currently searching
+    if (currentSearchQuery !== lastSearchedQuery) {
+      // Fresh query — run search, land on first match (no double-jump)
+      searchGeneration += 1;
+      pendingSearchNavigation = 0;
+      executeGlobalSearch();
+      return;
+    }
+
+    // Already searched — navigate directly through backend hits
+    if (lastSearchResult && lastSearchResult.hits.length > 0) {
+      navigateSearch(dir);
+    }
+  });
+
   searchPrev.addEventListener("click", () => navigateSearch(-1));
   searchNext.addEventListener("click", () => navigateSearch(1));
 
@@ -513,6 +574,15 @@ function init() {
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
       document.getElementById(target!)?.classList.add("active");
+
+      // Reset search state for new tab content
+      searchGeneration += 1;
+      currentMatchIndex = -1;
+      lastSearchResult = null;
+      pendingSearchNavigation = 0;
+      pendingSearchAfterCurrent = false;
+      if (searchDebounceTimer) { clearTimeout(searchDebounceTimer); searchDebounceTimer = undefined; }
+
       executeGlobalSearch();
     });
   });
@@ -563,10 +633,17 @@ function init() {
     settingsModal.classList.remove("hidden");
   });
 
-  cancelSettingsBtn.addEventListener("click", () => {
+  function closeSettingsModal(): void {
     setModalConfigStatus("");
     settingsModal.classList.add("hidden");
-  });
+  }
+
+  cancelSettingsBtn.addEventListener("click", closeSettingsModal);
+
+  const btnCloseSettingsModalTop = document.getElementById("btn-close-settings-modal-top") as HTMLButtonElement;
+  if (btnCloseSettingsModalTop) {
+    btnCloseSettingsModalTop.addEventListener("click", closeSettingsModal);
+  }
 
   applySettingsBtn.addEventListener("click", () => {
     // Save draft state to active config
@@ -1287,129 +1364,191 @@ async function executeGlobalSearch() {
   if (isSearching) return;
 
   if (!currentSearchQuery) {
-    globalSearchMatches = 0;
-    globalSearchFileIndices = [];
-    highlightRenderedCards();
+    lastSearchedQuery = "";
+    lastSearchResult = null;
+    currentMatchIndex = -1;
+    pendingSearchNavigation = 0;
+    pendingSearchAfterCurrent = false;
+    // Restore normal preview
+    if (selectedCorpusIndices.size > 0) {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(updatePreview, 50);
+    } else {
+      const activeTabContent = document.querySelector(".right-panel .tab-content.active .preview-cards-container");
+      if (activeTabContent) {
+        const container = activeTabContent as HTMLDivElement;
+        container.innerHTML = "Select files from the left panel to preview their contents.";
+      }
+    }
+    updateSearchUI();
     return;
   }
 
+  const query = currentSearchQuery.trim();
+  const mySearchGen = ++searchGeneration;
   isSearching = true;
-  previewMatchCount.textContent = "Searching...";
+  updateSearchUI(); // shows "Searching..."
+
+  let resultAccepted = false;
+  let myVersion = currentCorpusVersion;
 
   try {
-    const myVersion = currentCorpusVersion;
+    myVersion = currentCorpusVersion;
     const isProcessed = document.querySelector(".right-panel .tab.active")?.getAttribute("data-target") === "processed-text";
     const indices = Array.from(selectedCorpusIndices);
 
     const result = await invoke<SearchResult>("search_corpus_command", {
       indices,
       corpusVersion: myVersion,
-      query: currentSearchQuery,
+      query: query,
       isProcessed: isProcessed,
       cleaningConfig: activeCleaningConfig,
-      maxCharsPerFile: 2000
+      maxHits: 1000
     });
 
-    if (myVersion !== currentCorpusVersion) return;
-
-    globalSearchMatches = result.total_matches;
-    globalSearchFileIndices = result.matching_file_indices;
+    // Accept result only if search generation and corpus version still match
+    if (mySearchGen === searchGeneration && myVersion === currentCorpusVersion) {
+      lastSearchResult = result;
+      lastSearchedQuery = query;
+      resultAccepted = true;
+    }
   } catch (err) {
-    console.error("Search failed", err);
+    if (mySearchGen === searchGeneration) {
+      console.error("Search failed", err);
+    }
   } finally {
     isSearching = false;
   }
 
-  highlightRenderedCards();
+  // Handle Enter-pressed-while-we-were-searching
+  if (pendingSearchAfterCurrent) {
+    pendingSearchAfterCurrent = false;
+    if (currentSearchQuery !== lastSearchedQuery) {
+      // User typed a newer query while we were searching — run it now
+      executeGlobalSearch();
+      return;
+    }
+    // Same query — apply queued navigation
+    if (pendingSearchNavigation !== 0 && lastSearchResult && lastSearchResult.hits.length > 0) {
+      const navDir = pendingSearchNavigation;
+      pendingSearchNavigation = 0;
+      navigateSearch(navDir);
+    }
+    return;
+  }
+
+  if (!resultAccepted) return;
+
+  // Apply any pending navigation (from Enter while search was running)
+  if (pendingSearchNavigation !== 0 && lastSearchResult && lastSearchResult.hits.length > 0) {
+    const navDir = pendingSearchNavigation;
+    pendingSearchNavigation = 0;
+    navigateSearch(navDir);
+  }
+
+  // Show the first result
+  if (lastSearchResult && lastSearchResult.hits.length > 0) {
+    currentMatchIndex = 0;
+    renderSearchHit();
+  }
+  updateSearchUI();
+}
+
+function renderSearchHit() {
+  if (!lastSearchResult || currentMatchIndex < 0 || currentMatchIndex >= lastSearchResult.hits.length) return;
+
+  const hit = lastSearchResult.hits[currentMatchIndex];
+  const isProcessed = document.querySelector(".right-panel .tab.active")?.getAttribute("data-target") === "processed-text";
+  const containerId = isProcessed ? "processed-preview-content" : "preview-content";
+  const container = document.getElementById(containerId) as HTMLDivElement;
+  if (!container) return;
+
+  // Clear container and render focused hit
+  container.innerHTML = "";
+
+  const card = document.createElement("div");
+  card.className = "file-card";
+
+  const header = document.createElement("div");
+  header.className = "file-card-header";
+
+  const titleArea = document.createElement("div");
+  titleArea.className = "file-card-title-area";
+
+  const fileNum = document.createElement("div");
+  fileNum.className = "file-card-num";
+  const { returned_hits, total_matches, truncated } = lastSearchResult;
+  let countStr = `Hit ${currentMatchIndex + 1} of ${returned_hits}`;
+  if (truncated) {
+    countStr += ` (${total_matches.toLocaleString()} total matches in selected files)`;
+  } else if (total_matches > returned_hits) {
+    countStr += ` of ${total_matches.toLocaleString()} in selected files`;
+  }
+  fileNum.textContent = countStr;
+
+  const filename = document.createElement("div");
+  filename.className = "file-card-title";
+  filename.textContent = hit.relative_path;
+
+  titleArea.appendChild(fileNum);
+  titleArea.appendChild(filename);
+  header.appendChild(titleArea);
+  card.appendChild(header);
+
+  const body = document.createElement("div");
+  body.className = "file-card-body";
+  body.style.minHeight = 'auto';
+
+  // Build context snippet using DOM nodes (safe, no HTML injection)
+  const before = document.createTextNode(hit.context_before);
+  const mark = document.createElement("mark");
+  mark.className = "search-match current-match";
+  mark.textContent = hit.match_text;
+  const after = document.createTextNode(hit.context_after);
+
+  body.appendChild(before);
+  body.appendChild(mark);
+  body.appendChild(after);
+  card.appendChild(body);
+
+  container.appendChild(card);
 }
 
 function highlightRenderedCards() {
-  // Clear previous matches by restoring original text
+  // No-op: search highlighting is now handled by renderSearchHit().
+  // This function is kept to avoid breaking existing callers but does nothing
+  // related to search hit navigation. It only restores original preview text
+  // when no search query is active.
   const activeTabContent = document.querySelector(".right-panel .tab-content.active .preview-cards-container");
   if (!activeTabContent) return;
-
   const bodies = activeTabContent.querySelectorAll(".file-card-body");
-
   if (!currentSearchQuery) {
     bodies.forEach((body: any) => {
       const text = body.dataset.originalText || "";
       body.innerHTML = highlightPreviewText(text, "");
     });
-    searchMatches = [];
-    currentMatchIndex = -1;
-    updateSearchUI();
-    return;
   }
-
-  bodies.forEach((body: any) => {
-    const text = body.dataset.originalText || "";
-    body.innerHTML = highlightPreviewText(text, currentSearchQuery);
-  });
-
-  searchMatches = Array.from(activeTabContent.querySelectorAll("mark.search-match")) as HTMLElement[];
-
-  if (currentMatchIndex >= searchMatches.length) {
-    currentMatchIndex = searchMatches.length > 0 ? searchMatches.length - 1 : -1;
-  }
-  if (currentMatchIndex < 0 && searchMatches.length > 0) {
-    currentMatchIndex = 0;
-  }
-
-  if (currentMatchIndex >= 0 && currentMatchIndex < searchMatches.length) {
-    highlightCurrentMatch();
-  }
-  updateSearchUI();
 }
 
 async function navigateSearch(dir: number) {
-  if (globalSearchMatches === 0) return;
+  // Navigate backend-returned hits, not DOM marks
+  if (!lastSearchResult || lastSearchResult.hits.length === 0) return;
 
-  if (currentMatchIndex >= 0 && searchMatches[currentMatchIndex]) {
-    searchMatches[currentMatchIndex].classList.remove("current-match");
+  // Clear previous visual highlight
+  const activeTabContent = document.querySelector(".right-panel .tab-content.active .preview-cards-container");
+  if (activeTabContent) {
+    const prevMarks = activeTabContent.querySelectorAll("mark.current-match");
+    prevMarks.forEach(m => m.classList.remove("current-match"));
   }
 
   currentMatchIndex += dir;
 
-  // Check if we need to load more chunks for Next
-  if (currentMatchIndex >= searchMatches.length && dir > 0) {
-    // Find the next file index in globalSearchFileIndices that is >= currentPreviewOffset
-    const nextFileToLoad = globalSearchFileIndices.find(idx => idx >= currentPreviewOffset);
-    if (nextFileToLoad !== undefined) {
-      previewMatchCount.textContent = "Loading match...";
-      const myVersion = currentCorpusVersion;
-      const myPreviewGeneration = activePreviewGeneration;
-      const selectedIndices = Array.from(selectedCorpusIndices);
+  // Wrap around
+  if (currentMatchIndex < 0) currentMatchIndex = lastSearchResult.hits.length - 1;
+  if (currentMatchIndex >= lastSearchResult.hits.length) currentMatchIndex = 0;
 
-      // Load chunks until the file is rendered
-      while (currentPreviewOffset <= nextFileToLoad) {
-        await fetchAndRenderPreviewChunk(selectedIndices, currentPreviewOffset, true, myVersion, myPreviewGeneration);
-      }
-
-      // Re-highlight because DOM changed
-      highlightRenderedCards();
-
-      // Attempt to find the first newly added match
-      if (searchMatches.length > 0) {
-         currentMatchIndex = searchMatches.length - 1;
-      }
-      return;
-    }
-  }
-
-  if (currentMatchIndex < 0) currentMatchIndex = searchMatches.length - 1;
-  if (currentMatchIndex >= searchMatches.length) currentMatchIndex = 0;
-
-  highlightCurrentMatch();
+  renderSearchHit();
   updateSearchUI();
-}
-
-function highlightCurrentMatch() {
-  if (searchMatches.length === 0 || currentMatchIndex < 0) return;
-  const el = searchMatches[currentMatchIndex];
-  if (el) {
-    el.classList.add("current-match");
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
 }
 
 function updateSearchUI() {
@@ -1417,16 +1556,43 @@ function updateSearchUI() {
     previewMatchCount.textContent = "";
     searchPrev.disabled = true;
     searchNext.disabled = true;
-  } else if (globalSearchMatches > 0) {
-    const renderedMatches = searchMatches.length;
-    previewMatchCount.textContent = `${currentMatchIndex + 1}/${renderedMatches} (Total: ${globalSearchMatches})`;
-    searchPrev.disabled = false;
-    searchNext.disabled = false;
-  } else {
-    previewMatchCount.textContent = "0 matches";
+    return;
+  }
+
+  if (isSearching) {
+    previewMatchCount.textContent = "Searching...";
     searchPrev.disabled = true;
     searchNext.disabled = true;
+    return;
   }
+
+  if (!lastSearchResult) {
+    previewMatchCount.textContent = "";
+    searchPrev.disabled = true;
+    searchNext.disabled = true;
+    return;
+  }
+
+  const { hits, returned_hits, total_matches, truncated } = lastSearchResult;
+
+  if (hits.length === 0) {
+    previewMatchCount.textContent = "0 matches in selected files";
+    searchPrev.disabled = true;
+    searchNext.disabled = true;
+    return;
+  }
+
+  let text = `${currentMatchIndex + 1}/${returned_hits}`;
+  if (truncated) {
+    text += ` shown, ${total_matches.toLocaleString()} total in selected files`;
+  } else if (total_matches > returned_hits) {
+    text += ` of ${total_matches.toLocaleString()} in selected files`;
+  } else {
+    text += ` in selected files`;
+  }
+  previewMatchCount.textContent = text;
+  searchPrev.disabled = false;
+  searchNext.disabled = false;
 }
 
 /**
@@ -1717,7 +1883,7 @@ function initRepeatedArtifactFinder() {
     updateProcessedWarning();
   });
 
-  btnCloseArtifactModal.addEventListener("click", () => {
+  function closeArtifactModal(): void {
     // Cancel any running scan
     scanGeneration++;
     if (currentAbortController) { currentAbortController.abort(); currentAbortController = null; }
@@ -1727,7 +1893,14 @@ function initRepeatedArtifactFinder() {
     selectedCandidateIds.clear();
     artifactDiagnostics.classList.add("hidden");
     repeatedArtifactModal.classList.add("hidden");
-  });
+  }
+
+  btnCloseArtifactModal.addEventListener("click", closeArtifactModal);
+
+  const btnCloseArtifactModalTop = document.getElementById("btn-close-artifact-modal-top") as HTMLButtonElement;
+  if (btnCloseArtifactModalTop) {
+    btnCloseArtifactModalTop.addEventListener("click", closeArtifactModal);
+  }
 
   btnAddSelectedRemovals.addEventListener("click", () => {
     const count = selectedCandidateIds.size;

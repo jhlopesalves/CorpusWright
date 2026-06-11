@@ -17,6 +17,7 @@
 //! - **export** — export processed UTF-8 `.txt` files with `manifest.json` and
 //!   metadata artifacts.
 
+pub mod cache;
 pub mod clean;
 pub mod docx;
 pub mod export;
@@ -51,3 +52,4 @@ pub use scan::{
     CorpusSummary, DocumentRecord, DocumentType, DocumentTypeCounts, ScanError, ScanReport,
     scan_directory,
 };
+pub use search::{SearchHit, SearchResult, search_corpus};
