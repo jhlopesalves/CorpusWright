@@ -53,6 +53,23 @@ jobs:
         working-directory: apps/desktop
         run: npm ci
 
+      - name: Ensure platform PDFium library
+        shell: bash
+        run: |
+          mkdir -p apps/desktop/src-tauri/resources/ocr
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            # Linux: download libpdfium.so (the Git-tracked .rten files are already present)
+            curl -sL -o /tmp/pdfium-linux-x64.tgz https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-linux-x64.tgz
+            tar -xzf /tmp/pdfium-linux-x64.tgz -C /tmp
+            cp /tmp/lib/libpdfium.so apps/desktop/src-tauri/resources/ocr/libpdfium.so
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            # macOS: download appropriate arch
+            arch_suffix="${{ matrix.rust-targets == 'aarch64-apple-darwin' && 'arm64' || 'x64' }}"
+            curl -sL -o /tmp/pdfium-mac.tgz "https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-mac-${arch_suffix}.tgz"
+            tar -xzf /tmp/pdfium-mac.tgz -C /tmp
+            cp /tmp/lib/libpdfium.dylib apps/desktop/src-tauri/resources/ocr/libpdfium.dylib
+          fi
+
       - name: Build Tauri artifacts and update draft prerelease
         uses: tauri-apps/tauri-action@v0.6.2
         env:
@@ -61,12 +78,14 @@ jobs:
         with:
           projectPath: apps/desktop
           tauriScript: npm run tauri
-          tagName: v0.1.0-alpha.1
-          releaseName: CorpusWright v0.1.0-alpha.1
+          tagName: v0.1.0-alpha.2
+          releaseName: CorpusWright v0.1.0-alpha.2
           releaseBody: |
             Experimental alpha release for manual inspection.
 
-            This draft prerelease is generated only by manually running the release workflow from `main`.
+            This prerelease supersedes v0.1.0-alpha.1.
+
+            Important: v0.1.0-alpha.1 Windows installer may fail to preview/extract PDF text because the packaged build was missing the PDFium native library. This alpha.2 fixes that bug and also makes PDF extraction resilient when PDFium is unavailable by falling back to lopdf-based embedded text extraction.
 
             Windows and macOS builds may be unsigned or ad-hoc signed. Windows may show SmartScreen warnings. macOS may require users to allow the app from Privacy & Security settings.
 
