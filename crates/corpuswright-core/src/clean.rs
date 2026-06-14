@@ -1,3 +1,4 @@
+use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 use lazy_static::lazy_static;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -80,6 +81,8 @@ pub struct CleaningConfig {
     pub remove_comments: bool,
     pub remove_table_of_contents: bool,
     pub remove_patterns: Vec<String>,
+    #[serde(default)]
+    pub removal_rules: Vec<RemovalRule>,
     pub replace_patterns: Vec<ReplacementRule>,
     /// PDF text source used before normal text cleaning is applied.
     #[serde(default)]
@@ -107,6 +110,45 @@ pub struct CleaningConfig {
     /// PDF-specific post-extraction cleanup option to remove formula/math-heavy lines.
     #[serde(default)]
     pub remove_pdf_formula_like_lines: bool,
+}
+
+/// Origin of a structured removal rule.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RemovalRuleSource {
+    Manual,
+    PromotedRepeatedArtifact,
+    GeneratedPdfCleanup,
+}
+
+/// Text area affected by a structured removal rule.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RemovalScope {
+    Anywhere,
+    WholeLine,
+}
+
+/// Matcher used by a structured removal rule.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum RemovalMatcher {
+    Literal { text: String },
+}
+
+/// Structured removal rule applied during text cleaning.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct RemovalRule {
+    pub id: String,
+    pub label: String,
+    pub source: RemovalRuleSource,
+    pub matcher: RemovalMatcher,
+    pub scope: RemovalScope,
+    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -166,16 +208,8 @@ pub fn clean_text(text: &str, config: &CleaningConfig) -> String {
         cleaned = RE_EXCESSIVE_SPACES.replace_all(&cleaned, " ").to_string();
     }
 
-    for pattern in &config.remove_patterns {
-        if !pattern.is_empty() {
-            let p = if config.lowercase {
-                pattern.to_lowercase()
-            } else {
-                pattern.to_string()
-            };
-            cleaned = cleaned.replace(&p, "");
-        }
-    }
+    cleaned = remove_structured_removal_rules(cleaned, config);
+    cleaned = remove_literal_patterns(cleaned, config);
 
     for rule in &config.replace_patterns {
         if !rule.pattern.is_empty() {
@@ -245,9 +279,172 @@ fn collapse_blank_lines(text: &str) -> String {
     collapsed
 }
 
+fn effective_remove_patterns(config: &CleaningConfig) -> Vec<String> {
+    config
+        .remove_patterns
+        .iter()
+        .filter(|pattern| !pattern.is_empty())
+        .map(|pattern| {
+            if config.lowercase {
+                pattern.to_lowercase()
+            } else {
+                pattern.clone()
+            }
+        })
+        .collect()
+}
+
+fn effective_whole_line_literals(config: &CleaningConfig) -> Vec<String> {
+    config
+        .removal_rules
+        .iter()
+        .filter(|rule| rule.enabled && rule.scope == RemovalScope::WholeLine)
+        .filter_map(|rule| match &rule.matcher {
+            RemovalMatcher::Literal { text } => {
+                let effective_text = if config.lowercase {
+                    text.to_lowercase()
+                } else {
+                    text.clone()
+                };
+                let trimmed = effective_text.trim();
+                (!trimmed.is_empty()).then(|| trimmed.to_string())
+            }
+        })
+        .collect()
+}
+
+fn remove_structured_removal_rules(text: String, config: &CleaningConfig) -> String {
+    let whole_line_literals = effective_whole_line_literals(config);
+    if whole_line_literals.is_empty() {
+        return text;
+    }
+
+    remove_whole_lines_matching_literals(&text, &whole_line_literals)
+}
+
+fn remove_whole_lines_matching_literals(text: &str, literals: &[String]) -> String {
+    let mut cleaned = String::with_capacity(text.len());
+
+    for line in text.split_inclusive('\n') {
+        let without_newline = line.strip_suffix('\n').unwrap_or(line);
+        let content = without_newline
+            .strip_suffix('\r')
+            .unwrap_or(without_newline);
+        if literals.iter().any(|literal| content.trim() == literal) {
+            continue;
+        }
+        cleaned.push_str(line);
+    }
+
+    cleaned
+}
+
+fn remove_literal_patterns(text: String, config: &CleaningConfig) -> String {
+    let patterns = effective_remove_patterns(config);
+    if patterns.is_empty() {
+        return text;
+    }
+
+    if patterns.len() > 1
+        && can_batch_literal_removals(&patterns)
+        && let Some(cleaned) = remove_literal_patterns_batched(&text, &patterns)
+    {
+        return cleaned;
+    }
+
+    remove_literal_patterns_sequential(text, &patterns)
+}
+
+fn remove_literal_patterns_sequential(mut text: String, patterns: &[String]) -> String {
+    for pattern in patterns {
+        text = text.replace(pattern, "");
+    }
+    text
+}
+
+fn remove_literal_patterns_batched(text: &str, patterns: &[String]) -> Option<String> {
+    let automaton = literal_remove_automaton(patterns);
+    let mut cleaned = String::with_capacity(text.len());
+    let mut last_end = 0;
+    let mut found_match = false;
+
+    for mat in automaton.find_iter(text) {
+        found_match = true;
+        cleaned.push_str(&text[last_end..mat.start()]);
+        last_end = mat.end();
+    }
+
+    if !found_match {
+        return Some(text.to_string());
+    }
+
+    cleaned.push_str(&text[last_end..]);
+
+    // Deletions can join surrounding text into a later pattern. The sequential
+    // path is the reference behaviour for those cascading cases.
+    if automaton.is_match(&cleaned) {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
+fn literal_remove_automaton(patterns: &[String]) -> AhoCorasick {
+    AhoCorasickBuilder::new()
+        .match_kind(MatchKind::LeftmostFirst)
+        .build(patterns)
+        .expect("effective removal patterns are non-empty")
+}
+
+fn can_batch_literal_removals(patterns: &[String]) -> bool {
+    for i in 0..patterns.len() {
+        for j in (i + 1)..patterns.len() {
+            let left = patterns[i].as_str();
+            let right = patterns[j].as_str();
+            if left == right
+                || left.contains(right)
+                || right.contains(left)
+                || literals_can_overlap(left, right)
+            {
+                return false;
+            }
+        }
+    }
+
+    true
+}
+
+fn literals_can_overlap(left: &str, right: &str) -> bool {
+    let max_overlap_len = left.len().min(right.len());
+    (1..max_overlap_len).any(|len| {
+        let left_suffix_matches = left.is_char_boundary(left.len() - len)
+            && right.is_char_boundary(len)
+            && left[left.len() - len..] == right[..len];
+        let right_suffix_matches = right.is_char_boundary(right.len() - len)
+            && left.is_char_boundary(len)
+            && right[right.len() - len..] == left[..len];
+
+        left_suffix_matches || right_suffix_matches
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn whole_line_rule(text: &str) -> RemovalRule {
+        RemovalRule {
+            id: "rule-1".to_string(),
+            label: text.to_string(),
+            source: RemovalRuleSource::PromotedRepeatedArtifact,
+            matcher: RemovalMatcher::Literal {
+                text: text.to_string(),
+            },
+            scope: RemovalScope::WholeLine,
+            enabled: true,
+        }
+    }
 
     #[test]
     fn lowercase_text() {
@@ -288,10 +485,189 @@ mod tests {
     #[test]
     fn removes_literal_patterns() {
         let config = CleaningConfig {
-            remove_patterns: vec!["remove".to_string()],
+            remove_patterns: vec!["remove".to_string(), "drop".to_string()],
             ..CleaningConfig::default()
         };
-        assert_eq!(clean_text("keep remove keep", &config), "keep  keep");
+        assert_eq!(
+            clean_text("keep remove keep drop keep", &config),
+            "keep  keep  keep"
+        );
+    }
+
+    #[test]
+    fn remove_patterns_ignore_empty_patterns() {
+        let config = CleaningConfig {
+            remove_patterns: vec!["".to_string(), "drop".to_string(), "".to_string()],
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("keep drop keep", &config), "keep  keep");
+    }
+
+    #[test]
+    fn remove_patterns_are_literal_not_regex() {
+        let config = CleaningConfig {
+            remove_patterns: vec!["a.c".to_string(), "[x]".to_string()],
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("a.c abc [x] x", &config), " abc  x");
+    }
+
+    #[test]
+    fn remove_patterns_follow_lowercase_option() {
+        let config = CleaningConfig {
+            lowercase: true,
+            remove_patterns: vec!["HEADER".to_string()],
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("Header body HEADER", &config), " body ");
+    }
+
+    #[test]
+    fn removal_rule_serializes_and_deserializes() {
+        let rule = whole_line_rule("Journal of Corpus Linguistics");
+
+        let value = serde_json::to_value(&rule).unwrap();
+        assert_eq!(value["source"], json!("promoted_repeated_artifact"));
+        assert_eq!(value["scope"], json!("whole_line"));
+        assert_eq!(
+            value["matcher"],
+            json!({
+                "kind": "literal",
+                "text": "Journal of Corpus Linguistics"
+            })
+        );
+
+        let decoded: RemovalRule = serde_json::from_value(value).unwrap();
+        assert_eq!(decoded, rule);
+    }
+
+    #[test]
+    fn cleaning_config_deserializes_missing_removal_rules() {
+        let mut value = serde_json::to_value(CleaningConfig::default()).unwrap();
+        value.as_object_mut().unwrap().remove("removal_rules");
+
+        let config: CleaningConfig = serde_json::from_value(value).unwrap();
+        assert!(config.removal_rules.is_empty());
+    }
+
+    #[test]
+    fn whole_line_literal_rule_removes_exact_line() {
+        let config = CleaningConfig {
+            removal_rules: vec![whole_line_rule("Journal of Corpus Linguistics")],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_text(
+                "This is body text.\nJournal of Corpus Linguistics\nThis is more body text.",
+                &config
+            ),
+            "This is body text.\nThis is more body text."
+        );
+    }
+
+    #[test]
+    fn whole_line_literal_rule_does_not_remove_mid_sentence_text() {
+        let config = CleaningConfig {
+            removal_rules: vec![whole_line_rule("Journal of Corpus Linguistics")],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_text(
+                "This article was published in Journal of Corpus Linguistics in 2020.",
+                &config
+            ),
+            "This article was published in Journal of Corpus Linguistics in 2020."
+        );
+    }
+
+    #[test]
+    fn whole_line_literal_rule_matches_trimmed_line_text() {
+        let config = CleaningConfig {
+            removal_rules: vec![whole_line_rule("Journal of Corpus Linguistics")],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_text(
+                "Body\n   Journal of Corpus Linguistics\t\nMore body",
+                &config
+            ),
+            "Body\nMore body"
+        );
+    }
+
+    #[test]
+    fn disabled_whole_line_literal_rule_does_nothing() {
+        let mut rule = whole_line_rule("Journal of Corpus Linguistics");
+        rule.enabled = false;
+        let config = CleaningConfig {
+            removal_rules: vec![rule],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_text("Body\nJournal of Corpus Linguistics\nMore body", &config),
+            "Body\nJournal of Corpus Linguistics\nMore body"
+        );
+    }
+
+    #[test]
+    fn legacy_remove_patterns_and_structured_rules_can_coexist() {
+        let config = CleaningConfig {
+            remove_patterns: vec!["<br/>".to_string()],
+            removal_rules: vec![whole_line_rule("Journal of Corpus Linguistics")],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_text(
+                "Body<br/>\nJournal of Corpus Linguistics\nMore<br/> body",
+                &config
+            ),
+            "Body\nMore body"
+        );
+    }
+
+    #[test]
+    fn whole_line_literal_rules_follow_lowercase_option() {
+        let config = CleaningConfig {
+            lowercase: true,
+            removal_rules: vec![whole_line_rule("HEADER")],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(clean_text("Header\nBody", &config), "body");
+    }
+
+    #[test]
+    fn remove_patterns_run_after_diacritic_replacement_and_lowercase() {
+        let config = CleaningConfig {
+            replace_diacritics: true,
+            lowercase: true,
+            remove_patterns: vec!["CAFE".to_string()],
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("Café remains", &config), " remains");
+    }
+
+    #[test]
+    fn remove_patterns_preserve_sequential_subset_semantics() {
+        let config = CleaningConfig {
+            remove_patterns: vec!["aba".to_string(), "ba".to_string()],
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("ababa", &config), "");
+    }
+
+    #[test]
+    fn remove_patterns_preserve_sequential_cascading_semantics() {
+        let config = CleaningConfig {
+            remove_patterns: vec!["X".to_string(), "ab".to_string()],
+            ..CleaningConfig::default()
+        };
+        assert_eq!(clean_text("aXb", &config), "");
     }
 
     #[test]
@@ -483,6 +859,7 @@ mod tests {
         assert!(!config.remove_endnotes);
         assert!(!config.remove_comments);
         assert!(!config.remove_table_of_contents);
+        assert!(config.removal_rules.is_empty());
         assert!(!config.remove_repeated_pdf_headers_footers);
         assert!(!config.remove_pdf_page_labels);
         assert!(!config.remove_pdf_symbol_heavy_artifacts);
