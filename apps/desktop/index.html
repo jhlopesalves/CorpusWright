@@ -14,26 +14,21 @@
     <nav class="app-bar">
       <div class="app-title">CorpusWright</div>
       <div class="menu-items">
-        <div class="dropdown" id="menu-project-dropdown">
-          <span class="menu-item" tabindex="0">Project</span>
-          <div class="dropdown-content">
-            <div class="dropdown-item" id="menu-new-project" tabindex="0">New Corpus Project</div>
-            <div class="dropdown-item" id="menu-open-project" tabindex="0">Open Existing Project</div>
-            <div class="dropdown-item" id="menu-open-folder-project" tabindex="0">Open Folder as Corpus Project</div>
-            <div class="dropdown-item hidden" id="menu-close-project" tabindex="0">Close Project</div>
-          </div>
-        </div>
-        <div class="dropdown hidden" id="menu-file-dropdown">
+        <div class="dropdown" id="menu-file-dropdown">
           <span class="menu-item" tabindex="0">File</span>
           <div class="dropdown-content">
-            <div class="dropdown-item" id="menu-save-corpus" tabindex="0">Export Processed Corpus</div>
+            <div class="dropdown-item" id="menu-new-project" tabindex="0">New Project</div>
+            <div class="dropdown-item" id="menu-open-project" tabindex="0">Open Project</div>
+            <div class="dropdown-item" id="menu-open-folder-project" tabindex="0">Open Folder as Project</div>
+            <div class="dropdown-item hidden" id="menu-close-project" tabindex="0">Close Project</div>
+            <hr class="dropdown-divider">
+            <div class="dropdown-item" id="menu-save-corpus" tabindex="0">Export Processed Corpus...</div>
           </div>
         </div>
-        <div class="dropdown hidden" id="menu-process-dropdown">
-          <span class="menu-item" tabindex="0">Process</span>
+        <div class="dropdown" id="menu-view-dropdown">
+          <span class="menu-item" tabindex="0">View</span>
           <div class="dropdown-content">
-            <div class="dropdown-item" id="menu-processing-params" tabindex="0">Cleaning Settings</div>
-            <div class="dropdown-item hidden" id="menu-repeated-artifact-finder" tabindex="-1">Repeated Artefact Finder</div>
+            <div class="dropdown-item" id="menu-toggle-theme" tabindex="0">Toggle Theme</div>
           </div>
         </div>
         <div class="dropdown">
@@ -169,6 +164,17 @@
         </aside>
         <div class="sidebar-splitter" id="sidebar-splitter"></div>
         <section class="right-panel">
+        <div class="prepare-cockpit" aria-label="Prepare tools">
+          <div class="prepare-cockpit-status" aria-live="polite">
+            <span id="prepare-cockpit-source-count">Sources loading...</span>
+            <span id="prepare-cockpit-cleaning-summary">Cleaning settings ready</span>
+            <span id="prepare-processing-status">Processed Text previews current settings</span>
+          </div>
+          <div class="prepare-cockpit-actions">
+            <button id="prepare-cleaning-settings" class="secondary-btn" type="button">Cleaning Settings...</button>
+            <button id="prepare-repeated-artifact-finder" class="secondary-btn" type="button">Repeated Artefacts...</button>
+          </div>
+        </div>
 
         <div class="tabs">
           <button class="tab active" data-target="original-text">Original Text</button>
@@ -954,19 +960,11 @@
               <span id="lbl-artifact-results-count">0 found</span>
             </div>
             <div id="artifact-bucket-tabs" class="tabs repeated-artifact-bucket-tabs">
-              <button type="button" class="tab active" data-bucket="suggested">Suggested Removals</button>
-              <button type="button" class="tab" data-bucket="review">Review Carefully</button>
-              <button type="button" class="tab" data-bucket="keep">Probably Keep</button>
-              <button type="button" class="tab" data-bucket="accepted">Accepted Rules</button>
-              <button type="button" class="tab" data-bucket="ignored">Ignored / Kept</button>
-            </div>
-            <div id="repeated-artifact-batch-toolbar" class="repeated-artifact-batch-toolbar hidden">
-              <span id="bulk-selection-count"></span>
-              <button type="button" id="btn-bulk-accept" class="bulk-action-btn bulk-accept hidden">Accept selected</button>
-              <button type="button" id="btn-bulk-keep" class="bulk-action-btn bulk-keep hidden">Keep selected</button>
-              <button type="button" id="btn-bulk-ignore" class="bulk-action-btn bulk-ignore hidden">Ignore selected</button>
-              <button type="button" id="btn-bulk-revert" class="bulk-action-btn bulk-revert hidden">Revert selected</button>
-              <button type="button" id="btn-clear-selection" class="bulk-action-btn bulk-clear hidden">Clear selection</button>
+              <button type="button" class="tab active" data-bucket="suggested">Suggested removals</button>
+              <button type="button" class="tab" data-bucket="review">Review carefully</button>
+              <button type="button" class="tab" data-bucket="keep">Probably keep</button>
+              <button type="button" class="tab" data-bucket="accepted">Marked for removal</button>
+              <button type="button" class="tab" data-bucket="dismissed">Dismissed</button>
             </div>
             <div class="repeated-artifact-table-container">
               <table>
@@ -981,7 +979,7 @@
                 <thead>
                   <tr>
                     <th>
-                      <input type="checkbox" id="chk-select-all-tab" title="Select all candidates in this tab" aria-label="Select all candidates in this tab" disabled />
+                      <input type="checkbox" id="chk-select-all-tab" title="Mark all shown candidates for removal" aria-label="Mark all shown candidates for removal" disabled />
                     </th>
                     <th class="th-candidate-pattern">
                       <button class="sort-header" data-column="text" aria-label="Sort by Candidate or Pattern">
@@ -1039,9 +1037,13 @@
         </div>
 
         <div class="modal-actions repeated-artifact-footer">
-          <span id="lbl-artifact-add-status" style="font-size: 0.85rem; color: var(--text-muted); margin-right: auto;"></span>
-          <button type="button" id="btn-apply-artifact-decisions" class="primary-btn repeated-artifact-apply-btn" title="Apply accepted repeated artefact decisions and close the finder.">Apply Decisions</button>
-          <button type="button" id="btn-close-artifact-modal" class="primary-btn" style="padding: 6px 16px; border-radius: 4px; font-size: 0.9rem;">Close</button>
+          <div class="repeated-artifact-footer-copy">
+            <span id="repeated-artifact-decision-summary">0 marked for removal · 0 dismissed</span>
+            <span id="lbl-artifact-add-status"></span>
+            <span class="repeated-artifact-reassurance">Marking for removal updates cleaning rules. Source files are never modified.</span>
+          </div>
+          <button type="button" id="btn-apply-artifact-decisions" class="primary-btn repeated-artifact-apply-btn" title="Refresh the processed preview and close the finder.">Done</button>
+          <button type="button" id="btn-close-artifact-modal" class="secondary-btn">Close</button>
         </div>
       </div>
     </div>
