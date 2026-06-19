@@ -1,4 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 
 import {
   buildAnalysisCorpus,
@@ -26,7 +28,11 @@ import {
 } from "./analysis";
 import { BOOLEAN_CLEANING_CONFIG_KEYS } from "./config";
 import { dom } from "./dom";
-import { sourceForPath, sourceHasExtractedText } from "./sources";
+import {
+  overviewGlossary,
+  type OverviewGlossaryId,
+} from "./overview-glossary";
+import { sourceHasExtractedText } from "./sources";
 import { state, type WorkbenchId } from "./state";
 
 const FUTURE_ANALYSIS_TOOLS = [
@@ -46,6 +52,8 @@ interface OverviewMetricRow {
   value: string;
   share?: string;
   title?: string;
+  glossaryId?: OverviewGlossaryId;
+  labelSuffix?: string;
 }
 
 interface CompositionSegment {
@@ -53,6 +61,8 @@ interface CompositionSegment {
   count: number;
   share: number | null;
   className: string;
+  glossaryId?: OverviewGlossaryId;
+  labelSuffix?: string;
 }
 
 const ANALYSIS_TOOLS: Array<{
@@ -79,6 +89,7 @@ let frequencyDocumentsPage: AnalysisDocumentPage | null = null;
 let frequencyDocumentsOffset = 0;
 let frequencyDocumentsGeneration = 0;
 let frequencyDocumentsPending = false;
+let overviewGlossaryControlId = 0;
 let frequencyDocumentsDebounceTimer: number | null = null;
 let frequencyDocumentsFailure: string | null = null;
 let expandedFrequencyTokens = new Set<string>();
@@ -125,31 +136,11 @@ function warningSourceCount(): number {
   ).length;
 }
 
-function isProcessedSourceForAnalysis(path: string): boolean {
-  const source = sourceForPath(path);
-  return source?.status === "processed" || source?.status === "processed_with_warnings";
-}
-
-function chooseAnalysisInputSource(): AnalysisInputSource {
-  if (state.activeProject) {
-    const total = state.projectSourceSummary?.total_count ?? 0;
-    return total > 0 && processedSourceCount() === total ? "processed" : "extracted";
-  }
-  if (state.allFiles.length === 0) {
-    return "extracted";
-  }
-  const allLoadedSourcesAreProcessed = state.allFiles.every((record) =>
-    isProcessedSourceForAnalysis(record.source_path)
-  );
-  return allLoadedSourcesAreProcessed ? "processed" : "extracted";
-}
-
-function analysisBuildSignature(inputTextSource: AnalysisInputSource): string {
+function analysisBuildSignature(): string {
   return JSON.stringify({
     projectRoot: state.activeProject?.rootPath ?? null,
     corpusVersion: state.currentCorpusVersion,
     sourceManifestVersion: state.sourceManifestVersion,
-    inputTextSource,
     cleaningConfig: state.activeCleaningConfig,
   });
 }
@@ -158,7 +149,7 @@ function analysisIsStale(corpus: AnalysisCorpus | null = state.analysisCorpus): 
   if (!corpus) {
     return false;
   }
-  return corpus.buildSignature !== analysisBuildSignature(corpus.inputTextSource);
+  return corpus.buildSignature !== analysisBuildSignature();
 }
 
 function analysisStatus(): "not-built" | "ready" | "stale" {
@@ -183,6 +174,24 @@ function formatPercent(value: number, fractionDigits = 1): string {
   return `${formatFixedNumber(value * 100, fractionDigits)}%`;
 }
 
+function formatDocumentMetricSummary(
+  median: number,
+  minimum: number | null,
+  maximum: number | null,
+  documentsUsed: number,
+  documentsExcluded: number,
+  fractionDigits: number,
+): string {
+  const range = minimum === null || maximum === null
+    ? ""
+    : `; range ${formatFixedNumber(minimum, fractionDigits)}–${formatFixedNumber(maximum, fractionDigits)}`;
+  const used = `${formatNumber(documentsUsed)} document${documentsUsed === 1 ? "" : "s"} used`;
+  const excluded = documentsExcluded > 0
+    ? `; ${formatNumber(documentsExcluded)} excluded`
+    : "";
+  return `median ${formatFixedNumber(median, fractionDigits)}${range}; ${used}${excluded}`;
+}
+
 function formatCountWithShare(count: number, share: number | null): string {
   return share === null
     ? formatNumber(count)
@@ -190,11 +199,11 @@ function formatCountWithShare(count: number, share: number | null): string {
 }
 
 function inputTextSourceLabel(inputTextSource: AnalysisInputSource): string {
-  return inputTextSource === "processed" ? "processed text" : "native/extracted text";
-}
-
-function inputTextSourceDisplayLabel(inputTextSource: AnalysisInputSource): string {
-  return inputTextSource === "processed" ? "Processed text" : "Native/extracted text";
+  switch (inputTextSource) {
+    case "processed": return "processed text";
+    case "processedWithSourceTextFallback": return "processed text with source-text fallback";
+    case "sourceTextFallback": return "source-text fallback";
+  }
 }
 
 function appendSummaryRow(labelText: string, valueText: string): void {
@@ -384,9 +393,9 @@ function renderAnalysisNotice(): void {
     return;
   }
 
-  if (corpus.inputTextSource === "extracted") {
+  if (corpus.population.usingSourceTextFallback > 0) {
     dom.analyseInputBanner.textContent =
-      "Exploratory — built from extracted/native text before cleaning.";
+      `${pluralise(corpus.population.usingSourceTextFallback, "source")} used native/extracted text because processed text could not be produced.`;
     dom.analyseInputBanner.classList.add("warning");
     dom.analyseInputBanner.classList.remove("hidden");
   }
@@ -467,6 +476,53 @@ function createOverviewPanel(titleText: string): HTMLElement {
   return panel;
 }
 
+function createGlossaryDisclosure(
+  glossaryId: OverviewGlossaryId,
+  onToggle?: (expanded: boolean) => void,
+): { button: HTMLButtonElement; panel: HTMLDivElement } {
+  const entry = overviewGlossary[glossaryId];
+  const panelId = `overview-glossary-${entry.id}-${++overviewGlossaryControlId}`;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "analysis-glossary-term";
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", panelId);
+
+  const label = document.createElement("span");
+  label.textContent = entry.label;
+  const caret = document.createElement("span");
+  caret.className = "analysis-glossary-caret";
+  caret.setAttribute("aria-hidden", "true");
+  caret.textContent = "›";
+  button.append(label, caret);
+
+  const panel = document.createElement("div");
+  panel.id = panelId;
+  panel.className = "analysis-glossary-detail";
+  panel.hidden = true;
+
+  const explanation = document.createElement("p");
+  explanation.textContent = entry.explanation;
+  const formula = document.createElement("div");
+  formula.className = "analysis-glossary-formula";
+  katex.render(entry.latex, formula, {
+    displayMode: true,
+    output: "htmlAndMathml",
+    throwOnError: false,
+  });
+  panel.append(explanation, formula);
+
+  button.addEventListener("click", () => {
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(expanded));
+    panel.hidden = !expanded;
+    onToggle?.(expanded);
+  });
+
+  return { button, panel };
+}
+
 function createMetricTable(rows: OverviewMetricRow[], className = ""): HTMLTableElement {
   const table = document.createElement("table");
   table.className = ["analysis-metric-table", className].filter(Boolean).join(" ");
@@ -480,7 +536,27 @@ function createMetricTable(rows: OverviewMetricRow[], className = ""): HTMLTable
 
     const label = document.createElement("th");
     label.scope = "row";
-    label.textContent = row.label;
+
+    let glossaryPanel: HTMLDivElement | null = null;
+    let glossaryRow: HTMLTableRowElement | null = null;
+    if (row.glossaryId) {
+      glossaryRow = document.createElement("tr");
+      glossaryRow.className = "analysis-glossary-row";
+      glossaryRow.hidden = true;
+      const disclosure = createGlossaryDisclosure(row.glossaryId, (expanded) => {
+        if (glossaryRow) glossaryRow.hidden = !expanded;
+      });
+      glossaryPanel = disclosure.panel;
+      label.appendChild(disclosure.button);
+      if (row.labelSuffix) {
+        const suffix = document.createElement("span");
+        suffix.className = "analysis-glossary-label-suffix";
+        suffix.textContent = ` ${row.labelSuffix}`;
+        label.appendChild(suffix);
+      }
+    } else {
+      label.textContent = row.label;
+    }
 
     const value = document.createElement("td");
     value.className = "numeric analysis-metric-value";
@@ -496,6 +572,13 @@ function createMetricTable(rows: OverviewMetricRow[], className = ""): HTMLTable
 
     item.append(label, value, share);
     body.appendChild(item);
+    if (glossaryPanel && glossaryRow) {
+      const detailCell = document.createElement("td");
+      detailCell.colSpan = 3;
+      detailCell.appendChild(glossaryPanel);
+      glossaryRow.appendChild(detailCell);
+      body.appendChild(glossaryRow);
+    }
   }
 
   table.appendChild(body);
@@ -506,13 +589,20 @@ function createCompositionBar(
   title: string,
   total: number,
   segments: CompositionSegment[],
+  glossaryId?: OverviewGlossaryId,
 ): HTMLElement {
   const composition = document.createElement("div");
   composition.className = "analysis-composition";
 
   const titleEl = document.createElement("h4");
-  titleEl.textContent = title;
-  composition.appendChild(titleEl);
+  if (glossaryId) {
+    const disclosure = createGlossaryDisclosure(glossaryId);
+    titleEl.appendChild(disclosure.button);
+    composition.append(titleEl, disclosure.panel);
+  } else {
+    titleEl.textContent = title;
+    composition.appendChild(titleEl);
+  }
 
   if (total <= 0) {
     const empty = document.createElement("p");
@@ -549,12 +639,34 @@ function createCompositionBar(
     item.className = `analysis-composition-legend-item ${segment.className}`;
 
     const label = document.createElement("dt");
-    label.textContent = segment.label;
+    let glossaryDetail: HTMLDivElement | null = null;
+    let glossaryDescription: HTMLElement | null = null;
+    if (segment.glossaryId) {
+      glossaryDescription = document.createElement("dd");
+      glossaryDescription.className = "analysis-composition-glossary";
+      glossaryDescription.hidden = true;
+      const disclosure = createGlossaryDisclosure(segment.glossaryId, (expanded) => {
+        if (glossaryDescription) glossaryDescription.hidden = !expanded;
+      });
+      glossaryDetail = disclosure.panel;
+      label.appendChild(disclosure.button);
+      if (segment.labelSuffix) {
+        const suffix = document.createElement("span");
+        suffix.textContent = ` ${segment.labelSuffix}`;
+        label.appendChild(suffix);
+      }
+    } else {
+      label.textContent = segment.label;
+    }
 
     const value = document.createElement("dd");
     value.textContent = formatCountWithShare(segment.count, segment.share);
 
     item.append(label, value);
+    if (glossaryDetail && glossaryDescription) {
+      glossaryDescription.appendChild(glossaryDetail);
+      item.appendChild(glossaryDescription);
+    }
     legend.appendChild(item);
   }
 
@@ -627,7 +739,7 @@ function renderCorpusReading(corpus: AnalysisCorpus): HTMLElement {
 
     const status = document.createElement("span");
     status.className = "analysis-reading-status";
-    status.textContent = ` — ${finding.severityLabel}.`;
+    status.textContent = ` (${finding.severityLabel}).`;
 
     const text = document.createElement("span");
     text.className = "analysis-reading-finding-text";
@@ -676,16 +788,14 @@ function renderAnalysisPopulation(corpus: AnalysisCorpus): HTMLElement {
     rows.push({ label: "Sources in project", value: formatNumber(population.sourcesInProject) });
   }
   rows.push({ label: "Included in analysis", value: formatNumber(population.includedInAnalysis) });
-  if (population.processedTextAvailable !== null) {
-    rows.push({
-      label: "Processed text available",
-      value: formatNumber(population.processedTextAvailable),
-    });
-  }
+  rows.push({
+    label: "Processed text used",
+    value: formatNumber(population.processedUsed),
+  });
   rows.push(
     {
-      label: "Using extracted-text fallback",
-      value: formatNumber(population.usingExtractedFallback),
+      label: "Using source-text fallback",
+      value: formatNumber(population.usingSourceTextFallback),
     },
     { label: "Empty or failed extraction", value: formatNumber(population.emptyOrFailed) },
   );
@@ -697,7 +807,7 @@ function renderAnalysisPopulation(corpus: AnalysisCorpus): HTMLElement {
   }
   rows.push({
     label: "Input to analysis",
-    value: inputTextSourceDisplayLabel(population.inputSource),
+    value: population.inputSource,
   });
 
   panel.appendChild(createMetricTable(rows));
@@ -783,18 +893,24 @@ function renderDocumentBalance(corpus: AnalysisCorpus): HTMLElement {
     rows.push({ label: "Top three share", value: formatPercent(balance.top3Share) });
   }
   if (balance.gini !== null) {
-    rows.push({ label: "Gini coefficient", value: formatFixedNumber(balance.gini, 3) });
+    rows.push({
+      label: "Gini coefficient",
+      value: formatFixedNumber(balance.gini, 3),
+      glossaryId: "giniCoefficient",
+    });
   }
   if (balance.coefficientOfVariation !== null) {
     rows.push({
       label: "Coefficient of variation",
       value: formatFixedNumber(balance.coefficientOfVariation, 3),
+      glossaryId: "coefficientOfVariation",
     });
   }
   if (balance.effectiveDocuments !== null) {
     rows.push({
       label: "Effective documents",
       value: `${formatFixedNumber(balance.effectiveDocuments, 1)} of ${formatNumber(corpus.totals.documents)}`,
+      glossaryId: "effectiveDocuments",
     });
   }
   if (rows.length > 0) {
@@ -831,17 +947,97 @@ function renderLexicalSpectrum(corpus: AnalysisCorpus): HTMLElement {
     { label: "Unique types", value: formatNumber(spectrum.types) },
   ]));
   panel.appendChild(createCompositionBar("Frequency-class spectrum", spectrum.types, [
-    { label: "Hapax (1)", count: spectrum.hapaxCount, share: spectrum.hapaxShare, className: "is-hapax" },
-    { label: "Dis legomena (2)", count: spectrum.disLegomenaCount, share: spectrum.disLegomenaShare, className: "is-dis" },
+    {
+      label: "Hapax",
+      labelSuffix: "(1)",
+      count: spectrum.hapaxCount,
+      share: spectrum.hapaxShare,
+      className: "is-hapax",
+      glossaryId: "hapax",
+    },
+    {
+      label: "Dis legomena",
+      labelSuffix: "(2)",
+      count: spectrum.disLegomenaCount,
+      share: spectrum.disLegomenaShare,
+      className: "is-dis",
+      glossaryId: "disLegomena",
+    },
     { label: "3–9 occurrences", count: spectrum.band3To9Count, share: spectrum.band3To9Share, className: "is-mid-frequency" },
     { label: "10+ occurrences", count: spectrum.band10plusCount, share: spectrum.band10plusShare, className: "is-frequent" },
   ]));
-  if (spectrum.rawTtr !== null) {
-    panel.appendChild(createMetricTable([{
-      label: "Raw type–token ratio (length-sensitive)",
-      value: formatFixedNumber(spectrum.rawTtr, 3),
-    }]));
+
+  const lexicalDiversity = document.createElement("div");
+  lexicalDiversity.className = "analysis-metric-group";
+  const lexicalDiversityTitle = document.createElement("h4");
+  lexicalDiversityTitle.textContent = "Lexical diversity";
+  let mattrValue: string;
+  if (spectrum.mattrMedian !== null) {
+    mattrValue = formatDocumentMetricSummary(
+      spectrum.mattrMedian,
+      spectrum.mattrMin,
+      spectrum.mattrMax,
+      spectrum.mattrDocsUsed,
+      spectrum.mattrDocsExcluded,
+      3,
+    );
+  } else if (corpus.totals.documents === 0) {
+    mattrValue = "not computable — no documents";
+  } else {
+    mattrValue = `not computable — documents shorter than ${formatNumber(spectrum.mattrWindow)}-token window`;
   }
+
+  let mtldValue: string;
+  if (spectrum.mtldMedian !== null) {
+    mtldValue = formatDocumentMetricSummary(
+      spectrum.mtldMedian,
+      spectrum.mtldMin,
+      spectrum.mtldMax,
+      spectrum.mtldDocsUsed,
+      spectrum.mtldDocsExcluded,
+      2,
+    );
+  } else if (corpus.totals.documents === 0) {
+    mtldValue = "not computable — no documents";
+  } else if (
+    corpus.balance.maximumTokens !== null
+    && corpus.balance.maximumTokens < spectrum.mtldMinDocumentTokens
+  ) {
+    mtldValue = `not computable — documents shorter than ${formatNumber(spectrum.mtldMinDocumentTokens)}-token minimum`;
+  } else {
+    mtldValue = "not computable — no eligible document produced a finite value";
+  }
+
+  const diversityRows: OverviewMetricRow[] = [
+    {
+      label: "Raw type–token ratio (TTR)",
+      labelSuffix: "(length-sensitive)",
+      value: spectrum.rawTtr === null
+        ? "not computable — no tokens"
+        : formatFixedNumber(spectrum.rawTtr, 3),
+      glossaryId: "rawTtr",
+    },
+    {
+      label: "MATTR",
+      labelSuffix: `(window ${formatNumber(spectrum.mattrWindow)})`,
+      value: mattrValue,
+      glossaryId: "mattr",
+    },
+    {
+      label: "MTLD",
+      value: mtldValue,
+      glossaryId: "mtld",
+    },
+  ];
+  lexicalDiversity.append(lexicalDiversityTitle, createMetricTable(diversityRows));
+  const mattrNote = document.createElement("p");
+  mattrNote.className = "analysis-panel-note";
+  mattrNote.textContent = "MATTR reduces raw TTR’s length sensitivity, but it still depends on window size, tokenisation, and casing.";
+  const mtldNote = document.createElement("p");
+  mtldNote.className = "analysis-panel-note";
+  mtldNote.textContent = `MTLD is less sensitive to text length than raw TTR, but it depends on the ${formatFixedNumber(spectrum.mtldThreshold, 3)} threshold and can be unstable for very short documents.`;
+  lexicalDiversity.append(mattrNote, mtldNote);
+  panel.appendChild(lexicalDiversity);
   appendPanelReading(panel, spectrum.reading);
   return panel;
 }
@@ -859,6 +1055,20 @@ function renderFrequencyConcentration(corpus: AnalysisCorpus): HTMLElement {
   if (concentration.top10000Coverage !== null) {
     rows.push({ label: "Top 10,000 types cover", value: formatPercent(concentration.top10000Coverage) });
   }
+  if (concentration.evennessJ !== null) {
+    rows.push({
+      label: "Normalised entropy / evenness",
+      value: formatFixedNumber(concentration.evennessJ, 3),
+      glossaryId: "normalisedEntropy",
+    });
+  }
+  if (concentration.effectiveVocabularyEntropy !== null) {
+    rows.push({
+      label: "Effective vocabulary (entropy-based)",
+      value: `≈ ${formatNumber(concentration.effectiveVocabularyEntropy)} types`,
+      glossaryId: "effectiveVocabulary",
+    });
+  }
   if (rows.length > 0) {
     panel.appendChild(createMetricTable(rows));
   }
@@ -874,11 +1084,18 @@ function renderDispersionProfile(corpus: AnalysisCorpus): HTMLElement {
   ];
   if (corpus.totals.documents >= 2) {
     rows.push({
-      label: "High-DP frequent types (DP ≥ 0.5)",
+      label: "Gries DP",
+      labelSuffix: "(at least 0.5, frequent types)",
       value: `${formatNumber(dispersion.highDpFrequentTypes)} of ${formatNumber(dispersion.frequentTypes)}`,
+      glossaryId: "griesDp",
     });
     if (dispersion.medianDp !== null) {
-      rows.push({ label: "Median DP of frequent types", value: formatFixedNumber(dispersion.medianDp, 2) });
+      rows.push({
+        label: "Gries DP",
+        labelSuffix: "(median, frequent types)",
+        value: formatFixedNumber(dispersion.medianDp, 2),
+        glossaryId: "griesDp",
+      });
     }
   }
   panel.appendChild(createMetricTable(rows));
@@ -906,7 +1123,12 @@ function renderDispersionProfile(corpus: AnalysisCorpus): HTMLElement {
       share: dispersion.dfInAllShare,
       className: "is-frequent",
     });
-    panel.appendChild(createCompositionBar("Document-frequency spectrum", corpus.totals.types, segments));
+    panel.appendChild(createCompositionBar(
+      "Document-frequency spectrum",
+      corpus.totals.types,
+      segments,
+      "documentFrequencySpectrum",
+    ));
 
     const frequencyRows: OverviewMetricRow[] = [
       countAndShareRow(
@@ -1195,6 +1417,7 @@ async function loadTermDistribution(token: string, offset: number): Promise<void
       frequencyDocumentScope,
       offset,
       TERM_DISTRIBUTION_PAGE_SIZE,
+      state.activeCleaningConfig,
     );
     if (termDistributionGenerations.get(token) !== generation || !expandedFrequencyTokens.has(token)) {
       return;
@@ -1314,18 +1537,21 @@ async function refreshFrequencyPage(resetOffset = true): Promise<void> {
   renderFrequencyList();
 
   try {
-    const page = await queryFrequencyList({
-      selection: frequencyDocumentScope,
-      query: dom.frequencySearchInput.value.trim(),
-      matchMode: dom.frequencyMatchModeSelect.value as FrequencyMatchMode,
-      minimumFrequency: Math.max(1, Number.parseInt(dom.frequencyMinInput.value, 10) || 1),
-      tokenClass: currentFrequencyTokenClassFilter(),
-      hideStopwords: dom.frequencyHideStopwordsInput.checked,
-      sortKey: frequencySortKey,
-      sortDirection: frequencySortDirection,
-      offset: frequencyPageOffset,
-      limit: FREQUENCY_PAGE_SIZE,
-    });
+    const page = await queryFrequencyList(
+      {
+        selection: frequencyDocumentScope,
+        query: dom.frequencySearchInput.value.trim(),
+        matchMode: dom.frequencyMatchModeSelect.value as FrequencyMatchMode,
+        minimumFrequency: Math.max(1, Number.parseInt(dom.frequencyMinInput.value, 10) || 1),
+        tokenClass: currentFrequencyTokenClassFilter(),
+        hideStopwords: dom.frequencyHideStopwordsInput.checked,
+        sortKey: frequencySortKey,
+        sortDirection: frequencySortDirection,
+        offset: frequencyPageOffset,
+        limit: FREQUENCY_PAGE_SIZE,
+      },
+      state.activeCleaningConfig,
+    );
     if (frequencyQueryGeneration !== generation) {
       return;
     }
@@ -1554,8 +1780,7 @@ async function handleBuildAnalysisCorpus(): Promise<void> {
   }
 
   const indices = state.activeProject ? null : state.allFiles.map((_, index) => index);
-  const inputTextSource = chooseAnalysisInputSource();
-  const buildSignature = analysisBuildSignature(inputTextSource);
+  const buildSignature = analysisBuildSignature();
 
   analysisNotice = null;
 
@@ -1584,20 +1809,19 @@ async function handleBuildAnalysisCorpus(): Promise<void> {
     const builtOverview = await buildAnalysisCorpus(
       indices,
       state.currentCorpusVersion,
-      inputTextSource,
       buildSignature,
       state.activeCleaningConfig,
     );
     if (analysisBuildGeneration !== buildGeneration) {
       return;
     }
-    const overview = await computeCorpusOverview().catch(() => builtOverview);
+    const overview = await computeCorpusOverview(state.activeCleaningConfig).catch(() => builtOverview);
     state.analysisCorpus = overview;
     resetFrequencyCorpusState();
     activeAnalysisTool = "overview";
-    const sourceMessage = inputTextSource === "processed"
-      ? "Built from processed text."
-      : "Exploratory analysis built from extracted/native text because processed text is not available yet.";
+    const sourceMessage = overview.population.usingSourceTextFallback > 0
+      ? `Built from processed text with ${pluralise(overview.population.usingSourceTextFallback, "source")} using source-text fallback.`
+      : "Built from processed text.";
     const skipped = overview.skippedDocuments > 0
       ? ` ${pluralise(overview.skippedDocuments, "document")} without usable text skipped.`
       : "";
@@ -1608,7 +1832,7 @@ async function handleBuildAnalysisCorpus(): Promise<void> {
       ? { kind: "warning", message: `${sourceMessage}${skipped}${skippedPdfs}`.trim() }
       : null;
     dom.statusBar.textContent =
-      `Analysis corpus built from ${inputTextSource} text. ${formatNumber(overview.documentCount)} documents · ${formatNumber(overview.totalTokens)} tokens · ${formatNumber(overview.totalTypes)} types.`;
+      `Analysis corpus built from ${inputTextSourceLabel(overview.inputTextSource)}. ${formatNumber(overview.documentCount)} documents · ${formatNumber(overview.totalTokens)} tokens · ${formatNumber(overview.totalTypes)} types.`;
   } catch (error) {
     if (analysisBuildGeneration !== buildGeneration) {
       return;
@@ -1652,11 +1876,11 @@ async function initialiseAnalysisBuildState(): Promise<void> {
   });
 
   try {
-    const status = await getAnalysisBuildStatus();
+    const status = await getAnalysisBuildStatus(state.activeCleaningConfig);
     analysisBuildInProgress = status.state === "building";
     analysisBuildProgress = status.progress;
     if (status.state === "ready" && status.overview && !state.analysisCorpus) {
-      state.analysisCorpus = await computeCorpusOverview().catch(() => status.overview);
+      state.analysisCorpus = await computeCorpusOverview(state.activeCleaningConfig).catch(() => status.overview);
     }
   } catch {
     // The Analyse screen remains usable even if startup status recovery is unavailable.
@@ -1796,6 +2020,7 @@ async function refreshFrequencyDocumentsPage(resetOffset = true): Promise<void> 
       dom.frequencyFilesSearchInput.value,
       frequencyDocumentsOffset,
       FREQUENCY_DOCUMENT_PAGE_SIZE,
+      state.activeCleaningConfig,
     );
     if (frequencyDocumentsGeneration !== generation) {
       return;

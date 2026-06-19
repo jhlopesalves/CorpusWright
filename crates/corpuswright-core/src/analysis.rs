@@ -1,5 +1,6 @@
 //! Rust-owned corpus analysis and bounded query APIs.
 
+use crate::clean::CleaningConfig;
 use crate::scan::{DocumentRecord, DocumentType};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,10 @@ const OVERVIEW_DOCUMENT_LIMIT: usize = 20;
 const FREQUENT_TERM_THRESHOLD: u64 = 10;
 const HIGH_DISPERSION_THRESHOLD: f64 = 0.5;
 const MAX_QUERY_WINDOW: usize = 500;
+// These lexical-diversity parameters are provisional and should remain visible in the UI.
+const MATTR_WINDOW_TOKENS: usize = 100;
+const MTLD_TTR_THRESHOLD: f64 = 0.720;
+const MTLD_MIN_DOCUMENT_TOKENS: usize = 100;
 
 // These are provisional descriptive thresholds for orientation, not inferential tests.
 mod overview_thresholds {
@@ -49,7 +54,109 @@ static ENGLISH_STOPWORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
 #[serde(rename_all = "camelCase")]
 pub enum AnalysisInputSource {
     Processed,
-    Extracted,
+    ProcessedWithSourceTextFallback,
+    SourceTextFallback,
+}
+
+/// Provenance of the text offered to the analysis index for one source.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AnalysisInputProvenance {
+    Processed,
+    SourceTextFallback,
+    EmptyOrFailed,
+}
+
+/// Outcome of resolving one source for analysis.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AnalysisInputStatus {
+    Ready,
+    ReadyWithFallback { processed_error: String },
+    Empty,
+    Failed { error: String },
+}
+
+/// One source resolved through the active processing pipeline for analysis.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnalysisInputResolution {
+    pub text: Option<String>,
+    pub provenance: AnalysisInputProvenance,
+    pub source_id: String,
+    pub source_name: String,
+    pub status: AnalysisInputStatus,
+}
+
+/// Resolves one analysis input, preferring the active processed pipeline.
+///
+/// Source text is used only when processed text cannot be produced. An empty
+/// processed result is intentionally excluded rather than replaced with raw
+/// source text.
+pub fn resolve_analysis_input<ProcessedLoader, SourceTextLoader>(
+    record: &DocumentRecord,
+    cleaning_config: &CleaningConfig,
+    load_processed: ProcessedLoader,
+    load_source_text: SourceTextLoader,
+) -> AnalysisInputResolution
+where
+    ProcessedLoader: FnOnce(&DocumentRecord, &CleaningConfig) -> Result<String, String>,
+    SourceTextLoader: FnOnce(&DocumentRecord, &CleaningConfig) -> Result<String, String>,
+{
+    let source_id = record.source_path.to_string_lossy().into_owned();
+    let source_name = record.relative_path.to_string_lossy().into_owned();
+
+    match load_processed(record, cleaning_config) {
+        Ok(text) if !text.trim().is_empty() => AnalysisInputResolution {
+            text: Some(text),
+            provenance: AnalysisInputProvenance::Processed,
+            source_id,
+            source_name,
+            status: AnalysisInputStatus::Ready,
+        },
+        Ok(_) => AnalysisInputResolution {
+            text: None,
+            provenance: AnalysisInputProvenance::EmptyOrFailed,
+            source_id,
+            source_name,
+            status: AnalysisInputStatus::Empty,
+        },
+        Err(processed_error) => match load_source_text(record, cleaning_config) {
+            Ok(text) if !text.trim().is_empty() => AnalysisInputResolution {
+                text: Some(text),
+                provenance: AnalysisInputProvenance::SourceTextFallback,
+                source_id,
+                source_name,
+                status: AnalysisInputStatus::ReadyWithFallback { processed_error },
+            },
+            Ok(_) => AnalysisInputResolution {
+                text: None,
+                provenance: AnalysisInputProvenance::EmptyOrFailed,
+                source_id,
+                source_name,
+                status: AnalysisInputStatus::Empty,
+            },
+            Err(source_error) => AnalysisInputResolution {
+                text: None,
+                provenance: AnalysisInputProvenance::EmptyOrFailed,
+                source_id,
+                source_name,
+                status: AnalysisInputStatus::Failed {
+                    error: format!(
+                        "Processed text failed: {processed_error} Source text failed: {source_error}"
+                    ),
+                },
+            },
+        },
+    }
+}
+
+/// Returns a stable signature for every active processing option and rule.
+pub fn cleaning_config_signature(cleaning_config: &CleaningConfig) -> String {
+    let bytes = serde_json::to_vec(cleaning_config)
+        .expect("CleaningConfig serialization must remain infallible");
+    let hash = bytes.iter().fold(0xcbf29ce484222325u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+    });
+    format!("{hash:016x}")
 }
 
 /// Current phase of a corpus analysis build.
@@ -117,11 +224,11 @@ pub struct CorpusOverviewTotals {
 pub struct CorpusOverviewPopulation {
     pub sources_in_project: Option<usize>,
     pub included_in_analysis: usize,
-    pub processed_text_available: Option<usize>,
-    pub using_extracted_fallback: usize,
+    pub processed_used: usize,
+    pub using_source_text_fallback: usize,
     pub empty_or_failed: usize,
     pub sources_with_warnings: Option<usize>,
-    pub input_source: AnalysisInputSource,
+    pub input_source: String,
     pub reading: String,
 }
 
@@ -178,6 +285,19 @@ pub struct CorpusOverviewLexicalSpectrum {
     pub band_3_to_9_share: Option<f64>,
     pub band_10plus_share: Option<f64>,
     pub raw_ttr: Option<f64>,
+    pub mattr_window: u32,
+    pub mattr_median: Option<f64>,
+    pub mattr_min: Option<f64>,
+    pub mattr_max: Option<f64>,
+    pub mattr_docs_excluded: u32,
+    pub mattr_docs_used: u32,
+    pub mtld_threshold: f64,
+    pub mtld_min_document_tokens: u32,
+    pub mtld_median: Option<f64>,
+    pub mtld_min: Option<f64>,
+    pub mtld_max: Option<f64>,
+    pub mtld_docs_excluded: u32,
+    pub mtld_docs_used: u32,
     pub reading: String,
 }
 
@@ -188,6 +308,8 @@ pub struct CorpusOverviewFrequencyConcentration {
     pub top_100_coverage: Option<f64>,
     pub top_1000_coverage: Option<f64>,
     pub top_10000_coverage: Option<f64>,
+    pub evenness_j: Option<f64>,
+    pub effective_vocabulary_entropy: Option<f64>,
     pub reading: String,
 }
 
@@ -273,11 +395,19 @@ pub struct CorpusOverviewBuild {
 #[derive(Debug, Clone, Default)]
 pub struct CorpusOverviewContext {
     pub sources_in_project: Option<usize>,
-    pub processed_text_available: Option<usize>,
     pub sources_with_warnings: Option<usize>,
     pub failed_sources: usize,
     pub config_version: Option<String>,
     pub metadata_attached: bool,
+}
+
+/// Configuration and snapshot metadata for one analysis build.
+#[derive(Debug, Clone)]
+pub struct AnalysisBuildOptions {
+    pub built_at: String,
+    pub build_signature: String,
+    pub processing_config_signature: String,
+    pub overview_context: CorpusOverviewContext,
 }
 
 /// Render-ready first-stage corpus EDA summary.
@@ -291,6 +421,7 @@ pub struct CorpusOverview {
     pub input_text_source: AnalysisInputSource,
     pub built_at: String,
     pub build_signature: String,
+    pub processing_config_signature: String,
     pub skipped_documents: usize,
     pub skipped_pdf_documents: usize,
     pub totals: CorpusOverviewTotals,
@@ -310,6 +441,8 @@ pub struct CorpusOverview {
 struct AnalysisDocument {
     summary: AnalysisDocumentSummary,
     term_counts: Vec<(usize, u64)>,
+    mattr: Option<f64>,
+    mtld: Option<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -325,8 +458,11 @@ struct AnalysisBuildMetadata {
     source_count: usize,
     total_tokens: u64,
     input_text_source: AnalysisInputSource,
+    processed_documents: usize,
+    source_text_fallback_documents: usize,
     built_at: String,
     build_signature: String,
+    processing_config_signature: String,
     skipped_documents: usize,
     skipped_pdf_documents: usize,
     overview_context: CorpusOverviewContext,
@@ -345,6 +481,11 @@ impl AnalysisCorpus {
     /// Returns the compact summary computed with the index.
     pub fn overview(&self) -> &CorpusOverview {
         &self.overview
+    }
+
+    /// Returns whether active processing settings differ from this snapshot.
+    pub fn is_stale_for_cleaning_config(&self, cleaning_config: &CleaningConfig) -> bool {
+        self.overview.processing_config_signature != cleaning_config_signature(cleaning_config)
     }
 }
 
@@ -529,6 +670,130 @@ fn median_f64(values: &mut [f64]) -> Option<f64> {
         Some((values[middle - 1] + values[middle]) / 2.0)
     } else {
         Some(values[middle])
+    }
+}
+
+fn mattr(tokens: &[String], window: usize) -> Option<f64> {
+    if window == 0 || tokens.len() < window {
+        return None;
+    }
+
+    let mut counts = HashMap::<&str, usize>::new();
+    for token in &tokens[..window] {
+        *counts.entry(token.as_str()).or_default() += 1;
+    }
+    let mut ttr_sum = counts.len() as f64 / window as f64;
+    let window_count = tokens.len() - window + 1;
+    for start in 1..window_count {
+        let outgoing = tokens[start - 1].as_str();
+        let remove_outgoing = counts.get_mut(outgoing).is_some_and(|count| {
+            *count -= 1;
+            *count == 0
+        });
+        if remove_outgoing {
+            counts.remove(outgoing);
+        }
+        *counts
+            .entry(tokens[start + window - 1].as_str())
+            .or_default() += 1;
+        ttr_sum += counts.len() as f64 / window as f64;
+    }
+    Some(ttr_sum / window_count as f64)
+}
+
+fn mtld_direction<'a>(
+    tokens: impl Iterator<Item = &'a str>,
+    token_count: usize,
+    threshold: f64,
+) -> Option<f64> {
+    if token_count == 0 || !(0.0..1.0).contains(&threshold) {
+        return None;
+    }
+
+    let mut types = HashSet::new();
+    let mut segment_tokens = 0usize;
+    let mut factors = 0.0;
+    for token in tokens {
+        segment_tokens += 1;
+        types.insert(token);
+        let ttr = types.len() as f64 / segment_tokens as f64;
+        if ttr <= threshold {
+            factors += 1.0;
+            types.clear();
+            segment_tokens = 0;
+        }
+    }
+    if segment_tokens > 0 {
+        let ttr = types.len() as f64 / segment_tokens as f64;
+        factors += (1.0 - ttr) / (1.0 - threshold);
+    }
+    (factors > 0.0)
+        .then(|| token_count as f64 / factors)
+        .filter(|value| value.is_finite())
+}
+
+fn mtld(tokens: &[String], threshold: f64) -> Option<f64> {
+    let forward = mtld_direction(tokens.iter().map(String::as_str), tokens.len(), threshold)?;
+    let backward = mtld_direction(
+        tokens.iter().rev().map(String::as_str),
+        tokens.len(),
+        threshold,
+    )?;
+    Some((forward + backward) / 2.0)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MetricSummary {
+    median: Option<f64>,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+    documents_used: usize,
+    documents_excluded: usize,
+}
+
+fn summarise_document_metric(
+    documents: &[AnalysisDocument],
+    metric: impl Fn(&AnalysisDocument) -> Option<f64>,
+) -> MetricSummary {
+    let mut values = documents
+        .iter()
+        .filter_map(metric)
+        .filter(|value| value.is_finite())
+        .collect::<Vec<_>>();
+    let documents_used = values.len();
+    let minimum = values.iter().copied().min_by(f64::total_cmp);
+    let maximum = values.iter().copied().max_by(f64::total_cmp);
+    let median = median_f64(&mut values);
+    MetricSummary {
+        median,
+        minimum,
+        maximum,
+        documents_used,
+        documents_excluded: documents.len().saturating_sub(documents_used),
+    }
+}
+
+fn entropy_metrics(
+    frequencies: &[u64],
+    total_tokens: u64,
+) -> (Option<f64>, Option<f64>, Option<f64>) {
+    if total_tokens == 0 || frequencies.len() <= 1 {
+        return (None, None, None);
+    }
+    let entropy = -frequencies
+        .iter()
+        .filter(|frequency| **frequency > 0)
+        .map(|frequency| {
+            let probability = *frequency as f64 / total_tokens as f64;
+            probability * probability.log2()
+        })
+        .sum::<f64>();
+    let evenness = (entropy / (frequencies.len() as f64).log2()).clamp(0.0, 1.0);
+    let effective_vocabulary = 2.0f64.powf(entropy);
+    if entropy.is_finite() && evenness.is_finite() && effective_vocabulary.is_finite() {
+        (Some(entropy), Some(evenness), Some(effective_vocabulary))
+    } else {
+        (None, None, None)
     }
 }
 
@@ -741,6 +1006,15 @@ fn finding(
     }
 }
 
+fn analysis_input_label(processed_documents: usize, fallback_documents: usize) -> String {
+    match (processed_documents, fallback_documents) {
+        (0, 0) => "No usable analysis text".to_string(),
+        (0, _) => "Source text fallback".to_string(),
+        (_, 0) => "Processed text".to_string(),
+        (_, fallback) => format!("Processed text; {fallback} using source-text fallback"),
+    }
+}
+
 fn build_overview(
     documents: &[AnalysisDocument],
     terms: &[AnalysisTerm],
@@ -778,6 +1052,8 @@ fn build_overview(
     let gini = gini_coefficient(&token_counts);
     let coefficient_of_variation = coefficient_of_variation(&token_counts);
     let effective_documents = effective_document_count(&token_counts, total_tokens);
+    let mattr_summary = summarise_document_metric(documents, |document| document.mattr);
+    let mtld_summary = summarise_document_metric(documents, |document| document.mtld);
     let balance_severity = balance_severity(
         documents.len(),
         total_tokens,
@@ -874,6 +1150,7 @@ fn build_overview(
     let top_100_coverage = coverage_at(&frequencies, 100, total_tokens);
     let top_1000_coverage = coverage_at(&frequencies, 1_000, total_tokens);
     let top_10000_coverage = coverage_at(&frequencies, 10_000, total_tokens);
+    let (_, evenness_j, effective_vocabulary_entropy) = entropy_metrics(&frequencies, total_tokens);
 
     let sources_in_project = metadata
         .overview_context
@@ -887,11 +1164,6 @@ fn build_overview(
         },
         |sources| sources.saturating_sub(document_count),
     );
-    let using_extracted_fallback = if metadata.input_text_source == AnalysisInputSource::Extracted {
-        document_count
-    } else {
-        0
-    };
     let population_reading = match sources_in_project {
         Some(sources) if empty_or_failed == 0 && document_count == sources => format!(
             "No empty or failed sources; the analysis population contains all {sources} project sources."
@@ -1043,6 +1315,7 @@ fn build_overview(
         input_text_source: metadata.input_text_source,
         built_at: metadata.built_at.clone(),
         build_signature: metadata.build_signature,
+        processing_config_signature: metadata.processing_config_signature,
         skipped_documents: metadata.skipped_documents,
         skipped_pdf_documents: metadata.skipped_pdf_documents,
         totals: CorpusOverviewTotals {
@@ -1053,11 +1326,14 @@ fn build_overview(
         population: CorpusOverviewPopulation {
             sources_in_project,
             included_in_analysis: document_count,
-            processed_text_available: metadata.overview_context.processed_text_available,
-            using_extracted_fallback,
+            processed_used: metadata.processed_documents,
+            using_source_text_fallback: metadata.source_text_fallback_documents,
             empty_or_failed,
             sources_with_warnings: metadata.overview_context.sources_with_warnings,
-            input_source: metadata.input_text_source,
+            input_source: analysis_input_label(
+                metadata.processed_documents,
+                metadata.source_text_fallback_documents,
+            ),
             reading: population_reading,
         },
         documents: overview_documents,
@@ -1095,6 +1371,21 @@ fn build_overview(
             band_3_to_9_share: type_share(band_3_to_9_count, total_types),
             band_10plus_share: type_share(band_10plus_count, total_types),
             raw_ttr: (total_tokens > 0).then(|| total_types as f64 / total_tokens as f64),
+            mattr_window: MATTR_WINDOW_TOKENS as u32,
+            mattr_median: mattr_summary.median,
+            mattr_min: mattr_summary.minimum,
+            mattr_max: mattr_summary.maximum,
+            mattr_docs_excluded: u32::try_from(mattr_summary.documents_excluded)
+                .unwrap_or(u32::MAX),
+            mattr_docs_used: u32::try_from(mattr_summary.documents_used).unwrap_or(u32::MAX),
+            mtld_threshold: MTLD_TTR_THRESHOLD,
+            mtld_min_document_tokens: MTLD_MIN_DOCUMENT_TOKENS as u32,
+            mtld_median: mtld_summary.median,
+            mtld_min: mtld_summary.minimum,
+            mtld_max: mtld_summary.maximum,
+            mtld_docs_excluded: u32::try_from(mtld_summary.documents_excluded)
+                .unwrap_or(u32::MAX),
+            mtld_docs_used: u32::try_from(mtld_summary.documents_used).unwrap_or(u32::MAX),
             reading: "A long tail dominated by rare words is expected in natural-language corpora; it is not an extraction-quality problem."
                 .to_string(),
         },
@@ -1102,6 +1393,8 @@ fn build_overview(
             top_100_coverage,
             top_1000_coverage,
             top_10000_coverage,
+            evenness_j,
+            effective_vocabulary_entropy,
             reading: "A small set of high-frequency forms can carry much of the token mass even when most types are rare."
                 .to_string(),
         },
@@ -1139,11 +1432,10 @@ fn build_overview(
                 "Numbers retained; punctuation delimits tokens except internal apostrophes and hyphens"
                     .to_string(),
             ),
-            input_source: match metadata.input_text_source {
-                AnalysisInputSource::Processed => "Processed text",
-                AnalysisInputSource::Extracted => "Native/extracted text",
-            }
-            .to_string(),
+            input_source: analysis_input_label(
+                metadata.processed_documents,
+                metadata.source_text_fallback_documents,
+            ),
             config_version: metadata.overview_context.config_version,
             snapshot_date: Some(metadata.built_at),
             metadata_attached: metadata.overview_context.metadata_attached,
@@ -1154,18 +1446,22 @@ fn build_overview(
 /// Builds a sparse analysis index while reading one document at a time.
 pub fn build_analysis_corpus<TextLoader, Progress>(
     records: &[DocumentRecord],
-    input_text_source: AnalysisInputSource,
-    built_at: String,
-    build_signature: String,
-    overview_context: CorpusOverviewContext,
+    options: AnalysisBuildOptions,
     cancel: &AtomicBool,
     mut load_text: TextLoader,
     mut report_progress: Progress,
 ) -> Result<AnalysisCorpus, AnalysisBuildError>
 where
-    TextLoader: FnMut(&DocumentRecord) -> Result<Option<String>, String>,
+    TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
     Progress: FnMut(AnalysisBuildProgress),
 {
+    let AnalysisBuildOptions {
+        built_at,
+        build_signature,
+        processing_config_signature,
+        overview_context,
+    } = options;
+
     report_progress(AnalysisBuildProgress {
         files_done: 0,
         files_total: records.len(),
@@ -1180,6 +1476,8 @@ where
     let mut total_tokens = 0u64;
     let mut skipped_documents = 0usize;
     let mut skipped_pdf_documents = 0usize;
+    let mut processed_documents = 0usize;
+    let mut source_text_fallback_documents = 0usize;
     report_progress(AnalysisBuildProgress {
         files_done: 0,
         files_total: records.len(),
@@ -1192,7 +1490,18 @@ where
         if cancel.load(AtomicOrdering::Relaxed) {
             return Err(AnalysisBuildError::Cancelled);
         }
-        let text = load_text(record).map_err(AnalysisBuildError::Message)?;
+        let resolution = load_text(record).map_err(AnalysisBuildError::Message)?;
+        let text = match resolution.provenance {
+            AnalysisInputProvenance::Processed => {
+                processed_documents += 1;
+                resolution.text
+            }
+            AnalysisInputProvenance::SourceTextFallback => {
+                source_text_fallback_documents += 1;
+                resolution.text
+            }
+            AnalysisInputProvenance::EmptyOrFailed => None,
+        };
         let Some(text) = text.filter(|value| !value.trim().is_empty()) else {
             skipped_documents += 1;
             if record.document_type == DocumentType::Pdf {
@@ -1208,6 +1517,10 @@ where
             continue;
         };
         let tokens = tokenise(&text);
+        let document_mattr = mattr(&tokens, MATTR_WINDOW_TOKENS);
+        let document_mtld = (tokens.len() >= MTLD_MIN_DOCUMENT_TOKENS)
+            .then(|| mtld(&tokens, MTLD_TTR_THRESHOLD))
+            .flatten();
         let mut document_terms = HashMap::<String, u64>::new();
         for token in tokens {
             *document_terms.entry(token).or_default() += 1;
@@ -1241,6 +1554,8 @@ where
         documents.push(AnalysisDocument {
             summary: document_summary(record, document_id, token_count),
             term_counts: sparse_counts,
+            mattr: document_mattr,
+            mtld: document_mtld,
         });
         report_progress(AnalysisBuildProgress {
             files_done: record_index + 1,
@@ -1283,9 +1598,16 @@ where
         AnalysisBuildMetadata {
             source_count: records.len(),
             total_tokens,
-            input_text_source,
+            input_text_source: match (processed_documents, source_text_fallback_documents) {
+                (0, _) => AnalysisInputSource::SourceTextFallback,
+                (_, 0) => AnalysisInputSource::Processed,
+                _ => AnalysisInputSource::ProcessedWithSourceTextFallback,
+            },
+            processed_documents,
+            source_text_fallback_documents,
             built_at,
             build_signature,
+            processing_config_signature,
             skipped_documents,
             skipped_pdf_documents,
             overview_context,
@@ -1619,6 +1941,7 @@ pub fn query_term_distribution(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
     use std::path::PathBuf;
 
     fn record(name: &str) -> DocumentRecord {
@@ -1633,6 +1956,25 @@ mod tests {
         }
     }
 
+    fn build_options() -> AnalysisBuildOptions {
+        let cleaning_config = CleaningConfig::default();
+        AnalysisBuildOptions {
+            built_at: "2026-01-01T00:00:00Z".to_string(),
+            build_signature: "signature".to_string(),
+            processing_config_signature: cleaning_config_signature(&cleaning_config),
+            overview_context: CorpusOverviewContext::default(),
+        }
+    }
+
+    fn processed_resolution(record: &DocumentRecord, text: &str) -> AnalysisInputResolution {
+        resolve_analysis_input(
+            record,
+            &CleaningConfig::default(),
+            |_, _| Ok(text.to_string()),
+            |_, _| panic!("processed test input must not use fallback"),
+        )
+    }
+
     fn corpus_for(texts: &[(&str, &str)]) -> AnalysisCorpus {
         let records = texts
             .iter()
@@ -1641,19 +1983,187 @@ mod tests {
         let text_by_name = texts.iter().copied().collect::<HashMap<_, _>>();
         build_analysis_corpus(
             &records,
-            AnalysisInputSource::Extracted,
-            "2026-01-01T00:00:00Z".to_string(),
-            "signature".to_string(),
-            CorpusOverviewContext::default(),
+            build_options(),
             &AtomicBool::new(false),
             |record| {
-                Ok(text_by_name
-                    .get(record.source_path.to_str().unwrap())
-                    .map(|text| (*text).to_string()))
+                Ok(processed_resolution(
+                    record,
+                    text_by_name
+                        .get(record.source_path.to_str().unwrap())
+                        .copied()
+                        .unwrap_or_default(),
+                ))
             },
             |_| {},
         )
         .unwrap()
+    }
+
+    #[test]
+    fn resolver_uses_active_processed_pipeline_output() {
+        let record = record("processed.txt");
+        let cleaning_config = CleaningConfig {
+            remove_patterns: vec!["REMOVE".to_string()],
+            ..CleaningConfig::default()
+        };
+        let fallback_called = Cell::new(false);
+
+        let resolution = resolve_analysis_input(
+            &record,
+            &cleaning_config,
+            |_, config| Ok(crate::clean::clean_text("keep REMOVE", config)),
+            |_, _| {
+                fallback_called.set(true);
+                Ok("keep REMOVE".to_string())
+            },
+        );
+
+        assert_eq!(resolution.text.as_deref(), Some("keep "));
+        assert_eq!(resolution.provenance, AnalysisInputProvenance::Processed);
+        assert_eq!(resolution.status, AnalysisInputStatus::Ready);
+        assert!(!fallback_called.get());
+    }
+
+    #[test]
+    fn resolver_falls_back_only_when_processing_fails() {
+        let record = record("fallback.txt");
+        let resolution = resolve_analysis_input(
+            &record,
+            &CleaningConfig::default(),
+            |_, _| Err("processing unavailable".to_string()),
+            |_, _| Ok("native source text".to_string()),
+        );
+
+        assert_eq!(
+            resolution.provenance,
+            AnalysisInputProvenance::SourceTextFallback
+        );
+        assert_eq!(resolution.text.as_deref(), Some("native source text"));
+        assert!(matches!(
+            resolution.status,
+            AnalysisInputStatus::ReadyWithFallback { .. }
+        ));
+    }
+
+    #[test]
+    fn empty_processed_output_is_excluded_without_raw_fallback() {
+        let record = record("empty.txt");
+        let fallback_called = Cell::new(false);
+        let resolution = resolve_analysis_input(
+            &record,
+            &CleaningConfig::default(),
+            |_, _| Ok(" \n".to_string()),
+            |_, _| {
+                fallback_called.set(true);
+                Ok("raw text".to_string())
+            },
+        );
+
+        assert_eq!(
+            resolution.provenance,
+            AnalysisInputProvenance::EmptyOrFailed
+        );
+        assert_eq!(resolution.status, AnalysisInputStatus::Empty);
+        assert_eq!(resolution.text, None);
+        assert!(!fallback_called.get());
+    }
+
+    #[test]
+    fn provenance_counts_reconcile_for_mixed_corpus() {
+        let records = vec![
+            record("processed.txt"),
+            record("fallback.txt"),
+            record("empty.txt"),
+        ];
+        let mut options = build_options();
+        options.overview_context.sources_in_project = Some(records.len());
+        let corpus = build_analysis_corpus(
+            &records,
+            options,
+            &AtomicBool::new(false),
+            |record| {
+                let name = record.relative_path.to_string_lossy();
+                Ok(match name.as_ref() {
+                    "processed.txt" => processed_resolution(record, "processed words"),
+                    "fallback.txt" => resolve_analysis_input(
+                        record,
+                        &CleaningConfig::default(),
+                        |_, _| Err("processing unavailable".to_string()),
+                        |_, _| Ok("fallback words".to_string()),
+                    ),
+                    _ => processed_resolution(record, ""),
+                })
+            },
+            |_| {},
+        )
+        .unwrap();
+        let population = &corpus.overview().population;
+
+        assert_eq!(population.processed_used, 1);
+        assert_eq!(population.using_source_text_fallback, 1);
+        assert_eq!(population.included_in_analysis, 2);
+        assert_eq!(population.empty_or_failed, 1);
+        assert_eq!(
+            population.included_in_analysis,
+            population.processed_used + population.using_source_text_fallback
+        );
+        assert_eq!(
+            population.sources_in_project.unwrap(),
+            population.included_in_analysis + population.empty_or_failed
+        );
+        assert_eq!(
+            population.input_source,
+            "Processed text; 1 using source-text fallback"
+        );
+        assert_eq!(
+            corpus.overview().build.input_source,
+            "Processed text; 1 using source-text fallback"
+        );
+    }
+
+    #[test]
+    fn cleaning_rule_changes_analysed_token_count_after_rebuild() {
+        let records = vec![record("rules.txt")];
+        let build = |cleaning_config: &CleaningConfig| {
+            let mut options = build_options();
+            options.processing_config_signature = cleaning_config_signature(cleaning_config);
+            build_analysis_corpus(
+                &records,
+                options,
+                &AtomicBool::new(false),
+                |record| {
+                    Ok(resolve_analysis_input(
+                        record,
+                        cleaning_config,
+                        |_, config| Ok(crate::clean::clean_text("keep REMOVE", config)),
+                        |_, _| unreachable!("processing succeeds"),
+                    ))
+                },
+                |_| {},
+            )
+            .unwrap()
+        };
+        let before = build(&CleaningConfig::default());
+        let after_config = CleaningConfig {
+            remove_patterns: vec!["REMOVE".to_string()],
+            ..CleaningConfig::default()
+        };
+        let after = build(&after_config);
+
+        assert_eq!(before.overview().total_tokens, 2);
+        assert_eq!(after.overview().total_tokens, 1);
+    }
+
+    #[test]
+    fn cleaning_signature_marks_cached_analysis_stale() {
+        let corpus = corpus_for(&[("stale.txt", "current text")]);
+        let changed = CleaningConfig {
+            remove_patterns: vec!["current".to_string()],
+            ..CleaningConfig::default()
+        };
+
+        assert!(!corpus.is_stale_for_cleaning_config(&CleaningConfig::default()));
+        assert!(corpus.is_stale_for_cleaning_config(&changed));
     }
 
     #[test]
@@ -1763,6 +2273,71 @@ mod tests {
     }
 
     #[test]
+    fn mattr_averages_known_window_ttrs() {
+        let tokens = ["a", "b", "a", "c"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>();
+
+        let value = mattr(&tokens, 3).unwrap();
+        assert!((value - (5.0 / 6.0)).abs() < 1e-12);
+        assert_eq!(mattr(&tokens, 5), None);
+    }
+
+    #[test]
+    fn mtld_averages_forward_and_backward_runs() {
+        let tokens = ["a", "b", "a", "c", "a", "b", "d", "a", "b", "c"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>();
+
+        let value = mtld(&tokens, 0.72).unwrap();
+        assert!((value - (545.0 / 106.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn lexical_diversity_excludes_short_documents() {
+        let short = std::iter::repeat("short")
+            .take(99)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let eligible = std::iter::repeat("eligible")
+            .take(100)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let corpus = corpus_for(&[
+            ("short.txt", short.as_str()),
+            ("eligible.txt", eligible.as_str()),
+        ]);
+        let lexical = &corpus.overview().lexical_spectrum;
+
+        assert_eq!(lexical.mattr_docs_used, 1);
+        assert_eq!(lexical.mattr_docs_excluded, 1);
+        assert_eq!(lexical.mtld_docs_used, 1);
+        assert_eq!(lexical.mtld_docs_excluded, 1);
+        assert_eq!(lexical.mattr_median, Some(0.01));
+        assert!(lexical.mtld_median.is_some());
+    }
+
+    #[test]
+    fn entropy_metrics_match_uniform_and_effective_vocabularies() {
+        let (entropy, evenness, effective_vocabulary) = entropy_metrics(&[1, 1, 1, 1], 4);
+        assert_eq!(entropy, Some(2.0));
+        assert_eq!(evenness, Some(1.0));
+        assert_eq!(effective_vocabulary, Some(4.0));
+
+        let (entropy, _, effective_vocabulary) = entropy_metrics(&[3, 1], 4);
+        let entropy = entropy.unwrap();
+        assert!((effective_vocabulary.unwrap() - 2.0f64.powf(entropy)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn entropy_metrics_omit_single_type_and_empty_distributions() {
+        assert_eq!(entropy_metrics(&[10], 10), (None, None, None));
+        assert_eq!(entropy_metrics(&[], 0), (None, None, None));
+    }
+
+    #[test]
     fn lexical_bands_partition_types_and_match_frequent_types() {
         let corpus = corpus_for(&[("bands.txt", "a b b c c c d d d d d d d d d d")]);
         let overview = corpus.overview();
@@ -1794,12 +2369,9 @@ mod tests {
         let records = vec![record("coverage.txt")];
         let corpus = build_analysis_corpus(
             &records,
-            AnalysisInputSource::Extracted,
-            "2026-01-01T00:00:00Z".to_string(),
-            "signature".to_string(),
-            CorpusOverviewContext::default(),
+            build_options(),
             &AtomicBool::new(false),
-            |_| Ok(Some(text.clone())),
+            |record| Ok(processed_resolution(record, &text)),
             |_| {},
         )
         .unwrap();
@@ -1871,12 +2443,9 @@ mod tests {
     fn empty_corpus_overview_has_no_non_finite_values() {
         let corpus = build_analysis_corpus(
             &[],
-            AnalysisInputSource::Extracted,
-            "2026-01-01T00:00:00Z".to_string(),
-            "signature".to_string(),
-            CorpusOverviewContext::default(),
+            build_options(),
             &AtomicBool::new(false),
-            |_| Ok(None),
+            |record| Ok(processed_resolution(record, "")),
             |_| {},
         )
         .unwrap();
@@ -1889,6 +2458,15 @@ mod tests {
         assert_eq!(overview.balance.coefficient_of_variation, None);
         assert_eq!(overview.balance.effective_documents, None);
         assert_eq!(overview.lexical_spectrum.raw_ttr, None);
+        assert_eq!(overview.lexical_spectrum.mattr_median, None);
+        assert_eq!(overview.lexical_spectrum.mtld_median, None);
+        assert_eq!(overview.frequency_concentration.evenness_j, None);
+        assert_eq!(
+            overview
+                .frequency_concentration
+                .effective_vocabulary_entropy,
+            None
+        );
         let json = serde_json::to_string(overview).unwrap();
         assert!(!json.contains("NaN"));
         assert!(!json.contains("Infinity"));
@@ -1901,12 +2479,9 @@ mod tests {
             .collect::<Vec<_>>();
         let corpus = build_analysis_corpus(
             &records,
-            AnalysisInputSource::Extracted,
-            "2026-01-01T00:00:00Z".to_string(),
-            "signature".to_string(),
-            CorpusOverviewContext::default(),
+            build_options(),
             &AtomicBool::new(false),
-            |_| Ok(Some("shared unique".to_string())),
+            |record| Ok(processed_resolution(record, "shared unique")),
             |_| {},
         )
         .unwrap();
@@ -1924,12 +2499,9 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let result = build_analysis_corpus(
             &records,
-            AnalysisInputSource::Extracted,
-            "2026-01-01T00:00:00Z".to_string(),
-            "signature".to_string(),
-            CorpusOverviewContext::default(),
+            build_options(),
             &cancel,
-            |_| Ok(Some("one two".to_string())),
+            |record| Ok(processed_resolution(record, "one two")),
             |progress| {
                 if progress.files_done == 1 {
                     cancel.store(true, AtomicOrdering::Relaxed);
