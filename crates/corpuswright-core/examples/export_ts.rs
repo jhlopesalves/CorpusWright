@@ -6,6 +6,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
+use corpuswright_core::analysis::{
+    AnalysisDocumentSelection, FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice,
+    FrequencyNoticeKind, FrequencyPage, FrequencyQuery, FrequencySortKey, FrequencyTermItem,
+    FrequencyTokenClass, SortDirection,
+};
 use corpuswright_core::clean::{
     CleaningConfig, CleaningCount, CleaningOperation, CleaningReport, PdfEmbeddedTextStrategy,
     PdfOcrQuality, PdfTextSource, ReasonCount, RemovalMatcher, RemovalRule, RemovalRuleSource,
@@ -38,6 +43,9 @@ use corpuswright_core::scan::{
     CorpusSummary, DocumentRecord, DocumentType, DocumentTypeCounts, ScanReport,
 };
 use corpuswright_core::search::{SearchHit, SearchResult};
+use corpuswright_core::tokenization::{
+    TokenizationConfig, TokenizationManifest, UnicodeNormalizationForm,
+};
 
 struct TypeImport {
     name: &'static str,
@@ -479,6 +487,83 @@ fn main() {
         }],
         &[],
     );
+    export_type::<UnicodeNormalizationForm>(&out_dir, &[], &[]);
+    export_type::<TokenizationConfig>(
+        &out_dir,
+        &[TypeImport {
+            name: "UnicodeNormalizationForm",
+            file: "UnicodeNormalizationForm",
+        }],
+        &[],
+    );
+    export_type::<TokenizationManifest>(
+        &out_dir,
+        &[TypeImport {
+            name: "TokenizationConfig",
+            file: "TokenizationConfig",
+        }],
+        &[],
+    );
+    export_type::<AnalysisDocumentSelection>(&out_dir, &[], &[]);
+    export_type::<FrequencyMatchMode>(&out_dir, &[], &[]);
+    export_type::<FrequencyTokenClass>(&out_dir, &[], &[]);
+    export_type::<FrequencySortKey>(&out_dir, &[], &[]);
+    export_type::<SortDirection>(&out_dir, &[], &[]);
+    export_type::<FrequencyGroupMode>(&out_dir, &[], &[]);
+    export_type::<FrequencyNoticeKind>(&out_dir, &[], &[]);
+    export_type::<FrequencyNotice>(
+        &out_dir,
+        &[TypeImport {
+            name: "FrequencyNoticeKind",
+            file: "FrequencyNoticeKind",
+        }],
+        &[],
+    );
+    export_type::<FrequencyQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "AnalysisDocumentSelection",
+                file: "AnalysisDocumentSelection",
+            },
+            TypeImport {
+                name: "FrequencyMatchMode",
+                file: "FrequencyMatchMode",
+            },
+            TypeImport {
+                name: "FrequencyTokenClass",
+                file: "FrequencyTokenClass",
+            },
+            TypeImport {
+                name: "FrequencyGroupMode",
+                file: "FrequencyGroupMode",
+            },
+            TypeImport {
+                name: "FrequencySortKey",
+                file: "FrequencySortKey",
+            },
+            TypeImport {
+                name: "SortDirection",
+                file: "SortDirection",
+            },
+        ],
+        &[],
+    );
+    export_type::<FrequencyTermItem>(&out_dir, &[], &[]);
+    export_type::<FrequencyPage>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "FrequencyTermItem",
+                file: "FrequencyTermItem",
+            },
+            TypeImport {
+                name: "FrequencyNotice",
+                file: "FrequencyNotice",
+            },
+        ],
+        &[],
+    );
     export_type::<ExportManifest>(
         &out_dir,
         &[
@@ -489,6 +574,10 @@ fn main() {
             TypeImport {
                 name: "ManifestFileRecord",
                 file: "ManifestFileRecord",
+            },
+            TypeImport {
+                name: "TokenizationManifest",
+                file: "TokenizationManifest",
             },
         ],
         &[],

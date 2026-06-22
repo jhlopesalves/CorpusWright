@@ -20,6 +20,7 @@ import {
   type CorpusOverviewFindingSeverity,
   type FrequencyMatchMode,
   type FrequencyPage,
+  type FrequencyGroupMode,
   type FrequencySortKey,
   type FrequencyTermItem,
   type FrequencyTokenClass as FrequencyTokenClassFilter,
@@ -27,6 +28,7 @@ import {
   type TermDistributionPage,
 } from "./analysis";
 import { BOOLEAN_CLEANING_CONFIG_KEYS } from "./config";
+import { createChevron } from "./chevron";
 import { dom } from "./dom";
 import { effectiveCleaningConfig } from "./effective-cleaning-config";
 import {
@@ -1120,14 +1122,6 @@ function renderLexicalSpectrum(corpus: AnalysisCorpus): HTMLElement {
 
   const diversityRows: OverviewMetricRow[] = [
     {
-      label: "Raw type–token ratio (TTR)",
-      labelSuffix: "(length-sensitive)",
-      value: spectrum.rawTtr === null
-        ? "not computable — no tokens"
-        : formatFixedNumber(spectrum.rawTtr, 3),
-      glossaryId: "rawTtr",
-    },
-    {
       label: "MATTR",
       labelSuffix: `(window ${formatNumber(spectrum.mattrWindow)})`,
       value: mattrValue,
@@ -1172,6 +1166,19 @@ function renderFrequencyConcentration(corpus: AnalysisCorpus): HTMLElement {
       glossaryId: "normalisedEntropy",
     });
   }
+  if (concentration.shannonEntropyBits !== null) {
+    rows.push({
+      label: "Shannon entropy",
+      labelSuffix: "(bits)",
+      value: formatFixedNumber(concentration.shannonEntropyBits, 3),
+    });
+  }
+  if (concentration.perplexity !== null) {
+    rows.push({
+      label: "Perplexity",
+      value: formatNumber(concentration.perplexity),
+    });
+  }
   if (concentration.effectiveVocabularyEntropy !== null) {
     rows.push({
       label: "Effective vocabulary (entropy-based)",
@@ -1183,6 +1190,59 @@ function renderFrequencyConcentration(corpus: AnalysisCorpus): HTMLElement {
     panel.appendChild(createMetricTable(rows));
   }
   appendPanelReading(panel, concentration.reading);
+  return panel;
+}
+
+function renderRankFrequency(corpus: AnalysisCorpus): HTMLElement {
+  const panel = createOverviewPanel("Rank–frequency fit");
+  const rank = corpus.rankFrequency;
+  const rows: OverviewMetricRow[] = [
+    { label: "Distribution points", value: formatNumber(rank.points.length) },
+  ];
+  if (rank.zipfExponent !== null) {
+    rows.push({ label: "Zipf exponent", value: formatFixedNumber(rank.zipfExponent, 3) });
+  }
+  if (rank.zipfCoefficient !== null) {
+    rows.push({ label: "Zipf coefficient", value: formatFixedNumber(rank.zipfCoefficient, 2) });
+  }
+  if (rank.rSquared !== null) {
+    rows.push({ label: "Fit R²", value: formatFixedNumber(rank.rSquared, 3) });
+  }
+  if (rank.fittedRankStart !== null && rank.fittedRankEnd !== null) {
+    rows.push({
+      label: "Fitted ranks",
+      value: `${formatNumber(rank.fittedRankStart)}–${formatNumber(rank.fittedRankEnd)}`,
+    });
+  }
+  panel.appendChild(createMetricTable(rows));
+  appendPanelReading(panel, rank.reading);
+  return panel;
+}
+
+function renderVocabularyGrowth(corpus: AnalysisCorpus): HTMLElement {
+  const panel = createOverviewPanel("Vocabulary growth");
+  const growth = corpus.vocabularyGrowth;
+  const finalPoint = growth.points[growth.points.length - 1];
+  const rows: OverviewMetricRow[] = [
+    { label: "Growth checkpoints", value: formatNumber(growth.points.length) },
+  ];
+  if (finalPoint) {
+    rows.push({
+      label: "Final checkpoint",
+      value: `${formatNumber(finalPoint.types)} types / ${formatNumber(finalPoint.tokens)} tokens`,
+    });
+  }
+  if (growth.heapsK !== null) {
+    rows.push({ label: "Heaps K", value: formatFixedNumber(growth.heapsK, 3) });
+  }
+  if (growth.heapsBeta !== null) {
+    rows.push({ label: "Heaps β", value: formatFixedNumber(growth.heapsBeta, 3) });
+  }
+  if (growth.rSquared !== null) {
+    rows.push({ label: "Fit R²", value: formatFixedNumber(growth.rSquared, 3) });
+  }
+  panel.appendChild(createMetricTable(rows));
+  appendPanelReading(panel, growth.reading);
   return panel;
 }
 
@@ -1340,6 +1400,8 @@ function renderCorpusOverview(): void {
     renderExtractionQuality(corpus),
     renderLexicalSpectrum(corpus),
     renderFrequencyConcentration(corpus),
+    renderRankFrequency(corpus),
+    renderVocabularyGrowth(corpus),
     renderDispersionProfile(corpus),
     renderBuildDetails(corpus),
   );
@@ -1364,6 +1426,12 @@ function frequencySelectionIncludes(selection: AnalysisDocumentSelection, docume
   return selection.allDocuments
     ? !selection.excludedIds.includes(documentId)
     : selection.ids.includes(documentId);
+}
+
+function syncFrequencyStopwordsToggle(): void {
+  const isHidden = dom.frequencyHideStopwordsInput.checked;
+  dom.frequencyHideStopwordsInput.setAttribute("aria-checked", isHidden ? "true" : "false");
+  dom.frequencyStopwordState.textContent = isHidden ? "Hidden" : "Hide";
 }
 
 function setFrequencySelectionDocument(
@@ -1439,8 +1507,36 @@ function renderFrequencySearchError(message: string | null): void {
   dom.frequencySearchError.classList.toggle("hidden", message === null);
 }
 
+function renderFrequencyQueryNotice(page: FrequencyPage | null): void {
+  const message = page?.notices.map((notice) => notice.message).join(" ") ?? "";
+  dom.frequencyQueryNotice.textContent = message;
+  dom.frequencyQueryNotice.classList.toggle("hidden", message.length === 0);
+}
+
 function currentFrequencyTokenClassFilter(): FrequencyTokenClassFilter {
   return dom.frequencyTokenClassSelect.value as FrequencyTokenClassFilter;
+}
+
+function currentFrequencyGroupMode(): FrequencyGroupMode {
+  return dom.frequencyGroupBySelect.value as FrequencyGroupMode;
+}
+
+function currentFrequencyCaseFold(): boolean {
+  return dom.frequencyCaseFoldInput.checked || currentFrequencyGroupMode() === "stem";
+}
+
+function currentFrequencyLanguage(): string | null {
+  return currentFrequencyGroupMode() === "stem" ? dom.frequencyLanguageSelect.value : null;
+}
+
+function syncFrequencyCaseFoldToggle(): void {
+  const stemsAreSelected = currentFrequencyGroupMode() === "stem";
+  const isFolded = currentFrequencyCaseFold();
+  dom.frequencyCaseFoldInput.disabled = stemsAreSelected;
+  dom.frequencyCaseFoldInput.checked = isFolded;
+  dom.frequencyCaseFoldInput.setAttribute("aria-checked", isFolded ? "true" : "false");
+  dom.frequencyCaseFoldState.textContent = isFolded ? "Folded" : "As typed";
+  dom.frequencyLanguageSelect.disabled = !stemsAreSelected;
 }
 
 function tokenClassSummary(filter: FrequencyTokenClassFilter): string {
@@ -1453,6 +1549,15 @@ function tokenClassSummary(filter: FrequencyTokenClassFilter): string {
       return "numerals included";
     case "all":
       return "all token classes";
+  }
+}
+
+function frequencyGroupingSummary(): string {
+  switch (currentFrequencyGroupMode()) {
+    case "surface":
+      return currentFrequencyCaseFold() ? "case-folded surface forms" : "surface forms";
+    case "stem":
+      return `${dom.frequencyLanguageSelect.selectedOptions[0]?.textContent ?? "selected language"} stems`;
   }
 }
 
@@ -1480,6 +1585,7 @@ function frequencySummaryText(page: FrequencyPage, tokenClassFilter: FrequencyTo
     parts.push("English stopwords hidden");
   }
   parts.push(
+    frequencyGroupingSummary(),
     tokenClassSummary(tokenClassFilter),
     documentScope,
     `${formatNumber(page.scopedTotalTokens)} tokens in scope`,
@@ -1526,6 +1632,9 @@ async function loadTermDistribution(token: string, offset: number): Promise<void
     const page = await queryTermDistribution(
       token,
       frequencyDocumentScope,
+      currentFrequencyGroupMode(),
+      currentFrequencyCaseFold(),
+      currentFrequencyLanguage(),
       offset,
       TERM_DISTRIBUTION_PAGE_SIZE,
       effectiveCleaningConfig(),
@@ -1588,14 +1697,14 @@ function createFrequencyDistributionPanel(term: FrequencyTermItem): HTMLElement 
 
     const rate = document.createElement("span");
     rate.className = "numeric";
-    rate.textContent = formatFixedNumber(item.ratePer10k, 2);
+    rate.textContent = formatFixedNumber(item.ratePerMillion, 2);
 
     const track = document.createElement("span");
     track.className = "frequency-distribution-track";
     const fill = document.createElement("span");
     fill.className = "frequency-distribution-fill";
-    const barWidth = page.maxRatePer10k > 0 && item.ratePer10k > 0
-      ? Math.max(3, (item.ratePer10k / page.maxRatePer10k) * 100)
+    const barWidth = page.maxRatePerMillion > 0 && item.ratePerMillion > 0
+      ? Math.max(3, (item.ratePerMillion / page.maxRatePerMillion) * 100)
       : 0;
     fill.style.setProperty("--bar-width", `${barWidth}%`);
     track.appendChild(fill);
@@ -1656,6 +1765,9 @@ async function refreshFrequencyPage(resetOffset = true): Promise<void> {
         minimumFrequency: Math.max(1, Number.parseInt(dom.frequencyMinInput.value, 10) || 1),
         tokenClass: currentFrequencyTokenClassFilter(),
         hideStopwords: dom.frequencyHideStopwordsInput.checked,
+        groupBy: currentFrequencyGroupMode(),
+        caseFold: currentFrequencyCaseFold(),
+        language: currentFrequencyLanguage(),
         sortKey: frequencySortKey,
         sortDirection: frequencySortDirection,
         offset: frequencyPageOffset,
@@ -1696,6 +1808,7 @@ function renderFrequencyList(): void {
   dom.frequencyTableBody.replaceChildren();
   dom.frequencyLimitNote.textContent = "";
   renderFrequencySearchError(frequencyQueryFailure);
+  renderFrequencyQueryNotice(frequencyPage);
 
   const corpus = state.analysisCorpus;
   renderFrequencyScopeControl(corpus);
@@ -1737,6 +1850,7 @@ function renderFrequencyList(): void {
 
   const page = frequencyPage;
   renderFrequencySearchError(page.queryError);
+  renderFrequencyQueryNotice(page);
   dom.frequencySummary.textContent = frequencySummaryText(page, currentFrequencyTokenClassFilter());
   dom.frequencyResultCount.textContent = `Built from ${inputTextSourceLabel(corpus.inputTextSource)}`;
   const first = page.totalTerms === 0 ? 0 : page.offset + 1;
@@ -1772,10 +1886,7 @@ function renderFrequencyList(): void {
     token.title = term.token;
     const tokenContent = document.createElement("span");
     tokenContent.className = "frequency-token-content";
-    const caret = document.createElement("span");
-    caret.className = "frequency-token-caret";
-    caret.setAttribute("aria-hidden", "true");
-    caret.textContent = isExpanded ? "▾" : "▸";
+    const caret = createChevron("frequency-token-caret");
     const tokenText = document.createElement("span");
     tokenText.className = "frequency-token-text";
     tokenText.textContent = term.token;
@@ -1790,7 +1901,7 @@ function renderFrequencyList(): void {
     documentFrequency.textContent = `${formatNumber(term.documentFrequency)} / ${formatNumber(page.selectedDocumentCount)}`;
     const rate = document.createElement("td");
     rate.className = "numeric";
-    rate.textContent = formatFixedNumber(term.ratePer10k, 2);
+    rate.textContent = formatFixedNumber(term.ratePerMillion, 2);
     row.append(token, frequency, documentFrequency, rate, createDispersionCell(term));
     dom.frequencyTableBody.appendChild(row);
 
@@ -2348,8 +2459,22 @@ export function initWorkbenchSwitcher(): void {
   dom.frequencySearchInput.addEventListener("input", scheduleFrequencyRefresh);
   dom.frequencyMatchModeSelect.addEventListener("change", () => void refreshFrequencyPage());
   dom.frequencyMinInput.addEventListener("input", scheduleFrequencyRefresh);
+  dom.frequencyGroupBySelect.addEventListener("change", () => {
+    syncFrequencyCaseFoldToggle();
+    void refreshFrequencyPage();
+  });
+  syncFrequencyCaseFoldToggle();
+  dom.frequencyCaseFoldInput.addEventListener("change", () => {
+    syncFrequencyCaseFoldToggle();
+    void refreshFrequencyPage();
+  });
+  dom.frequencyLanguageSelect.addEventListener("change", () => void refreshFrequencyPage());
   dom.frequencyTokenClassSelect.addEventListener("change", () => void refreshFrequencyPage());
-  dom.frequencyHideStopwordsInput.addEventListener("change", () => void refreshFrequencyPage());
+  syncFrequencyStopwordsToggle();
+  dom.frequencyHideStopwordsInput.addEventListener("change", () => {
+    syncFrequencyStopwordsToggle();
+    void refreshFrequencyPage();
+  });
   dom.frequencyFilesButton.addEventListener("click", openFrequencyFilesModal);
   dom.frequencyTableHead.addEventListener("click", handleFrequencySortClick);
   dom.frequencyTableBody.addEventListener("click", handleFrequencyTableClick);

@@ -2,18 +2,22 @@
 
 use crate::clean::CleaningConfig;
 use crate::scan::{DocumentRecord, DocumentType};
+use crate::tokenization::{TokenizationConfig, tokenize};
 use regex::Regex;
+use rust_stemmers::{Algorithm, Stemmer};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use ts_rs::TS;
 use unicode_normalization::UnicodeNormalization;
 
 const OVERVIEW_DOCUMENT_LIMIT: usize = 20;
 const FREQUENT_TERM_THRESHOLD: u64 = 10;
 const HIGH_DISPERSION_THRESHOLD: f64 = 0.5;
 const MAX_QUERY_WINDOW: usize = 500;
+const MAX_DISTRIBUTION_POINTS: usize = 200;
 // These lexical-diversity parameters are provisional and should remain visible in the UI.
 const MATTR_WINDOW_TOKENS: usize = 100;
 const MTLD_TTR_THRESHOLD: f64 = 0.720;
@@ -30,11 +34,6 @@ mod overview_thresholds {
     pub(super) const DISPERSION_NEEDS_FIXING: f64 = 0.60;
     pub(super) const DEGENERATE_TYPE_COUNT: usize = 50;
 }
-
-static TOKEN_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*")
-        .expect("analysis token pattern must compile")
-});
 
 static ENGLISH_STOPWORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     "a about above after again against all am an and any are as at be because been before \
@@ -284,7 +283,8 @@ pub struct CorpusOverviewLexicalSpectrum {
     pub dis_legomena_share: Option<f64>,
     pub band_3_to_9_share: Option<f64>,
     pub band_10plus_share: Option<f64>,
-    pub raw_ttr: Option<f64>,
+    pub frequency_spectrum: Vec<FrequencySpectrumPoint>,
+    pub frequency_spectrum_truncated: bool,
     pub mattr_window: u32,
     pub mattr_median: Option<f64>,
     pub mattr_min: Option<f64>,
@@ -308,8 +308,59 @@ pub struct CorpusOverviewFrequencyConcentration {
     pub top_100_coverage: Option<f64>,
     pub top_1000_coverage: Option<f64>,
     pub top_10000_coverage: Option<f64>,
+    pub shannon_entropy_bits: Option<f64>,
     pub evenness_j: Option<f64>,
+    pub perplexity: Option<f64>,
     pub effective_vocabulary_entropy: Option<f64>,
+    pub reading: String,
+}
+
+/// Number of types observed at one exact corpus frequency.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FrequencySpectrumPoint {
+    pub frequency: u64,
+    pub type_count: usize,
+}
+
+/// One bounded point from the corpus rank-frequency distribution.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RankFrequencyPoint {
+    pub rank: u64,
+    pub frequency: u64,
+    pub rate_per_million: f64,
+}
+
+/// Zipf fit and bounded rank-frequency series.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CorpusOverviewRankFrequency {
+    pub zipf_exponent: Option<f64>,
+    pub zipf_coefficient: Option<f64>,
+    pub r_squared: Option<f64>,
+    pub fitted_rank_start: Option<u64>,
+    pub fitted_rank_end: Option<u64>,
+    pub points: Vec<RankFrequencyPoint>,
+    pub reading: String,
+}
+
+/// One deterministic, bounded vocabulary-growth checkpoint.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct VocabularyGrowthPoint {
+    pub tokens: u64,
+    pub types: usize,
+}
+
+/// Heaps-law fit and bounded vocabulary-growth series.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CorpusOverviewVocabularyGrowth {
+    pub heaps_k: Option<f64>,
+    pub heaps_beta: Option<f64>,
+    pub r_squared: Option<f64>,
+    pub points: Vec<VocabularyGrowthPoint>,
     pub reading: String,
 }
 
@@ -432,6 +483,8 @@ pub struct CorpusOverview {
     pub extraction_quality: CorpusOverviewExtractionQuality,
     pub lexical_spectrum: CorpusOverviewLexicalSpectrum,
     pub frequency_concentration: CorpusOverviewFrequencyConcentration,
+    pub rank_frequency: CorpusOverviewRankFrequency,
+    pub vocabulary_growth: CorpusOverviewVocabularyGrowth,
     pub dispersion: CorpusOverviewDispersion,
     pub reading: CorpusOverviewReading,
     pub build: CorpusOverviewBuild,
@@ -440,7 +493,7 @@ pub struct CorpusOverview {
 #[derive(Debug, Clone)]
 struct AnalysisDocument {
     summary: AnalysisDocumentSummary,
-    term_counts: Vec<(usize, u64)>,
+    surface_term_counts: Vec<(u32, u64)>,
     mattr: Option<f64>,
     mtld: Option<f64>,
 }
@@ -454,6 +507,12 @@ struct AnalysisTerm {
     dispersion: f64,
 }
 
+#[derive(Debug, Clone)]
+struct AnalysisSurfaceTerm {
+    token: String,
+    document_counts: Vec<(usize, u64)>,
+}
+
 struct AnalysisBuildMetadata {
     source_count: usize,
     total_tokens: u64,
@@ -465,6 +524,7 @@ struct AnalysisBuildMetadata {
     processing_config_signature: String,
     skipped_documents: usize,
     skipped_pdf_documents: usize,
+    vocabulary_growth: Vec<VocabularyGrowthPoint>,
     overview_context: CorpusOverviewContext,
 }
 
@@ -472,8 +532,7 @@ struct AnalysisBuildMetadata {
 #[derive(Debug, Clone)]
 pub struct AnalysisCorpus {
     documents: Vec<AnalysisDocument>,
-    terms: Vec<AnalysisTerm>,
-    term_index: HashMap<String, usize>,
+    surface_terms: Vec<AnalysisSurfaceTerm>,
     overview: CorpusOverview,
 }
 
@@ -490,7 +549,7 @@ impl AnalysisCorpus {
 }
 
 /// Compact selection of analysis documents.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisDocumentSelection {
     pub all_documents: bool,
@@ -511,7 +570,7 @@ impl Default for AnalysisDocumentSelection {
 }
 
 /// Match mode for frequency token queries.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum FrequencyMatchMode {
     Contains,
@@ -521,7 +580,7 @@ pub enum FrequencyMatchMode {
 }
 
 /// Token-class filter applied by Rust.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum FrequencyTokenClass {
     Alphabetic,
@@ -531,7 +590,7 @@ pub enum FrequencyTokenClass {
 }
 
 /// Sort column for frequency results.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum FrequencySortKey {
     Token,
@@ -542,23 +601,54 @@ pub enum FrequencySortKey {
 }
 
 /// Sort direction for frequency results.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum SortDirection {
     Asc,
     Desc,
 }
 
+/// Grouping strategy for the bounded frequency query.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum FrequencyGroupMode {
+    #[default]
+    Surface,
+    Stem,
+}
+
+/// Machine-readable notices returned with frequency query windows.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum FrequencyNoticeKind {
+    StemmingUnsupportedLanguage,
+}
+
+/// One explicit notice about a frequency query fallback or limitation.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FrequencyNotice {
+    pub kind: FrequencyNoticeKind,
+    pub message: String,
+}
+
 /// Parameters for one bounded frequency-list query.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FrequencyQuery {
     pub selection: AnalysisDocumentSelection,
     pub query: String,
     pub match_mode: FrequencyMatchMode,
+    #[ts(type = "number")]
     pub minimum_frequency: u64,
     pub token_class: FrequencyTokenClass,
     pub hide_stopwords: bool,
+    #[serde(default)]
+    pub group_by: FrequencyGroupMode,
+    #[serde(default)]
+    pub case_fold: bool,
+    #[serde(default)]
+    pub language: Option<String>,
     pub sort_key: FrequencySortKey,
     pub sort_direction: SortDirection,
     pub offset: usize,
@@ -566,18 +656,20 @@ pub struct FrequencyQuery {
 }
 
 /// One frequency result row.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FrequencyTermItem {
     pub token: String,
+    #[ts(type = "number")]
     pub frequency: u64,
     pub document_frequency: usize,
     pub rate_per_10k: f64,
+    pub rate_per_million: f64,
     pub dispersion: f64,
 }
 
 /// Bounded frequency-list response.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FrequencyPage {
     pub total_terms: usize,
@@ -587,8 +679,10 @@ pub struct FrequencyPage {
     pub items: Vec<FrequencyTermItem>,
     pub selected_document_count: usize,
     pub total_document_count: usize,
+    #[ts(type = "number")]
     pub scoped_total_tokens: u64,
     pub query_error: Option<String>,
+    pub notices: Vec<FrequencyNotice>,
 }
 
 /// One document in a bounded file-scope picker response.
@@ -624,6 +718,7 @@ pub struct TermDistributionItem {
     pub token_count: u64,
     pub count: u64,
     pub rate_per_10k: f64,
+    pub rate_per_million: f64,
 }
 
 /// Bounded per-document term distribution.
@@ -636,14 +731,18 @@ pub struct TermDistributionPage {
     pub limit: usize,
     pub items: Vec<TermDistributionItem>,
     pub max_rate_per_10k: f64,
+    pub max_rate_per_million: f64,
 }
 
-fn tokenise(text: &str) -> Vec<String> {
-    let normalised = text.nfc().collect::<String>().to_lowercase();
-    TOKEN_PATTERN
-        .find_iter(&normalised)
-        .map(|matched| matched.as_str().to_string())
-        .collect()
+/// Parameters for one bounded per-document frequency distribution.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TermDistributionQuery {
+    pub selection: AnalysisDocumentSelection,
+    pub group_by: FrequencyGroupMode,
+    pub case_fold: bool,
+    pub language: Option<String>,
+    pub offset: usize,
+    pub limit: usize,
 }
 
 fn percentile(sorted_values: &[u64], percentile_value: f64) -> Option<f64> {
@@ -795,6 +894,125 @@ fn entropy_metrics(
     } else {
         (None, None, None)
     }
+}
+
+fn linear_regression(points: &[(f64, f64)]) -> Option<(f64, f64, f64)> {
+    if points.len() < 2 {
+        return None;
+    }
+    let count = points.len() as f64;
+    let mean_x = points.iter().map(|(x, _)| x).sum::<f64>() / count;
+    let mean_y = points.iter().map(|(_, y)| y).sum::<f64>() / count;
+    let ss_x = points
+        .iter()
+        .map(|(x, _)| (x - mean_x).powi(2))
+        .sum::<f64>();
+    if ss_x <= f64::EPSILON {
+        return None;
+    }
+    let covariance = points
+        .iter()
+        .map(|(x, y)| (x - mean_x) * (y - mean_y))
+        .sum::<f64>();
+    let slope = covariance / ss_x;
+    let intercept = mean_y - slope * mean_x;
+    let ss_total = points
+        .iter()
+        .map(|(_, y)| (y - mean_y).powi(2))
+        .sum::<f64>();
+    let ss_residual = points
+        .iter()
+        .map(|(x, y)| (y - (intercept + slope * x)).powi(2))
+        .sum::<f64>();
+    let r_squared = if ss_total <= f64::EPSILON {
+        1.0
+    } else {
+        (1.0 - ss_residual / ss_total).clamp(0.0, 1.0)
+    };
+    (slope.is_finite() && intercept.is_finite() && r_squared.is_finite())
+        .then_some((slope, intercept, r_squared))
+}
+
+fn sampled_indices(length: usize, maximum: usize) -> Vec<usize> {
+    if length <= maximum {
+        return (0..length).collect();
+    }
+    (0..maximum)
+        .map(|index| index * (length - 1) / (maximum - 1))
+        .collect()
+}
+
+fn rank_frequency_summary(frequencies: &[u64], total_tokens: u64) -> CorpusOverviewRankFrequency {
+    let fit_points = frequencies
+        .iter()
+        .enumerate()
+        .filter(|(index, frequency)| *index > 0 && **frequency > 1)
+        .map(|(index, frequency)| (((index + 1) as f64).ln(), (*frequency as f64).ln()))
+        .collect::<Vec<_>>();
+    let fit = linear_regression(&fit_points);
+    let fitted_rank_start = fit.as_ref().map(|_| 2);
+    let fitted_rank_end = fit
+        .as_ref()
+        .map(|_| u64::try_from(fit_points.len() + 1).unwrap_or(u64::MAX));
+    let points = sampled_indices(frequencies.len(), MAX_DISTRIBUTION_POINTS)
+        .into_iter()
+        .map(|index| RankFrequencyPoint {
+            rank: u64::try_from(index + 1).unwrap_or(u64::MAX),
+            frequency: frequencies[index],
+            rate_per_million: if total_tokens > 0 {
+                frequencies[index] as f64 / total_tokens as f64 * 1_000_000.0
+            } else {
+                0.0
+            },
+        })
+        .collect();
+    CorpusOverviewRankFrequency {
+        zipf_exponent: fit.map(|(slope, _, _)| -slope),
+        zipf_coefficient: fit.map(|(_, intercept, _)| intercept.exp()),
+        r_squared: fit.map(|(_, _, r_squared)| r_squared),
+        fitted_rank_start,
+        fitted_rank_end,
+        points,
+        reading: "The Zipf fit uses log frequency against log rank, excluding the highest-frequency type and the frequency-one tail where the classic law is least reliable."
+            .to_string(),
+    }
+}
+
+fn vocabulary_growth_summary(points: &[VocabularyGrowthPoint]) -> CorpusOverviewVocabularyGrowth {
+    let fit_points = points
+        .iter()
+        .filter(|point| point.tokens > 1 && point.types > 1)
+        .map(|point| ((point.tokens as f64).ln(), (point.types as f64).ln()))
+        .collect::<Vec<_>>();
+    let fit = linear_regression(&fit_points);
+    CorpusOverviewVocabularyGrowth {
+        heaps_k: fit.map(|(_, intercept, _)| intercept.exp()),
+        heaps_beta: fit.map(|(slope, _, _)| slope),
+        r_squared: fit.map(|(_, _, r_squared)| r_squared),
+        points: points.to_vec(),
+        reading: "Heaps' law is fitted to deterministic, power-of-two token checkpoints in stable source-path order; it describes this snapshot rather than predicting a universal vocabulary ceiling."
+            .to_string(),
+    }
+}
+
+fn frequency_spectrum(frequencies: &[u64]) -> (Vec<FrequencySpectrumPoint>, bool) {
+    let mut counts = BTreeMap::<u64, usize>::new();
+    for &frequency in frequencies {
+        *counts.entry(frequency).or_default() += 1;
+    }
+    let all_points = counts
+        .into_iter()
+        .map(|(frequency, type_count)| FrequencySpectrumPoint {
+            frequency,
+            type_count,
+        })
+        .collect::<Vec<_>>();
+    let truncated = all_points.len() > MAX_DISTRIBUTION_POINTS;
+    let points = sampled_indices(all_points.len(), MAX_DISTRIBUTION_POINTS)
+        .into_iter()
+        .map(|index| all_points[index].clone())
+        .collect();
+    (points, truncated)
 }
 
 fn document_summary(
@@ -1015,6 +1233,17 @@ fn analysis_input_label(processed_documents: usize, fallback_documents: usize) -
     }
 }
 
+fn analysis_word_tokens<'text>(
+    text: &'text str,
+    document_id: u32,
+    config: &TokenizationConfig,
+) -> Vec<crate::tokenization::Token<'text>> {
+    tokenize(text, document_id, config)
+        .into_iter()
+        .filter(|token| token.counts_as_word())
+        .collect()
+}
+
 fn build_overview(
     documents: &[AnalysisDocument],
     terms: &[AnalysisTerm],
@@ -1082,7 +1311,7 @@ fn build_overview(
             numeric_only_types += 1;
         }
         // The analysis token representation is Unicode-scalar based; grapheme clusters
-        // are not available without changing the tokenizer's established contract.
+        // are not available without changing the tokeniser's established contract.
         if term.token.chars().count() == 1 {
             single_character_types += 1;
         }
@@ -1150,7 +1379,11 @@ fn build_overview(
     let top_100_coverage = coverage_at(&frequencies, 100, total_tokens);
     let top_1000_coverage = coverage_at(&frequencies, 1_000, total_tokens);
     let top_10000_coverage = coverage_at(&frequencies, 10_000, total_tokens);
-    let (_, evenness_j, effective_vocabulary_entropy) = entropy_metrics(&frequencies, total_tokens);
+    let (shannon_entropy_bits, evenness_j, effective_vocabulary_entropy) =
+        entropy_metrics(&frequencies, total_tokens);
+    let (frequency_spectrum, frequency_spectrum_truncated) = frequency_spectrum(&frequencies);
+    let rank_frequency = rank_frequency_summary(&frequencies, total_tokens);
+    let vocabulary_growth = vocabulary_growth_summary(&metadata.vocabulary_growth);
 
     let sources_in_project = metadata
         .overview_context
@@ -1370,7 +1603,8 @@ fn build_overview(
             dis_legomena_share: type_share(dis_legomena, total_types),
             band_3_to_9_share: type_share(band_3_to_9_count, total_types),
             band_10plus_share: type_share(band_10plus_count, total_types),
-            raw_ttr: (total_tokens > 0).then(|| total_types as f64 / total_tokens as f64),
+            frequency_spectrum,
+            frequency_spectrum_truncated,
             mattr_window: MATTR_WINDOW_TOKENS as u32,
             mattr_median: mattr_summary.median,
             mattr_min: mattr_summary.minimum,
@@ -1393,11 +1627,15 @@ fn build_overview(
             top_100_coverage,
             top_1000_coverage,
             top_10000_coverage,
+            shannon_entropy_bits,
             evenness_j,
+            perplexity: effective_vocabulary_entropy,
             effective_vocabulary_entropy,
             reading: "A small set of high-frequency forms can carry much of the token mass even when most types are rare."
                 .to_string(),
         },
+        rank_frequency,
+        vocabulary_growth,
         dispersion: CorpusOverviewDispersion {
             frequent_types: frequent_terms.len(),
             high_dp_frequent_types,
@@ -1423,13 +1661,15 @@ fn build_overview(
         reading: CorpusOverviewReading { verdict, findings },
         build: CorpusOverviewBuild {
             tokenisation: Some(
-                "Unicode letters and numbers; internal apostrophes and hyphens retained"
+                "UAX #29 word boundaries; ASCII Letter/Number hyphen chains and U+0027/U+2019 contractions retained; dictionary-free CJK/Thai segmentation remains limited"
                     .to_string(),
             ),
-            case_handling: Some("Unicode lowercase".to_string()),
+            case_handling: Some(
+                "Surface case preserved; NFC Unicode lowercase aggregation keys".to_string(),
+            ),
             lemmatisation: Some("Not applied".to_string()),
             number_punctuation_handling: Some(
-                "Numbers retained; punctuation delimits tokens except internal apostrophes and hyphens"
+                "Numbers retained; decimal points and thousands separators split; standalone punctuation excluded from corpus metrics"
                     .to_string(),
             ),
             input_source: analysis_input_label(
@@ -1472,8 +1712,13 @@ where
 
     let mut documents = Vec::with_capacity(records.len());
     let mut terms = Vec::<AnalysisTerm>::new();
-    let mut term_index = HashMap::<String, usize>::new();
+    let mut term_index = HashMap::<String, u32>::new();
+    let mut surface_terms = Vec::<AnalysisSurfaceTerm>::new();
+    let mut surface_term_index = HashMap::<String, u32>::new();
     let mut total_tokens = 0u64;
+    let mut growth_tokens = 0u64;
+    let mut next_growth_checkpoint = 1u64;
+    let mut vocabulary_growth = Vec::<VocabularyGrowthPoint>::new();
     let mut skipped_documents = 0usize;
     let mut skipped_pdf_documents = 0usize;
     let mut processed_documents = 0usize;
@@ -1486,7 +1731,14 @@ where
         current_phase: AnalysisBuildPhase::ReadingFiles,
     });
 
-    for (record_index, record) in records.iter().enumerate() {
+    let mut ordered_records = records.iter().collect::<Vec<_>>();
+    ordered_records.sort_by(|left, right| {
+        left.relative_path
+            .cmp(&right.relative_path)
+            .then_with(|| left.source_path.cmp(&right.source_path))
+    });
+
+    for (record_index, record) in ordered_records.into_iter().enumerate() {
         if cancel.load(AtomicOrdering::Relaxed) {
             return Err(AnalysisBuildError::Cancelled);
         }
@@ -1516,26 +1768,34 @@ where
             });
             continue;
         };
-        let tokens = tokenise(&text);
-        let document_mattr = mattr(&tokens, MATTR_WINDOW_TOKENS);
-        let document_mtld = (tokens.len() >= MTLD_MIN_DOCUMENT_TOKENS)
-            .then(|| mtld(&tokens, MTLD_TTR_THRESHOLD))
+        let document_id = u32::try_from(documents.len()).map_err(|_| {
+            AnalysisBuildError::Message(
+                "Analysis contains more than u32::MAX documents.".to_string(),
+            )
+        })?;
+        let tokenization_config = TokenizationConfig::default();
+        let tokens = analysis_word_tokens(&text, document_id, &tokenization_config);
+        let token_keys = tokens
+            .iter()
+            .map(|token| token.aggregation_key(&tokenization_config))
+            .collect::<Vec<_>>();
+        let document_mattr = mattr(&token_keys, MATTR_WINDOW_TOKENS);
+        let document_mtld = (token_keys.len() >= MTLD_MIN_DOCUMENT_TOKENS)
+            .then(|| mtld(&token_keys, MTLD_TTR_THRESHOLD))
             .flatten();
-        let mut document_terms = HashMap::<String, u64>::new();
-        for token in tokens {
-            *document_terms.entry(token).or_default() += 1;
-        }
-        let document_id = documents.len();
-        let token_count = document_terms.values().sum::<u64>();
-        let mut sparse_counts = Vec::with_capacity(document_terms.len());
-        for (token, count) in document_terms {
-            let term_id = if let Some(&term_id) = term_index.get(&token) {
+        let mut document_terms = HashMap::<u32, u64>::new();
+        for token in &token_keys {
+            let term_id = if let Some(&term_id) = term_index.get(token) {
                 term_id
             } else {
-                let term_id = terms.len();
+                let term_id = u32::try_from(terms.len()).map_err(|_| {
+                    AnalysisBuildError::Message(
+                        "Analysis vocabulary contains more than u32::MAX types.".to_string(),
+                    )
+                })?;
                 term_index.insert(token.clone(), term_id);
                 terms.push(AnalysisTerm {
-                    token,
+                    token: token.clone(),
                     frequency: 0,
                     document_frequency: 0,
                     document_counts: Vec::new(),
@@ -1543,17 +1803,55 @@ where
                 });
                 term_id
             };
-            let term = &mut terms[term_id];
+            *document_terms.entry(term_id).or_default() += 1;
+            growth_tokens += 1;
+            if growth_tokens >= next_growth_checkpoint {
+                vocabulary_growth.push(VocabularyGrowthPoint {
+                    tokens: growth_tokens,
+                    types: terms.len(),
+                });
+                next_growth_checkpoint = next_growth_checkpoint.saturating_mul(2);
+            }
+        }
+        let mut document_surface_terms = HashMap::<u32, u64>::new();
+        for surface in tokens.iter().map(|token| token.surface) {
+            let surface = surface.to_string();
+            let term_id = if let Some(&term_id) = surface_term_index.get(&surface) {
+                term_id
+            } else {
+                let term_id = u32::try_from(surface_terms.len()).map_err(|_| {
+                    AnalysisBuildError::Message(
+                        "Analysis surface vocabulary contains more than u32::MAX types."
+                            .to_string(),
+                    )
+                })?;
+                surface_term_index.insert(surface.clone(), term_id);
+                surface_terms.push(AnalysisSurfaceTerm {
+                    token: surface,
+                    document_counts: Vec::new(),
+                });
+                term_id
+            };
+            *document_surface_terms.entry(term_id).or_default() += 1;
+        }
+        let token_count = document_terms.values().sum::<u64>();
+        for (term_id, count) in document_terms {
+            let term = &mut terms[term_id as usize];
             term.frequency += count;
             term.document_frequency += 1;
-            term.document_counts.push((document_id, count));
-            sparse_counts.push((term_id, count));
+            term.document_counts.push((document_id as usize, count));
         }
-        sparse_counts.sort_unstable_by_key(|(term_id, _)| *term_id);
+        let mut surface_sparse_counts = Vec::with_capacity(document_surface_terms.len());
+        for (term_id, count) in document_surface_terms {
+            let term = &mut surface_terms[term_id as usize];
+            term.document_counts.push((document_id as usize, count));
+            surface_sparse_counts.push((term_id, count));
+        }
+        surface_sparse_counts.sort_unstable_by_key(|(term_id, _)| *term_id);
         total_tokens += token_count;
         documents.push(AnalysisDocument {
-            summary: document_summary(record, document_id, token_count),
-            term_counts: sparse_counts,
+            summary: document_summary(record, document_id as usize, token_count),
+            surface_term_counts: surface_sparse_counts,
             mattr: document_mattr,
             mtld: document_mtld,
         });
@@ -1563,6 +1861,17 @@ where
             tokens_seen: total_tokens,
             types_seen: terms.len(),
             current_phase: AnalysisBuildPhase::Tokenising,
+        });
+    }
+
+    if total_tokens > 0
+        && vocabulary_growth
+            .last()
+            .is_none_or(|point| point.tokens != total_tokens)
+    {
+        vocabulary_growth.push(VocabularyGrowthPoint {
+            tokens: total_tokens,
+            types: terms.len(),
         });
     }
 
@@ -1610,14 +1919,14 @@ where
             processing_config_signature,
             skipped_documents,
             skipped_pdf_documents,
+            vocabulary_growth,
             overview_context,
         },
     );
 
     Ok(AnalysisCorpus {
         documents,
-        terms,
-        term_index,
+        surface_terms,
         overview,
     })
 }
@@ -1699,6 +2008,116 @@ fn token_matches_class(token: &str, filter: FrequencyTokenClass) -> bool {
     }
 }
 
+fn case_fold_surface(value: &str) -> String {
+    value.nfc().collect::<String>().to_lowercase()
+}
+
+fn stemming_algorithm(language: Option<&str>) -> Option<Algorithm> {
+    match language.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => match value.to_ascii_lowercase().as_str() {
+            "ar" | "ara" | "arabic" => Some(Algorithm::Arabic),
+            "da" | "dan" | "danish" => Some(Algorithm::Danish),
+            "nl" | "nld" | "dut" | "dutch" => Some(Algorithm::Dutch),
+            "en" | "eng" | "english" => Some(Algorithm::English),
+            "fi" | "fin" | "finnish" => Some(Algorithm::Finnish),
+            "fr" | "fra" | "fre" | "french" => Some(Algorithm::French),
+            "de" | "deu" | "ger" | "german" => Some(Algorithm::German),
+            "el" | "ell" | "greek" => Some(Algorithm::Greek),
+            "hu" | "hun" | "hungarian" => Some(Algorithm::Hungarian),
+            "it" | "ita" | "italian" => Some(Algorithm::Italian),
+            "no" | "nor" | "norwegian" => Some(Algorithm::Norwegian),
+            "pt" | "por" | "portuguese" => Some(Algorithm::Portuguese),
+            "ro" | "ron" | "rum" | "romanian" => Some(Algorithm::Romanian),
+            "ru" | "rus" | "russian" => Some(Algorithm::Russian),
+            "es" | "spa" | "spanish" => Some(Algorithm::Spanish),
+            "sv" | "swe" | "swedish" => Some(Algorithm::Swedish),
+            "ta" | "tam" | "tamil" => Some(Algorithm::Tamil),
+            "tr" | "tur" | "turkish" => Some(Algorithm::Turkish),
+            _ => None,
+        },
+        None => None,
+    }
+}
+
+struct ResolvedFrequencyGrouping {
+    group_by: FrequencyGroupMode,
+    case_fold: bool,
+    stemmer: Option<Stemmer>,
+    notices: Vec<FrequencyNotice>,
+}
+
+fn resolve_frequency_grouping(query: &FrequencyQuery) -> ResolvedFrequencyGrouping {
+    if query.group_by != FrequencyGroupMode::Stem {
+        return ResolvedFrequencyGrouping {
+            group_by: query.group_by,
+            case_fold: query.case_fold,
+            stemmer: None,
+            notices: Vec::new(),
+        };
+    }
+
+    if let Some(algorithm) = stemming_algorithm(query.language.as_deref()) {
+        return ResolvedFrequencyGrouping {
+            group_by: FrequencyGroupMode::Stem,
+            case_fold: true,
+            stemmer: Some(Stemmer::create(algorithm)),
+            notices: Vec::new(),
+        };
+    }
+
+    let language = query
+        .language
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("unspecified");
+    ResolvedFrequencyGrouping {
+        group_by: FrequencyGroupMode::Surface,
+        case_fold: query.case_fold,
+        stemmer: None,
+        notices: vec![FrequencyNotice {
+            kind: FrequencyNoticeKind::StemmingUnsupportedLanguage,
+            message: format!(
+                "Stemming is not available for language \"{language}\"; surface grouping was used."
+            ),
+        }],
+    }
+}
+
+fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> String {
+    match grouping.group_by {
+        FrequencyGroupMode::Surface => {
+            if grouping.case_fold {
+                case_fold_surface(surface)
+            } else {
+                surface.to_string()
+            }
+        }
+        FrequencyGroupMode::Stem => {
+            let folded = case_fold_surface(surface);
+            grouping
+                .stemmer
+                .as_ref()
+                .map(|stemmer| stemmer.stem(&folded).into_owned())
+                .unwrap_or(folded)
+        }
+    }
+}
+
+fn frequency_query_key(query: &str, grouping: &ResolvedFrequencyGrouping) -> String {
+    let query = query.trim();
+    if query.is_empty() {
+        return String::new();
+    }
+    frequency_group_key(query, grouping)
+}
+
+#[derive(Default)]
+struct FrequencyAccumulator {
+    frequency: u64,
+    document_counts: HashMap<usize, u64>,
+}
+
 fn compare_frequency_terms(
     left: &FrequencyTermItem,
     right: &FrequencyTermItem,
@@ -1716,14 +2135,14 @@ fn compare_frequency_terms(
 /// Filters, sorts, and pages a frequency list entirely in Rust.
 pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> FrequencyPage {
     let (selected, selected_document_count) = selected_document_mask(corpus, &query.selection);
-    let all_documents_selected = selected_document_count == corpus.documents.len();
     let scoped_total_tokens = corpus
         .documents
         .iter()
         .filter(|document| selected[document.summary.id])
         .map(|document| document.summary.token_count)
         .sum::<u64>();
-    let token_query = query.query.trim().to_lowercase();
+    let grouping = resolve_frequency_grouping(query);
+    let token_query = frequency_query_key(&query.query, &grouping);
     let regex = if query.match_mode == FrequencyMatchMode::Regex && !token_query.is_empty() {
         match Regex::new(&token_query) {
             Ok(regex) => Some(regex),
@@ -1738,6 +2157,7 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
                     total_document_count: corpus.documents.len(),
                     scoped_total_tokens,
                     query_error: Some("Invalid regex pattern.".to_string()),
+                    notices: grouping.notices,
                 };
             }
         }
@@ -1745,36 +2165,32 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
         None
     };
 
-    let mut scoped_frequency = vec![0u64; corpus.terms.len()];
-    let mut scoped_document_frequency = vec![0usize; corpus.terms.len()];
-    if !all_documents_selected {
-        for document in corpus
-            .documents
-            .iter()
-            .filter(|document| selected[document.summary.id])
-        {
-            for &(term_id, count) in &document.term_counts {
-                scoped_frequency[term_id] += count;
-                scoped_document_frequency[term_id] += 1;
+    let mut groups = HashMap::<String, FrequencyAccumulator>::new();
+    for document in corpus
+        .documents
+        .iter()
+        .filter(|document| selected[document.summary.id])
+    {
+        for &(surface_term_id, count) in &document.surface_term_counts {
+            let surface = &corpus.surface_terms[surface_term_id as usize].token;
+            if !token_matches_class(surface, query.token_class) {
+                continue;
             }
+            let key = frequency_group_key(surface, &grouping);
+            let group = groups.entry(key).or_default();
+            group.frequency += count;
+            *group
+                .document_counts
+                .entry(document.summary.id)
+                .or_default() += count;
         }
     }
 
-    let mut scoped_total_types = 0usize;
+    let scoped_total_types = groups.len();
     let mut items = Vec::new();
-    for (term_id, term) in corpus.terms.iter().enumerate() {
-        let frequency = if all_documents_selected {
-            term.frequency
-        } else {
-            scoped_frequency[term_id]
-        };
-        if frequency == 0 {
-            continue;
-        }
-        scoped_total_types += 1;
-        if frequency < query.minimum_frequency
-            || !token_matches_class(&term.token, query.token_class)
-            || (query.hide_stopwords && ENGLISH_STOPWORDS.contains(term.token.as_str()))
+    for (token, group) in groups {
+        if group.frequency < query.minimum_frequency
+            || (query.hide_stopwords && ENGLISH_STOPWORDS.contains(token.as_str()))
         {
             continue;
         }
@@ -1782,44 +2198,36 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
             true
         } else {
             match query.match_mode {
-                FrequencyMatchMode::Contains => term.token.contains(&token_query),
-                FrequencyMatchMode::Exact => term.token == token_query,
-                FrequencyMatchMode::StartsWith => term.token.starts_with(&token_query),
+                FrequencyMatchMode::Contains => token.contains(&token_query),
+                FrequencyMatchMode::Exact => token == token_query,
+                FrequencyMatchMode::StartsWith => token.starts_with(&token_query),
                 FrequencyMatchMode::Regex => regex
                     .as_ref()
-                    .is_some_and(|pattern| pattern.is_match(&term.token)),
+                    .is_some_and(|pattern| pattern.is_match(&token)),
             }
         };
         if !matches {
             continue;
         }
-        let document_frequency = if all_documents_selected {
-            term.document_frequency
-        } else {
-            scoped_document_frequency[term_id]
-        };
-        let dispersion = if all_documents_selected {
-            term.dispersion
-        } else {
-            let scoped_counts = term
-                .document_counts
-                .iter()
-                .copied()
-                .filter(|(document_id, _)| selected[*document_id])
-                .collect::<Vec<_>>();
-            compute_dispersion(
-                &scoped_counts,
-                frequency,
-                &corpus.documents,
-                scoped_total_tokens,
-            )
-        };
+        let mut document_counts = group.document_counts.into_iter().collect::<Vec<_>>();
+        document_counts.sort_unstable_by_key(|(document_id, _)| *document_id);
+        let dispersion = compute_dispersion(
+            &document_counts,
+            group.frequency,
+            &corpus.documents,
+            scoped_total_tokens,
+        );
         items.push(FrequencyTermItem {
-            token: term.token.clone(),
-            frequency,
-            document_frequency,
+            token,
+            frequency: group.frequency,
+            document_frequency: document_counts.len(),
             rate_per_10k: if scoped_total_tokens > 0 {
-                frequency as f64 / scoped_total_tokens as f64 * 10_000.0
+                group.frequency as f64 / scoped_total_tokens as f64 * 10_000.0
+            } else {
+                0.0
+            },
+            rate_per_million: if scoped_total_tokens > 0 {
+                group.frequency as f64 / scoped_total_tokens as f64 * 1_000_000.0
             } else {
                 0.0
             },
@@ -1862,6 +2270,7 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
         total_document_count: corpus.documents.len(),
         scoped_total_tokens,
         query_error: None,
+        notices: grouping.notices,
     }
 }
 
@@ -1869,25 +2278,39 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
 pub fn query_term_distribution(
     corpus: &AnalysisCorpus,
     token: &str,
-    selection: &AnalysisDocumentSelection,
-    offset: usize,
-    limit: usize,
+    query: &TermDistributionQuery,
 ) -> TermDistributionPage {
-    let (selected, selected_count) = selected_document_mask(corpus, selection);
-    let normalised_token = token.nfc().collect::<String>().to_lowercase();
-    let term = corpus
-        .term_index
-        .get(&normalised_token)
-        .and_then(|term_id| corpus.terms.get(*term_id));
-    let counts = term
-        .map(|term| {
-            term.document_counts
-                .iter()
-                .copied()
-                .collect::<HashMap<_, _>>()
-        })
-        .unwrap_or_default();
+    let (selected, selected_count) = selected_document_mask(corpus, &query.selection);
+    let grouping_query = FrequencyQuery {
+        selection: query.selection.clone(),
+        query: String::new(),
+        match_mode: FrequencyMatchMode::Contains,
+        minimum_frequency: 1,
+        token_class: FrequencyTokenClass::All,
+        hide_stopwords: false,
+        group_by: query.group_by,
+        case_fold: query.case_fold,
+        language: query.language.clone(),
+        sort_key: FrequencySortKey::Token,
+        sort_direction: SortDirection::Asc,
+        offset: 0,
+        limit: 1,
+    };
+    let grouping = resolve_frequency_grouping(&grouping_query);
+    let normalised_token = frequency_query_key(token, &grouping);
+    let mut counts = HashMap::<usize, u64>::new();
+    for surface_term in &corpus.surface_terms {
+        if frequency_group_key(&surface_term.token, &grouping) != normalised_token {
+            continue;
+        }
+        for &(document_id, count) in &surface_term.document_counts {
+            if selected[document_id] {
+                *counts.entry(document_id).or_default() += count;
+            }
+        }
+    }
     let mut max_rate_per_10k = 0.0f64;
+    let mut max_rate_per_million = 0.0f64;
     for document in corpus
         .documents
         .iter()
@@ -1900,10 +2323,11 @@ pub fn query_term_distribution(
             0.0
         };
         max_rate_per_10k = max_rate_per_10k.max(rate);
+        max_rate_per_million = max_rate_per_million.max(rate * 100.0);
     }
 
-    let limit = limit.min(MAX_QUERY_WINDOW);
-    let offset = offset.min(selected_count);
+    let limit = query.limit.min(MAX_QUERY_WINDOW);
+    let offset = query.offset.min(selected_count);
     let items = corpus
         .documents
         .iter()
@@ -1924,6 +2348,11 @@ pub fn query_term_distribution(
                 } else {
                     0.0
                 },
+                rate_per_million: if summary.token_count > 0 {
+                    count as f64 / summary.token_count as f64 * 1_000_000.0
+                } else {
+                    0.0
+                },
             }
         })
         .collect();
@@ -1935,6 +2364,7 @@ pub fn query_term_distribution(
         limit,
         items,
         max_rate_per_10k,
+        max_rate_per_million,
     }
 }
 
@@ -2011,6 +2441,31 @@ mod tests {
             |_| {},
         )
         .unwrap()
+    }
+
+    fn base_frequency_query() -> FrequencyQuery {
+        FrequencyQuery {
+            selection: AnalysisDocumentSelection::default(),
+            query: String::new(),
+            match_mode: FrequencyMatchMode::Contains,
+            minimum_frequency: 1,
+            token_class: FrequencyTokenClass::All,
+            hide_stopwords: false,
+            group_by: FrequencyGroupMode::Surface,
+            case_fold: false,
+            language: None,
+            sort_key: FrequencySortKey::Token,
+            sort_direction: SortDirection::Asc,
+            offset: 0,
+            limit: 100,
+        }
+    }
+
+    fn frequency_tokens(page: &FrequencyPage) -> Vec<(&str, u64)> {
+        page.items
+            .iter()
+            .map(|item| (item.token.as_str(), item.frequency))
+            .collect()
     }
 
     #[test]
@@ -2105,6 +2560,87 @@ mod tests {
         assert_eq!(resolution.status, AnalysisInputStatus::Empty);
         assert_eq!(resolution.text, None);
         assert!(!fallback_called.get());
+    }
+
+    #[test]
+    fn analyse_excludes_punctuation_from_metrics() {
+        let with_punctuation = corpus_for(&[("punct.txt", "Alpha, beta! Alpha? — beta.")]);
+        let stripped = corpus_for(&[("plain.txt", "Alpha beta Alpha beta")]);
+
+        assert_eq!(
+            with_punctuation.overview().total_tokens,
+            stripped.overview().total_tokens
+        );
+        assert_eq!(
+            with_punctuation.overview().total_types,
+            stripped.overview().total_types
+        );
+        assert_eq!(
+            with_punctuation.overview().lexical_spectrum.hapax_count,
+            stripped.overview().lexical_spectrum.hapax_count
+        );
+        assert_eq!(
+            with_punctuation
+                .overview()
+                .frequency_concentration
+                .shannon_entropy_bits,
+            stripped
+                .overview()
+                .frequency_concentration
+                .shannon_entropy_bits
+        );
+
+        let page = query_frequency_list(&with_punctuation, &base_frequency_query());
+        assert_eq!(frequency_tokens(&page), [("Alpha", 2), ("beta", 2)]);
+    }
+
+    #[test]
+    fn prepare_analyse_token_parity() {
+        let config = CleaningConfig {
+            extract_html: true,
+            normalize_unicode: true,
+            replace_diacritics: false,
+            ..CleaningConfig::default()
+        };
+        let fixtures = [
+            "Well-being, don't stop. 3.14 and 1,000.",
+            "<p>Cafe\u{301} — café! Alpha&nbsp;beta.</p>",
+            "leading- -trailing alpha—beta",
+        ];
+
+        for fixture in fixtures {
+            let prepare =
+                crate::word_count::word_token_surfaces_in_processed_text(fixture, &config);
+            let html = crate::html::extract_html(fixture);
+            let cleaned = crate::clean::clean_text(&html, &config);
+            let analyse = analysis_word_tokens(&cleaned, 0, &TokenizationConfig::default())
+                .into_iter()
+                .map(|token| token.surface.to_string())
+                .collect::<Vec<_>>();
+            assert_eq!(analyse, prepare);
+        }
+    }
+
+    #[test]
+    fn frequency_invariant_under_punctuation() {
+        let punctuated = corpus_for(&[("punct.txt", "(alpha), beta! alpha; beta?")]);
+        let plain = corpus_for(&[("plain.txt", "alpha beta alpha beta")]);
+
+        let punctuated_page = query_frequency_list(&punctuated, &base_frequency_query());
+        let plain_page = query_frequency_list(&plain, &base_frequency_query());
+
+        assert_eq!(
+            frequency_tokens(&punctuated_page),
+            frequency_tokens(&plain_page)
+        );
+        assert_eq!(
+            punctuated.overview().total_tokens,
+            plain.overview().total_tokens
+        );
+        assert_eq!(
+            punctuated.overview().total_types,
+            plain.overview().total_types
+        );
     }
 
     #[test]
@@ -2229,6 +2765,9 @@ mod tests {
                 minimum_frequency: 1,
                 token_class: FrequencyTokenClass::All,
                 hide_stopwords: false,
+                group_by: FrequencyGroupMode::Surface,
+                case_fold: false,
+                language: None,
                 sort_key: FrequencySortKey::Frequency,
                 sort_direction: SortDirection::Desc,
                 offset: 0,
@@ -2271,17 +2810,20 @@ mod tests {
                 minimum_frequency: 1,
                 token_class: FrequencyTokenClass::All,
                 hide_stopwords: false,
+                group_by: FrequencyGroupMode::Surface,
+                case_fold: false,
+                language: None,
                 sort_key: FrequencySortKey::Frequency,
                 sort_direction: SortDirection::Desc,
                 offset: 0,
                 limit: 2,
             },
         );
-        assert_eq!(page.total_terms, 3);
+        assert_eq!(page.total_terms, 4);
         assert_eq!(page.items.len(), 2);
-        assert_eq!(page.items[0].token, "cats");
+        assert_eq!(page.items[0].token, "dog");
         assert_eq!(page.items[0].frequency, 2);
-        assert_eq!(page.items[1].token, "dog");
+        assert_eq!(page.items[1].token, "Cats");
     }
 
     #[test]
@@ -2300,6 +2842,9 @@ mod tests {
                 minimum_frequency: 1,
                 token_class: FrequencyTokenClass::All,
                 hide_stopwords: false,
+                group_by: FrequencyGroupMode::Surface,
+                case_fold: false,
+                language: None,
                 sort_key: FrequencySortKey::Token,
                 sort_direction: SortDirection::Asc,
                 offset: 1,
@@ -2314,6 +2859,105 @@ mod tests {
     }
 
     #[test]
+    fn frequency_query_window_bounds() {
+        let corpus = corpus_for(&[("one.txt", "alpha beta gamma delta epsilon")]);
+        let first = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                limit: 2,
+                ..base_frequency_query()
+            },
+        );
+        let second = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                offset: 2,
+                limit: 2,
+                ..base_frequency_query()
+            },
+        );
+
+        assert_eq!(first.total_terms, 5);
+        assert_eq!(second.total_terms, 5);
+        assert_eq!(first.offset, 0);
+        assert_eq!(first.items.len(), 2);
+        assert_eq!(second.offset, 2);
+        assert_eq!(second.items.len(), 2);
+        assert_eq!(frequency_tokens(&first), [("alpha", 1), ("beta", 1)]);
+        assert_eq!(frequency_tokens(&second), [("delta", 1), ("epsilon", 1)]);
+    }
+
+    #[test]
+    fn frequency_group_by_stem_en() {
+        let corpus = corpus_for(&[(
+            "stem.txt",
+            "running runs connected connecting connects unrelated",
+        )]);
+        let page = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                group_by: FrequencyGroupMode::Stem,
+                language: Some("en".to_string()),
+                sort_key: FrequencySortKey::Frequency,
+                sort_direction: SortDirection::Desc,
+                ..base_frequency_query()
+            },
+        );
+
+        assert!(page.notices.is_empty());
+        assert_eq!(page.items[0].token, "connect");
+        assert_eq!(page.items[0].frequency, 3);
+        assert_eq!(page.items[1].token, "run");
+        assert_eq!(page.items[1].frequency, 2);
+    }
+
+    #[test]
+    fn stemming_unsupported_language_emits_notice() {
+        let corpus = corpus_for(&[("stem.txt", "Running running")]);
+        let page = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                group_by: FrequencyGroupMode::Stem,
+                language: Some("zz".to_string()),
+                ..base_frequency_query()
+            },
+        );
+
+        assert_eq!(page.notices.len(), 1);
+        assert_eq!(
+            page.notices[0].kind,
+            FrequencyNoticeKind::StemmingUnsupportedLanguage
+        );
+        assert!(page.notices[0].message.contains("zz"));
+        assert_eq!(frequency_tokens(&page), [("Running", 1), ("running", 1)]);
+    }
+
+    #[test]
+    fn frequency_min_count_and_casefold() {
+        let corpus = corpus_for(&[("case.txt", "Alpha alpha ALPHA beta Beta gamma")]);
+        let folded = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                minimum_frequency: 2,
+                case_fold: true,
+                ..base_frequency_query()
+            },
+        );
+        let surface = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                minimum_frequency: 2,
+                case_fold: false,
+                ..base_frequency_query()
+            },
+        );
+
+        assert_eq!(frequency_tokens(&folded), [("alpha", 3), ("beta", 2)]);
+        assert_eq!(surface.total_terms, 0);
+        assert_eq!(surface.scoped_total_types, 6);
+    }
+
+    #[test]
     fn document_and_distribution_queries_are_bounded() {
         let corpus = corpus_for(&[("one.txt", "alpha"), ("two.txt", "alpha beta")]);
         let documents =
@@ -2325,9 +2969,14 @@ mod tests {
         let distribution = query_term_distribution(
             &corpus,
             "alpha",
-            &AnalysisDocumentSelection::default(),
-            0,
-            1,
+            &TermDistributionQuery {
+                selection: AnalysisDocumentSelection::default(),
+                group_by: FrequencyGroupMode::Surface,
+                case_fold: false,
+                language: None,
+                offset: 0,
+                limit: 1,
+            },
         );
         assert_eq!(distribution.total_documents, 2);
         assert_eq!(distribution.items.len(), 1);
@@ -2418,6 +3067,122 @@ mod tests {
     fn entropy_metrics_omit_single_type_and_empty_distributions() {
         assert_eq!(entropy_metrics(&[10], 10), (None, None, None));
         assert_eq!(entropy_metrics(&[], 0), (None, None, None));
+    }
+
+    #[test]
+    fn frequency_spectrum_counts_exact_frequency_classes() {
+        let (points, truncated) = frequency_spectrum(&[5, 2, 2, 1]);
+        assert!(!truncated);
+        assert_eq!(
+            points,
+            vec![
+                FrequencySpectrumPoint {
+                    frequency: 1,
+                    type_count: 1,
+                },
+                FrequencySpectrumPoint {
+                    frequency: 2,
+                    type_count: 2,
+                },
+                FrequencySpectrumPoint {
+                    frequency: 5,
+                    type_count: 1,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn zipf_fit_recovers_known_synthetic_exponent() {
+        let frequencies = (1..=20u64)
+            .map(|rank| 1_000_000 / rank.pow(2))
+            .collect::<Vec<_>>();
+        let summary = rank_frequency_summary(&frequencies, frequencies.iter().sum());
+        assert!((summary.zipf_exponent.unwrap() - 2.0).abs() < 0.02);
+        assert!(summary.r_squared.unwrap() > 0.999);
+    }
+
+    #[test]
+    fn heaps_fit_recovers_known_synthetic_shape() {
+        let points = vec![
+            VocabularyGrowthPoint {
+                tokens: 100,
+                types: 100,
+            },
+            VocabularyGrowthPoint {
+                tokens: 400,
+                types: 200,
+            },
+            VocabularyGrowthPoint {
+                tokens: 900,
+                types: 300,
+            },
+            VocabularyGrowthPoint {
+                tokens: 1_600,
+                types: 400,
+            },
+        ];
+        let summary = vocabulary_growth_summary(&points);
+        assert!((summary.heaps_k.unwrap() - 10.0).abs() < 1e-10);
+        assert!((summary.heaps_beta.unwrap() - 0.5).abs() < 1e-12);
+        assert!((summary.r_squared.unwrap() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn frequency_rows_report_raw_and_per_million_counts() {
+        let corpus = corpus_for(&[("one.txt", "alpha alpha beta")]);
+        let page = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                selection: AnalysisDocumentSelection::default(),
+                query: "alpha".to_string(),
+                match_mode: FrequencyMatchMode::Exact,
+                minimum_frequency: 1,
+                token_class: FrequencyTokenClass::All,
+                hide_stopwords: false,
+                group_by: FrequencyGroupMode::Surface,
+                case_fold: false,
+                language: None,
+                sort_key: FrequencySortKey::Frequency,
+                sort_direction: SortDirection::Desc,
+                offset: 0,
+                limit: 10,
+            },
+        );
+        assert_eq!(page.items[0].frequency, 2);
+        assert!((page.items[0].rate_per_million - 666_666.666_666_666_6).abs() < 1e-6);
+    }
+
+    #[test]
+    fn shuffled_source_order_produces_identical_analysis() {
+        let texts = HashMap::from([
+            ("a.txt", "alpha alpha beta"),
+            ("b.txt", "beta gamma"),
+            ("c.txt", "gamma delta"),
+        ]);
+        let build = |names: &[&str]| {
+            let records = names.iter().map(|name| record(name)).collect::<Vec<_>>();
+            build_analysis_corpus(
+                &records,
+                build_options(),
+                &AtomicBool::new(false),
+                |record| {
+                    Ok(processed_resolution(
+                        record,
+                        texts[record.source_path.to_str().unwrap()],
+                    ))
+                },
+                |_| {},
+            )
+            .unwrap()
+        };
+        let forward = build(&["a.txt", "b.txt", "c.txt"]);
+        let shuffled = build(&["c.txt", "a.txt", "b.txt"]);
+        assert_eq!(forward.overview(), shuffled.overview());
+        assert_eq!(
+            query_frequency_list(&forward, &base_frequency_query()),
+            query_frequency_list(&shuffled, &base_frequency_query())
+        );
     }
 
     #[test]
@@ -2540,10 +3305,11 @@ mod tests {
         assert_eq!(overview.balance.gini, None);
         assert_eq!(overview.balance.coefficient_of_variation, None);
         assert_eq!(overview.balance.effective_documents, None);
-        assert_eq!(overview.lexical_spectrum.raw_ttr, None);
         assert_eq!(overview.lexical_spectrum.mattr_median, None);
         assert_eq!(overview.lexical_spectrum.mtld_median, None);
+        assert_eq!(overview.frequency_concentration.shannon_entropy_bits, None);
         assert_eq!(overview.frequency_concentration.evenness_j, None);
+        assert_eq!(overview.frequency_concentration.perplexity, None);
         assert_eq!(
             overview
                 .frequency_concentration
@@ -2551,6 +3317,7 @@ mod tests {
             None
         );
         let json = serde_json::to_string(overview).unwrap();
+        assert!(!json.contains("rawTtr"));
         assert!(!json.contains("NaN"));
         assert!(!json.contains("Infinity"));
     }

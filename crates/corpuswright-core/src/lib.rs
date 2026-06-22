@@ -38,8 +38,14 @@ pub mod search;
 pub mod structured_document;
 mod text_normalization;
 pub mod text_profile;
+pub mod tokenization;
 pub mod word_count;
 
+pub use analysis::{
+    AnalysisDocumentSelection, FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice,
+    FrequencyNoticeKind, FrequencyPage, FrequencyQuery, FrequencySortKey, FrequencyTermItem,
+    FrequencyTokenClass, SortDirection,
+};
 pub use clean::{
     CleaningConfig, PdfOcrQuality, PdfTextSource, RemovalMatcher, RemovalRule, RemovalRuleSource,
     RemovalScope, ReplacementRule, clean_text,
@@ -88,3 +94,7 @@ pub use structured_document::{
     DocumentLine, DocumentPage, PAGE_EDGE_LINE_COUNT, StructuredDocument,
 };
 pub use text_profile::{CandidateTextProfile, CandidateTextSignalLabel};
+pub use tokenization::{
+    TOKENIZER_ID, TOKENIZER_VERSION, Token, TokenKind, TokenizationConfig, TokenizationManifest,
+    UnicodeNormalizationForm, tokenize,
+};
