@@ -19,11 +19,13 @@
 //!   metadata artefacts.
 
 pub mod analysis;
+pub mod annotation;
 pub mod cache;
 pub mod clean;
 pub mod docx;
 pub mod export;
 pub mod html;
+pub mod language;
 pub mod manifest;
 pub mod pdf;
 pub mod pdf_audit;
@@ -53,6 +55,10 @@ pub use clean::{
 pub use export::{
     ExportError, ExportOptions, ExportReport, ExportWarning, ExportWarningKind, ExportedFileRecord,
     export_corpus,
+};
+pub use language::{
+    DEFAULT_LOW_CONFIDENCE_THRESHOLD, DetectedLanguage, DocumentLanguage, LanguageResolution,
+    detect_and_resolve, detect_language, resolve_language,
 };
 pub use manifest::{ExportManifest, ManifestFileRecord};
 pub use pdf::{
