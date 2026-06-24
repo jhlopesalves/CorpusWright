@@ -49,6 +49,8 @@ const FREQUENCY_PAGE_SIZE = 200;
 const FREQUENCY_DOCUMENT_PAGE_SIZE = 200;
 const TERM_DISTRIBUTION_PAGE_SIZE = 100;
 const FREQUENCY_TABLE_COLUMN_COUNT = 5;
+const ANNOTATION_UNAVAILABLE_MESSAGE =
+  "Lemma grouping and POS filters need the annotation layer, which isn't available yet.";
 type AnalysisToolId = "overview" | "frequency";
 
 interface OverviewMetricRow {
@@ -333,7 +335,7 @@ function renderAnalyseStatus(): void {
       `Built ${new Date(corpus.builtAt).toLocaleString()} from ${inputTextSourceLabel(corpus.inputTextSource)}`;
     dom.analyseStatusDetail.textContent =
       `${pluralise(corpus.documentCount, "document")} - ${formatNumber(corpus.totalTokens)} tokens`;
-    dom.analyseBuildNote.textContent = "Rebuild updates the Rust analysis index from current project text.";
+    dom.analyseBuildNote.textContent = "Rebuilds the analysis from the current project text.";
     return;
   }
 
@@ -349,7 +351,7 @@ function renderAnalyseStatus(): void {
   dom.analyseStatusDetail.textContent = processedCount > 0
     ? "Processed text is available. Build the analysis corpus to inspect descriptive counts."
     : "Analysis corpus not built yet.";
-  dom.analyseBuildNote.textContent = "Builds a Rust analysis index from loaded project text.";
+  dom.analyseBuildNote.textContent = "Builds the analysis from the current project text.";
 }
 
 function analysisPhaseLabel(progress: AnalysisBuildProgress): string {
@@ -1508,9 +1510,36 @@ function renderFrequencySearchError(message: string | null): void {
 }
 
 function renderFrequencyQueryNotice(page: FrequencyPage | null): void {
-  const message = page?.notices.map((notice) => notice.message).join(" ") ?? "";
+  const messages = page?.notices.map((notice) => notice.message) ?? [];
+  if (state.analysisCorpus && !state.analysisCorpus.annotationAvailable) {
+    messages.push(ANNOTATION_UNAVAILABLE_MESSAGE);
+  }
+  const message = messages.join(" ");
   dom.frequencyQueryNotice.textContent = message;
   dom.frequencyQueryNotice.classList.toggle("hidden", message.length === 0);
+}
+
+function syncFrequencyAnnotationControls(corpus: AnalysisCorpus | null = state.analysisCorpus): void {
+  const annotationAvailable = corpus?.annotationAvailable === true;
+  const lemmaOption = dom.frequencyGroupBySelect.querySelector<HTMLOptionElement>('option[value="lemma"]');
+  if (lemmaOption) {
+    lemmaOption.disabled = !annotationAvailable;
+    lemmaOption.textContent = annotationAvailable ? "Lemma" : "Lemma (annotation unavailable)";
+  }
+  if (!annotationAvailable && dom.frequencyGroupBySelect.value === "lemma") {
+    dom.frequencyGroupBySelect.value = "surface";
+  }
+  dom.frequencyGroupBySelect.title = annotationAvailable ? "" : ANNOTATION_UNAVAILABLE_MESSAGE;
+
+  const anyPosOption = dom.frequencyPosFilterSelect.querySelector<HTMLOptionElement>('option[value=""]');
+  if (anyPosOption) {
+    anyPosOption.textContent = annotationAvailable ? "Any POS" : "Annotation unavailable";
+  }
+  if (!annotationAvailable) {
+    dom.frequencyPosFilterSelect.value = "";
+  }
+  dom.frequencyPosFilterSelect.disabled = !annotationAvailable;
+  dom.frequencyPosFilterSelect.title = annotationAvailable ? "" : ANNOTATION_UNAVAILABLE_MESSAGE;
 }
 
 function currentFrequencyTokenClassFilter(): FrequencyTokenClassFilter {
@@ -1527,6 +1556,11 @@ function currentFrequencyCaseFold(): boolean {
 
 function currentFrequencyLanguage(): string | null {
   return currentFrequencyGroupMode() === "stem" ? dom.frequencyLanguageSelect.value : null;
+}
+
+function currentFrequencyPosFilter(): string | null {
+  const value = dom.frequencyPosFilterSelect.value.trim();
+  return value.length === 0 ? null : value;
 }
 
 function syncFrequencyCaseFoldToggle(): void {
@@ -1556,6 +1590,8 @@ function frequencyGroupingSummary(): string {
   switch (currentFrequencyGroupMode()) {
     case "surface":
       return currentFrequencyCaseFold() ? "case-folded surface forms" : "surface forms";
+    case "lemma":
+      return currentFrequencyCaseFold() ? "case-folded lemmas" : "lemmas";
     case "stem":
       return `${dom.frequencyLanguageSelect.selectedOptions[0]?.textContent ?? "selected language"} stems`;
   }
@@ -1745,6 +1781,7 @@ async function refreshFrequencyPage(resetOffset = true): Promise<void> {
   if (!corpus) {
     return;
   }
+  syncFrequencyAnnotationControls(corpus);
   if (resetOffset) {
     frequencyPageOffset = 0;
   }
@@ -1768,6 +1805,7 @@ async function refreshFrequencyPage(resetOffset = true): Promise<void> {
         groupBy: currentFrequencyGroupMode(),
         caseFold: currentFrequencyCaseFold(),
         language: currentFrequencyLanguage(),
+        posFilter: currentFrequencyPosFilter(),
         sortKey: frequencySortKey,
         sortDirection: frequencySortDirection,
         offset: frequencyPageOffset,
@@ -1808,9 +1846,10 @@ function renderFrequencyList(): void {
   dom.frequencyTableBody.replaceChildren();
   dom.frequencyLimitNote.textContent = "";
   renderFrequencySearchError(frequencyQueryFailure);
-  renderFrequencyQueryNotice(frequencyPage);
 
   const corpus = state.analysisCorpus;
+  syncFrequencyAnnotationControls(corpus);
+  renderFrequencyQueryNotice(frequencyPage);
   renderFrequencyScopeControl(corpus);
   if (!corpus) {
     dom.frequencyResultCount.textContent = "";
@@ -1831,7 +1870,7 @@ function renderFrequencyList(): void {
   if (!frequencyPage) {
     dom.frequencySummary.textContent = frequencyQueryFailure
       ? "Frequency query failed."
-      : "Querying the Rust analysis index...";
+      : "Querying the analysis...";
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = FREQUENCY_TABLE_COLUMN_COUNT;
@@ -1988,6 +2027,16 @@ export function refreshAnalyseWorkbench(): void {
   }
 }
 
+function analysisLanguageOverrides(indices: number[] | null): Record<number, string> {
+  const language = dom.analyseLanguageOverrideSelect.value.trim();
+  if (language.length === 0) {
+    return {};
+  }
+  const targetIndices = indices
+    ?? Array.from({ length: state.projectCorpusFileCount }, (_, index) => index);
+  return Object.fromEntries(targetIndices.map((index) => [index, language]));
+}
+
 async function handleBuildAnalysisCorpus(): Promise<void> {
   if (analysisBuildInProgress) {
     dom.analyseBuildButton.disabled = true;
@@ -2003,6 +2052,7 @@ async function handleBuildAnalysisCorpus(): Promise<void> {
 
   const indices = state.activeProject ? null : state.allFiles.map((_, index) => index);
   const buildSignature = analysisBuildSignature();
+  const languageOverrides = analysisLanguageOverrides(indices);
 
   analysisNotice = null;
 
@@ -2033,6 +2083,7 @@ async function handleBuildAnalysisCorpus(): Promise<void> {
       state.currentCorpusVersion,
       buildSignature,
       effectiveCleaningConfig(),
+      languageOverrides,
     );
     if (analysisBuildGeneration !== buildGeneration) {
       return;
@@ -2460,15 +2511,18 @@ export function initWorkbenchSwitcher(): void {
   dom.frequencyMatchModeSelect.addEventListener("change", () => void refreshFrequencyPage());
   dom.frequencyMinInput.addEventListener("input", scheduleFrequencyRefresh);
   dom.frequencyGroupBySelect.addEventListener("change", () => {
+    syncFrequencyAnnotationControls();
     syncFrequencyCaseFoldToggle();
     void refreshFrequencyPage();
   });
+  syncFrequencyAnnotationControls();
   syncFrequencyCaseFoldToggle();
   dom.frequencyCaseFoldInput.addEventListener("change", () => {
     syncFrequencyCaseFoldToggle();
     void refreshFrequencyPage();
   });
   dom.frequencyLanguageSelect.addEventListener("change", () => void refreshFrequencyPage());
+  dom.frequencyPosFilterSelect.addEventListener("change", () => void refreshFrequencyPage());
   dom.frequencyTokenClassSelect.addEventListener("change", () => void refreshFrequencyPage());
   syncFrequencyStopwordsToggle();
   dom.frequencyHideStopwordsInput.addEventListener("change", () => {

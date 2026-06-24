@@ -1,8 +1,11 @@
 //! Rust-owned corpus analysis and bounded query APIs.
 
+use crate::annotation::{LemmaTable, UniversalPos};
 use crate::clean::CleaningConfig;
+use crate::language::detect_and_resolve;
 use crate::scan::{DocumentRecord, DocumentType};
 use crate::tokenization::{TokenizationConfig, tokenize};
+use rayon::prelude::*;
 use regex::Regex;
 use rust_stemmers::{Algorithm, Stemmer};
 use serde::{Deserialize, Serialize};
@@ -468,6 +471,7 @@ pub struct AnalysisBuildOptions {
     pub build_signature: String,
     pub processing_config_signature: String,
     pub overview_context: CorpusOverviewContext,
+    pub udpipe_model_dir: Option<std::path::PathBuf>,
     /// Per-document language override keyed by document index (0-based in the
     /// original records slice). When present, this always wins over detection.
     pub language_overrides: std::collections::HashMap<usize, String>,
@@ -481,6 +485,7 @@ pub struct CorpusOverview {
     pub source_count: usize,
     pub total_tokens: u64,
     pub total_types: usize,
+    pub annotation_available: bool,
     pub input_text_source: AnalysisInputSource,
     pub built_at: String,
     pub build_signature: String,
@@ -506,6 +511,8 @@ pub struct CorpusOverview {
 struct AnalysisDocument {
     summary: AnalysisDocumentSummary,
     surface_term_counts: Vec<(u32, u64)>,
+    annotated_term_counts: Vec<AnnotatedTermCount>,
+    annotation_available: bool,
     mattr: Option<f64>,
     mtld: Option<f64>,
 }
@@ -525,6 +532,14 @@ struct AnalysisSurfaceTerm {
     document_counts: Vec<(usize, u64)>,
 }
 
+#[derive(Debug, Clone)]
+struct AnnotatedTermCount {
+    surface_term_id: u32,
+    lemma_id: u32,
+    upos: UniversalPos,
+    count: u64,
+}
+
 struct AnalysisBuildMetadata {
     source_count: usize,
     total_tokens: u64,
@@ -540,11 +555,50 @@ struct AnalysisBuildMetadata {
     overview_context: CorpusOverviewContext,
 }
 
+struct AnalysisBuildProduct {
+    corpus: AnalysisCorpus,
+    #[cfg(test)]
+    terms: Vec<AnalysisTerm>,
+}
+
+enum LoadedAnalysisInput<'record> {
+    Ready {
+        original_record_index: usize,
+        record: &'record DocumentRecord,
+        text: String,
+    },
+    Skipped,
+}
+
+enum MappedAnalysisInput<'record> {
+    Ready(MappedAnalysisDocument<'record>),
+    Skipped,
+}
+
+struct MappedAnalysisDocument<'record> {
+    record: &'record DocumentRecord,
+    prepared_terms: Vec<LocalTermCount>,
+    surface_terms: Vec<LocalTermCount>,
+    token_count: u64,
+    mattr: Option<f64>,
+    mtld: Option<f64>,
+    language: Option<String>,
+    language_confidence: Option<f64>,
+    language_is_overridden: bool,
+}
+
+struct LocalTermCount {
+    token: String,
+    count: u64,
+    first_token_position: u64,
+}
+
 /// Sparse Rust-owned analysis index.
 #[derive(Debug, Clone)]
 pub struct AnalysisCorpus {
     documents: Vec<AnalysisDocument>,
     surface_terms: Vec<AnalysisSurfaceTerm>,
+    lemma_table: LemmaTable,
     overview: CorpusOverview,
 }
 
@@ -1356,6 +1410,10 @@ fn build_overview(
     };
     debug_assert_eq!(band_10plus_count, frequent_terms.len());
     let document_count = documents.len();
+    let annotation_available = !documents.is_empty()
+        && documents
+            .iter()
+            .all(|document| document.annotation_available);
     let (df_in_1_count, df_in_2_to_n_minus_1_count, df_in_all_count) = if document_count == 0 {
         (0, 0, 0)
     } else if document_count == 1 {
@@ -1569,6 +1627,7 @@ fn build_overview(
         source_count: sources_in_project.unwrap_or(metadata.source_count),
         total_tokens,
         total_types,
+        annotation_available,
         input_text_source: metadata.input_text_source,
         built_at: metadata.built_at.clone(),
         build_signature: metadata.build_signature,
@@ -1691,7 +1750,9 @@ fn build_overview(
             case_handling: Some(
                 "Surface case preserved; NFC Unicode lowercase aggregation keys".to_string(),
             ),
-            lemmatisation: Some("Not applied".to_string()),
+            lemmatisation: Some(
+                "Surface-only build; lemma/POS annotation is not built yet.".to_string(),
+            ),
             number_punctuation_handling: Some(
                 "Numbers retained; decimal points and thousands separators split; standalone punctuation excluded from corpus metrics"
                     .to_string(),
@@ -1712,9 +1773,25 @@ pub fn build_analysis_corpus<TextLoader, Progress>(
     records: &[DocumentRecord],
     options: AnalysisBuildOptions,
     cancel: &AtomicBool,
+    load_text: TextLoader,
+    report_progress: Progress,
+) -> Result<AnalysisCorpus, AnalysisBuildError>
+where
+    TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
+    Progress: FnMut(AnalysisBuildProgress),
+{
+    build_analysis_corpus_with_mapping(records, options, cancel, load_text, report_progress, true)
+        .map(|product| product.corpus)
+}
+
+fn build_analysis_corpus_with_mapping<TextLoader, Progress>(
+    records: &[DocumentRecord],
+    options: AnalysisBuildOptions,
+    cancel: &AtomicBool,
     mut load_text: TextLoader,
     mut report_progress: Progress,
-) -> Result<AnalysisCorpus, AnalysisBuildError>
+    parallel_map: bool,
+) -> Result<AnalysisBuildProduct, AnalysisBuildError>
 where
     TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
     Progress: FnMut(AnalysisBuildProgress),
@@ -1724,7 +1801,8 @@ where
         build_signature,
         processing_config_signature,
         overview_context,
-        language_overrides: _,
+        udpipe_model_dir: _udpipe_model_dir,
+        language_overrides,
     } = options;
 
     report_progress(AnalysisBuildProgress {
@@ -1735,15 +1813,6 @@ where
         current_phase: AnalysisBuildPhase::LoadingSources,
     });
 
-    let mut documents = Vec::with_capacity(records.len());
-    let mut terms = Vec::<AnalysisTerm>::new();
-    let mut term_index = HashMap::<String, u32>::new();
-    let mut surface_terms = Vec::<AnalysisSurfaceTerm>::new();
-    let mut surface_term_index = HashMap::<String, u32>::new();
-    let mut total_tokens = 0u64;
-    let mut growth_tokens = 0u64;
-    let mut next_growth_checkpoint = 1u64;
-    let mut vocabulary_growth = Vec::<VocabularyGrowthPoint>::new();
     let mut skipped_documents = 0usize;
     let mut skipped_pdf_documents = 0usize;
     let mut processed_documents = 0usize;
@@ -1756,14 +1825,16 @@ where
         current_phase: AnalysisBuildPhase::ReadingFiles,
     });
 
-    let mut ordered_records = records.iter().collect::<Vec<_>>();
+    let mut ordered_records = records.iter().enumerate().collect::<Vec<_>>();
     ordered_records.sort_by(|left, right| {
-        left.relative_path
-            .cmp(&right.relative_path)
-            .then_with(|| left.source_path.cmp(&right.source_path))
+        left.1
+            .relative_path
+            .cmp(&right.1.relative_path)
+            .then_with(|| left.1.source_path.cmp(&right.1.source_path))
     });
 
-    for (record_index, record) in ordered_records.into_iter().enumerate() {
+    let mut loaded_inputs = Vec::with_capacity(records.len());
+    for (record_index, (original_record_index, record)) in ordered_records.into_iter().enumerate() {
         if cancel.load(AtomicOrdering::Relaxed) {
             return Err(AnalysisBuildError::Cancelled);
         }
@@ -1779,120 +1850,112 @@ where
             }
             AnalysisInputProvenance::EmptyOrFailed => None,
         };
-        let Some(text) = text.filter(|value| !value.trim().is_empty()) else {
+        if let Some(text) = text.filter(|value| !value.trim().is_empty()) {
+            loaded_inputs.push(LoadedAnalysisInput::Ready {
+                original_record_index,
+                record,
+                text,
+            });
+        } else {
             skipped_documents += 1;
             if record.document_type == DocumentType::Pdf {
                 skipped_pdf_documents += 1;
             }
+            loaded_inputs.push(LoadedAnalysisInput::Skipped);
             report_progress(AnalysisBuildProgress {
                 files_done: record_index + 1,
                 files_total: records.len(),
-                tokens_seen: total_tokens,
-                types_seen: terms.len(),
+                tokens_seen: 0,
+                types_seen: 0,
                 current_phase: AnalysisBuildPhase::ReadingFiles,
             });
             continue;
-        };
-        let document_id = u32::try_from(documents.len()).map_err(|_| {
-            AnalysisBuildError::Message(
-                "Analysis contains more than u32::MAX documents.".to_string(),
-            )
-        })?;
-        let tokenization_config = TokenizationConfig::default();
-        let tokens = analysis_word_tokens(&text, document_id, &tokenization_config);
-        let token_keys = tokens
-            .iter()
-            .map(|token| token.aggregation_key(&tokenization_config))
-            .collect::<Vec<_>>();
-        let document_mattr = mattr(&token_keys, MATTR_WINDOW_TOKENS);
-        let document_mtld = (token_keys.len() >= MTLD_MIN_DOCUMENT_TOKENS)
-            .then(|| mtld(&token_keys, MTLD_TTR_THRESHOLD))
-            .flatten();
-        let mut document_terms = HashMap::<u32, u64>::new();
-        for token in &token_keys {
-            let term_id = if let Some(&term_id) = term_index.get(token) {
-                term_id
-            } else {
-                let term_id = u32::try_from(terms.len()).map_err(|_| {
-                    AnalysisBuildError::Message(
-                        "Analysis vocabulary contains more than u32::MAX types.".to_string(),
-                    )
-                })?;
-                term_index.insert(token.clone(), term_id);
-                terms.push(AnalysisTerm {
-                    token: token.clone(),
-                    frequency: 0,
-                    document_frequency: 0,
-                    document_counts: Vec::new(),
-                    dispersion: 0.0,
-                });
-                term_id
-            };
-            *document_terms.entry(term_id).or_default() += 1;
-            growth_tokens += 1;
-            if growth_tokens >= next_growth_checkpoint {
-                vocabulary_growth.push(VocabularyGrowthPoint {
-                    tokens: growth_tokens,
-                    types: terms.len(),
-                });
-                next_growth_checkpoint = next_growth_checkpoint.saturating_mul(2);
-            }
         }
-        let mut document_surface_terms = HashMap::<u32, u64>::new();
-        for surface in tokens.iter().map(|token| token.surface) {
-            let surface = surface.to_string();
-            let term_id = if let Some(&term_id) = surface_term_index.get(&surface) {
-                term_id
-            } else {
-                let term_id = u32::try_from(surface_terms.len()).map_err(|_| {
-                    AnalysisBuildError::Message(
-                        "Analysis surface vocabulary contains more than u32::MAX types."
-                            .to_string(),
-                    )
-                })?;
-                surface_term_index.insert(surface.clone(), term_id);
-                surface_terms.push(AnalysisSurfaceTerm {
-                    token: surface,
-                    document_counts: Vec::new(),
-                });
-                term_id
-            };
-            *document_surface_terms.entry(term_id).or_default() += 1;
-        }
-        let token_count = document_terms.values().sum::<u64>();
-        for (term_id, count) in document_terms {
-            let term = &mut terms[term_id as usize];
-            term.frequency += count;
-            term.document_frequency += 1;
-            term.document_counts.push((document_id as usize, count));
-        }
-        let mut surface_sparse_counts = Vec::with_capacity(document_surface_terms.len());
-        for (term_id, count) in document_surface_terms {
-            let term = &mut surface_terms[term_id as usize];
-            term.document_counts.push((document_id as usize, count));
-            surface_sparse_counts.push((term_id, count));
-        }
-        surface_sparse_counts.sort_unstable_by_key(|(term_id, _)| *term_id);
-        total_tokens += token_count;
-        let (language, language_confidence, language_is_overridden) = {
-            // Language detection is a Phase A hook available for the desktop layer.
-            // In the pure build we store None — the desktop Tauri command passes
-            // language overrides and runs detection externally.
-            (None, None, false)
-        };
-        documents.push(AnalysisDocument {
-            summary: document_summary(
-                record,
-                document_id as usize,
-                token_count,
-                language,
-                language_confidence,
-                language_is_overridden,
-            ),
-            surface_term_counts: surface_sparse_counts,
-            mattr: document_mattr,
-            mtld: document_mtld,
+        report_progress(AnalysisBuildProgress {
+            files_done: record_index + 1,
+            files_total: records.len(),
+            tokens_seen: 0,
+            types_seen: 0,
+            current_phase: AnalysisBuildPhase::ReadingFiles,
         });
+    }
+
+    let mapped_inputs =
+        map_loaded_analysis_inputs(loaded_inputs, &language_overrides, cancel, parallel_map)?;
+
+    let mut documents = Vec::with_capacity(records.len().saturating_sub(skipped_documents));
+    let mut terms = Vec::<AnalysisTerm>::new();
+    let mut term_index = HashMap::<String, u32>::new();
+    let mut surface_terms = Vec::<AnalysisSurfaceTerm>::new();
+    let mut surface_term_index = HashMap::<String, u32>::new();
+    let lemma_table = LemmaTable::new();
+    let mut total_tokens = 0u64;
+    let mut growth_tokens = 0u64;
+    let mut next_growth_checkpoint = 1u64;
+    let mut vocabulary_growth = Vec::<VocabularyGrowthPoint>::new();
+
+    report_progress(AnalysisBuildProgress {
+        files_done: 0,
+        files_total: records.len(),
+        tokens_seen: 0,
+        types_seen: 0,
+        current_phase: AnalysisBuildPhase::Tokenising,
+    });
+
+    for (record_index, input) in mapped_inputs.iter().enumerate() {
+        if cancel.load(AtomicOrdering::Relaxed) {
+            return Err(AnalysisBuildError::Cancelled);
+        }
+        if let MappedAnalysisInput::Ready(mapped_document) = input {
+            let document_id = u32::try_from(documents.len()).map_err(|_| {
+                AnalysisBuildError::Message(
+                    "Analysis contains more than u32::MAX documents.".to_string(),
+                )
+            })?;
+            let document_term_counts = assign_prepared_term_ids(
+                mapped_document,
+                &mut term_index,
+                &mut terms,
+                &mut growth_tokens,
+                &mut next_growth_checkpoint,
+                &mut vocabulary_growth,
+            )?;
+            let mut surface_sparse_counts = Vec::with_capacity(mapped_document.surface_terms.len());
+            for local_term in &mapped_document.surface_terms {
+                let term_id = surface_term_id(
+                    &local_term.token,
+                    &mut surface_term_index,
+                    &mut surface_terms,
+                )?;
+                surface_terms[term_id as usize]
+                    .document_counts
+                    .push((document_id as usize, local_term.count));
+                surface_sparse_counts.push((term_id, local_term.count));
+            }
+            surface_sparse_counts.sort_unstable_by_key(|(term_id, _)| *term_id);
+            for (term_id, count) in document_term_counts {
+                let term = &mut terms[term_id as usize];
+                term.frequency += count;
+                term.document_frequency += 1;
+                term.document_counts.push((document_id as usize, count));
+            }
+            total_tokens += mapped_document.token_count;
+            documents.push(AnalysisDocument {
+                summary: document_summary(
+                    mapped_document.record,
+                    document_id as usize,
+                    mapped_document.token_count,
+                    mapped_document.language.clone(),
+                    mapped_document.language_confidence,
+                    mapped_document.language_is_overridden,
+                ),
+                surface_term_counts: surface_sparse_counts,
+                annotated_term_counts: Vec::new(),
+                annotation_available: false,
+                mattr: mapped_document.mattr,
+                mtld: mapped_document.mtld,
+            });
+        }
         report_progress(AnalysisBuildProgress {
             files_done: record_index + 1,
             files_total: records.len(),
@@ -1962,11 +2025,222 @@ where
         },
     );
 
-    Ok(AnalysisCorpus {
-        documents,
-        surface_terms,
-        overview,
+    Ok(AnalysisBuildProduct {
+        corpus: AnalysisCorpus {
+            documents,
+            surface_terms,
+            lemma_table,
+            overview,
+        },
+        #[cfg(test)]
+        terms,
     })
+}
+
+fn map_loaded_analysis_inputs<'record>(
+    loaded_inputs: Vec<LoadedAnalysisInput<'record>>,
+    language_overrides: &HashMap<usize, String>,
+    cancel: &AtomicBool,
+    parallel_map: bool,
+) -> Result<Vec<MappedAnalysisInput<'record>>, AnalysisBuildError> {
+    if parallel_map {
+        loaded_inputs
+            .into_par_iter()
+            .map(|input| map_loaded_analysis_input(input, language_overrides, cancel))
+            .collect()
+    } else {
+        loaded_inputs
+            .into_iter()
+            .map(|input| map_loaded_analysis_input(input, language_overrides, cancel))
+            .collect()
+    }
+}
+
+fn map_loaded_analysis_input<'record>(
+    input: LoadedAnalysisInput<'record>,
+    language_overrides: &HashMap<usize, String>,
+    cancel: &AtomicBool,
+) -> Result<MappedAnalysisInput<'record>, AnalysisBuildError> {
+    if cancel.load(AtomicOrdering::Relaxed) {
+        return Err(AnalysisBuildError::Cancelled);
+    }
+    match input {
+        LoadedAnalysisInput::Ready {
+            original_record_index,
+            record,
+            text,
+        } => {
+            let tokenization_config = TokenizationConfig::default();
+            let tokens = analysis_word_tokens(&text, 0, &tokenization_config);
+            let token_keys = tokens
+                .iter()
+                .map(|token| token.aggregation_key(&tokenization_config))
+                .collect::<Vec<_>>();
+            let document_mattr = mattr(&token_keys, MATTR_WINDOW_TOKENS);
+            let document_mtld = (token_keys.len() >= MTLD_MIN_DOCUMENT_TOKENS)
+                .then(|| mtld(&token_keys, MTLD_TTR_THRESHOLD))
+                .flatten();
+            let prepared_terms = collect_local_term_counts(token_keys.iter().cloned());
+            let surface_terms =
+                collect_local_term_counts(tokens.iter().map(|token| token.surface.to_string()));
+            drop(tokens);
+            let document_language = detect_and_resolve(
+                &text,
+                language_overrides
+                    .get(&original_record_index)
+                    .map(String::as_str),
+            );
+            Ok(MappedAnalysisInput::Ready(MappedAnalysisDocument {
+                record,
+                token_count: token_keys.len() as u64,
+                prepared_terms,
+                surface_terms,
+                mattr: document_mattr,
+                mtld: document_mtld,
+                language: Some(document_language.resolution.effective_language),
+                language_confidence: document_language.resolution.confidence,
+                language_is_overridden: document_language.resolution.is_overridden,
+            }))
+        }
+        LoadedAnalysisInput::Skipped => Ok(MappedAnalysisInput::Skipped),
+    }
+}
+
+fn collect_local_term_counts(tokens: impl Iterator<Item = String>) -> Vec<LocalTermCount> {
+    let mut term_lookup = HashMap::<String, usize>::new();
+    let mut terms = Vec::<LocalTermCount>::new();
+    for (index, token) in tokens.enumerate() {
+        if let Some(&term_index) = term_lookup.get(&token) {
+            terms[term_index].count += 1;
+        } else {
+            let term_index = terms.len();
+            term_lookup.insert(token.clone(), term_index);
+            terms.push(LocalTermCount {
+                token,
+                count: 1,
+                first_token_position: index as u64 + 1,
+            });
+        }
+    }
+    terms
+}
+
+fn assign_prepared_term_ids(
+    document: &MappedAnalysisDocument<'_>,
+    term_index: &mut HashMap<String, u32>,
+    terms: &mut Vec<AnalysisTerm>,
+    growth_tokens: &mut u64,
+    next_growth_checkpoint: &mut u64,
+    vocabulary_growth: &mut Vec<VocabularyGrowthPoint>,
+) -> Result<Vec<(u32, u64)>, AnalysisBuildError> {
+    let document_start_tokens = *growth_tokens;
+    let mut document_term_counts = Vec::with_capacity(document.prepared_terms.len());
+    for local_term in &document.prepared_terms {
+        let first_absolute_position = document_start_tokens
+            .checked_add(local_term.first_token_position)
+            .ok_or_else(|| {
+                AnalysisBuildError::Message(
+                    "Analysis contains more than u64::MAX tokens.".to_string(),
+                )
+            })?;
+        while *next_growth_checkpoint < first_absolute_position {
+            if !record_vocabulary_growth_checkpoint(
+                vocabulary_growth,
+                next_growth_checkpoint,
+                terms.len(),
+            ) {
+                break;
+            }
+        }
+        let term_id = prepared_term_id(&local_term.token, term_index, terms)?;
+        while *next_growth_checkpoint <= first_absolute_position {
+            if !record_vocabulary_growth_checkpoint(
+                vocabulary_growth,
+                next_growth_checkpoint,
+                terms.len(),
+            ) {
+                break;
+            }
+        }
+        document_term_counts.push((term_id, local_term.count));
+    }
+    *growth_tokens = growth_tokens
+        .checked_add(document.token_count)
+        .ok_or_else(|| {
+            AnalysisBuildError::Message("Analysis contains more than u64::MAX tokens.".to_string())
+        })?;
+    while *next_growth_checkpoint <= *growth_tokens {
+        if !record_vocabulary_growth_checkpoint(
+            vocabulary_growth,
+            next_growth_checkpoint,
+            terms.len(),
+        ) {
+            break;
+        }
+    }
+    Ok(document_term_counts)
+}
+
+fn record_vocabulary_growth_checkpoint(
+    vocabulary_growth: &mut Vec<VocabularyGrowthPoint>,
+    next_growth_checkpoint: &mut u64,
+    types: usize,
+) -> bool {
+    vocabulary_growth.push(VocabularyGrowthPoint {
+        tokens: *next_growth_checkpoint,
+        types,
+    });
+    let next = next_growth_checkpoint.saturating_mul(2);
+    if next == *next_growth_checkpoint {
+        return false;
+    }
+    *next_growth_checkpoint = next;
+    true
+}
+
+fn prepared_term_id(
+    token: &str,
+    term_index: &mut HashMap<String, u32>,
+    terms: &mut Vec<AnalysisTerm>,
+) -> Result<u32, AnalysisBuildError> {
+    if let Some(&term_id) = term_index.get(token) {
+        return Ok(term_id);
+    }
+    let term_id = u32::try_from(terms.len()).map_err(|_| {
+        AnalysisBuildError::Message(
+            "Analysis vocabulary contains more than u32::MAX types.".to_string(),
+        )
+    })?;
+    term_index.insert(token.to_string(), term_id);
+    terms.push(AnalysisTerm {
+        token: token.to_string(),
+        frequency: 0,
+        document_frequency: 0,
+        document_counts: Vec::new(),
+        dispersion: 0.0,
+    });
+    Ok(term_id)
+}
+
+fn surface_term_id(
+    token: &str,
+    surface_term_index: &mut HashMap<String, u32>,
+    surface_terms: &mut Vec<AnalysisSurfaceTerm>,
+) -> Result<u32, AnalysisBuildError> {
+    if let Some(&term_id) = surface_term_index.get(token) {
+        return Ok(term_id);
+    }
+    let term_id = u32::try_from(surface_terms.len()).map_err(|_| {
+        AnalysisBuildError::Message(
+            "Analysis surface vocabulary contains more than u32::MAX types.".to_string(),
+        )
+    })?;
+    surface_term_index.insert(token.to_string(), term_id);
+    surface_terms.push(AnalysisSurfaceTerm {
+        token: token.to_string(),
+        document_counts: Vec::new(),
+    });
+    Ok(term_id)
 }
 
 fn selected_document_mask(
@@ -2084,10 +2358,19 @@ struct ResolvedFrequencyGrouping {
     notices: Vec<FrequencyNotice>,
 }
 
-fn resolve_frequency_grouping(query: &FrequencyQuery) -> ResolvedFrequencyGrouping {
+fn resolve_frequency_grouping(
+    query: &FrequencyQuery,
+    annotation_available: bool,
+) -> ResolvedFrequencyGrouping {
     match query.group_by {
         FrequencyGroupMode::Surface => ResolvedFrequencyGrouping {
             group_by: FrequencyGroupMode::Surface,
+            case_fold: query.case_fold,
+            stemmer: None,
+            notices: Vec::new(),
+        },
+        FrequencyGroupMode::Lemma if annotation_available => ResolvedFrequencyGrouping {
+            group_by: FrequencyGroupMode::Lemma,
             case_fold: query.case_fold,
             stemmer: None,
             notices: Vec::new(),
@@ -2097,7 +2380,7 @@ fn resolve_frequency_grouping(query: &FrequencyQuery) -> ResolvedFrequencyGroupi
             // unavailable, we surface a notice and fall back to surface.
             let notices = vec![FrequencyNotice {
                 kind: FrequencyNoticeKind::AnnotationUnavailable,
-                message: "Lemma grouping requires UDPipe annotation. Build the analysis corpus with annotation enabled, or switch to surface/stem grouping."
+                message: "Lemma grouping requires UDPipe annotation for every selected document; surface grouping was used."
                     .to_string(),
             }];
             ResolvedFrequencyGrouping {
@@ -2137,6 +2420,14 @@ fn resolve_frequency_grouping(query: &FrequencyQuery) -> ResolvedFrequencyGroupi
     }
 }
 
+fn selected_documents_have_annotation(corpus: &AnalysisCorpus, selected: &[bool]) -> bool {
+    corpus
+        .documents
+        .iter()
+        .filter(|document| selected[document.summary.id])
+        .all(|document| document.annotation_available)
+}
+
 fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> String {
     match grouping.group_by {
         FrequencyGroupMode::Surface | FrequencyGroupMode::Lemma => {
@@ -2154,6 +2445,23 @@ fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> S
                 .map(|stemmer| stemmer.stem(&folded).into_owned())
                 .unwrap_or(folded)
         }
+    }
+}
+
+fn annotated_frequency_group_key(
+    surface: &str,
+    lemma: &str,
+    grouping: &ResolvedFrequencyGrouping,
+) -> String {
+    match grouping.group_by {
+        FrequencyGroupMode::Lemma => {
+            if grouping.case_fold {
+                case_fold_surface(lemma)
+            } else {
+                lemma.to_string()
+            }
+        }
+        _ => frequency_group_key(surface, grouping),
     }
 }
 
@@ -2194,7 +2502,29 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
         .filter(|document| selected[document.summary.id])
         .map(|document| document.summary.token_count)
         .sum::<u64>();
-    let grouping = resolve_frequency_grouping(query);
+    let requested_pos_filter = query
+        .pos_filter
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let annotation_requested =
+        query.group_by == FrequencyGroupMode::Lemma || requested_pos_filter.is_some();
+    let annotation_available =
+        !annotation_requested || selected_documents_have_annotation(corpus, &selected);
+    let mut grouping = resolve_frequency_grouping(query, annotation_available);
+    let active_pos_filter = if annotation_available {
+        requested_pos_filter
+    } else {
+        if requested_pos_filter.is_some() {
+            grouping.notices.push(FrequencyNotice {
+                kind: FrequencyNoticeKind::PosFilterUnavailable,
+                message:
+                    "POS filtering requires UDPipe annotation for every selected document; the POS filter was not applied."
+                        .to_string(),
+            });
+        }
+        None
+    };
     let token_query = frequency_query_key(&query.query, &grouping);
     let regex = if query.match_mode == FrequencyMatchMode::Regex && !token_query.is_empty() {
         match Regex::new(&token_query) {
@@ -2219,23 +2549,50 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
     };
 
     let mut groups = HashMap::<String, FrequencyAccumulator>::new();
+    let use_annotated_counts =
+        grouping.group_by == FrequencyGroupMode::Lemma || active_pos_filter.is_some();
     for document in corpus
         .documents
         .iter()
         .filter(|document| selected[document.summary.id])
     {
-        for &(surface_term_id, count) in &document.surface_term_counts {
-            let surface = &corpus.surface_terms[surface_term_id as usize].token;
-            if !token_matches_class(surface, query.token_class) {
-                continue;
+        if use_annotated_counts {
+            for annotated_count in &document.annotated_term_counts {
+                if active_pos_filter
+                    .is_some_and(|filter| !annotated_count.upos.matches_filter(filter))
+                {
+                    continue;
+                }
+                let surface = &corpus.surface_terms[annotated_count.surface_term_id as usize].token;
+                if !token_matches_class(surface, query.token_class) {
+                    continue;
+                }
+                let lemma = corpus
+                    .lemma_table
+                    .lookup(annotated_count.lemma_id)
+                    .unwrap_or(surface);
+                let key = annotated_frequency_group_key(surface, lemma, &grouping);
+                let group = groups.entry(key).or_default();
+                group.frequency += annotated_count.count;
+                *group
+                    .document_counts
+                    .entry(document.summary.id)
+                    .or_default() += annotated_count.count;
             }
-            let key = frequency_group_key(surface, &grouping);
-            let group = groups.entry(key).or_default();
-            group.frequency += count;
-            *group
-                .document_counts
-                .entry(document.summary.id)
-                .or_default() += count;
+        } else {
+            for &(surface_term_id, count) in &document.surface_term_counts {
+                let surface = &corpus.surface_terms[surface_term_id as usize].token;
+                if !token_matches_class(surface, query.token_class) {
+                    continue;
+                }
+                let key = frequency_group_key(surface, &grouping);
+                let group = groups.entry(key).or_default();
+                group.frequency += count;
+                *group
+                    .document_counts
+                    .entry(document.summary.id)
+                    .or_default() += count;
+            }
         }
     }
 
@@ -2350,16 +2707,37 @@ pub fn query_term_distribution(
         offset: 0,
         limit: 1,
     };
-    let grouping = resolve_frequency_grouping(&grouping_query);
+    let annotation_available = query.group_by != FrequencyGroupMode::Lemma
+        || selected_documents_have_annotation(corpus, &selected);
+    let grouping = resolve_frequency_grouping(&grouping_query, annotation_available);
     let normalised_token = frequency_query_key(token, &grouping);
     let mut counts = HashMap::<usize, u64>::new();
-    for surface_term in &corpus.surface_terms {
-        if frequency_group_key(&surface_term.token, &grouping) != normalised_token {
-            continue;
+    if grouping.group_by == FrequencyGroupMode::Lemma {
+        for document in corpus
+            .documents
+            .iter()
+            .filter(|document| selected[document.summary.id])
+        {
+            for annotated_count in &document.annotated_term_counts {
+                let surface = &corpus.surface_terms[annotated_count.surface_term_id as usize].token;
+                let lemma = corpus
+                    .lemma_table
+                    .lookup(annotated_count.lemma_id)
+                    .unwrap_or(surface);
+                if annotated_frequency_group_key(surface, lemma, &grouping) == normalised_token {
+                    *counts.entry(document.summary.id).or_default() += annotated_count.count;
+                }
+            }
         }
-        for &(document_id, count) in &surface_term.document_counts {
-            if selected[document_id] {
-                *counts.entry(document_id).or_default() += count;
+    } else {
+        for surface_term in &corpus.surface_terms {
+            if frequency_group_key(&surface_term.token, &grouping) != normalised_token {
+                continue;
+            }
+            for &(document_id, count) in &surface_term.document_counts {
+                if selected[document_id] {
+                    *counts.entry(document_id).or_default() += count;
+                }
             }
         }
     }
@@ -2448,6 +2826,7 @@ mod tests {
             build_signature: "signature".to_string(),
             processing_config_signature: cleaning_config_signature(&cleaning_config),
             overview_context: CorpusOverviewContext::default(),
+            udpipe_model_dir: Some(PathBuf::from("__missing_udpipe_models_for_tests__")),
             language_overrides: std::collections::HashMap::new(),
         }
     }
@@ -2522,6 +2901,352 @@ mod tests {
             .iter()
             .map(|item| (item.token.as_str(), item.frequency))
             .collect()
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct AnalysisCorpusSnapshot {
+        overview: CorpusOverview,
+        documents: Vec<AnalysisDocumentSnapshot>,
+        surface_terms: Vec<(String, Vec<(usize, u64)>)>,
+        prepared_terms: Vec<AnalysisPreparedTermSnapshot>,
+        frequency_by_token: FrequencyPage,
+        frequency_by_frequency: FrequencyPage,
+        alpha_distribution: TermDistributionPage,
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct AnalysisDocumentSnapshot {
+        summary: AnalysisDocumentSummary,
+        surface_term_counts: Vec<(u32, u64)>,
+        annotated_term_counts: Vec<(u32, u32, UniversalPos, u64)>,
+        annotation_available: bool,
+        mattr: Option<f64>,
+        mtld: Option<f64>,
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct AnalysisPreparedTermSnapshot {
+        token: String,
+        frequency: u64,
+        document_frequency: usize,
+        document_counts: Vec<(usize, u64)>,
+        dispersion: f64,
+    }
+
+    fn analysis_product_for(
+        texts: &[(&str, &str)],
+        options: AnalysisBuildOptions,
+        parallel_map: bool,
+    ) -> AnalysisBuildProduct {
+        let records = texts
+            .iter()
+            .map(|(name, _)| record(name))
+            .collect::<Vec<_>>();
+        let text_by_name = texts.iter().copied().collect::<HashMap<_, _>>();
+        build_analysis_corpus_with_mapping(
+            &records,
+            options,
+            &AtomicBool::new(false),
+            |record| {
+                Ok(processed_resolution(
+                    record,
+                    text_by_name
+                        .get(record.source_path.to_str().unwrap())
+                        .copied()
+                        .unwrap_or_default(),
+                ))
+            },
+            |_| {},
+            parallel_map,
+        )
+        .unwrap()
+    }
+
+    fn snapshot_analysis_product(product: &AnalysisBuildProduct) -> AnalysisCorpusSnapshot {
+        let corpus = &product.corpus;
+        let mut frequency_by_frequency_query = base_frequency_query();
+        frequency_by_frequency_query.sort_key = FrequencySortKey::Frequency;
+        frequency_by_frequency_query.sort_direction = SortDirection::Desc;
+        frequency_by_frequency_query.limit = 10;
+        AnalysisCorpusSnapshot {
+            overview: corpus.overview().clone(),
+            documents: corpus
+                .documents
+                .iter()
+                .map(|document| AnalysisDocumentSnapshot {
+                    summary: document.summary.clone(),
+                    surface_term_counts: document.surface_term_counts.clone(),
+                    annotated_term_counts: document
+                        .annotated_term_counts
+                        .iter()
+                        .map(|count| {
+                            (
+                                count.surface_term_id,
+                                count.lemma_id,
+                                count.upos,
+                                count.count,
+                            )
+                        })
+                        .collect(),
+                    annotation_available: document.annotation_available,
+                    mattr: document.mattr,
+                    mtld: document.mtld,
+                })
+                .collect(),
+            surface_terms: corpus
+                .surface_terms
+                .iter()
+                .map(|term| (term.token.clone(), term.document_counts.clone()))
+                .collect(),
+            prepared_terms: product
+                .terms
+                .iter()
+                .map(|term| AnalysisPreparedTermSnapshot {
+                    token: term.token.clone(),
+                    frequency: term.frequency,
+                    document_frequency: term.document_frequency,
+                    document_counts: term.document_counts.clone(),
+                    dispersion: term.dispersion,
+                })
+                .collect(),
+            frequency_by_token: query_frequency_list(corpus, &base_frequency_query()),
+            frequency_by_frequency: query_frequency_list(corpus, &frequency_by_frequency_query),
+            alpha_distribution: query_term_distribution(
+                corpus,
+                "alpha",
+                &TermDistributionQuery {
+                    selection: AnalysisDocumentSelection::default(),
+                    group_by: FrequencyGroupMode::Surface,
+                    case_fold: true,
+                    language: None,
+                    offset: 0,
+                    limit: 10,
+                },
+            ),
+        }
+    }
+
+    fn add_document_annotations(
+        corpus: &mut AnalysisCorpus,
+        document_id: usize,
+        entries: &[(&str, &str, UniversalPos, u64)],
+    ) {
+        let counts = entries
+            .iter()
+            .map(|(surface, lemma, upos, count)| {
+                let surface_term_id = corpus
+                    .surface_terms
+                    .iter()
+                    .position(|term| term.token == *surface)
+                    .expect("test surface term should exist")
+                    as u32;
+                let lemma_id = corpus.lemma_table.intern(lemma);
+                AnnotatedTermCount {
+                    surface_term_id,
+                    lemma_id,
+                    upos: *upos,
+                    count: *count,
+                }
+            })
+            .collect::<Vec<_>>();
+        corpus.documents[document_id].annotation_available = true;
+        corpus.documents[document_id].annotated_term_counts = counts;
+    }
+
+    #[test]
+    fn build_is_surface_only_without_udpipe_models() {
+        let corpus = corpus_for(&[("surface.txt", "Cats cat ran running")]);
+
+        assert!(!corpus.overview().annotation_available);
+        assert_eq!(
+            corpus.overview().build.lemmatisation.as_deref(),
+            Some("Surface-only build; lemma/POS annotation is not built yet.")
+        );
+        assert!(
+            corpus
+                .documents
+                .iter()
+                .all(|document| !document.annotation_available)
+        );
+        assert!(
+            corpus
+                .documents
+                .iter()
+                .all(|document| document.annotated_term_counts.is_empty())
+        );
+
+        let page = query_frequency_list(&corpus, &base_frequency_query());
+        assert_eq!(
+            frequency_tokens(&page),
+            [("Cats", 1), ("cat", 1), ("ran", 1), ("running", 1)]
+        );
+    }
+
+    #[test]
+    fn language_override_skips_detection_in_fast_build() {
+        let records = vec![record("override.txt")];
+        let mut options = build_options();
+        options.language_overrides.insert(0, "en".to_string());
+        let corpus = build_analysis_corpus(
+            &records,
+            options,
+            &AtomicBool::new(false),
+            |record| Ok(processed_resolution(record, "Bonjour le monde")),
+            |_| {},
+        )
+        .unwrap();
+        let summary = &corpus.documents[0].summary;
+
+        assert_eq!(summary.language.as_deref(), Some("en"));
+        assert_eq!(summary.language_confidence, None);
+        assert!(summary.language_is_overridden);
+    }
+
+    #[test]
+    fn parallel_map_matches_sequential_reference_build() {
+        let long_text = (0..130)
+            .map(|index| match index % 5 {
+                0 => "alpha",
+                1 => "beta",
+                2 => "gamma",
+                3 => "delta",
+                _ => "epsilon",
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        let texts = [
+            ("z.txt", "Bonjour le monde alpha"),
+            ("a.txt", long_text.as_str()),
+            ("empty.txt", " \n"),
+            ("b.txt", "Cats cat ran running alpha"),
+        ];
+        let mut options = build_options();
+        options.language_overrides.insert(0, "fr".to_string());
+
+        let sequential = analysis_product_for(&texts, options.clone(), false);
+        let parallel = analysis_product_for(&texts, options, true);
+
+        assert_eq!(
+            snapshot_analysis_product(&parallel),
+            snapshot_analysis_product(&sequential)
+        );
+    }
+
+    #[test]
+    fn golden_fixture_pins_document_and_term_ordering() {
+        let texts = [
+            ("z.txt", "Beta delta alpha"),
+            ("a.txt", "Beta alpha beta"),
+            ("m.txt", "alpha Gamma"),
+            ("empty.txt", " "),
+        ];
+        let mut options = build_options();
+        for index in 0..texts.len() {
+            options.language_overrides.insert(index, "en".to_string());
+        }
+        let product = analysis_product_for(&texts, options, true);
+        let corpus = &product.corpus;
+
+        let summaries = corpus
+            .documents
+            .iter()
+            .map(|document| {
+                (
+                    document.summary.id,
+                    document.summary.relative_path.as_str(),
+                    document.summary.token_count,
+                    document.summary.language.as_deref(),
+                    document.summary.language_confidence,
+                    document.summary.language_is_overridden,
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            summaries,
+            vec![
+                (0, "a.txt", 3, Some("en"), None, true),
+                (1, "m.txt", 2, Some("en"), None, true),
+                (2, "z.txt", 3, Some("en"), None, true),
+            ]
+        );
+
+        let prepared_terms = product
+            .terms
+            .iter()
+            .map(|term| {
+                (
+                    term.token.as_str(),
+                    term.frequency,
+                    term.document_frequency,
+                    term.document_counts.clone(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            prepared_terms,
+            vec![
+                ("beta", 3, 2, vec![(0, 2), (2, 1)]),
+                ("alpha", 3, 3, vec![(0, 1), (1, 1), (2, 1)]),
+                ("gamma", 1, 1, vec![(1, 1)]),
+                ("delta", 1, 1, vec![(2, 1)]),
+            ]
+        );
+
+        let surface_terms = corpus
+            .surface_terms
+            .iter()
+            .map(|term| (term.token.as_str(), term.document_counts.clone()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            surface_terms,
+            vec![
+                ("Beta", vec![(0, 1), (2, 1)]),
+                ("alpha", vec![(0, 1), (1, 1), (2, 1)]),
+                ("beta", vec![(0, 1)]),
+                ("Gamma", vec![(1, 1)]),
+                ("delta", vec![(2, 1)]),
+            ]
+        );
+
+        let document_surface_counts = corpus
+            .documents
+            .iter()
+            .map(|document| {
+                (
+                    document.summary.relative_path.as_str(),
+                    document.surface_term_counts.clone(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            document_surface_counts,
+            vec![
+                ("a.txt", vec![(0, 1), (1, 1), (2, 1)]),
+                ("m.txt", vec![(1, 1), (3, 1)]),
+                ("z.txt", vec![(0, 1), (1, 1), (4, 1)]),
+            ]
+        );
+        assert_eq!(
+            corpus.overview().vocabulary_growth.points,
+            vec![
+                VocabularyGrowthPoint {
+                    tokens: 1,
+                    types: 1,
+                },
+                VocabularyGrowthPoint {
+                    tokens: 2,
+                    types: 2,
+                },
+                VocabularyGrowthPoint {
+                    tokens: 4,
+                    types: 2,
+                },
+                VocabularyGrowthPoint {
+                    tokens: 8,
+                    types: 4,
+                },
+            ]
+        );
     }
 
     #[test]
@@ -2989,6 +3714,118 @@ mod tests {
         );
         assert!(page.notices[0].message.contains("zz"));
         assert_eq!(frequency_tokens(&page), [("Running", 1), ("running", 1)]);
+    }
+
+    #[test]
+    fn frequency_group_by_lemma_uses_annotation() {
+        let mut corpus = corpus_for(&[("lemma.txt", "Cats cat ran running")]);
+        add_document_annotations(
+            &mut corpus,
+            0,
+            &[
+                ("Cats", "cat", UniversalPos::Noun, 1),
+                ("cat", "cat", UniversalPos::Noun, 1),
+                ("ran", "run", UniversalPos::Verb, 1),
+                ("running", "run", UniversalPos::Verb, 1),
+            ],
+        );
+
+        let page = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                group_by: FrequencyGroupMode::Lemma,
+                sort_key: FrequencySortKey::Token,
+                sort_direction: SortDirection::Asc,
+                ..base_frequency_query()
+            },
+        );
+
+        assert!(page.notices.is_empty());
+        assert_eq!(frequency_tokens(&page), [("cat", 2), ("run", 2)]);
+    }
+
+    #[test]
+    fn frequency_pos_filter_uses_annotation() {
+        let mut corpus = corpus_for(&[("pos.txt", "Cats cat ran running")]);
+        add_document_annotations(
+            &mut corpus,
+            0,
+            &[
+                ("Cats", "cat", UniversalPos::Noun, 1),
+                ("cat", "cat", UniversalPos::Noun, 1),
+                ("ran", "run", UniversalPos::Verb, 1),
+                ("running", "run", UniversalPos::Verb, 1),
+            ],
+        );
+
+        let page = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                pos_filter: Some("NOUN".to_string()),
+                sort_key: FrequencySortKey::Token,
+                sort_direction: SortDirection::Asc,
+                ..base_frequency_query()
+            },
+        );
+
+        assert!(page.notices.is_empty());
+        assert_eq!(frequency_tokens(&page), [("Cats", 1), ("cat", 1)]);
+    }
+
+    #[test]
+    fn frequency_lemma_requires_annotation_notice() {
+        let corpus = corpus_for(&[("lemma.txt", "Cats cat")]);
+        assert!(
+            corpus
+                .documents
+                .iter()
+                .all(|document| !document.annotation_available)
+        );
+        assert!(!corpus.overview().annotation_available);
+        let page = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                group_by: FrequencyGroupMode::Lemma,
+                sort_key: FrequencySortKey::Token,
+                sort_direction: SortDirection::Asc,
+                ..base_frequency_query()
+            },
+        );
+
+        assert_eq!(page.notices.len(), 1);
+        assert_eq!(
+            page.notices[0].kind,
+            FrequencyNoticeKind::AnnotationUnavailable
+        );
+        assert_eq!(frequency_tokens(&page), [("Cats", 1), ("cat", 1)]);
+    }
+
+    #[test]
+    fn frequency_pos_filter_requires_annotation_notice() {
+        let corpus = corpus_for(&[("pos.txt", "Cats ran")]);
+        assert!(
+            corpus
+                .documents
+                .iter()
+                .all(|document| !document.annotation_available)
+        );
+        assert!(!corpus.overview().annotation_available);
+        let page = query_frequency_list(
+            &corpus,
+            &FrequencyQuery {
+                pos_filter: Some("NOUN".to_string()),
+                sort_key: FrequencySortKey::Token,
+                sort_direction: SortDirection::Asc,
+                ..base_frequency_query()
+            },
+        );
+
+        assert_eq!(page.notices.len(), 1);
+        assert_eq!(
+            page.notices[0].kind,
+            FrequencyNoticeKind::PosFilterUnavailable
+        );
+        assert_eq!(frequency_tokens(&page), [("Cats", 1), ("ran", 1)]);
     }
 
     #[test]
