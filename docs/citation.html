@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Citation guidelines for the CorpusWright corpus linguistics software.">
+  <title>Citation · CorpusWright</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="icon" href="assets/icon.png">
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('theme');
+      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', savedTheme || systemTheme);
+    })();
+
+    function toggleTheme() {
+      const currentTheme = document.documentElement.getAttribute('data-theme') ||
+                           (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+    }
+  </script>
+</head>
+<body>
+<header class="site-header">
+  <div class="shell nav">
+    <a class="brand" href="index.html"><img class="mark" src="assets/icon-32.png" alt="" width="28" height="28"> CorpusWright</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="method.html">Method</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="technical-docs.html">Docs</a>
+      <a class="nav-cta" href="https://github.com/jhlopesalves/CorpusWright">GitHub</a>
+      <button class="theme-btn" onclick="toggleTheme()" aria-label="Toggle theme">
+        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="section">
+  <div class="shell">
+    <div class="section-lead">
+      <p class="eyebrow">Citation Guidance</p>
+      <h1>Citing CorpusWright in research and teaching</h1>
+      <p class="lede">CorpusWright is open-source research software. If it helps you compile, preprocess, or clean your text corpora for publications, studies, or presentations, please cite the specific version you used.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="shell">
+    <div class="principles">
+      <div style="max-width: var(--prose);">
+        <h3>Preferred citation format (APA)</h3>
+        <p class="muted">Cite the software directly, naming the specific version you used. For example:</p>
+        <p><strong>Lopes, J. H. ([year]). <em>CorpusWright</em> (Version [version]) [Computer software]. <a href="https://github.com/jhlopesalves/CorpusWright">https://github.com/jhlopesalves/CorpusWright</a></strong></p>
+
+        <h3 style="margin-top: 36px;">BibTeX template</h3>
+        <p class="muted">For LaTeX, Pandoc, or reference managers, you can adapt the template below:</p>
+        <pre class="code"><code class="mono">@software{lopes_corpuswright_[year],
+  author  = {Lopes, Jhonatan Henrique},
+  title   = {CorpusWright: a Rust corpus workbench},
+  year    = {[year]},
+  version = {[version]},
+  url     = {https://github.com/jhlopesalves/CorpusWright},
+  note    = {ORCID: 0009-0008-4914-0262}
+}</code></pre>
+
+        <h3 style="margin-top: 36px;">Automatic extraction from GitHub</h3>
+        <p>The repository carries a machine-readable <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/CITATION.cff"><code>CITATION.cff</code></a> metadata file. On the right-hand sidebar of the <a href="https://github.com/jhlopesalves/CorpusWright">CorpusWright GitHub page</a>, you can click the <strong>“Cite this repository”</strong> button to copy the APA citation or export the BibTeX block directly. This widget will always match the latest release's metadata.</p>
+
+        <h3 style="margin-top: 36px;">Version-specific DOI (via Zenodo)</h3>
+        <p>When permanent DOIs (e.g. Zenodo) are minted for official releases, citing the version-specific DOI is preferred to referencing the repository URL. This guarantees that your research references the exact software build, ensuring the reproducibility of your preprocessing pipeline.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="shell foot">
+    <span>CorpusWright is an open, local-first corpus linguistics workbench, currently in public alpha (v0.1.0-alpha.7).</span>
+    <span><a href="https://github.com/jhlopesalves/CorpusWright">View the source on GitHub</a></span>
+  </div>
+</footer>
+
+
+</body>
+</html>
