@@ -15,7 +15,8 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
+use std::time::{Duration, Instant};
 use ts_rs::TS;
 use unicode_normalization::UnicodeNormalization;
 
@@ -30,6 +31,9 @@ const CONCORDANCE_DEFAULT_LIMIT: usize = 100;
 const CONCORDANCE_MAX_LIMIT: usize = 500;
 const ANNOTATED_FREQUENCY_UNAVAILABLE_MESSAGE: &str =
     "Build the annotation cache to enable lemma and POS frequency.";
+const ANNOTATION_TIMING_ENV: &str = "CORPUSWRIGHT_ANNOTATION_TIMING";
+#[cfg(test)]
+static TEST_ANNOTATION_TIMING_ENABLED: AtomicBool = AtomicBool::new(false);
 // These lexical-diversity parameters are provisional and should remain visible in the UI.
 const MATTR_WINDOW_TOKENS: usize = 100;
 const MTLD_TTR_THRESHOLD: f64 = 0.720;
@@ -675,6 +679,9 @@ pub enum AnnotationCacheBuildPhase {
     LoadingModel,
     Annotating,
     WritingCache,
+    Completed,
+    Failed,
+    Cancelled,
 }
 
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
@@ -682,6 +689,244 @@ pub struct AnnotationCacheBuildProgress {
     pub files_done: usize,
     pub files_total: usize,
     pub current_phase: AnnotationCacheBuildPhase,
+}
+
+fn annotation_build_progress(
+    files_done: usize,
+    files_total: usize,
+    current_phase: AnnotationCacheBuildPhase,
+) -> AnnotationCacheBuildProgress {
+    AnnotationCacheBuildProgress {
+        files_done,
+        files_total,
+        current_phase,
+    }
+}
+
+pub(crate) struct AnnotationBuildTimingCounters {
+    internal_surface_rebuild_ns: AtomicU64,
+    manifest_cache_ready_ns: AtomicU64,
+    annotation_input_load_ns: AtomicU64,
+    identity_verification_ns: AtomicU64,
+    in_loop_retokenisation_ns: AtomicU64,
+    udpipe_tag_call_ns: AtomicU64,
+    alignment_ns: AtomicU64,
+    local_counting_ns: AtomicU64,
+    reduce_global_interning_ns: AtomicU64,
+    cache_serialise_ns: AtomicU64,
+    cache_write_ns: AtomicU64,
+    cache_readback_verification_ns: AtomicU64,
+    cache_readback_verification_runs: AtomicU64,
+}
+
+impl AnnotationBuildTimingCounters {
+    fn new() -> Self {
+        Self {
+            internal_surface_rebuild_ns: AtomicU64::new(0),
+            manifest_cache_ready_ns: AtomicU64::new(0),
+            annotation_input_load_ns: AtomicU64::new(0),
+            identity_verification_ns: AtomicU64::new(0),
+            in_loop_retokenisation_ns: AtomicU64::new(0),
+            udpipe_tag_call_ns: AtomicU64::new(0),
+            alignment_ns: AtomicU64::new(0),
+            local_counting_ns: AtomicU64::new(0),
+            reduce_global_interning_ns: AtomicU64::new(0),
+            cache_serialise_ns: AtomicU64::new(0),
+            cache_write_ns: AtomicU64::new(0),
+            cache_readback_verification_ns: AtomicU64::new(0),
+            cache_readback_verification_runs: AtomicU64::new(0),
+        }
+    }
+
+    fn add_duration(bucket: &AtomicU64, duration: Duration) {
+        let nanos = duration.as_nanos().min(u128::from(u64::MAX)) as u64;
+        bucket.fetch_add(nanos, AtomicOrdering::Relaxed);
+    }
+
+    fn load_duration(bucket: &AtomicU64) -> Duration {
+        Duration::from_nanos(bucket.load(AtomicOrdering::Relaxed))
+    }
+
+    fn record_internal_surface_rebuild(&self, duration: Duration) {
+        Self::add_duration(&self.internal_surface_rebuild_ns, duration);
+    }
+
+    fn record_manifest_cache_ready(&self, duration: Duration) {
+        Self::add_duration(&self.manifest_cache_ready_ns, duration);
+    }
+
+    fn record_annotation_input_load(&self, duration: Duration) {
+        Self::add_duration(&self.annotation_input_load_ns, duration);
+    }
+
+    fn record_identity_verification(&self, duration: Duration) {
+        Self::add_duration(&self.identity_verification_ns, duration);
+    }
+
+    fn record_in_loop_retokenisation(&self, duration: Duration) {
+        Self::add_duration(&self.in_loop_retokenisation_ns, duration);
+    }
+
+    fn record_udpipe_tag_call(&self, duration: Duration) {
+        Self::add_duration(&self.udpipe_tag_call_ns, duration);
+    }
+
+    fn record_alignment(&self, duration: Duration) {
+        Self::add_duration(&self.alignment_ns, duration);
+    }
+
+    fn record_local_counting(&self, duration: Duration) {
+        Self::add_duration(&self.local_counting_ns, duration);
+    }
+
+    fn record_reduce_global_interning(&self, duration: Duration) {
+        Self::add_duration(&self.reduce_global_interning_ns, duration);
+    }
+
+    pub(crate) fn record_cache_serialise(&self, duration: Duration) {
+        Self::add_duration(&self.cache_serialise_ns, duration);
+    }
+
+    pub(crate) fn record_cache_write(&self, duration: Duration) {
+        Self::add_duration(&self.cache_write_ns, duration);
+    }
+
+    pub(crate) fn record_cache_readback_verification(&self, duration: Duration) {
+        self.cache_readback_verification_runs
+            .fetch_add(1, AtomicOrdering::Relaxed);
+        Self::add_duration(&self.cache_readback_verification_ns, duration);
+    }
+
+    fn readback_verification_ran(&self) -> bool {
+        self.cache_readback_verification_runs
+            .load(AtomicOrdering::Relaxed)
+            > 0
+    }
+}
+
+fn annotation_timing_enabled() -> bool {
+    #[cfg(test)]
+    if TEST_ANNOTATION_TIMING_ENABLED.load(AtomicOrdering::Relaxed) {
+        return true;
+    }
+
+    std::env::var(ANNOTATION_TIMING_ENV).as_deref() == Ok("1")
+}
+
+fn duration_ms(duration: Duration) -> f64 {
+    duration.as_secs_f64() * 1000.0
+}
+
+fn timing_percent(duration: Duration, total: Duration) -> f64 {
+    if total.is_zero() {
+        0.0
+    } else {
+        duration.as_secs_f64() / total.as_secs_f64() * 100.0
+    }
+}
+
+fn log_annotation_timing_bucket(name: &str, duration: Duration, total: Duration) {
+    eprintln!(
+        "annotation_timing bucket=\"{}\" wall_ms={:.2} pct_total={:.2}",
+        name,
+        duration_ms(duration),
+        timing_percent(duration, total)
+    );
+}
+
+fn log_annotation_build_timings(
+    timing: &AnnotationBuildTimingCounters,
+    total: Duration,
+    documents: usize,
+    tokens: u64,
+    reused_existing: bool,
+    cache_written: bool,
+) {
+    let total_seconds = total.as_secs_f64();
+    let docs_per_sec = if total_seconds > 0.0 {
+        documents as f64 / total_seconds
+    } else {
+        0.0
+    };
+    let tokens_per_sec = if total_seconds > 0.0 {
+        tokens as f64 / total_seconds
+    } else {
+        0.0
+    };
+    let cache_status = if reused_existing { "reused" } else { "rebuilt" };
+
+    eprintln!(
+        "annotation_timing total_wall_ms={:.2} documents={} tokens={} docs_per_sec={:.2} tokens_per_sec={:.2} rayon_workers={} cache={} cache_written={} readback_verification={}",
+        duration_ms(total),
+        documents,
+        tokens,
+        docs_per_sec,
+        tokens_per_sec,
+        rayon::current_num_threads(),
+        cache_status,
+        cache_written,
+        timing.readback_verification_ran()
+    );
+    log_annotation_timing_bucket(
+        "internal surface rebuild",
+        AnnotationBuildTimingCounters::load_duration(&timing.internal_surface_rebuild_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "manifest construction / cache-ready check",
+        AnnotationBuildTimingCounters::load_duration(&timing.manifest_cache_ready_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "annotation input load",
+        AnnotationBuildTimingCounters::load_duration(&timing.annotation_input_load_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "identity verification",
+        AnnotationBuildTimingCounters::load_duration(&timing.identity_verification_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "in-loop re-tokenisation",
+        AnnotationBuildTimingCounters::load_duration(&timing.in_loop_retokenisation_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "UDPipe tag call",
+        AnnotationBuildTimingCounters::load_duration(&timing.udpipe_tag_call_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "alignment",
+        AnnotationBuildTimingCounters::load_duration(&timing.alignment_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "local per-document counting",
+        AnnotationBuildTimingCounters::load_duration(&timing.local_counting_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "reduce + global lemma interning",
+        AnnotationBuildTimingCounters::load_duration(&timing.reduce_global_interning_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "serialise",
+        AnnotationBuildTimingCounters::load_duration(&timing.cache_serialise_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "write",
+        AnnotationBuildTimingCounters::load_duration(&timing.cache_write_ns),
+        total,
+    );
+    log_annotation_timing_bucket(
+        "read-back verification",
+        AnnotationBuildTimingCounters::load_duration(&timing.cache_readback_verification_ns),
+        total,
+    );
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
@@ -810,6 +1055,12 @@ struct WorkerAnnotationDocument {
     source_path: String,
     relative_path: String,
     term_counts: Vec<LocalAnnotatedTermCount>,
+}
+
+#[derive(Clone, Copy)]
+struct AnnotationLayerBuildRuntime<'a> {
+    docs_done: &'a std::sync::atomic::AtomicUsize,
+    timing: Option<&'a AnnotationBuildTimingCounters>,
 }
 
 /// Sparse Rust-owned analysis index.
@@ -2236,7 +2487,9 @@ pub fn build_annotation_layer<TextLoader>(
 where
     TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
 {
-    build_annotation_layer_with_mapping(corpus, records, options, cancel, load_text, true, docs_done)
+    build_annotation_layer_with_mapping(
+        corpus, records, options, cancel, load_text, true, docs_done,
+    )
 }
 
 pub fn build_and_write_annotation_cache<TextLoader, Progress>(
@@ -2251,6 +2504,10 @@ where
     TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String> + Send,
     Progress: FnMut(AnnotationCacheBuildProgress),
 {
+    let total_started = Instant::now();
+    let timing = annotation_timing_enabled().then(AnnotationBuildTimingCounters::new);
+    let timing_ref = timing.as_ref();
+
     let cache_root = analysis_options
         .annotation_cache_root
         .take()
@@ -2259,45 +2516,95 @@ where
 
     let cache_root_str = cache_root.to_string_lossy().into_owned();
 
-    let files_total = records.len();
-    report_progress(AnnotationCacheBuildProgress {
-        files_done: 0,
-        files_total,
-        current_phase: AnnotationCacheBuildPhase::BuildingSurface { phase: "Init".to_string() },
-    });
+    let surface_files_total = records.len();
+    report_progress(annotation_build_progress(
+        0,
+        surface_files_total,
+        AnnotationCacheBuildPhase::BuildingSurface {
+            phase: "Building surface analysis".to_string(),
+        },
+    ));
 
-    let corpus = build_analysis_corpus(records, analysis_options, cancel, &mut load_text, |p| {
-        report_progress(AnnotationCacheBuildProgress {
-            files_done: p.files_done,
-            files_total: p.files_total,
-            current_phase: AnnotationCacheBuildPhase::BuildingSurface { phase: format!("{:?}", p.current_phase) },
-        });
-    })
-        .map_err(|e| {
-        if matches!(e, AnalysisBuildError::Cancelled) {
-            AnnotationCacheBuildError::Cancelled
-        } else {
-            AnnotationCacheBuildError::SurfaceBuildFailed {
-                error: e.to_string(),
-            }
+    let surface_started = Instant::now();
+    let corpus_result = build_analysis_corpus(
+        records,
+        analysis_options,
+        cancel,
+        &mut load_text,
+        |progress| {
+            report_progress(annotation_build_progress(
+                progress.files_done,
+                progress.files_total,
+                AnnotationCacheBuildPhase::BuildingSurface {
+                    phase: format!("{:?}", progress.current_phase),
+                },
+            ));
+        },
+    );
+    if let Some(timing) = timing_ref {
+        timing.record_internal_surface_rebuild(surface_started.elapsed());
+    }
+    let corpus = match corpus_result {
+        Ok(corpus) => corpus,
+        Err(error) => {
+            let cancelled = matches!(&error, AnalysisBuildError::Cancelled);
+            report_progress(annotation_build_progress(
+                0,
+                surface_files_total,
+                if cancelled {
+                    AnnotationCacheBuildPhase::Cancelled
+                } else {
+                    AnnotationCacheBuildPhase::Failed
+                },
+            ));
+            return Err(if cancelled {
+                AnnotationCacheBuildError::Cancelled
+            } else {
+                AnnotationCacheBuildError::SurfaceBuildFailed {
+                    error: error.to_string(),
+                }
+            });
         }
-    })?;
+    };
+
+    let annotation_files_total = corpus.documents.len();
 
     if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        report_progress(annotation_build_progress(
+            0,
+            annotation_files_total,
+            AnnotationCacheBuildPhase::Cancelled,
+        ));
         return Err(AnnotationCacheBuildError::Cancelled);
     }
 
-    let manifest = build_expected_manifest(
+    let manifest_cache_started = Instant::now();
+    let manifest = match build_expected_manifest(
         &corpus,
         records,
         annotation_options.udpipe_model_dir.as_deref(),
         &annotation_options.language_overrides,
-    )
-    .map_err(|e| AnnotationCacheBuildError::ManifestError {
-        error: format!("{:?}", e),
-    })?;
+    ) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            if let Some(timing) = timing_ref {
+                timing.record_manifest_cache_ready(manifest_cache_started.elapsed());
+            }
+            report_progress(annotation_build_progress(
+                0,
+                annotation_files_total,
+                AnnotationCacheBuildPhase::Failed,
+            ));
+            return Err(AnnotationCacheBuildError::ManifestError {
+                error: format!("{:?}", error),
+            });
+        }
+    };
 
     let cache_load = crate::annotation_cache::load_annotation_layer_cache(&cache_root, &manifest);
+    if let Some(timing) = timing_ref {
+        timing.record_manifest_cache_ready(manifest_cache_started.elapsed());
+    }
     if let crate::annotation_cache::AnnotationLayerCacheLoad::Ready(layer) = cache_load {
         let documents_annotated = layer.documents.len();
         let total_annotated_term_count_rows = layer
@@ -2305,6 +2612,23 @@ where
             .iter()
             .map(|doc| doc.term_counts.len())
             .sum();
+
+        report_progress(annotation_build_progress(
+            documents_annotated,
+            annotation_files_total,
+            AnnotationCacheBuildPhase::Completed,
+        ));
+
+        if let Some(timing) = timing_ref {
+            log_annotation_build_timings(
+                timing,
+                total_started.elapsed(),
+                documents_annotated,
+                corpus.overview().total_tokens,
+                true,
+                false,
+            );
+        }
 
         return Ok(AnnotationCacheBuildReport {
             documents_annotated,
@@ -2316,55 +2640,111 @@ where
         });
     }
 
-    report_progress(AnnotationCacheBuildProgress {
-        files_done: 0,
-        files_total,
-        current_phase: AnnotationCacheBuildPhase::LoadingModel,
-    });
+    report_progress(annotation_build_progress(
+        0,
+        annotation_files_total,
+        AnnotationCacheBuildPhase::LoadingModel,
+    ));
 
     let docs_done = std::sync::atomic::AtomicUsize::new(0);
-    
+    report_progress(annotation_build_progress(
+        0,
+        annotation_files_total,
+        AnnotationCacheBuildPhase::Annotating,
+    ));
+
     let layer = std::thread::scope(|s| {
         let handle = s.spawn(|| {
-            build_annotation_layer(&corpus, records, annotation_options, cancel, &mut load_text, &docs_done)
+            build_annotation_layer_with_mapping_timed(
+                &corpus,
+                records,
+                annotation_options,
+                cancel,
+                &mut load_text,
+                true,
+                AnnotationLayerBuildRuntime {
+                    docs_done: &docs_done,
+                    timing: timing_ref,
+                },
+            )
         });
 
         while !handle.is_finished() {
             let done = docs_done.load(std::sync::atomic::Ordering::Relaxed);
-            report_progress(AnnotationCacheBuildProgress {
-                files_done: done,
-                files_total,
-                current_phase: AnnotationCacheBuildPhase::Annotating,
-            });
+            report_progress(annotation_build_progress(
+                done.min(annotation_files_total),
+                annotation_files_total,
+                AnnotationCacheBuildPhase::Annotating,
+            ));
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
 
         handle.join().unwrap()
-    }).map_err(|e| match e {
-        AnnotationLayerBuildError::Cancelled => AnnotationCacheBuildError::Cancelled,
-        AnnotationLayerBuildError::UnsupportedLanguages { languages } => {
-            AnnotationCacheBuildError::UnsupportedLanguages { languages }
-        }
-        other => AnnotationCacheBuildError::AnnotationFailed {
-            error: other.to_string(),
-        },
-    })?;
-
-    report_progress(AnnotationCacheBuildProgress {
-        files_done: files_total,
-        files_total,
-        current_phase: AnnotationCacheBuildPhase::WritingCache,
     });
 
+    let layer = match layer {
+        Ok(layer) => layer,
+        Err(error) => {
+            let cancelled = matches!(&error, AnnotationLayerBuildError::Cancelled);
+            report_progress(annotation_build_progress(
+                docs_done
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                    .min(annotation_files_total),
+                annotation_files_total,
+                if cancelled {
+                    AnnotationCacheBuildPhase::Cancelled
+                } else {
+                    AnnotationCacheBuildPhase::Failed
+                },
+            ));
+            return Err(match error {
+                AnnotationLayerBuildError::Cancelled => AnnotationCacheBuildError::Cancelled,
+                AnnotationLayerBuildError::UnsupportedLanguages { languages } => {
+                    AnnotationCacheBuildError::UnsupportedLanguages { languages }
+                }
+                other => AnnotationCacheBuildError::AnnotationFailed {
+                    error: other.to_string(),
+                },
+            });
+        }
+    };
+
+    report_progress(annotation_build_progress(
+        annotation_files_total,
+        annotation_files_total,
+        AnnotationCacheBuildPhase::Annotating,
+    ));
+
+    report_progress(annotation_build_progress(
+        annotation_files_total,
+        annotation_files_total,
+        AnnotationCacheBuildPhase::WritingCache,
+    ));
+
     if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        report_progress(annotation_build_progress(
+            annotation_files_total,
+            annotation_files_total,
+            AnnotationCacheBuildPhase::Cancelled,
+        ));
         return Err(AnnotationCacheBuildError::Cancelled);
     }
 
-    crate::annotation_cache::write_annotation_layer_cache(&cache_root, &manifest, &layer).map_err(
-        |e| AnnotationCacheBuildError::CacheWriteError {
-            error: format!("{:?}", e),
-        },
-    )?;
+    if let Err(error) = crate::annotation_cache::write_annotation_layer_cache_with_timing(
+        &cache_root,
+        &manifest,
+        &layer,
+        timing_ref,
+    ) {
+        report_progress(annotation_build_progress(
+            annotation_files_total,
+            annotation_files_total,
+            AnnotationCacheBuildPhase::Failed,
+        ));
+        return Err(AnnotationCacheBuildError::CacheWriteError {
+            error: format!("{:?}", error),
+        });
+    }
 
     let documents_annotated = layer.documents.len();
     let total_annotated_term_count_rows = layer
@@ -2372,6 +2752,23 @@ where
         .iter()
         .map(|doc| doc.term_counts.len())
         .sum();
+
+    report_progress(annotation_build_progress(
+        documents_annotated,
+        annotation_files_total,
+        AnnotationCacheBuildPhase::Completed,
+    ));
+
+    if let Some(timing) = timing_ref {
+        log_annotation_build_timings(
+            timing,
+            total_started.elapsed(),
+            documents_annotated,
+            corpus.overview().total_tokens,
+            false,
+            true,
+        );
+    }
 
     Ok(AnnotationCacheBuildReport {
         documents_annotated,
@@ -2563,9 +2960,35 @@ fn build_annotation_layer_with_mapping<TextLoader>(
     records: &[DocumentRecord],
     options: AnnotationLayerBuildOptions,
     cancel: &AtomicBool,
-    mut load_text: TextLoader,
+    load_text: TextLoader,
     parallel_map: bool,
     docs_done: &std::sync::atomic::AtomicUsize,
+) -> Result<AnnotationLayer, AnnotationLayerBuildError>
+where
+    TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
+{
+    build_annotation_layer_with_mapping_timed(
+        corpus,
+        records,
+        options,
+        cancel,
+        load_text,
+        parallel_map,
+        AnnotationLayerBuildRuntime {
+            docs_done,
+            timing: None,
+        },
+    )
+}
+
+fn build_annotation_layer_with_mapping_timed<TextLoader>(
+    corpus: &AnalysisCorpus,
+    records: &[DocumentRecord],
+    options: AnnotationLayerBuildOptions,
+    cancel: &AtomicBool,
+    mut load_text: TextLoader,
+    parallel_map: bool,
+    runtime: AnnotationLayerBuildRuntime<'_>,
 ) -> Result<AnnotationLayer, AnnotationLayerBuildError>
 where
     TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
@@ -2577,6 +3000,7 @@ where
         &options.language_overrides,
         cancel,
         &mut load_text,
+        runtime.timing,
     )?;
     let surface_term_lookup = build_surface_term_lookup(corpus)?;
     let languages_used = inputs
@@ -2593,9 +3017,14 @@ where
         cancel,
         parallel_map,
         &corpus.tokenization,
-        docs_done,
+        runtime,
     )?;
-    reduce_annotation_documents(worker_documents, languages_used.into_iter().collect())
+    let reduce_started = Instant::now();
+    let layer = reduce_annotation_documents(worker_documents, languages_used.into_iter().collect());
+    if let Some(timing) = runtime.timing {
+        timing.record_reduce_global_interning(reduce_started.elapsed());
+    }
+    layer
 }
 
 fn load_annotation_document_inputs<TextLoader>(
@@ -2604,6 +3033,7 @@ fn load_annotation_document_inputs<TextLoader>(
     language_overrides: &HashMap<usize, String>,
     cancel: &AtomicBool,
     load_text: &mut TextLoader,
+    timing: Option<&AnnotationBuildTimingCounters>,
 ) -> Result<Vec<AnnotationDocumentInput>, AnnotationLayerBuildError>
 where
     TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
@@ -2619,8 +3049,13 @@ where
 
         let source_path = record.source_path.to_string_lossy().into_owned();
         let relative_path = record.relative_path.to_string_lossy().into_owned();
+        let load_started = Instant::now();
+        let resolution_result = load_text(record);
+        if let Some(timing) = timing {
+            timing.record_annotation_input_load(load_started.elapsed());
+        }
         let resolution =
-            load_text(record).map_err(|error| AnnotationLayerBuildError::TextLoadFailed {
+            resolution_result.map_err(|error| AnnotationLayerBuildError::TextLoadFailed {
                 source_path: source_path.clone(),
                 error,
             })?;
@@ -2642,6 +3077,7 @@ where
                 ),
             });
         };
+        let verify_started = Instant::now();
         verify_annotation_document_identity(
             analysis_document_index,
             document,
@@ -2650,6 +3086,9 @@ where
             &text,
             &corpus.tokenization,
         )?;
+        if let Some(timing) = timing {
+            timing.record_identity_verification(verify_started.elapsed());
+        }
 
         let language =
             if let Some(override_language) = language_overrides.get(&original_record_index) {
@@ -2786,7 +3225,7 @@ fn annotate_annotation_documents(
     cancel: &AtomicBool,
     parallel_map: bool,
     tokenization_config: &TokenizationConfig,
-    docs_done: &std::sync::atomic::AtomicUsize,
+    runtime: AnnotationLayerBuildRuntime<'_>,
 ) -> Result<Vec<WorkerAnnotationDocument>, AnnotationLayerBuildError> {
     if parallel_map {
         let model_dir = model_dir.to_path_buf();
@@ -2801,9 +3240,12 @@ fn annotate_annotation_documents(
                         manager,
                         cancel,
                         tokenization_config,
+                        runtime.timing,
                     );
                     if result.is_ok() {
-                        docs_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        runtime
+                            .docs_done
+                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     }
                     result
                 },
@@ -2820,9 +3262,12 @@ fn annotate_annotation_documents(
                     &mut manager,
                     cancel,
                     tokenization_config,
+                    runtime.timing,
                 );
                 if result.is_ok() {
-                    docs_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    runtime
+                        .docs_done
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
                 result
             })
@@ -2836,6 +3281,7 @@ fn annotate_annotation_document(
     manager: &mut ModelManager,
     cancel: &AtomicBool,
     tokenization_config: &TokenizationConfig,
+    timing: Option<&AnnotationBuildTimingCounters>,
 ) -> Result<WorkerAnnotationDocument, AnnotationLayerBuildError> {
     if cancel.load(AtomicOrdering::Relaxed) {
         return Err(AnnotationLayerBuildError::Cancelled);
@@ -2850,16 +3296,32 @@ fn annotate_annotation_document(
             reason: "analysis corpus contains more than u32::MAX documents".to_string(),
         }
     })?;
+    let retokenisation_started = Instant::now();
     let tokens = analysis_word_tokens(&input.text, document_id, tokenization_config);
+    if let Some(timing) = timing {
+        timing.record_in_loop_retokenisation(retokenisation_started.elapsed());
+    }
     let token_surfaces = tokens.iter().map(|token| token.surface).collect::<Vec<_>>();
-    let annotated_tokens = manager
-        .tag_and_align(&input.language, &token_surfaces)
-        .map_err(|error| annotation_document_error(input, error))?;
+    let annotated_tokens = if let Some(timing) = timing {
+        manager.tag_and_align_with_timing(
+            &input.language,
+            &token_surfaces,
+            |duration| timing.record_udpipe_tag_call(duration),
+            |duration| timing.record_alignment(duration),
+        )
+    } else {
+        manager.tag_and_align(&input.language, &token_surfaces)
+    }
+    .map_err(|error| annotation_document_error(input, error))?;
+    let counting_started = Instant::now();
     let term_counts = resolve_annotated_tokens_to_local_counts(
         input.analysis_document_index,
         &annotated_tokens,
         surface_term_lookup,
     )?;
+    if let Some(timing) = timing {
+        timing.record_local_counting(counting_started.elapsed());
+    }
 
     Ok(WorkerAnnotationDocument {
         analysis_document_index: input.analysis_document_index,
@@ -4697,7 +5159,8 @@ mod tests {
                 ))
             },
             parallel_map,
-        &std::sync::atomic::AtomicUsize::new(0))
+            &std::sync::atomic::AtomicUsize::new(0),
+        )
         .unwrap();
         (corpus, layer)
     }
@@ -4758,7 +5221,8 @@ mod tests {
             build_ann_options,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         let corpus_cached = build_analysis_corpus(
@@ -5080,6 +5544,7 @@ mod tests {
             &language_overrides,
             &AtomicBool::new(false),
             &mut load_text,
+            None,
         )
         .unwrap();
 
@@ -5131,7 +5596,8 @@ mod tests {
                 ))
             },
             true,
-        &std::sync::atomic::AtomicUsize::new(0));
+            &std::sync::atomic::AtomicUsize::new(0),
+        );
 
         assert_eq!(
             result.unwrap_err(),
@@ -6944,7 +7410,8 @@ mod tests {
                     "The quick brown fox jumps over the lazy dog.",
                 ))
             },
-        &std::sync::atomic::AtomicUsize::new(0))
+            &std::sync::atomic::AtomicUsize::new(0),
+        )
         .unwrap();
 
         // 3. Build manifest and write to cache
@@ -7034,7 +7501,8 @@ mod tests {
                     "The quick brown fox jumps over the lazy dog.",
                 ))
             },
-        &std::sync::atomic::AtomicUsize::new(0))
+            &std::sync::atomic::AtomicUsize::new(0),
+        )
         .unwrap();
 
         // Mess up the documents in layer: make mismatched path/source
@@ -7106,7 +7574,8 @@ mod tests {
                     "The quick brown fox jumps over the lazy dog.",
                 ))
             },
-        &std::sync::atomic::AtomicUsize::new(0))
+            &std::sync::atomic::AtomicUsize::new(0),
+        )
         .unwrap();
 
         // Mess up term/lemma IDs: make surface_term_id out of range
@@ -7195,7 +7664,8 @@ mod tests {
                     "The quick-brown-fox jumps over the lazy dog.",
                 ))
             },
-        &std::sync::atomic::AtomicUsize::new(0))
+            &std::sync::atomic::AtomicUsize::new(0),
+        )
         .unwrap();
 
         crate::annotation_cache::write_annotation_layer_cache(temp_dir.path(), &manifest, &layer)
@@ -7268,7 +7738,8 @@ mod tests {
                     Ok(processed_resolution(record, "The quick brown fox jumps."))
                 }
             },
-        &std::sync::atomic::AtomicUsize::new(0))
+            &std::sync::atomic::AtomicUsize::new(0),
+        )
         .unwrap();
 
         let manifest = build_expected_manifest(
@@ -7367,7 +7838,8 @@ mod tests {
             build_ann_options,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         assert!(report.cache_written);
@@ -7420,7 +7892,8 @@ mod tests {
             build_ann_options,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         let corpus_cached = build_analysis_corpus(
@@ -7454,7 +7927,8 @@ mod tests {
             build_ann_options,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         let cache_file = temp_dir.path().join(format!(
@@ -7506,7 +7980,8 @@ mod tests {
             build_ann_options1,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         let mut options2 = build_options();
@@ -7522,7 +7997,8 @@ mod tests {
             build_ann_options2,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         let cache_file1 = temp_dir1.path().join(format!(
@@ -7547,6 +8023,57 @@ mod tests {
     }
 
     #[test]
+    fn test_annotation_timing_does_not_change_cache_output() {
+        struct TimingReset;
+        impl Drop for TimingReset {
+            fn drop(&mut self) {
+                TEST_ANNOTATION_TIMING_ENABLED.store(false, AtomicOrdering::Relaxed);
+            }
+        }
+
+        let _reset = TimingReset;
+        let records = vec![record("doc.txt")];
+
+        let build_cache = |cache_root: &std::path::Path| {
+            let mut options = build_options();
+            options.annotation_cache_root = Some(cache_root.to_path_buf());
+            options.udpipe_model_dir = Some(default_model_dir());
+            let build_ann_options = AnnotationLayerBuildOptions {
+                udpipe_model_dir: options.udpipe_model_dir.clone(),
+                language_overrides: options.language_overrides.clone(),
+            };
+
+            build_and_write_annotation_cache(
+                &records,
+                options,
+                build_ann_options,
+                &AtomicBool::new(false),
+                |record| Ok(processed_resolution(record, "The quick brown fox.")),
+                |_| {},
+            )
+            .unwrap();
+
+            let cache_file = cache_root.join(format!(
+                "annotation-layer.v{}.json",
+                crate::annotation_cache::ANNOTATION_LAYER_CACHE_FILE_VERSION
+            ));
+            let bytes = std::fs::read(cache_file).unwrap();
+            serde_json::from_slice::<crate::annotation_cache::AnnotationLayerCacheEnvelope>(&bytes)
+                .unwrap()
+        };
+
+        let untimed_dir = tempfile::tempdir().unwrap();
+        TEST_ANNOTATION_TIMING_ENABLED.store(false, AtomicOrdering::Relaxed);
+        let untimed = build_cache(untimed_dir.path());
+
+        let timed_dir = tempfile::tempdir().unwrap();
+        TEST_ANNOTATION_TIMING_ENABLED.store(true, AtomicOrdering::Relaxed);
+        let timed = build_cache(timed_dir.path());
+
+        assert_eq!(untimed, timed);
+    }
+
+    #[test]
     fn test_ready_cache_skips_rebuild() {
         let temp_dir = tempfile::tempdir().unwrap();
         let records = vec![record("doc.txt")];
@@ -7565,7 +8092,8 @@ mod tests {
             build_ann_options.clone(),
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         assert!(report1.cache_written);
@@ -7583,7 +8111,8 @@ mod tests {
             build_ann_options,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         assert!(!report2.cache_written);
@@ -7596,6 +8125,74 @@ mod tests {
 
         let mtime2 = std::fs::metadata(&cache_file).unwrap().modified().unwrap();
         assert_eq!(mtime1, mtime2);
+    }
+
+    #[test]
+    fn test_annotation_cache_build_reports_phase_progress() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let records = vec![record("doc1.txt"), record("doc2.txt")];
+        let mut options = build_options();
+        options.annotation_cache_root = Some(temp_dir.path().to_path_buf());
+        options.udpipe_model_dir = Some(default_model_dir());
+
+        let build_ann_options = AnnotationLayerBuildOptions {
+            udpipe_model_dir: options.udpipe_model_dir.clone(),
+            language_overrides: options.language_overrides.clone(),
+        };
+
+        let mut progress_events = Vec::new();
+        let report = build_and_write_annotation_cache(
+            &records,
+            options,
+            build_ann_options,
+            &AtomicBool::new(false),
+            |record| {
+                if record.source_path.to_string_lossy().contains("doc1") {
+                    Ok(processed_resolution(record, "The quick brown fox."))
+                } else {
+                    Ok(processed_resolution(record, "The slow red fox."))
+                }
+            },
+            |progress| progress_events.push(progress),
+        )
+        .unwrap();
+
+        assert_eq!(report.documents_annotated, 2);
+        assert!(progress_events.iter().any(|progress| matches!(
+            progress.current_phase,
+            AnnotationCacheBuildPhase::BuildingSurface { .. }
+        )));
+        assert!(progress_events.iter().any(|progress| matches!(
+            progress.current_phase,
+            AnnotationCacheBuildPhase::LoadingModel
+        )));
+        assert!(progress_events.iter().any(|progress| matches!(
+            progress.current_phase,
+            AnnotationCacheBuildPhase::Annotating
+        )));
+        assert!(progress_events.iter().any(|progress| matches!(
+            progress.current_phase,
+            AnnotationCacheBuildPhase::WritingCache
+        )));
+        assert!(progress_events.iter().any(|progress| matches!(
+            progress.current_phase,
+            AnnotationCacheBuildPhase::Completed
+        )));
+
+        let annotating_done = progress_events
+            .iter()
+            .filter_map(|progress| match progress.current_phase {
+                AnnotationCacheBuildPhase::Annotating => Some(progress.files_done),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(!annotating_done.is_empty());
+        assert!(
+            annotating_done
+                .windows(2)
+                .all(|window| window[0] <= window[1])
+        );
+        assert_eq!(annotating_done.last(), Some(&2));
     }
 
     #[test]
@@ -7624,7 +8221,8 @@ mod tests {
             build_ann_options,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "The quick brown fox.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         assert!(report.cache_written);
@@ -7660,7 +8258,8 @@ mod tests {
             build_ann_options,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "Hello world.")),
-        |_| {});
+            |_| {},
+        );
 
         assert!(matches!(
             res,
@@ -7694,7 +8293,8 @@ mod tests {
             build_ann_options_valid,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "Valid content.")),
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         let cache_file = temp_dir.path().join(format!(
@@ -7725,7 +8325,8 @@ mod tests {
             build_ann_options_invalid,
             &AtomicBool::new(false),
             |record| Ok(processed_resolution(record, "Hello world.")),
-        |_| {});
+            |_| {},
+        );
 
         assert!(matches!(
             res,
@@ -7750,6 +8351,7 @@ mod tests {
             language_overrides: options.language_overrides.clone(),
         };
 
+        let mut progress_events = Vec::new();
         let cancel = AtomicBool::new(true);
         let res = build_and_write_annotation_cache(
             &records,
@@ -7757,9 +8359,14 @@ mod tests {
             build_ann_options,
             &cancel,
             |record| Ok(processed_resolution(record, "Hello world.")),
-        |_| {});
+            |progress| progress_events.push(progress),
+        );
 
         assert!(matches!(res, Err(AnnotationCacheBuildError::Cancelled)));
+        assert!(progress_events.iter().any(|progress| matches!(
+            progress.current_phase,
+            AnnotationCacheBuildPhase::Cancelled
+        )));
 
         let cache_file = temp_dir.path().join(format!(
             "annotation-layer.v{}.json",
@@ -7798,7 +8405,8 @@ mod tests {
                     Ok(processed_resolution(record, "The quick brown fox jumps."))
                 }
             },
-        |_| {})
+            |_| {},
+        )
         .unwrap();
 
         let corpus_cached = build_analysis_corpus(
