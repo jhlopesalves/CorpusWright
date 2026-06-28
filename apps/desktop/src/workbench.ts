@@ -11,12 +11,14 @@ import {
   defaultAnalysisDocumentSelection,
   getAnalysisBuildStatus,
   queryAnnotatedFrequency,
+  queryAnnotatedTermDistribution,
   queryAnalysisDocuments,
   queryFrequencyList,
   queryTermDistribution,
   searchConcordance,
   type AnnotatedFrequencyMode,
   type AnnotatedFrequencyResult,
+  type AnnotatedTermSelector,
   type AnnotationCacheAvailability,
   type AnnotationCacheBuildReport,
   type AnnotationCacheBuildProgress,
@@ -54,10 +56,18 @@ import { dom } from "./dom";
 import { effectiveCleaningConfig } from "./effective-cleaning-config";
 import {
   ANNOTATED_FREQUENCY_UNAVAILABLE_MESSAGE,
-  annotatedDispersionLevel,
+  DEFAULT_FREQUENCY_RATE_SCALE,
   annotatedFrequencyModeEnabled,
+  frequencyColumnLabels,
+  frequencyControlVisibility,
+  frequencyDistributionBarValue,
+  frequencyDistributionColumnLabels,
+  frequencyRateLabel,
+  frequencyRateValue,
+  frequencyTableColumnCountForMode,
   formatDocumentFrequency,
   frequencyModeLabel,
+  type FrequencyRateScale,
   type FrequencyViewMode,
 } from "./frequency";
 import {
@@ -138,6 +148,7 @@ let concordanceFailure: string | null = null;
 let expandedFrequencyTokens = new Set<string>();
 let termDistributionPages = new Map<string, TermDistributionPage>();
 let termDistributionGenerations = new Map<string, number>();
+let annotatedDistributionSelectors = new Map<string, AnnotatedTermSelector>();
 let analysisBuildInProgress = false;
 let analysisBuildProgress: AnalysisBuildProgress | null = null;
 let analysisBuildGeneration = 0;
@@ -1577,6 +1588,7 @@ function resetFrequencyCorpusState(resetAnnotationLayer = true): void {
   expandedFrequencyTokens = new Set<string>();
   termDistributionPages.clear();
   termDistributionGenerations.clear();
+  annotatedDistributionSelectors.clear();
   if (resetAnnotationLayer) {
     resetAnnotationLayerState();
   }
@@ -1799,6 +1811,14 @@ async function refreshAnnotationCacheAvailability(probeKey: string, generation: 
       {
         selection: defaultAnalysisDocumentSelection(),
         mode: "lemmaPos",
+        query: "",
+        matchMode: "contains",
+        minimumFrequency: 1,
+        hideStopwords: false,
+        caseFold: false,
+        posFilter: null,
+        sortKey: "frequency",
+        sortDirection: "desc",
         offset: 0,
         limit: 1,
       },
@@ -1932,14 +1952,18 @@ function currentAnnotatedFrequencyMode(): AnnotatedFrequencyMode | null {
   return frequencyViewMode === "surface" ? null : frequencyViewMode;
 }
 
+function currentFrequencyRateScale(): FrequencyRateScale {
+  return dom.frequencyRateScaleSelect.value as FrequencyRateScale;
+}
+
 function frequencyTableColumnCount(): number {
-  switch (frequencyViewMode) {
-    case "surface":
-      return 5;
-    case "pos":
-      return 7;
-    case "lemmaPos":
-      return 8;
+  return frequencyTableColumnCountForMode(frequencyViewMode, currentFrequencyRateScale());
+}
+
+function ensureVisibleFrequencySortKey(): void {
+  if (currentFrequencyRateScale() === "off" && frequencySortKey === "rate") {
+    frequencySortKey = "frequency";
+    frequencySortDirection = "desc";
   }
 }
 
@@ -1968,16 +1992,35 @@ function syncFrequencyModeTabs(corpus: AnalysisCorpus | null = state.analysisCor
   });
 }
 
-function setSurfaceFrequencyControlsEnabled(enabled: boolean): void {
-  dom.frequencySearchInput.disabled = !enabled;
-  dom.frequencyMatchModeSelect.disabled = !enabled;
-  dom.frequencyMinInput.disabled = !enabled;
-  dom.frequencyGroupBySelect.disabled = !enabled;
-  dom.frequencyCaseFoldInput.disabled = !enabled;
-  dom.frequencyTokenClassSelect.disabled = !enabled;
-  dom.frequencyHideStopwordsInput.disabled = !enabled;
-  dom.frequencyPosFilterSelect.disabled =
-    !enabled || annotationCacheStateForUi(state.analysisCorpus) !== "ready";
+function setFrequencyControlVisible(element: HTMLElement, visible: boolean): void {
+  const container = element.closest<HTMLElement>("label")
+    ?? element.closest<HTMLElement>(".frequency-readonly-control");
+  container?.classList.toggle("hidden", !visible);
+}
+
+function syncFrequencyControlMatrix(corpus: AnalysisCorpus | null = state.analysisCorpus): void {
+  const controls = frequencyControlVisibility(frequencyViewMode);
+  const enabled = corpus !== null;
+  const annotationAvailable = annotationCacheStateForUi(corpus) === "ready";
+
+  setFrequencyControlVisible(dom.frequencySearchInput, controls.query);
+  setFrequencyControlVisible(dom.frequencyMatchModeSelect, controls.matchMode);
+  setFrequencyControlVisible(dom.frequencyMinInput, controls.minimumFrequency);
+  setFrequencyControlVisible(dom.frequencyGroupBySelect, controls.groupBy);
+  setFrequencyControlVisible(dom.frequencyCaseFoldInput, controls.caseFold);
+  setFrequencyControlVisible(dom.frequencyTokenClassSelect, controls.tokenClass);
+  setFrequencyControlVisible(dom.frequencyPosFilterSelect, controls.posFilter);
+  setFrequencyControlVisible(dom.frequencyHideStopwordsInput, controls.hideStopwords);
+  setFrequencyControlVisible(dom.frequencyRateScaleSelect, controls.rate);
+
+  dom.frequencySearchInput.disabled = !enabled || !controls.query;
+  dom.frequencyMatchModeSelect.disabled = !enabled || !controls.matchMode;
+  dom.frequencyMinInput.disabled = !enabled || !controls.minimumFrequency;
+  dom.frequencyGroupBySelect.disabled = !enabled || !controls.groupBy;
+  dom.frequencyTokenClassSelect.disabled = !enabled || !controls.tokenClass;
+  dom.frequencyHideStopwordsInput.disabled = !enabled || !controls.hideStopwords;
+  dom.frequencyPosFilterSelect.disabled = !enabled || !controls.posFilter || !annotationAvailable;
+  dom.frequencyRateScaleSelect.disabled = !enabled || !controls.rate;
 }
 
 function syncFrequencyAnnotationControls(corpus: AnalysisCorpus | null = state.analysisCorpus): void {
@@ -2015,6 +2058,10 @@ function currentFrequencyCaseFold(): boolean {
   return dom.frequencyCaseFoldInput.checked || currentFrequencyGroupMode() === "stem";
 }
 
+function currentAnnotatedFrequencyCaseFold(mode: AnnotatedFrequencyMode): boolean {
+  return mode === "lemmaPos" && dom.frequencyCaseFoldInput.checked;
+}
+
 function currentFrequencyLanguage(): string | null {
   return currentFrequencyGroupMode() === "stem" ? activeProjectLanguageCode() : null;
 }
@@ -2025,14 +2072,17 @@ function currentFrequencyPosFilter(): string | null {
 }
 
 function syncFrequencyCaseFoldToggle(): void {
+  const controls = frequencyControlVisibility(frequencyViewMode);
   const stemsAreSelected = currentFrequencyGroupMode() === "stem";
-  const isFolded = currentFrequencyCaseFold();
-  dom.frequencyCaseFoldInput.disabled = stemsAreSelected;
-  dom.frequencyCaseFoldInput.checked = isFolded;
-  dom.frequencyCaseFoldInput.setAttribute("aria-checked", isFolded ? "true" : "false");
-  dom.frequencyCaseFoldState.textContent = isFolded ? "Folded" : "As typed";
-  dom.frequencyLanguageDisplay.textContent = activeProjectLanguageLabel();
-  dom.frequencyLanguageDisplay.classList.toggle("is-disabled", !stemsAreSelected);
+  const isFolded = frequencyViewMode === "surface"
+    ? currentFrequencyCaseFold()
+    : currentAnnotatedFrequencyCaseFold(frequencyViewMode);
+  dom.frequencyCaseFoldInput.disabled = !controls.caseFold || (frequencyViewMode === "surface" && stemsAreSelected);
+  if (controls.caseFold) {
+    dom.frequencyCaseFoldInput.checked = isFolded;
+  }
+  dom.frequencyCaseFoldInput.setAttribute("aria-checked", controls.caseFold && isFolded ? "true" : "false");
+  dom.frequencyCaseFoldState.textContent = controls.caseFold && isFolded ? "Folded" : "As typed";
 }
 
 function tokenClassSummary(filter: FrequencyTokenClassFilter): string {
@@ -2063,14 +2113,109 @@ function frequencyDetailId(token: string): string {
   return `frequency-detail-${encodeURIComponent(token)}`;
 }
 
-function appendHeaderCell(row: HTMLTableRowElement, label: string): void {
+function annotatedDistributionKey(selector: AnnotatedTermSelector): string {
+  switch (selector.mode) {
+    case "pos":
+      return `annotated:pos:${encodeURIComponent(selector.upos)}`;
+    case "lemmaPos":
+      return `annotated:lemmaPos:${encodeURIComponent(selector.lemma)}:${encodeURIComponent(selector.upos)}`;
+  }
+}
+
+function createExpandableTokenCell(label: string, title = label): HTMLTableCellElement {
+  const token = document.createElement("td");
+  token.className = "frequency-token-cell frequency-col-term";
+  token.title = title;
+  const tokenContent = document.createElement("span");
+  tokenContent.className = "frequency-token-content";
+  const caret = createChevron("frequency-token-caret");
+  const tokenText = document.createElement("span");
+  tokenText.className = "frequency-token-text";
+  tokenText.textContent = label;
+  tokenContent.append(caret, tokenText);
+  token.appendChild(tokenContent);
+  return token;
+}
+
+function createTextCell(text: string, className: string): HTMLTableCellElement {
+  const cell = document.createElement("td");
+  cell.className = className;
+  cell.textContent = text;
+  return cell;
+}
+
+function createNumericCell(text: string, className: string): HTMLTableCellElement {
+  return createTextCell(text, `numeric ${className}`);
+}
+
+function createRateCell(value: number): HTMLTableCellElement {
+  return createNumericCell(formatFixedNumber(value, 2), "frequency-col-rate");
+}
+
+function frequencyColumnClass(label: string): string {
+  switch (label) {
+    case "Token":
+    case "Lemma":
+      return "frequency-col-term";
+    case "UPOS":
+      return "frequency-col-upos";
+    case "Frequency":
+      return "frequency-col-frequency";
+    case "Range (docs)":
+      return "frequency-col-range";
+    case "Per 10k":
+    case "Per 100k":
+    case "Per million":
+      return "frequency-col-rate";
+    case "Dispersion (DP)":
+      return "frequency-col-dispersion";
+    default:
+      return "";
+  }
+}
+
+function frequencyColumnSortKey(label: string): FrequencySortKey | null {
+  switch (label) {
+    case "Token":
+    case "Lemma":
+      return "token";
+    case "UPOS":
+      return frequencyViewMode === "pos" ? "token" : null;
+    case "Frequency":
+      return "frequency";
+    case "Range (docs)":
+      return "range";
+    case "Per 10k":
+    case "Per 100k":
+    case "Per million":
+      return "rate";
+    case "Dispersion (DP)":
+      return "dispersion";
+    default:
+      return null;
+  }
+}
+
+function frequencyColumnAlignsRight(label: string): boolean {
+  return label !== "Token" && label !== "Lemma" && label !== "UPOS";
+}
+
+function appendHeaderCell(row: HTMLTableRowElement, label: string, className = ""): void {
   const cell = document.createElement("th");
+  cell.className = className;
   cell.textContent = label;
   row.appendChild(cell);
 }
 
-function appendSortHeaderCell(row: HTMLTableRowElement, label: string, sort: FrequencySortKey, alignRight = false): void {
+function appendSortHeaderCell(
+  row: HTMLTableRowElement,
+  label: string,
+  sort: FrequencySortKey,
+  alignRight = false,
+  className = "",
+): void {
   const cell = document.createElement("th");
+  cell.className = className;
   const button = document.createElement("button");
   button.type = "button";
   button.className = alignRight ? "frequency-sort frequency-sort-right" : "frequency-sort";
@@ -2081,30 +2226,16 @@ function appendSortHeaderCell(row: HTMLTableRowElement, label: string, sort: Fre
 }
 
 function renderFrequencyTableHead(): void {
+  ensureVisibleFrequencySortKey();
   const row = document.createElement("tr");
-  if (frequencyViewMode === "surface") {
-    appendSortHeaderCell(row, "Token", "token");
-    appendSortHeaderCell(row, "Frequency", "frequency", true);
-    appendSortHeaderCell(row, "Range (docs)", "range", true);
-    appendSortHeaderCell(row, "Per million", "rate", true);
-    appendSortHeaderCell(row, "Dispersion (DP)", "dispersion", true);
-  } else if (frequencyViewMode === "pos") {
-    appendHeaderCell(row, "UPOS");
-    appendHeaderCell(row, "Raw frequency");
-    appendHeaderCell(row, "Per 10k");
-    appendHeaderCell(row, "Documents");
-    appendHeaderCell(row, "DP");
-    appendHeaderCell(row, "Dispersion");
-    appendHeaderCell(row, "Top-doc share");
-  } else {
-    appendHeaderCell(row, "Lemma");
-    appendHeaderCell(row, "UPOS");
-    appendHeaderCell(row, "Raw frequency");
-    appendHeaderCell(row, "Per 10k");
-    appendHeaderCell(row, "Documents");
-    appendHeaderCell(row, "DP");
-    appendHeaderCell(row, "Dispersion");
-    appendHeaderCell(row, "Top-doc share");
+  for (const label of frequencyColumnLabels(frequencyViewMode, currentFrequencyRateScale())) {
+    const sortKey = frequencyColumnSortKey(label);
+    const className = frequencyColumnClass(label);
+    if (sortKey) {
+      appendSortHeaderCell(row, label, sortKey, frequencyColumnAlignsRight(label), className);
+    } else {
+      appendHeaderCell(row, label, className);
+    }
   }
   dom.frequencyTableHead.replaceChildren(row);
 }
@@ -2147,24 +2278,60 @@ function dispersionLevel(dispersion: number): "low" | "medium" | "high" {
   return "high";
 }
 
-function createDispersionCell(term: FrequencyTermItem): HTMLTableCellElement {
+function createDispersionValueCell(dispersion: number): HTMLTableCellElement {
   const cell = document.createElement("td");
-  cell.className = "numeric frequency-dp-cell";
+  cell.className = "numeric frequency-dp-cell frequency-col-dispersion";
 
   const value = document.createElement("span");
   value.className = "frequency-dp-value";
-  value.textContent = formatFixedNumber(term.dispersion, 2);
+  value.textContent = formatFixedNumber(dispersion, 2);
 
   const track = document.createElement("span");
   track.className = "frequency-dp-track";
   const fill = document.createElement("span");
   fill.className = "frequency-dp-fill";
-  fill.dataset.level = dispersionLevel(term.dispersion);
-  fill.style.setProperty("--bar-width", `${Math.max(0, Math.min(100, term.dispersion * 100))}%`);
+  fill.dataset.level = dispersionLevel(dispersion);
+  fill.style.setProperty("--bar-width", `${Math.max(0, Math.min(100, dispersion * 100))}%`);
   track.appendChild(fill);
 
   cell.append(value, track);
   return cell;
+}
+
+function createDispersionCell(term: FrequencyTermItem): HTMLTableCellElement {
+  return createDispersionValueCell(term.dispersion);
+}
+
+function frequencyDistributionColumnClass(label: string): string {
+  switch (label) {
+    case "Document/File":
+      return "frequency-distribution-file-col";
+    case "Count":
+      return "frequency-distribution-count";
+    case "Document tokens":
+      return "frequency-distribution-tokens";
+    case "Per 10k":
+    case "Per 100k":
+    case "Per million":
+      return "frequency-distribution-rate";
+    case "Bar":
+      return "frequency-distribution-bar";
+    default:
+      return "";
+  }
+}
+
+function frequencyDistributionMaxBarValue(page: TermDistributionPage, rateScale: FrequencyRateScale): number {
+  switch (rateScale) {
+    case "off":
+      return Math.max(0, ...page.items.map((item) => item.count));
+    case "per10k":
+      return page.maxRatePer10k;
+    case "per100k":
+      return page.maxRatePer10k * 10;
+    case "perMillion":
+      return page.maxRatePerMillion;
+  }
 }
 
 async function loadTermDistribution(token: string, offset: number): Promise<void> {
@@ -2199,15 +2366,55 @@ async function loadTermDistribution(token: string, offset: number): Promise<void
   }
 }
 
-function createFrequencyDistributionPanel(term: FrequencyTermItem): HTMLElement {
+async function loadAnnotatedTermDistribution(
+  distributionKey: string,
+  selector: AnnotatedTermSelector,
+  offset: number,
+): Promise<void> {
+  const generation = (termDistributionGenerations.get(distributionKey) ?? 0) + 1;
+  termDistributionGenerations.set(distributionKey, generation);
+  termDistributionPages.delete(distributionKey);
+  renderFrequencyList();
+  try {
+    const page = await queryAnnotatedTermDistribution(
+      {
+        selection: frequencyDocumentScope,
+        selector,
+        offset,
+        limit: TERM_DISTRIBUTION_PAGE_SIZE,
+      },
+      effectiveCleaningConfig(),
+    );
+    if (termDistributionGenerations.get(distributionKey) !== generation || !expandedFrequencyTokens.has(distributionKey)) {
+      return;
+    }
+    termDistributionPages.set(distributionKey, page);
+    renderFrequencyList();
+  } catch (error) {
+    if (termDistributionGenerations.get(distributionKey) !== generation) {
+      return;
+    }
+    analysisNotice = { kind: "warning", message: `Term distribution could not be loaded: ${error}` };
+    expandedFrequencyTokens.delete(distributionKey);
+    renderAnalysisNotice();
+    renderFrequencyList();
+  }
+}
+
+function createFrequencyDistributionPanel(
+  distributionKey: string,
+  loadPage: (offset: number) => void,
+): HTMLElement {
+  const rateScale = currentFrequencyRateScale();
   const panel = document.createElement("div");
   panel.className = "frequency-distribution-panel";
+  panel.dataset.rateScale = rateScale;
 
   const title = document.createElement("h3");
   title.textContent = "Per-file distribution (selected files)";
   panel.appendChild(title);
 
-  const page = termDistributionPages.get(term.token);
+  const page = termDistributionPages.get(distributionKey);
   if (!page) {
     const loading = document.createElement("p");
     loading.className = "analysis-panel-note";
@@ -2218,42 +2425,62 @@ function createFrequencyDistributionPanel(term: FrequencyTermItem): HTMLElement 
 
   const header = document.createElement("div");
   header.className = "frequency-distribution-row frequency-distribution-header";
-  header.append(
-    Object.assign(document.createElement("span"), { textContent: "Document/File" }),
-    Object.assign(document.createElement("span"), { textContent: "Count" }),
-    Object.assign(document.createElement("span"), { textContent: "Per 10k" }),
-    Object.assign(document.createElement("span"), { textContent: "Bar" }),
-  );
+  for (const label of frequencyDistributionColumnLabels(rateScale)) {
+    const column = document.createElement("span");
+    column.className = frequencyDistributionColumnClass(label);
+    column.textContent = label;
+    header.appendChild(column);
+  }
   panel.appendChild(header);
 
+  const maxBarValue = frequencyDistributionMaxBarValue(page, rateScale);
+  const rateLabel = frequencyRateLabel(rateScale);
   for (const item of page.items) {
     const line = document.createElement("div");
     line.className = "frequency-distribution-row";
 
     const label = document.createElement("span");
-    label.className = "frequency-distribution-file";
+    label.className = "frequency-distribution-file frequency-distribution-file-col";
     label.title = documentName(item);
     label.textContent = documentName(item);
 
     const count = document.createElement("span");
-    count.className = "numeric";
+    count.className = "numeric frequency-distribution-count";
     count.textContent = formatNumber(item.count);
 
-    const rate = document.createElement("span");
-    rate.className = "numeric";
-    rate.textContent = formatFixedNumber(item.ratePerMillion, 2);
+    const documentTokens = document.createElement("span");
+    documentTokens.className = "numeric frequency-distribution-tokens";
+    documentTokens.textContent = formatNumber(item.tokenCount);
 
     const track = document.createElement("span");
-    track.className = "frequency-distribution-track";
+    track.className = "frequency-distribution-track frequency-distribution-bar";
     const fill = document.createElement("span");
     fill.className = "frequency-distribution-fill";
-    const barWidth = page.maxRatePerMillion > 0 && item.ratePerMillion > 0
-      ? Math.max(3, (item.ratePerMillion / page.maxRatePerMillion) * 100)
+    const barValue = frequencyDistributionBarValue(rateScale, {
+      count: item.count,
+      per10k: item.ratePer10k,
+      perMillion: item.ratePerMillion,
+    });
+    const barWidth = maxBarValue > 0 && barValue > 0
+      ? Math.max(3, (barValue / maxBarValue) * 100)
       : 0;
     fill.style.setProperty("--bar-width", `${barWidth}%`);
+    fill.dataset.barValue = formatFixedNumber(barValue, 2);
+    track.title = rateLabel ? `${rateLabel}: ${formatFixedNumber(barValue, 2)}` : `Count: ${formatNumber(item.count)}`;
     track.appendChild(fill);
 
-    line.append(label, count, rate, track);
+    line.append(label, count, documentTokens);
+    const rateValue = frequencyRateValue(rateScale, {
+      per10k: item.ratePer10k,
+      perMillion: item.ratePerMillion,
+    });
+    if (rateValue !== null) {
+      const rate = document.createElement("span");
+      rate.className = "numeric frequency-distribution-rate";
+      rate.textContent = formatFixedNumber(rateValue, 2);
+      line.appendChild(rate);
+    }
+    line.appendChild(track);
     panel.appendChild(line);
   }
 
@@ -2265,7 +2492,7 @@ function createFrequencyDistributionPanel(term: FrequencyTermItem): HTMLElement 
   previous.textContent = "Previous";
   previous.disabled = page.offset === 0;
   previous.addEventListener("click", () => {
-    void loadTermDistribution(term.token, Math.max(0, page.offset - page.limit));
+    loadPage(Math.max(0, page.offset - page.limit));
   });
   const status = document.createElement("span");
   const first = page.totalDocuments === 0 ? 0 : page.offset + 1;
@@ -2277,7 +2504,7 @@ function createFrequencyDistributionPanel(term: FrequencyTermItem): HTMLElement 
   next.textContent = "Next";
   next.disabled = page.offset + page.items.length >= page.totalDocuments;
   next.addEventListener("click", () => {
-    void loadTermDistribution(term.token, page.offset + page.limit);
+    loadPage(page.offset + page.limit);
   });
   pagination.append(previous, status, next);
   panel.appendChild(pagination);
@@ -2289,6 +2516,7 @@ async function refreshFrequencyPage(resetOffset = true): Promise<void> {
   if (!corpus) {
     return;
   }
+  ensureVisibleFrequencySortKey();
   syncFrequencyModeTabs(corpus);
   syncFrequencyAnnotationControls(corpus);
   if (resetOffset) {
@@ -2301,6 +2529,7 @@ async function refreshFrequencyPage(resetOffset = true): Promise<void> {
   annotatedFrequencyPage = null;
   expandedFrequencyTokens.clear();
   termDistributionPages.clear();
+  annotatedDistributionSelectors.clear();
   renderFrequencyList();
 
   try {
@@ -2310,6 +2539,14 @@ async function refreshFrequencyPage(resetOffset = true): Promise<void> {
         {
           selection: frequencyDocumentScope,
           mode: annotatedMode,
+          query: dom.frequencySearchInput.value.trim(),
+          matchMode: dom.frequencyMatchModeSelect.value as FrequencyMatchMode,
+          minimumFrequency: Math.max(1, Number.parseInt(dom.frequencyMinInput.value, 10) || 1),
+          hideStopwords: annotatedMode === "lemmaPos" && dom.frequencyHideStopwordsInput.checked,
+          caseFold: currentAnnotatedFrequencyCaseFold(annotatedMode),
+          posFilter: annotatedMode === "lemmaPos" ? currentFrequencyPosFilter() : null,
+          sortKey: frequencySortKey,
+          sortDirection: frequencySortDirection,
           offset: frequencyPageOffset,
           limit: FREQUENCY_PAGE_SIZE,
         },
@@ -2389,15 +2626,6 @@ function annotatedFrequencySummaryText(page: AnnotatedFrequencyResult): string {
   ].join(" · ");
 }
 
-function createAnnotatedDispersionCell(dp: number, label: string): HTMLTableCellElement {
-  const cell = document.createElement("td");
-  cell.className = "frequency-dispersion-label-cell";
-  cell.dataset.level = annotatedDispersionLevel(label);
-  cell.textContent = label;
-  cell.title = `DP ${formatFixedNumber(dp, 3)}`;
-  return cell;
-}
-
 function renderAnnotatedFrequencyList(corpus: AnalysisCorpus): void {
   renderFrequencyQueryNotice(null);
   renderFrequencyScopeControl(corpus);
@@ -2422,6 +2650,7 @@ function renderAnnotatedFrequencyList(corpus: AnalysisCorpus): void {
   }
 
   const page = annotatedFrequencyPage;
+  renderFrequencySearchError(page.queryError);
   const unavailable = page.unavailableMessage ?? (page.cache.state === "ready" ? null : ANNOTATED_FREQUENCY_UNAVAILABLE_MESSAGE);
   dom.frequencyQueryNotice.textContent = unavailable ?? "";
   dom.frequencyQueryNotice.classList.toggle("hidden", unavailable === null);
@@ -2456,36 +2685,92 @@ function renderAnnotatedFrequencyList(corpus: AnalysisCorpus): void {
     return;
   }
 
+  const rateScale = currentFrequencyRateScale();
   if (page.mode === "pos") {
     for (const item of page.posRows) {
+      const selector: AnnotatedTermSelector = { mode: "pos", upos: item.upos };
+      const distributionKey = annotatedDistributionKey(selector);
+      annotatedDistributionSelectors.set(distributionKey, selector);
+      const isExpanded = expandedFrequencyTokens.has(distributionKey);
+      const detailId = frequencyDetailId(distributionKey);
       const row = document.createElement("tr");
-      row.append(
-        Object.assign(document.createElement("td"), { textContent: item.upos }),
-        Object.assign(document.createElement("td"), { className: "numeric", textContent: formatNumber(item.raw) }),
-        Object.assign(document.createElement("td"), { className: "numeric", textContent: formatFixedNumber(item.per10k, 2) }),
-        Object.assign(document.createElement("td"), { className: "numeric", textContent: formatDocumentFrequency(item.docFreq, item.docTotal) }),
-        Object.assign(document.createElement("td"), { className: "numeric", textContent: formatFixedNumber(item.dp, 3) }),
-        createAnnotatedDispersionCell(item.dp, item.dispersionLabel),
-        Object.assign(document.createElement("td"), { className: "numeric", textContent: formatPercent(item.topDocShare, 1) }),
+      row.className = "frequency-term-row";
+      row.dataset.distributionKey = distributionKey;
+      row.tabIndex = 0;
+      row.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+      row.setAttribute("aria-controls", detailId);
+      row.setAttribute("aria-label", `${isExpanded ? "Collapse" : "Expand"} per-file distribution for ${item.upos}`);
+      const cells = [
+        createExpandableTokenCell(item.upos),
+        createNumericCell(formatNumber(item.raw), "frequency-col-frequency"),
+        createNumericCell(formatDocumentFrequency(item.docFreq, item.docTotal), "frequency-col-range"),
+      ];
+      const rateValue = frequencyRateValue(rateScale, { per10k: item.per10k });
+      if (rateValue !== null) {
+        cells.push(createRateCell(rateValue));
+      }
+      cells.push(
+        createDispersionValueCell(item.dp),
       );
+      row.append(...cells);
       dom.frequencyTableBody.appendChild(row);
+      if (isExpanded) {
+        const detailRow = document.createElement("tr");
+        detailRow.className = "frequency-detail-row";
+        const detailCell = document.createElement("td");
+        detailCell.id = detailId;
+        detailCell.colSpan = frequencyTableColumnCount();
+        detailCell.appendChild(createFrequencyDistributionPanel(distributionKey, (offset) => {
+          void loadAnnotatedTermDistribution(distributionKey, selector, offset);
+        }));
+        detailRow.appendChild(detailCell);
+        dom.frequencyTableBody.appendChild(detailRow);
+      }
     }
     return;
   }
 
   for (const item of page.lexRows) {
+    const selector: AnnotatedTermSelector = { mode: "lemmaPos", lemma: item.lemma, upos: item.upos };
+    const distributionKey = annotatedDistributionKey(selector);
+    annotatedDistributionSelectors.set(distributionKey, selector);
+    const isExpanded = expandedFrequencyTokens.has(distributionKey);
+    const detailId = frequencyDetailId(distributionKey);
+    const label = `${item.lemma} ${item.upos}`;
     const row = document.createElement("tr");
-    row.append(
-      Object.assign(document.createElement("td"), { textContent: item.lemma, title: item.lemma }),
-      Object.assign(document.createElement("td"), { textContent: item.upos }),
-      Object.assign(document.createElement("td"), { className: "numeric", textContent: formatNumber(item.raw) }),
-      Object.assign(document.createElement("td"), { className: "numeric", textContent: formatFixedNumber(item.per10k, 2) }),
-      Object.assign(document.createElement("td"), { className: "numeric", textContent: formatDocumentFrequency(item.docFreq, item.docTotal) }),
-      Object.assign(document.createElement("td"), { className: "numeric", textContent: formatFixedNumber(item.dp, 3) }),
-      createAnnotatedDispersionCell(item.dp, item.dispersionLabel),
-      Object.assign(document.createElement("td"), { className: "numeric", textContent: formatPercent(item.topDocShare, 1) }),
+    row.className = "frequency-term-row";
+    row.dataset.distributionKey = distributionKey;
+    row.tabIndex = 0;
+    row.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+    row.setAttribute("aria-controls", detailId);
+    row.setAttribute("aria-label", `${isExpanded ? "Collapse" : "Expand"} per-file distribution for ${label}`);
+    const cells = [
+      createExpandableTokenCell(item.lemma),
+      createTextCell(item.upos, "frequency-col-upos"),
+      createNumericCell(formatNumber(item.raw), "frequency-col-frequency"),
+      createNumericCell(formatDocumentFrequency(item.docFreq, item.docTotal), "frequency-col-range"),
+    ];
+    const rateValue = frequencyRateValue(rateScale, { per10k: item.per10k });
+    if (rateValue !== null) {
+      cells.push(createRateCell(rateValue));
+    }
+    cells.push(
+      createDispersionValueCell(item.dp),
     );
+    row.append(...cells);
     dom.frequencyTableBody.appendChild(row);
+    if (isExpanded) {
+      const detailRow = document.createElement("tr");
+      detailRow.className = "frequency-detail-row";
+      const detailCell = document.createElement("td");
+      detailCell.id = detailId;
+      detailCell.colSpan = frequencyTableColumnCount();
+      detailCell.appendChild(createFrequencyDistributionPanel(distributionKey, (offset) => {
+        void loadAnnotatedTermDistribution(distributionKey, selector, offset);
+      }));
+      detailRow.appendChild(detailCell);
+      dom.frequencyTableBody.appendChild(detailRow);
+    }
   }
 }
 
@@ -2493,6 +2778,7 @@ function renderFrequencyList(): void {
   renderFrequencyTableHead();
   updateFrequencySortHeaders();
   dom.frequencyTableBody.replaceChildren();
+  annotatedDistributionSelectors.clear();
   dom.frequencyLimitNote.textContent = "";
   renderFrequencySearchError(frequencyQueryFailure);
 
@@ -2501,7 +2787,8 @@ function renderFrequencyList(): void {
   renderFrequencyAnnotationLayer();
   syncFrequencyModeTabs(corpus);
   syncFrequencyAnnotationControls(corpus);
-  setSurfaceFrequencyControlsEnabled(frequencyViewMode === "surface");
+  syncFrequencyControlMatrix(corpus);
+  syncFrequencyCaseFoldToggle();
   renderFrequencyQueryNotice(frequencyPage);
   renderFrequencyScopeControl(corpus);
   if (!corpus) {
@@ -2567,6 +2854,7 @@ function renderFrequencyList(): void {
     return;
   }
 
+  const rateScale = currentFrequencyRateScale();
   for (const term of page.items) {
     const isExpanded = expandedFrequencyTokens.has(term.token);
     const detailId = frequencyDetailId(term.token);
@@ -2578,28 +2866,25 @@ function renderFrequencyList(): void {
     row.setAttribute("aria-controls", detailId);
     row.setAttribute("aria-label", `${isExpanded ? "Collapse" : "Expand"} per-file distribution for ${term.token}`);
 
-    const token = document.createElement("td");
-    token.className = "frequency-token-cell";
-    token.title = term.token;
-    const tokenContent = document.createElement("span");
-    tokenContent.className = "frequency-token-content";
-    const caret = createChevron("frequency-token-caret");
-    const tokenText = document.createElement("span");
-    tokenText.className = "frequency-token-text";
-    tokenText.textContent = term.token;
-    tokenContent.append(caret, tokenText);
-    token.appendChild(tokenContent);
+    const token = createExpandableTokenCell(term.token);
 
-    const frequency = document.createElement("td");
-    frequency.className = "numeric";
-    frequency.textContent = formatNumber(term.frequency);
-    const documentFrequency = document.createElement("td");
-    documentFrequency.className = "numeric";
-    documentFrequency.textContent = `${formatNumber(term.documentFrequency)} / ${formatNumber(page.selectedDocumentCount)}`;
-    const rate = document.createElement("td");
-    rate.className = "numeric";
-    rate.textContent = formatFixedNumber(term.ratePerMillion, 2);
-    row.append(token, frequency, documentFrequency, rate, createDispersionCell(term));
+    const cells = [
+      token,
+      createNumericCell(formatNumber(term.frequency), "frequency-col-frequency"),
+      createNumericCell(
+        `${formatNumber(term.documentFrequency)} / ${formatNumber(page.selectedDocumentCount)}`,
+        "frequency-col-range",
+      ),
+    ];
+    const rateValue = frequencyRateValue(rateScale, {
+      per10k: term.ratePer10k,
+      perMillion: term.ratePerMillion,
+    });
+    if (rateValue !== null) {
+      cells.push(createRateCell(rateValue));
+    }
+    cells.push(createDispersionCell(term));
+    row.append(...cells);
     dom.frequencyTableBody.appendChild(row);
 
     if (isExpanded) {
@@ -2608,7 +2893,9 @@ function renderFrequencyList(): void {
       const detailCell = document.createElement("td");
       detailCell.id = detailId;
       detailCell.colSpan = frequencyTableColumnCount();
-      detailCell.appendChild(createFrequencyDistributionPanel(term));
+      detailCell.appendChild(createFrequencyDistributionPanel(term.token, (offset) => {
+        void loadTermDistribution(term.token, offset);
+      }));
       detailRow.appendChild(detailCell);
       dom.frequencyTableBody.appendChild(detailRow);
     }
@@ -2617,7 +2904,6 @@ function renderFrequencyList(): void {
 export function renderAnalyseWorkbench(): void {
   renderAnalyseStatus();
   renderAnalysisNotice();
-  dom.frequencyLanguageDisplay.textContent = activeProjectLanguageLabel();
   renderProjectSummary();
   renderAnalysisTools();
   renderAnalysisToolPanels();
@@ -3085,6 +3371,7 @@ function handleFrequencyModeClick(event: Event): void {
   annotatedFrequencyPage = null;
   expandedFrequencyTokens.clear();
   termDistributionPages.clear();
+  annotatedDistributionSelectors.clear();
   renderFrequencyList();
   void refreshFrequencyPage();
 }
@@ -3107,8 +3394,26 @@ function toggleFrequencyTokenExpansion(token: string): void {
   }
   expandedFrequencyTokens.clear();
   termDistributionPages.clear();
+  annotatedDistributionSelectors.clear();
   expandedFrequencyTokens.add(token);
   void loadTermDistribution(token, 0);
+}
+
+function toggleAnnotatedFrequencyExpansion(distributionKey: string, selector: AnnotatedTermSelector): void {
+  if (expandedFrequencyTokens.has(distributionKey)) {
+    expandedFrequencyTokens.delete(distributionKey);
+    termDistributionGenerations.set(
+      distributionKey,
+      (termDistributionGenerations.get(distributionKey) ?? 0) + 1,
+    );
+    termDistributionPages.delete(distributionKey);
+    renderFrequencyList();
+    return;
+  }
+  expandedFrequencyTokens.clear();
+  termDistributionPages.clear();
+  expandedFrequencyTokens.add(distributionKey);
+  void loadAnnotatedTermDistribution(distributionKey, selector, 0);
 }
 
 function showPreviousFrequencyPage(): void {
@@ -3153,11 +3458,24 @@ function handleFrequencyTableClick(event: Event): void {
   }
 
   const row = target.closest<HTMLTableRowElement>(".frequency-term-row");
-  if (!row?.dataset.token) {
+  if (!row) {
     return;
   }
 
-  toggleFrequencyTokenExpansion(row.dataset.token);
+  if (frequencyViewMode === "surface") {
+    if (!row.dataset.token) {
+      return;
+    }
+    toggleFrequencyTokenExpansion(row.dataset.token);
+    return;
+  }
+
+  const distributionKey = row.dataset.distributionKey;
+  const selector = distributionKey ? annotatedDistributionSelectors.get(distributionKey) : undefined;
+  if (!distributionKey || !selector) {
+    return;
+  }
+  toggleAnnotatedFrequencyExpansion(distributionKey, selector);
 }
 
 function handleFrequencyTableKeydown(event: KeyboardEvent): void {
@@ -3171,12 +3489,25 @@ function handleFrequencyTableKeydown(event: KeyboardEvent): void {
   }
 
   const row = target.closest<HTMLTableRowElement>(".frequency-term-row");
-  if (!row?.dataset.token) {
+  if (!row) {
     return;
   }
 
   event.preventDefault();
-  toggleFrequencyTokenExpansion(row.dataset.token);
+  if (frequencyViewMode === "surface") {
+    if (!row.dataset.token) {
+      return;
+    }
+    toggleFrequencyTokenExpansion(row.dataset.token);
+    return;
+  }
+
+  const distributionKey = row.dataset.distributionKey;
+  const selector = distributionKey ? annotatedDistributionSelectors.get(distributionKey) : undefined;
+  if (!distributionKey || !selector) {
+    return;
+  }
+  toggleAnnotatedFrequencyExpansion(distributionKey, selector);
 }
 
 function closeFrequencyFilesModal(): void {
@@ -3346,6 +3677,7 @@ function applyFrequencyFileScope(): void {
   annotatedFrequencyPage = null;
   expandedFrequencyTokens.clear();
   termDistributionPages.clear();
+  annotatedDistributionSelectors.clear();
   closeFrequencyFilesModal();
   void refreshFrequencyPage();
 }
@@ -3436,6 +3768,7 @@ export function initWorkbenchSwitcher(): void {
     syncFrequencyCaseFoldToggle();
     void refreshFrequencyPage();
   });
+  dom.frequencyRateScaleSelect.value = DEFAULT_FREQUENCY_RATE_SCALE;
   syncFrequencyAnnotationControls();
   syncFrequencyCaseFoldToggle();
   dom.frequencyCaseFoldInput.addEventListener("change", () => {
@@ -3444,6 +3777,15 @@ export function initWorkbenchSwitcher(): void {
   });
   dom.frequencyPosFilterSelect.addEventListener("change", () => void refreshFrequencyPage());
   dom.frequencyTokenClassSelect.addEventListener("change", () => void refreshFrequencyPage());
+  dom.frequencyRateScaleSelect.addEventListener("change", () => {
+    const previousSortKey = frequencySortKey;
+    ensureVisibleFrequencySortKey();
+    if (previousSortKey === frequencySortKey) {
+      renderFrequencyList();
+    } else {
+      void refreshFrequencyPage();
+    }
+  });
   syncFrequencyStopwordsToggle();
   dom.frequencyHideStopwordsInput.addEventListener("change", () => {
     syncFrequencyStopwordsToggle();
