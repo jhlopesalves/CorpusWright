@@ -34,6 +34,7 @@ import {
   type ConcordanceCollocationDirection,
   type ConcordanceCollocationMeasure,
   type ConcordanceCollocationResult,
+  type ConcordanceCollocationSortKey,
   type ConcordanceResult,
   type ConcordanceRow,
   type ConcordanceSortKey,
@@ -59,22 +60,30 @@ import {
   clampConcordanceCollocationFloor,
   clampConcordanceCollocationSpan,
   clampConcordancePageSize,
+  concordanceCollocationExplanation,
   concordanceCollocationMeasureLabel,
   concordanceCollocationScore,
+  concordanceCollocationScoreBarPercent,
+  concordanceCollocationSortHeaderLabel,
   concordanceExpansionViewModel,
-  concordanceSummaryText,
+  concordanceSummaryMetricsText,
   concordanceRowExpansionKey,
   concordanceRowText,
   CONCORDANCE_COLLOCATION_LIMIT,
+  CONCORDANCE_COLLOCATION_SORT_OPTIONS,
   CONCORDANCE_COLLOCATION_NO_QUERY_MESSAGE,
   CONCORDANCE_COLLOCATION_NO_ROWS_MESSAGE,
+  CONCORDANCE_COLLOCATION_NOT_COMPUTED_MESSAGE,
+  CONCORDANCE_COLLOCATION_STALE_DETAIL,
+  CONCORDANCE_COLLOCATION_STALE_MESSAGE,
   CONCORDANCE_EXPANSION_WINDOW,
   CONCORDANCE_NO_HITS_MESSAGE,
   CONCORDANCE_NO_QUERY_MESSAGE,
   DEFAULT_CONCORDANCE_COLLOCATION_MEASURE,
+  DEFAULT_CONCORDANCE_COLLOCATION_SORT_DIRECTION,
+  DEFAULT_CONCORDANCE_COLLOCATION_SORT_KEY,
   DEFAULT_CONCORDANCE_SORT_KEY,
   CONCORDANCE_COLUMNS,
-  sortConcordanceCollocates,
   toggleConcordanceExpansionKey,
   type ConcordanceExpansionStateSnapshot,
   normaliseConcordanceQuery,
@@ -118,6 +127,8 @@ const FREQUENCY_DOCUMENT_PAGE_SIZE = 200;
 const TERM_DISTRIBUTION_PAGE_SIZE = 100;
 const CONCORDANCE_DISTRIBUTION_PAGE_SIZE = 10;
 type AnalysisToolId = "overview" | "frequency" | "concordance";
+type ConcordanceViewId = "lines" | "collocates";
+type ConcordanceCollocationState = "idle_not_computed" | "loading" | "ready" | "stale" | "error";
 
 interface OverviewMetricRow {
   label: string;
@@ -169,6 +180,7 @@ let overviewGlossaryControlId = 0;
 let frequencyDocumentsDebounceTimer: number | null = null;
 let frequencyDocumentsFailure: string | null = null;
 let concordanceResult: ConcordanceResult | null = null;
+let activeConcordanceView: ConcordanceViewId = "lines";
 let concordanceOffset = 0;
 let concordanceSortKey: ConcordanceSortKey = DEFAULT_CONCORDANCE_SORT_KEY;
 let concordanceContextFilter: string | null = null;
@@ -181,12 +193,22 @@ let concordanceExpansionPending = false;
 let concordanceExpansionFailure: string | null = null;
 let concordanceExpansionResult: ConcordanceExpansionResult | null = null;
 let concordanceExpansionGeneration = 0;
+let concordanceCollocationState: ConcordanceCollocationState = "idle_not_computed";
 let concordanceCollocationResult: ConcordanceCollocationResult | null = null;
 let concordanceCollocationPending = false;
 let concordanceCollocationFailure: string | null = null;
 let concordanceCollocationGeneration = 0;
+let concordanceCollocationFreshAggregationKey: string | null = null;
+let concordanceCollocationEverComputed = false;
+let concordanceCollocationAutoComputedAggregationKeys = new Set<string>();
+let concordanceCollocationInFlightRequestKey: string | null = null;
+let concordanceCollocationSupersededNotice: string | null = null;
 let concordanceCollocationMeasure: ConcordanceCollocationMeasure =
   DEFAULT_CONCORDANCE_COLLOCATION_MEASURE;
+let concordanceCollocationSortKey: ConcordanceCollocationSortKey =
+  DEFAULT_CONCORDANCE_COLLOCATION_SORT_KEY;
+let concordanceCollocationSortDirection: SortDirection =
+  DEFAULT_CONCORDANCE_COLLOCATION_SORT_DIRECTION;
 let expandedFrequencyTokens = new Set<string>();
 let termDistributionPages = new Map<string, TermDistributionPage>();
 let termDistributionGenerations = new Map<string, number>();
@@ -605,6 +627,7 @@ function renderAnalysisToolPanels(): void {
   dom.analyseOverviewPane.classList.toggle("hidden", activeAnalysisTool !== "overview");
   dom.frequencySection.classList.toggle("hidden", activeAnalysisTool !== "frequency");
   dom.concordanceSection.classList.toggle("hidden", activeAnalysisTool !== "concordance");
+  dom.analyseWorkbench.classList.toggle("is-concordance-active", activeAnalysisTool === "concordance");
 }
 
 function documentName(document: { relativePath: string; sourcePath: string }): string {
@@ -1635,11 +1658,19 @@ function resetFrequencyCorpusState(resetAnnotationLayer = true): void {
   concordanceExpansionFailure = null;
   concordanceExpansionResult = null;
   concordanceExpansionGeneration += 1;
+  concordanceCollocationState = "idle_not_computed";
   concordanceCollocationResult = null;
   concordanceCollocationGeneration += 1;
   concordanceCollocationPending = false;
   concordanceCollocationFailure = null;
+  concordanceCollocationFreshAggregationKey = null;
+  concordanceCollocationEverComputed = false;
+  concordanceCollocationAutoComputedAggregationKeys = new Set<string>();
+  concordanceCollocationInFlightRequestKey = null;
+  concordanceCollocationSupersededNotice = null;
   concordanceCollocationMeasure = DEFAULT_CONCORDANCE_COLLOCATION_MEASURE;
+  concordanceCollocationSortKey = DEFAULT_CONCORDANCE_COLLOCATION_SORT_KEY;
+  concordanceCollocationSortDirection = DEFAULT_CONCORDANCE_COLLOCATION_SORT_DIRECTION;
   expandedFrequencyTokens = new Set<string>();
   termDistributionPages.clear();
   termDistributionGenerations.clear();
@@ -1679,6 +1710,10 @@ function currentConcordanceCollocationMeasure(): ConcordanceCollocationMeasure {
   return dom.concordanceCollocationMeasureSelect.value as ConcordanceCollocationMeasure;
 }
 
+function currentConcordanceCollocationSortDirection(): SortDirection {
+  return concordanceCollocationSortDirection;
+}
+
 function currentConcordanceCollocationMinO11(): number {
   const floor = clampConcordanceCollocationFloor(
     Number.parseInt(dom.concordanceCollocationMinO11Input.value, 10),
@@ -1693,6 +1728,47 @@ function currentConcordanceCollocationMinFrequency(): number {
   );
   dom.concordanceCollocationMinFreqInput.value = floor.toString();
   return floor;
+}
+
+function currentConcordanceCollocationAggregationKey(): string | null {
+  const query = normaliseConcordanceQuery(dom.concordanceQueryInput.value);
+  if (query.length === 0) {
+    return null;
+  }
+  return JSON.stringify({
+    corpusVersion: state.currentCorpusVersion,
+    cleaningConfig: effectiveCleaningConfig(),
+    selection: frequencyDocumentScope,
+    query,
+    caseSensitive: dom.concordanceCaseSensitiveInput.checked,
+    span: currentConcordanceCollocationSpan(),
+    direction: currentConcordanceCollocationDirection(),
+  });
+}
+
+function currentConcordanceCollocationRequestKey(): string | null {
+  const aggregationKey = currentConcordanceCollocationAggregationKey();
+  if (aggregationKey === null) {
+    return null;
+  }
+  return JSON.stringify({
+    aggregationKey,
+    minCooccurrence: currentConcordanceCollocationMinO11(),
+    minCollocateFrequency: currentConcordanceCollocationMinFrequency(),
+    hideStopwords: dom.concordanceCollocationHideStopwordsInput.checked,
+    sortMeasure: concordanceCollocationMeasure,
+    sortKey: concordanceCollocationSortKey,
+    sortDirection: currentConcordanceCollocationSortDirection(),
+    limit: CONCORDANCE_COLLOCATION_LIMIT,
+  });
+}
+
+function currentConcordanceCollocationResultIsFresh(): boolean {
+  const aggregationKey = currentConcordanceCollocationAggregationKey();
+  return aggregationKey !== null
+    && concordanceCollocationFreshAggregationKey === aggregationKey
+    && concordanceCollocationResult !== null
+    && concordanceCollocationState === "ready";
 }
 
 function syncConcordanceCaseToggle(): void {
@@ -1714,16 +1790,205 @@ function syncConcordanceControls(): void {
   dom.concordanceCollocationMeasureSelect.value = concordanceCollocationMeasure;
 }
 
+function markConcordanceCollocationsForAggregationChange(): void {
+  const aggregationKey = currentConcordanceCollocationAggregationKey();
+  const shouldShowStaleCallout = activeConcordanceView === "collocates" && concordanceCollocationEverComputed;
+  if (
+    aggregationKey !== null
+    && concordanceCollocationFreshAggregationKey === aggregationKey
+    && concordanceCollocationResult !== null
+  ) {
+    concordanceCollocationState = "ready";
+    concordanceCollocationFailure = null;
+    concordanceCollocationSupersededNotice = null;
+    renderConcordanceCollocations();
+    return;
+  }
+
+  concordanceCollocationGeneration += 1;
+  concordanceCollocationPending = false;
+  concordanceCollocationInFlightRequestKey = null;
+  concordanceCollocationFailure = null;
+  concordanceCollocationSupersededNotice = null;
+  concordanceCollocationResult = null;
+
+  if (aggregationKey === null) {
+    concordanceCollocationState = "idle_not_computed";
+    concordanceCollocationFreshAggregationKey = null;
+  } else {
+    concordanceCollocationState = shouldShowStaleCallout ? "stale" : "idle_not_computed";
+  }
+
+  renderConcordanceCollocations();
+}
+
+function noteSupersededConcordanceCollocationResult(): void {
+  if (concordanceCollocationState !== "stale") {
+    return;
+  }
+  concordanceCollocationSupersededNotice =
+    "An older collocate result was ignored because the settings changed.";
+  renderConcordanceCollocations();
+}
+
+function refreshConcordanceCollocationsForPresentationChange(): void {
+  if (
+    concordanceCollocationPending
+    && currentConcordanceCollocationRequestKey() !== concordanceCollocationInFlightRequestKey
+  ) {
+    void refreshConcordanceCollocations();
+    return;
+  }
+  if (currentConcordanceCollocationResultIsFresh()) {
+    void refreshConcordanceCollocations();
+  } else {
+    renderConcordanceCollocations();
+  }
+}
+
+function maybeAutoComputeConcordanceCollocations(): void {
+  if (activeConcordanceView !== "collocates") {
+    return;
+  }
+  const aggregationKey = currentConcordanceCollocationAggregationKey();
+  if (currentConcordanceCollocationResultIsFresh()) {
+    renderConcordanceCollocations();
+    return;
+  }
+  if (
+    concordanceCollocationState === "idle_not_computed"
+    && aggregationKey !== null
+    && !concordanceCollocationAutoComputedAggregationKeys.has(aggregationKey)
+  ) {
+    concordanceCollocationAutoComputedAggregationKeys.add(aggregationKey);
+    void refreshConcordanceCollocations();
+    return;
+  }
+  renderConcordanceCollocations();
+}
+
+function isConcordanceViewId(value: string | undefined): value is ConcordanceViewId {
+  return value === "lines" || value === "collocates";
+}
+
+function syncConcordanceViewTabs(): void {
+  const buttons = dom.concordanceViewTabs.querySelectorAll<HTMLButtonElement>("[data-concordance-view]");
+  buttons.forEach((button) => {
+    const view = button.dataset.concordanceView;
+    if (!isConcordanceViewId(view)) {
+      return;
+    }
+    const active = view === activeConcordanceView;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+
+  const panels: Array<{ view: ConcordanceViewId; element: HTMLElement }> = [
+    { view: "lines", element: dom.concordanceLinesPanel },
+    { view: "collocates", element: dom.concordanceCollocationsPanel },
+  ];
+  panels.forEach(({ view, element }) => {
+    const active = view === activeConcordanceView;
+    element.classList.toggle("hidden", !active);
+    element.setAttribute("aria-hidden", active ? "false" : "true");
+  });
+
+  if (activeConcordanceView !== "lines") {
+    dom.concordanceStatus.classList.add("hidden");
+  } else if (concordanceResult) {
+    renderConcordanceFilterStatus(concordanceResult);
+  }
+}
+
+function setActiveConcordanceView(view: ConcordanceViewId): void {
+  activeConcordanceView = view;
+  syncConcordanceViewTabs();
+}
+
+function handleConcordanceViewTabClick(event: MouseEvent): void {
+  const target = event.target instanceof HTMLElement
+    ? event.target.closest<HTMLButtonElement>("[data-concordance-view]")
+    : null;
+  const view = target?.dataset.concordanceView;
+  if (!isConcordanceViewId(view)) {
+    return;
+  }
+  setActiveConcordanceView(view);
+  if (view === "collocates") {
+    maybeAutoComputeConcordanceCollocations();
+  }
+}
+
 function renderConcordanceStatus(message: string | null, isError = false): void {
-  dom.concordanceStatus.textContent = message ?? "";
+  dom.concordanceStatus.replaceChildren(message ?? "");
   dom.concordanceStatus.classList.toggle("hidden", message === null);
   dom.concordanceStatus.classList.toggle("warning", isError);
 }
 
-function renderConcordanceCollocationStatus(message: string | null, isError = false): void {
-  dom.concordanceCollocationsStatus.textContent = message ?? "";
-  dom.concordanceCollocationsStatus.classList.toggle("hidden", message === null);
+function clearConcordanceContextFilter(): void {
+  if (concordanceContextFilter === null) {
+    return;
+  }
+  concordanceContextFilter = null;
+  concordanceOffset = 0;
+  concordanceDistributionOffset = 0;
+  collapseConcordanceExpansion();
+  void refreshConcordance(true, true);
+}
+
+function renderConcordanceFilterStatus(result: ConcordanceResult): void {
+  if (activeConcordanceView !== "lines" || !concordanceContextFilter) {
+    renderConcordanceStatus(null);
+    return;
+  }
+
+  const filter = result.contextFilter ?? concordanceContextFilter;
+  const chip = document.createElement("div");
+  chip.className = "concordance-filter-chip";
+  const label = document.createElement("span");
+  label.textContent = `Showing lines where "${result.query}" occurs near "${filter}".`;
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "secondary-btn concordance-filter-clear";
+  clear.textContent = "Clear";
+  clear.addEventListener("click", clearConcordanceContextFilter);
+  chip.append(label, clear);
+
+  dom.concordanceStatus.replaceChildren(chip);
+  dom.concordanceStatus.classList.remove("hidden", "warning");
+}
+
+function renderConcordanceCollocationStatus(content: string | Node | null, isError = false): void {
+  dom.concordanceCollocationsStatus.replaceChildren();
+  if (typeof content === "string") {
+    dom.concordanceCollocationsStatus.textContent = content;
+  } else if (content) {
+    dom.concordanceCollocationsStatus.appendChild(content);
+  }
+  dom.concordanceCollocationsStatus.classList.toggle("hidden", content === null);
   dom.concordanceCollocationsStatus.classList.toggle("warning", isError);
+}
+
+function renderConcordanceCollocationAction(
+  message: string,
+  detail: string | null,
+  label: string,
+): HTMLElement {
+  const prompt = document.createElement("div");
+  prompt.className = "concordance-collocation-action";
+  const copy = document.createElement("span");
+  copy.className = "concordance-collocation-action-copy";
+  copy.textContent = detail ? `${message} ${detail}` : message;
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "secondary-btn concordance-collocation-action-button";
+  action.textContent = label;
+  action.disabled = concordanceCollocationPending;
+  action.addEventListener("click", () => {
+    void refreshConcordanceCollocations();
+  });
+  prompt.append(copy, action);
+  return prompt;
 }
 
 function currentConcordanceExpansionState(): ConcordanceExpansionStateSnapshot {
@@ -1749,6 +2014,14 @@ function collapseConcordanceExpansion(): void {
   concordanceExpansionFailure = null;
   concordanceExpansionResult = null;
   concordanceExpansionGeneration += 1;
+}
+
+function handleConcordanceExpansionEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || concordanceExpansionKey === null) {
+    return;
+  }
+  collapseConcordanceExpansion();
+  renderConcordance();
 }
 
 function concordanceExpansionDomId(rowKey: string): string {
@@ -1818,7 +2091,7 @@ function createConcordanceRow(row: ConcordanceRow): HTMLTableRowElement {
   item.setAttribute("role", "button");
   item.setAttribute("aria-expanded", expansion.ariaExpanded);
   item.setAttribute("aria-controls", concordanceExpansionDomId(rowKey));
-  item.title = "Show wider context";
+  item.title = "Show source preview";
   item.addEventListener("click", () => {
     void toggleConcordanceExpansion(row);
   });
@@ -1855,15 +2128,9 @@ function createConcordanceRow(row: ConcordanceRow): HTMLTableRowElement {
   return item;
 }
 
-function createConcordanceExpansionRow(row: ConcordanceRow): HTMLTableRowElement {
+function createConcordanceSourcePreviewPanel(row: ConcordanceRow): HTMLDivElement {
   const rowKey = concordanceRowExpansionKey(row);
   const expansion = concordanceExpansionViewModel(rowKey, currentConcordanceExpansionState());
-  const item = document.createElement("tr");
-  item.className = "concordance-expansion-row";
-
-  const cell = document.createElement("td");
-  cell.className = "concordance-expansion-cell";
-  cell.colSpan = CONCORDANCE_COLUMNS.length;
 
   const panel = document.createElement("div");
   panel.id = concordanceExpansionDomId(rowKey);
@@ -1906,7 +2173,18 @@ function createConcordanceExpansionRow(row: ConcordanceRow): HTMLTableRowElement
     panel.appendChild(message);
   }
 
-  cell.appendChild(panel);
+  return panel;
+}
+
+function createConcordanceSourcePreviewRow(row: ConcordanceRow): HTMLTableRowElement {
+  const item = document.createElement("tr");
+  item.className = "concordance-preview-row";
+
+  const cell = document.createElement("td");
+  cell.className = "concordance-preview-cell";
+  cell.colSpan = CONCORDANCE_COLUMNS.length;
+  cell.appendChild(createConcordanceSourcePreviewPanel(row));
+
   item.appendChild(cell);
   return item;
 }
@@ -1914,8 +2192,11 @@ function createConcordanceExpansionRow(row: ConcordanceRow): HTMLTableRowElement
 function renderConcordanceSummary(result: ConcordanceResult): void {
   const query = document.createElement("span");
   query.className = "concordance-summary-query";
-  query.textContent = concordanceSummaryText(result);
-  dom.concordanceSummary.replaceChildren(query);
+  query.textContent = result.query;
+  const metrics = document.createElement("span");
+  metrics.className = "concordance-summary-scope";
+  metrics.textContent = ` · ${concordanceSummaryMetricsText(result)}`;
+  dom.concordanceSummary.replaceChildren(query, metrics);
 }
 
 function renderConcordanceCollocationTableState(message: string): void {
@@ -1929,7 +2210,90 @@ function renderConcordanceCollocationTableState(message: string): void {
 }
 
 function formatConcordanceCollocationScore(value: number | null): string {
-  return value === null ? "n/a" : formatFixedNumber(value, 4);
+  return value === null ? "n/a" : formatFixedNumber(value, 2);
+}
+
+function appendConcordanceCollocationHeader(
+  row: HTMLTableRowElement,
+  label: string,
+  notation = "",
+  title = "",
+): void {
+  const cell = document.createElement("th");
+  if (title) {
+    cell.title = title;
+  }
+  const content = document.createElement("span");
+  content.className = "concordance-collocation-heading";
+  const primary = document.createElement("span");
+  primary.className = "concordance-collocation-heading-primary";
+  primary.textContent = label;
+  content.appendChild(primary);
+  if (notation) {
+    const sublabel = document.createElement("span");
+    sublabel.className = "concordance-collocation-heading-sublabel";
+    sublabel.textContent = notation;
+    content.appendChild(sublabel);
+  }
+  cell.appendChild(content);
+  row.appendChild(cell);
+}
+
+function appendConcordanceCollocationSortHeader(
+  row: HTMLTableRowElement,
+  sortKey: ConcordanceCollocationSortKey,
+  measure: ConcordanceCollocationMeasure,
+): void {
+  const option = CONCORDANCE_COLLOCATION_SORT_OPTIONS.find((item) => item.value === sortKey);
+  const cell = document.createElement("th");
+  if (option?.title) {
+    cell.title = option.title;
+  }
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "frequency-sort frequency-sort-right concordance-collocation-sort";
+  button.dataset.collocationSort = sortKey;
+
+  const content = document.createElement("span");
+  content.className = "concordance-collocation-heading";
+  const primary = document.createElement("span");
+  primary.className = "concordance-collocation-heading-primary";
+  primary.textContent = concordanceCollocationSortHeaderLabel(sortKey, measure);
+  content.appendChild(primary);
+  if (option?.notation) {
+    const sublabel = document.createElement("span");
+    sublabel.className = "concordance-collocation-heading-sublabel";
+    sublabel.textContent = option.notation;
+    content.appendChild(sublabel);
+  }
+  button.appendChild(content);
+  cell.appendChild(button);
+  row.appendChild(cell);
+}
+
+function renderConcordanceCollocationTableHead(measure: ConcordanceCollocationMeasure): void {
+  const row = document.createElement("tr");
+  appendConcordanceCollocationHeader(row, "Collocate");
+  appendConcordanceCollocationSortHeader(row, "nearQuery", measure);
+  appendConcordanceCollocationSortHeader(row, "corpusFrequency", measure);
+  appendConcordanceCollocationSortHeader(row, "association", measure);
+  dom.concordanceCollocationsTableHead.replaceChildren(row);
+  updateConcordanceCollocationSortHeaders();
+}
+
+function updateConcordanceCollocationSortHeaders(): void {
+  const buttons = dom.concordanceCollocationsTableHead
+    .querySelectorAll<HTMLButtonElement>(".concordance-collocation-sort");
+  buttons.forEach((button) => {
+    const sort = button.dataset.collocationSort as ConcordanceCollocationSortKey | undefined;
+    button.removeAttribute("aria-sort");
+    if (sort === concordanceCollocationSortKey) {
+      button.setAttribute(
+        "aria-sort",
+        concordanceCollocationSortDirection === "asc" ? "ascending" : "descending",
+      );
+    }
+  });
 }
 
 function handleConcordanceCollocateClick(row: ConcordanceCollocateRow): void {
@@ -1937,22 +2301,37 @@ function handleConcordanceCollocateClick(row: ConcordanceCollocateRow): void {
   concordanceOffset = 0;
   concordanceDistributionOffset = 0;
   collapseConcordanceExpansion();
+  setActiveConcordanceView("lines");
   void refreshConcordance(true, true);
 }
 
 function createConcordanceCollocationRow(
   row: ConcordanceCollocateRow,
   measure: ConcordanceCollocationMeasure,
+  visibleScores: Array<number | null>,
 ): HTMLTableRowElement {
   const item = document.createElement("tr");
+  item.className = "concordance-collocation-row";
+  const query = normaliseConcordanceQuery(dom.concordanceQueryInput.value);
+  const actionLabel = `Show KWIC lines where "${query}" occurs near "${row.surface}"`;
+  item.tabIndex = 0;
+  item.setAttribute("role", "button");
+  item.setAttribute("aria-label", actionLabel);
+  item.title = actionLabel;
+  item.addEventListener("click", () => handleConcordanceCollocateClick(row));
+  item.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    event.preventDefault();
+    handleConcordanceCollocateClick(row);
+  });
 
   const surface = document.createElement("td");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "concordance-collocate-button";
-  button.textContent = row.surface;
-  button.addEventListener("click", () => handleConcordanceCollocateClick(row));
-  surface.appendChild(button);
+  const text = document.createElement("span");
+  text.className = "concordance-collocate-text";
+  text.textContent = row.surface;
+  surface.appendChild(text);
 
   const o11 = document.createElement("td");
   o11.className = "numeric";
@@ -1964,9 +2343,22 @@ function createConcordanceCollocationRow(
 
   const score = document.createElement("td");
   score.className = "numeric";
-  score.textContent = formatConcordanceCollocationScore(
-    concordanceCollocationScore(row, measure),
-  );
+  const scoreValue = concordanceCollocationScore(row, measure);
+  const value = document.createElement("span");
+  value.className = "concordance-collocation-score-value";
+  value.textContent = formatConcordanceCollocationScore(scoreValue);
+  score.appendChild(value);
+  const barPercent = concordanceCollocationScoreBarPercent(scoreValue, measure, visibleScores);
+  if (barPercent !== null) {
+    const track = document.createElement("span");
+    track.className = "concordance-collocation-score-track";
+    const fill = document.createElement("span");
+    fill.className = "concordance-collocation-score-fill";
+    fill.style.setProperty("--bar-width", `${barPercent}%`);
+    track.title = `${concordanceCollocationMeasureLabel(measure)}: ${formatConcordanceCollocationScore(scoreValue)}`;
+    track.appendChild(fill);
+    score.appendChild(track);
+  }
 
   item.append(surface, o11, frequency, score);
   return item;
@@ -1976,21 +2368,10 @@ function renderConcordanceCollocations(): void {
   syncConcordanceControls();
   const query = normaliseConcordanceQuery(dom.concordanceQueryInput.value);
   const measure = concordanceCollocationMeasure;
-  dom.concordanceCollocationsMeasureHead.textContent = concordanceCollocationMeasureLabel(measure);
-
-  if (concordanceCollocationPending) {
-    dom.concordanceCollocationsSummary.textContent = "Profiling collocates...";
-    renderConcordanceCollocationStatus(null);
-    renderConcordanceCollocationTableState("Loading...");
-    return;
-  }
-
-  if (concordanceCollocationFailure) {
-    dom.concordanceCollocationsSummary.textContent = CONCORDANCE_COLLOCATION_NO_QUERY_MESSAGE;
-    renderConcordanceCollocationStatus(concordanceCollocationFailure, true);
-    renderConcordanceCollocationTableState(concordanceCollocationFailure);
-    return;
-  }
+  const span = currentConcordanceCollocationSpan();
+  const direction = currentConcordanceCollocationDirection();
+  renderConcordanceCollocationTableHead(measure);
+  dom.concordanceCollocationsSummary.classList.remove("hidden");
 
   if (query.length === 0) {
     dom.concordanceCollocationsSummary.textContent = CONCORDANCE_COLLOCATION_NO_QUERY_MESSAGE;
@@ -1999,123 +2380,198 @@ function renderConcordanceCollocations(): void {
     return;
   }
 
+  const explanation = concordanceCollocationExplanation(query, span, direction, measure);
+  dom.concordanceCollocationsSummary.textContent = explanation;
+
+  if (concordanceCollocationPending || concordanceCollocationState === "loading") {
+    renderConcordanceCollocationStatus("Computing collocates...");
+    renderConcordanceCollocationTableState("Loading...");
+    return;
+  }
+
+  if (concordanceCollocationFailure || concordanceCollocationState === "error") {
+    const message = concordanceCollocationFailure ?? "Collocate computation failed.";
+    renderConcordanceCollocationStatus(message, true);
+    renderConcordanceCollocationTableState(message);
+    return;
+  }
+
+  if (concordanceCollocationState === "stale") {
+    const detail = concordanceCollocationSupersededNotice
+      ? `${CONCORDANCE_COLLOCATION_STALE_DETAIL} ${concordanceCollocationSupersededNotice}`
+      : CONCORDANCE_COLLOCATION_STALE_DETAIL;
+    renderConcordanceCollocationStatus(
+      renderConcordanceCollocationAction(
+        CONCORDANCE_COLLOCATION_STALE_MESSAGE,
+        detail,
+        "Refresh collocates",
+      ),
+    );
+    renderConcordanceCollocationTableState(CONCORDANCE_COLLOCATION_STALE_MESSAGE);
+    return;
+  }
+
   const result = concordanceCollocationResult;
-  if (!result) {
-    dom.concordanceCollocationsSummary.textContent = CONCORDANCE_COLLOCATION_NO_QUERY_MESSAGE;
+  if (
+    !result
+    || concordanceCollocationState === "idle_not_computed"
+    || !currentConcordanceCollocationResultIsFresh()
+  ) {
     renderConcordanceCollocationStatus(null);
-    renderConcordanceCollocationTableState(CONCORDANCE_COLLOCATION_NO_QUERY_MESSAGE);
+    renderConcordanceCollocationTableState(CONCORDANCE_COLLOCATION_NOT_COMPUTED_MESSAGE);
     return;
   }
 
   dom.concordanceCollocationsSummary.textContent =
-    `${formatNumber(result.fNode)} nodes · ${formatNumber(result.r1)} slots · ${formatNumber(result.n)} tokens`;
+    `${explanation} ${formatNumber(result.fNode)} nodes · ${formatNumber(result.r1)} slots · ${formatNumber(result.n)} tokens.`;
   renderConcordanceCollocationStatus(null);
 
-  const rows = sortConcordanceCollocates(result.rows, measure);
+  const rows = result.rows;
   if (rows.length === 0) {
     renderConcordanceCollocationTableState(CONCORDANCE_COLLOCATION_NO_ROWS_MESSAGE);
     return;
   }
 
+  const visibleScores = rows.map((row) => concordanceCollocationScore(row, measure));
   dom.concordanceCollocationsTableBody.replaceChildren();
   for (const row of rows) {
-    dom.concordanceCollocationsTableBody.appendChild(createConcordanceCollocationRow(row, measure));
+    dom.concordanceCollocationsTableBody.appendChild(createConcordanceCollocationRow(row, measure, visibleScores));
   }
 }
 
-function renderConcordanceDistribution(result: ConcordanceResult | null): void {
+function renderConcordanceDistribution(
+  result: ConcordanceResult | null,
+  emptyMessage = CONCORDANCE_NO_QUERY_MESSAGE,
+): void {
   dom.concordanceDistribution.replaceChildren();
-  if (!result || result.totalHits === 0) {
-    return;
+
+  const panel = document.createElement("details");
+  panel.className = "concordance-document-spread-panel";
+
+  const summary = document.createElement("summary");
+  summary.className = "concordance-document-spread-summary";
+  const title = document.createElement("span");
+  title.className = "concordance-document-spread-title";
+  if (result && result.totalHits > 0) {
+    title.textContent =
+      `Document spread — ${formatNumber(result.totalHits)} hits across ${formatNumber(result.documentsWithHits)} files · top file ${formatFixedNumber(result.topDocumentShare * 100, 1)}% · DP ${formatFixedNumber(result.dp, 2)}`;
+  } else if (result) {
+    title.textContent = "Document spread — no hits in the selected files";
+  } else {
+    title.textContent = `Document spread — ${emptyMessage}`;
   }
+  const toggle = document.createElement("span");
+  toggle.className = "concordance-document-spread-toggle";
+  summary.append(title, toggle);
+  panel.appendChild(summary);
 
-  const panel = document.createElement("div");
-  panel.className = "concordance-distribution-panel";
+  const tableWrap = document.createElement("div");
+  tableWrap.className = "concordance-distribution-table-wrap";
 
-  const title = document.createElement("h3");
-  title.textContent = "File distribution";
-  panel.appendChild(title);
+  const table = document.createElement("table");
+  table.className = "concordance-distribution-table";
 
-  const header = document.createElement("div");
-  header.className = "concordance-distribution-row concordance-distribution-header";
+  const head = document.createElement("thead");
+  const header = document.createElement("tr");
   for (const label of ["File", "Hits", "Tokens", "Bar"]) {
-    const cell = document.createElement("span");
+    const cell = document.createElement("th");
     cell.textContent = label;
     header.appendChild(cell);
   }
-  panel.appendChild(header);
+  head.appendChild(header);
+  table.appendChild(head);
 
-  const maxCount = result.distribution.maxCount;
-  for (const item of result.distribution.items) {
-    const row = document.createElement("div");
-    row.className = "concordance-distribution-row";
+  const body = document.createElement("tbody");
+  if (!result || result.totalHits === 0) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 4;
+    cell.className = "frequency-empty concordance-empty";
+    cell.textContent = result ? CONCORDANCE_NO_HITS_MESSAGE : emptyMessage;
+    row.appendChild(cell);
+    body.appendChild(row);
+  } else {
+    const maxCount = result.distribution.maxCount;
+    for (const item of result.distribution.items) {
+      const row = document.createElement("tr");
 
-    const file = document.createElement("span");
-    file.className = "concordance-distribution-file";
-    file.title = item.displayName || item.sourcePath;
-    file.textContent = item.displayName || item.sourcePath;
+      const file = document.createElement("td");
+      file.className = "concordance-distribution-file";
+      file.title = item.displayName || item.sourcePath;
+      file.textContent = item.displayName || item.sourcePath;
 
-    const count = document.createElement("span");
-    count.className = "numeric";
-    count.textContent = formatNumber(item.count);
+      const count = document.createElement("td");
+      count.className = "numeric";
+      count.textContent = formatNumber(item.count);
 
-    const tokens = document.createElement("span");
-    tokens.className = "numeric";
-    tokens.textContent = formatNumber(item.tokenCount);
+      const tokens = document.createElement("td");
+      tokens.className = "numeric";
+      tokens.textContent = formatNumber(item.tokenCount);
 
-    const track = document.createElement("span");
-    track.className = "frequency-distribution-track";
-    const fill = document.createElement("span");
-    fill.className = "frequency-distribution-fill";
-    const width = maxCount > 0 && item.count > 0 ? Math.max(3, (item.count / maxCount) * 100) : 0;
-    fill.style.setProperty("--bar-width", `${width}%`);
-    track.title = `Hits: ${formatNumber(item.count)}`;
-    track.appendChild(fill);
+      const bar = document.createElement("td");
+      const track = document.createElement("span");
+      track.className = "frequency-distribution-track";
+      const fill = document.createElement("span");
+      fill.className = "frequency-distribution-fill";
+      const width = maxCount > 0 && item.count > 0 ? Math.max(3, (item.count / maxCount) * 100) : 0;
+      fill.style.setProperty("--bar-width", `${width}%`);
+      track.title = `Hits: ${formatNumber(item.count)}`;
+      track.appendChild(fill);
+      bar.appendChild(track);
 
-    row.append(file, count, tokens, track);
-    panel.appendChild(row);
+      row.append(file, count, tokens, bar);
+      body.appendChild(row);
+    }
   }
 
-  const pagination = document.createElement("div");
-  pagination.className = "analysis-pagination";
-  const previous = document.createElement("button");
-  previous.type = "button";
-  previous.className = "secondary-btn";
-  previous.textContent = "Previous";
-  previous.disabled = result.distribution.offset === 0;
-  previous.addEventListener("click", () => {
-    concordanceDistributionOffset = Math.max(0, result.distribution.offset - result.distribution.limit);
-    void refreshConcordance(false, false, false);
-  });
-  const status = document.createElement("span");
-  const first = result.distribution.totalDocuments === 0 ? 0 : result.distribution.offset + 1;
-  const last = Math.min(
-    result.distribution.totalDocuments,
-    result.distribution.offset + result.distribution.items.length,
-  );
-  status.textContent = `${formatNumber(first)}-${formatNumber(last)} of ${formatNumber(result.distribution.totalDocuments)}`;
-  const next = document.createElement("button");
-  next.type = "button";
-  next.className = "secondary-btn";
-  next.textContent = "Next";
-  next.disabled = result.distribution.offset + result.distribution.items.length >= result.distribution.totalDocuments;
-  next.addEventListener("click", () => {
-    concordanceDistributionOffset = result.distribution.offset + result.distribution.limit;
-    void refreshConcordance(false, false, false);
-  });
-  pagination.append(previous, status, next);
-  panel.appendChild(pagination);
+  table.appendChild(body);
+  tableWrap.appendChild(table);
+  panel.appendChild(tableWrap);
+
+  if (result && result.totalHits > 0) {
+    const pagination = document.createElement("div");
+    pagination.className = "analysis-pagination";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "secondary-btn";
+    previous.textContent = "Previous";
+    previous.disabled = result.distribution.offset === 0;
+    previous.addEventListener("click", () => {
+      concordanceDistributionOffset = Math.max(0, result.distribution.offset - result.distribution.limit);
+      void refreshConcordance(false, false, false);
+    });
+    const status = document.createElement("span");
+    const first = result.distribution.totalDocuments === 0 ? 0 : result.distribution.offset + 1;
+    const last = Math.min(
+      result.distribution.totalDocuments,
+      result.distribution.offset + result.distribution.items.length,
+    );
+    status.textContent = `${formatNumber(first)}-${formatNumber(last)} of ${formatNumber(result.distribution.totalDocuments)}`;
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "secondary-btn";
+    next.textContent = "Next";
+    next.disabled = result.distribution.offset + result.distribution.items.length >= result.distribution.totalDocuments;
+    next.addEventListener("click", () => {
+      concordanceDistributionOffset = result.distribution.offset + result.distribution.limit;
+      void refreshConcordance(false, false, false);
+    });
+    pagination.append(previous, status, next);
+    panel.appendChild(pagination);
+  }
   dom.concordanceDistribution.appendChild(panel);
 }
 
 function renderConcordance(): void {
+  renderFrequencyScopeControl(state.analysisCorpus);
   syncConcordanceControls();
+  syncConcordanceViewTabs();
 
   if (concordancePending) {
     dom.concordanceSummary.textContent = "Searching...";
     renderConcordanceStatus(null);
     renderConcordanceTableState("Searching...");
-    renderConcordanceDistribution(null);
+    renderConcordanceDistribution(null, "Searching...");
     renderConcordanceCollocations();
     dom.concordancePagePreviousButton.disabled = true;
     dom.concordancePageNextButton.disabled = true;
@@ -2127,7 +2583,7 @@ function renderConcordance(): void {
     dom.concordanceSummary.textContent = CONCORDANCE_NO_QUERY_MESSAGE;
     renderConcordanceStatus(concordanceFailure, true);
     renderConcordanceTableState(concordanceFailure);
-    renderConcordanceDistribution(null);
+    renderConcordanceDistribution(null, concordanceFailure);
     renderConcordanceCollocations();
     dom.concordancePagePreviousButton.disabled = true;
     dom.concordancePageNextButton.disabled = true;
@@ -2140,7 +2596,7 @@ function renderConcordance(): void {
     dom.concordanceSummary.textContent = CONCORDANCE_NO_QUERY_MESSAGE;
     renderConcordanceStatus(null);
     renderConcordanceTableState(CONCORDANCE_NO_QUERY_MESSAGE);
-    renderConcordanceDistribution(null);
+    renderConcordanceDistribution(null, CONCORDANCE_NO_QUERY_MESSAGE);
     renderConcordanceCollocations();
     dom.concordancePagePreviousButton.disabled = true;
     dom.concordancePageNextButton.disabled = true;
@@ -2149,9 +2605,7 @@ function renderConcordance(): void {
   }
 
   renderConcordanceSummary(result);
-  renderConcordanceStatus(
-    concordanceContextFilter ? `Filtered to lines with ${concordanceContextFilter}.` : null,
-  );
+  renderConcordanceFilterStatus(result);
 
   if (result.rows.length === 0) {
     renderConcordanceTableState(CONCORDANCE_NO_HITS_MESSAGE);
@@ -2163,7 +2617,7 @@ function renderConcordance(): void {
       const rowKey = concordanceRowExpansionKey(row);
       const expansion = concordanceExpansionViewModel(rowKey, currentConcordanceExpansionState());
       if (expansion.expanded) {
-        dom.concordanceTableBody.appendChild(createConcordanceExpansionRow(row));
+        dom.concordanceTableBody.appendChild(createConcordanceSourcePreviewRow(row));
       }
     }
   }
@@ -2246,18 +2700,29 @@ async function refreshConcordance(
 async function refreshConcordanceCollocations(): Promise<void> {
   const query = normaliseConcordanceQuery(dom.concordanceQueryInput.value);
   concordanceCollocationMeasure = currentConcordanceCollocationMeasure();
-  if (query.length === 0) {
+  const aggregationKey = currentConcordanceCollocationAggregationKey();
+  const requestKey = currentConcordanceCollocationRequestKey();
+  if (query.length === 0 || aggregationKey === null || requestKey === null) {
+    concordanceCollocationState = "idle_not_computed";
     concordanceCollocationResult = null;
     concordanceCollocationFailure = null;
     concordanceCollocationPending = false;
+    concordanceCollocationFreshAggregationKey = null;
+    concordanceCollocationInFlightRequestKey = null;
     renderConcordanceCollocations();
+    return;
+  }
+  if (concordanceCollocationPending && concordanceCollocationInFlightRequestKey === requestKey) {
     return;
   }
 
   const generation = ++concordanceCollocationGeneration;
   concordanceCollocationPending = true;
+  concordanceCollocationState = "loading";
   concordanceCollocationFailure = null;
+  concordanceCollocationSupersededNotice = null;
   concordanceCollocationResult = null;
+  concordanceCollocationInFlightRequestKey = requestKey;
   renderConcordanceCollocations();
 
   try {
@@ -2272,23 +2737,37 @@ async function refreshConcordanceCollocations(): Promise<void> {
         minCollocateFrequency: currentConcordanceCollocationMinFrequency(),
         hideStopwords: dom.concordanceCollocationHideStopwordsInput.checked,
         sortMeasure: concordanceCollocationMeasure,
+        sortKey: concordanceCollocationSortKey,
+        sortDirection: currentConcordanceCollocationSortDirection(),
         limit: CONCORDANCE_COLLOCATION_LIMIT,
       },
       state.currentCorpusVersion,
       effectiveCleaningConfig(),
     );
-    if (generation !== concordanceCollocationGeneration) {
+    if (
+      generation !== concordanceCollocationGeneration
+      || requestKey !== currentConcordanceCollocationRequestKey()
+      || aggregationKey !== currentConcordanceCollocationAggregationKey()
+    ) {
+      noteSupersededConcordanceCollocationResult();
       return;
     }
     concordanceCollocationResult = result;
+    concordanceCollocationFreshAggregationKey = aggregationKey;
+    concordanceCollocationEverComputed = true;
+    concordanceCollocationAutoComputedAggregationKeys.add(aggregationKey);
+    concordanceCollocationState = "ready";
   } catch (error) {
     if (generation !== concordanceCollocationGeneration) {
+      noteSupersededConcordanceCollocationResult();
       return;
     }
+    concordanceCollocationState = "error";
     concordanceCollocationFailure = `${error}`;
   } finally {
     if (generation === concordanceCollocationGeneration) {
       concordanceCollocationPending = false;
+      concordanceCollocationInFlightRequestKey = null;
       renderConcordanceCollocations();
     }
   }
@@ -2313,8 +2792,8 @@ function handleConcordanceSortChange(): void {
 
 function runConcordanceSearch(): void {
   concordanceContextFilter = null;
+  markConcordanceCollocationsForAggregationChange();
   void refreshConcordance();
-  void refreshConcordanceCollocations();
 }
 
 function handleConcordancePageSizeChange(): void {
@@ -2328,18 +2807,46 @@ function collapseConcordanceExpansionFromControlChange(): void {
   renderConcordance();
 }
 
+function handleConcordanceQueryInput(): void {
+  collapseConcordanceExpansionFromControlChange();
+  markConcordanceCollocationsForAggregationChange();
+}
+
 function handleConcordanceCaseChange(): void {
   syncConcordanceCaseToggle();
   collapseConcordanceExpansionFromControlChange();
+  markConcordanceCollocationsForAggregationChange();
 }
 
 function handleConcordanceCollocationMeasureChange(): void {
   concordanceCollocationMeasure = currentConcordanceCollocationMeasure();
-  renderConcordanceCollocations();
+  refreshConcordanceCollocationsForPresentationChange();
 }
 
-function handleConcordanceCollocationControlChange(): void {
-  void refreshConcordanceCollocations();
+function handleConcordanceCollocationSortClick(event: Event): void {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".concordance-collocation-sort");
+  if (!button) {
+    return;
+  }
+  const nextKey = button.dataset.collocationSort as ConcordanceCollocationSortKey | undefined;
+  if (!nextKey) {
+    return;
+  }
+  if (nextKey === concordanceCollocationSortKey) {
+    concordanceCollocationSortDirection = concordanceCollocationSortDirection === "asc" ? "desc" : "asc";
+  } else {
+    concordanceCollocationSortKey = nextKey;
+    concordanceCollocationSortDirection = "desc";
+  }
+  refreshConcordanceCollocationsForPresentationChange();
+}
+
+function handleConcordanceCollocationAggregationControlChange(): void {
+  markConcordanceCollocationsForAggregationChange();
+}
+
+function handleConcordanceCollocationPresentationControlChange(): void {
+  refreshConcordanceCollocationsForPresentationChange();
 }
 
 function renderFrequencyScopeControl(corpus: AnalysisCorpus | null): void {
@@ -4273,10 +4780,11 @@ function applyFrequencyFileScope(): void {
   collapseConcordanceExpansion();
   void refreshFrequencyPage();
   if (normaliseConcordanceQuery(dom.concordanceQueryInput.value).length > 0) {
+    markConcordanceCollocationsForAggregationChange();
     void refreshConcordance(true, true);
-    void refreshConcordanceCollocations();
   } else {
     renderConcordance();
+    markConcordanceCollocationsForAggregationChange();
   }
 }
 
@@ -4346,8 +4854,9 @@ export function initWorkbenchSwitcher(): void {
     void handleBuildAnalysisCorpus();
   });
   dom.analyseToolsList.addEventListener("click", handleAnalysisToolClick);
+  dom.concordanceViewTabs.addEventListener("click", handleConcordanceViewTabClick);
   dom.concordanceSearchButton.addEventListener("click", runConcordanceSearch);
-  dom.concordanceQueryInput.addEventListener("input", collapseConcordanceExpansionFromControlChange);
+  dom.concordanceQueryInput.addEventListener("input", handleConcordanceQueryInput);
   dom.concordanceQueryInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -4361,15 +4870,17 @@ export function initWorkbenchSwitcher(): void {
   dom.concordanceFilesButton.addEventListener("click", openFrequencyFilesModal);
   dom.concordancePagePreviousButton.addEventListener("click", showPreviousConcordancePage);
   dom.concordancePageNextButton.addEventListener("click", showNextConcordancePage);
-  dom.concordanceCollocationSpanInput.addEventListener("change", handleConcordanceCollocationControlChange);
-  dom.concordanceCollocationDirectionSelect.addEventListener("change", handleConcordanceCollocationControlChange);
+  dom.concordanceCollocationSpanInput.addEventListener("change", handleConcordanceCollocationAggregationControlChange);
+  dom.concordanceCollocationDirectionSelect.addEventListener("change", handleConcordanceCollocationAggregationControlChange);
   dom.concordanceCollocationMeasureSelect.addEventListener("change", handleConcordanceCollocationMeasureChange);
-  dom.concordanceCollocationMinO11Input.addEventListener("change", handleConcordanceCollocationControlChange);
-  dom.concordanceCollocationMinFreqInput.addEventListener("change", handleConcordanceCollocationControlChange);
+  dom.concordanceCollocationMinO11Input.addEventListener("change", handleConcordanceCollocationPresentationControlChange);
+  dom.concordanceCollocationMinFreqInput.addEventListener("change", handleConcordanceCollocationPresentationControlChange);
+  dom.concordanceCollocationsTableHead.addEventListener("click", handleConcordanceCollocationSortClick);
+  document.addEventListener("keydown", handleConcordanceExpansionEscape);
   syncConcordanceCollocationStopwordsToggle();
   dom.concordanceCollocationHideStopwordsInput.addEventListener("change", () => {
     syncConcordanceCollocationStopwordsToggle();
-    handleConcordanceCollocationControlChange();
+    handleConcordanceCollocationPresentationControlChange();
   });
   dom.frequencySearchInput.addEventListener("input", scheduleFrequencyRefresh);
   dom.frequencyMatchModeSelect.addEventListener("change", () => void refreshFrequencyPage());
