@@ -68,6 +68,10 @@ pub(super) fn read_annotation_cache_envelope(
     serde_json::from_slice(&bytes).unwrap()
 }
 
+pub(super) fn surface_term_table(corpus: &AnalysisCorpus) -> Vec<String> {
+    corpus.surface_term_tokens().map(str::to_string).collect()
+}
+
 pub(super) fn corpus_for(texts: &[(&str, &str)]) -> AnalysisCorpus {
     let records = texts
         .iter()
@@ -232,6 +236,7 @@ pub(super) fn collocation_query(query: &str) -> ConcordanceCollocationQuery {
     ConcordanceCollocationQuery {
         selection: AnalysisDocumentSelection::default(),
         query: query.to_string(),
+        language: None,
         case_sensitive: false,
         span: 2,
         direction: ConcordanceCollocationDirection::Both,
@@ -481,6 +486,7 @@ pub(super) fn annotated_frequency_query(mode: AnnotatedFrequencyMode) -> Annotat
         selection: AnalysisDocumentSelection::default(),
         mode,
         query: String::new(),
+        language: None,
         match_mode: FrequencyMatchMode::Contains,
         minimum_frequency: 1,
         hide_stopwords: false,
