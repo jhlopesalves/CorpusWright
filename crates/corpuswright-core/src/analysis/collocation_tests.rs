@@ -1,10 +1,15 @@
 use super::*;
+use crate::analysis::concordance::analysis_word_tokens;
 use crate::analysis::test_support::*;
+use crate::analysis::{ConcordanceBackend, aggregate_concordance_collocations_documents_routed};
 use crate::index::{
-    InMemoryIndexStore, SurfaceIndexDocumentInput, SurfaceIndexQuery, search_surface_index,
+    InMemoryIndexStore, IndexStore, SurfaceIndexCancellationToken, SurfaceIndexDocumentInput,
+    SurfaceIndexQuery, search_surface_index,
 };
 use crate::tokenization::TokenizationConfig;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::Instant;
 
 #[test]
 fn collocation_routing_types_remain_rust_only_without_ts_export() {
@@ -62,7 +67,7 @@ fn naive_collocations_for(
     let span = concordance_collocation_span(query.span);
     let direction = query.direction;
     let mut collocate_frequencies = HashMap::<String, u64>::new();
-    let mut candidate_counts = HashMap::<String, u64>::new();
+    let mut candidate_counts = HashMap::<String, ConcordanceCollocationDistanceCounts>::new();
     let mut n = 0u64;
     let mut r1 = 0u64;
     let mut f_node = 0u64;
@@ -106,11 +111,20 @@ fn naive_collocations_for(
             ) {
                 let left_start = token_index.saturating_sub(span);
                 r1 += (token_index - left_start) as u64;
-                for candidate in &token_keys[left_start..token_index] {
+                for (candidate_index, candidate) in token_keys
+                    .iter()
+                    .enumerate()
+                    .take(token_index)
+                    .skip(left_start)
+                {
                     if query_key_set.contains(candidate) {
                         continue;
                     }
-                    *candidate_counts.entry(candidate.clone()).or_default() += 1;
+                    candidate_counts.entry(candidate.clone()).or_default().add(
+                        CollocationWindowSide::Left,
+                        token_index - candidate_index,
+                        1,
+                    );
                 }
             }
             if matches!(
@@ -119,11 +133,17 @@ fn naive_collocations_for(
             ) {
                 let right_end = (node_end + span).min(token_keys.len());
                 r1 += (right_end - node_end) as u64;
-                for candidate in &token_keys[node_end..right_end] {
+                for (candidate_index, candidate) in
+                    token_keys.iter().enumerate().take(right_end).skip(node_end)
+                {
                     if query_key_set.contains(candidate) {
                         continue;
                     }
-                    *candidate_counts.entry(candidate.clone()).or_default() += 1;
+                    candidate_counts.entry(candidate.clone()).or_default().add(
+                        CollocationWindowSide::Right,
+                        candidate_index - node_end + 1,
+                        1,
+                    );
                 }
             }
         }
@@ -132,7 +152,7 @@ fn naive_collocations_for(
     let limit = concordance_collocation_limit(query.limit);
     let mut rows = candidate_counts
         .into_iter()
-        .filter_map(|(surface, o11)| {
+        .filter_map(|(surface, counts)| {
             if query.hide_stopwords
                 && crate::analysis::shared::stopword_matches(
                     &surface,
@@ -144,10 +164,18 @@ fn naive_collocations_for(
                 return None;
             }
             let collocate_frequency = *collocate_frequencies.get(&surface).unwrap_or(&0);
+            let o11 = counts.sum(span, direction);
             if o11 < query.min_cooccurrence || collocate_frequency < query.min_collocate_frequency {
                 return None;
             }
-            Some(collocation_row(surface, o11, collocate_frequency, r1, n))
+            Some(collocation_row(
+                surface,
+                o11,
+                collocate_frequency,
+                r1,
+                n,
+                counts.first_five(span, direction),
+            ))
         })
         .collect::<Vec<_>>();
     rows.sort_by(|left, right| {
@@ -304,6 +332,7 @@ fn surface_collocation_index_aggregate_matches_scan_matrix() {
                 &fixture.documents,
                 &query,
                 &tokenization_config,
+                SurfaceIndexCancellationToken::default(),
             )
             .unwrap();
             let mut context = ConcordanceSearchContext::default();
@@ -313,12 +342,17 @@ fn surface_collocation_index_aggregate_matches_scan_matrix() {
                 &tokenization_config,
                 &mut context,
                 ConcordanceBackend::Index,
+                &SurfaceIndexCancellationToken::default(),
             )
             .unwrap();
 
+            let scan_result = query_concordance_collocations_from_aggregate(&scan, &query);
+            let index_result =
+                query_concordance_collocations_from_aggregate(&index.aggregate, &query);
+
             assert_eq!(index.backend_used, ConcordanceBackendUsed::Index);
             assert_eq!(
-                index.aggregate, scan,
+                index_result, scan_result,
                 "{} case_sensitive={case_sensitive}",
                 fixture.name
             );
@@ -334,6 +368,7 @@ fn surface_collocation_index_aggregate_matches_scan_matrix() {
             &tokenization_config,
             &mut context,
             ConcordanceBackend::Index,
+            &SurfaceIndexCancellationToken::default(),
         )
         .unwrap();
         let from_index =
@@ -372,15 +407,27 @@ fn surface_collocation_index_phrase_hits_match_overlapping_scan_nodes() {
         [(0, 0), (0, 1), (0, 2), (0, 3)]
     );
 
-    let scan =
-        aggregate_concordance_collocations_documents(&documents, &query, &tokenization_config)
-            .unwrap();
-    let index =
-        aggregate_concordance_collocations_index(&store, &query, &tokenization_config).unwrap();
+    let scan = aggregate_concordance_collocations_documents(
+        &documents,
+        &query,
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
+    let (index, _) = aggregate_concordance_collocations_index(
+        &store,
+        &query,
+        &tokenization_config,
+        crate::index::SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
 
     assert_eq!(scan.f_node, 4);
     assert_eq!(index.f_node, 4);
-    assert_eq!(index, scan);
+    assert_eq!(
+        query_concordance_collocations_from_aggregate(&index, &query),
+        query_concordance_collocations_from_aggregate(&scan, &query),
+    );
 }
 
 #[test]
@@ -394,12 +441,13 @@ fn surface_collocation_and_concordance_share_warm_index_context_in_both_orders()
     let collocation = collocation_query("good movie");
 
     let mut concordance_first_context = ConcordanceSearchContext::default();
-    let concordance_first = crate::analysis::search_concordance_documents_routed(
-        &documents,
+    let concordance_first = crate::analysis::search_concordance_documents_routed_provider(
+        documents.len(),
         &concordance,
         &tokenization_config,
         &mut concordance_first_context,
-        ConcordanceBackend::Index,
+        |document_index| Some(documents[document_index].clone()),
+        |_| {},
     )
     .unwrap();
     let collocation_second = aggregate_concordance_collocations_documents_routed(
@@ -408,6 +456,7 @@ fn surface_collocation_and_concordance_share_warm_index_context_in_both_orders()
         &tokenization_config,
         &mut concordance_first_context,
         ConcordanceBackend::Index,
+        &SurfaceIndexCancellationToken::default(),
     )
     .unwrap();
     assert_eq!(
@@ -427,14 +476,16 @@ fn surface_collocation_and_concordance_share_warm_index_context_in_both_orders()
         &tokenization_config,
         &mut collocation_first_context,
         ConcordanceBackend::Index,
+        &SurfaceIndexCancellationToken::default(),
     )
     .unwrap();
-    let concordance_second = crate::analysis::search_concordance_documents_routed(
-        &documents,
+    let concordance_second = crate::analysis::search_concordance_documents_routed_provider(
+        documents.len(),
         &concordance,
         &tokenization_config,
         &mut collocation_first_context,
-        ConcordanceBackend::Index,
+        |document_index| Some(documents[document_index].clone()),
+        |_| {},
     )
     .unwrap();
     assert_eq!(
@@ -456,9 +507,13 @@ fn surface_collocation_index_error_falls_back_to_scan_aggregate() {
     ];
     let query = collocation_query("target");
     let tokenization_config = TokenizationConfig::default();
-    let scan =
-        aggregate_concordance_collocations_documents(&documents, &query, &tokenization_config)
-            .unwrap();
+    let scan = aggregate_concordance_collocations_documents(
+        &documents,
+        &query,
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
     let mut context = ConcordanceSearchContext::default();
 
     let routed = aggregate_concordance_collocations_documents_routed(
@@ -467,6 +522,7 @@ fn surface_collocation_index_error_falls_back_to_scan_aggregate() {
         &tokenization_config,
         &mut context,
         ConcordanceBackend::Index,
+        &SurfaceIndexCancellationToken::default(),
     )
     .unwrap();
 
@@ -610,6 +666,74 @@ fn surface_collocation_distance_aggregate_matches_naive_edge_cases() {
 }
 
 #[test]
+fn collocate_position_counts_expose_exact_bounded_bins() {
+    let documents = vec![concordance_document(
+        0,
+        "positions.txt",
+        "alpha beta alpha gamma alpha target alpha delta alpha epsilon alpha",
+    )];
+    let mut query = collocation_query("target");
+    query.span = 5;
+    let aggregate = collocation_aggregate_for(&documents, &query).unwrap();
+
+    let both = query_concordance_collocations_from_aggregate(&aggregate, &query);
+    let alpha = collocate(&both, "alpha");
+    assert_eq!(alpha.o11, 6);
+    assert_eq!(alpha.position_counts.left, [1, 0, 1, 0, 1]);
+    assert_eq!(alpha.position_counts.right, [1, 0, 1, 0, 1]);
+
+    let mut left_query = query.clone();
+    left_query.direction = ConcordanceCollocationDirection::Left;
+    let left = query_concordance_collocations_from_aggregate(&aggregate, &left_query);
+    let alpha = collocate(&left, "alpha");
+    assert_eq!(alpha.o11, 3);
+    assert_eq!(alpha.position_counts.left, [1, 0, 1, 0, 1]);
+    assert_eq!(alpha.position_counts.right, [0, 0, 0, 0, 0]);
+
+    let mut right_query = query.clone();
+    right_query.direction = ConcordanceCollocationDirection::Right;
+    let right = query_concordance_collocations_from_aggregate(&aggregate, &right_query);
+    let alpha = collocate(&right, "alpha");
+    assert_eq!(alpha.o11, 3);
+    assert_eq!(alpha.position_counts.left, [0, 0, 0, 0, 0]);
+    assert_eq!(alpha.position_counts.right, [1, 0, 1, 0, 1]);
+
+    let mut span_two_query = query.clone();
+    span_two_query.span = 2;
+    let span_two = query_concordance_collocations_from_aggregate(&aggregate, &span_two_query);
+    let alpha = collocate(&span_two, "alpha");
+    assert_eq!(alpha.o11, 2);
+    assert_eq!(alpha.position_counts.left, [1, 0, 0, 0, 0]);
+    assert_eq!(alpha.position_counts.right, [1, 0, 0, 0, 0]);
+}
+
+#[test]
+fn collocate_position_counts_follow_file_selection() {
+    let documents = vec![
+        concordance_document(
+            0,
+            "excluded.txt",
+            "alpha beta alpha target alpha beta alpha",
+        ),
+        concordance_document(1, "selected.txt", "omega target alpha beta"),
+    ];
+    let mut query = collocation_query("target");
+    query.selection = AnalysisDocumentSelection {
+        all_documents: false,
+        ids: vec![1],
+        excluded_ids: Vec::new(),
+    };
+    query.span = 5;
+
+    let result = collocations_for(&documents, query.clone()).unwrap();
+    assert_eq!(result, naive_collocations_for(&documents, &query).unwrap());
+    let alpha = collocate(&result, "alpha");
+    assert_eq!(alpha.o11, 1);
+    assert_eq!(alpha.position_counts.left, [0, 0, 0, 0, 0]);
+    assert_eq!(alpha.position_counts.right, [1, 0, 0, 0, 0]);
+}
+
+#[test]
 fn surface_collocation_parallel_aggregation_is_deterministic() {
     let documents = vec![
         concordance_document(
@@ -696,6 +820,7 @@ fn surface_collocation_performance_evidence_on_docs_fixture() {
         &tokenization_config,
         &mut warm_context,
         ConcordanceBackend::Index,
+        &SurfaceIndexCancellationToken::default(),
     )
     .unwrap();
     assert!(warm_seed.index_rebuilt);
@@ -738,6 +863,7 @@ fn surface_collocation_performance_evidence_on_docs_fixture() {
         &tokenization_config,
         &mut warm_context,
         ConcordanceBackend::Index,
+        &SurfaceIndexCancellationToken::default(),
     )
     .unwrap();
     let new_query_warm_index_ms = new_query_warm_index_start.elapsed().as_secs_f64() * 1000.0;
@@ -932,6 +1058,34 @@ fn surface_collocation_aggregate_post_processing_matches_full_query() {
 }
 
 #[test]
+fn cached_collocation_aggregate_derives_span_frequency_and_direction_views() {
+    let documents = vec![
+        concordance_document(
+            0,
+            "a.txt",
+            "rare far near target common near target common common target far",
+        ),
+        concordance_document(1, "b.txt", "common target near common target rare"),
+    ];
+    let base_query = collocation_query("target");
+    let aggregate = collocation_aggregate_for(&documents, &base_query).unwrap();
+
+    let mut narrowed_span = base_query.clone();
+    narrowed_span.span = 1;
+    let mut raised_frequency = base_query.clone();
+    raised_frequency.min_collocate_frequency = 3;
+    raised_frequency.min_cooccurrence = 2;
+    let mut single_direction = base_query.clone();
+    single_direction.direction = ConcordanceCollocationDirection::Left;
+
+    for query in [narrowed_span, raised_frequency, single_direction] {
+        let cached = query_concordance_collocations_from_aggregate(&aggregate, &query);
+        let direct = naive_collocations_for(&documents, &query).unwrap();
+        assert_eq!(cached, direct);
+    }
+}
+
+#[test]
 fn surface_collocation_presentation_changes_reuse_full_aggregate() {
     let documents = vec![concordance_document(
         0,
@@ -979,4 +1133,584 @@ fn surface_collocation_stopwords_filter_after_aggregation() {
     assert!(shown.rows.iter().any(|row| row.surface == "the"));
     assert!(hidden.rows.iter().all(|row| row.surface != "the"));
     assert!(hidden.rows.iter().any(|row| row.surface == "apple"));
+}
+
+#[test]
+fn surface_collocation_high_node_frequency_without_materializing_all_occurrences() {
+    let mut text = String::new();
+    for _ in 0..10_000 {
+        text.push_str("target filler ");
+    }
+    let query = collocation_query("target");
+    let tokenization_config = TokenizationConfig::default();
+
+    let inputs = [SurfaceIndexDocumentInput {
+        document_id: 0,
+        source_path: "doc.txt".to_string(),
+        display_name: "doc.txt".to_string(),
+        prepared_text: &text,
+    }];
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+    let (_, stats) = aggregate_concordance_collocations_index(
+        &store,
+        &query,
+        &tokenization_config,
+        crate::index::SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
+
+    assert_eq!(stats.valid_node_occurrences, 10_000);
+    assert!(stats.peak_aggregate_entries < 10);
+}
+
+#[test]
+fn surface_collocation_index_finalises_only_actual_candidates() {
+    let selected = "alpha target beta alpha";
+    let mut unrelated_vocabulary = String::new();
+    for index in 0..10_000 {
+        unrelated_vocabulary.push_str(&format!("vocabulary{index} "));
+    }
+    let tokenization_config = TokenizationConfig::default();
+    let inputs = [
+        SurfaceIndexDocumentInput {
+            document_id: 0,
+            source_path: "selected.txt".to_string(),
+            display_name: "selected.txt".to_string(),
+            prepared_text: selected,
+        },
+        SurfaceIndexDocumentInput {
+            document_id: 1,
+            source_path: "unselected.txt".to_string(),
+            display_name: "unselected.txt".to_string(),
+            prepared_text: &unrelated_vocabulary,
+        },
+    ];
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+    let complete_vocabulary = store.concordance_symbols(false).count();
+    let complete_symbol_bytes = store
+        .concordance_symbols(false)
+        .map(|symbol| symbol.len() as u64)
+        .sum::<u64>();
+    let mut query = collocation_query("target");
+    query.selection = AnalysisDocumentSelection {
+        all_documents: false,
+        ids: vec![0],
+        excluded_ids: Vec::new(),
+    };
+
+    let (aggregate, stats) = aggregate_concordance_collocations_index(
+        &store,
+        &query,
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
+    let (repeat, repeat_stats) = aggregate_concordance_collocations_index(
+        &store,
+        &query,
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
+
+    assert!(complete_vocabulary > 10_000);
+    assert_eq!(aggregate.symbols, ["alpha", "beta"]);
+    assert_eq!(aggregate.symbols, repeat.symbols);
+    assert_eq!(aggregate.candidate_counts, repeat.candidate_counts);
+    assert_eq!(aggregate.collocate_frequencies.len(), 2);
+    assert_eq!(stats.final_candidate_count, 2);
+    assert_eq!(stats.aggregate_entries, 2);
+    assert_eq!(stats.candidate_symbol_bytes, 9);
+    assert!(stats.candidate_symbol_bytes < complete_symbol_bytes);
+    assert_eq!(stats.final_projected_bytes, stats.projected_aggregate_bytes);
+    assert!(stats.peak_projected_bytes >= stats.final_projected_bytes);
+    assert_eq!(
+        stats.final_projected_bytes,
+        repeat_stats.final_projected_bytes
+    );
+
+    let result = query_concordance_collocations_from_aggregate(&aggregate, &query);
+    assert_eq!(
+        result
+            .rows
+            .iter()
+            .find(|row| row.surface == "alpha")
+            .unwrap()
+            .collocate_frequency,
+        2,
+    );
+    assert_eq!(
+        result
+            .rows
+            .iter()
+            .find(|row| row.surface == "beta")
+            .unwrap()
+            .collocate_frequency,
+        1,
+    );
+}
+
+#[test]
+fn surface_collocation_final_strings_materialised_only_for_returned_rows() {
+    let documents = [concordance_document(
+        0,
+        "a.txt",
+        "one target two target three target four target five target six",
+    )];
+    let mut query = collocation_query("target");
+    query.limit = 2;
+    let tokenization_config = TokenizationConfig::default();
+
+    let inputs = [SurfaceIndexDocumentInput {
+        document_id: 0,
+        source_path: "a.txt".to_string(),
+        display_name: "a.txt".to_string(),
+        prepared_text: documents[0].text.as_str(),
+    }];
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+    let (aggregate, _) = aggregate_concordance_collocations_index(
+        &store,
+        &query,
+        &tokenization_config,
+        crate::index::SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
+    let result = super::query_concordance_collocations_from_aggregate(&aggregate, &query);
+
+    assert_eq!(result.rows.len(), 2);
+}
+
+#[test]
+fn surface_collocation_vocabulary_sized_aggregate_resource_limit_failure() {
+    let limits = crate::index::SurfaceIndexResourceLimits {
+        max_projected_resident_index_bytes: 1,
+        ..Default::default()
+    };
+    let mut builder = super::NumericCollocationBuilder::new(
+        limits,
+        crate::index::SurfaceIndexCancellationToken::default(),
+    );
+    let err = builder.intern("any").unwrap_err();
+    assert!(matches!(
+        err,
+        ConcordanceError::Index(
+            crate::index::SurfaceIndexError::ProjectedResidentIndexExceedsLimit { .. }
+        )
+    ));
+}
+
+#[test]
+fn surface_collocation_index_refuses_candidate_growth_before_budget() {
+    let text = "alpha target beta";
+    let tokenization_config = TokenizationConfig::default();
+    let inputs = [SurfaceIndexDocumentInput {
+        document_id: 0,
+        source_path: "doc.txt".to_string(),
+        display_name: "doc.txt".to_string(),
+        prepared_text: text,
+    }];
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+    let limits = crate::index::SurfaceIndexResourceLimits {
+        max_projected_resident_index_bytes: 1,
+        ..Default::default()
+    };
+    let error = aggregate_concordance_collocations_index_with_limits(
+        &store,
+        &collocation_query("target"),
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+        limits,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        ConcordanceError::Index(
+            crate::index::SurfaceIndexError::ProjectedResidentIndexExceedsLimit {
+                projected_bytes,
+                limit_bytes: 1,
+            }
+        ) if projected_bytes > 1
+    ));
+}
+
+#[test]
+fn concordance_analysis_memory_admission_is_combined_and_underflow_safe() {
+    let limits = ConcordanceAnalysisMemoryLimits {
+        max_combined_bytes: 1_000,
+        safety_margin_bytes: 100,
+    };
+    let admitted = ConcordanceAnalysisMemoryEstimate::admit(800, 75, limits).unwrap();
+    assert_eq!(admitted.remaining_collocation_bytes, 100);
+    assert_eq!(admitted.combined_projected_bytes, 975);
+
+    let near_limit = ConcordanceAnalysisMemoryEstimate::admit(901, 0, limits).unwrap_err();
+    assert!(matches!(
+        near_limit,
+        ConcordanceError::AnalysisMemoryLimitExceeded {
+            estimated_resident_index_bytes: 901,
+            projected_aggregate_bytes: 0,
+            combined_limit_bytes: 1_000,
+            safety_margin_bytes: 100,
+        }
+    ));
+
+    let aggregate_too_large =
+        ConcordanceAnalysisMemoryEstimate::admit(800, 101, limits).unwrap_err();
+    assert!(matches!(
+        aggregate_too_large,
+        ConcordanceError::AnalysisMemoryLimitExceeded {
+            projected_aggregate_bytes: 101,
+            ..
+        }
+    ));
+
+    let arithmetic_underflow = ConcordanceAnalysisMemoryEstimate::admit(
+        u64::MAX,
+        u64::MAX,
+        ConcordanceAnalysisMemoryLimits {
+            max_combined_bytes: 1,
+            safety_margin_bytes: u64::MAX,
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(
+        arithmetic_underflow,
+        ConcordanceError::AnalysisMemoryLimitExceeded { .. }
+    ));
+}
+
+#[test]
+fn surface_collocation_combined_budget_admits_small_and_refuses_growth() {
+    let text = "alpha target beta alpha";
+    let tokenization_config = TokenizationConfig::default();
+    let inputs = [SurfaceIndexDocumentInput {
+        document_id: 0,
+        source_path: "doc.txt".to_string(),
+        display_name: "doc.txt".to_string(),
+        prepared_text: text,
+    }];
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+    let index_bytes = store.estimated_resident_bytes();
+    let surface_limits = crate::index::SurfaceIndexResourceLimits::default();
+    let safety_margin_bytes = 1_024;
+    let admitted_limit = index_bytes
+        .saturating_add(safety_margin_bytes)
+        .saturating_add(1_000_000);
+    let (_, stats) = aggregate_concordance_collocations_index_with_memory_limits(
+        &store,
+        &collocation_query("target"),
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+        surface_limits,
+        ConcordanceAnalysisMemoryLimits {
+            max_combined_bytes: admitted_limit,
+            safety_margin_bytes,
+        },
+    )
+    .unwrap();
+    assert_eq!(stats.estimated_resident_index_bytes, index_bytes);
+    assert_eq!(stats.combined_limit_bytes, admitted_limit);
+    assert_eq!(stats.safety_margin_bytes, safety_margin_bytes);
+    assert!(stats.combined_projected_bytes <= admitted_limit);
+
+    let refusal = aggregate_concordance_collocations_index_with_memory_limits(
+        &store,
+        &collocation_query("target"),
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+        surface_limits,
+        ConcordanceAnalysisMemoryLimits {
+            max_combined_bytes: index_bytes
+                .saturating_add(safety_margin_bytes)
+                .saturating_add(1),
+            safety_margin_bytes,
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(
+        &refusal,
+        ConcordanceError::AnalysisMemoryLimitExceeded {
+            estimated_resident_index_bytes,
+            projected_aggregate_bytes,
+            safety_margin_bytes: 1_024,
+            ..
+        } if *estimated_resident_index_bytes == index_bytes && *projected_aggregate_bytes > 1
+    ));
+    assert!(refusal.prevents_unbounded_scan_fallback());
+    let message = refusal.to_string();
+    assert!(message.contains("Narrow the file scope"));
+    assert!(message.contains("less frequent node"));
+    assert!(!message.contains("add more RAM"));
+}
+
+#[test]
+fn surface_collocation_cancellation_interrupts_frequency_finalisation() {
+    let text = "alpha target alpha alpha";
+    let tokenization_config = TokenizationConfig::default();
+    let inputs = [SurfaceIndexDocumentInput {
+        document_id: 0,
+        source_path: "doc.txt".to_string(),
+        display_name: "doc.txt".to_string(),
+        prepared_text: text,
+    }];
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+    let source_id = store.concordance_symbol_id("alpha", false).unwrap();
+    let mut candidates = IndexedCollocationCandidates::default();
+    candidates.counts.insert(source_id, Default::default());
+    candidates.peak_candidate_entries = 1;
+    let cancellation = SurfaceIndexCancellationToken::default();
+
+    let error = finalise_indexed_collocation_candidates(
+        &store,
+        ConcordanceCollocationAggregationSignature {
+            query: "target".to_string(),
+            case_sensitive: false,
+        },
+        &HashSet::from([0]),
+        4,
+        candidates,
+        false,
+        &cancellation,
+        crate::index::SurfaceIndexResourceLimits::default(),
+        || cancellation.cancel(),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        ConcordanceError::Index(crate::index::SurfaceIndexError::Cancelled)
+    ));
+}
+
+fn collocation_scale_usize(name: &str, default: usize) -> usize {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(default)
+}
+
+#[test]
+#[ignore = "release-only synthetic evidence; configure with CORPUSWRIGHT_COLLOCATION_SCALE_* env vars"]
+fn surface_collocation_scale_evidence() {
+    const PROJECTED_TOKENS: u64 = 60_000_000;
+    let token_count = collocation_scale_usize("CORPUSWRIGHT_COLLOCATION_SCALE_TOKENS", 5_000_000);
+    let vocabulary_size =
+        collocation_scale_usize("CORPUSWRIGHT_COLLOCATION_SCALE_VOCABULARY", 4_096);
+    let candidate_percent =
+        collocation_scale_usize("CORPUSWRIGHT_COLLOCATION_SCALE_CANDIDATE_PERCENT", 1).min(100);
+    let tokens_per_document = collocation_scale_usize(
+        "CORPUSWRIGHT_COLLOCATION_SCALE_TOKENS_PER_DOCUMENT",
+        4_000_000,
+    );
+    assert!(token_count > vocabulary_size);
+    assert!(vocabulary_size >= 4);
+    let candidate_vocabulary = vocabulary_size
+        .saturating_mul(candidate_percent)
+        .div_ceil(100)
+        .clamp(1, vocabulary_size - 1);
+    let non_candidate_vocabulary = vocabulary_size - candidate_vocabulary;
+    let vocabulary = (0..vocabulary_size)
+        .map(|index| format!("v{index}"))
+        .collect::<Vec<_>>();
+
+    let generation_started = Instant::now();
+    let document_count = token_count.div_ceil(tokens_per_document);
+    let mut texts = Vec::with_capacity(document_count);
+    let mut generated_tokens = 0usize;
+    while generated_tokens < token_count {
+        let document_tokens = (token_count - generated_tokens).min(tokens_per_document);
+        let mut text = String::with_capacity(document_tokens.saturating_mul(8));
+        for local_position in 0..document_tokens {
+            let position = generated_tokens + local_position;
+            let token = if position < vocabulary_size {
+                vocabulary[position].as_str()
+            } else {
+                let phase = (position - vocabulary_size) % 64;
+                if phase == 0 {
+                    "commonnode"
+                } else if phase == 32 && (position - vocabulary_size) % 1_024 == 32 {
+                    "moderatenode"
+                } else if phase <= 20 || phase >= 44 {
+                    vocabulary[position % candidate_vocabulary].as_str()
+                } else {
+                    vocabulary[candidate_vocabulary + position % non_candidate_vocabulary].as_str()
+                }
+            };
+            text.push_str(token);
+            text.push(' ');
+        }
+        texts.push(text);
+        generated_tokens += document_tokens;
+    }
+    let generation_elapsed = generation_started.elapsed();
+
+    let tokenization_config = TokenizationConfig::default();
+    let inputs = texts
+        .iter()
+        .enumerate()
+        .map(|(document_id, text)| SurfaceIndexDocumentInput {
+            document_id,
+            source_path: format!("synthetic-scale-{document_id}.txt"),
+            display_name: format!("synthetic-scale-{document_id}.txt"),
+            prepared_text: text.as_str(),
+        })
+        .collect::<Vec<_>>();
+    let index_started = Instant::now();
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+    let index_elapsed = index_started.elapsed();
+    drop(inputs);
+    drop(texts);
+
+    let mut common_query = collocation_query("commonnode");
+    common_query.limit = 500;
+    let common_started = Instant::now();
+    let (common_aggregate, common_stats) = aggregate_concordance_collocations_index(
+        &store,
+        &common_query,
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
+    let common_elapsed = common_started.elapsed();
+    let common_result =
+        query_concordance_collocations_from_aggregate(&common_aggregate, &common_query);
+
+    let mut moderate_query = collocation_query("moderatenode");
+    moderate_query.limit = 500;
+    let moderate_started = Instant::now();
+    let (moderate_aggregate, moderate_stats) = aggregate_concordance_collocations_index(
+        &store,
+        &moderate_query,
+        &tokenization_config,
+        SurfaceIndexCancellationToken::default(),
+    )
+    .unwrap();
+    let moderate_elapsed = moderate_started.elapsed();
+    let moderate_result =
+        query_concordance_collocations_from_aggregate(&moderate_aggregate, &moderate_query);
+
+    let cached = Arc::new(common_aggregate);
+    let cache_handle = Arc::clone(&cached);
+    let cache_arc_strong_count = Arc::strong_count(&cached);
+    assert!(Arc::ptr_eq(&cached, &cache_handle));
+    let complete_vocabulary = store.concordance_symbols(false).count();
+    let projected_candidate_symbol_bytes = vocabulary
+        .iter()
+        .take(candidate_vocabulary)
+        .map(|symbol| symbol.len() as u64)
+        .sum::<u64>();
+    let projected_aggregate_bytes = indexed_final_aggregate_bytes(
+        "commonnode".len() as u64,
+        candidate_vocabulary,
+        projected_candidate_symbol_bytes,
+    );
+    let compact_60m_token_array_floor =
+        crate::index::SurfaceIndexResourceEstimate::compact_token_array_lower_bound(
+            PROJECTED_TOKENS,
+        )
+        .unwrap();
+    let legacy_60m_structural_floor =
+        crate::index::SurfaceIndexResourceEstimate::legacy_structural_lower_bound(PROJECTED_TOKENS)
+            .unwrap();
+
+    eprintln!(
+        "[collocation-scale] measured_tokens={token_count} projected_tokens={PROJECTED_TOKENS} measured_documents={document_count} tokens_per_document={tokens_per_document} vocabulary_configured={vocabulary_size} candidate_percent={candidate_percent} generation_ms={} index_ms={} common_ms={} moderate_ms={}",
+        generation_elapsed.as_millis(),
+        index_elapsed.as_millis(),
+        common_elapsed.as_millis(),
+        moderate_elapsed.as_millis(),
+    );
+    eprintln!(
+        "[collocation-scale] index_estimated_resident_bytes={} complete_index_vocabulary={} compact_60m_token_array_floor={} legacy_60m_structural_floor={}",
+        store.estimated_resident_bytes(),
+        complete_vocabulary,
+        compact_60m_token_array_floor,
+        legacy_60m_structural_floor,
+    );
+    eprintln!(
+        "[collocation-scale] common_f_node={} common_candidates={} common_candidate_symbol_bytes={} common_final_projected_bytes={} common_peak_projected_bytes={} common_rows={} cache_arc_strong_count={}",
+        cached.f_node,
+        common_stats.final_candidate_count,
+        common_stats.candidate_symbol_bytes,
+        common_stats.final_projected_bytes,
+        common_stats.peak_projected_bytes,
+        common_result.rows.len(),
+        cache_arc_strong_count,
+    );
+    eprintln!(
+        "[collocation-scale] moderate_f_node={} moderate_candidates={} moderate_candidate_symbol_bytes={} moderate_final_projected_bytes={} moderate_peak_projected_bytes={} moderate_rows={}",
+        moderate_aggregate.f_node,
+        moderate_stats.final_candidate_count,
+        moderate_stats.candidate_symbol_bytes,
+        moderate_stats.final_projected_bytes,
+        moderate_stats.peak_projected_bytes,
+        moderate_result.rows.len(),
+    );
+    eprintln!(
+        "[collocation-scale] combined_index_bytes={} combined_peak_aggregate_bytes={} combined_safety_margin_bytes={} combined_projected_bytes={} combined_limit_bytes={} remaining_collocation_bytes={} projected_60m_candidate_aggregate_bytes={}",
+        common_stats.estimated_resident_index_bytes,
+        common_stats.peak_projected_bytes,
+        common_stats.safety_margin_bytes,
+        common_stats.combined_projected_bytes,
+        common_stats.combined_limit_bytes,
+        common_stats.remaining_collocation_bytes,
+        projected_aggregate_bytes,
+    );
+
+    assert_eq!(store.total_indexed_tokens(), token_count);
+    assert!(complete_vocabulary >= vocabulary_size);
+    assert!(
+        common_stats.final_candidate_count
+            <= candidate_vocabulary + CONCORDANCE_COLLOCATION_MAX_SPAN
+    );
+    assert_eq!(cache_arc_strong_count, 2);
+    assert!(common_stats.combined_projected_bytes <= common_stats.combined_limit_bytes);
+    assert!(moderate_stats.combined_projected_bytes <= moderate_stats.combined_limit_bytes);
+}
+
+#[test]
+fn surface_collocation_cancellation_interrupts_indexed_aggregation() {
+    let documents = [concordance_document(0, "a.txt", "target collocate")];
+    let query = collocation_query("target");
+    let tokenization_config = TokenizationConfig::default();
+
+    let inputs = [SurfaceIndexDocumentInput {
+        document_id: 0,
+        source_path: "a.txt".to_string(),
+        display_name: "a.txt".to_string(),
+        prepared_text: documents[0].text.as_str(),
+    }];
+    let store = InMemoryIndexStore::build(&inputs, &tokenization_config).unwrap();
+
+    let token = crate::index::SurfaceIndexCancellationToken::default();
+    token.cancel();
+
+    let err = aggregate_concordance_collocations_index(&store, &query, &tokenization_config, token)
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        ConcordanceError::Index(crate::index::SurfaceIndexError::Cancelled)
+    ));
+}
+
+#[test]
+fn surface_collocation_cancellation_interrupts_streaming_fallback() {
+    let documents = vec![concordance_document(0, "a.txt", "target collocate")];
+    let query = collocation_query("target");
+    let tokenization_config = TokenizationConfig::default();
+
+    let token = crate::index::SurfaceIndexCancellationToken::default();
+    token.cancel();
+
+    let err = aggregate_concordance_collocations_documents(
+        &documents,
+        &query,
+        &tokenization_config,
+        token,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        err,
+        ConcordanceError::Index(crate::index::SurfaceIndexError::Cancelled)
+    ));
 }
