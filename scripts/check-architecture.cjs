@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const { readFileSync } = require("node:fs");
 const { extname } = require("node:path");
 
@@ -82,13 +82,39 @@ if (/corpuswright-test-support\s*=/.test(manifestSection(desktopManifest, "depen
   failures.push("desktop runtime must not depend on corpuswright-test-support");
 }
 
-const legacyChanges = execFileSync(
-  "git",
-  ["diff", "--name-only", "main...HEAD", "--", "legacy/pyside"],
-  { cwd: root, encoding: "utf8" },
-).trim();
-if (legacyChanges) {
-  failures.push(`legacy/pyside must remain untouched:\n${legacyChanges}`);
+const comparisonBase = ["main", "origin/main"].find((candidate) =>
+  spawnSync("git", ["rev-parse", "--verify", "--quiet", candidate], {
+    cwd: root,
+    stdio: "ignore",
+  }).status === 0,
+);
+if (!comparisonBase) {
+  failures.push(
+    "legacy/pyside policy requires a complete checkout containing main or origin/main",
+  );
+} else {
+  const allowedLegacyRemovals = new Set([
+    "legacy/pyside/rust_preview/README.md",
+    "legacy/pyside/src/assets/printscreen.png",
+    "legacy/pyside/tests/README.md",
+  ]);
+  const legacyChanges = execFileSync(
+    "git",
+    ["diff", "--name-status", `${comparisonBase}...HEAD`, "--", "legacy/pyside"],
+    { cwd: root, encoding: "utf8" },
+  )
+    .trim()
+    .split("\n")
+    .filter(Boolean);
+  const unexpectedLegacyChanges = legacyChanges.filter((line) => {
+    const [status, changedPath] = line.split("\t");
+    return status !== "D" || !allowedLegacyRemovals.has(changedPath);
+  });
+  if (unexpectedLegacyChanges.length > 0) {
+    failures.push(
+      `legacy/pyside source must remain untouched; only the approved private screenshot and Markdown removals are allowed:\n${unexpectedLegacyChanges.join("\n")}`,
+    );
+  }
 }
 
 if (failures.length > 0) {
