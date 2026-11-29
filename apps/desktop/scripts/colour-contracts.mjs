@@ -139,7 +139,7 @@ function relativeLuminance(colour) {
   return 0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b);
 }
 
-function rgbToLab(colour) {
+export function rgbToLab(colour) {
   const linear = [colour.r, colour.g, colour.b].map(value => {
     const scaled = value / 255;
     return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;

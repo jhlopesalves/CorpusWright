@@ -8,13 +8,17 @@
   --cw-plot-statistical-reference: var(--cw-theme-plot-statistical-reference);
   --cw-plot-target: var(--cw-theme-plot-target);
   --cw-plot-coverage-trajectory: var(--cw-theme-plot-coverage-trajectory);
-  --cw-plot-selected: var(--cw-theme-plot-target);
+  --cw-plot-selected: var(--cw-viz-overlay-strong);
   --cw-plot-attention: var(--cw-danger-text);
-  --cw-plot-density-0: var(--cw-plot-ramp-0);
-  --cw-plot-density-1: var(--cw-plot-ramp-1);
-  --cw-plot-density-2: var(--cw-plot-ramp-2);
-  --cw-plot-density-3: var(--cw-plot-ramp-3);
-  --cw-plot-density-4: var(--cw-plot-ramp-4);
+  --cw-plot-density-0: var(--cw-viz-density-0);
+  --cw-plot-density-1: var(--cw-viz-density-1);
+  --cw-plot-density-2: var(--cw-viz-density-2);
+  --cw-plot-density-3: var(--cw-viz-density-3);
+  --cw-plot-density-4: var(--cw-viz-density-4);
+  --cw-plot-density-5: var(--cw-viz-density-5);
+  --cw-plot-density-6: var(--cw-viz-density-6);
+  --cw-plot-density-7: var(--cw-viz-density-7);
+  --cw-plot-density-8: var(--cw-viz-density-8);
   --cw-plot-composition-0: var(--cw-plot-ramp-0);
   --cw-plot-composition-1: var(--cw-plot-ramp-1);
   --cw-plot-composition-2: var(--cw-plot-ramp-2);
@@ -26,22 +30,20 @@
   --cw-plot-rank-band-1001-10000: var(--cw-plot-composition-1);
   --cw-plot-rank-band-tail: var(--cw-plot-composition-0);
   --cw-plot-composition-foreground-low: var(--panel-bg);
-  /* The labelled reach rows keep all ten bands. Adjacent rows share
-     a shade within the five-step magnitude scale. */
-  --cw-plot-profile-0: var(--cw-plot-ramp-0);
-  --cw-plot-profile-1: var(--cw-plot-ramp-1);
-  --cw-plot-profile-2: var(--cw-plot-ramp-1);
-  --cw-plot-profile-3: var(--cw-plot-ramp-2);
-  --cw-plot-profile-4: var(--cw-plot-ramp-2);
-  --cw-plot-profile-5: var(--cw-plot-ramp-3);
-  --cw-plot-profile-6: var(--cw-plot-ramp-3);
-  --cw-plot-profile-7: var(--cw-plot-ramp-4);
-  --cw-plot-profile-8: var(--cw-plot-ramp-4);
-  --cw-plot-profile-9: var(--cw-plot-ramp-4);
+  --cw-plot-profile-0: var(--cw-viz-reach-0);
+  --cw-plot-profile-1: var(--cw-viz-reach-1);
+  --cw-plot-profile-2: var(--cw-viz-reach-2);
+  --cw-plot-profile-3: var(--cw-viz-reach-3);
+  --cw-plot-profile-4: var(--cw-viz-reach-4);
+  --cw-plot-profile-5: var(--cw-viz-reach-5);
+  --cw-plot-profile-6: var(--cw-viz-reach-6);
+  --cw-plot-profile-7: var(--cw-viz-reach-7);
+  --cw-plot-profile-8: var(--cw-viz-reach-8);
+  --cw-plot-profile-9: var(--cw-viz-reach-9);
   --cw-plot-profile-label: var(--panel-bg);
   --cw-plot-callout-surface: color-mix(in srgb, var(--cw-plot-observed) 12%, var(--panel-bg));
   --cw-plot-callout-border: color-mix(in srgb, var(--cw-plot-observed) 42%, var(--panel-bg));
-  --cw-plot-witness: var(--cw-plot-observed);
+  --cw-plot-witness: var(--cw-viz-overlay);
 }
 
 /* Lexical spectrum aligns marks and strips using frequency semantics */
@@ -59,9 +61,28 @@
   --cw-plot-statistical-reference: var(--cw-theme-plot-statistical-reference);
   --cw-plot-target: var(--cw-theme-plot-target);
   --cw-plot-coverage-trajectory: var(--cw-theme-plot-coverage-trajectory);
-  --cw-plot-selected: var(--cw-theme-plot-target);
+  --cw-plot-selected: var(--cw-viz-overlay-strong);
   --cw-plot-attention: var(--cw-danger-text);
-  --cw-plot-witness: var(--cw-plot-point);
+  --cw-plot-density-0: var(--cw-viz-density-0);
+  --cw-plot-density-1: var(--cw-viz-density-1);
+  --cw-plot-density-2: var(--cw-viz-density-2);
+  --cw-plot-density-3: var(--cw-viz-density-3);
+  --cw-plot-density-4: var(--cw-viz-density-4);
+  --cw-plot-density-5: var(--cw-viz-density-5);
+  --cw-plot-density-6: var(--cw-viz-density-6);
+  --cw-plot-density-7: var(--cw-viz-density-7);
+  --cw-plot-density-8: var(--cw-viz-density-8);
+  --cw-plot-profile-0: var(--cw-viz-reach-0);
+  --cw-plot-profile-1: var(--cw-viz-reach-1);
+  --cw-plot-profile-2: var(--cw-viz-reach-2);
+  --cw-plot-profile-3: var(--cw-viz-reach-3);
+  --cw-plot-profile-4: var(--cw-viz-reach-4);
+  --cw-plot-profile-5: var(--cw-viz-reach-5);
+  --cw-plot-profile-6: var(--cw-viz-reach-6);
+  --cw-plot-profile-7: var(--cw-viz-reach-7);
+  --cw-plot-profile-8: var(--cw-viz-reach-8);
+  --cw-plot-profile-9: var(--cw-viz-reach-9);
+  --cw-plot-witness: var(--cw-viz-overlay);
 }
 
 [data-figure-palette="monochrome"] {
@@ -72,11 +93,15 @@
   --cw-plot-coverage-trajectory: var(--text-color);
   --cw-plot-selected: var(--text-color);
   --cw-plot-attention: var(--text-color);
-  --cw-plot-density-0: var(--text-muted);
-  --cw-plot-density-1: var(--text-muted);
-  --cw-plot-density-2: var(--text-color);
-  --cw-plot-density-3: var(--text-color);
-  --cw-plot-density-4: var(--text-color);
+  --cw-plot-density-0: color-mix(in srgb, var(--text-color) 8%, var(--panel-bg));
+  --cw-plot-density-1: color-mix(in srgb, var(--text-color) 18%, var(--panel-bg));
+  --cw-plot-density-2: color-mix(in srgb, var(--text-color) 28%, var(--panel-bg));
+  --cw-plot-density-3: color-mix(in srgb, var(--text-color) 38%, var(--panel-bg));
+  --cw-plot-density-4: color-mix(in srgb, var(--text-color) 48%, var(--panel-bg));
+  --cw-plot-density-5: color-mix(in srgb, var(--text-color) 58%, var(--panel-bg));
+  --cw-plot-density-6: color-mix(in srgb, var(--text-color) 70%, var(--panel-bg));
+  --cw-plot-density-7: color-mix(in srgb, var(--text-color) 84%, var(--panel-bg));
+  --cw-plot-density-8: color-mix(in srgb, var(--text-color) 100%, var(--panel-bg));
   --cw-plot-composition-0: var(--text-muted);
   --cw-plot-composition-1: var(--text-muted);
   --cw-plot-composition-2: var(--text-color);
@@ -97,5 +122,5 @@
   --cw-plot-profile-7: color-mix(in srgb, var(--text-color) 78%, var(--panel-bg));
   --cw-plot-profile-8: color-mix(in srgb, var(--text-color) 88%, var(--panel-bg));
   --cw-plot-profile-9: var(--text-color);
-  --cw-plot-witness: var(--text-color);
+  --cw-plot-witness: var(--panel-bg);
 }

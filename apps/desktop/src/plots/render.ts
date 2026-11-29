@@ -151,7 +151,6 @@ export function renderCoverageSvg(plotId: string, geometry: CoverageGeometry): S
       rawX: geometry.halfCrossing.k,
       rawY: geometry.halfCrossing.share,
       datum: { k: geometry.halfCrossing.k, share: geometry.halfCrossing.share },
-      rampIndex: 2,
       className: "cw-plot-coverage-crossing",
       tooltipTitle: `${Math.round(geometry.halfCrossing.targetShare * 100)}% target crossing`,
       tooltipRows: [
@@ -715,7 +714,7 @@ function renderLegendSwatch(item: PlotLegendItem, x: number, y: number): SVGElem
           y: y - 4,
           width: 15 / DENSITY_RAMP_STEPS,
           height: 8,
-          class: `cw-plot-density-legend-step cw-plot-ramp-${index}`,
+          class: `cw-plot-density-legend-step is-step-${index}`,
         });
         group.appendChild(step);
       }
@@ -795,7 +794,7 @@ function renderPoints(svg: SVGSVGElement, points: Array<PlotPointGeometry>, base
   points.forEach((point, index) => {
     const className = [
       baseClass,
-      `cw-plot-ramp-${point.rampIndex}`,
+      point.rampIndex !== undefined ? `cw-plot-ramp-${point.rampIndex}` : "",
       point.excluded ? "is-excluded" : "",
       point.className ?? "",
       point.pinned ? "is-pinned" : "",
@@ -896,7 +895,7 @@ export function renderCompositionStrip(svg: SVGSVGElement, geometry: Composition
       height: segment.height,
       class: [
         "cw-plot-composition-segment",
-        `cw-plot-ramp-${segment.datum.rampIndex}`,
+        segment.datum.rampIndex !== undefined ? `cw-plot-ramp-${segment.datum.rampIndex}` : "",
         segment.datum.className ?? "",
         segment.pinned ? "is-pinned" : "",
         interactive ? "cw-plot-hover-target" : "is-zero",
@@ -914,7 +913,12 @@ export function renderCompositionStrip(svg: SVGSVGElement, geometry: Composition
     });
     group.appendChild(rect);
     const entry = createSvgElement("g");
-    entry.setAttribute("class", `cw-plot-composition-entry cw-plot-ramp-${segment.datum.rampIndex} ${segment.datum.className ?? ""}${segment.pinned ? " is-pinned" : ""}`.trim());
+    entry.setAttribute("class", [
+      "cw-plot-composition-entry",
+      segment.datum.rampIndex !== undefined ? `cw-plot-ramp-${segment.datum.rampIndex}` : "",
+      segment.datum.className ?? "",
+      segment.pinned ? "is-pinned" : "",
+    ].filter(Boolean).join(" "));
     entry.dataset.segmentIndex = String(index);
     entry.dataset.segmentX = String(segment.x);
     entry.dataset.segmentY = String(segment.y);
@@ -923,7 +927,11 @@ export function renderCompositionStrip(svg: SVGSVGElement, geometry: Composition
     const marker = createSvgElement("circle");
     setAttrs(marker, {
       r: 3.5,
-      class: `cw-plot-composition-entry-marker cw-plot-ramp-${segment.datum.rampIndex} ${segment.datum.className ?? ""}`.trim(),
+      class: [
+        "cw-plot-composition-entry-marker",
+        segment.datum.rampIndex !== undefined ? `cw-plot-ramp-${segment.datum.rampIndex}` : "",
+        segment.datum.className ?? "",
+      ].filter(Boolean).join(" "),
     });
     const category = createSvgElement("text");
     setAttrs(category, { class: "cw-plot-composition-label is-category", "text-anchor": "middle" });
@@ -1011,10 +1019,10 @@ function renderPlaneDensityLegend(svg: SVGSVGElement, geometry: DispersionPlaneG
   group.dataset.layoutFixed = "true";
   const x = geometry.box.margin.left;
   const y = 24;
-  const stepWidth = 22;
+  const stepWidth = 16;
   for (let index = 0; index < DENSITY_RAMP_STEPS; index += 1) {
     const rect = createSvgElement("rect");
-    setAttrs(rect, { x: x + index * stepWidth, y, width: stepWidth, height: 10, rx: 0, class: `cw-plot-density-legend-step cw-plot-ramp-${index}` });
+    setAttrs(rect, { x: x + index * stepWidth, y, width: stepWidth, height: 10, rx: 0, class: `cw-plot-density-legend-step is-step-${index}` });
     group.appendChild(rect);
   }
   const label = createSvgElement("text");

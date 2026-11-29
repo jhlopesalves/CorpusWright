@@ -58,7 +58,7 @@ export interface PlotPointGeometry<TDatum = unknown> {
   rawX: number;
   rawY: number;
   datum: TDatum;
-  rampIndex: number;
+  rampIndex?: number;
   excluded?: boolean;
   className?: string;
   fillOpacity?: number;
@@ -122,7 +122,7 @@ export interface CompositionStripDatum {
   key: string;
   label: string;
   count: number;
-  rampIndex: number;
+  rampIndex?: number;
   className?: string;
   tooltipRows?: string[];
   staticDetail?: string;
@@ -1096,7 +1096,6 @@ export function buildRankFrequencyGeometry(options: {
       rawX: point.rank,
       rawY,
       datum: point,
-      rampIndex: 2,
       excluded: shownNotFitted,
       className: shownNotFitted ? "cw-plot-shown-not-fitted" : "cw-plot-included-in-fit",
       fitMembership: membership,
@@ -1310,7 +1309,6 @@ export function buildVocabularyGrowthGeometry(options: {
     rawX: point.tokens,
     rawY: point.types,
     datum: point,
-    rampIndex: 2,
     key,
     pinned: options.pinnedKeys?.has(key) ?? false,
     tooltipTitle: `${formatInteger(point.types)} types`,
@@ -1563,7 +1561,6 @@ export function buildCoverageGeometry(options: {
     rawX: point.k,
     rawY: point.share,
     datum: point,
-    rampIndex: 2,
     key: `coverage:${point.k}`,
     pinned: options.pinnedKeys?.has(`coverage:${point.k}`) ?? false,
     tooltipTitle: `top ${formatInteger(point.k)}`,
@@ -1749,7 +1746,6 @@ export function buildDispersionGeometry(options: {
     const share = bucket.share ?? (totalTypes > 0 ? bucket.count / totalTypes : 0);
     const documentBounds = dispersionReachBounds(bucket, options.totalDocuments);
     const profileIndex = buckets.length <= 1 ? 5 : Math.round((index / Math.max(1, buckets.length - 1)) * 9);
-    const rampIndex = Math.round((profileIndex / 9) * 4);
     const key = `dispersion-reach-${bucket.key}`;
     const examples = (bucket.sampleTypes ?? []).slice(0, Math.min(3, bucket.count));
     const remainingExamples = Math.max(0, bucket.count - examples.length);
@@ -1768,7 +1764,6 @@ export function buildDispersionGeometry(options: {
       rawX: plotValue,
       rawY: index,
       datum: bucket,
-      rampIndex,
       className: `cw-plot-profile-band-${profileIndex}`,
       excluded: bucket.count === 0,
       key,
@@ -1791,7 +1786,7 @@ export function buildDispersionGeometry(options: {
     y1: point.y,
     x2: point.x,
     y2: point.y,
-    className: `cw-plot-lollipop-stem cw-plot-ramp-${point.rampIndex} ${point.className ?? ""}`.trim(),
+    className: `cw-plot-lollipop-stem ${point.className ?? ""}`.trim(),
   }));
   const dividers: PlotLineGeometry[] = [];
   const rowLabelX = box.margin.left - 12;
@@ -1824,7 +1819,6 @@ export function buildDispersionGeometry(options: {
             key: point.key!,
             label: dispersionReachBounds(bucket, options.totalDocuments).documents,
             count: bucket.count,
-            rampIndex: point.rampIndex,
             className: point.className,
             tooltipRows: point.tooltipRows,
           };
@@ -2002,7 +1996,6 @@ export function buildDispersionPlaneGeometry(options: {
       rawX,
       rawY,
       datum: witness,
-      rampIndex: 2,
       shape: "circle" as const,
       className: "cw-plot-plane-witness-mark",
       key,
@@ -2171,7 +2164,6 @@ export function buildDistributionDiagnosticGeometry(options: {
         rawX: point.value,
         rawY: point.cumulativeShare,
         datum: point,
-        rampIndex: 2,
         tooltipTitle: formatDistributionValue(point.value, options.metric),
         tooltipRows: [
           `${formatInteger(point.cumulativeCount)} documents`,
@@ -2190,7 +2182,6 @@ export function buildDistributionDiagnosticGeometry(options: {
           rawX: point.expectedQuantile,
           rawY: point.observedValue,
           datum: point,
-          rampIndex: 2,
           radius: options.pinnedKeys?.has(key) ? 4.3 : 2.6,
           key,
           pinned: options.pinnedKeys?.has(key) ?? false,
@@ -2251,7 +2242,6 @@ export function buildDistributionDiagnosticGeometry(options: {
           rawX: witness.metricValue,
           rawY: 0,
           datum: witness,
-          rampIndex: 3,
           shape: index < result.lowWitnesses.length ? "triangle" as const : "diamond" as const,
           key,
           pinned: options.pinnedKeys?.has(key) ?? false,
@@ -2320,8 +2310,8 @@ export function buildDistributionDiagnosticGeometry(options: {
         width: box.innerWidth,
         height: 22,
         segments: [
-          { key: "mattr-eligible", label: `Used · window ${options.mattrWindow ?? 100}`, count: result.population, rampIndex: 2 },
-          { key: "mattr-excluded", label: "Excluded · shorter than window", count: result.excludedCount, rampIndex: 4, className: "is-excluded" },
+          { key: "mattr-eligible", label: `Used · window ${options.mattrWindow ?? 100}`, count: result.population },
+          { key: "mattr-excluded", label: "Excluded · shorter than window", count: result.excludedCount, className: "is-excluded" },
         ],
         pinnedKeys: options.pinnedKeys,
       })
@@ -2868,11 +2858,20 @@ function dispersionPlaneDecadeTicks(
   return ticks.sort((left, right) => left.value - right.value);
 }
 
-export const DENSITY_RAMP_STEPS = 5;
+export const DENSITY_RAMP_STEPS = 9;
 
 function densityRampFill(t: number): string {
-  const level = Math.min(DENSITY_RAMP_STEPS - 1, Math.floor(clamp(t, 0, 1) * DENSITY_RAMP_STEPS));
-  return `var(--cw-plot-density-${level}, var(--cw-plot-ramp-${level}))`;
+  const clamped = clamp(t, 0, 1);
+  const maxStop = DENSITY_RAMP_STEPS - 1;
+  if (clamped <= 0) return "var(--cw-plot-density-0)";
+  if (clamped >= 1) return `var(--cw-plot-density-${maxStop})`;
+  const scaled = clamped * maxStop;
+  const lower = Math.floor(scaled);
+  const upper = Math.min(maxStop, lower + 1);
+  const upperWeight = (scaled - lower) * 100;
+  if (upperWeight <= 0) return `var(--cw-plot-density-${lower})`;
+  const lowerWeight = 100 - upperWeight;
+  return `color-mix(in srgb, var(--cw-plot-density-${lower}) ${formatFixed(lowerWeight, 2)}%, var(--cw-plot-density-${upper}) ${formatFixed(upperWeight, 2)}%)`;
 }
 
 

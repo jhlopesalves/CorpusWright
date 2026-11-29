@@ -33,10 +33,15 @@ assert.deepEqual(
   countProfile.points.map((point) => point.className),
   Array.from({ length: 10 }, (_, index) => `cw-plot-profile-band-${index}`),
 );
+assert(countProfile.points.every((point) => point.rampIndex === undefined));
+assert(
+  countProfile.stems.every((stem, index) => stem.className === `cw-plot-lollipop-stem cw-plot-profile-band-${index}`),
+);
 assert.deepEqual(
   countProfile.compositionStrip?.segments.map((segment) => segment.datum.className),
   countProfile.points.map((point) => point.className),
 );
+assert(countProfile.compositionStrip?.segments.every((segment) => segment.datum.rampIndex === undefined));
 assert.equal(countProfile.compositionStrip?.segments[0]?.datum.label, "1 document");
 assert.equal(countProfile.compositionStrip?.segments[1]?.datum.label, "2 documents");
 assert(!countProfile.points.some((point) => point.datum.key.includes("90")));

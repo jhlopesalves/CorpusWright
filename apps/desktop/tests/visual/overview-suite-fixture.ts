@@ -760,7 +760,7 @@ function auditFigure(figure: HTMLElement): string[] {
     "selected",
     "attention",
     "density-0",
-    "density-4",
+    "density-8",
     "composition-0",
     "composition-4",
   ]) {
@@ -1025,7 +1025,7 @@ function auditComputedPaint(svg: SVGSVGElement, failures: string[]): void {
     const strongestDistance = colourDistance(getComputedStyle(cellsByCount.at(-1)!.cell).fill, panelColour);
     if (!(weakestDistance < strongestDistance)) failures.push("low-count dispersion cells do not recede behind the dense core");
     const witnesses = Array.from(svg.querySelectorAll<SVGGraphicsElement>(".cw-plot-plane-witness"));
-    const witnessFills = new Set(witnesses.map((witness) => getComputedStyle(witness).fill));
+    const witnessFills = new Set(witnesses.filter((witness) => !witness.classList.contains("is-pinned")).map((witness) => getComputedStyle(witness).fill));
     if (witnessFills.size !== 1) failures.push("dispersion witness classes do not share one base colour");
     if (witnesses.some((witness) => witness.dataset.pointShape !== "circle" || witness.tagName.toLowerCase() !== "circle")) failures.push("dispersion witnesses do not share one circle shape");
     if (witnesses.some((witness) => {
@@ -1042,7 +1042,7 @@ function auditComputedPaint(svg: SVGSVGElement, failures: string[]): void {
     if (densityLegends.length !== 1) failures.push("dispersion plane does not retain exactly one density legend");
     const legendSteps = Array.from(svg.querySelectorAll<SVGRectElement>(".cw-plot-density-legend-step"));
     const legendFills = legendSteps.map((step) => getComputedStyle(step).fill);
-    if (legendSteps.length !== 6 || new Set(legendFills).size !== 6) failures.push("density legend does not expose the six-step scale");
+    if (legendSteps.length !== 9 || new Set(legendFills).size !== 9) failures.push("density legend does not expose the nine-step scale");
     for (let index = 1; index < legendSteps.length; index += 1) {
       const left = legendSteps[index - 1]!;
       const right = legendSteps[index]!;

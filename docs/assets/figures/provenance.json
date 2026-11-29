@@ -8,7 +8,7 @@
       "figure": "rank-frequency",
       "theme": "wright-light",
       "status": "canonical application renderer/exporter output",
-      "sha256": "fbb9a12a5dc817ee756b14abaf3c833badd7bc2c0dcfd4efb33804e0b1ae4967",
+      "sha256": "26c8852c58635173cfcd9e07ab126232d4b8438af7dd0f6a5bce965b426e645f",
       "type": "Product figure"
     },
     {
@@ -16,7 +16,7 @@
       "figure": "lexical-spectrum",
       "theme": "wright-light",
       "status": "canonical application renderer/exporter output",
-      "sha256": "189c606c2d7fd94b573b928bc645793383ca74f6480051c9a7de93bda09e927d",
+      "sha256": "18f84bfb00d7980b8787776241c8eb28029f64c23fd10fa46c0bda6cc9aa96db",
       "type": "Product figure"
     },
     {
@@ -24,7 +24,7 @@
       "figure": "vocabulary-growth",
       "theme": "wright-light",
       "status": "canonical application renderer/exporter output",
-      "sha256": "c6da957e09326365abb598984db8ff1d39c969e1459679166923d2616e613b24",
+      "sha256": "24b187e3ea22f96a8d24556432dc12ffc8b23ec9e597d45d0940ecbebeec5c60",
       "type": "Product figure"
     },
     {
@@ -32,7 +32,7 @@
       "figure": "dispersion-plane",
       "theme": "wright-light",
       "status": "canonical application renderer/exporter output",
-      "sha256": "a27ed1a9720b41b5f9dee43586af4b2d589e8ee9d01a0374fd7faa6f6345ab5c",
+      "sha256": "a8555929750a319cd25ac4ea3a1c09f624d31e969064eee201b24c00f77dcd6a",
       "type": "Product figure"
     },
     {
@@ -40,7 +40,7 @@
       "figure": "rank-frequency",
       "theme": "wright-dark",
       "status": "canonical application renderer/exporter output",
-      "sha256": "63092a215b7933d1b918eef690177721c3b7fef4b0e0fc644afa4c91b98fe3e9",
+      "sha256": "4c22e0f38afd8a546ca90bb7a7c819623324197dad9d37d984763e2e482654a2",
       "type": "Product figure"
     },
     {
@@ -48,7 +48,7 @@
       "figure": "lexical-spectrum",
       "theme": "wright-dark",
       "status": "canonical application renderer/exporter output",
-      "sha256": "f0871227dadc6f86b08c41756dd5f105ca6a8ee704b19011721e90f182a9eb5f",
+      "sha256": "0d69c8d74cc1650287759e0bdf70931c6f3dc26ba3ebc92fc4d3df648bfc9102",
       "type": "Product figure"
     },
     {
@@ -56,7 +56,7 @@
       "figure": "vocabulary-growth",
       "theme": "wright-dark",
       "status": "canonical application renderer/exporter output",
-      "sha256": "6b567c14498d279cf9b5b5e5e4fc2a614da72b49071ed7b15f6130173ffdc5e5",
+      "sha256": "897622b5ea32b125f41edaa74a412f467646c30b7757331acfcfd2e14f7edb93",
       "type": "Product figure"
     },
     {
@@ -64,7 +64,7 @@
       "figure": "dispersion-plane",
       "theme": "wright-dark",
       "status": "canonical application renderer/exporter output",
-      "sha256": "5b7a16b8fe1e22fad5ae4c05fee5d51962b4a6bcfde9b9b6a200855791d8e063",
+      "sha256": "4e238045fb1b48d48fcb97091f75b63bcc9919021ac1c8ea5efa8d529efe8d47",
       "type": "Product figure"
     }
   ],
@@ -158,7 +158,7 @@
       "cargo xtask documentation-dossier --corpus-dir <temporary-corpus-directory> --output <temporary-dossier-directory>"
     ],
     "coreTree": "069d0a29ae1641b66c3809d9e0011428e274ec93",
-    "plotTree": "7c6bd7aea8aed4df31b25148521831466af819cc",
+    "plotTree": "ec045011749e3842570437894d8296c87ec44f61",
     "generatorSha256": "5578c67fd71ab25481b52c6768c18ca4e045bbb5a4ea970a037926eddc356078",
     "identity": "Controlled statistical demonstration corpus",
     "rankTrend": {

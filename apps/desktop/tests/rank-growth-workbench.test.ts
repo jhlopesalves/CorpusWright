@@ -29,7 +29,7 @@ const curve = buildRankFrequencyGeometry({
   fitVisible: true,
   labelsMode: "examples",
 });
-assert.equal(new Set(curve.points.filter((point) => point.fitMembership.kind === "included-in-fit").map((point) => point.rampIndex)).size, 1);
+assert(curve.points.every((point) => point.rampIndex === undefined));
 assert(curve.points.filter((point) => point.fitMembership.kind === "shown-not-fitted").every((point) => point.excluded));
 assert(curve.fitPath);
 assert(curve.fittedRange);
@@ -172,6 +172,7 @@ assert.equal(growth.xScale.kind, "linear");
 assert.equal(growth.yScale.kind, "linear");
 assert(growth.areaPath);
 assert(growth.fitPath?.className.includes("cw-plot-heaps-fit"));
+assert(growth.points.every((point) => point.rampIndex === undefined));
 const endpointBox = estimateLabelBox(growth.labels[0]!);
 assert(endpointBox.x >= growth.box.margin.left);
 assert(endpointBox.x + endpointBox.width <= growth.box.width - growth.box.margin.right + 1e-9);

@@ -6,6 +6,7 @@ import {
   deltaE76,
   parseColour,
   resolveTokenValue,
+  rgbToLab,
 } from "../scripts/colour-contracts.mjs";
 
 assert.deepEqual(parseColour("#abc"), { r: 170, g: 187, b: 204, a: 1 });
@@ -36,6 +37,11 @@ assert.deepEqual(
 assert.equal(contrastRatio(parseColour("#000"), parseColour("#fff")), 21);
 assert.equal(deltaE76(parseColour("#123456"), parseColour("#123456")), 0);
 assert(deltaE76(parseColour("#000"), parseColour("#fff")) > 90);
+assert.equal(rgbToLab(parseColour("#000000")).l, 0);
+assert(Math.abs(rgbToLab(parseColour("#ffffff")).l - 100) < 1e-4);
+const greyLightness = ["#000000", "#404040", "#808080", "#bfbfbf", "#ffffff"]
+  .map(hex => rgbToLab(parseColour(hex)).l);
+assert(greyLightness.every((l, index) => index === 0 || l > greyLightness[index - 1]));
 
 const cycle = new Map([
   ["--a", "var(--b)"],
