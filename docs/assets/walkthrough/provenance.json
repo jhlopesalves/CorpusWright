@@ -7,7 +7,7 @@
     "deviceScaleFactor": 1
   },
   "coreTree": "069d0a29ae1641b66c3809d9e0011428e274ec93",
-  "frontendTree": "ba0220deeb9eba008c645412a0576f3e3dfa0901",
+  "frontendTree": "84d910a73910a0acecf2beb3c15a8238290813b2",
   "sourceChecksums": {
     "15114-pdf.pdf": "a4a127e6b94088faa394615cc4d2ef0790828db5b3de314520cdcd78b1d504ba",
     "57359-0.txt": "a92e523f6fd298b1e778230c99ad37e17e868ec9c04567e8896eceb05ee53bae",
@@ -112,8 +112,8 @@
       "stage": "02-artefacts",
       "asset": "02-artefacts-light.png",
       "theme": "wright-light",
-      "sha256": "d56e4f3886da38839ec0be512d399f136db38d3ae81ea05dde7669cd13835f2c",
-      "visibleTextSha256": "742e74c15a8ceb1707e03b8d780344af47b914b741883ca3d3e9e86866baded7"
+      "sha256": "bae07b055d606cc3d0cbcc87a704c71902ca301491a6b222e68213044f3ffec2",
+      "visibleTextSha256": "e6df597d44d55d353b738a920efb307f082f105386fda8026e51f1b0b6d1302c"
     },
     {
       "stage": "03-cleaning",
@@ -126,28 +126,28 @@
       "stage": "04-counts",
       "asset": "04-counts-light.png",
       "theme": "wright-light",
-      "sha256": "5cf660f7fca487c4c4451b0f7c7584bec06f442b072244d2ee243993ada0be08",
+      "sha256": "4244622679f4ea150c934755cfb084b5dfb1f43e82c8d841280ccc825e85eb03",
       "visibleTextSha256": "1d89728a4de1994b2800b19f36c09993ca4c7b09b4b22c66dda32e171d4700f1"
     },
     {
       "stage": "05-dispersion",
       "asset": "05-dispersion-light.png",
       "theme": "wright-light",
-      "sha256": "69d87c5a2c0f69cc0e2995a32c04e0a1d06d193bda0c9630d273602fa135c8f3",
+      "sha256": "82414aa662d665e278b440b0ac099ad814c079108476cd9e413721922f320b84",
       "visibleTextSha256": "9cfd7b8763c1c470233906af30d38bddd832bb62e2c01fa50408983b38a761e2"
     },
     {
       "stage": "06-context",
       "asset": "06-context-light.png",
       "theme": "wright-light",
-      "sha256": "495149dbc9656ff48bfdee822972cb773bb93b9056a11fa55a11070ee0448b87",
+      "sha256": "e995ccdc4bcbb7a8b180c999b307636983f646f8cf39e14622bacaae2ec880a6",
       "visibleTextSha256": "26c4b8d9f57e3b207c4678b722d72670c21f9facb2a3303b65d2c8c226eb535e"
     },
     {
       "stage": "06-distribution",
       "asset": "06-distribution-light.png",
       "theme": "wright-light",
-      "sha256": "19df93820f6748108d38033db91fdeb5eff52f0a0532162e23e492fce8702ea0",
+      "sha256": "3e80137c10e9834ba60ddc794eca1e5ace0ca7dfab95b1b861fc0f7b29518ae1",
       "visibleTextSha256": "26c4b8d9f57e3b207c4678b722d72670c21f9facb2a3303b65d2c8c226eb535e"
     },
     {
@@ -161,8 +161,8 @@
       "stage": "02-artefacts",
       "asset": "02-artefacts-dark.png",
       "theme": "wright-dark",
-      "sha256": "dd2897077831ded43d7493bf12157d0e85a1abece12a4880ff69330dadbffeb7",
-      "visibleTextSha256": "ca27259a09ee3f7af0653853ba5c806ae97e3841e65b9b51ef51b4b24e1a87d4"
+      "sha256": "ef2da25df28fc9bdfed71479fa9a62c4561e80973b88b4dc7b726f754bf25c14",
+      "visibleTextSha256": "3769b3add919e9874839e0deed135e740b1faea68a0541d7644d0504fea57f92"
     },
     {
       "stage": "03-cleaning",
@@ -175,28 +175,28 @@
       "stage": "04-counts",
       "asset": "04-counts-dark.png",
       "theme": "wright-dark",
-      "sha256": "7fe30e2fb549afeb5c72e9e0a84c0ddfa298e3d35d3a55a5ee81d4c3955b822a",
+      "sha256": "9e374923a5b9cf7d418149f1bd78fbea1510218ba77e5b03d1a9d7253d107b13",
       "visibleTextSha256": "eaced8d0baf5ecec9c912275bf89aa2b14b985ccdd60426717842b56532af7da"
     },
     {
       "stage": "05-dispersion",
       "asset": "05-dispersion-dark.png",
       "theme": "wright-dark",
-      "sha256": "b348fd41925f3a1a7aa7d31a8e1f38767a0071e8e17bb9c1da63fbcebb06f01c",
+      "sha256": "26f07b2e75e8fb109f3963769714aca314a1175ca9912b787f6ee76707a905df",
       "visibleTextSha256": "9e4af29d5564d52c3e9f137e0d58f9082ad1912b1e16f2cce0aa6aad16d82c57"
     },
     {
       "stage": "06-context",
       "asset": "06-context-dark.png",
       "theme": "wright-dark",
-      "sha256": "e959e83df29bff716ef76d4cfa4b4e7f654ab11b4f6c153d6a89bf0b47024db9",
+      "sha256": "4b56fdf3eae7f0cc8159f912cbd7e3c5f4e8c9db696a8a9a1eb3d727dca1b234",
       "visibleTextSha256": "43b12525ca32d620e7e2e62ba34faefdc666ff1bfc700dc2430f0f0760b670a1"
     },
     {
       "stage": "06-distribution",
       "asset": "06-distribution-dark.png",
       "theme": "wright-dark",
-      "sha256": "eca8355ce75af4d7f23ffabb6e2b253026819262b33cd11a8eacdaf9658c0e41",
+      "sha256": "bc6a2a2a1acb641408f15c5df62b44d442c57453fc07f52e937c141978dd5db4",
       "visibleTextSha256": "43b12525ca32d620e7e2e62ba34faefdc666ff1bfc700dc2430f0f0760b670a1"
     }
   ]
