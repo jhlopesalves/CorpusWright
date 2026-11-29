@@ -26,9 +26,9 @@
     "apps/desktop/tests/visual/walkthrough-fixture.ts": "bab146bc1eb16b5cfbd2f81a51d72b5f940f4282f96801ba84fbf24388806023",
     "apps/desktop/tests/visual/walkthrough-data.rs": "9a6ff3f430c9ffb51f67b800335139a1b6739bc79bbf89a49c7c920bd4c76eae",
     "apps/desktop/tests/visual/walkthrough-sources.json": "4060115f15b823ec838692fec5365ee6aaae78241cc7180a20a06bf8e73e4c22",
-    "apps/desktop/index.html": "a471f750072ade5411a97b49a11478cc944a1afd8a0bbb35b2c4f398d08b79a1",
-    "apps/desktop/package-lock.json": "4a0d4234a475d897adba29a41adedcae3284f8c5ccaeb387df6e99ed28f7a5d2",
-    "Cargo.lock": "c6e13ac7920c0c644221530fba6a4331c9db7182d654648d86fed639845599d9",
+    "apps/desktop/index.html": "21c94b752b2b578a59087d1fb5b9bf1152f6b8f5d5a869ff31aac15c3a2286d6",
+    "apps/desktop/package-lock.json": "04066bd1866f1d0ae1b076b6720481a88e4f7a3175bc26bd26404fdfb611a71d",
+    "Cargo.lock": "f46be38ae6f692805bd33376a66916c6916d171b486e288474c9c63c88974b9f",
     "rust-toolchain.toml": "404f81071062a23f245fc19302d4d0e68185bea2e4d31c520790ddd40d467fc0",
     "scripts/fetch-pdfium.cjs": "7cbb38a31628a5bec0a615d39d003010571529674fd95c373027abf034a56fb6",
     "third-party/pdfium.json": "bce7cc558e427a0c088d6a407a87a0e797ca2893b1e7ae25ae4f07a2a5013263"
@@ -112,8 +112,8 @@
       "stage": "02-artefacts",
       "asset": "02-artefacts-light.png",
       "theme": "wright-light",
-      "sha256": "bae07b055d606cc3d0cbcc87a704c71902ca301491a6b222e68213044f3ffec2",
-      "visibleTextSha256": "e6df597d44d55d353b738a920efb307f082f105386fda8026e51f1b0b6d1302c"
+      "sha256": "dc2daee7191f33008c4ba4b0513d15f95df935bd0297c7f274869f74d8251b52",
+      "visibleTextSha256": "624b69f93a1797926b6f0e504086afa51b516f424690accfc6cb905e9515037d"
     },
     {
       "stage": "03-cleaning",
@@ -133,14 +133,14 @@
       "stage": "05-dispersion",
       "asset": "05-dispersion-light.png",
       "theme": "wright-light",
-      "sha256": "82414aa662d665e278b440b0ac099ad814c079108476cd9e413721922f320b84",
+      "sha256": "0d7524e257768bd77422db98353fc13710c626d5d2322b097b4e9e61312ec523",
       "visibleTextSha256": "9cfd7b8763c1c470233906af30d38bddd832bb62e2c01fa50408983b38a761e2"
     },
     {
       "stage": "06-context",
       "asset": "06-context-light.png",
       "theme": "wright-light",
-      "sha256": "e995ccdc4bcbb7a8b180c999b307636983f646f8cf39e14622bacaae2ec880a6",
+      "sha256": "13866feea2a8b1ddc2ec8059b267fab46c75af7060c284d1b596f3abc2d900cf",
       "visibleTextSha256": "26c4b8d9f57e3b207c4678b722d72670c21f9facb2a3303b65d2c8c226eb535e"
     },
     {
@@ -161,8 +161,8 @@
       "stage": "02-artefacts",
       "asset": "02-artefacts-dark.png",
       "theme": "wright-dark",
-      "sha256": "ef2da25df28fc9bdfed71479fa9a62c4561e80973b88b4dc7b726f754bf25c14",
-      "visibleTextSha256": "3769b3add919e9874839e0deed135e740b1faea68a0541d7644d0504fea57f92"
+      "sha256": "fc7009d521e3b82c42cb0ff2f161c619bd17093a01cd68c97b469c69ac9b0a54",
+      "visibleTextSha256": "8ab79169eaf26ae681e4ccfb1c35f20ced3a4a65b2805cd0a32a6bc45ea075dd"
     },
     {
       "stage": "03-cleaning",
@@ -175,7 +175,7 @@
       "stage": "04-counts",
       "asset": "04-counts-dark.png",
       "theme": "wright-dark",
-      "sha256": "9e374923a5b9cf7d418149f1bd78fbea1510218ba77e5b03d1a9d7253d107b13",
+      "sha256": "5754b2478c2870560861277604b00e47d145466e3e8fc6513cb5683e796647ba",
       "visibleTextSha256": "eaced8d0baf5ecec9c912275bf89aa2b14b985ccdd60426717842b56532af7da"
     },
     {
@@ -189,7 +189,7 @@
       "stage": "06-context",
       "asset": "06-context-dark.png",
       "theme": "wright-dark",
-      "sha256": "4b56fdf3eae7f0cc8159f912cbd7e3c5f4e8c9db696a8a9a1eb3d727dca1b234",
+      "sha256": "5a9cdac9bcf742e397a77ce8bcb3c080b1a3a388bb05a8158d3ecb9f1004fc2a",
       "visibleTextSha256": "43b12525ca32d620e7e2e62ba34faefdc666ff1bfc700dc2430f0f0760b670a1"
     },
     {

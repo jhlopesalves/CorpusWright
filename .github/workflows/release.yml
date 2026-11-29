@@ -139,19 +139,16 @@ jobs:
             /tmp/corpuswright-native-result.json
           rm -rf target/release/bundle/deb
 
-      - name: Load canonical release notes
+      - name: Compose draft release body
         id: release_notes
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_NOTES_PATH="$(node -p "require('./release-metadata.json').releaseNotes")"
-          if [ ! -f "${RELEASE_NOTES_PATH}" ]; then
-            echo "FATAL: release notes do not exist: ${RELEASE_NOTES_PATH}" >&2
-            exit 1
-          fi
+          BODY="$(node scripts/compose-release-body.cjs)"
+          test -n "${BODY}"
           {
             echo 'body<<__CORPUSWRIGHT_RELEASE_NOTES__'
-            cat "${RELEASE_NOTES_PATH}"
+            printf '%s\n' "${BODY}"
             echo '__CORPUSWRIGHT_RELEASE_NOTES__'
           } >> "${GITHUB_OUTPUT}"
 

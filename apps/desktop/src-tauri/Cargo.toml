@@ -1,6 +1,6 @@
 [package]
 name = "corpuswright-desktop"
-version = "0.1.0-alpha.8"
+version = "0.1.0-alpha.9"
 description = "Desktop software for corpus preparation and descriptive corpus analysis"
 authors = { workspace = true }
 license = { workspace = true }

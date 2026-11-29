@@ -138,6 +138,60 @@ function stripGeneratedCitationCopy(relativePath, text) {
   return next;
 }
 
+function extractReleaseMetadataKeys(workflowText) {
+  const keys = new Set();
+  const patterns = [
+    /require\(\s*['"][^'"]*release-metadata\.json['"]\s*\)\.([A-Za-z_$][\w$]*)/g,
+    /require\(\s*['"][^'"]*release-metadata\.json['"]\s*\)\[\s*['"]([^'"]+)['"]\s*\]/g,
+    /JSON\.parse\([^)]*release-metadata\.json[^)]*\)\.([A-Za-z_$][\w$]*)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of workflowText.matchAll(pattern)) {
+      keys.add(match[1]);
+    }
+  }
+  const destructuringPattern =
+    /(?:const|let|var)\s*\{([^}]+)\}\s*=\s*require\(\s*['"][^'"]*release-metadata\.json['"]\s*\)/g;
+  for (const match of workflowText.matchAll(destructuringPattern)) {
+    for (const part of match[1].split(",")) {
+      const cleaned = part.trim().split(/[:=]/)[0].trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(cleaned)) {
+        keys.add(cleaned);
+      }
+    }
+  }
+  return [...keys].sort();
+}
+
+function checkReleaseWorkflowMetadataKeys(
+  metadata,
+  workflowText = readText(".github/workflows/release.yml")
+) {
+  const keys = extractReleaseMetadataKeys(workflowText);
+  if (
+    keys.length === 0 &&
+    /(?:require|readFileSync)\([^)]*release-metadata\.json/.test(workflowText)
+  ) {
+    console.error(
+      "MISMATCH: .github/workflows/release.yml reads release-metadata.json using an unrecognised pattern"
+    );
+    return false;
+  }
+
+  let ok = true;
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(metadata, key) && metadata[key] !== undefined) {
+      console.log(`  OK  .github/workflows/release.yml reads declared metadata key "${key}"`);
+    } else {
+      console.error(
+        `MISMATCH: .github/workflows/release.yml reads undeclared release-metadata.json key "${key}"`
+      );
+      ok = false;
+    }
+  }
+  return ok;
+}
+
 let metadata;
 try {
   metadata = getReleaseMetadata();
@@ -201,6 +255,7 @@ if (staleFiles.length > 0) {
 }
 
 allOk = checkNoLiveVersionCopy(metadata) && allOk;
+allOk = checkReleaseWorkflowMetadataKeys(metadata) && allOk;
 if (!allOk) {
   console.error("\nRelease consistency check FAILED.");
   process.exit(1);

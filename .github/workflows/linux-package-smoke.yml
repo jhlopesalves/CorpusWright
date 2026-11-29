@@ -12,10 +12,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  installed-package:
-    name: Ubuntu 22.04 Debian install smoke
+  build-package:
+    name: Build native-smoke Debian package
     runs-on: ubuntu-22.04
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -30,12 +30,12 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Install Tauri and virtual-display dependencies
+      - name: Install Tauri build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential curl file jq libayatana-appindicator3-dev libgtk-3-dev \
-            librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf xvfb
+            librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf
 
       - name: Install frontend dependencies
         run: npm --prefix apps/desktop ci
@@ -49,8 +49,7 @@ jobs:
         working-directory: apps/desktop
         run: npm run tauri build -- --bundles deb --features native-smoke
 
-      - name: Inspect Debian package contents
-        id: package
+      - name: Inspect built Debian package contents
         shell: bash
         run: |
           set -euo pipefail
@@ -63,19 +62,95 @@ jobs:
           grep -q 'usr/lib/CorpusWright/ocr/text-recognition.rten$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/udpipe/english-ud-2.1-20180111.udpipe$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/share/applications/CorpusWright.desktop$' /tmp/corpuswright-deb-contents.txt
+
+      - name: Generate synthetic smoke corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo xtask generate-fixtures --output /tmp/corpuswright-native-corpus
+          tar -C /tmp/corpuswright-native-corpus -cf /tmp/corpuswright-native-corpus.tar .
+
+      - name: Upload native-smoke Debian package
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-native-smoke-deb-${{ github.sha }}
+          path: target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
+      - name: Upload synthetic smoke corpus
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-native-smoke-corpus-${{ github.sha }}
+          path: /tmp/corpuswright-native-corpus.tar
+          if-no-files-found: error
+
+  installed-package:
+    name: ${{ matrix.label }} Debian install smoke
+    needs: build-package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            label: Ubuntu 22.04
+          - os: ubuntu-24.04
+            label: Ubuntu 24.04
+    steps:
+      - name: Download native-smoke Debian package
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-native-smoke-deb-${{ github.sha }}
+          path: /tmp/corpuswright-deb
+
+      - name: Download synthetic smoke corpus
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-native-smoke-corpus-${{ github.sha }}
+          path: /tmp/corpuswright-corpus-archive
+
+      - name: Unpack synthetic smoke corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/corpuswright-native-corpus
+          tar -C /tmp/corpuswright-native-corpus -xf /tmp/corpuswright-corpus-archive/corpuswright-native-corpus.tar
+          test "$(find /tmp/corpuswright-native-corpus -type f | wc -l)" -eq 8
+
+      - name: Inspect Debian package contents and runtime dependencies
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB="$(find /tmp/corpuswright-deb -maxdepth 1 -name '*.deb' -print -quit)"
+          test -n "${DEB}"
+          dpkg-deb --contents "${DEB}" | tee /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/bin/corpuswright-desktop$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/libpdfium.so$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/text-detection.rten$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/text-recognition.rten$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/udpipe/english-ud-2.1-20180111.udpipe$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/share/applications/CorpusWright.desktop$' /tmp/corpuswright-deb-contents.txt
           PACKAGE="$(dpkg-deb --field "${DEB}" Package)"
+          DEPENDS="$(dpkg-deb --field "${DEB}" Depends)"
+          test -n "${DEPENDS}"
+          echo "Package: ${PACKAGE}"
+          echo "Depends: ${DEPENDS}"
           echo "path=${DEB}" >> "${GITHUB_OUTPUT}"
           echo "name=${PACKAGE}" >> "${GITHUB_OUTPUT}"
 
-      - name: Generate synthetic smoke corpus
-        run: cargo xtask generate-fixtures --output /tmp/corpuswright-native-corpus
+      - name: Install virtual-display and JSON utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends jq xvfb
 
       - name: Install Debian package
         id: install
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get install -y "./${{ steps.package.outputs.path }}"
+          sudo apt-get install -y "${{ steps.package.outputs.path }}"
           test -x /usr/bin/corpuswright-desktop
           test -f /usr/share/applications/CorpusWright.desktop
 
@@ -121,9 +196,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: linux-installed-package-smoke-${{ github.sha }}
+          name: linux-installed-package-smoke-${{ matrix.os }}-${{ github.sha }}
           path: |
-            target/release/bundle/deb/*.deb
+            /tmp/corpuswright-deb/*.deb
             /tmp/corpuswright-deb-contents.txt
             /tmp/corpuswright-native-result.json
           if-no-files-found: warn

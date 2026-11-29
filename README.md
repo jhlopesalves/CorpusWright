@@ -81,8 +81,9 @@ CorpusWright is in public alpha. Interfaces, project formats and behaviour may c
 | macOS on Apple silicon | `.dmg` |
 | macOS on Intel | `.dmg` |
 | Windows x64 | `.exe` |
+| Linux x86_64 (Ubuntu 22.04 or 24.04) | `.deb` |
 
-The macOS builds are ad hoc signed rather than notarised, and the Windows installer is not code-signed, so both systems may show a warning before the first launch. On Linux, build from source.
+The macOS builds are ad hoc signed rather than notarised, and the Windows installer is not code-signed, so both systems may show a warning before the first launch. The Linux `.deb` package is unsigned and can be installed on Ubuntu 22.04 or 24.04 with `sudo apt install ./file.deb`; on other distributions, build from source.
 
 ## Build from source
 
