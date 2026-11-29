@@ -569,6 +569,10 @@ fn release_preflight() -> Result<()> {
         node(&["scripts/check-release-consistency.cjs"]),
     )?;
     run_named(
+        "draft release body composition",
+        node(&["scripts/compose-release-body.cjs"]),
+    )?;
+    run_named(
         "public repository policy regression tests",
         node(&["--test", "scripts/check-public-repository-policy.test.cjs"]),
     )?;
