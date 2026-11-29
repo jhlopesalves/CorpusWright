@@ -13,7 +13,7 @@ const analyse = readFileSync(new URL("../src/styles/features/analyse.css", impor
 const livePalette = palette.match(/\.cw-overview-figure\s*,[^\{]*\{([\s\S]*?)\n\}/)?.[1] ?? "";
 for (const role of [
   "observed", "model-fit", "statistical-reference", "target", "coverage-trajectory", "selected", "attention",
-  ...Array.from({ length: 5 }, (_, index) => `density-${index}`),
+  ...Array.from({ length: 9 }, (_, index) => `density-${index}`),
   ...Array.from({ length: 5 }, (_, index) => `composition-${index}`),
   "rank-band-top10", "rank-band-11-100", "rank-band-101-1000", "rank-band-1001-10000", "rank-band-tail",
   ...Array.from({ length: 10 }, (_, index) => `profile-${index}`),
@@ -25,7 +25,7 @@ assert.doesNotMatch(livePalette, /data-figure-palette/);
 for (const mode of ["theme", "colorBlind", "monochrome"]) {
   assert.match(palette, new RegExp(`data-figure-palette=["']${mode}["']`));
 }
-assert.match(livePalette, /--cw-plot-witness:\s*var\(--cw-plot-observed\)/);
+assert.match(livePalette, /--cw-plot-witness:\s*var\(--cw-viz-overlay\)/);
 assert.match(figure, /exportMount\.dataset\.figurePalette = paletteMode/);
 assert.doesNotMatch(figure, /figure\.dataset\.figurePalette = paletteMode/);
 

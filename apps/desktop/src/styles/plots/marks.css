@@ -161,6 +161,7 @@
 }
 
 .cw-plot-composition-segment {
+  fill: var(--cw-plot-observed, var(--cw-plot-point));
   stroke: var(--panel-bg);
   stroke-width: 1;
 }
@@ -246,7 +247,7 @@
 .cw-plot-plane-witness {
   fill: var(--cw-plot-witness, var(--cw-plot-observed, var(--cw-plot-point)));
   stroke: var(--panel-bg);
-  stroke-width: 2;
+  stroke-width: 2.2;
   fill-opacity: 1;
   transform-box: fill-box;
   transform-origin: center;
@@ -265,14 +266,15 @@
 
 .cw-plot-plane-witness-pin-ring {
   fill: none;
-  stroke: var(--panel-bg);
+  stroke: var(--text-color);
   stroke-width: 2.4;
   vector-effect: non-scaling-stroke;
 }
 
 [data-figure-palette="monochrome"] .cw-plot-plane-witness {
-  fill: var(--text-color);
-  stroke: var(--panel-bg);
+  fill: var(--panel-bg);
+  stroke: var(--text-color);
+  stroke-width: 2;
 }
 
 .cw-plot-point,

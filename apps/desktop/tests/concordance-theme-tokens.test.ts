@@ -28,9 +28,11 @@ for (const theme of expectedThemes) {
   });
   assert.deepEqual(
     sortValues,
-    theme.startsWith("wright-")
-      ? ["var(--visual-range-ink)", "var(--visual-success-ink)", "var(--visual-source-ink)"]
-      : ["var(--cw-collocate-text)", "var(--cw-success-text)", "var(--cw-category-numeric-text)"],
+    theme === "wright-light"
+      ? ["#8a3b78", "#1f7a6b", "#8a5a00"]
+      : theme === "wright-dark"
+        ? ["#e0a6d4", "#7fd1c0", "#e6c27a"]
+        : ["var(--cw-collocate-text)", "var(--cw-success-text)", "var(--cw-category-numeric-text)"],
     `${theme} must map sort priority to distinct semantic inks`,
   );
   assert.equal(new Set(sortValues).size, 3, `${theme} sort roles must remain distinct`);

@@ -77,6 +77,13 @@ for (const theme of themes) {
 const requiredGroups = {
   "result-table": ["--cw-result-table-surface", "--cw-result-table-header-surface", "--cw-result-table-row-alt-surface", "--cw-result-table-border"],
   plot: [
+    "--cw-viz-data",
+    "--cw-viz-overlay",
+    "--cw-viz-overlay-strong",
+    "--cw-viz-density-0",
+    "--cw-viz-density-8",
+    "--cw-viz-reach-0",
+    "--cw-viz-reach-9",
     "--cw-plot-point",
     "--cw-plot-fit",
     "--cw-theme-plot-model-fit",
@@ -105,8 +112,7 @@ const semanticPlotRoles = [
   "--cw-plot-coverage-trajectory",
   "--cw-plot-selected",
   "--cw-plot-attention",
-  "--cw-plot-density-0",
-  "--cw-plot-density-4",
+  ...Array.from({ length: 9 }, (_, index) => `--cw-plot-density-${index}`),
   "--cw-plot-composition-0",
   "--cw-plot-composition-4",
   "--cw-plot-rank-band-top10",

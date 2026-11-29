@@ -38,7 +38,7 @@ const invalidCss = `
 .fixture-spinner { animation: fixture-spin 1s linear infinite; }
 .fixture-point { opacity: 0; animation: fixture-in 1s forwards; }
 `;
-const invalidThemeSource = themeSource.replace("--cw-plot-ramp-4: var(--chart-seq-4)", "--cw-plot-ramp-4: var(--chart-seq-3)");
+const invalidThemeSource = themeSource.replace("--cw-plot-ramp-4: #502678", "--cw-plot-ramp-4: #413e96");
 const invalid = validateVisualContracts({
   modules: [...graph.modules, { path: path.join(desktopRoot, "src/styles/features/invalid-fixture.css"), contents: invalidCss }],
   desktopRoot,
@@ -88,6 +88,17 @@ for (const theme of themes) {
 
 const paletteBlocks = findTopLevelCssBlocks(figurePaletteSource);
 const scientificRoles = parseDeclarations(paletteBlocks.find((block) => block.selector.includes(".cw-overview-figure"))?.body ?? "");
+const monochromeRoles = parseDeclarations(paletteBlocks.find((block) => block.selector.includes('[data-figure-palette="monochrome"]'))?.body ?? "");
+for (const theme of themes) {
+  const monochromeDeclarations = new Map([...theme.declarations, ...scientificRoles, ...monochromeRoles]);
+  const monochromeDensity = Array.from({ length: 9 }, (_, index) => colourForToken(`--cw-plot-density-${index}`, monochromeDeclarations));
+  assert.equal(new Set(monochromeDensity.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 9, `${theme.id} monochrome density must have 9 distinct stops`);
+  const chromaticProfile = Array.from({ length: 10 }, (_, index) => colourForToken(`--cw-plot-profile-${index}`, new Map([...theme.declarations, ...scientificRoles])));
+  assert.equal(new Set(chromaticProfile.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 10, `${theme.id} profile must resolve 10 distinct reach colours`);
+  for (let index = 1; index < chromaticProfile.length; index += 1) {
+    assert(deltaE76(chromaticProfile[index - 1]!, chromaticProfile[index]!) >= MINIMUM_RAMP_DELTA_E_76);
+  }
+}
 for (const [variant, themeId] of [["light", "wright-light"], ["dark", "wright-dark"]] as const) {
   const theme = themes.find((candidate) => candidate.id === themeId)!;
   const declarations = new Map([...theme.declarations, ...scientificRoles]);
@@ -104,16 +115,15 @@ for (const [variant, themeId] of [["light", "wright-light"], ["dark", "wright-da
   assert(contrastRatio(coverageTrajectory, panel) >= 4.5, `${variant} coverage trajectory must contrast with the plot surface`);
   assert(deltaE76(observed, modelFit) >= 24, `${variant} observed and model-fit series must remain distinct`);
   assert(deltaE76(modelFit, statisticalReference) >= 12, `${variant} model fit and statistical reference must remain distinct`);
-  const density = Array.from({ length: 5 }, (_, index) => colourForToken(`--cw-plot-density-${index}`, declarations));
-  assert.equal(new Set(density.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 5);
+  const density = Array.from({ length: 9 }, (_, index) => colourForToken(`--cw-plot-density-${index}`, declarations));
+  assert.equal(new Set(density.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 9);
   for (let index = 1; index < density.length; index += 1) {
     assert(deltaE76(density[index - 1]!, density[index]!) >= MINIMUM_RAMP_DELTA_E_76);
   }
   const profile = Array.from({ length: 10 }, (_, index) => colourForToken(`--cw-plot-profile-${index}`, declarations));
-  assert.equal(new Set(profile.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 5);
+  assert.equal(new Set(profile.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 10);
   for (let index = 1; index < profile.length; index += 1) {
-    const distance = deltaE76(profile[index - 1]!, profile[index]!);
-    assert(distance === 0 || distance >= MINIMUM_RAMP_DELTA_E_76);
+    assert(deltaE76(profile[index - 1]!, profile[index]!) >= MINIMUM_RAMP_DELTA_E_76);
   }
   assert(profile.every((colour) => contrastRatio(colour, panel) >= 3), `${variant} profile bands must remain readable against internal panel-coloured text`);
   const witness = colourForToken("--cw-plot-witness", declarations);
@@ -122,8 +132,8 @@ for (const [variant, themeId] of [["light", "wright-light"], ["dark", "wright-da
     .map((role) => colourForToken(`--cw-plot-rank-band-${role}`, declarations));
   assert.equal(new Set(rankBands.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 5, `${variant} rank bands must be discrete`);
 }
-for (let index = 0; index < 5; index += 1) {
-  assert.equal(scientificRoles.get(`--cw-plot-density-${index}`), `var(--cw-plot-ramp-${index})`, "density roles must preserve the ordered theme ramp");
+for (let index = 0; index < 9; index += 1) {
+  assert.equal(scientificRoles.get(`--cw-plot-density-${index}`), `var(--cw-viz-density-${index})`, `density role ${index} must map to --cw-viz-density-${index}`);
 }
 assert.equal(Array.from({ length: 10 }, (_, index) => scientificRoles.has(`--cw-plot-profile-${index}`)).filter(Boolean).length, 10);
 assert.equal(scientificRoles.get("--cw-plot-composition-foreground-low"), "var(--panel-bg)", "low-ramp composition foreground must resolve to the panel background");
@@ -141,7 +151,8 @@ const contrastOutput = execFileSync("node", ["scripts/check-theme-contrast.mjs"]
   cwd: desktopRoot,
   encoding: "utf8",
 });
-assert.match(contrastOutput, /exactly 4 complete themes \(44 base checks and 36 theme × palette role checks each\)/);
+assert.match(contrastOutput, /exactly 4 complete themes \(44 base checks and 33 theme × palette role checks each\)/);
+assert.match(contrastOutput, /Analytical scale checks passed \(12 theme × mode density checks, 8 chromatic witness checks, 12 theme ramp\/track checks, 8 Wright separation\/monotonicity checks\)/);
 const visualOutput = execFileSync("node", ["scripts/check-visual-contracts.mjs"], {
   cwd: desktopRoot,
   encoding: "utf8",

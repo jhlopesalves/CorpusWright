@@ -105,7 +105,7 @@ for (const browserAssertion of [
   "growth observed legend paint does not match series",
   "coverage area gradient has unresolved stops",
   "dispersion profile ordered endpoints",
-  "density legend does not expose the six-step scale",
+  "density legend does not expose the nine-step scale",
   "density legend high step does not match the cell scale",
   "density legend colour strength is not monotonic",
   "adjacent dispersion density cells contain an intentional gap",
