@@ -91,12 +91,12 @@
 
 .cw-plot-plane-witness-label {
   font-size: var(--cw-type-plot-micro-size);
-  stroke-width: 1.8px;
+  stroke-width: 3px;
 }
 
 .cw-plot-plane-witness-label.is-pinned {
   font-weight: var(--cw-weight-semibold);
-  stroke-width: 2.2px;
+  stroke-width: 3.4px;
 }
 
 .cw-plot-halo {

@@ -105,5 +105,5 @@
   --cw-plot-profile-7: color-mix(in srgb, var(--text-color) 78%, var(--panel-bg));
   --cw-plot-profile-8: color-mix(in srgb, var(--text-color) 88%, var(--panel-bg));
   --cw-plot-profile-9: var(--text-color);
-  --cw-plot-witness: var(--text-color);
+  --cw-plot-witness: var(--panel-bg);
 }
