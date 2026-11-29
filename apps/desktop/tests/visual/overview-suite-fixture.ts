@@ -760,7 +760,7 @@ function auditFigure(figure: HTMLElement): string[] {
     "selected",
     "attention",
     "density-0",
-    "density-4",
+    "density-8",
     "composition-0",
     "composition-4",
   ]) {
@@ -1042,7 +1042,7 @@ function auditComputedPaint(svg: SVGSVGElement, failures: string[]): void {
     if (densityLegends.length !== 1) failures.push("dispersion plane does not retain exactly one density legend");
     const legendSteps = Array.from(svg.querySelectorAll<SVGRectElement>(".cw-plot-density-legend-step"));
     const legendFills = legendSteps.map((step) => getComputedStyle(step).fill);
-    if (legendSteps.length !== 6 || new Set(legendFills).size !== 6) failures.push("density legend does not expose the six-step scale");
+    if (legendSteps.length !== 9 || new Set(legendFills).size !== 9) failures.push("density legend does not expose the nine-step scale");
     for (let index = 1; index < legendSteps.length; index += 1) {
       const left = legendSteps[index - 1]!;
       const right = legendSteps[index]!;

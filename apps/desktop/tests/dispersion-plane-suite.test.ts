@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  DENSITY_RAMP_STEPS,
   buildDispersionPlaneGeometry,
   dispersionPlaneMarginalCounts,
   estimateLabelBox,
 } from "../src/plots/model.ts";
 import { layoutBoxesOverlap } from "../src/plots/layout.ts";
 import { OverviewFigureController } from "../src/plots/figure-workbench.ts";
+import { colourForToken, parseColour } from "../scripts/colour-contracts.mjs";
+import { findTopLevelCssBlocks, parseDeclarations, resolveCompleteThemes } from "../scripts/css-contracts.mjs";
+import { loadStyleGraph } from "../scripts/style-graph.mjs";
 
 const counts = [
   1, 0, 2, 0,
@@ -52,9 +56,40 @@ assert.equal(logRaw.cells.length, counts.length);
 assert.deepEqual(logRaw.cells.map((cell) => cell.count), counts);
 assert(logRaw.cells.filter((cell) => cell.count === 0).every((cell) => cell.opacity === 0 && cell.fill === "none"));
 assert(logRaw.cells.filter((cell) => cell.count > 0).every((cell) => cell.opacity === 1));
-assert.match(logRaw.cells.find((cell) => cell.count === 1)?.fill ?? "", /--cw-plot-density-0/);
-assert.notEqual(logRaw.cells.find((cell) => cell.count === 1)?.fill, logRaw.cells.find((cell) => cell.count === 5)?.fill);
-assert.match(logRaw.cells.find((cell) => cell.count === 5)?.fill ?? "", /--cw-plot-density-8/);
+assert.equal(DENSITY_RAMP_STEPS, 9);
+assert(new Set(logRaw.cells.filter((cell) => cell.count > 0).map((cell) => cell.fill)).size >= 5);
+assert.equal(logRaw.cells.find((cell) => cell.count === 1)?.fill, "var(--cw-plot-density-0)");
+assert.equal(logRaw.cells.find((cell) => cell.count === 5)?.fill, "var(--cw-plot-density-8)");
+for (const intermediateCount of [2, 3, 4]) {
+  assert.match(logRaw.cells.find((cell) => cell.count === intermediateCount)?.fill ?? "", /^color-mix\(in srgb, var\(--cw-plot-density-\d+\)/);
+}
+const styleGraph = await loadStyleGraph(new URL("../src/styles.css", import.meta.url));
+const themeCss = styleGraph.modules.find((module) => module.path.endsWith("/foundations/themes.css"))?.contents ?? "";
+const wrightCss = styleGraph.modules.find((module) => module.path.endsWith("/foundations/wright-tokens.css"))?.contents ?? "";
+const paletteCss = styleGraph.modules.find((module) => module.path.endsWith("/foundations/figure-palettes.css"))?.contents ?? "";
+const paletteBlocks = findTopLevelCssBlocks(paletteCss);
+const themePalette = parseDeclarations(paletteBlocks.find((block) => block.selector.includes(".cw-overview-figure"))?.body ?? "");
+const monochromePalette = parseDeclarations(paletteBlocks.find((block) => block.selector.includes('data-figure-palette="monochrome"'))?.body ?? "");
+for (const theme of resolveCompleteThemes(themeCss, wrightCss)) {
+  for (const palette of [themePalette, monochromePalette]) {
+    const declarations = new Map([...theme.declarations, ...palette]);
+    const computedFills = new Set(
+      logRaw.cells
+        .filter((cell) => cell.count > 0)
+        .map((cell) => {
+          const resolved = parseColour(cell.fill, declarations);
+          return `${Math.round(resolved.r)},${Math.round(resolved.g)},${Math.round(resolved.b)}`;
+        }),
+    );
+    assert(computedFills.size >= 5, `${theme.id} occupied density cells must resolve to at least five distinct fills`);
+    const stop0 = colourForToken("--cw-plot-density-0", declarations);
+    const stop8 = colourForToken("--cw-plot-density-8", declarations);
+    const minFill = parseColour(logRaw.cells.find((cell) => cell.count === 1)!.fill, declarations);
+    const maxFill = parseColour(logRaw.cells.find((cell) => cell.count === 5)!.fill, declarations);
+    assert.deepEqual(minFill, stop0);
+    assert.deepEqual(maxFill, stop8);
+  }
+}
 for (let row = 0; row < plane.yBins; row += 1) {
   const rowCells = logRaw.cells.filter((cell) => cell.row === row).sort((left, right) => left.column - right.column);
   for (let index = 1; index < rowCells.length; index += 1) {
@@ -168,6 +203,9 @@ const figures = readFileSync(new URL("../src/styles/plots/figures.css", import.m
 const legends = readFileSync(new URL("../src/styles/plots/legends-and-annotations.css", import.meta.url), "utf8");
 
 assert.match(render, /cw-plot-density-legend/);
+for (let step = 0; step < 9; step += 1) {
+  assert.match(legends, new RegExp(`\\.cw-plot-density-legend-step\\.is-step-${step}\\s*\\{[^}]*--cw-plot-density-${step}`));
+}
 assert.doesNotMatch(render, /cw-plot-witness-legend|renderPlaneWitnessLegend/);
 assert.match(render, /renderPlaneMarginals\(svg, geometry\)/);
 assert.match(render, /rx: 0,[\s\S]*cw-plot-density-cell/);
