@@ -77,6 +77,13 @@ for (const theme of themes) {
 const requiredGroups = {
   "result-table": ["--cw-result-table-surface", "--cw-result-table-header-surface", "--cw-result-table-row-alt-surface", "--cw-result-table-border"],
   plot: [
+    "--cw-viz-data",
+    "--cw-viz-overlay",
+    "--cw-viz-overlay-strong",
+    "--cw-viz-density-0",
+    "--cw-viz-density-8",
+    "--cw-viz-reach-0",
+    "--cw-viz-reach-9",
     "--cw-plot-point",
     "--cw-plot-fit",
     "--cw-theme-plot-model-fit",

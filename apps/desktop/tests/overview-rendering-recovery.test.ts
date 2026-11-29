@@ -25,7 +25,7 @@ assert.doesNotMatch(livePalette, /data-figure-palette/);
 for (const mode of ["theme", "colorBlind", "monochrome"]) {
   assert.match(palette, new RegExp(`data-figure-palette=["']${mode}["']`));
 }
-assert.match(livePalette, /--cw-plot-witness:\s*var\(--cw-plot-observed\)/);
+assert.match(livePalette, /--cw-plot-witness:\s*var\(--cw-viz-overlay\)/);
 assert.match(figure, /exportMount\.dataset\.figurePalette = paletteMode/);
 assert.doesNotMatch(figure, /figure\.dataset\.figurePalette = paletteMode/);
 

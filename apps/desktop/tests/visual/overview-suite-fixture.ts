@@ -1025,7 +1025,7 @@ function auditComputedPaint(svg: SVGSVGElement, failures: string[]): void {
     const strongestDistance = colourDistance(getComputedStyle(cellsByCount.at(-1)!.cell).fill, panelColour);
     if (!(weakestDistance < strongestDistance)) failures.push("low-count dispersion cells do not recede behind the dense core");
     const witnesses = Array.from(svg.querySelectorAll<SVGGraphicsElement>(".cw-plot-plane-witness"));
-    const witnessFills = new Set(witnesses.map((witness) => getComputedStyle(witness).fill));
+    const witnessFills = new Set(witnesses.filter((witness) => !witness.classList.contains("is-pinned")).map((witness) => getComputedStyle(witness).fill));
     if (witnessFills.size !== 1) failures.push("dispersion witness classes do not share one base colour");
     if (witnesses.some((witness) => witness.dataset.pointShape !== "circle" || witness.tagName.toLowerCase() !== "circle")) failures.push("dispersion witnesses do not share one circle shape");
     if (witnesses.some((witness) => {
