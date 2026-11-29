@@ -54,7 +54,7 @@ assert(logRaw.cells.filter((cell) => cell.count === 0).every((cell) => cell.opac
 assert(logRaw.cells.filter((cell) => cell.count > 0).every((cell) => cell.opacity === 1));
 assert.match(logRaw.cells.find((cell) => cell.count === 1)?.fill ?? "", /--cw-plot-density-0/);
 assert.notEqual(logRaw.cells.find((cell) => cell.count === 1)?.fill, logRaw.cells.find((cell) => cell.count === 5)?.fill);
-assert.match(logRaw.cells.find((cell) => cell.count === 5)?.fill ?? "", /--cw-plot-density-4/);
+assert.match(logRaw.cells.find((cell) => cell.count === 5)?.fill ?? "", /--cw-plot-density-8/);
 for (let row = 0; row < plane.yBins; row += 1) {
   const rowCells = logRaw.cells.filter((cell) => cell.row === row).sort((left, right) => left.column - right.column);
   for (let index = 1; index < rowCells.length; index += 1) {

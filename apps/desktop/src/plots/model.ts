@@ -2868,11 +2868,20 @@ function dispersionPlaneDecadeTicks(
   return ticks.sort((left, right) => left.value - right.value);
 }
 
-export const DENSITY_RAMP_STEPS = 5;
+export const DENSITY_RAMP_STEPS = 9;
 
 function densityRampFill(t: number): string {
-  const level = Math.min(DENSITY_RAMP_STEPS - 1, Math.floor(clamp(t, 0, 1) * DENSITY_RAMP_STEPS));
-  return `var(--cw-plot-density-${level}, var(--cw-plot-ramp-${level}))`;
+  const clamped = clamp(t, 0, 1);
+  const maxStop = DENSITY_RAMP_STEPS - 1;
+  if (clamped <= 0) return "var(--cw-plot-density-0)";
+  if (clamped >= 1) return `var(--cw-plot-density-${maxStop})`;
+  const scaled = clamped * maxStop;
+  const lower = Math.floor(scaled);
+  const upper = Math.min(maxStop, lower + 1);
+  const upperWeight = (scaled - lower) * 100;
+  if (upperWeight <= 0) return `var(--cw-plot-density-${lower})`;
+  const lowerWeight = 100 - upperWeight;
+  return `color-mix(in srgb, var(--cw-plot-density-${lower}) ${formatFixed(lowerWeight, 2)}%, var(--cw-plot-density-${upper}) ${formatFixed(upperWeight, 2)}%)`;
 }
 
 

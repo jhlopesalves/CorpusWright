@@ -104,8 +104,8 @@ for (const [variant, themeId] of [["light", "wright-light"], ["dark", "wright-da
   assert(contrastRatio(coverageTrajectory, panel) >= 4.5, `${variant} coverage trajectory must contrast with the plot surface`);
   assert(deltaE76(observed, modelFit) >= 24, `${variant} observed and model-fit series must remain distinct`);
   assert(deltaE76(modelFit, statisticalReference) >= 12, `${variant} model fit and statistical reference must remain distinct`);
-  const density = Array.from({ length: 5 }, (_, index) => colourForToken(`--cw-plot-density-${index}`, declarations));
-  assert.equal(new Set(density.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 5);
+  const density = Array.from({ length: 9 }, (_, index) => colourForToken(`--cw-plot-density-${index}`, declarations));
+  assert.equal(new Set(density.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 9);
   for (let index = 1; index < density.length; index += 1) {
     assert(deltaE76(density[index - 1]!, density[index]!) >= MINIMUM_RAMP_DELTA_E_76);
   }
@@ -122,8 +122,8 @@ for (const [variant, themeId] of [["light", "wright-light"], ["dark", "wright-da
     .map((role) => colourForToken(`--cw-plot-rank-band-${role}`, declarations));
   assert.equal(new Set(rankBands.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 5, `${variant} rank bands must be discrete`);
 }
-for (let index = 0; index < 5; index += 1) {
-  assert.equal(scientificRoles.get(`--cw-plot-density-${index}`), `var(--cw-plot-ramp-${index})`, "density roles must preserve the ordered theme ramp");
+for (let index = 0; index < 9; index += 1) {
+  assert(scientificRoles.has(`--cw-plot-density-${index}`), `density role ${index} must be declared`);
 }
 assert.equal(Array.from({ length: 10 }, (_, index) => scientificRoles.has(`--cw-plot-profile-${index}`)).filter(Boolean).length, 10);
 assert.equal(scientificRoles.get("--cw-plot-composition-foreground-low"), "var(--panel-bg)", "low-ramp composition foreground must resolve to the panel background");

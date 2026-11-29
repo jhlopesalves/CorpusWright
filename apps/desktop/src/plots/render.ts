@@ -715,7 +715,7 @@ function renderLegendSwatch(item: PlotLegendItem, x: number, y: number): SVGElem
           y: y - 4,
           width: 15 / DENSITY_RAMP_STEPS,
           height: 8,
-          class: `cw-plot-density-legend-step cw-plot-ramp-${index}`,
+          class: `cw-plot-density-legend-step is-step-${index}`,
         });
         group.appendChild(step);
       }
@@ -1011,10 +1011,10 @@ function renderPlaneDensityLegend(svg: SVGSVGElement, geometry: DispersionPlaneG
   group.dataset.layoutFixed = "true";
   const x = geometry.box.margin.left;
   const y = 24;
-  const stepWidth = 22;
+  const stepWidth = 16;
   for (let index = 0; index < DENSITY_RAMP_STEPS; index += 1) {
     const rect = createSvgElement("rect");
-    setAttrs(rect, { x: x + index * stepWidth, y, width: stepWidth, height: 10, rx: 0, class: `cw-plot-density-legend-step cw-plot-ramp-${index}` });
+    setAttrs(rect, { x: x + index * stepWidth, y, width: stepWidth, height: 10, rx: 0, class: `cw-plot-density-legend-step is-step-${index}` });
     group.appendChild(rect);
   }
   const label = createSvgElement("text");
