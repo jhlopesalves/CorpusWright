@@ -88,6 +88,17 @@ for (const theme of themes) {
 
 const paletteBlocks = findTopLevelCssBlocks(figurePaletteSource);
 const scientificRoles = parseDeclarations(paletteBlocks.find((block) => block.selector.includes(".cw-overview-figure"))?.body ?? "");
+const monochromeRoles = parseDeclarations(paletteBlocks.find((block) => block.selector.includes('[data-figure-palette="monochrome"]'))?.body ?? "");
+for (const theme of themes) {
+  const monochromeDeclarations = new Map([...theme.declarations, ...scientificRoles, ...monochromeRoles]);
+  const monochromeDensity = Array.from({ length: 9 }, (_, index) => colourForToken(`--cw-plot-density-${index}`, monochromeDeclarations));
+  assert.equal(new Set(monochromeDensity.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 9, `${theme.id} monochrome density must have 9 distinct stops`);
+  const chromaticProfile = Array.from({ length: 10 }, (_, index) => colourForToken(`--cw-plot-profile-${index}`, new Map([...theme.declarations, ...scientificRoles])));
+  assert.equal(new Set(chromaticProfile.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 10, `${theme.id} profile must resolve 10 distinct reach colours`);
+  for (let index = 1; index < chromaticProfile.length; index += 1) {
+    assert(deltaE76(chromaticProfile[index - 1]!, chromaticProfile[index]!) >= MINIMUM_RAMP_DELTA_E_76);
+  }
+}
 for (const [variant, themeId] of [["light", "wright-light"], ["dark", "wright-dark"]] as const) {
   const theme = themes.find((candidate) => candidate.id === themeId)!;
   const declarations = new Map([...theme.declarations, ...scientificRoles]);
@@ -140,7 +151,8 @@ const contrastOutput = execFileSync("node", ["scripts/check-theme-contrast.mjs"]
   cwd: desktopRoot,
   encoding: "utf8",
 });
-assert.match(contrastOutput, /exactly 4 complete themes \(44 base checks and 36 theme × palette role checks each\)/);
+assert.match(contrastOutput, /exactly 4 complete themes \(44 base checks and 33 theme × palette role checks each\)/);
+assert.match(contrastOutput, /Analytical scale checks passed \(12 theme × mode density checks, 8 chromatic witness checks, 12 theme ramp\/track checks, 8 Wright separation\/monotonicity checks\)/);
 const visualOutput = execFileSync("node", ["scripts/check-visual-contracts.mjs"], {
   cwd: desktopRoot,
   encoding: "utf8",
