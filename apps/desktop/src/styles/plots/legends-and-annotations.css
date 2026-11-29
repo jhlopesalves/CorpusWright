@@ -26,12 +26,18 @@
   stroke-width: 1;
 }
 
-.cw-plot-composition-entry-marker:not([class*="cw-plot-ramp-"]):not([class*="cw-plot-coverage-band-"]):not([class*="cw-plot-profile-band-"]) {
+:where(.cw-plot-composition-entry-marker) {
   fill: var(--cw-plot-observed, var(--cw-plot-point));
 }
 
 .cw-plot-composition-entry-marker.is-excluded {
   fill: var(--cw-plot-excluded);
+}
+
+.cw-plot-composition-entry.is-zero .cw-plot-composition-entry-marker {
+  fill: none;
+  stroke: var(--cw-plot-excluded);
+  stroke-width: 1.5;
 }
 
 .cw-plot-composition-entry.is-medium .cw-plot-composition-entry-marker,

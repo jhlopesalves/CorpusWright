@@ -1746,7 +1746,6 @@ export function buildDispersionGeometry(options: {
     const share = bucket.share ?? (totalTypes > 0 ? bucket.count / totalTypes : 0);
     const documentBounds = dispersionReachBounds(bucket, options.totalDocuments);
     const profileIndex = buckets.length <= 1 ? 5 : Math.round((index / Math.max(1, buckets.length - 1)) * 9);
-    const rampIndex = Math.round((profileIndex / 9) * 4);
     const key = `dispersion-reach-${bucket.key}`;
     const examples = (bucket.sampleTypes ?? []).slice(0, Math.min(3, bucket.count));
     const remainingExamples = Math.max(0, bucket.count - examples.length);
@@ -1765,7 +1764,6 @@ export function buildDispersionGeometry(options: {
       rawX: plotValue,
       rawY: index,
       datum: bucket,
-      rampIndex,
       className: `cw-plot-profile-band-${profileIndex}`,
       excluded: bucket.count === 0,
       key,
@@ -1788,7 +1786,7 @@ export function buildDispersionGeometry(options: {
     y1: point.y,
     x2: point.x,
     y2: point.y,
-    className: `cw-plot-lollipop-stem cw-plot-ramp-${point.rampIndex} ${point.className ?? ""}`.trim(),
+    className: `cw-plot-lollipop-stem ${point.className ?? ""}`.trim(),
   }));
   const dividers: PlotLineGeometry[] = [];
   const rowLabelX = box.margin.left - 12;
@@ -1821,7 +1819,6 @@ export function buildDispersionGeometry(options: {
             key: point.key!,
             label: dispersionReachBounds(bucket, options.totalDocuments).documents,
             count: bucket.count,
-            rampIndex: point.rampIndex,
             className: point.className,
             tooltipRows: point.tooltipRows,
           };

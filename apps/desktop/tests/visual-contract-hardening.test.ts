@@ -82,7 +82,7 @@ assert.match(interactions, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?opa
 
 const modelSource = readFileSync(new URL("../src/plots/model.ts", import.meta.url), "utf8");
 const renderSource = readFileSync(new URL("../src/plots/render.ts", import.meta.url), "utf8");
-assert.match(modelSource, /className: `cw-plot-lollipop-stem cw-plot-ramp-\$\{point\.rampIndex\} \$\{point\.className/);
+assert.match(modelSource, /className: `cw-plot-lollipop-stem \$\{point\.className/);
 assert.match(modelSource, /function densityRampFill\(t: number\): string/);
 assert.match(renderSource, /point\.rampIndex !== undefined \? `cw-plot-ramp-\$\{point\.rampIndex\}` : ""/);
 assert.match(renderSource, /baseClass\.includes\("is-lollipop"\) \? 0\.8 : 0/);
