@@ -58,7 +58,7 @@ export interface PlotPointGeometry<TDatum = unknown> {
   rawX: number;
   rawY: number;
   datum: TDatum;
-  rampIndex: number;
+  rampIndex?: number;
   excluded?: boolean;
   className?: string;
   fillOpacity?: number;
@@ -122,7 +122,7 @@ export interface CompositionStripDatum {
   key: string;
   label: string;
   count: number;
-  rampIndex: number;
+  rampIndex?: number;
   className?: string;
   tooltipRows?: string[];
   staticDetail?: string;
@@ -1096,7 +1096,6 @@ export function buildRankFrequencyGeometry(options: {
       rawX: point.rank,
       rawY,
       datum: point,
-      rampIndex: 2,
       excluded: shownNotFitted,
       className: shownNotFitted ? "cw-plot-shown-not-fitted" : "cw-plot-included-in-fit",
       fitMembership: membership,
@@ -1310,7 +1309,6 @@ export function buildVocabularyGrowthGeometry(options: {
     rawX: point.tokens,
     rawY: point.types,
     datum: point,
-    rampIndex: 2,
     key,
     pinned: options.pinnedKeys?.has(key) ?? false,
     tooltipTitle: `${formatInteger(point.types)} types`,
@@ -1563,7 +1561,6 @@ export function buildCoverageGeometry(options: {
     rawX: point.k,
     rawY: point.share,
     datum: point,
-    rampIndex: 2,
     key: `coverage:${point.k}`,
     pinned: options.pinnedKeys?.has(`coverage:${point.k}`) ?? false,
     tooltipTitle: `top ${formatInteger(point.k)}`,
@@ -2002,7 +1999,6 @@ export function buildDispersionPlaneGeometry(options: {
       rawX,
       rawY,
       datum: witness,
-      rampIndex: 2,
       shape: "circle" as const,
       className: "cw-plot-plane-witness-mark",
       key,
@@ -2171,7 +2167,6 @@ export function buildDistributionDiagnosticGeometry(options: {
         rawX: point.value,
         rawY: point.cumulativeShare,
         datum: point,
-        rampIndex: 2,
         tooltipTitle: formatDistributionValue(point.value, options.metric),
         tooltipRows: [
           `${formatInteger(point.cumulativeCount)} documents`,
@@ -2190,7 +2185,6 @@ export function buildDistributionDiagnosticGeometry(options: {
           rawX: point.expectedQuantile,
           rawY: point.observedValue,
           datum: point,
-          rampIndex: 2,
           radius: options.pinnedKeys?.has(key) ? 4.3 : 2.6,
           key,
           pinned: options.pinnedKeys?.has(key) ?? false,
@@ -2251,7 +2245,6 @@ export function buildDistributionDiagnosticGeometry(options: {
           rawX: witness.metricValue,
           rawY: 0,
           datum: witness,
-          rampIndex: 3,
           shape: index < result.lowWitnesses.length ? "triangle" as const : "diamond" as const,
           key,
           pinned: options.pinnedKeys?.has(key) ?? false,
@@ -2320,8 +2313,8 @@ export function buildDistributionDiagnosticGeometry(options: {
         width: box.innerWidth,
         height: 22,
         segments: [
-          { key: "mattr-eligible", label: `Used · window ${options.mattrWindow ?? 100}`, count: result.population, rampIndex: 2 },
-          { key: "mattr-excluded", label: "Excluded · shorter than window", count: result.excludedCount, rampIndex: 4, className: "is-excluded" },
+          { key: "mattr-eligible", label: `Used · window ${options.mattrWindow ?? 100}`, count: result.population },
+          { key: "mattr-excluded", label: "Excluded · shorter than window", count: result.excludedCount, className: "is-excluded" },
         ],
         pinnedKeys: options.pinnedKeys,
       })

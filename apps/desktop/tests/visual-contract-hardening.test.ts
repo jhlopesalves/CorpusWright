@@ -84,6 +84,6 @@ const modelSource = readFileSync(new URL("../src/plots/model.ts", import.meta.ur
 const renderSource = readFileSync(new URL("../src/plots/render.ts", import.meta.url), "utf8");
 assert.match(modelSource, /className: `cw-plot-lollipop-stem cw-plot-ramp-\$\{point\.rampIndex\} \$\{point\.className/);
 assert.match(modelSource, /function densityRampFill\(t: number\): string/);
-assert.match(renderSource, /`cw-plot-ramp-\$\{point\.rampIndex\}`/);
+assert.match(renderSource, /point\.rampIndex !== undefined \? `cw-plot-ramp-\$\{point\.rampIndex\}` : ""/);
 assert.match(renderSource, /baseClass\.includes\("is-lollipop"\) \? 0\.8 : 0/);
 assert.match(renderSource, /r: 4\.3 \+ sizeAdjustment/);

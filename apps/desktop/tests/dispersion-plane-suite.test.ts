@@ -139,7 +139,7 @@ assert.equal(logRaw.labels.filter((label) => label.text.startsWith("loud-")).len
 assert.equal(logRaw.labels.filter((label) => label.text.startsWith("quiet-")).length, 1);
 assert.equal(logRaw.labels.filter((label) => label.text.startsWith("rare-")).length, 1);
 assert(logRaw.labels.length <= 4);
-assert(logRaw.witnesses.every((witness) => witness.rampIndex === 2));
+assert(logRaw.witnesses.every((witness) => witness.rampIndex === undefined));
 assert.deepEqual(logRaw.quadrantLabels, [], "Fixed references must not create qualitative vocabulary categories");
 for (const label of logRaw.labels.filter((candidate) => !candidate.pinned)) {
   for (const threshold of logRaw.thresholdLabels) {

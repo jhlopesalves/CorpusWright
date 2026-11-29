@@ -161,6 +161,7 @@
 }
 
 .cw-plot-composition-segment {
+  fill: var(--cw-plot-observed, var(--cw-plot-point));
   stroke: var(--panel-bg);
   stroke-width: 1;
 }

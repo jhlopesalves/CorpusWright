@@ -91,6 +91,8 @@ const qq = buildDistributionDiagnosticGeometry({
 assert.equal(qq.bars.length, 0);
 assert.equal(qq.crosshairEnabled, true);
 assert.equal(qq.points.length, result.qqPoints.length);
+assert(qq.points.every((point) => point.rampIndex === undefined));
+assert(ecdf.points.every((point) => point.rampIndex === undefined));
 assert(qq.referencePath);
 assert(qq.points.every((point) => point.className === "cw-plot-qq-point"));
 assert(qq.points.every((point) => point.radius === 2.6));
@@ -125,6 +127,8 @@ const mattr = buildDistributionDiagnosticGeometry({
 assert.equal(mattr.compositionStrip?.total, 12);
 assert.deepEqual(mattr.compositionStrip?.segments.map((segment) => segment.datum.count), [10, 2]);
 assert.equal(mattr.witnesses.length, 2);
+assert(mattr.witnesses.every((witness) => witness.rampIndex === undefined));
+assert(mattr.compositionStrip?.segments.every((segment) => segment.datum.rampIndex === undefined));
 assert(!mattr.labels.some((label) => label.text === "low.txt" || label.text === "high.txt"));
 const pinnedMattr = buildDistributionDiagnosticGeometry({
   result,
