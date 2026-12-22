@@ -34,7 +34,7 @@ h1 { margin: 0 0 36px; font: 600 34px/1.2 Manrope, sans-serif; letter-spacing: -
 .gui-crop { position: relative; width: 820px; height: ${crop.height * scale}px; overflow: hidden; border: 1px solid #3b495b; border-radius: 10px; }
 .gui-crop img { position: absolute; width: ${1440 * scale}px; max-width: none; left: ${-crop.x * scale}px; top: ${-crop.y * scale}px; display: block; }
 </style>
-<main><div class="copy"><h1>CorpusWright</h1><p class="descriptor">Desktop software for corpus preparation and descriptive corpus analysis.</p><p class="status">Open-source software · public alpha</p></div><div class="gui-crop"><img src="${url(screenshot)}" alt="CorpusWright desktop application displaying the Dispersion plane for the walkthrough corpus."></div></main></html>`;
+<main><div class="copy"><h1>CorpusWright</h1><p class="descriptor">Desktop software for corpus preparation and descriptive corpus analysis.</p><p class="status">Open-source software. Public alpha</p></div><div class="gui-crop"><img src="${url(screenshot)}" alt="CorpusWright desktop application displaying the Dispersion plane for the walkthrough corpus."></div></main></html>`;
   const html = join(temporary, "preview.html");
   writeFileSync(html, source);
   browser = await launchCaptureBrowser();

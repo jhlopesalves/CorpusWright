@@ -257,6 +257,7 @@ async function checkDesignSystem(page, label, textScale = 1) {
   assert.equal(reading.footerBackground, reading.pageBackground, `${label}: footer surface`);
   assert.equal(reading.authorLink, "https://jhlopesalves.com/", `${label}: maintainer link`);
   assert.equal(reading.authorFont, "Newsreader", `${label}: maintainer face`);
+  assert.equal(await page.evaluate("document.body.innerText.includes('\\u00b7') || document.title.includes('\\u00b7')"), false, `${label}: published page contains a middle dot`);
   assert.equal(reading.themeBorder, "0px", `${label}: theme utility must not compete with Download`);
   assert.ok(reading.headingLeading.every(ratio => ratio >= 1 && ratio <= 1.3), `${label}: compact heading leading`);
   assert.ok(reading.axis.every(axis => Math.abs(axis - reading.axis[0]) < 1), `${label}: shared left axis ${reading.axis}`);
