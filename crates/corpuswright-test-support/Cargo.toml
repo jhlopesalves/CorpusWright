@@ -12,4 +12,4 @@ lopdf = "0.42.0"
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tempfile = "3.10"
-zip = "8.6.0"
+zip = "9.10.1"
