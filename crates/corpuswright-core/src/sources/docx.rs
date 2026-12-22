@@ -87,7 +87,7 @@ pub fn extract_docx(
     let mut entry_names = HashSet::with_capacity(archive.len());
     for i in 0..archive.len() {
         if let Ok(file) = archive.by_index(i) {
-            let name = file.name().to_string();
+            let name = file.name().map_err(|_| DocxError::InvalidZip)?.to_string();
             register_zip_entry(&mut entry_names, &name, file.enclosed_name().is_some())?;
             if name.starts_with("word/header") && name.ends_with(".xml") {
                 header_files.push(name);
@@ -386,7 +386,7 @@ mod tests {
         let mut bytes = Vec::new();
         {
             let mut zip = ZipWriter::new(Cursor::new(&mut bytes));
-            let options: FileOptions<'_, ()> = FileOptions::default();
+            let options: FileOptions<'_, '_, ()> = FileOptions::default();
             zip.start_file("word/document.xml", options).unwrap();
             zip.write_all(document_xml.as_bytes()).unwrap();
             for (name, content) in extras {
@@ -583,7 +583,7 @@ mod tests {
         let mut bytes = Vec::new();
         {
             let mut zip = ZipWriter::new(Cursor::new(&mut bytes));
-            let options: FileOptions<'_, ()> = FileOptions::default();
+            let options: FileOptions<'_, '_, ()> = FileOptions::default();
             zip.start_file("word/other.xml", options).unwrap();
             zip.write_all(b"<xml></xml>").unwrap();
             zip.finish().unwrap();

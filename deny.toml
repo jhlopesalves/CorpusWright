@@ -54,6 +54,20 @@ ignore = [
   # is fixed by pinning >=0.42. Owner: project maintainer. Remove when lopdf replaces ttf-parser or
   # review by 2026-10-01.
   "RUSTSEC-2026-0192",
+
+  # zvariant, zbus_names, and zvariant_derive via tauri-plugin-opener's zbus 5: RUSTSEC-2026-0370,
+  # -0371, and -0372. The crates were merged into zbus 6; these are maintenance advisories, with
+  # exposure limited to D-Bus messages on Linux. Owner: project maintainer. Remove when
+  # tauri-plugin-opener moves to zbus 6, or review by 2027-04-01.
+  "RUSTSEC-2026-0370",
+  "RUSTSEC-2026-0371",
+  "RUSTSEC-2026-0372",
+
+  # chrono, used directly by corpuswright-core and via lopdf and pdfium-render: RUSTSEC-2026-0543.
+  # This is a maintenance advisory without a safe upgrade, not a known vulnerability. Owner:
+  # project maintainer. Remove when the direct use and both dependants migrate, or review by
+  # 2027-04-01.
+  "RUSTSEC-2026-0543",
 ]
 
 [licenses]
