@@ -5,21 +5,6 @@
   --site-header-height: 72px;
 }
 
-.home .site-header {
-  border-color: transparent;
-}
-.home .site-header:not(.is-solid) { background: var(--color-navigation); }
-.home:has(.walkthrough.is-enhanced) .site-header:not(.is-solid) { background: transparent; }
-.home .site-header.is-solid {
-  border-color: var(--line);
-  transition: background-color 180ms, border-color 180ms;
-}
-.home .site-header:not(.is-solid) .brand,
-.home .site-header:not(.is-solid) .nav-links a:not(.nav-cta):hover { color: var(--color-navigation-text); }
-.home .site-header:not(.is-solid) .nav-links a:not(.nav-cta),
-.home .site-header:not(.is-solid) .theme-btn { color: var(--color-navigation-muted); }
-.home .site-header:not(.is-solid) .theme-btn:hover { background: var(--color-navigation-hover); }
-.home .site-header:not(.is-solid) :focus-visible,
 .walk-hero :focus-visible { outline-color: var(--color-navigation-focus); }
 .walkthrough {
   --tour-columns: minmax(290px, 0.86fr) minmax(0, 1.4fr);
@@ -42,7 +27,7 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: calc(-1 * var(--site-header-height)) 0 0;
+  inset: 0;
   background: var(--color-navigation);
   box-shadow: 0 0 0 100vmax var(--color-navigation);
   clip-path: inset(0 -100vmax);
@@ -225,6 +210,8 @@
 @media (width < 1000px) {
   .home .site-header { position: relative; }
   .home #top { scroll-margin-top: 0; }
+  .home main [id] { scroll-margin-top: var(--space-4); }
+  .home .is-enhanced .walk-step h2 { scroll-margin-top: calc(var(--stage-height) + var(--space-4)); }
   .walk-hero { min-height: 0; grid-template-columns: minmax(0, 1fr); }
   .walk-hero .lede { max-width: 52ch; }
   .walkthrough.is-enhanced {
@@ -264,7 +251,6 @@
   .walk-cards { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home .site-header.is-solid,
   .walk-stage-layer { transition: none; }
 }
 @media print {
