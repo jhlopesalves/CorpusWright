@@ -10,6 +10,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { Script } = require("node:vm");
 const { pathToFileURL } = require("node:url");
+const { getReleaseMetadata, renderPublishedDownloads } = require("./sync-release-metadata.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const DOCS = path.join(ROOT, "docs");
@@ -240,7 +241,8 @@ function checkWalkthrough() {
   assert.equal(new Set(provenance.captures.map(capture => capture.sha256)).size, captureCount, "Every capture must witness a distinct view or theme");
   assert.match(home, /01-sources-light\.png"[^>]*fetchpriority="high"/, "The hero capture is eager");
   assert.deepEqual([...home.matchAll(/data-platform="([^"]+)"/g)].map(match => match[1]),
-    ["macos-arm64", "macos-x64", "windows-x64", "linux-x64"], "Only verified prerelease installers may be listed");
+    ["macos-arm64", "macos-x64", "windows-x64", "linux-x64"], "Preserve the supported platform order");
+  assert.ok(home.includes(renderPublishedDownloads(getReleaseMetadata())), "Download rows must reflect the recorded published release assets");
 
   const verifiedFacts = new Set();
   for (const [i, [, name, markup]] of steps.entries()) {

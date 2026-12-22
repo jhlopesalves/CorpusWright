@@ -193,14 +193,19 @@
   padding: clamp(16px, 3vw, 32px);
   background: var(--panel);
 }
+.walk-download-release { margin-bottom: var(--space-2); font-size: var(--text-small); }
 .walk-downloads { list-style: none; margin: 0 0 var(--space-5); padding: 0; }
-.walk-downloads li {
+.walk-downloads li { border-bottom: 1px solid var(--line); }
+.walk-downloads li > a,
+.walk-downloads li > div {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  border-bottom: 1px solid var(--line);
+  min-height: var(--touch-target-size);
   padding-block: var(--space-2);
 }
+.walk-downloads a:hover { background: var(--panel-2); }
 
 @media (min-width: 1000px) {
   .home .walkthrough.is-enhanced { isolation: isolate; }

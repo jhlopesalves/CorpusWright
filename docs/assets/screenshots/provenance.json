@@ -66,7 +66,7 @@
     "sowing-guide.txt": "57ac8e60c8a000debe176debdc1ab9849da731c268b75d8ef7f59b30f8b72de8",
     "watering-plan.txt": "f1384cc4a27dfb96cf532518e6d6a6fef817f6f5485a3293544b32e4a94be6fd"
   },
-  "coreTree": "069d0a29ae1641b66c3809d9e0011428e274ec93",
+  "coreTree": "bdc8ccb92d8a239218ecc49193681e3f6c33f447",
   "frontendTree": "84d910a73910a0acecf2beb3c15a8238290813b2",
   "captureInputs": {
     "apps/desktop/scripts/capture-public-product.mjs": "93acbc51ae966437fef7a357da900681604433870c3681b2196c01481b1cdbe4",

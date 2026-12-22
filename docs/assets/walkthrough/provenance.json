@@ -6,7 +6,7 @@
     "height": 1000,
     "deviceScaleFactor": 1
   },
-  "coreTree": "069d0a29ae1641b66c3809d9e0011428e274ec93",
+  "coreTree": "bdc8ccb92d8a239218ecc49193681e3f6c33f447",
   "frontendTree": "84d910a73910a0acecf2beb3c15a8238290813b2",
   "sourceChecksums": {
     "15114-pdf.pdf": "a4a127e6b94088faa394615cc4d2ef0790828db5b3de314520cdcd78b1d504ba",
@@ -28,7 +28,7 @@
     "apps/desktop/tests/visual/walkthrough-sources.json": "4060115f15b823ec838692fec5365ee6aaae78241cc7180a20a06bf8e73e4c22",
     "apps/desktop/index.html": "21c94b752b2b578a59087d1fb5b9bf1152f6b8f5d5a869ff31aac15c3a2286d6",
     "apps/desktop/package-lock.json": "04066bd1866f1d0ae1b076b6720481a88e4f7a3175bc26bd26404fdfb611a71d",
-    "Cargo.lock": "f46be38ae6f692805bd33376a66916c6916d171b486e288474c9c63c88974b9f",
+    "Cargo.lock": "6cd28750c60020be4e1f335e1652c5891c5595ebba42be1a681b94ea891be2af",
     "rust-toolchain.toml": "404f81071062a23f245fc19302d4d0e68185bea2e4d31c520790ddd40d467fc0",
     "scripts/fetch-pdfium.cjs": "7cbb38a31628a5bec0a615d39d003010571529674fd95c373027abf034a56fb6",
     "third-party/pdfium.json": "bce7cc558e427a0c088d6a407a87a0e797ca2893b1e7ae25ae4f07a2a5013263"
