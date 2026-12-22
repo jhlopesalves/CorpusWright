@@ -6,7 +6,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const REPOSITORY_URL = "https://github.com/jhlopesalves/CorpusWright";
-const WEBSITE_URL = "https://jhlopesalves.github.io/CorpusWright/";
+const WEBSITE_URL = "https://jhlopesalves.com/CorpusWright/";
 
 function rootPath(relativePath) {
   return path.join(ROOT, relativePath);
