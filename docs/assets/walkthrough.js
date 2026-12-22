@@ -101,8 +101,6 @@
 
   function update() {
     frame = 0;
-    const heroBottom = hero.getBoundingClientRect().bottom;
-    header.classList.toggle('is-solid', heroBottom <= header.offsetHeight);
     const index = steps.findLastIndex(step => step.heading.getBoundingClientRect().top <= activationY);
     show(steps[index] ?? intro);
 
@@ -136,7 +134,6 @@
       rootMargin: `-${Math.max(0, y - 12)}px 0px -${Math.max(0, window.innerHeight - y - 12)}px 0px`,
     });
     for (const step of steps) observer.observe(step.heading);
-    observer.observe(hero);
   }
 
   tour.classList.add('is-enhanced');

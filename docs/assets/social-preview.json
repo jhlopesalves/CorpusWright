@@ -11,7 +11,7 @@
     "height": 1000
   },
   "generator": "scripts/generate-social-preview.mjs",
-  "generatorSha256": "adc035032cf3824c32c9ee218b6543c291e76905bff785fdb5ff9b1dfb5348d4",
-  "sha256": "8e3dba0798e345891debb2622f8ec903a1c146f65c249adf936f050f60adbc83",
+  "generatorSha256": "78fb2dd39a2b0eb7c92386c18735c64babd9375b99c50857982e30e5c11ef9af",
+  "sha256": "41ee5542b777de9bb52d35a1dee22151ee797b077b00c7f45f78e7efce8c1c8f",
   "provenance": "Public card composed from an unmodified crop of the walkthrough screenshot and locally bundled Wright fonts. The full-view source retains the application navigation, Analyse tools and Dispersion plane."
 }

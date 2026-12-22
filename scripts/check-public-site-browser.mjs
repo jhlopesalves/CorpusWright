@@ -27,9 +27,9 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await launchCaptureBrowser();
 const cases = [];
-const widths = [1440, 1280, 1024, 1000, 999, 900, 880, 840, 820, 800, 768, 740, 721, 720, 390, 375, 320];
+const widths = [1920, 1440, 1280, 1024, 1000, 999, 900, 880, 840, 820, 800, 768, 740, 721, 720, 390, 375, 360, 320];
 const stages = ["sources", "artefacts", "cleaning", "counts", "dispersion", "context", "record"];
-const evidenceWidths = [1440, 900, 390];
+const evidenceWidths = [1920, 1440, 1024, 900, 768, 390, 320];
 const readingPages = ["quick-start.html", "concepts/overview.html", "about.html", "citation.html", "technical-docs.html", "roadmap.html", "404.html"];
 
 function contrastRatio(foreground, background) {
@@ -60,16 +60,17 @@ async function checkUIContrast(page, label) {
       }
       return [...pixel.getImageData(0, 0, 1, 1).data].slice(0, 3);
     };
-    return [...document.querySelectorAll('.site-header .brand, .nav-links a, .theme-btn, .btn, .site-footer nav a, .walk-status a, .walk-full-image')]
+    return [...document.querySelectorAll('.site-header .brand, .nav-links a, .theme-btn, .btn, .site-footer a, .walk-status a, .walk-full-image')]
       .filter(element => element.getClientRects().length)
       .map(element => {
-        const overHero = hero && element.closest('.walk-hero, .site-header:not(.is-solid)');
+        const overHero = hero && element.closest('.walk-hero');
         const backdrop = [overHero ? heroColour : bodyColour];
         const layers = [];
         for (let ancestor = element; ancestor !== document.body; ancestor = ancestor.parentElement) {
           layers.unshift(getComputedStyle(ancestor).backgroundColor);
         }
         backdrop.push(...layers);
+        if (element.matches('.nav-cta')) backdrop.push(getComputedStyle(element, '::before').backgroundColor);
         return { name: element.textContent.trim() || element.getAttribute('aria-label'),
           foreground: paint([...backdrop, getComputedStyle(element).color]), background: paint(backdrop) };
       });
@@ -160,6 +161,7 @@ async function checkFonts(page, label) {
       ['Wright Reading', '400', 'normal', 'Frequency ⅓ ⅙'],
       ['Wright Reading', '400', 'italic', 'probability'],
       ['Wright Code', '400', 'normal', 'manifest.json'],
+      ['Newsreader', '400', 'normal', 'Jhonatan H. Lopes'],
     ];
     return Promise.all(faces.map(async ([family, weight, style, text]) => {
       const loaded = await document.fonts.load(style + ' ' + weight + ' 16px "' + family + '"', text);
@@ -173,6 +175,7 @@ async function checkFonts(page, label) {
 async function checkDesignSystem(page, label, textScale = 1) {
   const geometry = await checkPage(page, label);
   await checkFonts(page, label);
+  await checkUIContrast(page, label);
   const reading = await page.evaluate(`(() => {
     const home = document.body.classList.contains('home');
     const h1 = document.querySelector('h1');
@@ -200,10 +203,18 @@ async function checkDesignSystem(page, label, textScale = 1) {
       fontSynthesis: body.fontSynthesis,
       role: home ? 'home' : document.body.classList.contains('methods') ? 'methods' : 'guide-about',
       headingLeading: [h1, h2].filter(Boolean).map(element => parseFloat(getComputedStyle(element).lineHeight) / parseFloat(getComputedStyle(element).fontSize)),
-      targets: [...controls, ...document.querySelectorAll('.btn, .site-footer nav a, .walk-full-image')].filter(element => element.getClientRects().length)
+      targets: [...controls, ...document.querySelectorAll('.btn, .site-footer a, .walk-full-image')].filter(element => element.getClientRects().length)
         .map(element => ({ label: element.textContent.trim() || element.getAttribute('aria-label'), height: element.getBoundingClientRect().height, width: element.getBoundingClientRect().width })),
       themeBorder: getComputedStyle(document.querySelector('.theme-btn')).borderTopWidth,
-      navigationRows: new Set([...header.querySelectorAll('.nav-links a')].map(element => Math.round(element.getBoundingClientRect().top))).size,
+      navigationRows: new Set(controls.map(element => Math.round(element.getBoundingClientRect().top))).size,
+      primaryRow: [...header.querySelectorAll('.brand, .nav-cta, .theme-btn')].map(element => Math.round(element.getBoundingClientRect().top)),
+      secondaryRow: [...header.querySelectorAll('.nav-links a:not(.nav-cta)')].map(element => Math.round(element.getBoundingClientRect().top)),
+      buttonShadows: [...document.querySelectorAll('.btn, .nav-cta, .theme-btn')].map(element => getComputedStyle(element).boxShadow),
+      headerBackground: getComputedStyle(header).backgroundColor,
+      footerBackground: getComputedStyle(footer.closest('.site-footer')).backgroundColor,
+      pageBackground: body.backgroundColor,
+      authorLink: footer.querySelector('.maintainer-name').href,
+      authorFont: font(footer.querySelector('.maintainer-name')),
       headerHeight: header.getBoundingClientRect().height,
       headerControls: controls.filter(element => element.getClientRects().length).map(element => {
         const rect = element.getBoundingClientRect();
@@ -241,6 +252,12 @@ async function checkDesignSystem(page, label, textScale = 1) {
   assert.equal(reading.fontSynthesis, "none", `${label}: font styles must use real faces`);
   const smallTargets = reading.targets.filter(target => target.height < 44 || target.width < 44);
   assert.deepEqual(smallTargets, [], `${label}: controls need 44px targets`);
+  assert.ok(reading.buttonShadows.every(shadow => shadow === "none"), `${label}: buttons must be flat`);
+  assert.equal(reading.headerBackground, reading.pageBackground, `${label}: header surface`);
+  assert.equal(reading.footerBackground, reading.pageBackground, `${label}: footer surface`);
+  assert.equal(reading.authorLink, "https://jhlopesalves.com/", `${label}: maintainer link`);
+  assert.equal(reading.authorFont, "Newsreader", `${label}: maintainer face`);
+  assert.equal(await page.evaluate("document.body.innerText.includes('\\u00b7') || document.title.includes('\\u00b7')"), false, `${label}: published page contains a middle dot`);
   assert.equal(reading.themeBorder, "0px", `${label}: theme utility must not compete with Download`);
   assert.ok(reading.headingLeading.every(ratio => ratio >= 1 && ratio <= 1.3), `${label}: compact heading leading`);
   assert.ok(reading.axis.every(axis => Math.abs(axis - reading.axis[0]) < 1), `${label}: shared left axis ${reading.axis}`);
@@ -267,12 +284,20 @@ async function checkDesignSystem(page, label, textScale = 1) {
     }
     assert.ok(reading.bodySize >= 16 && reading.bodySize <= 17, `${label}: body scale`);
     assert.ok(!reading.introPadding || reading.introPadding.every(padding => padding <= 32), `${label}: compact page introduction`);
-    assert.equal(reading.navigationRows, 1, `${label}: navigation items must each fit on the same row`);
+    if (geometry.width <= 720) {
+      assert.equal(reading.navigationRows, 2, `${label}: exactly two header rows`);
+      assert.equal(new Set(reading.primaryRow).size, 1, `${label}: brand, Download and theme share the first row`);
+      assert.equal(new Set(reading.secondaryRow).size, 1, `${label}: page links and GitHub share the second row`);
+      assert.ok(reading.primaryRow[0] < reading.secondaryRow[0], `${label}: page links below utilities`);
+    } else {
+      assert.equal(reading.navigationRows, 1, `${label}: desktop navigation on one row`);
+    }
     if (geometry.width >= 1280) {
       assert.equal(reading.shellWidth, isHome ? Math.min(geometry.width, 1440) : 1180, `${label}: documented shell width`);
-      assert.ok(reading.headerHeight >= 68 && reading.headerHeight <= 76, `${label}: compact desktop header`);
     }
-    if (geometry.width <= 390) {
+    if (geometry.width > 720) {
+      assert.ok(reading.headerHeight >= 68 && reading.headerHeight <= 76, `${label}: compact desktop header`);
+    } else {
       assert.ok(reading.headerHeight >= 88 && reading.headerHeight <= 128, `${label}: two-row phone header`);
     }
     if (!isHome && geometry.width >= 1024) assert.ok(reading.proseCh >= 60, `${label}: prose unnecessarily narrow`);
@@ -501,7 +526,7 @@ async function scrollToStep(page, step, label) {
   assert.ok(Math.abs(placement.headingY - (placement.line - 4)) <= 3,
     `${label}: ${step} heading must be measured just above the switching line ${JSON.stringify(placement)}`);
   assert.ok(placement.stageWidth > 0, `${label}: sticky stage must remain visible`);
-  if (label.endsWith("-900") || label.endsWith("-390")) {
+  if (await page.evaluate("innerWidth < 1000")) {
     assert.ok(Math.abs(placement.stageY) <= 2, `${label}: mobile stage must pin to viewport top`);
   } else {
     assert.ok(placement.stageY >= placement.headerBottom - 1, `${label}: desktop stage overlaps the header`);
@@ -530,19 +555,18 @@ async function checkActiveMedia(page, step, theme, label) {
 }
 
 async function checkWalkthrough(page, label, width, theme) {
-  const header = ".site-header";
   await waitFor(page, "document.querySelector('.walkthrough')?.classList.contains('is-enhanced')");
   await checkInlineWalkthrough(page, label, true);
-  assert.equal(await page.evaluate(`document.querySelector('${header}').classList.contains('is-solid')`), false, `${label}: header over hero`);
-  assert.equal(await page.evaluate("getComputedStyle(document.querySelector('.site-header')).backgroundColor"), "rgba(0, 0, 0, 0)", `${label}: transparent hero header`);
+  const headerMatchesBody = "getComputedStyle(document.querySelector('.site-header')).backgroundColor === getComputedStyle(document.body).backgroundColor";
+  assert.equal(await page.evaluate(headerMatchesBody), true, `${label}: header at top`);
   await waitFor(page, "(() => { const image = document.querySelector('.walk-hero-figure img'); return image?.complete && image.naturalWidth === 1440; })()");
   assert.equal(await page.evaluate("document.querySelector('.walk-hero-figure img').loading === 'lazy'"), false, `${label}: hero image must load eagerly`);
   assert.ok((await page.evaluate("document.querySelector('.walk-hero-figure img').currentSrc")).endsWith(`-${theme}.png`), `${label}: hero image theme`);
   await capture(page, `${label}-hero.png`);
   await page.evaluate("window.scrollBy({ top: document.querySelector('.walk-hero').getBoundingClientRect().bottom + 1, behavior: 'instant' })");
-  await waitFor(page, "(() => { const header = document.querySelector('.site-header'); return header.classList.contains('is-solid') && getComputedStyle(header).backgroundColor === getComputedStyle(document.body).backgroundColor; })()");
+  assert.equal(await page.evaluate(headerMatchesBody), true, `${label}: header after scroll`);
   await page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
-  await waitFor(page, "!document.querySelector('.site-header').classList.contains('is-solid')");
+  assert.equal(await page.evaluate(headerMatchesBody), true, `${label}: header back at top`);
   for (const stage of stages) {
     await scrollToStep(page, stage, label);
     await checkActiveMedia(page, stage, theme, label);
@@ -568,6 +592,10 @@ async function checkWalkthrough(page, label, width, theme) {
     await browser.send("Emulation.setDeviceMetricsOverride", { ...dimensions, height: 1000, screenHeight: 1000 }, page.sessionId);
   }
   await checkPage(page, `${label}-walkthrough`);
+  if (width === 390 || width === 1440) {
+    await page.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })");
+    await capture(page, `${label}-bottom.png`);
+  }
   return { stages: stages.length, switchedTheme: true, reverseScroll: true, width };
 }
 
@@ -618,7 +646,7 @@ try {
           cases.push({ label, ...geometry, toc, figureRequests, browserErrors: browserFailures(browser, page.sessionId).length });
           await checkPage(page, label);
           await page.evaluate("document.activeElement.blur(); window.scrollTo({ top: 0, behavior: 'instant' })");
-          if (path === "concepts/overview.html" && (width === 1440 || width === 390)) {
+          if (["quick-start.html", "concepts/overview.html", "about.html"].includes(path) && (width === 1440 || width === 390)) {
             await capture(page, `${label.replaceAll('/', '-')}-top.png`);
           }
         } finally { await page.close(); }

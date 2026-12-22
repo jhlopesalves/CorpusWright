@@ -48,6 +48,7 @@ function checkPage(file) {
   const html = fs.readFileSync(file, "utf8");
   const label = path.relative(ROOT, file);
   assert.doesNotMatch(html, /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/, label + ": unexpected control character");
+  assert.doesNotMatch(html, /\u00b7|&middot;|&#0*183;|&#x0*b7;/i, `${label}: middle dot`);
   assert.match(html, /<!doctype html>/i, `${label}: missing doctype`);
   assert.match(html, /<html lang="en-GB">/, `${label}: missing document language`);
   for (const script of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
@@ -414,6 +415,10 @@ const cssPath = path.join(DOCS, "assets/site.css");
 const cssFiles = ["wright-tokens.css", "site.css", "walkthrough.css"].map(file => path.join(path.dirname(cssPath), file));
 const css = cssFiles.map(file => fs.readFileSync(file, "utf8")).join("\n");
 checkCustomProperties(css);
+assert.doesNotMatch(css, /\u00b7|\\0*b7(?:\s|["'])/i, "Middle dot in site CSS");
+for (const file of fs.readdirSync(path.join(DOCS, "assets")).filter(file => file.endsWith(".js"))) {
+  assert.doesNotMatch(fs.readFileSync(path.join(DOCS, "assets", file), "utf8"), /\u00b7|\\u00b7/i, `Middle dot in ${file}`);
+}
 assert.match(css, /--font-chrome:\s*Manrope/);
 assert.match(css, /--font-reading:\s*"Wright Reading"/);
 assert.match(css, /--font-code:\s*"Wright Code"/);

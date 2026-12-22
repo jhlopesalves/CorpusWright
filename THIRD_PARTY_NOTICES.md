@@ -94,6 +94,10 @@ licences.
   as local WOFF2 subsets. The Adobe subsets are named Wright Reading and
   Wright Code to respect the upstream Reserved Font Name. Their original
   notices accompany the subsets in `docs/assets/fonts/wright/`.
+- **Footer typeface:** Newsreader 1.003 (regular, optical size 20), from
+  Google Fonts, is served as a local WOFF2 subset containing the characters
+  of the maintainer’s name. Its OFL notice accompanies the subset in
+  `docs/assets/fonts/`.
 
 ## stopwords-iso
 
