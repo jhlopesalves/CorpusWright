@@ -8,6 +8,7 @@ const {
   ROOT,
   alphaLabel,
   getReleaseMetadata,
+  renderPublishedDownloads,
   syncReleaseMetadata,
   versionPattern,
 } = require("./sync-release-metadata.cjs");
@@ -67,7 +68,7 @@ function checkNoLiveVersionCopy(metadata) {
   let ok = true;
 
   for (const relativePath of scannedFiles) {
-    const text = stripGeneratedCitationCopy(relativePath, readText(relativePath));
+    const text = stripGeneratedReleaseCopy(relativePath, readText(relativePath), metadata);
     const matches = [...text.matchAll(liveVersionPattern)];
     if (matches.length === 0) {
       console.log(`  OK  ${relativePath} has no hard-coded live alpha version`);
@@ -120,7 +121,7 @@ function listLiveDocumentation() {
   return files.sort();
 }
 
-function stripGeneratedCitationCopy(relativePath, text) {
+function stripGeneratedReleaseCopy(relativePath, text, metadata) {
   let next = text;
   next = next.replace(
     /\*\*Current `CITATION\.cff`:\*\*\r?\n```yaml\r?\n[\s\S]*?\r?\n```/g,
@@ -133,6 +134,9 @@ function stripGeneratedCitationCopy(relativePath, text) {
 
   if (relativePath === "docs/citation.html") {
     next = next.replace(/<p><strong>Lopes, J\. H\.[\s\S]*?<\/strong><\/p>/g, "");
+  }
+  if (relativePath === "docs/index.html") {
+    next = next.replace(renderPublishedDownloads(metadata), "");
   }
 
   return next;

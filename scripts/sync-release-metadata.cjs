@@ -3,10 +3,17 @@
 
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("node:child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const REPOSITORY_URL = "https://github.com/jhlopesalves/CorpusWright";
 const WEBSITE_URL = "https://jhlopesalves.com/CorpusWright/";
+const DOWNLOAD_PLATFORMS = [
+  { id: "macos-arm64", label: "macOS, Apple silicon", suffix: "_aarch64.dmg", extension: ".dmg" },
+  { id: "macos-x64", label: "macOS, Intel", suffix: "_x64.dmg", extension: ".dmg" },
+  { id: "windows-x64", label: "Windows, x64", suffix: "_x64-setup.exe", extension: ".exe" },
+  { id: "linux-x64", label: "Linux, Ubuntu", suffix: "_amd64.deb", extension: ".deb" },
+];
 
 function rootPath(relativePath) {
   return path.join(ROOT, relativePath);
@@ -66,6 +73,72 @@ function getReleaseMetadata() {
 
 function releaseTag(metadata) {
   return `v${metadata.version}`;
+}
+
+function downloadAssetName(tag, platform) {
+  return `CorpusWright_${tag.slice(1)}${platform.suffix}`;
+}
+
+function downloadAssetUrl(tag, name) {
+  return `${REPOSITORY_URL}/releases/download/${tag}/${name}`;
+}
+
+function validatePublishedDownloads(downloads) {
+  if (!downloads || !/^v/.test(downloads.tag) || !versionPattern().test(downloads.tag.slice(1))) {
+    throw new Error("Published downloads must identify a valid alpha release tag");
+  }
+  if (!downloads.assets || typeof downloads.assets !== "object" || Array.isArray(downloads.assets)) {
+    throw new Error("Published downloads must include an asset map");
+  }
+  for (const [id, name] of Object.entries(downloads.assets)) {
+    const platform = DOWNLOAD_PLATFORMS.find(item => item.id === id);
+    if (!platform || name !== downloadAssetName(downloads.tag, platform)) {
+      throw new Error(`Unexpected published asset for ${id}: ${name}`);
+    }
+  }
+}
+
+// Refresh only after publication. The source version may already describe the next draft.
+function fetchPublishedDownloads(tag) {
+  if (!/^v/.test(tag) || !versionPattern().test(tag.slice(1))) {
+    throw new Error(`Invalid release tag: ${tag}`);
+  }
+  const release = JSON.parse(execFileSync("gh", [
+    "api", `repos/jhlopesalves/CorpusWright/releases/tags/${tag}`,
+  ], { encoding: "utf8" }));
+  if (release.tag_name !== tag || release.draft || !release.published_at) {
+    throw new Error(`${tag} is not a published release`);
+  }
+  const assets = {};
+  for (const platform of DOWNLOAD_PLATFORMS) {
+    const name = downloadAssetName(tag, platform);
+    const asset = release.assets.find(item => item.name === name);
+    if (!asset) continue;
+    if (asset.state !== "uploaded" || asset.size <= 0 || asset.browser_download_url !== downloadAssetUrl(tag, name)) {
+      throw new Error(`Asset ${name} is not ready for download`);
+    }
+    assets[platform.id] = name;
+  }
+  return { tag, assets };
+}
+
+function renderPublishedDownloads(metadata) {
+  const downloads = metadata.publishedDownloads;
+  validatePublishedDownloads(downloads);
+  const rows = DOWNLOAD_PLATFORMS.map(platform => {
+    const label = `<span>${platform.label}</span>`;
+    const name = downloads.assets[platform.id];
+    const content = name
+      ? `<a href="${downloadAssetUrl(downloads.tag, name)}">${label}<code>${platform.extension}</code></a>`
+      : `<div>${label}<span class="muted">Installer pending</span></div>`;
+    return `              <li data-platform="${platform.id}">${content}</li>`;
+  });
+  return [
+    `<p class="walk-download-release muted">Published release ${downloads.tag}</p>`,
+    '            <ul class="walk-downloads">',
+    ...rows,
+    "            </ul>",
+  ].join("\n");
 }
 
 function alphaLabel(metadata) {
@@ -293,6 +366,11 @@ function syncCitationPage(writer, metadata) {
 function syncReleaseMetadata(options = {}) {
   const metadata = getReleaseMetadata();
   const writer = createWriter(options);
+  if (options.refreshDownloads) {
+    metadata.publishedDownloads = fetchPublishedDownloads(options.downloadTag || releaseTag(metadata));
+    writer.write("release-metadata.json", stringifyJsonLike(readText("release-metadata.json"), metadata));
+  }
+  validatePublishedDownloads(metadata.publishedDownloads);
 
   syncJson(writer, "apps/desktop/src-tauri/tauri.conf.json", (value) => {
     value.version = metadata.version;
@@ -333,7 +411,15 @@ function syncReleaseMetadata(options = {}) {
   );
 
   syncReadme(writer, metadata);
-  // The public site owns its version-independent download links.
+  syncText(writer, "docs/index.html", (content) =>
+    replaceOrThrow(
+      content,
+      /(?:<p class="walk-download-release muted">[^<]*<\/p>\s*)?<ul class="walk-downloads">[\s\S]*?<\/ul>/,
+      renderPublishedDownloads(metadata),
+      "docs/index.html",
+      "published download rows"
+    )
+  );
   syncRoadmap(writer);
   syncCitationPage(writer, metadata);
 
@@ -353,7 +439,11 @@ function syncReleaseMetadata(options = {}) {
 }
 
 if (require.main === module) {
-  syncReleaseMetadata();
+  const args = process.argv.slice(2);
+  if (args.length && (args[0] !== "--published-downloads" || args.length > 2)) {
+    throw new Error("Usage: node scripts/sync-release-metadata.cjs [--published-downloads [tag]]");
+  }
+  syncReleaseMetadata({ refreshDownloads: args.length > 0, downloadTag: args[1] });
 }
 
 module.exports = {
@@ -363,6 +453,7 @@ module.exports = {
   buildCitationCff,
   getReleaseMetadata,
   releaseTag,
+  renderPublishedDownloads,
   syncReleaseMetadata,
   versionPattern,
 };

@@ -60,7 +60,7 @@ async function checkUIContrast(page, label) {
       }
       return [...pixel.getImageData(0, 0, 1, 1).data].slice(0, 3);
     };
-    return [...document.querySelectorAll('.site-header .brand, .nav-links a, .theme-btn, .btn, .site-footer a, .walk-status a, .walk-full-image')]
+    return [...document.querySelectorAll('.site-header .brand, .nav-links a, .theme-btn, .btn, .site-footer a, .walk-status a, .walk-full-image, .walk-downloads a')]
       .filter(element => element.getClientRects().length)
       .map(element => {
         const overHero = hero && element.closest('.walk-hero');
@@ -203,7 +203,7 @@ async function checkDesignSystem(page, label, textScale = 1) {
       fontSynthesis: body.fontSynthesis,
       role: home ? 'home' : document.body.classList.contains('methods') ? 'methods' : 'guide-about',
       headingLeading: [h1, h2].filter(Boolean).map(element => parseFloat(getComputedStyle(element).lineHeight) / parseFloat(getComputedStyle(element).fontSize)),
-      targets: [...controls, ...document.querySelectorAll('.btn, .site-footer a, .walk-full-image')].filter(element => element.getClientRects().length)
+      targets: [...controls, ...document.querySelectorAll('.btn, .site-footer a, .walk-full-image, .walk-downloads a')].filter(element => element.getClientRects().length)
         .map(element => ({ label: element.textContent.trim() || element.getAttribute('aria-label'), height: element.getBoundingClientRect().height, width: element.getBoundingClientRect().width })),
       themeBorder: getComputedStyle(document.querySelector('.theme-btn')).borderTopWidth,
       navigationRows: new Set(controls.map(element => Math.round(element.getBoundingClientRect().top))).size,
