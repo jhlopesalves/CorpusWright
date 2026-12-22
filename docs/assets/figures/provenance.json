@@ -157,7 +157,7 @@
       "node scripts/generate-public-site-demo.mjs <empty-temporary-corpus-directory>",
       "cargo xtask documentation-dossier --corpus-dir <temporary-corpus-directory> --output <temporary-dossier-directory>"
     ],
-    "coreTree": "069d0a29ae1641b66c3809d9e0011428e274ec93",
+    "coreTree": "bdc8ccb92d8a239218ecc49193681e3f6c33f447",
     "plotTree": "ec045011749e3842570437894d8296c87ec44f61",
     "generatorSha256": "5578c67fd71ab25481b52c6768c18ca4e045bbb5a4ea970a037926eddc356078",
     "identity": "Controlled statistical demonstration corpus",
