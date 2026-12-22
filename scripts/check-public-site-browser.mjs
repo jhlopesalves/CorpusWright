@@ -208,7 +208,7 @@ async function checkDesignSystem(page, label, textScale = 1) {
       navigationRows: new Set(controls.map(element => Math.round(element.getBoundingClientRect().top))).size,
       primaryRow: [...header.querySelectorAll('.brand, .nav-cta, .theme-btn')].map(element => Math.round(element.getBoundingClientRect().top)),
       secondaryRow: [...header.querySelectorAll('.nav-links a:not(.nav-cta)')].map(element => Math.round(element.getBoundingClientRect().top)),
-      buttonShadows: [...document.querySelectorAll('.nav-cta, .theme-btn')].map(element => getComputedStyle(element).boxShadow),
+      buttonShadows: [...document.querySelectorAll('.btn, .nav-cta, .theme-btn')].map(element => getComputedStyle(element).boxShadow),
       headerBackground: getComputedStyle(header).backgroundColor,
       pageBackground: body.backgroundColor,
       headerHeight: header.getBoundingClientRect().height,

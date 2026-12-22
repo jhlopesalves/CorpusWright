@@ -47,7 +47,6 @@
   line-height: 1.5;
 }
 .walk-hero .actions { gap: var(--space-3); }
-.walk-hero .btn { min-height: 48px; font-size: 0.9375rem; }
 .walk-hero .btn.ghost {
   background: rgb(255 255 255 / 0.04);
   border-color: var(--color-navigation-border);
