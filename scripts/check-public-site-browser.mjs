@@ -60,7 +60,7 @@ async function checkUIContrast(page, label) {
       }
       return [...pixel.getImageData(0, 0, 1, 1).data].slice(0, 3);
     };
-    return [...document.querySelectorAll('.site-header .brand, .nav-links a, .theme-btn, .btn, .site-footer nav a, .walk-status a, .walk-full-image')]
+    return [...document.querySelectorAll('.site-header .brand, .nav-links a, .theme-btn, .btn, .site-footer a, .walk-status a, .walk-full-image')]
       .filter(element => element.getClientRects().length)
       .map(element => {
         const overHero = hero && element.closest('.walk-hero');
@@ -161,6 +161,7 @@ async function checkFonts(page, label) {
       ['Wright Reading', '400', 'normal', 'Frequency ⅓ ⅙'],
       ['Wright Reading', '400', 'italic', 'probability'],
       ['Wright Code', '400', 'normal', 'manifest.json'],
+      ['Newsreader', '400', 'normal', 'Jhonatan H. Lopes'],
     ];
     return Promise.all(faces.map(async ([family, weight, style, text]) => {
       const loaded = await document.fonts.load(style + ' ' + weight + ' 16px "' + family + '"', text);
@@ -202,7 +203,7 @@ async function checkDesignSystem(page, label, textScale = 1) {
       fontSynthesis: body.fontSynthesis,
       role: home ? 'home' : document.body.classList.contains('methods') ? 'methods' : 'guide-about',
       headingLeading: [h1, h2].filter(Boolean).map(element => parseFloat(getComputedStyle(element).lineHeight) / parseFloat(getComputedStyle(element).fontSize)),
-      targets: [...controls, ...document.querySelectorAll('.btn, .site-footer nav a, .walk-full-image')].filter(element => element.getClientRects().length)
+      targets: [...controls, ...document.querySelectorAll('.btn, .site-footer a, .walk-full-image')].filter(element => element.getClientRects().length)
         .map(element => ({ label: element.textContent.trim() || element.getAttribute('aria-label'), height: element.getBoundingClientRect().height, width: element.getBoundingClientRect().width })),
       themeBorder: getComputedStyle(document.querySelector('.theme-btn')).borderTopWidth,
       navigationRows: new Set(controls.map(element => Math.round(element.getBoundingClientRect().top))).size,
@@ -210,7 +211,10 @@ async function checkDesignSystem(page, label, textScale = 1) {
       secondaryRow: [...header.querySelectorAll('.nav-links a:not(.nav-cta)')].map(element => Math.round(element.getBoundingClientRect().top)),
       buttonShadows: [...document.querySelectorAll('.btn, .nav-cta, .theme-btn')].map(element => getComputedStyle(element).boxShadow),
       headerBackground: getComputedStyle(header).backgroundColor,
+      footerBackground: getComputedStyle(footer.closest('.site-footer')).backgroundColor,
       pageBackground: body.backgroundColor,
+      authorLink: footer.querySelector('.maintainer-name').href,
+      authorFont: font(footer.querySelector('.maintainer-name')),
       headerHeight: header.getBoundingClientRect().height,
       headerControls: controls.filter(element => element.getClientRects().length).map(element => {
         const rect = element.getBoundingClientRect();
@@ -250,6 +254,9 @@ async function checkDesignSystem(page, label, textScale = 1) {
   assert.deepEqual(smallTargets, [], `${label}: controls need 44px targets`);
   assert.ok(reading.buttonShadows.every(shadow => shadow === "none"), `${label}: buttons must be flat`);
   assert.equal(reading.headerBackground, reading.pageBackground, `${label}: header surface`);
+  assert.equal(reading.footerBackground, reading.pageBackground, `${label}: footer surface`);
+  assert.equal(reading.authorLink, "https://jhlopesalves.com/", `${label}: maintainer link`);
+  assert.equal(reading.authorFont, "Newsreader", `${label}: maintainer face`);
   assert.equal(reading.themeBorder, "0px", `${label}: theme utility must not compete with Download`);
   assert.ok(reading.headingLeading.every(ratio => ratio >= 1 && ratio <= 1.3), `${label}: compact heading leading`);
   assert.ok(reading.axis.every(axis => Math.abs(axis - reading.axis[0]) < 1), `${label}: shared left axis ${reading.axis}`);

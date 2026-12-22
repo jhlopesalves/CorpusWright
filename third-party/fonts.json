@@ -53,6 +53,12 @@
       "tag": "2.042R-u/1.062R-i/1.026R-vf",
       "commit": "d3f1a5962cde503f9409c21e58527611d4a19ef1",
       "licenseFile": "docs/assets/fonts/wright/source-code-pro-OFL.txt"
+    },
+    "newsreader": {
+      "repository": "https://github.com/google/fonts",
+      "commit": "db2573db84bc013077a83139dafa4fe1a9d2976f",
+      "version": "1.003",
+      "licenseFile": "third-party/fonts/licenses/newsreader-OFL.txt"
     }
   },
   "files": [
@@ -323,6 +329,23 @@
         "cssFamily": "Wright Code",
         "fontToolsVersion": "4.68.0",
         "unicodes": "U+0020-007E,U+00A0-00FF,U+02C9,U+03B2,U+2009,U+2010-2027,U+2080-2089,U+2153,U+2159,U+2192,U+2211-2212,U+2248,U+2265"
+      }
+    },
+    {
+      "path": "docs/assets/fonts/Newsreader-name.woff2",
+      "sha256": "320b1b0626e62c9bb0b6997d7f95786b4119c1fd8ecf1a81ccc846b2bea5ba13",
+      "source": "newsreader",
+      "upstreamPath": "ofl/newsreader/Newsreader[opsz,wght].ttf",
+      "upstreamSha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
+      "licenseFile": "docs/assets/fonts/newsreader-OFL.txt",
+      "siteSubset": {
+        "cssFamily": "Newsreader",
+        "fontToolsVersion": "4.69.1",
+        "text": "Jhonatan H. Lopes",
+        "axes": {
+          "wght": 400,
+          "opsz": 20
+        }
       }
     }
   ]
