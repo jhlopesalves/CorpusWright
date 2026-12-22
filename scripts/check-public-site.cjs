@@ -402,7 +402,7 @@ function checkSocialPreview() {
   assert.ok(pixels.length < 200_000, "Social preview must stay compact");
   for (const file of ["index.html", "quick-start.html", "concepts/overview.html", "about.html", "citation.html", "technical-docs.html", "roadmap.html", "404.html"]) {
     const html = fs.readFileSync(path.join(DOCS, file), "utf8");
-    assert.match(html, /og:image" content="https:\/\/jhlopesalves.github.io\/CorpusWright\/assets\/social-preview.png/);
+    assert.match(html, /og:image" content="https:\/\/jhlopesalves\.com\/CorpusWright\/assets\/social-preview.png/);
     assert.match(html, /twitter:card" content="summary_large_image/);
     assert.match(html, /og:image:alt/); assert.match(html, /twitter:image:alt/);
   }

@@ -2,7 +2,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jhlopesalves/CorpusWright/ci.yml?branch=main&label=CI&labelColor=222b36)](https://github.com/jhlopesalves/CorpusWright/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/jhlopesalves/CorpusWright?include_prereleases&label=release&labelColor=222b36&color=016cd6)](https://github.com/jhlopesalves/CorpusWright/releases/latest)
-[![Website](https://img.shields.io/badge/website-guide%20%C2%B7%20methods-016cd6?labelColor=222b36)](https://jhlopesalves.github.io/CorpusWright/)
+[![Website](https://img.shields.io/badge/website-guide%20%C2%B7%20methods-016cd6?labelColor=222b36)](https://jhlopesalves.com/CorpusWright/)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-536171?labelColor=222b36)](LICENSE)
 
 **Desktop software for preparing text corpora, describing them statistically and reading the occurrences behind the counts.**
@@ -10,8 +10,8 @@
 CorpusWright takes PDF, DOCX, HTML and plain-text sources through preparation, description and reading in a single workflow, and keeps every step between the files and the figures open to inspection. Corpus files are processed on your computer.
 
 [Download CorpusWright](https://github.com/jhlopesalves/CorpusWright/releases/latest) ·
-[Guide](https://jhlopesalves.github.io/CorpusWright/quick-start.html) ·
-[Methods](https://jhlopesalves.github.io/CorpusWright/concepts/overview.html) ·
+[Guide](https://jhlopesalves.com/CorpusWright/quick-start.html) ·
+[Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html) ·
 [Citation](CITATION.cff)
 
 <picture>
@@ -19,7 +19,7 @@ CorpusWright takes PDF, DOCX, HTML and plain-text sources through preparation, d
   <img src="docs/assets/walkthrough/05-dispersion-light.png" width="100%" alt="The Analyse workspace showing the Dispersion plane: 34,954 word types binned by raw frequency on a logarithmic axis against Gries's DP, with cell density on a logarithmic colour scale.">
 </picture>
 
-<sub>The Dispersion plane for ten nineteenth-century works on logic, probability and related subjects, 1,150,112 tokens after cleaning. The <a href="https://jhlopesalves.github.io/CorpusWright/">walkthrough</a> on the website follows this corpus from its files to its figures.</sub>
+<sub>The Dispersion plane for ten nineteenth-century works on logic, probability and related subjects, 1,150,112 tokens after cleaning. The <a href="https://jhlopesalves.com/CorpusWright/">walkthrough</a> on the website follows this corpus from its files to its figures.</sub>
 
 ## From the files to the figures and back
 
@@ -68,7 +68,7 @@ CorpusWright takes PDF, DOCX, HTML and plain-text sources through preparation, d
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |
 | Vocabulary | Lexical spectrum, rank–frequency and observed-order vocabulary growth | Baayen, 2001; Clauset, Shalizi & Newman, 2009 |
 
-[Methods](https://jhlopesalves.github.io/CorpusWright/concepts/overview.html) sets out how each measure is calculated and the limits on interpreting it.
+[Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html) sets out how each measure is calculated and the limits on interpreting it.
 
 ## Install
 
