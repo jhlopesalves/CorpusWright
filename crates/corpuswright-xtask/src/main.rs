@@ -197,6 +197,10 @@ fn repository_policy() -> Result<()> {
         node(&["scripts/check-repository-data.cjs"]),
     )?;
     run_named(
+        "playground corpora rights",
+        node(&["scripts/check-playground-corpora.cjs"]),
+    )?;
+    run_named(
         "architecture policy",
         node(&["scripts/check-architecture.cjs"]),
     )
@@ -582,6 +586,10 @@ fn preflight(development: bool) -> Result<()> {
     run_named(
         "repository reference regression tests",
         node(&["--test", "scripts/check-repository-references.test.cjs"]),
+    )?;
+    run_named(
+        "playground corpora regression tests",
+        node(&["--test", "scripts/playground-corpora.test.cjs"]),
     )?;
     run_named(
         "repository references",

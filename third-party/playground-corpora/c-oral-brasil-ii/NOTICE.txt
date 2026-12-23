@@ -1,0 +1,29 @@
+Brazilian formal and telephone speech (C-ORAL-BRASIL II): licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Source: C-ORAL-BRASIL II (Heliana Mello and Tommaso Raso, 2018), Universidade
+Federal de Minas Gerais, doi:10.21415/K00N-MG80,
+https://www.c-oral-brasil.org/c-oral-brasil-ii.php
+
+Licence: Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+International (CC BY-NC-SA 4.0), https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Parts used: formal speech in natural contexts (74 sessions) and telephone
+speech (79 sessions). The media part is left out: Rede Globo authorised the
+publication of only 51 of its 101 recordings.
+
+Changes: the transcripts are converted to plain text for CorpusWright. The
+converted texts carry the same licence, CC BY-NC-SA 4.0.
+
+Non-commercial: the site must stay free and without advertising.
+
+Speakers: the formal part records professionals at work, which can involve
+sensitive information. Any "yyy" censoring marks are kept as they are.
+
+Credit line, for every text: "C-ORAL-BRASIL II (Mello & Raso, 2018),
+Universidade Federal de Minas Gerais, doi:10.21415/K00N-MG80, recording
+[recording]. CC BY-NC-SA 4.0. Transcript converted to plain text for
+CorpusWright."
+
+Status: awaiting files. See SLOT.txt.

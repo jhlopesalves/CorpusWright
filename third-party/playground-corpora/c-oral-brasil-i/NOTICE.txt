@@ -1,0 +1,29 @@
+Brazilian speech (C-ORAL-BRASIL I): licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Source: C-ORAL-BRASIL I: corpus de referência do português brasileiro falado
+informal (Tommaso Raso and Heliana Mello, eds., Editora UFMG, 2012),
+Universidade Federal de Minas Gerais,
+https://www.c-oral-brasil.org/c-oral-brasil-i.php
+
+Licence: Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+International (CC BY-NC-SA 4.0), https://creativecommons.org/licenses/by-nc-sa/4.0/
+For other uses, the project names Prof. Tommaso Raso as its contact.
+
+Changes: the transcripts are converted to plain text for CorpusWright. The
+converted texts carry the same licence, CC BY-NC-SA 4.0.
+
+Non-commercial: the site must stay free and without advertising.
+
+Speakers: the informants signed informed-consent forms approved by UFMG's
+ethics committee. Words that could identify a speaker or a third party were
+censored case by case, shown as "yyy" in the transcripts. The converted texts
+keep "yyy" as it is.
+
+Credit line, for every text: "C-ORAL-BRASIL I: corpus de referência do
+português brasileiro falado informal (Raso & Mello, eds., Editora UFMG, 2012),
+Universidade Federal de Minas Gerais, recording [recording]. CC BY-NC-SA 4.0.
+Transcript converted to plain text for CorpusWright."
+
+Status: awaiting files. See SLOT.txt.

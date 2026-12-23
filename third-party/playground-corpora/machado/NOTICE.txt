@@ -1,0 +1,12 @@
+Machado de Assis: licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Machado de Assis died in 1908; his works are in the public domain.
+
+Text: Obra Completa, Ministério da Educação, http://machado.mec.gov.br/, after
+the Nova Aguilar edition (1994), in modernised spelling, as distributed with
+the Natural Language Toolkit.
+
+The editors' notes and introductions of the Nova Aguilar edition may be
+protected and are left out of the texts.

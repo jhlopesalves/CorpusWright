@@ -1,0 +1,22 @@
+American English (OANC): licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Source: Open American National Corpus (OANC), version 1.0.1, https://anc.org/data/oanc/
+Terms: the Open ANC agreement, as hosted by the Linguistic Data Consortium,
+https://Catalog.ldc.upenn.edu/license/anc-2nd-release-open.pdf
+
+The agreement allows "transparently modified versions": excerption, change in
+format, typographical correction and linguistic annotation. Such a version must
+display the text of the agreement, acknowledge the original authors and
+publishers, be labelled as modified, name the person who made the
+modifications and the date, and identify the location of the original
+document. Changes of meaning need the rights holders' written permission.
+
+The texts here are excerpted and reformatted by Jhonatan H. Lopes. Each
+row of texts.csv carries its credit line, with the rights holder, the
+modification and the original file in OANC 1.0.1.
+
+The agreement is in AGREEMENT.txt, with the words of OANC/license.txt in the
+OANC 1.0.1 download. Only its character encoding and trailing spaces were
+changed. It has to be shown wherever these texts are published.

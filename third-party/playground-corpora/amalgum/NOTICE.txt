@@ -1,0 +1,32 @@
+English on the web (AMALGUM): licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Source: AMALGUM v0.2 (Gessler et al. 2020), https://github.com/gucorpling/amalgum,
+commit a2dbd33e. AMALGUM's annotations are CC BY 4.0; each text stays under the
+licence of its source.
+
+Licences by section:
+- Academic: MDPI articles, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Biographies: Wikipedia, CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+- Interviews and News: Wikinews, CC BY 2.5, https://creativecommons.org/licenses/by/2.5/
+- Travel guides: Wikivoyage, CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+- How-to guides: wikiHow, CC BY-NC-SA 3.0, https://creativecommons.org/licenses/by-nc-sa/3.0/
+- Fiction: Project Gutenberg transcriptions of works whose authors and
+  translators died in 1956 or earlier, public domain in Brazil on
+  1 January 2027 (Lei 9.610/1998, art. 41) and in the United States.
+
+Non-commercial: the how-to guides may be shown only on a site that is not
+primarily intended for commercial advantage. The site must stay free and
+without advertising.
+
+ShareAlike: the texts are shown unchanged, with their credit and licence. An
+edited or translated version would have to carry the same licence.
+
+Fiction left out: 57 texts, listed in ../excluded.csv. 40 are still protected
+in Brazil and 17 have a translator or co-author whose dates could not be found.
+The rights decision for every fiction text is in ../amalgum-fiction-rights.csv.
+"James Pethel" (Max Beerbohm, died 1956) may be published from 1 January 2027
+only. The "Dead Souls" excerpt must start at Gogol's preface.
+
+Each row of texts.csv carries its credit line and a link to its source.
