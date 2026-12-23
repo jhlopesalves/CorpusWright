@@ -124,6 +124,8 @@ pub fn run() {
             features::processing::commands::scan_repeated_artifacts_command,
             features::processing::commands::scan_repeated_passages_command,
             features::processing::commands::cleaning_rule_effect_command,
+            features::processing::commands::preparation_blocks_command,
+            features::processing::commands::preparation_text_summaries_command,
             features::processing::commands::cancel_repeated_artifacts_command,
             features::files::save_config_file_command,
             features::files::save_svg_file_command,

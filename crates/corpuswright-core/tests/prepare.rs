@@ -1,5 +1,10 @@
-use corpuswright_core::corpus::{DocumentRecord, scan_directory};
-use corpuswright_core::preparation::inspection::{PreparationRule, cleaning_rule_effect};
+use corpuswright_core::corpus::{
+    DocumentRecord, scan_directory, word_count::count_words_for_record,
+};
+use corpuswright_core::preparation::inspection::{
+    PreparationBlockKind, PreparationExclusions, PreparationLineRange, PreparationRule,
+    cleaning_rule_effect, preparation_blocks, preparation_text_summaries,
+};
 use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactScanError, RepeatedArtifactScanPhase,
 };
@@ -144,6 +149,85 @@ fn scan_reports_progress_and_observes_cancellation_and_ceiling() {
 }
 
 #[test]
+fn rule_effects_blocks_and_token_counts_use_the_cleaner() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("a.txt"),
+        "KEEP This!\nRemove this\n123,456 and a-b\nhttps://example.com\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("b.txt"),
+        "Keep that.\nhttps://example.com\n",
+    )
+    .unwrap();
+    let records = scan_directory(dir.path()).unwrap().files;
+    let config = CleaningConfig {
+        lowercase: true,
+        remove_url_only_lines: true,
+        ..Default::default()
+    };
+    let effect = cleaning_rule_effect(
+        &records,
+        &config,
+        PreparationRule::RemoveUrlOnlyLines,
+        &[],
+        None,
+    )
+    .unwrap();
+    assert_eq!((effect.removed, effect.changed, effect.texts), (2, 0, 2));
+    let summary = preparation_text_summaries(&records, &config, &[], None).unwrap();
+    for record in &records {
+        let item = summary
+            .iter()
+            .find(|item| item.source_path == record.source_path)
+            .unwrap();
+        assert_eq!(
+            item.before,
+            count_words_for_record(record, &CleaningConfig::default(), None).count
+        );
+        assert_eq!(
+            item.after,
+            count_words_for_record(record, &config, None).count
+        );
+    }
+    let ranges = vec![PreparationLineRange { start: 1, end: 1 }];
+    let blocks = preparation_blocks(&records[0], &config, &ranges, None).unwrap();
+    assert_eq!(blocks.len(), 4);
+    assert_eq!(blocks[0].kind, PreparationBlockKind::Changed);
+    assert_eq!(blocks[0].was, ["KEEP This!"]);
+    assert_eq!(blocks[0].lines, ["keep this!"]);
+    assert_eq!(blocks[1].kind, PreparationBlockKind::Cut);
+    assert_eq!(blocks[2].kind, PreparationBlockKind::Kept);
+    assert_eq!(blocks[3].kind, PreparationBlockKind::Cut);
+    let excluded = preparation_text_summaries(
+        &records,
+        &config,
+        &[PreparationExclusions {
+            source_path: records[0].source_path.clone(),
+            ranges: ranges.clone(),
+        }],
+        None,
+    )
+    .unwrap();
+    assert_eq!(excluded[0].spans, ranges);
+    assert_eq!(excluded[0].after + 2, summary[0].after);
+    assert_eq!(excluded[1], summary[1]);
+    assert!(
+        preparation_blocks(
+            &records[0],
+            &config,
+            &[PreparationLineRange {
+                start: 100,
+                end: 101
+            }],
+            None
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn pdf_page_edges_are_evidence_for_running_lines_and_page_numbers() {
     use corpuswright_core::sources::cache::{CacheEntry, ExtractionCache};
     use corpuswright_core::sources::pdf::PdfExtractionOptions;
@@ -192,6 +276,99 @@ fn pdf_page_edges_are_evidence_for_running_lines_and_page_numbers() {
             .any(|line| line.kind == PassageKind::PageNumber
                 && line.reason == PassageReason::NumeralsAtPageEdges)
     );
+}
+
+#[test]
+fn prepare_and_analysis_count_the_same_lexical_population() {
+    use corpuswright_core::analysis::{
+        AnalysisBuildOptions, CorpusOverviewContext, build_analysis_corpus,
+        cleaning_config_signature, resolve_analysis_input,
+    };
+    use corpuswright_core::sources::cache::{DocumentTextMode, document_text_for_record};
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("a.txt"),
+        "A 123,456. café can’t — a-b; punctuation!\nhttps://example.org\n",
+    )
+    .unwrap();
+    let records = scan_directory(dir.path()).unwrap().files;
+    let cleaning = CleaningConfig {
+        lowercase: true,
+        remove_url_only_lines: true,
+        ..Default::default()
+    };
+    let summaries = preparation_text_summaries(&records, &cleaning, &[], None).unwrap();
+    let corpus = build_analysis_corpus(
+        &records,
+        AnalysisBuildOptions {
+            built_at: "2026-01-01T00:00:00Z".into(),
+            build_signature: "test".into(),
+            processing_config_signature: cleaning_config_signature(&cleaning),
+            overview_context: CorpusOverviewContext::default(),
+            udpipe_model_dir: None,
+            force_compute_hashes: false,
+            language_overrides: [(0, "en".into())].into_iter().collect(),
+            tokenization: Default::default(),
+            annotation_cache_root: None,
+        },
+        &CancellationToken::new(),
+        |record| {
+            Ok(resolve_analysis_input(
+                record,
+                &cleaning,
+                |record, config| {
+                    document_text_for_record(record, config, DocumentTextMode::Processed, None)
+                        .map(|text| text.text)
+                },
+                |record, config| {
+                    document_text_for_record(record, config, DocumentTextMode::Original, None)
+                        .map(|text| text.text)
+                },
+            ))
+        },
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(summaries[0].after as u64, corpus.overview().total_tokens);
+}
+
+#[test]
+fn docx_exclusions_preserve_extraction_options() {
+    use corpuswright_core::sources::cache::{DocumentTextMode, document_text_for_record};
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("a.docx"),
+        corpuswright_test_support::comprehensive_docx_bytes().unwrap(),
+    )
+    .unwrap();
+    let records = scan_directory(dir.path()).unwrap().files;
+    let cleaning = CleaningConfig {
+        remove_headers: true,
+        ..Default::default()
+    };
+    let plain = preparation_text_summaries(&records, &cleaning, &[], None).unwrap();
+    assert_eq!(
+        plain[0].after,
+        count_words_for_record(&records[0], &cleaning, None).count
+    );
+    let raw =
+        document_text_for_record(&records[0], &cleaning, DocumentTextMode::Original, None).unwrap();
+    let at = raw
+        .text
+        .lines()
+        .position(|line| line.contains("Synthetic footer"))
+        .unwrap();
+    let excluded = preparation_text_summaries(
+        &records,
+        &cleaning,
+        &[PreparationExclusions {
+            source_path: records[0].source_path.clone(),
+            ranges: vec![PreparationLineRange { start: at, end: at }],
+        }],
+        None,
+    )
+    .unwrap();
+    assert_eq!(excluded[0].after + 2, plain[0].after);
 }
 
 #[test]

@@ -54,7 +54,8 @@ use corpuswright_core::preparation::cleaning::{
     TableExtractionStrategy,
 };
 use corpuswright_core::preparation::inspection::{
-    CleaningRuleEffect, PreparationExclusions, PreparationLineRange, PreparationRule,
+    CleaningRuleEffect, PreparationBlock, PreparationBlockKind, PreparationExclusions,
+    PreparationLineRange, PreparationRule, PreparationTextSummary,
 };
 use corpuswright_core::preparation::repeated_artifacts::promotion::{
     RepeatedArtifactMatcherKind, RepeatedArtifactPromotion,
@@ -1536,6 +1537,24 @@ fn main() {
         }],
         &[],
     );
+    export_type::<PreparationBlockKind>(&out_dir, &[], &[]);
+    export_type::<PreparationBlock>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationBlockKind",
+            file: "PreparationBlockKind",
+        }],
+        &[],
+    );
+    export_type::<PreparationTextSummary>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
+        &[],
+    );
+
     export_type::<AnnotationCacheBuildPhase>(&out_dir, &[], &[]);
     export_type::<AnnotationCacheBuildProgress>(
         &out_dir,
