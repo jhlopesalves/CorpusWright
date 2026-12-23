@@ -19,6 +19,29 @@ const desktopRoot = path.resolve(scriptDir, "..");
 const themesPath = path.join(desktopRoot, "src/styles/foundations/themes.css");
 const palettesPath = path.join(desktopRoot, "src/styles/foundations/figure-palettes.css");
 
+const corpusChecks = [
+  ...["ink", "text", "placeholder", "accent"].map(role => ({
+    label: `corpus ${role} on the dark area`, fg: `--cw-corpus-field-${role}`, bg: "--cw-corpus-field", min: 4.5,
+  })),
+  { label: "corpus search field line", fg: "--cw-corpus-field-line", bg: "--cw-corpus-field", min: 2 },
+  { label: "corpus map label", fg: "--cw-corpus-map-label", bg: "--cw-corpus-field", min: 4.5 },
+  { label: "corpus map word", fg: "--cw-corpus-map-word", bg: "--cw-corpus-field", min: 4.5 },
+  { label: "corpus point information", fg: "--cw-corpus-tip-ink", bg: "--cw-corpus-tip", min: 4.5 },
+  ...["ink", "soft", "accent", "quality", "length", "vocabulary", "frequency", "dispersion"].map(role => ({
+    label: `corpus ${role} on the page`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-surface", min: 4.5,
+  })),
+  ...["ink", "soft"].map(role => ({
+    label: `corpus ${role} on a hovered row`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-wash", min: 4.5,
+  })),
+  { label: "corpus button text", fg: "--cw-corpus-surface", bg: "--cw-corpus-accent", min: 4.5 },
+  ...Array.from({ length: 10 }, (_, step) => ({
+    label: `corpus map colour ${step}`, fg: `--cw-corpus-map-${step}`, bg: "--cw-corpus-field", min: 3,
+  })),
+  ...Array.from({ length: 10 }, (_, step) => ({
+    label: `corpus DP colour ${step}`, fg: `--cw-corpus-dispersion-${step}`, bg: "--cw-corpus-surface", min: 3,
+  })),
+];
+
 export const contrastChecks = [
   { label: "main text on app background", fg: "--text-color", bg: "--bg-color", min: 4.5 },
   { label: "main text on panel", fg: "--text-color", bg: "--panel-bg", min: 4.5 },
@@ -405,12 +428,18 @@ const wrightModule = graph.modules.find(module => module.path.endsWith("/foundat
 if (!wrightModule) throw new Error("The style graph does not import the Wright token source");
 const frameModule = graph.modules.find(module => module.path.endsWith("/foundations/frame-colours.css"));
 if (!frameModule) throw new Error("The style graph does not import foundations/frame-colours.css");
-const themes = resolveCompleteThemes(themesModule.contents, `${wrightModule.contents}\n${frameModule.contents}`);
+const corpusModule = graph.modules.find(module => module.path.endsWith("/foundations/corpus-colours.css"));
+if (!corpusModule) throw new Error("The style graph does not import foundations/corpus-colours.css");
+const themes = resolveCompleteThemes(
+  themesModule.contents,
+  [wrightModule, frameModule, corpusModule].map(module => module.contents).join("\n"),
+);
 const failures = [];
 if (themes.length !== 4) failures.push(`expected exactly 4 complete themes, found ${themes.length}`);
 if (contrastChecks.length !== 44) failures.push(`expected exactly 44 contrast checks, found ${contrastChecks.length}`);
 failures.push(...validateThemeContrast(themes));
 failures.push(...validateThemeContrast(themes, frameChecks));
+failures.push(...validateThemeContrast(themes, corpusChecks));
 failures.push(...validateThemeContrast(themes, componentChecks));
 failures.push(...validateThemeContrast(themes, paletteChecks));
 failures.push(...validateThemeContrast(themes.filter(theme => theme.id.startsWith("wright-")), wrightChecks));
@@ -424,7 +453,7 @@ if (failures.length) {
 }
 
 console.log(`Theme contrast check passed for exactly ${themes.length} complete themes (${contrastChecks.length} base checks and ${Object.keys(paletteRoleTokens).length * paletteRoleLabels.length} theme × palette role checks each).`);
-console.log(`Each theme passed ${frameChecks.length} frame and ${componentChecks.length} component pairings.`);
+console.log(`Each theme passed ${frameChecks.length} frame, ${corpusChecks.length} corpus and ${componentChecks.length} component pairings.`);
 console.log(`Wright passed ${wrightChecks.length} additional pairings per variant.`);
 console.log(`Analytical scale checks passed (${analytical.counts.densityModeChecks} theme × mode density checks, ${analytical.counts.witnessChromaticChecks} chromatic witness checks, ${analytical.counts.themeRampChecks} theme ramp/track checks, ${analytical.counts.wrightSeparationChecks} Wright separation/monotonicity checks).`);
 
@@ -432,7 +461,7 @@ if (process.argv.includes("--report")) {
   const names = themes.map(theme => theme.id);
   console.log(`\n| Pairing | Ink / ground | Minimum | ${names.join(" | ")} |`);
   console.log(`|---|---|---:|${names.map(() => "---:").join("|")}|`);
-  const sharedChecks = [...contrastChecks, ...frameChecks, ...componentChecks, ...paletteChecks];
+  const sharedChecks = [...contrastChecks, ...frameChecks, ...corpusChecks, ...componentChecks, ...paletteChecks];
   for (const check of [...sharedChecks, ...wrightChecks]) {
     const ratios = themes.map(theme => {
       if (wrightChecks.includes(check) && !theme.id.startsWith("wright-")) return "—";
