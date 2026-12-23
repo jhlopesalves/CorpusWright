@@ -53,6 +53,9 @@ use corpuswright_core::preparation::cleaning::{
     RemovalScope, RemovalSummary, RemovedTextExample, ReplacementRule, SkippedRuleNotice,
     TableExtractionStrategy,
 };
+use corpuswright_core::preparation::inspection::{
+    CleaningRuleEffect, PreparationExclusions, PreparationLineRange, PreparationRule,
+};
 use corpuswright_core::preparation::repeated_artifacts::promotion::{
     RepeatedArtifactMatcherKind, RepeatedArtifactPromotion,
 };
@@ -64,8 +67,8 @@ use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactScanReport,
 };
 use corpuswright_core::preparation::repeated_passages::{
-    PassagePlace, PassagePosition, PassageScanConfig, RepeatedLine, RepeatedPassage,
-    RepeatedPassageReport,
+    PassageKind, PassagePlace, PassagePosition, PassageReason, PassageScanConfig, RepeatedLine,
+    RepeatedPassage, RepeatedPassageReport,
 };
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
@@ -1454,9 +1457,19 @@ fn main() {
     export_type::<PassageScanConfig>(&out_dir, &[], &[]);
     export_type::<PassagePlace>(&out_dir, &[], &[]);
     export_type::<PassagePosition>(&out_dir, &[], &[]);
+    export_type::<PassageKind>(&out_dir, &[], &[]);
+    export_type::<PassageReason>(&out_dir, &[], &[]);
     export_type::<RepeatedPassage>(
         &out_dir,
         &[
+            TypeImport {
+                name: "PassageKind",
+                file: "PassageKind",
+            },
+            TypeImport {
+                name: "PassageReason",
+                file: "PassageReason",
+            },
             TypeImport {
                 name: "PassagePosition",
                 file: "PassagePosition",
@@ -1471,6 +1484,14 @@ fn main() {
     export_type::<RepeatedLine>(
         &out_dir,
         &[
+            TypeImport {
+                name: "PassageKind",
+                file: "PassageKind",
+            },
+            TypeImport {
+                name: "PassageReason",
+                file: "PassageReason",
+            },
             TypeImport {
                 name: "PassagePosition",
                 file: "PassagePosition",
@@ -1497,6 +1518,24 @@ fn main() {
         &[],
     );
 
+    export_type::<PreparationRule>(&out_dir, &[], &[]);
+    export_type::<CleaningRuleEffect>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationRule",
+            file: "PreparationRule",
+        }],
+        &[],
+    );
+    export_type::<PreparationLineRange>(&out_dir, &[], &[]);
+    export_type::<PreparationExclusions>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
+        &[],
+    );
     export_type::<AnnotationCacheBuildPhase>(&out_dir, &[], &[]);
     export_type::<AnnotationCacheBuildProgress>(
         &out_dir,

@@ -2,6 +2,7 @@
 //!
 //! The legacy repeated-artefact finder remains available. Places are zero-based,
 //! inclusive line intervals in the original text, indexed by the report's ordered paths.
+mod kinds;
 use super::{ordered_records, words};
 use crate::CleaningConfig;
 use crate::corpus::DocumentRecord;
@@ -10,7 +11,10 @@ use crate::preparation::repeated_artifacts::{
     RepeatedArtifactScanPhase, RepeatedArtifactScanProgress,
 };
 use crate::sources::cache::{DocumentTextMode, ExtractionCache, document_text_for_record};
+use crate::sources::structured_document::StructuredDocument;
 use crate::text::normalisation::normalize_line_for_repeated_artifact as normalise;
+use kinds::{Around, Item, TextLayout, classify};
+pub use kinds::{PassageKind, PassageReason};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
@@ -62,6 +66,8 @@ pub enum PassagePosition {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RepeatedPassage {
+    pub kind: PassageKind,
+    pub reason: PassageReason,
     pub first: String,
     pub last: String,
     pub lines: usize,
@@ -78,6 +84,8 @@ pub struct RepeatedPassage {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RepeatedLine {
+    pub kind: PassageKind,
+    pub reason: PassageReason,
     pub place: PassagePosition,
     /// The representative line's lexical count multiplied by its occurrences.
     pub words: usize,
@@ -100,6 +108,7 @@ pub struct RepeatedPassageReport {
 
 struct PreparationText {
     text: String,
+    page_edges: BTreeSet<usize>,
 }
 
 fn checkpoint(cancel: &CancellationFlag) -> Result<(), RepeatedArtifactScanError> {
@@ -169,8 +178,24 @@ pub fn scan_repeated_passages(
                 suggestions: vec!["Scan fewer texts at a time.".into()],
             });
         }
+        let mut page_edges = BTreeSet::new();
+        if let Some(pages) = extracted.page_texts
+            && let Some(ranges) = super::original_page_ranges(&extracted.text, &pages)
+        {
+            let structured = StructuredDocument::from_pages(pages.iter().map(|page| page.trim()));
+            for (page, range) in structured.pages.iter().zip(ranges) {
+                if let Some(range) = range {
+                    for line in &page.lines {
+                        if line.is_page_top || line.is_page_bottom {
+                            page_edges.insert(range.start + line.line_index_in_page);
+                        }
+                    }
+                }
+            }
+        }
         documents.push(PreparationText {
             text: extracted.text,
+            page_edges,
         });
         report_progress(
             &mut progress,
@@ -211,6 +236,8 @@ impl RepeatedPassageReport {
             .iter()
             .map(|raw| raw.text.lines().map(str::trim).collect())
             .collect();
+        let lengths: Vec<usize> = split.iter().map(Vec::len).collect();
+        let layout = TextLayout::new(&split);
         report_progress(
             progress,
             RepeatedArtifactScanPhase::Filtering,
@@ -290,13 +317,41 @@ impl RepeatedPassageReport {
                 } else {
                     PassagePosition::Inside
                 };
+                let filled_body: Vec<&str> = body
+                    .iter()
+                    .copied()
+                    .filter(|line| !line.is_empty())
+                    .collect();
                 let texts = group
                     .iter()
                     .map(|run| run.text)
                     .collect::<HashSet<_>>()
                     .len();
+                let (kind, reason) = classify(&Item {
+                    lines: filled_body,
+                    passage: true,
+                    occurrences: group.len(),
+                    texts,
+                    place,
+                    places: group
+                        .iter()
+                        .map(|run| (run.text, run.start, split[run.text][run.start]))
+                        .collect(),
+                    lengths: &lengths,
+                    around: Around::default(),
+                    page_edge_share: group
+                        .iter()
+                        .filter(|run| {
+                            documents[run.text].page_edges.contains(&run.start)
+                                && documents[run.text].page_edges.contains(&run.end)
+                        })
+                        .count() as f64
+                        / group.len() as f64,
+                });
                 checkpoint(cancel)?;
                 Ok(RepeatedPassage {
+                    kind,
+                    reason,
                     place,
                     first: body[0].into(),
                     last: body[body.len() - 1].into(),
@@ -398,8 +453,28 @@ impl RepeatedPassageReport {
                 } else {
                     PassagePosition::Inside
                 };
+                let (kind, reason) = classify(&Item {
+                    lines: vec![line],
+                    passage: false,
+                    occurrences: places.len(),
+                    texts,
+                    place,
+                    places: places
+                        .iter()
+                        .map(|at| (at.text, at.start, split[at.text][at.start]))
+                        .collect(),
+                    lengths: &lengths,
+                    around: layout.around(&split, &places),
+                    page_edge_share: places
+                        .iter()
+                        .filter(|place| documents[place.text].page_edges.contains(&place.start))
+                        .count() as f64
+                        / places.len() as f64,
+                });
                 checkpoint(cancel)?;
                 Ok(RepeatedLine {
+                    kind,
+                    reason,
                     place,
                     words: words(line) * places.len(),
                     line: line.into(),
@@ -411,6 +486,35 @@ impl RepeatedPassageReport {
             })
             .collect::<Result<Vec<_>, RepeatedArtifactScanError>>()?;
 
+        // A conversation has at least two people in it: a single name in capitals is more likely a heading.
+        let with: Vec<HashSet<usize>> = self
+            .lines
+            .iter()
+            .filter(|single| single.kind == PassageKind::SpeakerLabel)
+            .map(|single| single.places.iter().map(|place| place.text).collect())
+            .collect();
+        for single in self
+            .lines
+            .iter_mut()
+            .filter(|single| single.kind == PassageKind::SpeakerLabel)
+        {
+            if with
+                .iter()
+                .filter(|texts| {
+                    single
+                        .places
+                        .iter()
+                        .any(|place| texts.contains(&place.text))
+                })
+                .count()
+                < 2
+            {
+                (single.kind, single.reason) = (
+                    PassageKind::Heading,
+                    PassageReason::LineInCapitalsBeforeRunningText,
+                );
+            }
+        }
         self.lines.sort_by(|a, b| {
             b.occurrences
                 .cmp(&a.occurrences)
