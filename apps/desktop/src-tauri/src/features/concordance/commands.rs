@@ -4,17 +4,18 @@ use crate::features::sources::concordance_document_from_record;
 use crate::runtime::config::DesktopRuntimeConfig;
 use crate::runtime::identity::{IndexIdentity, ProjectRootIdentity};
 use corpuswright_core::analysis::{
-    CompareExpressionsQuery, CompareExpressionsResult, ConcordanceCollocationQuery,
-    ConcordanceCollocationResult, ConcordanceDocument, ConcordanceExpansionQuery,
-    ConcordanceExpansionResult, ConcordanceProgress, ConcordanceQuery, ConcordanceResult,
-    cleaning_config_signature, compare_expressions, concordance_collocation_aggregation_signature,
-    expand_concordance_context, query_concordance_collocations_from_aggregate,
+    CompareExpressionsQuery, CompareExpressionsResult, ConcordanceCollocationAggregate,
+    ConcordanceCollocationQuery, ConcordanceCollocationResult, ConcordanceDocument,
+    ConcordanceExpansionQuery, ConcordanceExpansionResult, ConcordanceProgress, ConcordanceQuery,
+    ConcordanceResult, cleaning_config_signature, compare_expressions,
+    concordance_collocation_aggregation_signature, expand_concordance_context,
+    query_concordance_collocations_from_aggregate,
 };
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::sources::cache::ExtractionCache;
 use corpuswright_core::text::tokenisation::TokenizationConfig;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 use tauri::Emitter;
@@ -326,9 +327,23 @@ where
     }
 }
 
+/// Everything a concordance search needs once the application state has been read.
+///
+/// The request owns its inputs so it can move into a blocking task. Both the
+/// command and the tests build it with [`prepare_concordance_search`].
+pub(crate) struct ConcordanceSearchRequest {
+    analysis_records: Vec<Option<DocumentRecord>>,
+    project_root: Option<PathBuf>,
+    context_key: ConcordanceIndexContextKey,
+    query: ConcordanceQuery,
+    cleaning_config: CleaningConfig,
+    cache: ExtractionCache,
+    index_context: ConcordanceIndexContextHandle,
+    mode: ConcordanceBackendMode,
+}
+
 #[allow(clippy::too_many_arguments)]
-#[cfg(test)]
-pub(crate) fn search_concordance_with_state<Progress>(
+pub(crate) fn prepare_concordance_search(
     query: &ConcordanceQuery,
     corpus_version: u64,
     cleaning_config: &CleaningConfig,
@@ -337,11 +352,7 @@ pub(crate) fn search_concordance_with_state<Progress>(
     cache: &ExtractionCache,
     index_context: &ConcordanceIndexContextHandle,
     mode: ConcordanceBackendMode,
-    report_progress: Progress,
-) -> Result<ConcordanceResult, String>
-where
-    Progress: FnMut(ConcordanceProgress),
-{
+) -> Result<ConcordanceSearchRequest, String> {
     let analysis_corpus = analysis.corpus(cleaning_config)?;
     let (analysis_records, project_root) =
         corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
@@ -352,43 +363,103 @@ where
             analysis_corpus.documents_signature(),
         ),
     };
-    search_concordance_for_records(
-        &analysis_records,
-        project_root.as_deref(),
+    Ok(ConcordanceSearchRequest {
+        analysis_records,
+        project_root,
         context_key,
-        query,
-        cleaning_config,
-        cache,
-        index_context,
+        query: query.clone(),
+        cleaning_config: cleaning_config.clone(),
+        cache: cache.clone(),
+        index_context: Arc::clone(index_context),
         mode,
-        report_progress,
-    )
+    })
 }
 
-#[cfg(test)]
-pub(crate) fn compare_expressions_with_state(
+impl ConcordanceSearchRequest {
+    pub(crate) fn run<Progress>(
+        self,
+        report_progress: Progress,
+    ) -> Result<ConcordanceResult, String>
+    where
+        Progress: FnMut(ConcordanceProgress),
+    {
+        search_concordance_for_records(
+            &self.analysis_records,
+            self.project_root.as_deref(),
+            self.context_key,
+            &self.query,
+            &self.cleaning_config,
+            &self.cache,
+            &self.index_context,
+            self.mode,
+            report_progress,
+        )
+    }
+}
+
+/// Owned input for comparing expressions across the analysed documents.
+pub(crate) struct CompareExpressionsRequest {
+    analysis_records: Vec<Option<DocumentRecord>>,
+    project_root: Option<PathBuf>,
+    query: CompareExpressionsQuery,
+    cleaning_config: CleaningConfig,
+    cache: ExtractionCache,
+}
+
+pub(crate) fn prepare_compare_expressions(
     query: &CompareExpressionsQuery,
     corpus_version: u64,
     cleaning_config: &CleaningConfig,
     corpus: &CorpusState,
     analysis: &AnalysisState,
     cache: &ExtractionCache,
-) -> Result<CompareExpressionsResult, String> {
+) -> Result<CompareExpressionsRequest, String> {
     let analysis_corpus = analysis.corpus(cleaning_config)?;
     let (analysis_records, project_root) =
         corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
-    compare_expressions_for_records(
-        &analysis_records,
-        project_root.as_deref(),
-        query,
-        cleaning_config,
-        cache,
-    )
+    Ok(CompareExpressionsRequest {
+        analysis_records,
+        project_root,
+        query: query.clone(),
+        cleaning_config: cleaning_config.clone(),
+        cache: cache.clone(),
+    })
+}
+
+impl CompareExpressionsRequest {
+    pub(crate) fn run(self) -> Result<CompareExpressionsResult, String> {
+        compare_expressions_for_records(
+            &self.analysis_records,
+            self.project_root.as_deref(),
+            &self.query,
+            &self.cleaning_config,
+            &self.cache,
+        )
+    }
+}
+
+/// The outcome of preparing a collocation query: either the cache already holds
+/// the aggregate, or work remains to be done.
+pub(crate) enum ConcordanceCollocationPlan {
+    Cached(ConcordanceCollocationResult),
+    Pending(Box<ConcordanceCollocationRequest>),
+}
+
+/// Owned input for aggregating collocations, with the cache key it will be stored under.
+pub(crate) struct ConcordanceCollocationRequest {
+    analysis_records: Vec<Option<DocumentRecord>>,
+    project_root: Option<PathBuf>,
+    context_key: ConcordanceIndexContextKey,
+    cache_key: ConcordanceCollocationCacheKey,
+    query: ConcordanceCollocationQuery,
+    cleaning_config: CleaningConfig,
+    cache: ExtractionCache,
+    index_context: ConcordanceIndexContextHandle,
+    mode: ConcordanceBackendMode,
 }
 
 #[allow(clippy::too_many_arguments)]
-#[cfg(test)]
-pub(crate) fn query_concordance_collocations_with_state<Progress>(
+pub(crate) fn prepare_concordance_collocations(
     query: &ConcordanceCollocationQuery,
     corpus_version: u64,
     cleaning_config: &CleaningConfig,
@@ -398,11 +469,7 @@ pub(crate) fn query_concordance_collocations_with_state<Progress>(
     collocation_cache: &ConcordanceCollocationCache,
     index_context: &ConcordanceIndexContextHandle,
     mode: ConcordanceBackendMode,
-    report_progress: Progress,
-) -> Result<ConcordanceCollocationResult, String>
-where
-    Progress: FnMut(ConcordanceProgress) + Clone,
-{
+) -> Result<ConcordanceCollocationPlan, String> {
     let tokenization_config = TokenizationConfig::default();
     let aggregation = concordance_collocation_aggregation_signature(query, &tokenization_config)
         .map_err(|error| error.to_string())?;
@@ -425,38 +492,76 @@ where
         aggregation,
     };
     if let Some(aggregate) = collocation_cache.get(&cache_key) {
-        return Ok(query_concordance_collocations_from_aggregate(
-            &aggregate, query,
+        return Ok(ConcordanceCollocationPlan::Cached(
+            query_concordance_collocations_from_aggregate(&aggregate, query),
         ));
     }
-
-    let aggregate = aggregate_concordance_collocations_for_records(
-        &analysis_records,
-        project_root.as_deref(),
-        context_key,
-        query,
-        cleaning_config,
-        cache,
-        index_context,
-        mode,
-        report_progress,
-    )?;
-    let aggregate = Arc::new(aggregate);
-    collocation_cache.insert(cache_key, Arc::clone(&aggregate));
-    Ok(query_concordance_collocations_from_aggregate(
-        &aggregate, query,
-    ))
+    Ok(ConcordanceCollocationPlan::Pending(Box::new(
+        ConcordanceCollocationRequest {
+            analysis_records,
+            project_root,
+            context_key,
+            cache_key,
+            query: query.clone(),
+            cleaning_config: cleaning_config.clone(),
+            cache: cache.clone(),
+            index_context: Arc::clone(index_context),
+            mode,
+        },
+    )))
 }
 
-#[cfg(test)]
-pub(crate) fn expand_concordance_context_with_state(
+impl ConcordanceCollocationRequest {
+    /// Runs the aggregation. Safe to call from a blocking task.
+    pub(crate) fn aggregate<Progress>(
+        &self,
+        report_progress: Progress,
+    ) -> Result<ConcordanceCollocationAggregate, String>
+    where
+        Progress: FnMut(ConcordanceProgress) + Clone,
+    {
+        aggregate_concordance_collocations_for_records(
+            &self.analysis_records,
+            self.project_root.as_deref(),
+            self.context_key.clone(),
+            &self.query,
+            &self.cleaning_config,
+            &self.cache,
+            &self.index_context,
+            self.mode,
+            report_progress,
+        )
+    }
+
+    /// Stores the aggregate under this request's key and answers the query from it.
+    pub(crate) fn complete(
+        self,
+        collocation_cache: &ConcordanceCollocationCache,
+        aggregate: ConcordanceCollocationAggregate,
+    ) -> ConcordanceCollocationResult {
+        let aggregate = Arc::new(aggregate);
+        collocation_cache.insert(self.cache_key, Arc::clone(&aggregate));
+        query_concordance_collocations_from_aggregate(&aggregate, &self.query)
+    }
+}
+
+/// Owned input for widening the context of one concordance line.
+pub(crate) struct ConcordanceExpansionRequest {
+    record: DocumentRecord,
+    project_root: Option<PathBuf>,
+    query: ConcordanceExpansionQuery,
+    cleaning_config: CleaningConfig,
+    cache: ExtractionCache,
+}
+
+pub(crate) fn prepare_concordance_expansion(
     query: &ConcordanceExpansionQuery,
     corpus_version: u64,
     cleaning_config: &CleaningConfig,
     corpus: &CorpusState,
     analysis: &AnalysisState,
     cache: &ExtractionCache,
-) -> Result<ConcordanceExpansionResult, String> {
+) -> Result<ConcordanceExpansionRequest, String> {
     let analysis_corpus = analysis.corpus(cleaning_config)?;
     let summary = analysis_corpus
         .document_summary(query.document_index)
@@ -468,17 +573,29 @@ pub(crate) fn expand_concordance_context_with_state(
     let record = record
         .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
         .map_err(|error| error.to_string())?;
-    let document = concordance_document_from_record(
-        &record,
-        query.document_index,
-        project_root.as_deref(),
-        cleaning_config,
-        cache,
-    )
-    .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
-    .map_err(|error| error.to_string())?;
-    expand_concordance_context(&document, query, &TokenizationConfig::default())
-        .map_err(|error| error.to_string())
+    Ok(ConcordanceExpansionRequest {
+        record,
+        project_root,
+        query: query.clone(),
+        cleaning_config: cleaning_config.clone(),
+        cache: cache.clone(),
+    })
+}
+
+impl ConcordanceExpansionRequest {
+    pub(crate) fn run(self) -> Result<ConcordanceExpansionResult, String> {
+        let document = concordance_document_from_record(
+            &self.record,
+            self.query.document_index,
+            self.project_root.as_deref(),
+            &self.cleaning_config,
+            &self.cache,
+        )
+        .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
+        .map_err(|error| error.to_string())?;
+        expand_concordance_context(&document, &self.query, &TokenizationConfig::default())
+            .map_err(|error| error.to_string())
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -494,33 +611,20 @@ pub(crate) async fn search_concordance_command(
     runtime: tauri::State<'_, DesktopRuntimeConfig>,
     app: tauri::AppHandle,
 ) -> Result<ConcordanceResult, String> {
-    let analysis_corpus = analysis.corpus(&cleaning_config)?;
-    let (analysis_records, project_root) =
-        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
-    let mode = runtime.concordance_backend();
-    let context_key = ConcordanceIndexContextKey {
-        index: IndexIdentity::from_ipc(
-            corpus_version,
-            cleaning_config_signature(&cleaning_config),
-            analysis_corpus.documents_signature(),
-        ),
-    };
-    let index_context = index_context.context_handle();
-    let cache = cache.inner().clone();
+    let request = prepare_concordance_search(
+        &query,
+        corpus_version,
+        &cleaning_config,
+        &corpus,
+        &analysis,
+        &cache,
+        &index_context.context_handle(),
+        runtime.concordance_backend(),
+    )?;
     tauri::async_runtime::spawn_blocking(move || {
-        search_concordance_for_records(
-            &analysis_records,
-            project_root.as_deref(),
-            context_key,
-            &query,
-            &cleaning_config,
-            &cache,
-            &index_context,
-            mode,
-            |progress| {
-                let _ = app.emit("concordance-progress", progress);
-            },
-        )
+        request.run(|progress| {
+            let _ = app.emit("concordance-progress", progress);
+        })
     })
     .await
     .map_err(|error| format!("Concordance query task failed: {error}"))?
@@ -535,21 +639,17 @@ pub(crate) async fn compare_expressions_command(
     analysis: tauri::State<'_, AnalysisState>,
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<CompareExpressionsResult, String> {
-    let analysis_corpus = analysis.corpus(&cleaning_config)?;
-    let (analysis_records, project_root) =
-        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
-    let cache = cache.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        compare_expressions_for_records(
-            &analysis_records,
-            project_root.as_deref(),
-            &query,
-            &cleaning_config,
-            &cache,
-        )
-    })
-    .await
-    .map_err(|error| format!("Compare expressions task failed: {error}"))?
+    let request = prepare_compare_expressions(
+        &query,
+        corpus_version,
+        &cleaning_config,
+        &corpus,
+        &analysis,
+        &cache,
+    )?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Compare expressions task failed: {error}"))?
 }
 
 #[tauri::command]
@@ -566,59 +666,30 @@ pub(crate) async fn query_concordance_collocations_command(
     runtime: tauri::State<'_, DesktopRuntimeConfig>,
     app: tauri::AppHandle,
 ) -> Result<ConcordanceCollocationResult, String> {
-    let tokenization_config = TokenizationConfig::default();
-    let aggregation = concordance_collocation_aggregation_signature(&query, &tokenization_config)
-        .map_err(|error| error.to_string())?;
-    let analysis_corpus = analysis.corpus(&cleaning_config)?;
-    let (analysis_records, project_root) =
-        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
-    let mode = runtime.concordance_backend();
-    let project_root_key = project_root_cache_key(project_root.as_deref());
-    let index = IndexIdentity::from_ipc(
+    let plan = prepare_concordance_collocations(
+        &query,
         corpus_version,
-        cleaning_config_signature(&cleaning_config),
-        analysis_corpus.documents_signature(),
-    );
-    let context_key = ConcordanceIndexContextKey {
-        index: index.clone(),
+        &cleaning_config,
+        &corpus,
+        &analysis,
+        &cache,
+        &collocation_cache,
+        &index_context.context_handle(),
+        runtime.concordance_backend(),
+    )?;
+    let request = match plan {
+        ConcordanceCollocationPlan::Cached(result) => return Ok(result),
+        ConcordanceCollocationPlan::Pending(request) => request,
     };
-    let cache_key = ConcordanceCollocationCacheKey {
-        index,
-        project_root: project_root_key.map(ProjectRootIdentity::new),
-        selection: query.selection.clone(),
-        aggregation,
-    };
-    if let Some(aggregate) = collocation_cache.get(&cache_key) {
-        return Ok(query_concordance_collocations_from_aggregate(
-            &aggregate, &query,
-        ));
-    }
-
-    let cache = cache.inner().clone();
-    let index_context = index_context.context_handle();
-    let query_for_aggregation = query.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        aggregate_concordance_collocations_for_records(
-            &analysis_records,
-            project_root.as_deref(),
-            context_key,
-            &query_for_aggregation,
-            &cleaning_config,
-            &cache,
-            &index_context,
-            mode,
-            |progress| {
-                let _ = app.emit("concordance-progress", progress);
-            },
-        )
+    let (request, aggregate) = tauri::async_runtime::spawn_blocking(move || {
+        let aggregate = request.aggregate(|progress| {
+            let _ = app.emit("concordance-progress", progress);
+        })?;
+        Ok::<_, String>((request, aggregate))
     })
     .await
-    .map_err(|error| format!("Concordance collocation task failed: {error}"))?
-    .map(|aggregate| {
-        let aggregate = Arc::new(aggregate);
-        collocation_cache.insert(cache_key, Arc::clone(&aggregate));
-        query_concordance_collocations_from_aggregate(&aggregate, &query)
-    })
+    .map_err(|error| format!("Concordance collocation task failed: {error}"))??;
+    Ok(request.complete(&collocation_cache, aggregate))
 }
 
 #[tauri::command]
@@ -637,33 +708,17 @@ pub(crate) async fn expand_concordance_context_command(
     analysis: tauri::State<'_, AnalysisState>,
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<ConcordanceExpansionResult, String> {
-    let analysis_corpus = analysis.corpus(&cleaning_config)?;
-    let summary = analysis_corpus
-        .document_summary(query.document_index)
-        .cloned()
-        .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
-        .map_err(|error| error.to_string())?;
-    let (record, project_root) =
-        corpus.record_for_path_and_root(Path::new(&summary.source_path), corpus_version)?;
-    let record = record
-        .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
-        .map_err(|error| error.to_string())?;
-    let cache = cache.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let document = concordance_document_from_record(
-            &record,
-            query.document_index,
-            project_root.as_deref(),
-            &cleaning_config,
-            &cache,
-        )
-        .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
-        .map_err(|error| error.to_string())?;
-        expand_concordance_context(&document, &query, &TokenizationConfig::default())
-            .map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| format!("Concordance expansion task failed: {error}"))?
+    let request = prepare_concordance_expansion(
+        &query,
+        corpus_version,
+        &cleaning_config,
+        &corpus,
+        &analysis,
+        &cache,
+    )?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Concordance expansion task failed: {error}"))?
 }
 
 #[cfg(test)]
@@ -686,6 +741,108 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::AtomicBool;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    // Thin wrappers over the shared prepare and run steps the commands use.
+    #[allow(clippy::too_many_arguments)]
+    fn search_concordance_with_state<Progress>(
+        query: &ConcordanceQuery,
+        corpus_version: u64,
+        cleaning_config: &CleaningConfig,
+        corpus: &CorpusState,
+        analysis: &AnalysisState,
+        cache: &ExtractionCache,
+        index_context: &ConcordanceIndexContextHandle,
+        mode: ConcordanceBackendMode,
+        report_progress: Progress,
+    ) -> Result<ConcordanceResult, String>
+    where
+        Progress: FnMut(ConcordanceProgress),
+    {
+        prepare_concordance_search(
+            query,
+            corpus_version,
+            cleaning_config,
+            corpus,
+            analysis,
+            cache,
+            index_context,
+            mode,
+        )?
+        .run(report_progress)
+    }
+
+    fn compare_expressions_with_state(
+        query: &CompareExpressionsQuery,
+        corpus_version: u64,
+        cleaning_config: &CleaningConfig,
+        corpus: &CorpusState,
+        analysis: &AnalysisState,
+        cache: &ExtractionCache,
+    ) -> Result<CompareExpressionsResult, String> {
+        prepare_compare_expressions(
+            query,
+            corpus_version,
+            cleaning_config,
+            corpus,
+            analysis,
+            cache,
+        )?
+        .run()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn query_concordance_collocations_with_state<Progress>(
+        query: &ConcordanceCollocationQuery,
+        corpus_version: u64,
+        cleaning_config: &CleaningConfig,
+        corpus: &CorpusState,
+        analysis: &AnalysisState,
+        cache: &ExtractionCache,
+        collocation_cache: &ConcordanceCollocationCache,
+        index_context: &ConcordanceIndexContextHandle,
+        mode: ConcordanceBackendMode,
+        report_progress: Progress,
+    ) -> Result<ConcordanceCollocationResult, String>
+    where
+        Progress: FnMut(ConcordanceProgress) + Clone,
+    {
+        match prepare_concordance_collocations(
+            query,
+            corpus_version,
+            cleaning_config,
+            corpus,
+            analysis,
+            cache,
+            collocation_cache,
+            index_context,
+            mode,
+        )? {
+            ConcordanceCollocationPlan::Cached(result) => Ok(result),
+            ConcordanceCollocationPlan::Pending(request) => {
+                let aggregate = request.aggregate(report_progress)?;
+                Ok(request.complete(collocation_cache, aggregate))
+            }
+        }
+    }
+
+    fn expand_concordance_context_with_state(
+        query: &ConcordanceExpansionQuery,
+        corpus_version: u64,
+        cleaning_config: &CleaningConfig,
+        corpus: &CorpusState,
+        analysis: &AnalysisState,
+        cache: &ExtractionCache,
+    ) -> Result<ConcordanceExpansionResult, String> {
+        prepare_concordance_expansion(
+            query,
+            corpus_version,
+            cleaning_config,
+            corpus,
+            analysis,
+            cache,
+        )?
+        .run()
+    }
 
     fn unique_temp_dir(label: &str) -> PathBuf {
         let nanos = SystemTime::now()
