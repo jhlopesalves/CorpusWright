@@ -53,6 +53,10 @@ use corpuswright_core::preparation::cleaning::{
     RemovalScope, RemovalSummary, RemovedTextExample, ReplacementRule, SkippedRuleNotice,
     TableExtractionStrategy,
 };
+use corpuswright_core::preparation::inspection::{
+    CleaningRuleEffect, PreparationBlock, PreparationBlockKind, PreparationExclusions,
+    PreparationLineRange, PreparationRule, PreparationTextSummary,
+};
 use corpuswright_core::preparation::repeated_artifacts::promotion::{
     RepeatedArtifactMatcherKind, RepeatedArtifactPromotion,
 };
@@ -62,6 +66,10 @@ use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactMemoryStage, RepeatedArtifactScanConfig, RepeatedArtifactScanDiagnostics,
     RepeatedArtifactScanError, RepeatedArtifactScanPhase, RepeatedArtifactScanProgress,
     RepeatedArtifactScanReport,
+};
+use corpuswright_core::preparation::repeated_passages::{
+    PassageKind, PassagePlace, PassagePosition, PassageReason, PassageScanConfig, RepeatedLine,
+    RepeatedPassage, RepeatedPassageReport,
 };
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
@@ -1444,6 +1452,106 @@ fn main() {
                 file: "RepeatedArtifactPromotion",
             },
         ],
+        &[],
+    );
+
+    export_type::<PassageScanConfig>(&out_dir, &[], &[]);
+    export_type::<PassagePlace>(&out_dir, &[], &[]);
+    export_type::<PassagePosition>(&out_dir, &[], &[]);
+    export_type::<PassageKind>(&out_dir, &[], &[]);
+    export_type::<PassageReason>(&out_dir, &[], &[]);
+    export_type::<RepeatedPassage>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PassageKind",
+                file: "PassageKind",
+            },
+            TypeImport {
+                name: "PassageReason",
+                file: "PassageReason",
+            },
+            TypeImport {
+                name: "PassagePosition",
+                file: "PassagePosition",
+            },
+            TypeImport {
+                name: "PassagePlace",
+                file: "PassagePlace",
+            },
+        ],
+        &[],
+    );
+    export_type::<RepeatedLine>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PassageKind",
+                file: "PassageKind",
+            },
+            TypeImport {
+                name: "PassageReason",
+                file: "PassageReason",
+            },
+            TypeImport {
+                name: "PassagePosition",
+                file: "PassagePosition",
+            },
+            TypeImport {
+                name: "PassagePlace",
+                file: "PassagePlace",
+            },
+        ],
+        &[],
+    );
+    export_type::<RepeatedPassageReport>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "RepeatedPassage",
+                file: "RepeatedPassage",
+            },
+            TypeImport {
+                name: "RepeatedLine",
+                file: "RepeatedLine",
+            },
+        ],
+        &[],
+    );
+
+    export_type::<PreparationRule>(&out_dir, &[], &[]);
+    export_type::<CleaningRuleEffect>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationRule",
+            file: "PreparationRule",
+        }],
+        &[],
+    );
+    export_type::<PreparationLineRange>(&out_dir, &[], &[]);
+    export_type::<PreparationExclusions>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
+        &[],
+    );
+    export_type::<PreparationBlockKind>(&out_dir, &[], &[]);
+    export_type::<PreparationBlock>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationBlockKind",
+            file: "PreparationBlockKind",
+        }],
+        &[],
+    );
+    export_type::<PreparationTextSummary>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
         &[],
     );
 
