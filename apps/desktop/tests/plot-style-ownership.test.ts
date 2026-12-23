@@ -51,7 +51,6 @@ for (const selector of [
   ".cw-plot-composition-segment",
   ".cw-plot-spectrum-band",
   ".cw-plot-plane-witness",
-  ".cw-plot-mattr-witness-tick",
 ]) {
   assert(marks.includes(selector), `${selector} must be owned by marks.css`);
 }
@@ -62,25 +61,20 @@ for (const selector of [
   ".cw-plot-legend-label",
   ".cw-plot-label",
   ".cw-plot-label-muted",
-  ".cw-plot-label-strong",
   ".cw-plot-label-callout",
   ".cw-plot-fitted-range",
-  ".cw-plot-halo",
 ]) {
   assert(annotations.includes(selector), `${selector} must be owned by legends-and-annotations.css`);
 }
 
 for (const selector of [
-  ".cw-plot-tooltip",
-  ".cw-plot-tooltip-box",
-  ".cw-plot-tooltip-text",
-  ".cw-plot-hover-target",
-  ".cw-plot-crosshair-x",
-  ".cw-plot-crosshair-y",
+  ".cw-plot-animated-path",
+  ".cw-plot-export-static",
 ]) {
   assert(interactions.includes(selector), `${selector} must be owned by interactions.css`);
 }
 assert.match(interactions, /@media \(prefers-reduced-motion: reduce\)/);
+assert.doesNotMatch(allPlots, /:hover|:focus|crosshair|tooltip-box/, "a drawn figure has no interaction to style");
 
 for (const selector of [
   ".cw-overview-figure",
@@ -106,7 +100,6 @@ for (const className of [
   "cw-plot-line",
   "cw-plot-bar",
   "cw-plot-legend-bg",
-  "cw-plot-tooltip",
   "cw-plot-figure-title",
 ]) {
   assert(renderSource.includes(className) || figureSource.includes(className), `${className} must remain in plot construction`);

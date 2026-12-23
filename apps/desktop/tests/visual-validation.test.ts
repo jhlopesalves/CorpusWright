@@ -88,11 +88,7 @@ for (const theme of themes) {
 
 const paletteBlocks = findTopLevelCssBlocks(figurePaletteSource);
 const scientificRoles = parseDeclarations(paletteBlocks.find((block) => block.selector.includes(".cw-overview-figure"))?.body ?? "");
-const monochromeRoles = parseDeclarations(paletteBlocks.find((block) => block.selector.includes('[data-figure-palette="monochrome"]'))?.body ?? "");
 for (const theme of themes) {
-  const monochromeDeclarations = new Map([...theme.declarations, ...scientificRoles, ...monochromeRoles]);
-  const monochromeDensity = Array.from({ length: 9 }, (_, index) => colourForToken(`--cw-plot-density-${index}`, monochromeDeclarations));
-  assert.equal(new Set(monochromeDensity.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 9, `${theme.id} monochrome density must have 9 distinct stops`);
   const chromaticProfile = Array.from({ length: 10 }, (_, index) => colourForToken(`--cw-plot-profile-${index}`, new Map([...theme.declarations, ...scientificRoles])));
   assert.equal(new Set(chromaticProfile.map((colour) => `${colour.r},${colour.g},${colour.b}`)).size, 10, `${theme.id} profile must resolve 10 distinct reach colours`);
   for (let index = 1; index < chromaticProfile.length; index += 1) {
@@ -145,14 +141,14 @@ assert.doesNotMatch(annotationsSource, /\.cw-plot-composition-entry:is\(\.cw-plo
 assert.match(annotationsSource, /\.cw-plot-composition-entry\.is-medium \.is-detail,\s*\.cw-plot-composition-entry\.is-narrow \.is-category,\s*\.cw-plot-composition-entry\.is-zero \.is-category\s*\{\s*fill:\s*var\(--text-muted\);/);
 
 const marksSource = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
-assert.match(marksSource, /\.cw-plot-svg\[data-plot-id="overview-lexical-spectrum"\]\s*\.cw-plot-point:not\(\.is-pinned\)\s*\{\s*stroke-width:\s*0\.55;\s*\}/);
+assert.match(marksSource, /\.cw-plot-svg\[data-plot-id="overview-lexical-spectrum"\]\s*\.cw-plot-point\s*\{\s*stroke-width:\s*0\.55;\s*\}/);
 
 const contrastOutput = execFileSync("node", ["scripts/check-theme-contrast.mjs"], {
   cwd: desktopRoot,
   encoding: "utf8",
 });
-assert.match(contrastOutput, /exactly 4 complete themes \(44 base checks and 33 theme × palette role checks each\)/);
-assert.match(contrastOutput, /Analytical scale checks passed \(12 theme × mode density checks, 8 chromatic witness checks, 12 theme ramp\/track checks, 8 Wright separation\/monotonicity checks\)/);
+assert.match(contrastOutput, /exactly 4 complete themes \(44 base checks and 11 figure role checks each\)/);
+assert.match(contrastOutput, /Analytical scale checks passed \(4 density checks, 4 chromatic witness checks, 12 theme ramp\/track checks, 8 Wright separation\/monotonicity checks\)/);
 const visualOutput = execFileSync("node", ["scripts/check-visual-contracts.mjs"], {
   cwd: desktopRoot,
   encoding: "utf8",

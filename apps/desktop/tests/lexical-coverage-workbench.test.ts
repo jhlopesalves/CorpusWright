@@ -6,7 +6,6 @@ import {
   deriveCoverageBandShares,
   scaleValue,
 } from "../src/plots/model.ts";
-import { OverviewFigureController } from "../src/plots/figure-workbench.ts";
 
 const spectrumPoints = [
   { frequency: 1, typeCount: 40 },
@@ -41,8 +40,6 @@ assert.deepEqual(
 );
 assert.deepEqual(spectrum.points.map((point) => point.rawX), spectrumPoints.map((point) => point.frequency));
 assert.equal(spectrum.linePath, undefined, "the exact spectrum contract must not introduce a line");
-assert(spectrum.points.every((point) => point.tooltipRows?.some((row) => row.includes("exact frequency"))));
-assert(spectrum.compositionStrip?.segments.every((segment) => segment.tooltipRows.length >= 2));
 assert(spectrum.labels.some((label) => label.text.startsWith("hapax · f = 1\n")));
 assert(spectrum.labels.some((label) => label.text.startsWith("dis legomena · f = 2\n")));
 
@@ -117,7 +114,6 @@ assert.equal(coverage.halfCrossing?.k, 7, "the supplied exact Rust crossing must
 assert.equal(coverage.halfCrossing?.share, 0.53);
 assert.equal(coverage.halfCrossing?.targetY, scaleValue(coverage.yScale, 0.5));
 assert(coverage.labels.some((label) => label.text.includes("50% target = 7 types")));
-assert(coverage.points[1]?.tooltipRows?.some((row) => row.includes("gained since previous checkpoint")));
 assert.match(coverage.linePath?.d ?? "", /^M[^CQ]+(?:L[^CQ]+)+$/);
 assert((coverage.linePath?.d ?? "").includes(`${coverage.halfCrossing!.x.toFixed(2)} ${coverage.halfCrossing!.y.toFixed(2)}`), "display path must pass through the exact target crossing");
 assert.equal(coverage.compositionStrip?.segments.length, 5);
@@ -144,22 +140,10 @@ const unavailableExactCrossing = buildCoverageGeometry({
 });
 assert.equal(unavailableExactCrossing.halfCrossing, null, "an unavailable Rust crossing must not fall back to a bounded checkpoint");
 
-const controller = new OverviewFigureController({
-  initialControls: { target: "0.5" },
-  exportMetadata: (controls) => [`target ${Number(controls.target) * 100}%`],
-});
-controller.updateControls({ target: "0.9" });
-assert.deepEqual(controller.exportMetadata(), ["target 90%"]);
-
-const shell = readFileSync(new URL("../src/features/analyse/workbench/shell.ts", import.meta.url), "utf8");
 const profile = readFileSync(new URL("../src/features/analyse/corpus/profile.ts", import.meta.url), "utf8");
 const render = readFileSync(new URL("../src/plots/render.ts", import.meta.url), "utf8");
-const marks = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
-assert.doesNotMatch(shell + profile, /Frequency-class spectrum/);
+assert.doesNotMatch(profile, /Frequency-class spectrum/);
 assert.match(profile, /title: "Frequency spectrum"[\s\S]{0,120}One point per observed frequency\./);
-assert.match(shell, /How much token mass is carried by the most frequent vocabulary\?/);
-assert.match(shell, /exactTargetCrossings\.find/);
 assert.match(render, /renderCompositionStrip\(svg, geometry\.compositionStrip\)/);
 assert.doesNotMatch(render, /class: "cw-plot-spectrum-band-label"/);
 assert.match(render, /geometry\.halfCrossing\.targetY/);
-assert.match(marks, /data-figure-palette="monochrome"[^}]*cw-plot-composition-strip/);

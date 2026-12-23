@@ -132,11 +132,6 @@ for (const role of semanticPlotRoles) {
     violations.push(`figure-palettes.css is missing semantic figure role ${role}`);
   }
 }
-for (const mode of ["theme", "colorBlind", "monochrome"]) {
-  if (!figurePalettesModule.contents.includes(`[data-figure-palette="${mode}"]`)) {
-    violations.push(`figure-palettes.css is missing figure palette mode ${mode}`);
-  }
-}
 
 const scannedFiles = [
   ...graph.modules.filter(module => ![themesPath, wrightTokensPath, frameColoursPath, corpusColoursPath].includes(module.path)).map(module => ({ path: module.path, contents: module.contents })),

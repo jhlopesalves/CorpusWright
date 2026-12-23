@@ -55,7 +55,6 @@ const histogramShare = buildDistributionDiagnosticGeometry({
   qqReference: "normal",
 });
 assert.equal(histogramCount.bars.length, result.histogramBins.length);
-assert.equal(histogramCount.crosshairEnabled, false);
 assert.equal(histogramShare.bars.length, result.histogramBins.length);
 assert.equal(histogramCount.bars[0]?.datum, result.histogramBins[0]);
 assert.equal(histogramCount.yScale.domain[1], 4);
@@ -74,12 +73,8 @@ const ecdf = buildDistributionDiagnosticGeometry({
   qqReference: "normal",
 });
 assert.equal(ecdf.bars.length, 0);
-assert.equal(ecdf.crosshairEnabled, true);
 assert(ecdf.linePath?.d.includes(" L"), "ECDF must use a monotone step path");
 assert(ecdf.points.every((point, index, points) => index === 0 || point.y <= points[index - 1]!.y));
-assert(ecdf.points.every((point) => point.className === "cw-plot-ecdf-hit-target"));
-assert(ecdf.points.every((point) => point.fillOpacity === undefined));
-assert(ecdf.points.every((point) => Boolean(point.tooltipTitle) && (point.tooltipRows?.length ?? 0) > 0));
 
 const qq = buildDistributionDiagnosticGeometry({
   result,
@@ -89,7 +84,6 @@ const qq = buildDistributionDiagnosticGeometry({
   qqReference: "lognormal",
 });
 assert.equal(qq.bars.length, 0);
-assert.equal(qq.crosshairEnabled, true);
 assert.equal(qq.points.length, result.qqPoints.length);
 assert(qq.points.every((point) => point.rampIndex === undefined));
 assert(ecdf.points.every((point) => point.rampIndex === undefined));
@@ -103,25 +97,12 @@ assert.deepEqual(qq.legend.map((item) => item.label), ["Observed documents", "Ro
 assert.equal(ecdf.points.at(-1)?.rawY, 1, "ECDF must reach its final cumulative value");
 assert(ecdf.linePath?.d.endsWith(`${ecdf.points.at(-1)?.x} ${ecdf.points.at(-1)?.y}`));
 
-const pinnedQq = buildDistributionDiagnosticGeometry({
-  result,
-  metric: "documentLength",
-  view: "qq",
-  yMode: "share",
-  qqReference: "lognormal",
-  pinnedKeys: new Set(["distribution-qq:1"]),
-});
-assert.equal(pinnedQq.points[0]?.radius, 4.3);
-assert.equal(pinnedQq.points[0]?.fillOpacity, 1);
-assert.equal(pinnedQq.points[0]?.pinned, true);
-
 const mattr = buildDistributionDiagnosticGeometry({
   result,
   metric: "mattr",
   view: "histogram",
   yMode: "share",
   qqReference: "normal",
-  labelsMode: "extremes",
   mattrWindow: 100,
 });
 assert.equal(mattr.compositionStrip?.total, 12);
@@ -130,18 +111,6 @@ assert.equal(mattr.witnesses.length, 2);
 assert(mattr.witnesses.every((witness) => witness.rampIndex === undefined));
 assert(mattr.compositionStrip?.segments.every((segment) => segment.datum.rampIndex === undefined));
 assert(!mattr.labels.some((label) => label.text === "low.txt" || label.text === "high.txt"));
-const pinnedMattr = buildDistributionDiagnosticGeometry({
-  result,
-  metric: "mattr",
-  view: "histogram",
-  yMode: "share",
-  qqReference: "normal",
-  labelsMode: "extremes",
-  mattrWindow: 100,
-  pinnedKeys: new Set(["distribution-witness:1"]),
-});
-assert(pinnedMattr.labels.some((label) => label.text === "low.txt" && label.pinned));
-
 const logResult = { ...result, xScale: "log" as const };
 const logHistogram = buildDistributionDiagnosticGeometry({
   result: logResult,
@@ -179,28 +148,15 @@ const invalidLogMattr = buildDistributionDiagnosticGeometry({
 });
 assert.equal(invalidLogMattr.xScale.kind, "linear", "MATTR geometry normalises stale logarithmic state");
 
-const shell = readFileSync(new URL("../src/features/analyse/workbench/shell.ts", import.meta.url), "utf8");
 const render = readFileSync(new URL("../src/plots/render.ts", import.meta.url), "utf8");
 const marks = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
 const interactions = readFileSync(new URL("../src/styles/plots/interactions.css", import.meta.url), "utf8");
 const figure = readFileSync(new URL("../src/plots/figure.ts", import.meta.url), "utf8");
-assert.match(shell, /queryOverviewDistribution\(/);
-assert.match(shell, /queryOverviewDistributionEvidence\(/);
-assert.match(shell, /manualTimer[\s\S]*setTimeout\(\(\) => void requestDistribution\(\), 180\)/);
-assert.match(shell, /binsControl\.hidden = state\.view !== "histogram"/);
-assert.match(shell, /controls\.append\(viewControl, binsControl, manualControl, \.\.\.\(isLength \? \[scaleControl\] : \[\]\)\)/);
-assert.doesNotMatch(shell, /Figure options|optionsDisclosure|createOverviewFigureOptions/);
-assert.match(shell, /xScale: isLength \? state\.xScale : "linear"/);
-assert.doesNotMatch(shell, /Q–Q reference/);
-assert.match(shell, /upperInclusive: index \+ 1 === result\.histogramBins\.length/);
 assert.match(render, /renderCompositionStrip\(svg, geometry\.compositionStrip\)/);
 assert.match(interactions, /\.cw-plot-svg\.cw-plot-export-static[\s\S]*animation:\s*none/);
 assert.match(figure, /prepareStaticExportClone\(exportedSvg\)/);
 assert.match(render, /renderPoints\(svg, geometry\.witnesses[\s\S]*if \(geometry\.referencePath\) renderPath/);
-assert.match(render, /geometry\.view === "ecdf"\) renderEcdfHitTargets\(svg, geometry\.points\)/);
-assert.match(render, /cw-plot-ecdf-hit-target cw-plot-hover-target/);
-assert.match(interactions, /\.cw-plot-ecdf-hit-target[\s\S]*fill:\s*transparent;[\s\S]*stroke:\s*none;[\s\S]*opacity:\s*0;[\s\S]*pointer-events:\s*all;/);
-assert.match(figure, /cw-plot-ecdf-hit-targets/);
+assert.match(render, /if \(geometry\.view !== "ecdf"\) renderPoints\(svg, geometry\.points, "cw-plot-point"\)/);
 assert.match(marks, /cw-plot-composition-segment\.is-excluded[\s\S]*cw-plot-excluded/);
-assert.match(marks, /cw-plot-qq-point:not\(\.is-pinned\)[\s\S]*stroke: none;[\s\S]*animation: none/);
-assert.doesNotMatch(`${shell}\n${marks}`, /MATTR[\s\S]{0,80}(?:green|red)|(?:green|red)[\s\S]{0,80}MATTR/i);
+assert.match(marks, /cw-plot-qq-point[\s\S]*stroke: none;[\s\S]*animation: none/);
+assert.doesNotMatch(marks, /MATTR[\s\S]{0,80}(?:green|red)|(?:green|red)[\s\S]{0,80}MATTR/i);
