@@ -40,26 +40,18 @@ import {
 } from "../../../plots/figure-workbench";
 import {
   buildCoverageGeometry,
-  buildDispersionGeometry,
   buildDispersionPlaneGeometry,
   buildDistributionDiagnosticGeometry,
-  buildLexicalSpectrumGeometry,
   buildRankFrequencyGeometry,
-  buildVocabularyGrowthGeometry,
   deriveCoverageBandShares,
   formatDispersionPlaneStats,
-  formatDispersionProfileStats,
-  formatUniversalTypeCaption,
 } from "../../../plots/model";
 import {
   renderCoverageSvg,
   renderDispersionPlaneSvg,
-  renderDispersionSvg,
   renderDistributionDiagnosticSvg,
   renderFigureStatusSvg,
-  renderLexicalSpectrumSvg,
   renderRankFrequencySvg,
-  renderVocabularyGrowthSvg,
 } from "../../../plots/render";
 import type { ProjectLanguage } from "../../../generated/ProjectLanguage.js";
 import { projectLanguageLabel } from "../../project/creation-dialog";
@@ -138,8 +130,6 @@ interface OverviewMetricRow {
   glossaryId?: OverviewGlossaryId;
   labelSuffix?: string;
   description?: string;
-  sampleTypes?: string[];
-  sampleTypeCount?: number;
 }
 
 /** The elements that scroll in each view. Words and Search share the scroll of Analyse. */
@@ -152,9 +142,7 @@ const VIEW_SCROLLERS: Record<ViewId, HTMLElement[]> = {
 
 const viewScrollPositions = new Map<ViewId, number[]>();
 let corpusScreen: CorpusScreen | null = null;
-let renderedOverview: { corpus: AnalysisCorpus | null; notice: string | null } | null = null;
 let overviewGlossaryControlId = 0;
-let overviewSampleControlId = 0;
 
 export function pluralise(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
@@ -480,41 +468,6 @@ function appendGlossaryEntryContent(panel: HTMLElement, entry: OverviewGlossaryE
   }
 }
 
-function createGroupedMethodDisclosure(
-  labelText: string,
-  glossaryIds: OverviewGlossaryId[],
-): HTMLElement {
-  const wrapper = document.createElement("div");
-  wrapper.className = "analysis-method-disclosure";
-  const panelId = `overview-glossary-group-${++overviewGlossaryControlId}`;
-  const button = createOverviewDisclosureButton(labelText, panelId);
-  const panel = document.createElement("div");
-  panel.id = panelId;
-  panel.className = "analysis-glossary-detail analysis-method-disclosure-detail";
-  panel.hidden = true;
-
-  for (const glossaryId of glossaryIds) {
-    const entry = overviewGlossary[glossaryId];
-    const section = document.createElement("section");
-    section.className = "analysis-glossary-group-entry";
-    const heading = document.createElement("h4");
-    heading.className = "analysis-glossary-entry-title";
-    heading.textContent = entry.label;
-    section.appendChild(heading);
-    appendGlossaryEntryContent(section, entry);
-    panel.appendChild(section);
-  }
-
-  button.addEventListener("click", () => {
-    const expanded = button.getAttribute("aria-expanded") !== "true";
-    button.setAttribute("aria-expanded", String(expanded));
-    panel.hidden = !expanded;
-  });
-
-  wrapper.append(button, panel);
-  return wrapper;
-}
-
 function createFigureExplanation(...glossaryIds: OverviewGlossaryId[]): HTMLElement {
   const explanation = document.createElement("div");
   explanation.className = "cw-overview-figure-teaching";
@@ -528,51 +481,6 @@ function createFigureExplanation(...glossaryIds: OverviewGlossaryId[]): HTMLElem
     explanation.append(disclosure.button, disclosure.panel);
   }
   return explanation;
-}
-
-function createSampleTypesDisclosure(
-  sampleTypes: string[],
-  sampleTypeCount: number,
-  colSpan = 3,
-): { button: HTMLButtonElement; row: HTMLTableRowElement; panel: HTMLDivElement } {
-  const panelId = `overview-sample-types-${++overviewSampleControlId}`;
-  const button = createOverviewDisclosureButton("Show types", panelId);
-  button.classList.add("analysis-dispersion-sample-toggle");
-
-  const row = document.createElement("tr");
-  row.className = "analysis-dispersion-sample-row";
-  row.hidden = true;
-
-  const detailCell = document.createElement("td");
-  detailCell.colSpan = colSpan;
-
-  const panel = document.createElement("div");
-  panel.id = panelId;
-  panel.className = "analysis-dispersion-sample-detail";
-  panel.hidden = true;
-
-  const types = document.createElement("p");
-  types.className = "analysis-dispersion-sample-types";
-  types.textContent = sampleTypes.join(", ");
-  panel.appendChild(types);
-
-  if (sampleTypeCount > sampleTypes.length) {
-    const caption = document.createElement("p");
-    caption.className = "analysis-dispersion-sample-caption";
-    caption.textContent = `Top 20 by frequency of ${formatNumber(sampleTypeCount)} types.`;
-    panel.appendChild(caption);
-  }
-
-  button.addEventListener("click", () => {
-    const expanded = button.getAttribute("aria-expanded") !== "true";
-    button.setAttribute("aria-expanded", String(expanded));
-    row.hidden = !expanded;
-    panel.hidden = !expanded;
-  });
-
-  detailCell.appendChild(panel);
-  row.appendChild(detailCell);
-  return { button, row, panel };
 }
 
 function createMetricTable(rows: OverviewMetricRow[], className = ""): HTMLTableElement {
@@ -629,17 +537,6 @@ function createMetricTable(rows: OverviewMetricRow[], className = ""): HTMLTable
     valueText.textContent = row.value;
     value.appendChild(valueText);
 
-    let sampleRow: HTMLTableRowElement | null = null;
-    if (row.sampleTypes?.length && row.sampleTypeCount !== undefined) {
-      const sampleDisclosure = createSampleTypesDisclosure(
-        row.sampleTypes,
-        row.sampleTypeCount,
-        hasShareColumn ? 3 : 2,
-      );
-      value.appendChild(sampleDisclosure.button);
-      sampleRow = sampleDisclosure.row;
-    }
-
     const share = document.createElement("td");
     share.className = "numeric analysis-metric-share";
     if (row.share) {
@@ -656,9 +553,6 @@ function createMetricTable(rows: OverviewMetricRow[], className = ""): HTMLTable
       detailCell.appendChild(glossaryPanel);
       glossaryRow.appendChild(detailCell);
       body.appendChild(glossaryRow);
-    }
-    if (sampleRow) {
-      body.appendChild(sampleRow);
     }
   }
 
@@ -1203,85 +1097,6 @@ function renderDistributionEvidencePage(
   section.replaceChildren(heading, list, pagination);
 }
 
-function renderDocumentBalance(corpus: AnalysisCorpus): HTMLElement {
-  const panel = createOverviewPanel("Document-size concentration");
-  const balance = corpus.balance;
-  panel.appendChild(renderDocumentLengthDistribution(corpus));
-  const lengthHistogramFigure = renderLengthHistogramFigure(corpus);
-  if (lengthHistogramFigure) panel.appendChild(lengthHistogramFigure);
-
-  const rows: OverviewMetricRow[] = [];
-  if (balance.largestShare !== null) {
-    rows.push({ label: "Largest document share", value: formatPercent(balance.largestShare) });
-  }
-  if (balance.top3Share !== null) {
-    rows.push({ label: "Top three share", value: formatPercent(balance.top3Share) });
-  }
-  if (balance.gini !== null) {
-    rows.push({
-      label: "Gini coefficient",
-      value: formatFixedNumber(balance.gini, 3),
-    });
-  }
-  if (balance.coefficientOfVariation !== null) {
-    rows.push({
-      label: "Coefficient of variation",
-      value: formatFixedNumber(balance.coefficientOfVariation, 3),
-    });
-  }
-  if (balance.effectiveDocuments !== null) {
-    rows.push({
-      label: "Effective document count",
-      value: `${formatFixedNumber(balance.effectiveDocuments, 1)} of ${formatNumber(corpus.totals.documents)}`,
-    });
-  }
-  if (rows.length > 0) {
-    panel.appendChild(createMetricTable(rows));
-  }
-  if ([balance.gini, balance.coefficientOfVariation, balance.effectiveDocuments].some((value) => value !== null)) {
-    panel.appendChild(createGroupedMethodDisclosure("Document-size concentration", [
-      "giniCoefficient",
-      "coefficientOfVariation",
-      "effectiveDocuments",
-    ]));
-  }
-  if (balance.largestShare !== null) {
-    const imbalanceWarning = document.createElement("p");
-    imbalanceWarning.className = "analysis-panel-note";
-    imbalanceWarning.textContent =
-      `One document holds ${formatPercent(balance.largestShare)} of all tokens. This is its token contribution; document-size concentration does not assess the sampling design.`;
-    panel.appendChild(imbalanceWarning);
-  }
-  appendPanelReading(panel, balance.reading);
-  return panel;
-}
-
-function renderExtractionQuality(corpus: AnalysisCorpus): HTMLElement {
-  const panel = createOverviewPanel("Extraction quality");
-  const quality = corpus.extractionQuality;
-  const rows: OverviewMetricRow[] = [
-    {
-      ...countWithInlineShareRow("Word-like types", quality.wordLikeCount, quality.wordLikeShare),
-      description: "Counted as word-like when it contains at least one letter.",
-    },
-    {
-      ...countWithInlineShareRow("Numeric-only types", quality.numericOnlyCount, quality.numericOnlyShare),
-      description: "Counted as numeric-only when it contains digits and only numeric separators (. , : - /).",
-    },
-  ];
-  if (quality.singleCharacterCount !== null) {
-    rows.push(countWithInlineShareRow(
-      "Single-character types",
-      quality.singleCharacterCount,
-      quality.singleCharacterShare,
-    ));
-  }
-
-  panel.appendChild(createMetricTable(rows));
-  appendPanelReading(panel, quality.reading);
-  return panel;
-}
-
 function renderRankFrequencyFigure(corpus: AnalysisCorpus): HTMLElement {
   const rank = corpus.rankFrequency;
   interface RankControls extends FigureControlState {
@@ -1343,99 +1158,6 @@ function renderRankFrequencyFigure(corpus: AnalysisCorpus): HTMLElement {
     captionStats: figureStats(),
     captionReading: "Curve view shows the empirical distribution by default. Both axes are logarithmic. Curve with trend adds unweighted natural-log OLS over ranks 4 onward with frequency greater than one. These exclusions have no documented statistical justification. The slope and R² describe that interval; R² is N/A for effectively constant log frequency. Per-million scaling does not change slope or R². This is not a power-law goodness-of-fit test.",
     explanation: createFigureExplanation("zipfFit"),
-    renderSvg,
-  });
-  return figure;
-}
-
-function renderVocabularyGrowthFigure(corpus: AnalysisCorpus): HTMLElement {
-  const growth = corpus.vocabularyGrowth;
-  interface GrowthControls extends FigureControlState {
-    view: "growth" | "heaps";
-  }
-  const controller = new OverviewFigureController<GrowthControls>({
-    initialControls: { view: "growth" },
-    policy: FIGURE_INTERACTION_POLICIES["overview-vocabulary-growth"],
-    exportMetadata: (controls) => [
-      controls.view === "growth" ? "Observed order · power-of-two checkpoints and final total" : "Observed order · log–log descriptive trend",
-    ],
-  });
-  let figure: HTMLElement | null = null;
-  const betaYield = growth.heapsBeta === null
-    ? "unavailable"
-    : `${formatFixedNumber(((2 ** growth.heapsBeta) - 1) * 100, 1)}%`;
-  const renderSvg = () => renderVocabularyGrowthSvg(
-    "overview-vocabulary-growth",
-    buildVocabularyGrowthGeometry({
-      points: growth.points,
-      heapsK: growth.heapsK,
-      heapsBeta: growth.heapsBeta,
-      view: controller.controls.view,
-      fitVisible: true,
-      labelsMode: "endpoint",
-      pinnedKeys: controller.pins,
-    }),
-  );
-  const controls = document.createElement("div");
-  controls.append(
-    createOverviewSegmentedControl(
-      "View",
-      [{ value: "growth", label: "Growth" }, { value: "heaps", label: "Log–log trend" }],
-      "growth",
-      (view) => {
-        controller.updateControls({ view });
-        if (figure) replaceFigureSvg(figure, renderSvg());
-      },
-    ),
-  );
-  figure = createOverviewFigure({
-    id: "overview-vocabulary-growth",
-    title: "Observed-order vocabulary growth",
-    subtitle: "How quickly does the corpus encounter new types as tokens accumulate?",
-    controls,
-    controller,
-    captionStats: `k ${formatOptionalFixed(growth.heapsK, 3)} · beta ${formatOptionalFixed(growth.heapsBeta, 3)} · R-squared ${(growth.rSquared === null ? "N/A" : formatFixedNumber(growth.rSquared, 3))}`,
-    captionReading: `V(N) ≈ K N^beta: the trend implies ~${betaYield} more types per doubling within this path. Documents follow stable source-path order, with power-of-two token checkpoints plus the final total. Different orders may differ; beta and R-squared do not establish saturation or representativeness.`,
-    explanation: createFigureExplanation("heapsFit"),
-    renderSvg,
-  });
-  return figure;
-}
-
-function renderLexicalSpectrumFigure(corpus: AnalysisCorpus): HTMLElement {
-  const spectrum = corpus.lexicalSpectrum;
-  const controller = new OverviewFigureController({
-    initialControls: {},
-    policy: FIGURE_INTERACTION_POLICIES["overview-lexical-spectrum"],
-    exportMetadata: () => ["Exact frequency spectrum · logarithmic axes"],
-  });
-  let figure: HTMLElement | null = null;
-  const truncation = spectrum.frequencySpectrumTruncated
-    ? `showing ${formatNumber(spectrum.frequencySpectrum.length)} of ${formatNumber(spectrum.frequencySpectrumTotal)} observed frequencies`
-    : `${formatNumber(spectrum.frequencySpectrumTotal)} observed frequencies`;
-  const renderSvg = () => renderLexicalSpectrumSvg(
-    "overview-lexical-spectrum",
-    buildLexicalSpectrumGeometry({
-      points: spectrum.frequencySpectrum,
-      hapaxCount: spectrum.hapaxCount,
-      disLegomenaCount: spectrum.disLegomenaCount,
-      band3To9Count: spectrum.band3To9Count,
-      band10plusCount: spectrum.band10plusCount,
-      totalTypes: spectrum.types,
-      yMode: "count",
-      bandsVisible: true,
-      labelsMode: "authored",
-      pinnedKeys: controller.pins,
-    }),
-  );
-  figure = createOverviewFigure({
-    id: "overview-lexical-spectrum",
-    title: "Lexical spectrum",
-    subtitle: "How many types occur once, twice or at each higher frequency?",
-    controller,
-    captionStats: `hapax ${formatNumber(spectrum.hapaxCount)} · dis ${formatNumber(spectrum.disLegomenaCount)} · ${truncation}`,
-    captionReading: "Each point is V(f) for one exact integer frequency; bars are avoided because log-scale bar lengths would imply intervals that were not observed.",
-    explanation: createFigureExplanation("exactLexicalSpectrum"),
     renderSvg,
   });
   return figure;
@@ -1524,57 +1246,6 @@ function renderCoverageFigure(corpus: AnalysisCorpus): HTMLElement {
   return figure;
 }
 
-function renderDispersionFigure(corpus: AnalysisCorpus): HTMLElement {
-  const dispersion = corpus.dispersion;
-  const controller = new OverviewFigureController({
-    initialControls: {},
-    policy: FIGURE_INTERACTION_POLICIES["overview-dispersion-profile"],
-    exportMetadata: () => ["Exclusive document-reach bands · type-count scale"],
-  });
-  let figure: HTMLElement | null = null;
-  const buckets = dispersion.profileBuckets.map((bucket) => ({
-    key: `df-profile-${bucket.lowerBound}-${bucket.upperBound ?? "plus"}`,
-    label: bucket.label,
-    lowerBound: bucket.lowerBound,
-    upperBound: bucket.upperBound,
-    count: bucket.count,
-    share: bucket.share,
-    sampleTypes: bucket.sampleTypes,
-  }));
-  const renderSvg = () => renderDispersionSvg(
-    "overview-dispersion-profile",
-    buildDispersionGeometry({
-      buckets,
-      totalTypes: corpus.totals.types,
-      totalDocuments: corpus.totals.documents,
-      xMode: "count",
-      reachLabels: "documents",
-      labelsMode: "countsShares",
-      cumulativeCallout: {
-        count: dispersion.dfAtLeast90pctCount,
-        examples: dispersion.universalTypes.map((type) => type.token),
-      },
-      pinnedKeys: controller.pins,
-    }),
-  );
-  figure = createOverviewFigure({
-    id: "overview-dispersion-profile",
-    title: "Dispersion profile",
-    subtitle: "How widely across documents does the vocabulary reach?",
-    controller,
-    layoutFamily: "profile",
-    captionStats: formatDispersionProfileStats(corpus.totals.types, dispersion.profileBuckets.length, dispersion.dfAtLeast90pctCount),
-    captionDetail: formatUniversalTypeCaption(
-      dispersion.universalTypes.map((type) => type.token),
-      dispersion.dfAtLeast90pctCount,
-    ),
-    captionReading: "Document frequency counts documents containing a type. Profile bands are mutually exclusive; the ≥90% callout is cumulative. Reach is not raw frequency, while Gries's DP also accounts for unequal document sizes.",
-    explanation: createFigureExplanation("documentFrequencySpectrum", "griesDp"),
-    renderSvg,
-  });
-  return figure;
-}
-
 function renderDispersionPlaneFigure(corpus: AnalysisCorpus): HTMLElement | null {
   const plane = corpus.dispersion.plane;
   if (plane === null) return null;
@@ -1616,288 +1287,74 @@ function renderDispersionPlaneFigure(corpus: AnalysisCorpus): HTMLElement | null
   return figure;
 }
 
-function renderLexicalSpectrum(corpus: AnalysisCorpus): HTMLElement {
-  const panel = createOverviewPanel("Vocabulary distribution");
-  const spectrum = corpus.lexicalSpectrum;
-  const band3To9Note = document.createElement("p");
-  band3To9Note.className = "analysis-panel-note";
-  band3To9Note.textContent = "Frequency classes: 1, 2, 3–9 and 10+ occurrences. These are fixed reporting intervals.";
-  const band10PlusNote = document.createElement("p");
-  band10PlusNote.className = "analysis-panel-note";
-  band10PlusNote.textContent = "The dispersion profile summarises types with 10+ occurrences; this is a fixed selection reference.";
-  panel.append(band3To9Note, band10PlusNote);
-  panel.appendChild(renderLexicalSpectrumFigure(corpus));
-
-  const lexicalDiversity = document.createElement("div");
-  lexicalDiversity.className = "analysis-metric-group";
-  const lexicalDiversityTitle = document.createElement("h4");
-  lexicalDiversityTitle.textContent = "Lexical diversity";
-  let mattrValue: string;
+/** Counts that the old overview showed in its tables and the Corpus screen does not show. */
+function renderUnplacedCounts(corpus: AnalysisCorpus): HTMLElement {
+  const { extractionQuality: quality, lexicalSpectrum: spectrum } = corpus;
+  const rows: OverviewMetricRow[] = [{
+    ...countWithInlineShareRow("Word-like types", quality.wordLikeCount, quality.wordLikeShare),
+    description: "Counted as word-like when it contains at least one letter.",
+  }];
   if (spectrum.mattrMedian !== null) {
-    mattrValue = formatDocumentMetricSummary(
-      spectrum.mattrMedian,
-      spectrum.mattrMin,
-      spectrum.mattrMax,
-      spectrum.mattrDocsUsed,
-      spectrum.mattrDocsExcluded,
-      3,
-    );
-  } else if (corpus.totals.documents === 0) {
-    mattrValue = "not computable – no documents";
-  } else {
-    mattrValue = `not computable – documents shorter than ${formatNumber(spectrum.mattrWindow)}-token window`;
-  }
-
-  let mtldValue: string;
-  if (spectrum.mtldMedian !== null) {
-    mtldValue = formatDocumentMetricSummary(
-      spectrum.mtldMedian,
-      spectrum.mtldMin,
-      spectrum.mtldMax,
-      spectrum.mtldDocsUsed,
-      spectrum.mtldDocsExcluded,
-      2,
-    );
-  } else if (corpus.totals.documents === 0) {
-    mtldValue = "not computable – no documents";
-  } else if (
-    corpus.balance.maximumTokens !== null
-    && corpus.balance.maximumTokens < spectrum.mtldMinDocumentTokens
-  ) {
-    mtldValue = `not computable – documents shorter than ${formatNumber(spectrum.mtldMinDocumentTokens)}-token minimum`;
-  } else {
-    mtldValue = "not computable – no eligible document produced a finite value";
-  }
-
-  const diversityRows: OverviewMetricRow[] = [
-    {
+    rows.push({
       label: "MATTR",
       labelSuffix: `(window ${formatNumber(spectrum.mattrWindow)})`,
-      value: mattrValue,
+      value: formatDocumentMetricSummary(
+        spectrum.mattrMedian, spectrum.mattrMin, spectrum.mattrMax,
+        spectrum.mattrDocsUsed, spectrum.mattrDocsExcluded, 3,
+      ),
       description: "median across eligible documents",
-    },
-    {
+    });
+  }
+  if (spectrum.mtldMedian !== null) {
+    rows.push({
       label: "MTLD",
-      value: mtldValue,
+      value: formatDocumentMetricSummary(
+        spectrum.mtldMedian, spectrum.mtldMin, spectrum.mtldMax,
+        spectrum.mtldDocsUsed, spectrum.mtldDocsExcluded, 2,
+      ),
       glossaryId: "mtld",
       description: "median across eligible documents",
-    },
-  ];
-  lexicalDiversity.append(lexicalDiversityTitle, createMetricTable(diversityRows));
-  panel.appendChild(lexicalDiversity);
-  const mattrDistributionFigure = renderMattrDistributionFigure(corpus);
-  panel.appendChild(mattrDistributionFigure);
-  appendPanelReading(panel, spectrum.reading);
-  return panel;
+    });
+  }
+  return createMetricTable(rows);
 }
 
-function renderFrequencyConcentration(corpus: AnalysisCorpus): HTMLElement {
-  const panel = createOverviewPanel("Frequency concentration");
-  const concentration = corpus.frequencyConcentration;
-  const rows: OverviewMetricRow[] = [];
-  if (concentration.evennessJ !== null) {
-    rows.push({
-      label: "Normalised entropy",
-      value: formatFixedNumber(concentration.evennessJ, 3),
-    });
+/** The sentences of the core about each part, and the note on sources without metadata. */
+function renderUnplacedReadings(corpus: AnalysisCorpus): HTMLElement {
+  const panel = createOverviewPanel("Readings");
+  for (const part of [
+    corpus.balance, corpus.extractionQuality, corpus.lexicalSpectrum, corpus.frequencyConcentration,
+    corpus.rankFrequency, corpus.vocabularyGrowth, corpus.dispersion,
+  ]) {
+    appendPanelReading(panel, part.reading);
   }
-  if (concentration.shannonEntropyBits !== null) {
-    rows.push({
-      label: "Shannon entropy",
-      labelSuffix: "(bits)",
-      value: formatFixedNumber(concentration.shannonEntropyBits, 3),
-    });
-  }
-  if (concentration.effectiveVocabularyEntropy !== null) {
-    rows.push({
-      label: "Entropy-equivalent vocabulary size",
-      value: `≈ ${formatNumber(concentration.effectiveVocabularyEntropy)} types`,
-    });
-  }
-  if (rows.length > 0) {
-    panel.appendChild(createMetricTable(rows));
-    panel.appendChild(createGroupedMethodDisclosure("Frequency concentration", [
-      "shannonEntropy",
-      "normalisedEntropy",
-      "effectiveVocabulary",
-    ]));
-  }
-  panel.appendChild(renderCoverageFigure(corpus));
-  appendPanelReading(panel, concentration.reading);
-  return panel;
-}
-
-function renderRankFrequency(corpus: AnalysisCorpus): HTMLElement {
-  const panel = createOverviewPanel("Rank-frequency structure");
-  const rank = corpus.rankFrequency;
-  const rows: OverviewMetricRow[] = [
-    { label: "Sampled rank points", value: formatNumber(rank.points.length) },
-  ];
-  if (rank.zipfExponent !== null) {
-    rows.push({
-      label: "Log–log slope (optional trend)",
-      value: formatFixedNumber(-rank.zipfExponent, 3),
-    });
-  }
-  if (rank.zipfExponent !== null) {
-    rows.push({ label: "Log–log R² (descriptive)", value: (rank.rSquared === null ? "N/A" : formatFixedNumber(rank.rSquared, 3)) });
-  }
-  if (rank.fittedRankStart !== null && rank.fittedRankEnd !== null) {
-    rows.push({
-      label: "Fitted ranks",
-      value: `${formatNumber(rank.fittedRankStart)}–${formatNumber(rank.fittedRankEnd)}`,
-    });
-  }
-  panel.appendChild(createMetricTable(rows));
-  panel.appendChild(renderRankFrequencyFigure(corpus));
-  appendPanelReading(panel, rank.reading);
-  return panel;
-}
-
-function renderVocabularyGrowth(corpus: AnalysisCorpus): HTMLElement {
-  const panel = createOverviewPanel("Observed-order vocabulary growth");
-  const growth = corpus.vocabularyGrowth;
-  const finalPoint = growth.points[growth.points.length - 1];
-  const rows: OverviewMetricRow[] = [
-    { label: "Vocabulary-growth checkpoints", value: formatNumber(growth.points.length) },
-  ];
-  if (finalPoint) {
-    rows.push({
-      label: "Final observed point",
-      value: `${formatNumber(finalPoint.types)} types / ${formatNumber(finalPoint.tokens)} tokens`,
-    });
-  }
-  if (growth.heapsK !== null) {
-    rows.push({ label: "Growth coefficient K", value: formatFixedNumber(growth.heapsK, 3) });
-  }
-  if (growth.heapsBeta !== null) {
-    rows.push({ label: "Observed-order exponent β", value: formatFixedNumber(growth.heapsBeta, 3) });
-  }
-  if (growth.heapsBeta !== null) {
-    rows.push({ label: "Log–log R² (descriptive)", value: (growth.rSquared === null ? "N/A" : formatFixedNumber(growth.rSquared, 3)) });
-  }
-  panel.appendChild(createMetricTable(rows));
-  panel.appendChild(renderVocabularyGrowthFigure(corpus));
-  appendPanelReading(panel, growth.reading);
-  return panel;
-}
-
-function renderDispersionProfile(corpus: AnalysisCorpus): HTMLElement {
-  const panel = createOverviewPanel("Dispersion profile");
-  const dispersion = corpus.dispersion;
-  const rows: OverviewMetricRow[] = [
-    { label: "Frequent types (10+ occurrences)", value: formatNumber(dispersion.frequentTypes) },
-  ];
-  if (corpus.totals.documents >= 2) {
-    if (dispersion.medianDp !== null) {
-      rows.push({
-        label: "Gries's DP",
-        labelSuffix: "(median, frequent types)",
-        value: formatFixedNumber(dispersion.medianDp, 2),
-        description: "The middle DP value across frequent types – how uneven the typical frequent type is.",
-      });
-    }
-  }
-  panel.appendChild(createMetricTable(rows));
-
-  if (corpus.balance.largestShare !== null) {
-    const imbalanceWarning = document.createElement("p");
-    imbalanceWarning.className = "analysis-panel-note";
-    imbalanceWarning.textContent =
-      `One document holds ${formatPercent(corpus.balance.largestShare)} of all tokens. A type absent from it has DP at least that token share. DP describes departure from token-size proportions; it does not diagnose corpus-design imbalance.`;
-    panel.appendChild(imbalanceWarning);
-  }
-  const universe = document.createElement("p");
-  universe.className = "analysis-panel-note";
-  universe.textContent = "Universe: all analysis types – independent of Frequency list filters.";
-  panel.appendChild(universe);
-  panel.appendChild(renderDispersionFigure(corpus));
-  const planeFigure = renderDispersionPlaneFigure(corpus);
-  if (planeFigure) panel.appendChild(planeFigure);
-
-  appendPanelReading(panel, dispersion.reading);
-  return panel;
-}
-
-function renderBuildDetails(corpus: AnalysisCorpus): HTMLElement {
-  const details = document.createElement("details");
-  details.className = "analysis-panel analysis-build-details cw-panel cw-panel--analysis";
-
-  const summary = document.createElement("summary");
-  summary.textContent = "Build details";
-  details.appendChild(summary);
-
-  const build = corpus.build;
-  const rows: OverviewMetricRow[] = [];
-  if (build.tokenisation !== null) {
-    rows.push({ label: "Tokenisation", value: build.tokenisation });
-  }
-  if (build.caseHandling !== null) {
-    rows.push({ label: "Case handling", value: build.caseHandling });
-  }
-  if (build.lemmatisation !== null) {
-    rows.push({ label: "Lemmatisation", value: build.lemmatisation });
-  }
-  if (build.numberPunctuationHandling !== null) {
-    rows.push({ label: "Number/punctuation handling", value: build.numberPunctuationHandling });
-  }
-  rows.push({ label: "Input to analysis", value: build.inputSource });
-  if (build.configVersion !== null) {
-    rows.push({ label: "Config version", value: build.configVersion });
-  }
-  if (build.snapshotDate !== null) {
-    const snapshotDate = new Date(build.snapshotDate);
-    rows.push({
-      label: "Snapshot date",
-      value: Number.isNaN(snapshotDate.getTime())
-        ? build.snapshotDate
-        : snapshotDate.toLocaleString(),
-    });
-  }
-  if (rows.length > 0) {
-    details.appendChild(createMetricTable(rows, "analysis-build-table"));
-  }
-
-  if (!build.metadataAttached) {
+  if (!corpus.build.metadataAttached) {
     appendPanelReading(
-      details,
+      panel,
       "No metadata attached to sources. Corpus composition is assessed from file-level diagnostics only – genre, register, author and date cannot be reported, and no representativeness or domain claim is made.",
     );
   }
-  return details;
+  return panel;
 }
 
-export function renderCorpusOverview(): void {
-  const corpus = state.analysisCorpus;
-  const notice = corpus ? null : currentAnalysisNotice()?.message ?? null;
-  // The overview answers for one build. Rendering it again would close what the person opened in it.
-  if (renderedOverview?.corpus === corpus && renderedOverview.notice === notice) return;
-  renderedOverview = { corpus, notice };
-
-  dom.analyseOverview.replaceChildren();
-  if (!corpus) {
-    const empty = document.createElement("p");
-    empty.className = "analysis-empty-state";
-    empty.textContent = notice ??
-      "Build surface analysis to see the first-stage corpus diagnostics.";
-    dom.analyseOverview.appendChild(empty);
-    return;
-  }
-
-  dom.analyseOverview.append(
+/**
+ * What the old overview offered and the Corpus screen does not. Nothing shows it at present: it is
+ * kept, and kept compiling, until each part is given a place or removed.
+ */
+export function renderUnplacedOverview(corpus: AnalysisCorpus): HTMLElement[] {
+  return [
     renderCorpusReading(corpus),
     renderAnalysisPopulation(corpus),
-    renderDocumentBalance(corpus),
-    renderExtractionQuality(corpus),
-    renderLexicalSpectrum(corpus),
-    renderFrequencyConcentration(corpus),
-    renderRankFrequency(corpus),
-    renderVocabularyGrowth(corpus),
-    renderDispersionProfile(corpus),
-    renderBuildDetails(corpus),
-  );
+    renderDocumentLengthDistribution(corpus),
+    renderLengthHistogramFigure(corpus),
+    renderMattrDistributionFigure(corpus),
+    renderUnplacedCounts(corpus),
+    renderCoverageFigure(corpus),
+    renderRankFrequencyFigure(corpus),
+    renderDispersionPlaneFigure(corpus),
+    renderUnplacedReadings(corpus),
+  ].filter((part) => part !== null);
 }
-
 
 /** Open Search with a word or phrase already searched. */
 function searchFor(query: string): void {
@@ -1951,7 +1408,6 @@ function showView(view: ViewId): void {
   dom.prepareWorkbench.setAttribute("aria-hidden", String(view !== "prepare"));
   dom.corpusView.setAttribute("aria-hidden", String(view !== "corpus"));
   dom.analyseWorkbench.setAttribute("aria-hidden", String(!analyseIsActive));
-  dom.analyseOverviewPane.classList.add("hidden");
   dom.frequencySection.classList.toggle("hidden", view !== "words");
   dom.concordanceSection.classList.toggle("hidden", view !== "search");
 

@@ -202,15 +202,23 @@ assert.equal(hiddenGrowthFit.fitPath, null);
 assert.equal(hiddenGrowthFit.yScale.domain[1], 2_200, "hidden fit values cannot control the visible domain");
 
 const shell = readFileSync(new URL("../src/features/analyse/workbench/shell.ts", import.meta.url), "utf8");
+const profile = readFileSync(new URL("../src/features/analyse/corpus/profile.ts", import.meta.url), "utf8");
+const corpusFigures = readFileSync(new URL("../src/features/analyse/corpus/figures.ts", import.meta.url), "utf8");
+const method = readFileSync(new URL("../src/features/analyse/corpus/method.ts", import.meta.url), "utf8");
+const corpusStyles = readFileSync(new URL("../src/styles/features/corpus-figures.css", import.meta.url), "utf8");
 const marks = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
 assert.match(shell, /How quickly does frequency fall as vocabulary rank increases\?/);
 assert.match(shell, /Curve view shows the empirical distribution by default/);
-assert.match(shell, /How quickly does the corpus encounter new types as tokens accumulate\?/);
+assert.match(profile, /title: "Vocabulary growth"/);
 assert.match(shell, /Both axes are logarithmic/);
-assert.match(shell, /stable source-path order/);
+assert.match(profile, /Cumulative types in source-file order\./);
+assert.match(corpusFigures, /name: "Tokens, in source-file order"/);
 assert.match(shell, /Optional log–log trend · slope/);
-assert.match(shell, /V\(N\) ≈ K N\^beta/);
-assert.doesNotMatch(shell, /(?:alpha|beta)[\s\S]{0,80}type\s*=\s*["'](?:range|number)["']/i);
+assert.match(method, /V\\\\approx \$\{growth\.heapsK\.toFixed\(2\)\}\\\\,N\^\{\$\{growth\.heapsBeta\.toFixed\(3\)\}\}/);
+for (const source of [shell, profile]) {
+  assert.doesNotMatch(source, /(?:alpha|beta)[\s\S]{0,80}type\s*[=:]\s*["'](?:range|number)["']/i);
+}
+assert.match(corpusStyles, /stroke-dasharray/);
 assert.match(marks, /cw-plot-heaps-fit[\s\S]*stroke-dasharray/);
 
 // Check both the numerical scale and the actual growth endpoint label.

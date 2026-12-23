@@ -231,17 +231,33 @@ for (const question of [
   "How unevenly is the corpus divided among documents?",
   "How much does lexical diversity vary between documents?",
   "How quickly does frequency fall as vocabulary rank increases?",
-  "How quickly does the corpus encounter new types as tokens accumulate?",
-  "How many types occur once, twice or at each higher frequency?",
   "How much token mass is carried by the most frequent vocabulary?",
-  "How widely across documents does the vocabulary reach?",
   "Which types are frequent, and which are evenly distributed across documents?",
 ]) {
   assert(shell.includes(question), `missing question subtitle: ${question}`);
 }
-assert.equal(shell.match(/captionReading:/g)?.length, 8);
-assert((shell.match(/explanation: createFigureExplanation/g)?.length ?? 0) >= 7);
+assert.equal(shell.match(/captionReading:/g)?.length, 5);
+assert.equal(shell.match(/explanation: createFigureExplanation/g)?.length, 4);
 assert.match(shell, /isLength \? \["distributionDiagnostics" as const\] : \["mattr" as const, "distributionDiagnostics" as const\]/);
-assert((shell.match(/exportMetadata:/g)?.length ?? 0) >= 7);
-assert.doesNotMatch(shell, /representative sample/i);
-assert.doesNotMatch(shell, /DP[^\n]{0,80}(?:statistically significant|significance threshold)/i);
+assert.equal(shell.match(/exportMetadata:/g)?.length, 4);
+
+// Every figure of the Corpus screen has a title, a caption and a method.
+const profile = readFileSync(new URL("../src/features/analyse/corpus/profile.ts", import.meta.url), "utf8");
+for (const [title, term] of [
+  ["Distribution of text length", "distributionDiagnostics"],
+  ["Concentration of tokens", "giniCoefficient"],
+  ["Frequency spectrum", "exactLexicalSpectrum"],
+  ["Vocabulary growth", "heapsFit"],
+  ["Lexical diversity by text", "mattr"],
+  ["Rank and frequency", "zipfFit"],
+  ["Coverage", "topNCoverage"],
+  ["DP by frequency", "griesDp"],
+  ["Number of texts", "documentFrequencySpectrum"],
+]) {
+  assert.match(profile, new RegExp(`title: "${title}",\\s*term: "${term}",\\s*caption: \\(\\) =>`), `missing figure: ${title}`);
+}
+assert.equal(profile.match(/caption: \(\) =>/g)?.length, 9);
+for (const source of [shell, profile]) {
+  assert.doesNotMatch(source, /representative sample/i);
+  assert.doesNotMatch(source, /DP[^\n]{0,80}(?:statistically significant|significance threshold)/i);
+}

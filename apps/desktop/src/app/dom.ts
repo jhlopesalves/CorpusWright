@@ -24,8 +24,6 @@ export const dom = {
   analyseBuildNote: getElement<HTMLSpanElement>("analyse-build-note"),
   analyseInputBanner: getElement<HTMLDivElement>("analyse-input-banner"),
   analyseProjectSummary: getElement<HTMLDListElement>("analyse-project-summary"),
-  analyseOverviewPane: getElement<HTMLElement>("analyse-overview-pane"),
-  analyseOverview: getElement<HTMLDivElement>("analyse-overview"),
   concordanceSection: getElement<HTMLElement>("concordance-pane"),
   concordanceQueryInput: getElement<HTMLInputElement>("concordance-query-input"),
   concordanceWindowInput: getElement<HTMLInputElement>("concordance-window-input"),
