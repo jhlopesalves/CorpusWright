@@ -5,11 +5,12 @@ use crate::runtime::config::DesktopRuntimeConfig;
 use crate::runtime::identity::{IndexIdentity, ProjectRootIdentity};
 use corpuswright_core::analysis::{
     CompareExpressionsQuery, CompareExpressionsResult, ConcordanceCollocationQuery,
-    ConcordanceCollocationResult, ConcordanceExpansionQuery, ConcordanceExpansionResult,
-    ConcordanceQuery, ConcordanceResult, cleaning_config_signature, compare_expressions,
-    concordance_collocation_aggregation_signature, expand_concordance_context,
-    query_concordance_collocations_from_aggregate,
+    ConcordanceCollocationResult, ConcordanceDocument, ConcordanceExpansionQuery,
+    ConcordanceExpansionResult, ConcordanceProgress, ConcordanceQuery, ConcordanceResult,
+    cleaning_config_signature, compare_expressions, concordance_collocation_aggregation_signature,
+    expand_concordance_context, query_concordance_collocations_from_aggregate,
 };
+use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::sources::cache::ExtractionCache;
 use corpuswright_core::text::tokenisation::TokenizationConfig;
@@ -31,9 +32,454 @@ use super::service::{
     search_concordance_with_warm_index_provider,
 };
 use super::state::{
-    ConcordanceCollocationCache, ConcordanceCollocationCacheKey, ConcordanceIndexContextKey,
-    ConcordanceIndexContextState, lock_index_context,
+    ConcordanceCollocationCache, ConcordanceCollocationCacheKey, ConcordanceIndexContextHandle,
+    ConcordanceIndexContextKey, ConcordanceIndexContextState, lock_index_context,
 };
+
+fn resolve_analysis_concordance_document(
+    analysis_records: &[Option<DocumentRecord>],
+    document_index: usize,
+    project_root: Option<&Path>,
+    cleaning_config: &CleaningConfig,
+    cache: &ExtractionCache,
+) -> Option<ConcordanceDocument> {
+    analysis_records
+        .get(document_index)
+        .and_then(Option::as_ref)
+        .and_then(|record| {
+            concordance_document_from_record(
+                record,
+                document_index,
+                project_root,
+                cleaning_config,
+                cache,
+            )
+        })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search_concordance_for_records<Progress>(
+    analysis_records: &[Option<DocumentRecord>],
+    project_root: Option<&Path>,
+    context_key: ConcordanceIndexContextKey,
+    query: &ConcordanceQuery,
+    cleaning_config: &CleaningConfig,
+    cache: &ExtractionCache,
+    index_context: &ConcordanceIndexContextHandle,
+    mode: ConcordanceBackendMode,
+    report_progress: Progress,
+) -> Result<ConcordanceResult, String>
+where
+    Progress: FnMut(ConcordanceProgress),
+{
+    let tokenization_config = TokenizationConfig::default();
+    let resolve = |document_index| {
+        resolve_analysis_concordance_document(
+            analysis_records,
+            document_index,
+            project_root,
+            cleaning_config,
+            cache,
+        )
+    };
+    match mode {
+        ConcordanceBackendMode::DefaultIndex | ConcordanceBackendMode::StrictIndex => {
+            if mode == ConcordanceBackendMode::DefaultIndex
+                && concordance_default_index_disabled_for_key(index_context, &context_key)
+            {
+                let scan_started = Instant::now();
+                let scan = search_concordance_documents_routed_scan_provider(
+                    analysis_records.len(),
+                    query,
+                    &tokenization_config,
+                    resolve,
+                )
+                .map_err(|error| error.to_string())?;
+                log_concordance_default_index_previous_error_recovery(
+                    query,
+                    &scan.result,
+                    scan_started.elapsed(),
+                );
+                return Ok(scan.result);
+            }
+            let started = Instant::now();
+            let cancellation = {
+                let cache_guard = lock_index_context(index_context);
+                cache_guard.cancel.begin()
+            };
+
+            let routed = search_concordance_with_warm_index_provider(
+                analysis_records.len(),
+                query,
+                &tokenization_config,
+                index_context,
+                context_key.clone(),
+                resolve,
+                report_progress,
+            );
+
+            {
+                let cache_guard = lock_index_context(index_context);
+                cache_guard.cancel.finish(&cancellation);
+            }
+            match routed {
+                Ok(routed) => {
+                    log_concordance_index_result(mode, query, &routed, started.elapsed());
+                    Ok(routed.result)
+                }
+                Err(error) => {
+                    let index_elapsed = started.elapsed();
+                    log_concordance_index_error(mode, query, index_elapsed, &error);
+                    if mode == ConcordanceBackendMode::StrictIndex
+                        || error.prevents_unbounded_scan_fallback()
+                    {
+                        return Err(error.to_string());
+                    }
+                    let failure_state =
+                        record_concordance_default_index_error(index_context, &context_key);
+                    let scan_started = Instant::now();
+                    let scan = search_concordance_documents_routed_scan_provider(
+                        analysis_records.len(),
+                        query,
+                        &tokenization_config,
+                        resolve,
+                    );
+                    let scan_elapsed = scan_started.elapsed();
+                    match scan {
+                        Ok(scan) => {
+                            log_concordance_default_index_recovery(
+                                query,
+                                &scan.result,
+                                index_elapsed,
+                                scan_elapsed,
+                                &error,
+                                failure_state,
+                            );
+                            Ok(scan.result)
+                        }
+                        Err(scan_error) => {
+                            log_concordance_default_index_recovery_scan_error(
+                                query,
+                                index_elapsed,
+                                scan_elapsed,
+                                &error,
+                                &scan_error,
+                                failure_state,
+                            );
+                            Err(scan_error.to_string())
+                        }
+                    }
+                }
+            }
+        }
+        ConcordanceBackendMode::Scan => search_concordance_documents_routed_scan_provider(
+            analysis_records.len(),
+            query,
+            &tokenization_config,
+            resolve,
+        )
+        .map(|routed| routed.result)
+        .map_err(|error| error.to_string()),
+        ConcordanceBackendMode::Audit => {
+            let mut documents = Vec::new();
+            for document_index in 0..analysis_records.len() {
+                if let Some(document) = resolve(document_index) {
+                    documents.push(document);
+                }
+            }
+            search_concordance_documents_audit_mode(
+                &documents,
+                query,
+                &tokenization_config,
+                index_context,
+                context_key,
+            )
+        }
+    }
+}
+
+fn compare_expressions_for_records(
+    analysis_records: &[Option<DocumentRecord>],
+    project_root: Option<&Path>,
+    query: &CompareExpressionsQuery,
+    cleaning_config: &CleaningConfig,
+    cache: &ExtractionCache,
+) -> Result<CompareExpressionsResult, String> {
+    let mut documents = Vec::new();
+    for (document_index, record) in analysis_records.iter().enumerate() {
+        let Some(record) = record.as_ref() else {
+            continue;
+        };
+        if let Some(document) = concordance_document_from_record(
+            record,
+            document_index,
+            project_root,
+            cleaning_config,
+            cache,
+        ) {
+            documents.push(document);
+        }
+    }
+    compare_expressions(&documents, query, &TokenizationConfig::default())
+        .map_err(|error| error.to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn aggregate_concordance_collocations_for_records<Progress>(
+    analysis_records: &[Option<DocumentRecord>],
+    project_root: Option<&Path>,
+    context_key: ConcordanceIndexContextKey,
+    query: &ConcordanceCollocationQuery,
+    cleaning_config: &CleaningConfig,
+    cache: &ExtractionCache,
+    index_context: &ConcordanceIndexContextHandle,
+    mode: ConcordanceBackendMode,
+    report_progress: Progress,
+) -> Result<corpuswright_core::analysis::ConcordanceCollocationAggregate, String>
+where
+    Progress: FnMut(ConcordanceProgress) + Clone,
+{
+    let tokenization_config = TokenizationConfig::default();
+    let resolve = |document_index| {
+        resolve_analysis_concordance_document(
+            analysis_records,
+            document_index,
+            project_root,
+            cleaning_config,
+            cache,
+        )
+    };
+    match mode {
+        ConcordanceBackendMode::DefaultIndex | ConcordanceBackendMode::StrictIndex => {
+            let started = Instant::now();
+            let cancellation = {
+                let cache_guard = lock_index_context(index_context);
+                cache_guard.cancel.begin()
+            };
+
+            let routed = aggregate_concordance_collocations_with_warm_index_provider(
+                analysis_records.len(),
+                query,
+                &tokenization_config,
+                index_context,
+                context_key,
+                &cancellation,
+                resolve,
+                report_progress,
+            );
+
+            {
+                let cache_guard = lock_index_context(index_context);
+                cache_guard.cancel.finish(&cancellation);
+            }
+
+            match routed {
+                Ok(routed) => {
+                    log_concordance_collocation_index_result(
+                        mode,
+                        query,
+                        &routed,
+                        started.elapsed(),
+                    );
+                    Ok(routed.aggregate)
+                }
+                Err(error) => {
+                    log_concordance_collocation_index_error(mode, query, started.elapsed(), &error);
+                    Err(error.to_string())
+                }
+            }
+        }
+        ConcordanceBackendMode::Scan | ConcordanceBackendMode::Audit => {
+            let cancellation = {
+                let cache_guard = lock_index_context(index_context);
+                cache_guard.cancel.begin()
+            };
+            let res = if mode == ConcordanceBackendMode::Scan {
+                aggregate_concordance_collocations_scan_provider(
+                    analysis_records.len(),
+                    query,
+                    &tokenization_config,
+                    &cancellation,
+                    resolve,
+                )
+                .map(|r| r.aggregate)
+                .map_err(|error| error.to_string())
+            } else {
+                aggregate_concordance_collocations_audit_mode(
+                    analysis_records.len(),
+                    query,
+                    &tokenization_config,
+                    index_context,
+                    context_key,
+                    &cancellation,
+                    resolve,
+                    report_progress,
+                )
+            };
+
+            {
+                let cache_guard = lock_index_context(index_context);
+                cache_guard.cancel.finish(&cancellation);
+            }
+            res
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg(test)]
+pub(crate) fn search_concordance_with_state<Progress>(
+    query: &ConcordanceQuery,
+    corpus_version: u64,
+    cleaning_config: &CleaningConfig,
+    corpus: &CorpusState,
+    analysis: &AnalysisState,
+    cache: &ExtractionCache,
+    index_context: &ConcordanceIndexContextHandle,
+    mode: ConcordanceBackendMode,
+    report_progress: Progress,
+) -> Result<ConcordanceResult, String>
+where
+    Progress: FnMut(ConcordanceProgress),
+{
+    let analysis_corpus = analysis.corpus(cleaning_config)?;
+    let (analysis_records, project_root) =
+        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
+    let context_key = ConcordanceIndexContextKey {
+        index: IndexIdentity::from_ipc(
+            corpus_version,
+            cleaning_config_signature(cleaning_config),
+            analysis_corpus.documents_signature(),
+        ),
+    };
+    search_concordance_for_records(
+        &analysis_records,
+        project_root.as_deref(),
+        context_key,
+        query,
+        cleaning_config,
+        cache,
+        index_context,
+        mode,
+        report_progress,
+    )
+}
+
+#[cfg(test)]
+pub(crate) fn compare_expressions_with_state(
+    query: &CompareExpressionsQuery,
+    corpus_version: u64,
+    cleaning_config: &CleaningConfig,
+    corpus: &CorpusState,
+    analysis: &AnalysisState,
+    cache: &ExtractionCache,
+) -> Result<CompareExpressionsResult, String> {
+    let analysis_corpus = analysis.corpus(cleaning_config)?;
+    let (analysis_records, project_root) =
+        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
+    compare_expressions_for_records(
+        &analysis_records,
+        project_root.as_deref(),
+        query,
+        cleaning_config,
+        cache,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg(test)]
+pub(crate) fn query_concordance_collocations_with_state<Progress>(
+    query: &ConcordanceCollocationQuery,
+    corpus_version: u64,
+    cleaning_config: &CleaningConfig,
+    corpus: &CorpusState,
+    analysis: &AnalysisState,
+    cache: &ExtractionCache,
+    collocation_cache: &ConcordanceCollocationCache,
+    index_context: &ConcordanceIndexContextHandle,
+    mode: ConcordanceBackendMode,
+    report_progress: Progress,
+) -> Result<ConcordanceCollocationResult, String>
+where
+    Progress: FnMut(ConcordanceProgress) + Clone,
+{
+    let tokenization_config = TokenizationConfig::default();
+    let aggregation = concordance_collocation_aggregation_signature(query, &tokenization_config)
+        .map_err(|error| error.to_string())?;
+    let analysis_corpus = analysis.corpus(cleaning_config)?;
+    let (analysis_records, project_root) =
+        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
+    let project_root_key = project_root_cache_key(project_root.as_deref());
+    let index = IndexIdentity::from_ipc(
+        corpus_version,
+        cleaning_config_signature(cleaning_config),
+        analysis_corpus.documents_signature(),
+    );
+    let context_key = ConcordanceIndexContextKey {
+        index: index.clone(),
+    };
+    let cache_key = ConcordanceCollocationCacheKey {
+        index,
+        project_root: project_root_key.map(ProjectRootIdentity::new),
+        selection: query.selection.clone(),
+        aggregation,
+    };
+    if let Some(aggregate) = collocation_cache.get(&cache_key) {
+        return Ok(query_concordance_collocations_from_aggregate(
+            &aggregate, query,
+        ));
+    }
+
+    let aggregate = aggregate_concordance_collocations_for_records(
+        &analysis_records,
+        project_root.as_deref(),
+        context_key,
+        query,
+        cleaning_config,
+        cache,
+        index_context,
+        mode,
+        report_progress,
+    )?;
+    let aggregate = Arc::new(aggregate);
+    collocation_cache.insert(cache_key, Arc::clone(&aggregate));
+    Ok(query_concordance_collocations_from_aggregate(
+        &aggregate, query,
+    ))
+}
+
+#[cfg(test)]
+pub(crate) fn expand_concordance_context_with_state(
+    query: &ConcordanceExpansionQuery,
+    corpus_version: u64,
+    cleaning_config: &CleaningConfig,
+    corpus: &CorpusState,
+    analysis: &AnalysisState,
+    cache: &ExtractionCache,
+) -> Result<ConcordanceExpansionResult, String> {
+    let analysis_corpus = analysis.corpus(cleaning_config)?;
+    let summary = analysis_corpus
+        .document_summary(query.document_index)
+        .cloned()
+        .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
+        .map_err(|error| error.to_string())?;
+    let (record, project_root) =
+        corpus.record_for_path_and_root(Path::new(&summary.source_path), corpus_version)?;
+    let record = record
+        .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
+        .map_err(|error| error.to_string())?;
+    let document = concordance_document_from_record(
+        &record,
+        query.document_index,
+        project_root.as_deref(),
+        cleaning_config,
+        cache,
+    )
+    .ok_or(corpuswright_core::analysis::ConcordanceError::InvalidDocumentIdentity)
+    .map_err(|error| error.to_string())?;
+    expand_concordance_context(&document, query, &TokenizationConfig::default())
+        .map_err(|error| error.to_string())
+}
 
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
@@ -42,174 +488,39 @@ pub(crate) async fn search_concordance_command(
     corpus_version: u64,
     cleaning_config: CleaningConfig,
     corpus: tauri::State<'_, CorpusState>,
+    analysis: tauri::State<'_, AnalysisState>,
     cache: tauri::State<'_, ExtractionCache>,
     index_context: tauri::State<'_, ConcordanceIndexContextState>,
     runtime: tauri::State<'_, DesktopRuntimeConfig>,
     app: tauri::AppHandle,
 ) -> Result<ConcordanceResult, String> {
-    let (records, project_root) = corpus.all_records_and_root(corpus_version)?;
+    let analysis_corpus = analysis.corpus(&cleaning_config)?;
+    let (analysis_records, project_root) =
+        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
     let mode = runtime.concordance_backend();
     let context_key = ConcordanceIndexContextKey {
-        index: IndexIdentity::from_ipc(corpus_version, cleaning_config_signature(&cleaning_config)),
+        index: IndexIdentity::from_ipc(
+            corpus_version,
+            cleaning_config_signature(&cleaning_config),
+            analysis_corpus.documents_signature(),
+        ),
     };
     let index_context = index_context.context_handle();
     let cache = cache.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let tokenization_config = TokenizationConfig::default();
-        match mode {
-            ConcordanceBackendMode::DefaultIndex | ConcordanceBackendMode::StrictIndex => {
-                if mode == ConcordanceBackendMode::DefaultIndex
-                    && concordance_default_index_disabled_for_key(&index_context, &context_key)
-                {
-                    let scan_started = Instant::now();
-                    let scan = search_concordance_documents_routed_scan_provider(
-                        records.len(),
-                        &query,
-                        &tokenization_config,
-                        |document_index| {
-                            concordance_document_from_record(
-                                &records[document_index],
-                                document_index,
-                                project_root.as_deref(),
-                                &cleaning_config,
-                                &cache,
-                            )
-                        },
-                    )
-                    .map_err(|error| error.to_string())?;
-                    log_concordance_default_index_previous_error_recovery(
-                        &query,
-                        &scan.result,
-                        scan_started.elapsed(),
-                    );
-                    return Ok(scan.result);
-                }
-                let started = Instant::now();
-                let cancellation = {
-                    let cache_guard = lock_index_context(&index_context);
-                    cache_guard.cancel.begin()
-                };
-
-                let routed = search_concordance_with_warm_index_provider(
-                    records.len(),
-                    &query,
-                    &tokenization_config,
-                    &index_context,
-                    context_key.clone(),
-                    |document_index| {
-                        concordance_document_from_record(
-                            &records[document_index],
-                            document_index,
-                            project_root.as_deref(),
-                            &cleaning_config,
-                            &cache,
-                        )
-                    },
-                    |progress| {
-                        let _ = app.emit("concordance-progress", progress);
-                    },
-                );
-
-                {
-                    let cache_guard = lock_index_context(&index_context);
-                    cache_guard.cancel.finish(&cancellation);
-                }
-                match routed {
-                    Ok(routed) => {
-                        log_concordance_index_result(mode, &query, &routed, started.elapsed());
-                        Ok(routed.result)
-                    }
-                    Err(error) => {
-                        let index_elapsed = started.elapsed();
-                        log_concordance_index_error(mode, &query, index_elapsed, &error);
-                        if mode == ConcordanceBackendMode::StrictIndex
-                            || error.prevents_unbounded_scan_fallback()
-                        {
-                            return Err(error.to_string());
-                        }
-                        let failure_state =
-                            record_concordance_default_index_error(&index_context, &context_key);
-                        let scan_started = Instant::now();
-                        let scan = search_concordance_documents_routed_scan_provider(
-                            records.len(),
-                            &query,
-                            &tokenization_config,
-                            |document_index| {
-                                concordance_document_from_record(
-                                    &records[document_index],
-                                    document_index,
-                                    project_root.as_deref(),
-                                    &cleaning_config,
-                                    &cache,
-                                )
-                            },
-                        );
-                        let scan_elapsed = scan_started.elapsed();
-                        match scan {
-                            Ok(scan) => {
-                                log_concordance_default_index_recovery(
-                                    &query,
-                                    &scan.result,
-                                    index_elapsed,
-                                    scan_elapsed,
-                                    &error,
-                                    failure_state,
-                                );
-                                Ok(scan.result)
-                            }
-                            Err(scan_error) => {
-                                log_concordance_default_index_recovery_scan_error(
-                                    &query,
-                                    index_elapsed,
-                                    scan_elapsed,
-                                    &error,
-                                    &scan_error,
-                                    failure_state,
-                                );
-                                Err(scan_error.to_string())
-                            }
-                        }
-                    }
-                }
-            }
-            ConcordanceBackendMode::Scan => search_concordance_documents_routed_scan_provider(
-                records.len(),
-                &query,
-                &tokenization_config,
-                |document_index| {
-                    concordance_document_from_record(
-                        &records[document_index],
-                        document_index,
-                        project_root.as_deref(),
-                        &cleaning_config,
-                        &cache,
-                    )
-                },
-            )
-            .map(|routed| routed.result)
-            .map_err(|error| error.to_string()),
-            ConcordanceBackendMode::Audit => {
-                let mut documents = Vec::new();
-                for (document_index, record) in records.iter().enumerate() {
-                    if let Some(document) = concordance_document_from_record(
-                        record,
-                        document_index,
-                        project_root.as_deref(),
-                        &cleaning_config,
-                        &cache,
-                    ) {
-                        documents.push(document);
-                    }
-                }
-                search_concordance_documents_audit_mode(
-                    &documents,
-                    &query,
-                    &tokenization_config,
-                    &index_context,
-                    context_key,
-                )
-            }
-        }
+        search_concordance_for_records(
+            &analysis_records,
+            project_root.as_deref(),
+            context_key,
+            &query,
+            &cleaning_config,
+            &cache,
+            &index_context,
+            mode,
+            |progress| {
+                let _ = app.emit("concordance-progress", progress);
+            },
+        )
     })
     .await
     .map_err(|error| format!("Concordance query task failed: {error}"))?
@@ -221,26 +532,21 @@ pub(crate) async fn compare_expressions_command(
     corpus_version: u64,
     cleaning_config: CleaningConfig,
     corpus: tauri::State<'_, CorpusState>,
+    analysis: tauri::State<'_, AnalysisState>,
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<CompareExpressionsResult, String> {
-    let (records, project_root) = corpus.all_records_and_root(corpus_version)?;
+    let analysis_corpus = analysis.corpus(&cleaning_config)?;
+    let (analysis_records, project_root) =
+        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
     let cache = cache.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut documents = Vec::new();
-        for record in &records {
-            let document_index = documents.len();
-            if let Some(document) = concordance_document_from_record(
-                record,
-                document_index,
-                project_root.as_deref(),
-                &cleaning_config,
-                &cache,
-            ) {
-                documents.push(document);
-            }
-        }
-        compare_expressions(&documents, &query, &TokenizationConfig::default())
-            .map_err(|error| error.to_string())
+        compare_expressions_for_records(
+            &analysis_records,
+            project_root.as_deref(),
+            &query,
+            &cleaning_config,
+            &cache,
+        )
     })
     .await
     .map_err(|error| format!("Compare expressions task failed: {error}"))?
@@ -253,6 +559,7 @@ pub(crate) async fn query_concordance_collocations_command(
     corpus_version: u64,
     cleaning_config: CleaningConfig,
     corpus: tauri::State<'_, CorpusState>,
+    analysis: tauri::State<'_, AnalysisState>,
     cache: tauri::State<'_, ExtractionCache>,
     collocation_cache: tauri::State<'_, ConcordanceCollocationCache>,
     index_context: tauri::State<'_, ConcordanceIndexContextState>,
@@ -262,15 +569,21 @@ pub(crate) async fn query_concordance_collocations_command(
     let tokenization_config = TokenizationConfig::default();
     let aggregation = concordance_collocation_aggregation_signature(&query, &tokenization_config)
         .map_err(|error| error.to_string())?;
-    let (records, project_root) = corpus.all_records_and_root(corpus_version)?;
+    let analysis_corpus = analysis.corpus(&cleaning_config)?;
+    let (analysis_records, project_root) =
+        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
     let mode = runtime.concordance_backend();
     let project_root_key = project_root_cache_key(project_root.as_deref());
-    let cleaning_config_signature = cleaning_config_signature(&cleaning_config);
+    let index = IndexIdentity::from_ipc(
+        corpus_version,
+        cleaning_config_signature(&cleaning_config),
+        analysis_corpus.documents_signature(),
+    );
     let context_key = ConcordanceIndexContextKey {
-        index: IndexIdentity::from_ipc(corpus_version, cleaning_config_signature.clone()),
+        index: index.clone(),
     };
     let cache_key = ConcordanceCollocationCacheKey {
-        index: IndexIdentity::from_ipc(corpus_version, cleaning_config_signature),
+        index,
         project_root: project_root_key.map(ProjectRootIdentity::new),
         selection: query.selection.clone(),
         aggregation,
@@ -284,114 +597,20 @@ pub(crate) async fn query_concordance_collocations_command(
     let cache = cache.inner().clone();
     let index_context = index_context.context_handle();
     let query_for_aggregation = query.clone();
-    let tokenization_config = TokenizationConfig::default();
-    tauri::async_runtime::spawn_blocking(move || match mode {
-        ConcordanceBackendMode::DefaultIndex | ConcordanceBackendMode::StrictIndex => {
-            let started = Instant::now();
-            let cancellation = {
-                let cache_guard = lock_index_context(&index_context);
-                cache_guard.cancel.begin()
-            };
-
-            let routed = aggregate_concordance_collocations_with_warm_index_provider(
-                records.len(),
-                &query_for_aggregation,
-                &tokenization_config,
-                &index_context,
-                context_key,
-                &cancellation,
-                |document_index| {
-                    concordance_document_from_record(
-                        &records[document_index],
-                        document_index,
-                        project_root.as_deref(),
-                        &cleaning_config,
-                        &cache,
-                    )
-                },
-                |progress| {
-                    let _ = app.emit("concordance-progress", progress);
-                },
-            );
-
-            {
-                let cache_guard = lock_index_context(&index_context);
-                cache_guard.cancel.finish(&cancellation);
-            }
-
-            match routed {
-                Ok(routed) => {
-                    log_concordance_collocation_index_result(
-                        mode,
-                        &query_for_aggregation,
-                        &routed,
-                        started.elapsed(),
-                    );
-                    Ok(routed.aggregate)
-                }
-                Err(error) => {
-                    log_concordance_collocation_index_error(
-                        mode,
-                        &query_for_aggregation,
-                        started.elapsed(),
-                        &error,
-                    );
-                    Err(error.to_string())
-                }
-            }
-        }
-        ConcordanceBackendMode::Scan | ConcordanceBackendMode::Audit => {
-            let cancellation = {
-                let cache_guard = lock_index_context(&index_context);
-                cache_guard.cancel.begin()
-            };
-            let res = if mode == ConcordanceBackendMode::Scan {
-                aggregate_concordance_collocations_scan_provider(
-                    records.len(),
-                    &query_for_aggregation,
-                    &tokenization_config,
-                    &cancellation,
-                    |document_index| {
-                        concordance_document_from_record(
-                            &records[document_index],
-                            document_index,
-                            project_root.as_deref(),
-                            &cleaning_config,
-                            &cache,
-                        )
-                    },
-                )
-                .map(|r| r.aggregate)
-                .map_err(|error| error.to_string())
-            } else {
-                aggregate_concordance_collocations_audit_mode(
-                    records.len(),
-                    &query_for_aggregation,
-                    &tokenization_config,
-                    &index_context,
-                    context_key,
-                    &cancellation,
-                    |document_index| {
-                        concordance_document_from_record(
-                            &records[document_index],
-                            document_index,
-                            project_root.as_deref(),
-                            &cleaning_config,
-                            &cache,
-                        )
-                    },
-                    |progress| {
-                        let _ = app.emit("concordance-progress", progress);
-                    },
-                )
-            };
-
-            {
-                let cache_guard = lock_index_context(&index_context);
-                cache_guard.cancel.finish(&cancellation);
-            }
-            res
-        }
+    tauri::async_runtime::spawn_blocking(move || {
+        aggregate_concordance_collocations_for_records(
+            &analysis_records,
+            project_root.as_deref(),
+            context_key,
+            &query_for_aggregation,
+            &cleaning_config,
+            &cache,
+            &index_context,
+            mode,
+            |progress| {
+                let _ = app.emit("concordance-progress", progress);
+            },
+        )
     })
     .await
     .map_err(|error| format!("Concordance collocation task failed: {error}"))?
@@ -445,4 +664,870 @@ pub(crate) async fn expand_concordance_context_command(
     })
     .await
     .map_err(|error| format!("Concordance expansion task failed: {error}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::analysis::state::AnalysisBuildStateKind;
+    use crate::features::sources::resolve_analysis_input_for_record;
+    use corpuswright_core::analysis::{
+        AnalysisBuildOptions, AnalysisDocumentSelection, ConcordanceCollocationDirection,
+        ConcordanceCollocationMeasure, ConcordanceCollocationSortKey,
+        ConcordanceContextFilterDirection, ConcordanceSortKey, CorpusOverviewContext,
+        FrequencyGroupMode, FrequencyMatchMode, FrequencyQuery, FrequencySortKey,
+        FrequencyTokenClass, OverviewDistributionMetric, SortDirection, TermDistributionQuery,
+        build_analysis_corpus, query_analysis_documents, query_frequency_list,
+        query_overview_distribution_evidence, query_term_distribution,
+    };
+    use corpuswright_core::corpus::{DocumentRecord, DocumentType};
+    use std::collections::HashMap;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::AtomicBool;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_temp_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "corpuswright-concordance-identity-{label}-{}-{nanos}",
+            std::process::id()
+        ))
+    }
+
+    fn write_text_record(dir: &Path, name: &str, text: &str) -> DocumentRecord {
+        let path = dir.join(name);
+        fs::write(&path, text).unwrap();
+        DocumentRecord {
+            source_path: path,
+            relative_path: PathBuf::from(name),
+            document_type: DocumentType::Text,
+            size_bytes: text.len() as u64,
+            extraction_route: None,
+            pdf_profile: None,
+            ocr_quality: None,
+        }
+    }
+
+    fn build_analysis_state(
+        records: &[DocumentRecord],
+        project_root: Option<&Path>,
+        cleaning_config: &CleaningConfig,
+        cache: &ExtractionCache,
+    ) -> AnalysisState {
+        let analysis_corpus = build_analysis_corpus(
+            records,
+            AnalysisBuildOptions {
+                built_at: "2026-12-23T12:00:00Z".to_string(),
+                build_signature: "identity-test".to_string(),
+                processing_config_signature: cleaning_config_signature(cleaning_config),
+                overview_context: CorpusOverviewContext {
+                    sources_in_project: Some(records.len()),
+                    ..CorpusOverviewContext::default()
+                },
+                udpipe_model_dir: None,
+                force_compute_hashes: false,
+                language_overrides: HashMap::new(),
+                tokenization: TokenizationConfig::default(),
+                annotation_cache_root: None,
+            },
+            &AtomicBool::new(false),
+            |record| {
+                Ok(resolve_analysis_input_for_record(
+                    record,
+                    project_root,
+                    cleaning_config,
+                    cache,
+                ))
+            },
+            |_| {},
+        )
+        .unwrap();
+        let state = AnalysisState::new();
+        {
+            let mut inner = state.inner.write().unwrap();
+            inner.state = AnalysisBuildStateKind::Ready;
+            inner.corpus = Some(Arc::new(analysis_corpus));
+        }
+        state
+    }
+
+    fn concordance_query(query: &str, selection: AnalysisDocumentSelection) -> ConcordanceQuery {
+        ConcordanceQuery {
+            selection,
+            query: query.to_string(),
+            context_filter: None,
+            context_filter_direction: ConcordanceContextFilterDirection::Both,
+            case_sensitive: false,
+            sort_keys: vec![ConcordanceSortKey::FilePosition],
+            window_tokens: 5,
+            offset: 0,
+            limit: 50,
+            include_rows: true,
+            distribution_offset: 0,
+            distribution_limit: 50,
+            include_distribution: true,
+        }
+    }
+
+    fn collocation_query(
+        query: &str,
+        selection: AnalysisDocumentSelection,
+    ) -> ConcordanceCollocationQuery {
+        ConcordanceCollocationQuery {
+            selection,
+            query: query.to_string(),
+            language: None,
+            case_sensitive: false,
+            span: 5,
+            direction: ConcordanceCollocationDirection::Both,
+            min_cooccurrence: 1,
+            min_collocate_frequency: 1,
+            hide_stopwords: false,
+            sort_measure: ConcordanceCollocationMeasure::Mi,
+            sort_key: ConcordanceCollocationSortKey::Association,
+            sort_direction: SortDirection::Desc,
+            limit: 50,
+        }
+    }
+
+    fn frequency_query(selection: AnalysisDocumentSelection) -> FrequencyQuery {
+        FrequencyQuery {
+            selection,
+            query: String::new(),
+            match_mode: FrequencyMatchMode::Contains,
+            minimum_frequency: 1,
+            token_class: FrequencyTokenClass::All,
+            hide_stopwords: false,
+            group_by: FrequencyGroupMode::Surface,
+            case_fold: true,
+            language: None,
+            pos_filter: None,
+            sort_key: FrequencySortKey::Frequency,
+            sort_direction: SortDirection::Desc,
+            offset: 0,
+            limit: 50,
+        }
+    }
+
+    fn compare_query(
+        expressions: &[&str],
+        selection: AnalysisDocumentSelection,
+    ) -> CompareExpressionsQuery {
+        CompareExpressionsQuery {
+            selection,
+            expressions: expressions.iter().map(|s| (*s).to_string()).collect(),
+            case_sensitive: false,
+            min_document_tokens: 1,
+            offset: 0,
+            limit: 50,
+        }
+    }
+
+    fn picker_id_for(
+        analysis_corpus: &corpuswright_core::analysis::AnalysisCorpus,
+        name: &str,
+    ) -> usize {
+        let picker = query_analysis_documents(
+            analysis_corpus,
+            &AnalysisDocumentSelection::default(),
+            "",
+            0,
+            50,
+        );
+        picker
+            .items
+            .iter()
+            .find(|item| item.relative_path == name)
+            .unwrap_or_else(|| panic!("missing {name} in picker"))
+            .id
+    }
+
+    #[test]
+    fn evidence_table_holds_with_empty_file_first_middle_and_last_on_both_routes() {
+        let layouts: [(&str, [(&str, &str); 3]); 3] = [
+            (
+                "empty-first",
+                [
+                    ("a.txt", ""),
+                    ("b.txt", "apple apple apple pear"),
+                    ("c.txt", "pear pear plum fig"),
+                ],
+            ),
+            (
+                "empty-middle",
+                [
+                    ("b.txt", "apple apple apple pear"),
+                    ("a.txt", ""),
+                    ("c.txt", "pear pear plum fig"),
+                ],
+            ),
+            (
+                "empty-last",
+                [
+                    ("b.txt", "apple apple apple pear"),
+                    ("c.txt", "pear pear plum fig"),
+                    ("a.txt", ""),
+                ],
+            ),
+        ];
+
+        for (label, files) in layouts {
+            for mode in [
+                ConcordanceBackendMode::StrictIndex,
+                ConcordanceBackendMode::Scan,
+                ConcordanceBackendMode::DefaultIndex,
+                ConcordanceBackendMode::Audit,
+            ] {
+                let dir = unique_temp_dir(&format!("evidence-{label}"));
+                fs::create_dir_all(&dir).unwrap();
+                let records = files
+                    .iter()
+                    .map(|(name, text)| write_text_record(&dir, name, text))
+                    .collect::<Vec<_>>();
+                let cleaning = CleaningConfig::default();
+                let corpus = CorpusState::new();
+                let corpus_version = corpus.load(Some(dir.clone()), records.clone());
+                let cache = ExtractionCache::new();
+                let analysis = build_analysis_state(&records, Some(&dir), &cleaning, &cache);
+                let analysis_corpus = analysis.corpus(&cleaning).unwrap();
+                let b_id = picker_id_for(&analysis_corpus, "b.txt");
+                let c_id = picker_id_for(&analysis_corpus, "c.txt");
+                assert_eq!(b_id, 0, "{label}/{mode:?}");
+                assert_eq!(c_id, 1, "{label}/{mode:?}");
+
+                let index_state = ConcordanceIndexContextState::new(None);
+                let index_context = index_state.context_handle();
+                let collocation_cache = ConcordanceCollocationCache::new();
+
+                let b_scope = AnalysisDocumentSelection {
+                    all_documents: false,
+                    ids: vec![b_id],
+                    excluded_ids: Vec::new(),
+                };
+                let c_scope = AnalysisDocumentSelection {
+                    all_documents: false,
+                    ids: vec![c_id],
+                    excluded_ids: Vec::new(),
+                };
+
+                // Scope b.txt -> 1 line from b.txt
+                let b_result = search_concordance_with_state(
+                    &concordance_query("pear", b_scope.clone()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                let b_freq =
+                    query_frequency_list(&analysis_corpus, &frequency_query(b_scope.clone()));
+                assert_eq!(
+                    b_result.selected_documents_total,
+                    b_freq.selected_document_count
+                );
+                assert_eq!(b_result.selected_tokens_total, b_freq.scoped_total_tokens);
+                assert_eq!(b_result.total_hits, 1, "{label}/{mode:?}");
+                let b_rows = b_result.rows.unwrap();
+                assert_eq!(b_rows[0].document_index, b_id);
+                assert_eq!(b_rows[0].display_name, "b.txt");
+                assert_eq!(b_result.distribution.unwrap().items[0].document_id, b_id);
+
+                let b_colloc = query_concordance_collocations_with_state(
+                    &collocation_query("pear", b_scope.clone()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &collocation_cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                assert_eq!(b_colloc.n, b_freq.scoped_total_tokens);
+                assert_eq!(b_colloc.f_node, 1);
+                assert!(b_colloc.rows.iter().any(|row| row.surface == "apple"));
+                assert!(b_colloc.rows.iter().all(|row| row.surface != "plum"));
+
+                let b_compare = compare_expressions_with_state(
+                    &compare_query(&["apple", "plum"], b_scope),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(
+                    b_compare.selected_documents_total,
+                    b_freq.selected_document_count
+                );
+                assert_eq!(b_compare.selected_tokens_total, b_freq.scoped_total_tokens);
+                assert_eq!(b_compare.documents[0].document_id, b_id);
+                assert_eq!(b_compare.documents[0].display_name, "b.txt");
+                assert_eq!(b_compare.expressions[0].total_hits, 3);
+                assert_eq!(b_compare.expressions[1].total_hits, 0);
+
+                // Scope c.txt -> 2 lines from c.txt
+                let c_result = search_concordance_with_state(
+                    &concordance_query("pear", c_scope.clone()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                let c_freq =
+                    query_frequency_list(&analysis_corpus, &frequency_query(c_scope.clone()));
+                assert_eq!(
+                    c_result.selected_documents_total,
+                    c_freq.selected_document_count
+                );
+                assert_eq!(c_result.selected_tokens_total, c_freq.scoped_total_tokens);
+                assert_eq!(c_result.total_hits, 2, "{label}/{mode:?}");
+                let c_rows = c_result.rows.unwrap();
+                assert!(c_rows.iter().all(|row| row.document_index == c_id));
+                assert!(c_rows.iter().all(|row| row.display_name == "c.txt"));
+                assert_eq!(c_result.distribution.unwrap().items[0].document_id, c_id);
+
+                let c_colloc = query_concordance_collocations_with_state(
+                    &collocation_query("pear", c_scope.clone()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &collocation_cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                assert_eq!(c_colloc.n, c_freq.scoped_total_tokens);
+                assert_eq!(c_colloc.f_node, 2);
+                assert!(c_colloc.rows.iter().any(|row| row.surface == "plum"));
+                assert!(c_colloc.rows.iter().all(|row| row.surface != "apple"));
+
+                let c_compare = compare_expressions_with_state(
+                    &compare_query(&["apple", "plum"], c_scope),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(
+                    c_compare.selected_documents_total,
+                    c_freq.selected_document_count
+                );
+                assert_eq!(c_compare.selected_tokens_total, c_freq.scoped_total_tokens);
+                assert_eq!(c_compare.documents[0].document_id, c_id);
+                assert_eq!(c_compare.documents[0].display_name, "c.txt");
+                assert_eq!(c_compare.expressions[0].total_hits, 0);
+                assert_eq!(c_compare.expressions[1].total_hits, 1);
+
+                // Wider context of line from b.txt -> b.txt
+                let expanded_b = expand_concordance_context_with_state(
+                    &ConcordanceExpansionQuery {
+                        document_index: b_rows[0].document_index,
+                        token_index: b_rows[0].token_index,
+                        node_token_length: b_rows[0].node_token_length,
+                        window_tokens: 10,
+                    },
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(expanded_b.document_index, b_id);
+                assert_eq!(expanded_b.display_name, "b.txt");
+                assert_eq!(expanded_b.left_context, vec!["apple", "apple", "apple"]);
+
+                // Wider context of line from c.txt -> c.txt
+                let expanded_c = expand_concordance_context_with_state(
+                    &ConcordanceExpansionQuery {
+                        document_index: c_rows[0].document_index,
+                        token_index: c_rows[0].token_index,
+                        node_token_length: c_rows[0].node_token_length,
+                        window_tokens: 10,
+                    },
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(expanded_c.document_index, c_id);
+                assert_eq!(expanded_c.display_name, "c.txt");
+                assert!(expanded_c.right_context.contains(&"plum".to_string()));
+
+                let _ = fs::remove_dir_all(&dir);
+            }
+        }
+    }
+
+    #[test]
+    fn non_analysis_record_order_shares_one_document_identity_across_all_views() {
+        let dir = unique_temp_dir("unsorted-records");
+        fs::create_dir_all(&dir).unwrap();
+        // Deliberately reversed relative to compare_document_records, with empty files mixed in.
+        let records = vec![
+            write_text_record(&dir, "z_empty.txt", ""),
+            write_text_record(&dir, "d.txt", "pear quince elder"),
+            write_text_record(&dir, "m_empty.txt", "   \n  "),
+            write_text_record(&dir, "c.txt", "pear pear plum fig"),
+            write_text_record(&dir, "b.txt", "apple apple apple pear"),
+            write_text_record(&dir, "a_empty.txt", ""),
+        ];
+        let cleaning = CleaningConfig::default();
+        let corpus = CorpusState::new();
+        let corpus_version = corpus.load(Some(dir.clone()), records.clone());
+        let cache = ExtractionCache::new();
+        let analysis = build_analysis_state(&records, Some(&dir), &cleaning, &cache);
+        let analysis_corpus = analysis.corpus(&cleaning).unwrap();
+
+        let picker = query_analysis_documents(
+            &analysis_corpus,
+            &AnalysisDocumentSelection::default(),
+            "",
+            0,
+            20,
+        );
+        let expected_ids = picker
+            .items
+            .iter()
+            .map(|item| (item.id, item.relative_path.clone()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            expected_ids,
+            vec![
+                (0, "b.txt".to_string()),
+                (1, "c.txt".to_string()),
+                (2, "d.txt".to_string()),
+            ]
+        );
+
+        let overview_evidence = query_overview_distribution_evidence(
+            &analysis_corpus,
+            &corpuswright_core::analysis::OverviewDistributionEvidenceQuery {
+                metric: OverviewDistributionMetric::DocumentLength,
+                lower_bound: None,
+                upper_bound: None,
+                lower_inclusive: true,
+                upper_inclusive: true,
+                descending: false,
+                offset: 0,
+                limit: 20,
+            },
+        )
+        .unwrap();
+        let mut overview_ids = overview_evidence
+            .items
+            .iter()
+            .map(|item| (item.document_id, item.relative_path.clone()))
+            .collect::<Vec<_>>();
+        overview_ids.sort_by_key(|(id, _)| *id);
+        assert_eq!(overview_ids, expected_ids);
+
+        let term_dist = query_term_distribution(
+            &analysis_corpus,
+            "pear",
+            &TermDistributionQuery {
+                selection: AnalysisDocumentSelection::default(),
+                group_by: FrequencyGroupMode::Surface,
+                case_fold: true,
+                language: None,
+                offset: 0,
+                limit: 20,
+            },
+        );
+        let mut freq_dist_ids = term_dist
+            .items
+            .iter()
+            .map(|item| (item.document_id, item.relative_path.clone()))
+            .collect::<Vec<_>>();
+        freq_dist_ids.sort_by_key(|(id, _)| *id);
+        assert_eq!(freq_dist_ids, expected_ids);
+
+        // Check inclusion of [b.txt, d.txt] and exclusion of [c.txt] produce identical results.
+        let include_bd = AnalysisDocumentSelection {
+            all_documents: false,
+            ids: vec![0, 2],
+            excluded_ids: Vec::new(),
+        };
+        let exclude_c = AnalysisDocumentSelection {
+            all_documents: true,
+            ids: Vec::new(),
+            excluded_ids: vec![1],
+        };
+
+        for selection in [include_bd, exclude_c] {
+            let freq = query_frequency_list(&analysis_corpus, &frequency_query(selection.clone()));
+            assert_eq!(freq.selected_document_count, 2);
+            assert_eq!(freq.scoped_total_tokens, 7);
+
+            for mode in [
+                ConcordanceBackendMode::StrictIndex,
+                ConcordanceBackendMode::Scan,
+            ] {
+                let index_state = ConcordanceIndexContextState::new(None);
+                let index_context = index_state.context_handle();
+                let collocation_cache = ConcordanceCollocationCache::new();
+
+                let conc = search_concordance_with_state(
+                    &concordance_query("pear", selection.clone()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                assert_eq!(conc.selected_documents_total, freq.selected_document_count);
+                assert_eq!(conc.selected_tokens_total, freq.scoped_total_tokens);
+                assert_eq!(conc.total_hits, 2);
+                let conc_docs = conc
+                    .rows
+                    .unwrap()
+                    .into_iter()
+                    .map(|row| (row.document_index, row.display_name))
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    conc_docs,
+                    vec![(0, "b.txt".to_string()), (2, "d.txt".to_string())]
+                );
+                let mut dist_docs = conc
+                    .distribution
+                    .unwrap()
+                    .items
+                    .into_iter()
+                    .map(|item| (item.document_id, item.display_name))
+                    .collect::<Vec<_>>();
+                dist_docs.sort_by_key(|(id, _)| *id);
+                assert_eq!(
+                    dist_docs,
+                    vec![(0, "b.txt".to_string()), (2, "d.txt".to_string())]
+                );
+
+                let colloc = query_concordance_collocations_with_state(
+                    &collocation_query("pear", selection.clone()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &collocation_cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                assert_eq!(colloc.n, freq.scoped_total_tokens);
+                assert_eq!(colloc.f_node, 2);
+                assert!(colloc.rows.iter().any(|row| row.surface == "apple"));
+                assert!(colloc.rows.iter().any(|row| row.surface == "quince"));
+                assert!(colloc.rows.iter().all(|row| row.surface != "plum"));
+
+                let compare = compare_expressions_with_state(
+                    &compare_query(&["apple", "plum", "quince"], selection.clone()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(
+                    compare.selected_documents_total,
+                    freq.selected_document_count
+                );
+                assert_eq!(compare.selected_tokens_total, freq.scoped_total_tokens);
+                assert_eq!(
+                    compare
+                        .documents
+                        .iter()
+                        .map(|doc| (doc.document_id, doc.display_name.clone()))
+                        .collect::<Vec<_>>(),
+                    vec![(0, "b.txt".to_string()), (2, "d.txt".to_string())]
+                );
+                assert_eq!(compare.expressions[0].total_hits, 3);
+                assert_eq!(compare.expressions[1].total_hits, 0);
+                assert_eq!(compare.expressions[2].total_hits, 1);
+
+                // Wider context matches both b.txt (0) and d.txt (2).
+                let expanded_d = expand_concordance_context_with_state(
+                    &ConcordanceExpansionQuery {
+                        document_index: 2,
+                        token_index: 0,
+                        node_token_length: 1,
+                        window_tokens: 10,
+                    },
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(expanded_d.document_index, 2);
+                assert_eq!(expanded_d.display_name, "d.txt");
+            }
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn caches_never_reuse_concordance_or_collocations_across_different_analyses() {
+        let dir = unique_temp_dir("cache-isolation");
+        fs::create_dir_all(&dir).unwrap();
+        let records = vec![
+            write_text_record(&dir, "a.txt", ""),
+            write_text_record(&dir, "b.txt", "apple apple apple pear"),
+            write_text_record(&dir, "c.txt", "pear pear plum fig"),
+        ];
+        let cleaning = CleaningConfig::default();
+        let corpus = CorpusState::new();
+        let corpus_version = corpus.load(Some(dir.clone()), records.clone());
+        let cache = ExtractionCache::new();
+        let index_state = ConcordanceIndexContextState::new(None);
+        let index_context = index_state.context_handle();
+        let collocation_cache = ConcordanceCollocationCache::new();
+
+        // First analysis covers only [b.txt, c.txt] because a.txt is empty.
+        let analysis_one = build_analysis_state(&records, Some(&dir), &cleaning, &cache);
+        let all = AnalysisDocumentSelection::default();
+        let conc_one = search_concordance_with_state(
+            &concordance_query("pear", all.clone()),
+            corpus_version,
+            &cleaning,
+            &corpus,
+            &analysis_one,
+            &cache,
+            &index_context,
+            ConcordanceBackendMode::StrictIndex,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(conc_one.selected_documents_total, 2);
+        assert_eq!(conc_one.selected_tokens_total, 8);
+        assert_eq!(conc_one.total_hits, 3);
+
+        let colloc_one = query_concordance_collocations_with_state(
+            &collocation_query("pear", all.clone()),
+            corpus_version,
+            &cleaning,
+            &corpus,
+            &analysis_one,
+            &cache,
+            &collocation_cache,
+            &index_context,
+            ConcordanceBackendMode::StrictIndex,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(colloc_one.n, 8);
+        assert_eq!(colloc_one.f_node, 3);
+
+        // Populate a.txt and rebuild analysis under the same corpus_version and cleaning_config.
+        fs::write(dir.join("a.txt"), "pear mango mango").unwrap();
+        cache.clear();
+        let analysis_two = build_analysis_state(&records, Some(&dir), &cleaning, &cache);
+        assert_ne!(
+            analysis_one
+                .corpus(&cleaning)
+                .unwrap()
+                .documents_signature(),
+            analysis_two
+                .corpus(&cleaning)
+                .unwrap()
+                .documents_signature()
+        );
+
+        let conc_two = search_concordance_with_state(
+            &concordance_query("pear", all.clone()),
+            corpus_version,
+            &cleaning,
+            &corpus,
+            &analysis_two,
+            &cache,
+            &index_context,
+            ConcordanceBackendMode::StrictIndex,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(conc_two.selected_documents_total, 3);
+        assert_eq!(conc_two.selected_tokens_total, 11);
+        assert_eq!(conc_two.total_hits, 4);
+        assert_eq!(conc_two.rows.unwrap()[0].display_name, "a.txt");
+
+        let colloc_two = query_concordance_collocations_with_state(
+            &collocation_query("pear", all),
+            corpus_version,
+            &cleaning,
+            &corpus,
+            &analysis_two,
+            &cache,
+            &collocation_cache,
+            &index_context,
+            ConcordanceBackendMode::StrictIndex,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(colloc_two.n, 11);
+        assert_eq!(colloc_two.f_node, 4);
+        assert!(colloc_two.rows.iter().any(|row| row.surface == "mango"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn disappearing_or_mutated_files_after_build_do_not_shift_other_document_ids() {
+        for mutation in ["remove-middle", "empty-middle", "populate-skipped"] {
+            let dir = unique_temp_dir(&format!("mutation-{mutation}"));
+            fs::create_dir_all(&dir).unwrap();
+            let records = vec![
+                write_text_record(&dir, "0_skipped.txt", ""),
+                write_text_record(&dir, "a.txt", "pear alpha"),
+                write_text_record(&dir, "b.txt", "pear beta beta"),
+                write_text_record(&dir, "c.txt", "pear gamma"),
+            ];
+            let cleaning = CleaningConfig::default();
+            let corpus = CorpusState::new();
+            let corpus_version = corpus.load(Some(dir.clone()), records.clone());
+            let cache = ExtractionCache::new();
+            let analysis = build_analysis_state(&records, Some(&dir), &cleaning, &cache);
+            let analysis_corpus = analysis.corpus(&cleaning).unwrap();
+            assert_eq!(picker_id_for(&analysis_corpus, "a.txt"), 0);
+            assert_eq!(picker_id_for(&analysis_corpus, "b.txt"), 1);
+            assert_eq!(picker_id_for(&analysis_corpus, "c.txt"), 2);
+
+            cache.clear();
+            match mutation {
+                "remove-middle" => fs::remove_file(dir.join("b.txt")).unwrap(),
+                "empty-middle" => fs::write(dir.join("b.txt"), "").unwrap(),
+                "populate-skipped" => {
+                    fs::write(dir.join("0_skipped.txt"), "pear intruder").unwrap();
+                }
+                _ => unreachable!(),
+            }
+
+            let expected_docs = if mutation == "populate-skipped" {
+                vec![
+                    (0, "a.txt".to_string()),
+                    (1, "b.txt".to_string()),
+                    (2, "c.txt".to_string()),
+                ]
+            } else {
+                vec![(0, "a.txt".to_string()), (2, "c.txt".to_string())]
+            };
+
+            for mode in [
+                ConcordanceBackendMode::StrictIndex,
+                ConcordanceBackendMode::Scan,
+            ] {
+                let index_state = ConcordanceIndexContextState::new(None);
+                let index_context = index_state.context_handle();
+                let collocation_cache = ConcordanceCollocationCache::new();
+
+                let conc = search_concordance_with_state(
+                    &concordance_query("pear", AnalysisDocumentSelection::default()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                let rows = conc.rows.unwrap();
+                assert_eq!(
+                    rows.iter()
+                        .map(|row| (row.document_index, row.display_name.clone()))
+                        .collect::<Vec<_>>(),
+                    expected_docs,
+                    "{mutation}/{mode:?}"
+                );
+                assert!(rows.iter().all(|row| row.display_name != "0_skipped.txt"));
+
+                let colloc = query_concordance_collocations_with_state(
+                    &collocation_query("pear", AnalysisDocumentSelection::default()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                    &collocation_cache,
+                    &index_context,
+                    mode,
+                    |_| {},
+                )
+                .unwrap();
+                assert!(colloc.rows.iter().any(|row| row.surface == "alpha"));
+                assert!(colloc.rows.iter().any(|row| row.surface == "gamma"));
+                assert!(colloc.rows.iter().all(|row| row.surface != "intruder"));
+
+                let compare = compare_expressions_with_state(
+                    &compare_query(&["alpha", "gamma"], AnalysisDocumentSelection::default()),
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(
+                    compare
+                        .documents
+                        .iter()
+                        .map(|doc| (doc.document_id, doc.display_name.clone()))
+                        .collect::<Vec<_>>(),
+                    expected_docs,
+                    "{mutation}/compare"
+                );
+
+                // Wider context for c.txt (index 2) stays on c.txt.
+                let expanded_c = expand_concordance_context_with_state(
+                    &ConcordanceExpansionQuery {
+                        document_index: 2,
+                        token_index: 0,
+                        node_token_length: 1,
+                        window_tokens: 10,
+                    },
+                    corpus_version,
+                    &cleaning,
+                    &corpus,
+                    &analysis,
+                    &cache,
+                )
+                .unwrap();
+                assert_eq!(expanded_c.document_index, 2);
+                assert_eq!(expanded_c.display_name, "c.txt");
+            }
+
+            let _ = fs::remove_dir_all(&dir);
+        }
+    }
 }
