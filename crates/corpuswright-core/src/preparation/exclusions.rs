@@ -221,7 +221,7 @@ fn atomic_write_with(
         .ok_or_else(|| "Preparation metadata has no parent directory.".to_string())?;
     std::fs::create_dir_all(parent)
         .map_err(|error| format!("Could not create preparation metadata folder: {error}"))?;
-    let mut temp = tempfile::NamedTempFile::new_in(parent)
+    let mut temp = staged_file(path, parent)
         .map_err(|error| format!("Could not stage preparation metadata: {error}"))?;
     write(temp.as_file_mut())
         .and_then(|_| temp.as_file().sync_all())
@@ -229,6 +229,25 @@ fn atomic_write_with(
     temp.persist(path)
         .map_err(|error| format!("Could not replace preparation metadata: {error}"))?;
     Ok(())
+}
+
+/// Temporary files are private to their owner. The new file must keep the access of
+/// the one it replaces, or of any other new file, so that shared projects stay shared.
+#[cfg(unix)]
+fn staged_file(path: &Path, parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::Builder::new()
+        .permissions(std::fs::Permissions::from_mode(0o666))
+        .tempfile_in(parent)?;
+    if let Ok(present) = std::fs::metadata(path) {
+        temp.as_file().set_permissions(present.permissions())?;
+    }
+    Ok(temp)
+}
+
+#[cfg(not(unix))]
+fn staged_file(_path: &Path, parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
+    tempfile::NamedTempFile::new_in(parent)
 }
 
 pub fn save_exclusions(root: &Path, set: &PreparationExclusionSet) -> Result<(), String> {
@@ -382,5 +401,21 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(std::fs::read(&path).unwrap(), old);
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replaced_and_new_files_keep_ordinary_access() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let ordinary = directory.path().join("ordinary.json");
+        std::fs::write(&ordinary, b"{}").unwrap();
+        let new = directory.path().join("new.json");
+        atomic_write(&new, b"{}").unwrap();
+        assert_eq!(mode(&new), mode(&ordinary));
+        std::fs::set_permissions(&ordinary, std::fs::Permissions::from_mode(0o664)).unwrap();
+        atomic_write(&ordinary, b"{ }").unwrap();
+        assert_eq!(mode(&ordinary), 0o664);
     }
 }
