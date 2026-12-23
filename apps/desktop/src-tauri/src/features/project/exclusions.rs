@@ -13,7 +13,7 @@ use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::preparation::exclusions::project_context::exclusions_file_lock;
 use corpuswright_core::preparation::exclusions::{
-    PreparationExclusionReport, load_exclusions, resolve_exclusions,
+    PreparationExclusionReport, PreparationExclusionSet, load_exclusions, resolve_exclusions,
 };
 use corpuswright_core::preparation::inspection::PreparationExclusions;
 use corpuswright_core::project::sources::{
@@ -24,7 +24,7 @@ use corpuswright_core::sources::cache::{
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{Emitter, Window};
 
 #[derive(Clone, Serialize)]
@@ -135,50 +135,9 @@ fn update_exclusions(
                     .filter(|source| source.kind != ProjectSourceKind::Unknown)
                     .map(|source| source.id.clone())
                     .collect();
-                let resolved = resolve_exclusions(&root, &records, &ids, &set, |record| {
+                set = replaced_exclusions(&root, &records, &ids, set, replacements, |record| {
                     original_text(record, &config, cache)
                 })?;
-                let mut seen = BTreeSet::new();
-                let mut entries: BTreeMap<_, _> = std::mem::take(&mut set.entries)
-                    .into_iter()
-                    .map(|entry| (entry.source_id.clone(), entry))
-                    .collect();
-                let by_path: BTreeMap<_, _> = records
-                    .iter()
-                    .map(|record| (canonical_or_original(record.source_path.clone()), record))
-                    .collect();
-                for replacement in replacements {
-                    let path = canonical_or_original(replacement.source_path);
-                    if !seen.insert(path.clone()) {
-                        return Err(
-                            "A text occurs more than once in the exclusion replacement request."
-                                .into(),
-                        );
-                    }
-                    let id = stable_project_source_id(&root, &path);
-                    if let Some(old_entry) = resolved.entry_for(&path) {
-                        entries.remove(&old_entry.source_id);
-                    }
-                    if replacement.ranges.is_empty() {
-                        entries.remove(&id);
-                        continue;
-                    }
-                    let record = by_path.get(&path).ok_or_else(|| {
-                        format!("Text is not registered in this project: {}", path.display())
-                    })?;
-                    let original = original_text(record, &config, cache)?;
-                    let mut replacement_set = corpuswright_core::preparation::exclusions::PreparationExclusionSet::default();
-                    replacement_set.replace(id.clone(), &original, replacement.ranges)?;
-                    entries.insert(
-                        id,
-                        replacement_set
-                            .entries
-                            .pop()
-                            .expect("non-empty validated replacement"),
-                    );
-                }
-                set.entries = entries.into_values().collect();
-                set.canonicalise()?;
             }
             None => set.entries.clear(),
         }
@@ -212,6 +171,58 @@ fn update_exclusions(
     cache.preparation_report(&config)
 }
 
+/// The decision set after replacing the ranges of the given texts. A text whose
+/// ranges are empty loses its decisions, including those found through its checksum.
+fn replaced_exclusions(
+    root: &Path,
+    records: &[DocumentRecord],
+    present_ids: &BTreeSet<String>,
+    mut set: PreparationExclusionSet,
+    replacements: Vec<PreparationExclusions>,
+    mut original: impl FnMut(&DocumentRecord) -> Result<String, String>,
+) -> Result<PreparationExclusionSet, String> {
+    let resolved = resolve_exclusions(root, records, present_ids, &set, &mut original)?;
+    let mut entries: BTreeMap<_, _> = std::mem::take(&mut set.entries)
+        .into_iter()
+        .map(|entry| (entry.source_id.clone(), entry))
+        .collect();
+    let by_path: BTreeMap<_, _> = records
+        .iter()
+        .map(|record| (canonical_or_original(record.source_path.clone()), record))
+        .collect();
+    let mut seen = BTreeSet::new();
+    for replacement in replacements {
+        let path = canonical_or_original(replacement.source_path);
+        if !seen.insert(path.clone()) {
+            return Err(
+                "A text occurs more than once in the exclusion replacement request.".into(),
+            );
+        }
+        let id = stable_project_source_id(root, &path);
+        if let Some(old_entry) = resolved.entry_for(&path) {
+            entries.remove(&old_entry.source_id);
+        }
+        if replacement.ranges.is_empty() {
+            entries.remove(&id);
+            continue;
+        }
+        let record = by_path
+            .get(&path)
+            .ok_or_else(|| format!("Text is not registered in this project: {}", path.display()))?;
+        let mut replaced = PreparationExclusionSet::default();
+        replaced.replace(id, &original(record)?, replacement.ranges)?;
+        entries.extend(
+            replaced
+                .entries
+                .into_iter()
+                .map(|entry| (entry.source_id.clone(), entry)),
+        );
+    }
+    set.entries = entries.into_values().collect();
+    set.canonicalise()?;
+    Ok(set)
+}
+
 fn original_text(
     record: &DocumentRecord,
     config: &CleaningConfig,
@@ -219,4 +230,101 @@ fn original_text(
 ) -> Result<String, String> {
     document_text_for_record(record, config, DocumentTextMode::Original, Some(cache))
         .map(|document| document.text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use corpuswright_core::corpus::scan_directory;
+    use corpuswright_core::preparation::inspection::PreparationLineRange;
+
+    fn chosen(path: &Path, ranges: &[(usize, usize)]) -> PreparationExclusions {
+        PreparationExclusions {
+            source_path: path.to_path_buf(),
+            ranges: ranges
+                .iter()
+                .map(|&(start, end)| PreparationLineRange { start, end })
+                .collect(),
+        }
+    }
+
+    fn replace(
+        root: &Path,
+        set: &PreparationExclusionSet,
+        replacements: Vec<PreparationExclusions>,
+    ) -> Result<PreparationExclusionSet, String> {
+        let records = scan_directory(root).unwrap().files;
+        let ids = records
+            .iter()
+            .map(|record| stable_project_source_id(root, &record.source_path))
+            .collect();
+        replaced_exclusions(root, &records, &ids, set.clone(), replacements, |record| {
+            std::fs::read_to_string(&record.source_path).map_err(|error| error.to_string())
+        })
+    }
+
+    #[test]
+    fn replacing_ranges_changes_only_the_texts_it_names() {
+        let root = std::env::temp_dir().join(format!(
+            "corpuswright-replace-exclusions-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        let (a, b) = (root.join("a.txt"), root.join("b.txt"));
+        std::fs::write(&a, "notice\nbody\nfooter").unwrap();
+        std::fs::write(&b, "notice\nother body").unwrap();
+        let none = PreparationExclusionSet::default();
+
+        let both = replace(
+            &root,
+            &none,
+            vec![chosen(&a, &[(2, 2), (0, 0)]), chosen(&b, &[(0, 0)])],
+        )
+        .unwrap();
+        assert_eq!(both.entries.len(), 2);
+
+        // Naming one text leaves the other as it was; no ranges means no decision.
+        let one = replace(&root, &both, vec![chosen(&a, &[])]).unwrap();
+        assert_eq!(one.entries.len(), 1);
+        assert_eq!(
+            one.entries[0].source_id,
+            stable_project_source_id(&root, &b)
+        );
+        assert_eq!(
+            replace(&root, &one, vec![chosen(&a, &[(0, 0), (2, 2)])])
+                .unwrap()
+                .digest(),
+            both.digest()
+        );
+
+        // A moved text keeps one decision: the new choice takes the place of the old entry.
+        let moved = root.join("moved.txt");
+        std::fs::rename(&a, &moved).unwrap();
+        let after = replace(&root, &both, vec![chosen(&moved, &[(1, 1)])]).unwrap();
+        assert_eq!(after.entries.len(), 2);
+        assert!(
+            after
+                .entries
+                .iter()
+                .all(|entry| entry.source_id != stable_project_source_id(&root, &a))
+        );
+        assert_eq!(
+            replace(&root, &both, vec![chosen(&moved, &[])])
+                .unwrap()
+                .entries
+                .len(),
+            1
+        );
+
+        for wrong in [
+            vec![chosen(&b, &[(0, 0)]), chosen(&b, &[(1, 1)])],
+            vec![chosen(&b, &[(1, 2)])],
+            vec![chosen(&root.join("absent.txt"), &[(0, 0)])],
+        ] {
+            assert!(replace(&root, &both, wrong).is_err());
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
