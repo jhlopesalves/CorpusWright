@@ -14,6 +14,7 @@ const desktopRoot = path.resolve(scriptDir, "..");
 const srcRoot = path.join(desktopRoot, "src");
 const wrightTokensPath = path.join(srcRoot, "styles/foundations/wright-tokens.css");
 const themesPath = path.join(srcRoot, "styles/foundations/themes.css");
+const frameColoursPath = path.join(srcRoot, "styles/foundations/frame-colours.css");
 const figurePalettesPath = path.join(srcRoot, "styles/foundations/figure-palettes.css");
 const appearancePath = path.join(srcRoot, "app/appearance.ts");
 const rawColourPattern = /(?<!&)#(?:[0-9a-fA-F]{3,8})\b|rgba?\([^)\n]+\)|hsla?\([^)\n]+\)/g;
@@ -137,7 +138,7 @@ for (const mode of ["theme", "colorBlind", "monochrome"]) {
 }
 
 const scannedFiles = [
-  ...graph.modules.filter(module => module.path !== themesPath && module.path !== wrightTokensPath).map(module => ({ path: module.path, contents: module.contents })),
+  ...graph.modules.filter(module => ![themesPath, wrightTokensPath, frameColoursPath].includes(module.path)).map(module => ({ path: module.path, contents: module.contents })),
   { path: path.join(desktopRoot, "index.html"), contents: await readFile(path.join(desktopRoot, "index.html"), "utf8") },
   ...await Promise.all((await collectSourceFiles(srcRoot)).map(async filePath => ({ path: filePath, contents: await readFile(filePath, "utf8") }))),
 ];

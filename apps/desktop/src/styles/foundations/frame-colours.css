@@ -1,0 +1,70 @@
+/* Colours of the application frame: the bar and the menu it opens. No screen below the bar uses them. */
+[data-theme="wright-light"],
+[data-theme="wright-dark"] {
+  --cw-frame-bar: #14202e;
+  --cw-frame-edge: transparent;
+  --cw-frame-name: #eef3f9;
+  --cw-frame-control: #cfdbe8;
+  --cw-frame-control-active: #ffffff;
+  --cw-frame-control-active-surface: #243446;
+  --cw-frame-view: #b9c8d8;
+  --cw-frame-view-active: #ffffff;
+  --cw-frame-current-line: #8fc3ff;
+  --cw-frame-unavailable: #8496a9;
+  --cw-frame-divider: #3a4d61;
+  --cw-frame-focus: #8fc3ff;
+  --cw-frame-menu-shadow: 0 18px 50px #0b162447;
+}
+
+[data-theme="wright-light"] {
+  --cw-frame-menu: #ffffff;
+  --cw-frame-menu-text: #1a2532;
+  --cw-frame-menu-muted: #566374;
+  --cw-frame-menu-line: #e2e8ee;
+  --cw-frame-menu-hover: #f2f5f8;
+  --cw-frame-menu-focus: #0a5cbd;
+}
+
+[data-theme="wright-dark"] {
+  --cw-frame-menu: #141d27;
+  --cw-frame-menu-text: #eef3f9;
+  --cw-frame-menu-muted: #a7b6c7;
+  --cw-frame-menu-line: #2b3949;
+  --cw-frame-menu-hover: #1b2733;
+  --cw-frame-menu-focus: #8fc3ff;
+}
+
+[data-theme="high-contrast-light"],
+[data-theme="high-contrast-dark"] {
+  --cw-frame-bar: #000000;
+  --cw-frame-edge: #ffffff;
+  --cw-frame-name: #ffffff;
+  --cw-frame-control: #ffffff;
+  --cw-frame-control-active: #000000;
+  --cw-frame-control-active-surface: #ffffff;
+  --cw-frame-view: #ffffff;
+  --cw-frame-view-active: #ffe45e;
+  --cw-frame-current-line: #ffe45e;
+  --cw-frame-unavailable: #b8b8b8;
+  --cw-frame-divider: #9b9b9b;
+  --cw-frame-focus: #ffe45e;
+  --cw-frame-menu-shadow: none;
+}
+
+[data-theme="high-contrast-light"] {
+  --cw-frame-menu: #ffffff;
+  --cw-frame-menu-text: #000000;
+  --cw-frame-menu-muted: #202020;
+  --cw-frame-menu-line: #000000;
+  --cw-frame-menu-hover: #e5e5e5;
+  --cw-frame-menu-focus: #000000;
+}
+
+[data-theme="high-contrast-dark"] {
+  --cw-frame-menu: #000000;
+  --cw-frame-menu-text: #ffffff;
+  --cw-frame-menu-muted: #e6e6e6;
+  --cw-frame-menu-line: #ffffff;
+  --cw-frame-menu-hover: #333333;
+  --cw-frame-menu-focus: #ffe45e;
+}
