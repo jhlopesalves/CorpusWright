@@ -7,7 +7,9 @@ use crate::features::project;
 use corpuswright_core::export::{ExportError, ExportOptions, ExportReport, export_corpus};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::preparation::inspection::{
-    CleaningRuleEffect, PreparationExclusions, PreparationRule, cleaning_rule_effect,
+    CleaningRuleEffect, PreparationBlock, PreparationExclusions, PreparationLineRange,
+    PreparationRule, PreparationTextSummary, cleaning_rule_effect, preparation_blocks,
+    preparation_text_summaries,
 };
 use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactScanConfig, RepeatedArtifactScanError, RepeatedArtifactScanReport,
@@ -374,4 +376,48 @@ pub(crate) fn cleaning_rule_effect_command(
         &inventory,
     )?;
     cleaning_rule_effect(&records, &cleaning_config, rule, &exclusions, Some(&*cache))
+}
+
+#[tauri::command(async)]
+pub(crate) fn preparation_blocks_command(
+    source_path: PathBuf,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
+    cleaning_config: CleaningConfig,
+    ranges: Vec<PreparationLineRange>,
+    cache: tauri::State<'_, ExtractionCache>,
+) -> Result<Vec<PreparationBlock>, String> {
+    let records = corpus.records_for_paths(vec![source_path], corpus_version)?;
+    let record = records
+        .first()
+        .ok_or_else(|| "Text is not in the current corpus.".to_string())?;
+    preparation_blocks(record, &cleaning_config, &ranges, Some(&*cache))
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command(async)]
+pub(crate) fn preparation_text_summaries_command(
+    indices: Option<Vec<usize>>,
+    source_paths: Option<Vec<String>>,
+    root_path: Option<String>,
+    all_matching_query: Option<String>,
+    excluded_source_ids: Option<Vec<String>>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
+    cleaning_config: CleaningConfig,
+    exclusions: Vec<PreparationExclusions>,
+    cache: tauri::State<'_, ExtractionCache>,
+    inventory: tauri::State<'_, project::ProjectSourceInventoryState>,
+) -> Result<Vec<PreparationTextSummary>, String> {
+    let records = preparation_records(
+        indices,
+        source_paths,
+        root_path,
+        all_matching_query,
+        excluded_source_ids,
+        corpus_version,
+        &corpus,
+        &inventory,
+    )?;
+    preparation_text_summaries(&records, &cleaning_config, &exclusions, Some(&*cache))
 }

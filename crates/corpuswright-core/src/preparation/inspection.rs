@@ -1,12 +1,13 @@
 //! Transient inspection of cleaning effects and location-specific exclusions.
-use super::ordered_records;
+use super::{ordered_records, words};
 use crate::CleaningConfig;
-use crate::corpus::DocumentRecord;
+use crate::corpus::{DocumentRecord, DocumentType};
 use crate::sources::cache::{
     CacheEntry, DocumentText, DocumentTextMode, ExtractionCache, document_text_for_record,
     document_text_from_cache_entry,
 };
 use serde::{Deserialize, Serialize};
+use similar::{Algorithm, DiffOp, capture_diff_slices};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -91,6 +92,40 @@ pub struct PreparationExclusions {
     pub ranges: Vec<PreparationLineRange>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PreparationBlockKind {
+    Kept,
+    Cut,
+    Changed,
+}
+
+/// A contiguous block of original lines. For a changed block, `was` contains
+/// the original and `lines` the replacement. Otherwise `lines` is the original.
+/// An insertion has an empty `was` and is anchored at the next original line
+/// (or one past the end). A replacement split by an explicit exclusion carries
+/// its new lines once, in the first changed block.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct PreparationBlock {
+    pub kind: PreparationBlockKind,
+    pub start: usize,
+    pub lines: Vec<String>,
+    pub was: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PreparationTextSummary {
+    pub source_path: PathBuf,
+    pub lines: usize,
+    pub before: usize,
+    pub after: usize,
+    pub spans: Vec<PreparationLineRange>,
+}
+
 /// Count one rule's effects after any transient location-specific exclusions.
 pub fn cleaning_rule_effect(
     records: &[DocumentRecord],
@@ -147,6 +182,46 @@ pub fn cleaning_rule_effect(
     Ok(effect)
 }
 
+/// Compare the original text with the output of the normal document cleaner.
+pub fn preparation_blocks(
+    record: &DocumentRecord,
+    config: &CleaningConfig,
+    ranges: &[PreparationLineRange],
+    cache: Option<&ExtractionCache>,
+) -> Result<Vec<PreparationBlock>, String> {
+    let raw = document_text_for_record(record, config, DocumentTextMode::Original, cache)?;
+    let original: Vec<_> = raw.text.lines().collect();
+    let cut = cut_lines(original.len(), ranges)?;
+    let cleaned = inspection_text(record, &raw, &original, &cut, config, cache)?;
+    Ok(diff_blocks(&original, &cut, &cleaned))
+}
+
+/// Compute original and cleaned lexical counts for each selected text.
+pub fn preparation_text_summaries(
+    records: &[DocumentRecord],
+    config: &CleaningConfig,
+    exclusions: &[PreparationExclusions],
+    cache: Option<&ExtractionCache>,
+) -> Result<Vec<PreparationTextSummary>, String> {
+    let exclusions = exclusions_by_path(records, exclusions)?;
+    ordered_records(records)
+        .into_iter()
+        .map(|record| {
+            let raw = document_text_for_record(record, config, DocumentTextMode::Original, cache)?;
+            let original: Vec<_> = raw.text.lines().collect();
+            let cut = cut_lines(original.len(), ranges_for(&exclusions, &record.source_path))?;
+            let cleaned = inspection_text(record, &raw, &original, &cut, config, cache)?;
+            Ok(PreparationTextSummary {
+                source_path: record.source_path.clone(),
+                lines: original.len(),
+                before: words(&raw.text),
+                after: words(&cleaned),
+                spans: excluded_ranges(&cut),
+            })
+        })
+        .collect()
+}
+
 fn exclusions_by_path<'a>(
     records: &[DocumentRecord],
     exclusions: &'a [PreparationExclusions],
@@ -191,6 +266,21 @@ fn cut_lines(count: usize, ranges: &[PreparationLineRange]) -> Result<Vec<bool>,
     Ok(cut)
 }
 
+fn excluded_ranges(cut: &[bool]) -> Vec<PreparationLineRange> {
+    let mut ranges: Vec<PreparationLineRange> = Vec::new();
+    for (at, excluded) in cut.iter().enumerate() {
+        if !excluded {
+            continue;
+        }
+        if let Some(last) = ranges.last_mut().filter(|last| last.end + 1 == at) {
+            last.end = at;
+        } else {
+            ranges.push(PreparationLineRange { start: at, end: at });
+        }
+    }
+    ranges
+}
+
 fn retained_text(original: &[&str], cut: &[bool]) -> String {
     original
         .iter()
@@ -198,6 +288,111 @@ fn retained_text(original: &[&str], cut: &[bool]) -> String {
         .filter_map(|(line, excluded)| (!excluded).then_some(*line))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The unexcluded preview follows the same extraction and cleaning route as
+/// analysis, including extraction-time DOCX options. Exclusions refer to the
+/// original extraction and are applied before normal cleaning.
+fn inspection_text(
+    record: &DocumentRecord,
+    raw: &DocumentText,
+    original: &[&str],
+    cut: &[bool],
+    config: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
+) -> Result<String, String> {
+    if !cut.iter().any(|excluded| *excluded) {
+        return document_text_for_record(record, config, DocumentTextMode::Processed, cache)
+            .map(|document| document.text);
+    }
+    if record.document_type == DocumentType::Docx {
+        let extraction_config = CleaningConfig {
+            remove_headers: config.remove_headers,
+            remove_footers: config.remove_footers,
+            remove_footnotes: config.remove_footnotes,
+            remove_endnotes: config.remove_endnotes,
+            remove_comments: config.remove_comments,
+            remove_table_of_contents: config.remove_table_of_contents,
+            table_extraction_strategy: config.table_extraction_strategy,
+            ..Default::default()
+        };
+        if extraction_config != CleaningConfig::default() {
+            let configured = document_text_for_record(
+                record,
+                &extraction_config,
+                DocumentTextMode::Processed,
+                cache,
+            )?;
+            if configured.text != raw.text {
+                let retained = project_docx_exclusions(original, cut, &configured.text)?;
+                return processed_text(record, raw, &retained, cut, config);
+            }
+        }
+    }
+    processed_text(record, raw, &retained_text(original, cut), cut, config)
+}
+
+/// Project original-line exclusions through DOCX extraction-time deletions or
+/// table reformatting. Refuse an ambiguous partial replacement or a repeated
+/// line whose surviving occurrence cannot be identified from the extraction.
+fn project_docx_exclusions(
+    original: &[&str],
+    cut: &[bool],
+    configured: &str,
+) -> Result<String, String> {
+    let after: Vec<_> = configured.lines().collect();
+    let mut counts = BTreeMap::<&str, (usize, usize, usize)>::new();
+    for (&line, excluded) in original.iter().zip(cut) {
+        let count = counts.entry(line).or_default();
+        count.0 += 1;
+        count.1 += usize::from(*excluded);
+    }
+    for &line in &after {
+        counts.entry(line).or_default().2 += 1;
+    }
+    let ambiguous = "DOCX extraction changed the selected line locations ambiguously. The exclusions could not be applied safely.";
+    if counts.values().any(|&(original, selected, retained)| {
+        selected > 0 && selected < original && retained != original
+    }) {
+        return Err(ambiguous.into());
+    }
+    let mut kept = Vec::new();
+    for op in capture_diff_slices(Algorithm::Patience, original, &after) {
+        match op {
+            DiffOp::Equal {
+                old_index,
+                new_index,
+                len,
+            } => {
+                kept.extend(
+                    after[new_index..new_index + len]
+                        .iter()
+                        .zip(&cut[old_index..old_index + len])
+                        .filter_map(|(line, excluded)| (!excluded).then_some(*line)),
+                );
+            }
+            DiffOp::Replace {
+                old_index,
+                old_len,
+                new_index,
+                new_len,
+            } => {
+                let selected = &cut[old_index..old_index + old_len];
+                if selected.iter().all(|excluded| *excluded) {
+                    continue;
+                }
+                if selected.iter().any(|excluded| *excluded) {
+                    return Err(ambiguous.into());
+                }
+                kept.extend_from_slice(&after[new_index..new_index + new_len]);
+            }
+            DiffOp::Insert {
+                new_index, new_len, ..
+            } => kept.extend_from_slice(&after[new_index..new_index + new_len]),
+            DiffOp::Delete { .. } => {}
+        }
+    }
+    Ok(kept.join("\n"))
 }
 
 /// Use the application's actual document cleaner, retaining reliable page
@@ -237,4 +432,139 @@ fn processed_text(
         page_texts,
     };
     Ok(document_text_from_cache_entry(record, config, DocumentTextMode::Processed, entry).text)
+}
+
+fn diff_blocks(original: &[&str], cut: &[bool], cleaned: &str) -> Vec<PreparationBlock> {
+    use PreparationBlockKind::{Changed, Cut, Kept};
+    let kept: Vec<_> = (0..original.len()).filter(|&at| !cut[at]).collect();
+    let before: Vec<_> = kept.iter().map(|&at| original[at]).collect();
+    let after: Vec<_> = cleaned.lines().collect();
+    let mut state = vec![(Cut, None); original.len()];
+    let mut insertions = BTreeMap::new();
+    for op in capture_diff_slices(Algorithm::Patience, &before, &after) {
+        match op {
+            DiffOp::Equal { old_index, len, .. } => {
+                for &at in &kept[old_index..old_index + len] {
+                    state[at] = (Kept, None);
+                }
+            }
+            DiffOp::Replace {
+                old_index,
+                old_len,
+                new_index,
+                new_len,
+            } => {
+                for &at in &kept[old_index..old_index + old_len] {
+                    state[at] = (Changed, Some((new_index, new_len)));
+                }
+            }
+            DiffOp::Insert {
+                old_index,
+                new_index,
+                new_len,
+            } => {
+                let anchor = kept.get(old_index).copied().unwrap_or(original.len());
+                let lines = after[new_index..new_index + new_len]
+                    .iter()
+                    .map(|line| line.to_string())
+                    .collect::<Vec<_>>();
+                insertions
+                    .entry(anchor)
+                    .or_insert_with(Vec::new)
+                    .extend(lines);
+            }
+            DiffOp::Delete { .. } => {}
+        }
+    }
+    let mut blocks: Vec<PreparationBlock> = Vec::new();
+    let mut last = None;
+    let mut emitted_replacements = std::collections::HashSet::new();
+    for (at, line) in original.iter().enumerate() {
+        if let Some(lines) = insertions.remove(&at) {
+            blocks.push(PreparationBlock {
+                kind: Changed,
+                start: at,
+                lines,
+                was: Vec::new(),
+            });
+            last = None;
+        }
+        // Blank lines removed incidentally by cleaning follow their preceding block.
+        let (kind, new) = if line.trim().is_empty() && state[at].0 == Cut && !cut[at] {
+            (
+                blocks.last().map_or(Kept, |block| {
+                    if block.kind == Changed {
+                        Kept
+                    } else {
+                        block.kind
+                    }
+                }),
+                None,
+            )
+        } else {
+            state[at]
+        };
+        if last != Some((kind, new)) {
+            blocks.push(PreparationBlock {
+                kind,
+                start: at,
+                lines: new
+                    .filter(|range| emitted_replacements.insert(*range))
+                    .map(|(from, len)| {
+                        after[from..from + len]
+                            .iter()
+                            .map(|line| line.to_string())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                was: Vec::new(),
+            });
+        }
+        last = Some((kind, new));
+        let block = blocks
+            .last_mut()
+            .expect("one block for every original line");
+        if kind == Changed {
+            block.was.push(line.to_string());
+        } else {
+            block.lines.push(line.to_string());
+        }
+    }
+    if let Some(lines) = insertions.remove(&original.len()) {
+        blocks.push(PreparationBlock {
+            kind: Changed,
+            start: original.len(),
+            lines,
+            was: Vec::new(),
+        });
+    }
+    blocks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inserted_lines_have_an_original_anchor() {
+        let blocks = diff_blocks(&["one", "two"], &[false, false], "one\ninserted\ntwo\nlast");
+        assert_eq!(blocks.len(), 4);
+        assert_eq!(blocks[1].kind, PreparationBlockKind::Changed);
+        assert_eq!(blocks[1].start, 1);
+        assert!(blocks[1].was.is_empty());
+        assert_eq!(blocks[1].lines, ["inserted"]);
+        assert_eq!(blocks[3].start, 2);
+        assert_eq!(blocks[3].lines, ["last"]);
+    }
+
+    #[test]
+    fn replacement_spanning_a_cut_reports_new_lines_once() {
+        let blocks = diff_blocks(&["one", "cut", "two"], &[false, true, false], "one two");
+        assert_eq!(blocks.len(), 3);
+        assert_eq!(blocks[0].lines, ["one two"]);
+        assert_eq!(blocks[0].was, ["one"]);
+        assert_eq!(blocks[1].kind, PreparationBlockKind::Cut);
+        assert_eq!(blocks[2].was, ["two"]);
+        assert!(blocks[2].lines.is_empty());
+    }
 }
