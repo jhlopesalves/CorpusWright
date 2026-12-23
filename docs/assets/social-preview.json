@@ -3,7 +3,7 @@
   "width": 1200,
   "height": 630,
   "source": "docs/assets/walkthrough/05-dispersion-light.png",
-  "sourceSha256": "0d7524e257768bd77422db98353fc13710c626d5d2322b097b4e9e61312ec523",
+  "sourceSha256": "098c59308792a0836f7fb7ee0a1ff35117ab6c878fcf9a492f00827aaeda39d0",
   "sourceCrop": {
     "x": 0,
     "y": 0,
@@ -12,6 +12,6 @@
   },
   "generator": "scripts/generate-social-preview.mjs",
   "generatorSha256": "78fb2dd39a2b0eb7c92386c18735c64babd9375b99c50857982e30e5c11ef9af",
-  "sha256": "41ee5542b777de9bb52d35a1dee22151ee797b077b00c7f45f78e7efce8c1c8f",
+  "sha256": "c438bdaab6a968cbc27651123b3be1160d1b403f396f148370eb779f0bb0961a",
   "provenance": "Public card composed from an unmodified crop of the walkthrough screenshot and locally bundled Wright fonts. The full-view source retains the application navigation, Analyse tools and Dispersion plane."
 }

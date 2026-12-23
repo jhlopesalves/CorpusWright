@@ -6,8 +6,8 @@
     "height": 1000,
     "deviceScaleFactor": 1
   },
-  "coreTree": "bdc8ccb92d8a239218ecc49193681e3f6c33f447",
-  "frontendTree": "84d910a73910a0acecf2beb3c15a8238290813b2",
+  "coreTree": "46c6be7273e3e282eeda219a0c44fdedda2fc156",
+  "frontendTree": "bcebd87bfd5e8d19f1f0e6db0a20ee16c8732199",
   "sourceChecksums": {
     "15114-pdf.pdf": "a4a127e6b94088faa394615cc4d2ef0790828db5b3de314520cdcd78b1d504ba",
     "57359-0.txt": "a92e523f6fd298b1e778230c99ad37e17e868ec9c04567e8896eceb05ee53bae",
@@ -112,8 +112,8 @@
       "stage": "02-artefacts",
       "asset": "02-artefacts-light.png",
       "theme": "wright-light",
-      "sha256": "dc2daee7191f33008c4ba4b0513d15f95df935bd0297c7f274869f74d8251b52",
-      "visibleTextSha256": "624b69f93a1797926b6f0e504086afa51b516f424690accfc6cb905e9515037d"
+      "sha256": "1c37c229836f332547a686d2d19bf044dd977db82eda83ba9d995e2318683195",
+      "visibleTextSha256": "b8be3d0801313c24da15ae8a47ca5d4ffbe9ad945c2e9833d266cdb105bc31d6"
     },
     {
       "stage": "03-cleaning",
@@ -126,28 +126,28 @@
       "stage": "04-counts",
       "asset": "04-counts-light.png",
       "theme": "wright-light",
-      "sha256": "4244622679f4ea150c934755cfb084b5dfb1f43e82c8d841280ccc825e85eb03",
+      "sha256": "8f357aa78ebf75eccf3ba3870926d86dd8dc8609d2be31364d00934f3bc9e111",
       "visibleTextSha256": "1d89728a4de1994b2800b19f36c09993ca4c7b09b4b22c66dda32e171d4700f1"
     },
     {
       "stage": "05-dispersion",
       "asset": "05-dispersion-light.png",
       "theme": "wright-light",
-      "sha256": "0d7524e257768bd77422db98353fc13710c626d5d2322b097b4e9e61312ec523",
+      "sha256": "098c59308792a0836f7fb7ee0a1ff35117ab6c878fcf9a492f00827aaeda39d0",
       "visibleTextSha256": "9cfd7b8763c1c470233906af30d38bddd832bb62e2c01fa50408983b38a761e2"
     },
     {
       "stage": "06-context",
       "asset": "06-context-light.png",
       "theme": "wright-light",
-      "sha256": "13866feea2a8b1ddc2ec8059b267fab46c75af7060c284d1b596f3abc2d900cf",
+      "sha256": "e995ccdc4bcbb7a8b180c999b307636983f646f8cf39e14622bacaae2ec880a6",
       "visibleTextSha256": "26c4b8d9f57e3b207c4678b722d72670c21f9facb2a3303b65d2c8c226eb535e"
     },
     {
       "stage": "06-distribution",
       "asset": "06-distribution-light.png",
       "theme": "wright-light",
-      "sha256": "3e80137c10e9834ba60ddc794eca1e5ace0ca7dfab95b1b861fc0f7b29518ae1",
+      "sha256": "a9e2561aec5397ec4603c2c2441afc40fa8f2000908c0a8eed922ffe7886d6bb",
       "visibleTextSha256": "26c4b8d9f57e3b207c4678b722d72670c21f9facb2a3303b65d2c8c226eb535e"
     },
     {
@@ -161,8 +161,8 @@
       "stage": "02-artefacts",
       "asset": "02-artefacts-dark.png",
       "theme": "wright-dark",
-      "sha256": "fc7009d521e3b82c42cb0ff2f161c619bd17093a01cd68c97b469c69ac9b0a54",
-      "visibleTextSha256": "8ab79169eaf26ae681e4ccfb1c35f20ced3a4a65b2805cd0a32a6bc45ea075dd"
+      "sha256": "14c3d4476e9909ffd1f1ee622b8f02349013373e10832fcd304689a124ad7757",
+      "visibleTextSha256": "88afe1e1bd50dcbe5b7b4eb398c2fc1c3afe967da18d11de3ec7b716658dcb55"
     },
     {
       "stage": "03-cleaning",
@@ -175,21 +175,21 @@
       "stage": "04-counts",
       "asset": "04-counts-dark.png",
       "theme": "wright-dark",
-      "sha256": "5754b2478c2870560861277604b00e47d145466e3e8fc6513cb5683e796647ba",
+      "sha256": "900a57e81dc9580f44407d8a66a33925eb348a09bb3a5580e4a0ac76bfd18b31",
       "visibleTextSha256": "eaced8d0baf5ecec9c912275bf89aa2b14b985ccdd60426717842b56532af7da"
     },
     {
       "stage": "05-dispersion",
       "asset": "05-dispersion-dark.png",
       "theme": "wright-dark",
-      "sha256": "26f07b2e75e8fb109f3963769714aca314a1175ca9912b787f6ee76707a905df",
+      "sha256": "615ab7e805599c2f8ac35acd2b05031f7ca8e8f222c6d660eaccf81f3223a275",
       "visibleTextSha256": "9e4af29d5564d52c3e9f137e0d58f9082ad1912b1e16f2cce0aa6aad16d82c57"
     },
     {
       "stage": "06-context",
       "asset": "06-context-dark.png",
       "theme": "wright-dark",
-      "sha256": "5a9cdac9bcf742e397a77ce8bcb3c080b1a3a388bb05a8158d3ecb9f1004fc2a",
+      "sha256": "4b56fdf3eae7f0cc8159f912cbd7e3c5f4e8c9db696a8a9a1eb3d727dca1b234",
       "visibleTextSha256": "43b12525ca32d620e7e2e62ba34faefdc666ff1bfc700dc2430f0f0760b670a1"
     },
     {
