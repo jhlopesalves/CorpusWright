@@ -7,6 +7,7 @@
 @import "./styles/foundations/wright-tokens.css";
 @import "./styles/foundations/themes.css";
 @import "./styles/foundations/frame-colours.css";
+@import "./styles/foundations/corpus-colours.css";
 @import "./styles/foundations/base.css";
 @import "./styles/layout/app-shell.css";
 @import "./styles/layout/workbenches.css";

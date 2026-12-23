@@ -11,6 +11,7 @@ const expectedModules = [
   "foundations/wright-tokens.css",
   "foundations/themes.css",
   "foundations/frame-colours.css",
+  "foundations/corpus-colours.css",
   "foundations/base.css",
   "layout/app-shell.css",
   "layout/workbenches.css",

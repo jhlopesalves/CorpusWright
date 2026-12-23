@@ -1,0 +1,170 @@
+/* Colours of the Corpus screen. The dark area at the top is the same in the light and dark variants. */
+[data-theme="wright-light"],
+[data-theme="wright-dark"] {
+  --cw-corpus-field: #14202e;
+  --cw-corpus-field-edge: transparent;
+  --cw-corpus-field-ink: #eef3f9;
+  --cw-corpus-field-text: #c9d6e3;
+  --cw-corpus-field-placeholder: #9fb1c4;
+  --cw-corpus-field-line: #40566d;
+  --cw-corpus-field-accent: #8fc3ff;
+  --cw-corpus-map-grid: #263647;
+  --cw-corpus-map-label: #8fa3b8;
+  --cw-corpus-map-word: #f3f7fb;
+  --cw-corpus-map-ring: #ffffff;
+  --cw-corpus-tip: #0c1622;
+  --cw-corpus-tip-ink: #eef3f9;
+  --cw-corpus-tip-edge: transparent;
+  --cw-corpus-tip-shadow: 0 8px 24px #00000066;
+  --cw-corpus-panel-shadow: -20px 0 60px #0b162447;
+  --cw-corpus-chosen-shadow: #0b162426;
+  --cw-corpus-map-0: #95eadd;
+  --cw-corpus-map-1: #84e2e7;
+  --cw-corpus-map-2: #7cd7f0;
+  --cw-corpus-map-3: #7acbf6;
+  --cw-corpus-map-4: #7fbdf8;
+  --cw-corpus-map-5: #88aff8;
+  --cw-corpus-map-6: #93a3f5;
+  --cw-corpus-map-7: #9e96ed;
+  --cw-corpus-map-8: #aa8be1;
+  --cw-corpus-map-9: #c08fdd;
+}
+
+[data-theme="wright-light"] {
+  --cw-corpus-surface: #ffffff;
+  --cw-corpus-ink: #1a2532;
+  --cw-corpus-soft: #566374;
+  --cw-corpus-line: #e2e8ee;
+  --cw-corpus-axis: #56637499;
+  --cw-corpus-wash: #f2f5f8;
+  --cw-corpus-hold: #e6edf5;
+  --cw-corpus-accent: #0a5cbd;
+  --cw-corpus-accent-wash: #e6f0fc;
+  --cw-corpus-quality: #1a62b8;
+  --cw-corpus-length: #14766b;
+  --cw-corpus-vocabulary: #5a48b5;
+  --cw-corpus-frequency: #4d701a;
+  --cw-corpus-dispersion: #8d3a80;
+  --cw-corpus-dispersion-0: #27887c;
+  --cw-corpus-dispersion-1: #008187;
+  --cw-corpus-dispersion-2: #00778e;
+  --cw-corpus-dispersion-3: #006d96;
+  --cw-corpus-dispersion-4: #0e61a0;
+  --cw-corpus-dispersion-5: #2a53a0;
+  --cw-corpus-dispersion-6: #374699;
+  --cw-corpus-dispersion-7: #41388f;
+  --cw-corpus-dispersion-8: #472b7e;
+  --cw-corpus-dispersion-9: #491e6c;
+}
+
+[data-theme="wright-dark"] {
+  --cw-corpus-surface: #141d27;
+  --cw-corpus-ink: #eef3f9;
+  --cw-corpus-soft: #a7b6c7;
+  --cw-corpus-line: #2b3949;
+  --cw-corpus-axis: #a7b6c799;
+  --cw-corpus-wash: #1b2733;
+  --cw-corpus-hold: #263647;
+  --cw-corpus-accent: #8fc3ff;
+  --cw-corpus-accent-wash: #1e3650;
+  --cw-corpus-quality: #8cbcf8;
+  --cw-corpus-length: #7fdccf;
+  --cw-corpus-vocabulary: #aaa0f6;
+  --cw-corpus-frequency: #b5d57c;
+  --cw-corpus-dispersion: #e2a3d6;
+  --cw-corpus-dispersion-0: #95eadd;
+  --cw-corpus-dispersion-1: #84e2e7;
+  --cw-corpus-dispersion-2: #7cd7f0;
+  --cw-corpus-dispersion-3: #7acbf6;
+  --cw-corpus-dispersion-4: #7fbdf8;
+  --cw-corpus-dispersion-5: #88aff8;
+  --cw-corpus-dispersion-6: #93a3f5;
+  --cw-corpus-dispersion-7: #9e96ed;
+  --cw-corpus-dispersion-8: #aa8be1;
+  --cw-corpus-dispersion-9: #c08fdd;
+}
+
+[data-theme="high-contrast-light"],
+[data-theme="high-contrast-dark"] {
+  --cw-corpus-field: #000000;
+  --cw-corpus-field-edge: #ffffff;
+  --cw-corpus-field-ink: #ffffff;
+  --cw-corpus-field-text: #ffffff;
+  --cw-corpus-field-placeholder: #e6e6e6;
+  --cw-corpus-field-line: #ffffff;
+  --cw-corpus-field-accent: #ffe45e;
+  --cw-corpus-map-grid: #555555;
+  --cw-corpus-map-label: #ffffff;
+  --cw-corpus-map-word: #ffffff;
+  --cw-corpus-map-ring: #ffe45e;
+  --cw-corpus-tip: #000000;
+  --cw-corpus-tip-ink: #ffffff;
+  --cw-corpus-tip-edge: #ffffff;
+  --cw-corpus-tip-shadow: none;
+  --cw-corpus-panel-shadow: none;
+  --cw-corpus-chosen-shadow: currentColor;
+  --cw-corpus-map-0: #95eadd;
+  --cw-corpus-map-1: #84e2e7;
+  --cw-corpus-map-2: #7cd7f0;
+  --cw-corpus-map-3: #7acbf6;
+  --cw-corpus-map-4: #7fbdf8;
+  --cw-corpus-map-5: #88aff8;
+  --cw-corpus-map-6: #93a3f5;
+  --cw-corpus-map-7: #9e96ed;
+  --cw-corpus-map-8: #aa8be1;
+  --cw-corpus-map-9: #c08fdd;
+}
+
+[data-theme="high-contrast-light"] {
+  --cw-corpus-surface: #ffffff;
+  --cw-corpus-ink: #000000;
+  --cw-corpus-soft: #202020;
+  --cw-corpus-line: #6b6b6b;
+  --cw-corpus-axis: #000000;
+  --cw-corpus-wash: #e5e5e5;
+  --cw-corpus-hold: #d9d9d9;
+  --cw-corpus-accent: #003c9e;
+  --cw-corpus-accent-wash: #e5e5e5;
+  --cw-corpus-quality: #003f94;
+  --cw-corpus-length: #00594f;
+  --cw-corpus-vocabulary: #3d2a9c;
+  --cw-corpus-frequency: #35500a;
+  --cw-corpus-dispersion: #6d1f62;
+  --cw-corpus-dispersion-0: #00594f;
+  --cw-corpus-dispersion-1: #00545a;
+  --cw-corpus-dispersion-2: #004d60;
+  --cw-corpus-dispersion-3: #004568;
+  --cw-corpus-dispersion-4: #00407a;
+  --cw-corpus-dispersion-5: #12377d;
+  --cw-corpus-dispersion-6: #22307c;
+  --cw-corpus-dispersion-7: #2f2776;
+  --cw-corpus-dispersion-8: #381f69;
+  --cw-corpus-dispersion-9: #3c1259;
+}
+
+[data-theme="high-contrast-dark"] {
+  --cw-corpus-surface: #000000;
+  --cw-corpus-ink: #ffffff;
+  --cw-corpus-soft: #e6e6e6;
+  --cw-corpus-line: #9b9b9b;
+  --cw-corpus-axis: #ffffff;
+  --cw-corpus-wash: #333333;
+  --cw-corpus-hold: #444444;
+  --cw-corpus-accent: #ffe45e;
+  --cw-corpus-accent-wash: #333333;
+  --cw-corpus-quality: #a8d0ff;
+  --cw-corpus-length: #8ff5e6;
+  --cw-corpus-vocabulary: #c9c2ff;
+  --cw-corpus-frequency: #cdf08c;
+  --cw-corpus-dispersion: #ffbdf1;
+  --cw-corpus-dispersion-0: #95eadd;
+  --cw-corpus-dispersion-1: #84e2e7;
+  --cw-corpus-dispersion-2: #7cd7f0;
+  --cw-corpus-dispersion-3: #7acbf6;
+  --cw-corpus-dispersion-4: #7fbdf8;
+  --cw-corpus-dispersion-5: #88aff8;
+  --cw-corpus-dispersion-6: #93a3f5;
+  --cw-corpus-dispersion-7: #9e96ed;
+  --cw-corpus-dispersion-8: #aa8be1;
+  --cw-corpus-dispersion-9: #c08fdd;
+}
