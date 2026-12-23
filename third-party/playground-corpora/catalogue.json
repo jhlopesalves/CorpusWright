@@ -152,6 +152,28 @@
       "openItems": ["Check a sample of transcripts for names that were not censored as yyy (scripts/list-playground-names.cjs)."]
     },
     {
+      "id": "c-oral-brasil-ii",
+      "name": "Brazilian formal and telephone speech (C-ORAL-BRASIL II)",
+      "language": "pt",
+      "status": "awaiting-files",
+      "holdReason": "The transcripts are downloaded by the maintainer through the form on the C-ORAL-BRASIL site, then checked for names and sensitive details before they are published. Only the formal and telephone parts are used. See c-oral-brasil-ii/SLOT.txt.",
+      "expectedTexts": 153,
+      "source": { "name": "C-ORAL-BRASIL II", "url": "https://www.c-oral-brasil.org/c-oral-brasil-ii.php", "maker": "Universidade Federal de Minas Gerais", "editors": "Heliana Mello and Tommaso Raso", "year": "2018", "doi": "10.21415/K00N-MG80" },
+      "licence": { "name": "CC BY-NC-SA 4.0", "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
+      "nonCommercial": true,
+      "nonCommercialNote": "CC BY-NC-SA 4.0. The site must stay free and without advertising, and the converted transcripts carry the same licence.",
+      "parts": {
+        "included": ["formal speech in natural contexts (74 sessions, 119,807 words)", "telephone (79 sessions, 31,308 words)"],
+        "excluded": ["media (101 recordings): Rede Globo authorised publication of only 51 of them"]
+      },
+      "sections": {},
+      "creditTemplate": "C-ORAL-BRASIL II (Mello & Raso, 2018), Universidade Federal de Minas Gerais, doi:10.21415/K00N-MG80, recording {basename}. CC BY-NC-SA 4.0. Transcript converted to plain text for CorpusWright.",
+      "openItems": [
+        "The project's statement on censoring names (yyy) was found for C-ORAL-BRASIL I only; check the transcripts for names and sensitive details (scripts/list-playground-names.cjs).",
+        "The media part stays out unless the 51 recordings Rede Globo authorised can be identified and their terms read."
+      ]
+    },
+    {
       "id": "nurc-sp",
       "name": "São Paulo speech (NURC-SP Corpus Mínimo)",
       "language": "pt",

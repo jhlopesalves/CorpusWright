@@ -115,7 +115,8 @@ licences.
 - **Component:** Records of the texts offered in the browser playground:
   American English (OANC), English on the web (AMALGUM), US presidents,
   Brazilian Portuguese (Carolina), British English, Machado de Assis and
-  Brazilian speech (C-ORAL-BRASIL I)
+  Brazilian speech (C-ORAL-BRASIL I, and the formal and telephone parts of
+  C-ORAL-BRASIL II)
 - **Licence:** None of these texts is covered by CorpusWright's MIT licence.
   Each corpus keeps its own licence, stated in its `NOTICE.txt`, and each
   text its own licence and credit line, recorded in its `texts.csv`. Some are

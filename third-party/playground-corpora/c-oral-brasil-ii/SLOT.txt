@@ -1,0 +1,45 @@
+C-ORAL-BRASIL II: what goes here and how
+
+This corpus adds a formal register beside C-ORAL-BRASIL I. Its files are not
+in the repository yet, because they are downloaded through the form on the
+project's site, which the maintainer fills in.
+
+1. Download
+   Fill in the form at https://www.c-oral-brasil.org/c-oral-brasil-ii.php and
+   download the transcripts.
+
+2. Which parts
+   Use the formal part (speech in natural contexts, 74 sessions, about
+   120,000 words) and the telephone part (79 sessions, about 31,000 words).
+   Leave the media part out: Rede Globo authorised the publication of only 51
+   of its 101 recordings.
+
+3. Where the files go
+   Put the formal and telephone transcripts, exactly as downloaded, in
+   .local-corpora/c-oral-brasil-ii/ at the repository root. That folder is
+   git-ignored, so the raw corpus is never committed. Expected: 153 sessions.
+
+4. Check for names and sensitive details before anything is published
+   node scripts/list-playground-names.cjs .local-corpora/c-oral-brasil-ii
+   lists every capitalised word that does not open a line, with how often and
+   in which files it occurs, and counts the "yyy" censoring marks per file.
+   The project's statement on censoring was found for C-ORAL-BRASIL I only, so
+   read a sample of these transcripts too. The formal part records
+   professionals at work: leave out a recording that carries a client's or a
+   patient's personal details, and censor any name that is not public as
+   "yyy" in the converted text.
+
+5. What the playground needs from each recording
+   One row in texts.csv (same columns as the other corpora), with:
+   file     recording/<session code as distributed>
+   section  Formal or Telephone
+   title    the session code and its situation
+   licence  CC BY-NC-SA 4.0
+   link     https://www.c-oral-brasil.org/c-oral-brasil-ii.php
+   credit   the credit line in NOTICE.txt, with the session code
+   status   ready only after the check; held otherwise
+   The plain text keeps the words of each utterance and "yyy", and drops
+   the speaker codes and the prosodic break marks ("/" and "//").
+
+6. Then set "status" in ../catalogue.json from "awaiting-files" to "ready".
+   scripts/check-playground-corpora.cjs refuses an empty corpus marked ready.
