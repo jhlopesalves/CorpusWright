@@ -13,6 +13,7 @@ mod corpus_profile;
 mod distribution;
 mod document_groups;
 mod frequency;
+mod group_frequency;
 mod input;
 mod overview;
 mod overview_distribution;
@@ -87,6 +88,10 @@ pub use frequency::{
     FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage, FrequencyQuery,
     FrequencySortKey, FrequencyTermItem, FrequencyTokenClass, LexFrequencyRow, PosFrequencyRow,
     SortDirection, query_annotated_frequency, query_frequency_list,
+};
+
+pub use group_frequency::{
+    GroupFrequencyQuery, GroupFrequencyResult, GroupFrequencyRow, query_group_frequencies,
 };
 
 pub use overview::{

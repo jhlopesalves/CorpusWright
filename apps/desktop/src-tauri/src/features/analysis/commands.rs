@@ -14,14 +14,15 @@ use corpuswright_core::analysis::{
     AnalysisDocumentPage, AnalysisDocumentSelection, AnnotatedFrequencyQuery,
     AnnotatedFrequencyResult, AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions,
     CorpusOverview, CorpusOverviewContext, CorpusProfile, DocumentGroup, FrequencyGroupMode,
-    FrequencyPage, FrequencyQuery, OverviewDistributionEvidencePage,
-    OverviewDistributionEvidenceQuery, OverviewDistributionQuery, OverviewDistributionResult,
-    TermDistributionPage, TermDistributionQuery, VocabularyMap,
+    FrequencyPage, FrequencyQuery, GroupFrequencyQuery, GroupFrequencyResult,
+    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery, OverviewDistributionQuery,
+    OverviewDistributionResult, TermDistributionPage, TermDistributionQuery, VocabularyMap,
     annotation_cache_availability_for_corpus, build_analysis_corpus,
     build_and_write_annotation_cache_with_reusable_surface_corpus, cleaning_config_signature,
     query_analysis_documents, query_annotated_frequency, query_annotated_term_distribution,
-    query_corpus_profile, query_document_groups, query_frequency_list, query_overview_distribution,
-    query_overview_distribution_evidence, query_term_distribution, query_vocabulary_map,
+    query_corpus_profile, query_document_groups, query_frequency_list, query_group_frequencies,
+    query_overview_distribution, query_overview_distribution_evidence, query_term_distribution,
+    query_vocabulary_map,
 };
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
@@ -519,6 +520,42 @@ pub(crate) async fn query_document_groups_command(
         .map_err(|error| format!("Document group query task failed: {error}"))
 }
 
+/// Owned input for the counts by document group. The command and the tests both build it with
+/// [`prepare_group_frequencies`].
+pub(crate) struct GroupFrequenciesRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+    query: GroupFrequencyQuery,
+}
+
+pub(crate) fn prepare_group_frequencies(
+    query: GroupFrequencyQuery,
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<GroupFrequenciesRequest, String> {
+    Ok(GroupFrequenciesRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+        query,
+    })
+}
+
+impl GroupFrequenciesRequest {
+    pub(crate) fn run(self) -> Result<GroupFrequencyResult, String> {
+        query_group_frequencies(&self.analysis_corpus, &self.query)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_group_frequencies_command(
+    query: GroupFrequencyQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<GroupFrequencyResult, String> {
+    let request = prepare_group_frequencies(query, &cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Group frequency query task failed: {error}"))?
+}
+
 #[tauri::command]
 pub(crate) async fn query_frequency_list_command(
     query: FrequencyQuery,
@@ -704,7 +741,7 @@ pub(crate) async fn query_annotated_term_distribution_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use corpuswright_core::analysis::resolve_analysis_input;
+    use corpuswright_core::analysis::{FrequencyTokenClass, resolve_analysis_input};
     use corpuswright_core::corpus::DocumentType;
     use corpuswright_core::preparation::cleaning::PdfOcrQuality;
     use corpuswright_core::project::sources::{
@@ -958,6 +995,67 @@ mod tests {
             [group("one", 5), group("two", 1)]
         );
         let _ = fs::remove_dir_all(root);
+    }
+
+    fn group_frequency_query(tokens: Vec<String>) -> GroupFrequencyQuery {
+        GroupFrequencyQuery {
+            tokens,
+            token_class: FrequencyTokenClass::Alphabetic,
+            group_by: FrequencyGroupMode::Surface,
+            case_fold: true,
+            language: None,
+            pos_filter: None,
+        }
+    }
+
+    #[test]
+    fn group_frequencies_require_a_current_analysis() {
+        assert_requires_current_analysis(|cleaning, analysis| {
+            prepare_group_frequencies(group_frequency_query(Vec::new()), cleaning, analysis)
+        });
+    }
+
+    #[test]
+    fn group_frequencies_follow_the_order_of_the_document_groups() {
+        let cleaning = CleaningConfig::default();
+        let analysis = ready_analysis_state(
+            &[
+                ("/texts/spoken/a.txt", "one Two two"),
+                ("/texts/written/b.txt", "two one one three"),
+            ],
+            &cleaning,
+        );
+        let groups = prepare_document_groups(&cleaning, &analysis).unwrap().run();
+        let query = |tokens: &[&str]| {
+            let tokens = tokens.iter().map(|token| token.to_string()).collect();
+            prepare_group_frequencies(group_frequency_query(tokens), &cleaning, &analysis)
+                .unwrap()
+                .run()
+        };
+
+        assert_eq!(
+            groups
+                .iter()
+                .map(|group| group.name.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("written"), Some("spoken")]
+        );
+        assert_eq!(
+            query(&["two", "one"])
+                .unwrap()
+                .rows
+                .into_iter()
+                .map(|row| (row.token, row.counts))
+                .collect::<Vec<_>>(),
+            [
+                ("two".to_string(), vec![1, 2]),
+                ("one".to_string(), vec![2, 1])
+            ]
+        );
+        assert_eq!(
+            query(&["one"; 501]).unwrap_err(),
+            "Counts by group are limited to 500 types at a time."
+        );
     }
 
     #[test]

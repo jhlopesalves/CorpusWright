@@ -28,8 +28,9 @@ use corpuswright_core::analysis::{
     DispersionRosterEntry, DispersionWitness, DispersionWitnessKind, DocumentGroup,
     FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage,
     FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
-    FrequencyTokenClass, LengthHistogramBin, LexFrequencyRow, MattrWitness,
-    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult, GroupFrequencyRow,
+    LengthHistogramBin, LexFrequencyRow, MattrWitness, OverviewDistributionBin,
+    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
     OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
     OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
@@ -1126,6 +1127,35 @@ fn main() {
     );
     export_type::<VocabularyMap>(&out_dir, &[], &[]);
     export_type::<DocumentGroup>(&out_dir, &[], &[]);
+    export_type::<GroupFrequencyQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "FrequencyTokenClass",
+                file: "FrequencyTokenClass",
+            },
+            TypeImport {
+                name: "FrequencyGroupMode",
+                file: "FrequencyGroupMode",
+            },
+        ],
+        &[],
+    );
+    export_type::<GroupFrequencyRow>(&out_dir, &[], &[]);
+    export_type::<GroupFrequencyResult>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "GroupFrequencyRow",
+                file: "GroupFrequencyRow",
+            },
+            TypeImport {
+                name: "FrequencyNotice",
+                file: "FrequencyNotice",
+            },
+        ],
+        &[],
+    );
     export_type::<corpuswright_core::analysis::ConcordancePhase>(&out_dir, &[], &[]);
     export_type::<corpuswright_core::analysis::ConcordanceProgress>(
         &out_dir,
