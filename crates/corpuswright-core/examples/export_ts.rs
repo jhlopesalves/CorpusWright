@@ -63,6 +63,10 @@ use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactScanError, RepeatedArtifactScanPhase, RepeatedArtifactScanProgress,
     RepeatedArtifactScanReport,
 };
+use corpuswright_core::preparation::repeated_passages::{
+    PassagePlace, PassagePosition, PassageScanConfig, RepeatedLine, RepeatedPassage,
+    RepeatedPassageReport,
+};
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
     ProjectSourceImportReview, ProjectSourceKind, ProjectSourceKindCounts, ProjectSourceManifest,
@@ -1442,6 +1446,52 @@ fn main() {
             TypeImport {
                 name: "RepeatedArtifactPromotion",
                 file: "RepeatedArtifactPromotion",
+            },
+        ],
+        &[],
+    );
+
+    export_type::<PassageScanConfig>(&out_dir, &[], &[]);
+    export_type::<PassagePlace>(&out_dir, &[], &[]);
+    export_type::<PassagePosition>(&out_dir, &[], &[]);
+    export_type::<RepeatedPassage>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PassagePosition",
+                file: "PassagePosition",
+            },
+            TypeImport {
+                name: "PassagePlace",
+                file: "PassagePlace",
+            },
+        ],
+        &[],
+    );
+    export_type::<RepeatedLine>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PassagePosition",
+                file: "PassagePosition",
+            },
+            TypeImport {
+                name: "PassagePlace",
+                file: "PassagePlace",
+            },
+        ],
+        &[],
+    );
+    export_type::<RepeatedPassageReport>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "RepeatedPassage",
+                file: "RepeatedPassage",
+            },
+            TypeImport {
+                name: "RepeatedLine",
+                file: "RepeatedLine",
             },
         ],
         &[],
