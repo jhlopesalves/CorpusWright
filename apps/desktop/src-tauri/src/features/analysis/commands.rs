@@ -16,11 +16,12 @@ use corpuswright_core::analysis::{
     CorpusOverview, CorpusOverviewContext, CorpusProfile, FrequencyGroupMode, FrequencyPage,
     FrequencyQuery, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
     OverviewDistributionQuery, OverviewDistributionResult, TermDistributionPage,
-    TermDistributionQuery, annotation_cache_availability_for_corpus, build_analysis_corpus,
-    build_and_write_annotation_cache_with_reusable_surface_corpus, cleaning_config_signature,
-    query_analysis_documents, query_annotated_frequency, query_annotated_term_distribution,
-    query_corpus_profile, query_frequency_list, query_overview_distribution,
-    query_overview_distribution_evidence, query_term_distribution,
+    TermDistributionQuery, VocabularyMap, annotation_cache_availability_for_corpus,
+    build_analysis_corpus, build_and_write_annotation_cache_with_reusable_surface_corpus,
+    cleaning_config_signature, query_analysis_documents, query_annotated_frequency,
+    query_annotated_term_distribution, query_corpus_profile, query_frequency_list,
+    query_overview_distribution, query_overview_distribution_evidence, query_term_distribution,
+    query_vocabulary_map,
 };
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
@@ -450,6 +451,42 @@ pub(crate) async fn query_corpus_profile_command(
         .map_err(|error| format!("Corpus profile query task failed: {error}"))
 }
 
+/// Owned input for the vocabulary map of the whole corpus. The command and the tests both build
+/// it with [`prepare_vocabulary_map`].
+pub(crate) struct VocabularyMapRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+    minimum_frequency: u64,
+}
+
+pub(crate) fn prepare_vocabulary_map(
+    minimum_frequency: u64,
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<VocabularyMapRequest, String> {
+    Ok(VocabularyMapRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+        minimum_frequency,
+    })
+}
+
+impl VocabularyMapRequest {
+    pub(crate) fn run(self) -> VocabularyMap {
+        query_vocabulary_map(&self.analysis_corpus, self.minimum_frequency)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_vocabulary_map_command(
+    minimum_frequency: u64,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<VocabularyMap, String> {
+    let request = prepare_vocabulary_map(minimum_frequency, &cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Vocabulary map query task failed: {error}"))
+}
+
 #[tauri::command]
 pub(crate) async fn query_frequency_list_command(
     query: FrequencyQuery,
@@ -771,6 +808,32 @@ mod tests {
         assert_eq!(profile.coverage_curve.last().unwrap().cumulative_share, 1.0);
         assert_eq!(profile.numeric_only_types.total_count, 1);
         assert_eq!(profile.widespread_types.total_count, 2);
+    }
+
+    #[test]
+    fn vocabulary_map_requires_a_current_analysis() {
+        assert_requires_current_analysis(|cleaning, analysis| {
+            prepare_vocabulary_map(10, cleaning, analysis)
+        });
+    }
+
+    #[test]
+    fn vocabulary_map_applies_the_requested_minimum_frequency() {
+        let cleaning = CleaningConfig::default();
+        let analysis = ready_analysis_state(
+            &[("a.txt", "one two two"), ("b.txt", "two 3 one four five")],
+            &cleaning,
+        );
+        let map = prepare_vocabulary_map(2, &cleaning, &analysis)
+            .unwrap()
+            .run();
+
+        assert_eq!(map.tokens, ["two", "one"]);
+        assert_eq!(map.frequencies, [3, 2]);
+        assert_eq!(map.document_frequencies, [2, 2]);
+        assert_eq!(map.dispersions.len(), 2);
+        assert_eq!(map.total_types, 2);
+        assert!(!map.truncated);
     }
 
     #[test]

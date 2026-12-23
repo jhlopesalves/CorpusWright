@@ -86,6 +86,7 @@ import type { OverviewDistributionQuery as GeneratedOverviewDistributionQuery } 
 import type { OverviewDistributionResult as GeneratedOverviewDistributionResult } from "../../generated/OverviewDistributionResult.js";
 import type { TermDistributionItem as GeneratedTermDistributionItem } from "../../generated/TermDistributionItem.js";
 import type { TermDistributionPage as GeneratedTermDistributionPage } from "../../generated/TermDistributionPage.js";
+import type { VocabularyMap as GeneratedVocabularyMap } from "../../generated/VocabularyMap.js";
 
 export type AnalysisInputSource = GeneratedAnalysisInputSource;
 export type AnalysisBuildPhase =
@@ -156,6 +157,7 @@ export type CorpusOverviewReading = GeneratedCorpusOverviewReading;
 export type CorpusOverviewBuild = GeneratedCorpusOverviewBuild;
 export type CorpusOverview = GeneratedCorpusOverview;
 export type CorpusProfile = GeneratedCorpusProfile;
+export type VocabularyMap = GeneratedVocabularyMap;
 
 export interface AnalysisBuildProgress {
   filesDone: number;
@@ -263,6 +265,13 @@ export function computeCorpusOverview(cleaningConfig: CleaningConfig): Promise<C
 
 export function queryCorpusProfile(cleaningConfig: CleaningConfig): Promise<CorpusProfile> {
   return invoke<CorpusProfile>("query_corpus_profile_command", { cleaningConfig });
+}
+
+export function queryVocabularyMap(
+  minimumFrequency: number,
+  cleaningConfig: CleaningConfig,
+): Promise<VocabularyMap> {
+  return invoke<VocabularyMap>("query_vocabulary_map_command", { minimumFrequency, cleaningConfig });
 }
 
 export function queryOverviewDistribution(

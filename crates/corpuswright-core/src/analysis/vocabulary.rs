@@ -1,12 +1,35 @@
-//! Reconstructs the types of the whole corpus from its surface index.
+//! Reconstructs the types of the whole corpus from its surface index and maps them for display.
 //!
 //! The index keeps surface forms, so the types that the overview counted are rebuilt by grouping
 //! surfaces under the corpus's own aggregation key. Totals therefore agree with the overview.
 
 use super::build::{AnalysisCorpus, AnalysisSurfaceTerm, compute_dispersion};
 use super::overview::compare_type_sample;
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
+use ts_rs::TS;
+
+/// Most types that one vocabulary map returns.
+const VOCABULARY_MAP_LIMIT: usize = 100_000;
+
+/// Frequency, document coverage and DP of the types that reach a minimum frequency.
+///
+/// The four arrays run in parallel, one position per type, highest frequency first.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VocabularyMap {
+    /// Types that reach the minimum frequency, including any left out of the arrays.
+    pub total_types: usize,
+    /// True when the arrays stop before the last of these types.
+    pub truncated: bool,
+    pub tokens: Vec<String>,
+    #[ts(type = "Array<number>")]
+    pub frequencies: Vec<u64>,
+    pub document_frequencies: Vec<usize>,
+    pub dispersions: Vec<f64>,
+}
 
 /// One type of the whole corpus, before any file selection.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +38,35 @@ pub(super) struct CorpusType {
     pub(super) frequency: u64,
     pub(super) document_frequency: usize,
     pub(super) dispersion: f64,
+}
+
+/// Maps the types of the whole corpus with at least `minimum_frequency` occurrences.
+pub fn query_vocabulary_map(corpus: &AnalysisCorpus, minimum_frequency: u64) -> VocabularyMap {
+    vocabulary_map(
+        ranked_corpus_types(corpus, minimum_frequency),
+        VOCABULARY_MAP_LIMIT,
+    )
+}
+
+fn vocabulary_map(mut types: Vec<CorpusType>, limit: usize) -> VocabularyMap {
+    let total_types = types.len();
+    types.truncate(limit);
+    let mut map = VocabularyMap {
+        total_types,
+        truncated: total_types > limit,
+        tokens: Vec::with_capacity(types.len()),
+        frequencies: Vec::with_capacity(types.len()),
+        document_frequencies: Vec::with_capacity(types.len()),
+        dispersions: Vec::with_capacity(types.len()),
+    };
+    for corpus_type in types {
+        map.tokens.push(corpus_type.token);
+        map.frequencies.push(corpus_type.frequency);
+        map.document_frequencies
+            .push(corpus_type.document_frequency);
+        map.dispersions.push(corpus_type.dispersion);
+    }
+    map
 }
 
 /// Returns every type with at least `minimum_frequency` occurrences, highest frequency first and

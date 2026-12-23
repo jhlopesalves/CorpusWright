@@ -14,7 +14,17 @@ assert.match(profile, /widespreadTypes: ProfileTypeList/);
 assert.match(generated("DispersionBand"), /maximumFrequency: number \| null/);
 assert.match(generated("DispersionBand"), /percentiles: DispersionPercentiles \| null/);
 
-for (const [name, command] of [["CorpusProfile", "query_corpus_profile_command"]]) {
+const map = generated("VocabularyMap");
+assert.match(map, /tokens: Array<string>/);
+for (const column of ["frequencies", "documentFrequencies", "dispersions"]) {
+  assert.match(map, new RegExp(`${column}: Array<number>`));
+}
+assert.match(map, /truncated: boolean/);
+
+for (const [name, command] of [
+  ["CorpusProfile", "query_corpus_profile_command"],
+  ["VocabularyMap", "query_vocabulary_map_command"],
+]) {
   assert.match(analysis, new RegExp(`generated/${name}\\.js`), `ipc.ts must consume generated ${name}`);
   assert.match(analysis, new RegExp(`invoke<${name}>\\("${command}"`), `ipc.ts must wrap ${command}`);
 }
