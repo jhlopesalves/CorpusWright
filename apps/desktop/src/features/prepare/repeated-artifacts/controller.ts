@@ -42,6 +42,7 @@ import {
   syncDraftCustomRemovalsFromConfig,
   syncRepeatedArtifactRulesSummary,
 } from "../cleaning/custom-removals.js";
+import { effectiveCleaningConfig } from "../cleaning/effective-config";
 import { removalRuleDuplicateKey } from "../cleaning/removal-rule-utils.js";
 import {
   ARTIFACT_CATEGORIES,
@@ -1112,7 +1113,7 @@ export function initRepeatedArtifactFinder(callbacks: RepeatedArtifactCallbacks)
           : null,
         corpusVersion: myVersion,
         config: config,
-        cleaningConfig: state.activeCleaningConfig,
+        cleaningConfig: effectiveCleaningConfig(),
       });
 
       if (myVersion !== state.currentCorpusVersion) return;
