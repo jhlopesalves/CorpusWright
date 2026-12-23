@@ -3,6 +3,7 @@ use crate::runtime::identity::{AnalysisGeneration, AnalysisGenerationSequence};
 use crate::runtime::sync::{read_checked, reset_to};
 use corpuswright_core::analysis::{AnalysisCorpus, CorpusOverview};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
+use corpuswright_core::sources::cache::ExtractionCache;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, RwLock};
 
@@ -54,6 +55,7 @@ pub(crate) struct AnalysisStateInner {
     pub(crate) progress: Option<AnalysisBuildProgressPayload>,
     pub(crate) error: Option<String>,
     pub(crate) corpus: Option<Arc<AnalysisCorpus>>,
+    pub(crate) preparation_cache: Option<ExtractionCache>,
 }
 
 impl AnalysisStateInner {
@@ -64,6 +66,7 @@ impl AnalysisStateInner {
             progress: None,
             error: None,
             corpus: None,
+            preparation_cache: None,
         }
     }
 }
@@ -93,7 +96,14 @@ impl AnalysisState {
         &self,
         cleaning_config: &CleaningConfig,
     ) -> Result<Arc<AnalysisCorpus>, String> {
-        let corpus = read_checked(&self.inner, ANALYSIS_STATE_RESOURCE)?
+        let inner = read_checked(&self.inner, ANALYSIS_STATE_RESOURCE)?;
+        if let Some(cache) = &inner.preparation_cache {
+            cache.validate_preparation_digest(cleaning_config)?;
+        }
+        if inner.state == AnalysisBuildStateKind::Stale {
+            return Err("The analysis corpus is stale because processing settings changed. Rebuild it before querying.".into());
+        }
+        let corpus = inner
             .corpus
             .clone()
             .ok_or_else(|| "Build the analysis corpus before querying it.".to_string())?;
@@ -114,6 +124,22 @@ impl AnalysisState {
             inner.corpus.clone()
         } else {
             None
+        }
+    }
+
+    /// Cancel ongoing work and prevent even an old configuration from querying
+    /// the corpus built before a persisted preparation decision changed.
+    pub(crate) fn mark_stale(&self) {
+        self.cancel.cancel();
+        let generation = self.next_generation();
+        if let Ok(mut inner) = self.inner.write() {
+            let was_built = inner.corpus.is_some()
+                || inner.state == AnalysisBuildStateKind::Building
+                || inner.state == AnalysisBuildStateKind::Stale;
+            *inner = AnalysisStateInner::not_built(generation);
+            if was_built {
+                inner.state = AnalysisBuildStateKind::Stale;
+            }
         }
     }
 
@@ -138,6 +164,16 @@ impl AnalysisState {
                 };
             }
         };
+        if let Some(cache) = &inner.preparation_cache
+            && let Err(error) = cache.validate_preparation_digest(cleaning_config)
+        {
+            return AnalysisBuildStatus {
+                state: AnalysisBuildStateKind::Stale,
+                progress: None,
+                error: Some(error),
+                overview: None,
+            };
+        }
         let stale = inner
             .corpus
             .as_ref()

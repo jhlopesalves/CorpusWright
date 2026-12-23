@@ -23,6 +23,9 @@ use crate::corpus::{DocumentRecord, DocumentType};
 use crate::preparation::cleaning::{
     CleaningConfig, PdfEmbeddedTextStrategy, PdfOcrQuality, PdfTextSource, TableExtractionStrategy,
 };
+use crate::preparation::exclusions::project_context::ProjectPreparation;
+use crate::preparation::exclusions::{PreparationExclusionReport, ResolvedPreparationExclusions};
+use crate::preparation::inspection::{PreparationLineRange, exclude_original_lines};
 use crate::sources::pdf::PdfExtractionOptions;
 use crate::sources::structured_document::StructuredDocument;
 use serde::{Deserialize, Serialize};
@@ -187,14 +190,24 @@ pub struct DocumentText {
     pub page_count: Option<usize>,
     pub page_texts: Option<Vec<String>>,
     pub cleaning_report: Option<crate::preparation::cleaning::CleaningReport>,
+    pub applied_exclusion_ranges: usize,
 }
 
 /// Thread-safe, size-limited cache for extracted text.
 #[derive(Clone)]
 pub struct ExtractionCache {
     inner: Arc<RwLock<CacheInner>>,
+    project: Arc<RwLock<Option<Arc<ProjectPreparation>>>>,
+    prepared: Option<PreparedExclusions>,
     max_total_bytes: usize,
     max_entry_bytes: usize,
+}
+
+#[derive(Clone)]
+struct PreparedExclusions {
+    project: Arc<ProjectPreparation>,
+    config: CleaningConfig,
+    resolved: Arc<ResolvedPreparationExclusions>,
 }
 
 struct CacheInner {
@@ -228,9 +241,113 @@ impl ExtractionCache {
                 order: VecDeque::new(),
                 total_bytes: 0,
             })),
+            project: Arc::new(RwLock::new(None)),
+            prepared: None,
             max_total_bytes,
             max_entry_bytes,
         }
+    }
+
+    /// Select the current project and invalidate decisions resolved for the previous corpus.
+    pub fn bind_preparation_project(&self, project: ProjectPreparation) {
+        *self.project.write().unwrap() = Some(Arc::new(project));
+    }
+
+    pub fn clear_preparation_project(&self) {
+        *self.project.write().unwrap() = None;
+    }
+
+    /// Freeze the validated decisions for a processing operation. Raw extraction
+    /// cache entries remain shared and retain their original extraction keys.
+    pub fn for_preparation(&self, config: &CleaningConfig) -> Result<Self, String> {
+        let project = self.bound_project();
+        let mut scoped = self.clone();
+        if let Some(project) = project {
+            if let Some(prepared) = &self.prepared
+                && Arc::ptr_eq(&prepared.project, &project)
+                && prepared.config == *config
+            {
+                return Ok(scoped);
+            }
+            scoped.prepared = Some(PreparedExclusions {
+                project: project.clone(),
+                config: config.clone(),
+                resolved: project.resolve(config, self, false)?,
+            });
+        } else if config.prepare_exclusions_digest.is_some() {
+            return Err("Preparation exclusions require a loaded project.".into());
+        } else {
+            scoped.prepared = None;
+        }
+        Ok(scoped)
+    }
+
+    /// The bound project, without keeping the binding locked. Resolving decisions
+    /// reads the binding again while holding the project's own locks, so a caller
+    /// that waited for those locks with the binding still locked could stop everything
+    /// as soon as another project was being opened.
+    fn bound_project(&self) -> Option<Arc<ProjectPreparation>> {
+        self.project.read().unwrap().clone()
+    }
+
+    /// Validate persisted decisions before serving an already-built analysis index.
+    pub fn validate_preparation_digest(&self, config: &CleaningConfig) -> Result<(), String> {
+        match self.bound_project() {
+            Some(project) => {
+                let current = project.validate_digest(config)?;
+                if let Some(prepared) = &self.prepared
+                    && prepared.resolved.report.set != current
+                {
+                    return Err("Preparation exclusions have changed applicability. Rebuild the analysis before querying.".into());
+                }
+                Ok(())
+            }
+            None if config.prepare_exclusions_digest.is_some() => {
+                Err("Preparation exclusions require a loaded project.".into())
+            }
+            None => Ok(()),
+        }
+    }
+
+    pub fn preparation_report(
+        &self,
+        config: &CleaningConfig,
+    ) -> Result<PreparationExclusionReport, String> {
+        let project = self.bound_project().ok_or_else(|| {
+            "Load the project before reviewing preparation exclusions.".to_string()
+        })?;
+        project.report(config, self)
+    }
+
+    /// Only apply a decision to precisely the original extraction that it identifies.
+    pub fn ranges_for_original(
+        &self,
+        record: &DocumentRecord,
+        original: &str,
+        config: &CleaningConfig,
+    ) -> Result<Vec<PreparationLineRange>, String> {
+        let scoped = self.for_preparation(config)?;
+        let Some(prepared) = &scoped.prepared else {
+            return Ok(Vec::new());
+        };
+        let Some(entry) = prepared.resolved.entry_for(&record.source_path) else {
+            return Ok(Vec::new());
+        };
+        if entry.extraction_sha256 != crate::support::hash::sha256_hex(original.as_bytes()) {
+            return Ok(Vec::new());
+        }
+        crate::preparation::exclusions::merge_ranges(
+            entry.ranges.clone(),
+            Some(original.lines().count()),
+        )
+    }
+
+    fn persisted_original(
+        &self,
+        record: &DocumentRecord,
+        config: &CleaningConfig,
+    ) -> Option<CacheEntry> {
+        self.bound_project()?.read_extraction(record, config)
     }
 
     /// Returns the text extracted for `record`, using the cache if possible.
@@ -304,6 +421,9 @@ impl ExtractionCache {
         cleaning_config: &CleaningConfig,
         entry: CacheEntry,
     ) {
+        if let Some(project) = self.bound_project() {
+            project.invalidate();
+        }
         let entry_bytes = cache_entry_bytes(&entry);
         let key = ExtractionKey::from_record(record, pdf_options, cleaning_config);
         let mut inner = self.inner.write().unwrap();
@@ -376,6 +496,7 @@ impl ExtractionCache {
 
     /// Clears all entries from the cache.
     pub fn clear(&self) {
+        self.clear_preparation_project();
         let mut inner = self.inner.write().unwrap();
         inner.entries.clear();
         inner.order.clear();
@@ -435,8 +556,13 @@ pub fn apply_document_processing(
     extracted_text: String,
     cleaning_config: &CleaningConfig,
     warnings: &mut Vec<String>,
-) -> String {
-    apply_document_processing_impl(
+) -> Result<String, String> {
+    if cleaning_config.prepare_exclusions_digest.is_some() {
+        return Err(
+            "Preparation exclusions require the original extraction and project context.".into(),
+        );
+    }
+    Ok(apply_document_processing_impl(
         record,
         extracted_text,
         cleaning_config,
@@ -444,7 +570,7 @@ pub fn apply_document_processing(
         None,
         None,
         false,
-    )
+    ))
 }
 
 fn apply_document_processing_impl(
@@ -470,7 +596,7 @@ fn apply_document_processing_impl(
 ///
 /// This keeps project-persisted PDF extractions on the same processing path as
 /// in-memory and freshly extracted source text.
-pub fn document_text_from_cache_entry(
+pub(crate) fn clean_document_entry(
     record: &DocumentRecord,
     cleaning_config: &CleaningConfig,
     mode: DocumentTextMode,
@@ -568,6 +694,85 @@ pub fn document_text_from_cache_entry(
         page_count,
         page_texts,
         cleaning_report,
+        applied_exclusion_ranges: 0,
+    }
+}
+
+/// Apply location-specific decisions to the original extraction before the existing
+/// cleaner. A configured DOCX extraction is projected through original coordinates.
+pub fn document_text_from_cache_entry(
+    record: &DocumentRecord,
+    cleaning_config: &CleaningConfig,
+    mode: DocumentTextMode,
+    raw_entry: CacheEntry,
+    cache: Option<&ExtractionCache>,
+) -> Result<DocumentText, String> {
+    if mode == DocumentTextMode::Original {
+        return Ok(clean_document_entry(
+            record,
+            cleaning_config,
+            mode,
+            raw_entry,
+        ));
+    }
+    let scoped = preparation_cache(cache, cleaning_config)?;
+    let Some(scoped) = scoped.as_ref() else {
+        return Ok(clean_document_entry(
+            record,
+            cleaning_config,
+            mode,
+            raw_entry,
+        ));
+    };
+    if cleaning_config.prepare_exclusions_digest.is_none() {
+        return Ok(clean_document_entry(
+            record,
+            cleaning_config,
+            mode,
+            raw_entry,
+        ));
+    }
+    let original = if record.document_type == DocumentType::Docx {
+        document_text_for_record(
+            record,
+            cleaning_config,
+            DocumentTextMode::Original,
+            Some(scoped),
+        )?
+    } else {
+        clean_document_entry(
+            record,
+            cleaning_config,
+            DocumentTextMode::Original,
+            raw_entry.clone(),
+        )
+    };
+    let ranges = scoped.ranges_for_original(record, &original.text, cleaning_config)?;
+    if ranges.is_empty() {
+        return Ok(clean_document_entry(
+            record,
+            cleaning_config,
+            mode,
+            raw_entry,
+        ));
+    }
+    let retained = exclude_original_lines(record, &original, &ranges, &raw_entry.extracted_text)?;
+    let mut result = clean_document_entry(record, cleaning_config, mode, retained);
+    result.applied_exclusion_ranges = ranges.len();
+    Ok(result)
+}
+
+/// Validate the active project's exclusion digest before a processing operation.
+pub fn preparation_cache(
+    cache: Option<&ExtractionCache>,
+    config: &CleaningConfig,
+) -> Result<Option<ExtractionCache>, String> {
+    match cache {
+        Some(cache) => cache.for_preparation(config).map(Some),
+        None if config.prepare_exclusions_digest.is_some() => {
+            Err("Preparation exclusions require a loaded project.".into())
+        }
+        None => Ok(None),
     }
 }
 
@@ -583,6 +788,17 @@ pub fn document_text_for_record(
     mode: DocumentTextMode,
     cache: Option<&ExtractionCache>,
 ) -> Result<DocumentText, String> {
+    let raw_entry = raw_document_entry(record, cleaning_config, mode, cache)?;
+    document_text_from_cache_entry(record, cleaning_config, mode, raw_entry, cache)
+}
+
+/// Resolve extraction options without applying the cleaning pipeline.
+pub(crate) fn raw_document_entry(
+    record: &DocumentRecord,
+    cleaning_config: &CleaningConfig,
+    mode: DocumentTextMode,
+    cache: Option<&ExtractionCache>,
+) -> Result<CacheEntry, String> {
     let pdf_options = if record.document_type == DocumentType::Pdf {
         Some(PdfExtractionOptions::raw_from_record_and_cleaning_config(
             record,
@@ -593,7 +809,12 @@ pub fn document_text_for_record(
     };
     let extraction_config = docx_config_for_document_text(record, mode, cleaning_config);
 
-    let raw_entry = if record.document_type == DocumentType::Pdf
+    let raw_entry = if let Some(entry) = cache
+        .and_then(|cache| cache.persisted_original(record, cleaning_config))
+        .filter(|_| record.document_type == DocumentType::Pdf)
+    {
+        entry
+    } else if record.document_type == DocumentType::Pdf
         && pdf_options.is_some_and(|options| options.text_source != PdfTextSource::EmbeddedText)
     {
         let cache = cache.ok_or_else(missing_materialised_ocr_message)?;
@@ -606,12 +827,7 @@ pub fn document_text_for_record(
         extract_text_from_record(record, pdf_options, &extraction_config)?
     };
 
-    Ok(document_text_from_cache_entry(
-        record,
-        cleaning_config,
-        mode,
-        raw_entry,
-    ))
+    Ok(raw_entry)
 }
 
 impl Default for ExtractionCache {

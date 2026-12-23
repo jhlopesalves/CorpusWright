@@ -251,6 +251,9 @@ pub(crate) fn prepare_project_pdf_sources_command(
         }
 
         update_project_source_extraction_results(&project_root, extraction_results)?;
+        let full =
+            project::load_project_source_records(project_root.to_string_lossy().into_owned())?;
+        crate::features::sources::bind_preparation_project(&project_root, &full.files, &cache)?;
 
         report.files = ordered_records;
         let version = corpus_state.load(None, report.files.clone());
@@ -281,6 +284,7 @@ pub(crate) fn extract_pdf_page_range_command(
     pdf_text_source: PdfTextSource,
     ocr_quality: PdfOcrQuality,
     max_chars_per_page: Option<usize>,
+    cache: tauri::State<'_, ExtractionCache>,
     page_cache: tauri::State<'_, PdfPageRangeCache>,
 ) -> Result<PdfPageRangeResult, String> {
     if page_count == 0 {
@@ -298,6 +302,69 @@ pub(crate) fn extract_pdf_page_range_command(
     let mut extraction_config = cleaning_config;
     extraction_config.pdf_text_source = pdf_text_source;
     extraction_config.pdf_ocr_quality = ocr_quality;
+
+    if extraction_config.prepare_exclusions_digest.is_some() {
+        // A page fragment cannot establish the checksum of an original extraction.
+        // When decisions exist, project the canonical processed document by page
+        // only when that full extraction and its page boundaries are available.
+        use corpuswright_core::sources::cache::{DocumentTextMode, document_text_for_record};
+        use corpuswright_core::sources::pdf::{PdfPageExtractionMethod, PdfPageRangePage};
+        let mut selected = record.clone();
+        selected.extraction_route = None;
+        selected.pdf_profile = None;
+        selected.ocr_quality = None;
+        let scoped = cache.for_preparation(&extraction_config)?;
+        let document = document_text_for_record(
+            &selected,
+            &extraction_config,
+            DocumentTextMode::Processed,
+            Some(&scoped),
+        )?;
+        let pages = document.page_texts.ok_or_else(|| "The processed text has no reliable page boundaries. Use the processed-text preview.".to_string())?;
+        let total = pages.len();
+        let start = start_page_index.min(total);
+        let end = start.saturating_add(page_count).min(total);
+        let method = match pdf_text_source {
+            PdfTextSource::EmbeddedText => PdfPageExtractionMethod::Embedded,
+            PdfTextSource::Ocr => PdfPageExtractionMethod::Ocr,
+            PdfTextSource::ForceOcr => PdfPageExtractionMethod::ForceOcr,
+        };
+        let pages = pages
+            .into_iter()
+            .enumerate()
+            .skip(start)
+            .take(end - start)
+            .map(|(index, mut text)| {
+                let mut warnings = Vec::new();
+                if let Some(limit) = max_chars_per_page
+                    && text.chars().count() > limit
+                {
+                    text = text.chars().take(limit).collect();
+                    warnings.push(format!(
+                        "Page {} text was truncated to {limit} characters after cleaning.",
+                        index + 1
+                    ));
+                }
+                PdfPageRangePage {
+                    page_index: index,
+                    page_number: index + 1,
+                    char_count: text.chars().count(),
+                    text,
+                    method: method.clone(),
+                    warnings,
+                    render_clamped: false,
+                    error: None,
+                }
+            })
+            .collect();
+        return Ok(PdfPageRangeResult {
+            page_count: total,
+            start_page_index: start,
+            end_page_index: end,
+            pages,
+            warnings: document.warnings,
+        });
+    }
 
     let key = pdf_page_range_cache_key(
         record,

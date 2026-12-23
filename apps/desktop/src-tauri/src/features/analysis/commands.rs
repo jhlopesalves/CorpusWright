@@ -166,7 +166,9 @@ pub(crate) async fn build_annotation_cache_command(
     };
 
     let cleaning_config = request.cleaning_config;
-    let cache_inner = cache.inner().clone();
+    let cache_inner = cache.for_preparation(&cleaning_config).map_err(|error| {
+        corpuswright_core::analysis::AnnotationCacheBuildError::SurfaceBuildFailed { error }
+    })?;
     let reusable_surface_corpus = analysis.reusable_corpus_for_annotation();
     let cancel = annotation.begin();
     let cancel_for_task = cancel.clone();
@@ -269,6 +271,8 @@ pub(crate) async fn build_analysis_corpus_command(
     let language_overrides =
         project_effective_language_overrides(project_root.as_deref(), &records)?;
     let annotation_cache_root = project_root.as_deref().map(project_annotation_cache_dir);
+    let scoped_cache = cache.for_preparation(&request.cleaning_config)?;
+    let live_cache = scoped_cache.clone();
 
     let cancel = analysis.cancel.begin();
     // Each build receives a generation before background work begins. Progress and completion may
@@ -286,12 +290,13 @@ pub(crate) async fn build_analysis_corpus_command(
         inner.progress = None;
         inner.error = None;
         inner.corpus = None;
+        inner.preparation_cache = None;
         inner.generation
     };
 
     let analysis_inner = analysis.inner.clone();
     let cancel_for_task = cancel.clone();
-    let cache = cache.inner().clone();
+    let cache = scoped_cache;
     let started_at = Instant::now();
     let built_at = jiff::Timestamp::now().to_string();
     let build_signature = request.build_signature;
@@ -366,6 +371,7 @@ pub(crate) async fn build_analysis_corpus_command(
             inner.state = AnalysisBuildStateKind::Ready;
             inner.error = None;
             inner.corpus = Some(Arc::new(corpus));
+            inner.preparation_cache = Some(live_cache);
             Ok(overview)
         }
         Ok(Err(AnalysisBuildError::Cancelled)) => {

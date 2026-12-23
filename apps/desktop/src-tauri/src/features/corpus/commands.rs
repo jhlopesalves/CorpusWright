@@ -4,7 +4,7 @@ use crate::features::concordance::state::{
 };
 use crate::features::pdf::state::PdfPageRangeCache;
 use crate::features::project;
-use crate::features::sources::hydrate_project_source_text_cache;
+use crate::features::sources::{bind_preparation_project, hydrate_project_source_text_cache};
 use corpuswright_core::corpus::search::{SearchResult, search_corpus};
 use corpuswright_core::corpus::word_count::count_words_for_record;
 use corpuswright_core::corpus::{CorpusSummary, load_files, scan_directory};
@@ -101,8 +101,18 @@ pub(crate) fn load_project_source_records_command(
     page_cache.clear();
     collocation_cache.clear();
     index_context.clear();
-    let report = project::load_project_source_records(root_path)?;
+    let report = match project::load_project_source_records(root_path) {
+        Ok(report) => report,
+        Err(error) => {
+            corpus_state.clear();
+            return Err(error);
+        }
+    };
     hydrate_project_source_text_cache(&report.root, &report.files, &cache);
+    if let Err(error) = bind_preparation_project(&report.root, &report.files, &cache) {
+        corpus_state.clear();
+        return Err(error);
+    }
     let version = corpus_state.load(Some(report.root.clone()), report.files.clone());
     Ok(ProjectCorpusLoadResult {
         summary: report.summary,
@@ -184,10 +194,11 @@ pub(crate) fn compute_word_count_command(
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<WordCountBatchResult, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
+    let scoped = cache.for_preparation(&cleaning_config)?;
     let mut total_words = 0;
     let mut skipped_ocr_mode = false;
     for record in &records {
-        let outcome = count_words_for_record(record, &cleaning_config, Some(&*cache));
+        let outcome = count_words_for_record(record, &cleaning_config, Some(&scoped))?;
         total_words += outcome.count as u64;
         skipped_ocr_mode |= outcome.skipped_ocr_mode;
     }
@@ -207,10 +218,11 @@ pub(crate) fn compute_word_count_window_command(
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<WordCountWindowResult, String> {
     let (records, total_count) = corpus.records_window(offset, limit.min(1_000), corpus_version)?;
+    let scoped = cache.for_preparation(&cleaning_config)?;
     let mut total_words = 0;
     let mut skipped_ocr_mode = false;
     for record in &records {
-        let outcome = count_words_for_record(record, &cleaning_config, Some(&*cache));
+        let outcome = count_words_for_record(record, &cleaning_config, Some(&scoped))?;
         total_words += outcome.count as u64;
         skipped_ocr_mode |= outcome.skipped_ocr_mode;
     }
