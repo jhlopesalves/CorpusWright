@@ -109,3 +109,21 @@ licences.
 - **Licence:** MIT
 - **Location in repository:** `crates/corpuswright-core/resources/stopwords/`
 - **Retrieval Date:** 2026-07-03
+
+## Browser playground corpora
+
+- **Component:** Records of the texts offered in the browser playground:
+  American English (OANC), English on the web (AMALGUM), US presidents,
+  Brazilian Portuguese (Carolina), British English, Machado de Assis and
+  Brazilian speech (C-ORAL-BRASIL I)
+- **Licence:** None of these texts is covered by CorpusWright's MIT licence.
+  Each corpus keeps its own licence, stated in its `NOTICE.txt`, and each
+  text its own licence and credit line, recorded in its `texts.csv`. Some are
+  non-commercial (CC BY-NC 2.0, CC BY-NC-SA 3.0 and 4.0) and some ShareAlike.
+- **Location in repository:** `third-party/playground-corpora/`
+- **Rights record:** `third-party/playground-corpora/catalogue.json` gives each
+  corpus's source, licence, status and conditions; `excluded.csv` lists the
+  texts left out and why; `amalgum-fiction-rights.csv` records whether each
+  AMALGUM fiction text is free in Brazil on 1 January 2027
+- **Held:** a corpus or text marked held, awaiting files or excluded is not
+  published. `scripts/check-playground-corpora.cjs` checks the records.

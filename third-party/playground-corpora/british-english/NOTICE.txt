@@ -1,0 +1,26 @@
+British English: licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Licences by section:
+- Government: GOV.UK guidance, Open Government Licence v3.0,
+  https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  "Contains public sector information licensed under the Open Government
+  Licence v3.0."
+- Parliament: House of Commons debates through TheyWorkForYou, Open
+  Parliament Licence v3.0,
+  https://www.parliament.uk/site-information/copyright-parliament/open-parliament-licence/
+  "Contains Parliamentary information licensed under the Open Parliament
+  Licence v3.0." Data service provided by TheyWorkForYou,
+  https://www.theyworkforyou.com/
+- Meetings: AMI Meeting Corpus (AMI Consortium), CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ Transcripts converted to plain
+  text.
+- Science: open-access articles from PubMed Central, each CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ Excerpted and reformatted.
+- Fiction and Non-fiction books: Project Gutenberg transcriptions of works
+  whose authors died in 1954 or earlier, public domain in Brazil and the
+  United States.
+
+Each row of texts.csv carries its credit line and, where there is one, a link
+to its source.

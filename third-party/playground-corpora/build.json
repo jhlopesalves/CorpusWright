@@ -1,0 +1,53 @@
+{
+  "inventory": {
+    "rows": 7449,
+    "sha256": "74f0044f9dc8400bb34c073a7f4309719fd27b4a146dad7f5b0b9c5dee3bbe20"
+  },
+  "fictionRights": {
+    "rows": 433,
+    "sha256": "4db3c08fc59081e2789f4847e53321c892ebf0eb42f677629ebf8440262f38e8"
+  },
+  "summary": {
+    "oanc": {
+      "texts": 1109,
+      "ready": 1109,
+      "held": 0
+    },
+    "amalgum": {
+      "texts": 3905,
+      "ready": 3905,
+      "held": 0
+    },
+    "us-presidents": {
+      "texts": 125,
+      "ready": 121,
+      "held": 4
+    },
+    "carolina": {
+      "texts": 1461,
+      "ready": 731,
+      "held": 730
+    },
+    "british-english": {
+      "texts": 522,
+      "ready": 522,
+      "held": 0
+    },
+    "machado": {
+      "texts": 246,
+      "ready": 246,
+      "held": 0
+    },
+    "c-oral-brasil-i": {
+      "texts": 0,
+      "ready": 0,
+      "held": 0
+    },
+    "nurc-sp": {
+      "texts": 0,
+      "ready": 0,
+      "held": 0
+    },
+    "excluded": 81
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "description": "Corpora offered in the CorpusWright browser playground. CorpusWright's code is MIT-licensed; no text listed here is covered by the MIT licence. Each corpus carries its own licence notice (NOTICE.txt) and each text its own credit line (texts.csv).",
+  "reviewed": "2026-12-23",
+  "rightsDate": "2027-01-01",
+  "rightsBasis": "Lei 9.610/1998, art. 41 and 43 (Brazil); each corpus's licence as read at its source on 23 December 2026",
+  "holdRule": "A text is held when a term of its licence is not yet met or when its credit line would be inaccurate. Held texts and corpora must not be published. Open items improve a credit line that is already accurate and do not hold a text.",
+  "modifier": "Jhonatan H. Lopes Alves",
+  "corpora": [
+    {
+      "id": "oanc",
+      "name": "American English (OANC)",
+      "language": "en",
+      "status": "held",
+      "holdReason": "The OANC agreement asks that its text be shown with every modified version. Add it as oanc/AGREEMENT.txt from the licence file in the OANC 1.0.1 download.",
+      "requiredFiles": ["oanc/AGREEMENT.txt"],
+      "source": { "name": "Open American National Corpus", "version": "1.0.1", "url": "https://anc.org/data/oanc/" },
+      "licence": { "name": "Open ANC agreement", "url": "https://Catalog.ldc.upenn.edu/license/anc-2nd-release-open.pdf" },
+      "nonCommercial": false,
+      "modified": "2026-12-22",
+      "modifiedNote": "Date the prototype sampled the excerpts. Update it to the date of the build that cuts the published excerpts.",
+      "sections": {
+        "Conversation": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." },
+        "Government": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." },
+        "Magazine": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." },
+        "Non-fiction books": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." },
+        "Science": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." },
+        "Travel guides": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." }
+      },
+      "openItems": ["Check that the licence file inside the OANC 1.0.1 download is the agreement read at the LDC."]
+    },
+    {
+      "id": "amalgum",
+      "name": "English on the web (AMALGUM)",
+      "language": "en",
+      "status": "ready",
+      "source": { "name": "AMALGUM", "version": "0.2", "url": "https://github.com/gucorpling/amalgum", "commit": "a2dbd33e" },
+      "licence": { "name": "Texts under their sources' licences, by genre; annotations CC BY 4.0", "url": "https://github.com/gucorpling/amalgum" },
+      "nonCommercial": true,
+      "nonCommercialNote": "The how-to guides are CC BY-NC-SA 3.0. The site must stay free and without advertising.",
+      "sections": {
+        "Fiction": { "licence": "Public domain in Brazil and the United States", "decidedPerText": true, "credit": "{author}, {title}, excerpt from the Project Gutenberg transcription (ebook {ebook}). Public domain in Brazil and the United States. Annotation: AMALGUM v0.2 (Gessler et al. 2020), CC BY 4.0." },
+        "Academic": { "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/", "credit": "{author}, '{title}', MDPI ({year}), {link}. CC BY 4.0. Excerpted and reformatted. Via AMALGUM v0.2." },
+        "Biographies": { "licence": "CC BY-SA 3.0", "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/", "credit": "From the Wikipedia article '{title}', {link}. CC BY-SA 3.0. Via AMALGUM v0.2." },
+        "Interviews": { "licence": "CC BY 2.5", "licenceUrl": "https://creativecommons.org/licenses/by/2.5/", "credit": "Wikinews, '{article}', {link}. CC BY 2.5. Via AMALGUM v0.2." },
+        "News": { "licence": "CC BY 2.5", "licenceUrl": "https://creativecommons.org/licenses/by/2.5/", "credit": "Wikinews, '{article}', {link}. CC BY 2.5. Via AMALGUM v0.2." },
+        "Travel guides": { "licence": "CC BY-SA 3.0", "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/", "credit": "From the Wikivoyage article '{title}', {link}. CC BY-SA 3.0. Via AMALGUM v0.2." },
+        "How-to guides": { "licence": "CC BY-NC-SA 3.0", "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/3.0/", "credit": "wikiHow, '{title}', {link}. CC BY-NC-SA 3.0. Via AMALGUM v0.2." }
+      },
+      "openItems": [
+        "Academic: add each article's journal name to its credit line; the list records only the MDPI link.",
+        "Fiction: 57 texts are left out (see excluded.csv). Revisit the 17 marked unknown if their translators are identified."
+      ]
+    },
+    {
+      "id": "us-presidents",
+      "name": "US presidents",
+      "language": "en",
+      "status": "ready",
+      "source": { "name": "NLTK inaugural and state_union corpora, compiled by Kathleen Ahrens from C-SPAN", "url": "https://www.nltk.org/nltk_data/" },
+      "licence": { "name": "Public domain (US government works, 17 U.S.C. 105)" },
+      "nonCommercial": false,
+      "sections": {
+        "Inaugural": { "credit": "{author}, {title}. Public domain (US government work). Compiled from C-SPAN, distributed with NLTK." },
+        "State of the Union": { "credit": "{author}, {title}. Public domain (US government work). Compiled from C-SPAN, distributed with NLTK." }
+      },
+      "holds": [
+        { "files": ["inaugural/2013-Obama", "inaugural/2017-Trump", "inaugural/2021-Biden", "inaugural/2025-Trump"], "reason": "Confirm where this address came from: NLTK's corpus is older, so its credit line may name the wrong source." }
+      ],
+      "openItems": ["NLTK's licence list marks state_union as unclarified; a lawyer's view on recent speeches in Brazil if wanted."]
+    },
+    {
+      "id": "carolina",
+      "name": "Brazilian Portuguese (Carolina)",
+      "language": "pt",
+      "status": "ready",
+      "source": { "name": "Carolina (Bea)", "version": "2.0.1", "url": "https://sites.usp.br/corpuscarolina/", "maker": "C4AI, Universidade de São Paulo" },
+      "licence": { "name": "Corpus CC BY-NC-SA 4.0; each text under the licence in its metadata", "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
+      "nonCommercial": true,
+      "nonCommercialNote": "Science news is CC BY-NC 2.0 and Carolina recast most texts as CC BY-NC-SA 4.0. The site must stay free and without advertising.",
+      "sections": {
+        "Science news": { "licence": "CC BY-NC 2.0", "licenceUrl": "https://creativecommons.org/licenses/by-nc/2.0/", "credit": "{author}, '{title}', Pesquisa FAPESP ({date}). CC BY-NC 2.0. Via Carolina 2.0.1 (C4AI/USP), CC BY-NC-SA 4.0.", "require": { "author": "Add the author's name: CC BY-NC 2.0 asks for the creator to be credited." } },
+        "University news": { "licence": "Free reproduction with credit to Jornal da USP and the author", "licenceUrl": "https://jornal.usp.br/contato/", "credit": "{author}, '{title}', Jornal da USP, {date}, {link}. Via Carolina 2.0.1.", "require": { "author": "Add the author's name from the article page: Jornal da USP allows reproduction only with credit to the paper and the author." } },
+        "Encyclopaedia": { "licence": "CC BY-SA 3.0", "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/", "credit": "From the Wikipedia article '{title}', {link}. CC BY-SA 3.0. Via Carolina 2.0.1." },
+        "Court decisions": { "licence": "Not protected (Lei 9.610/1998, art. 8 IV)", "licenceUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm", "credit": "Court decision, {date}. Not protected (Lei 9.610/1998, art. 8 IV). Via Carolina 2.0.1." },
+        "Parliament": { "licence": "Official act (Lei 9.610/1998, art. 8 IV)", "licenceUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm", "credit": "Parliamentary record, Carolina file {basename}. Via Carolina 2.0.1." },
+        "Literature": { "credit": "{author}, {title}, Domínio Público portal, {licenceShort}. Via Carolina 2.0.1." }
+      },
+      "exclusions": [
+        { "files": ["literature/PUB000000006a"], "verdict": "Leave out", "reason": "GNU FDL 1.2: the full licence text would have to go with it, and no translator is named." },
+        { "files": ["literature/PUB000000024a", "literature/PUB000000025a"], "verdict": "Ask first", "reason": "The author's permission to host on the Domínio Público portal is not a licence to republish." }
+      ],
+      "openItems": [
+        "Confirm NILC's CC BY-NC 2.0 notice for the Pesquisa FAPESP texts.",
+        "Record each file's Carolina licence (its License tag) and show the stricter of it and the original licence; until then the corpus is offered on the terms of CC BY-NC-SA 4.0.",
+        "Court decisions: add the court's name. Parliament: add the chamber and date.",
+        "Literature: the notices inside the Domínio Público PDFs were not checked."
+      ]
+    },
+    {
+      "id": "british-english",
+      "name": "British English",
+      "language": "en",
+      "status": "ready",
+      "source": { "name": "GOV.UK, House of Commons (TheyWorkForYou), AMI Meeting Corpus, PubMed Central open-access articles, Project Gutenberg" },
+      "licence": { "name": "By section: OGL v3.0, Open Parliament Licence v3.0, CC BY 4.0, public domain" },
+      "nonCommercial": false,
+      "sections": {
+        "Government": { "licence": "Open Government Licence v3.0", "licenceUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "credit": "{author}, '{title}', GOV.UK guidance, {date}. Contains public sector information licensed under the Open Government Licence v3.0." },
+        "Parliament": { "licence": "Open Parliament Licence v3.0", "licenceUrl": "https://www.parliament.uk/site-information/copyright-parliament/open-parliament-licence/", "credit": "'{title}', House of Commons, {date}. Contains Parliamentary information licensed under the Open Parliament Licence v3.0. Data service provided by TheyWorkForYou." },
+        "Meetings": { "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/", "credit": "AMI Meeting Corpus (AMI Consortium), meeting {basename}, {date}. CC BY 4.0. Transcript converted to plain text." },
+        "Science": { "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/", "credit": "{author}, '{title}', {journal} ({year}), doi:{doi}. CC BY 4.0. Excerpted and reformatted." },
+        "Fiction": { "licence": "Public domain", "credit": "{author}, {title} ({year}), excerpt from the Project Gutenberg transcription (ebook {ebook})." },
+        "Non-fiction books": { "licence": "Public domain", "credit": "{author}, {title} ({year}), excerpt from the Project Gutenberg transcription (ebook {ebook})." }
+      },
+      "openItems": ["Science: the licence of each of the 82 articles was not confirmed one by one."]
+    },
+    {
+      "id": "machado",
+      "name": "Machado de Assis",
+      "language": "pt",
+      "status": "ready",
+      "source": { "name": "Obra Completa, Ministério da Educação, after the Nova Aguilar edition, modernised spelling; distributed with NLTK", "url": "http://machado.mec.gov.br/" },
+      "licence": { "name": "Public domain (Machado de Assis died in 1908)" },
+      "nonCommercial": false,
+      "processing": "Leave out the editors' notes and introductions of the Nova Aguilar edition.",
+      "sections": {
+        "Criticism": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." },
+        "Crônicas": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." },
+        "Miscellany": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." },
+        "Novels": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." },
+        "Plays": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." },
+        "Poetry": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." },
+        "Stories": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." },
+        "Translations": { "credit": "Machado de Assis, {title} ({date}). Public domain. Text: Obra Completa, MEC, after the Nova Aguilar edition, modernised spelling." }
+      },
+      "openItems": []
+    },
+    {
+      "id": "c-oral-brasil-i",
+      "name": "Brazilian speech (C-ORAL-BRASIL I)",
+      "language": "pt",
+      "status": "awaiting-files",
+      "holdReason": "The transcripts are downloaded by the maintainer through the form on the C-ORAL-BRASIL site, then checked for names before they are published. See c-oral-brasil-i/SLOT.txt.",
+      "expectedTexts": 139,
+      "source": { "name": "C-ORAL-BRASIL I: corpus de referência do português brasileiro falado informal", "url": "https://www.c-oral-brasil.org/c-oral-brasil-i.php", "maker": "Universidade Federal de Minas Gerais", "editors": "Tommaso Raso and Heliana Mello", "year": "2012" },
+      "licence": { "name": "CC BY-NC-SA 4.0", "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
+      "nonCommercial": true,
+      "nonCommercialNote": "CC BY-NC-SA 4.0. The site must stay free and without advertising, and the converted transcripts carry the same licence.",
+      "replaces": "nurc-sp",
+      "sections": {},
+      "creditTemplate": "C-ORAL-BRASIL I: corpus de referência do português brasileiro falado informal (Raso & Mello, eds., Editora UFMG, 2012), Universidade Federal de Minas Gerais, recording {basename}. CC BY-NC-SA 4.0. Transcript converted to plain text for CorpusWright.",
+      "openItems": ["Check a sample of transcripts for names that were not censored as yyy (scripts/list-playground-names.cjs)."]
+    },
+    {
+      "id": "nurc-sp",
+      "name": "São Paulo speech (NURC-SP Corpus Mínimo)",
+      "language": "pt",
+      "status": "excluded",
+      "holdReason": "The project states CC BY-NC-ND 4.0, not MIT, and speakers' names and details were kept. Permission was requested in writing on 23 December 2026; publish only on the team's written answer.",
+      "source": { "name": "NURC-SP Corpus Mínimo, TaRSila project (USP)", "url": "https://sites.google.com/view/tarsila-c4ai/coraa-versions" },
+      "licence": { "name": "CC BY-NC-ND 4.0, as stated by the project", "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/" },
+      "nonCommercial": true,
+      "replacedBy": "c-oral-brasil-i",
+      "sections": {},
+      "openItems": []
+    }
+  ]
+}

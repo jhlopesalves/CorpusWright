@@ -1,0 +1,39 @@
+C-ORAL-BRASIL I: what goes here and how
+
+This corpus takes the place of NURC-SP in the playground. Its files are not in
+the repository yet, because they are downloaded through the form on the
+project's site, which the maintainer fills in.
+
+1. Download
+   Fill in the form at https://www.c-oral-brasil.org/c-oral-brasil-i.php and
+   download the transcripts.
+
+2. Where the files go
+   Put the transcripts, exactly as downloaded, in
+   .local-corpora/c-oral-brasil-i/ at the repository root. That folder is
+   git-ignored, so the raw corpus is never committed. Expected: 139 recording
+   sessions, about 208,000 words.
+
+3. Check for names before anything is published
+   node scripts/list-playground-names.cjs .local-corpora/c-oral-brasil-i
+   lists every capitalised word that does not open a line, with how often and
+   in which files it occurs, and counts the "yyy" censoring marks per file.
+   Read a sample of transcripts as well. A name of a speaker or of a third
+   person that was not censored stays out: censor it as "yyy" in the converted
+   text, or leave that recording out.
+
+4. What the playground needs from each recording
+   One row in texts.csv (same columns as the other corpora), with:
+   file     recording/<session code as distributed>
+   section  the project's own context: family/private or public, and
+            monologue, dialogue or conversation
+   title    the session code and its situation
+   licence  CC BY-NC-SA 4.0
+   link     https://www.c-oral-brasil.org/c-oral-brasil-i.php
+   credit   the credit line in NOTICE.txt, with the session code
+   status   ready only after the name check; held otherwise
+   The plain text keeps the words of each utterance and "yyy", and drops
+   the speaker codes and the prosodic break marks ("/" and "//").
+
+5. Then set "status" in ../catalogue.json from "awaiting-files" to "ready".
+   scripts/check-playground-corpora.cjs refuses an empty corpus marked ready.

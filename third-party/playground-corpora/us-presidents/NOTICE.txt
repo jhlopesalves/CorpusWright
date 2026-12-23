@@ -1,0 +1,17 @@
+US presidents: licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Source: the inaugural and state_union corpora distributed with the Natural
+Language Toolkit, compiled by Kathleen Ahrens from C-SPAN,
+https://www.nltk.org/nltk_data/
+
+Terms: works of the United States government, public domain in the United
+States (17 U.S.C. 105). In Brazil, official acts are not protected (Lei
+9.610/1998, art. 8 IV), and these addresses are very likely within that; a
+lawyer would have to say so for speeches by presidents who are alive or died
+after 1956.
+
+Held: the inaugural addresses of 2013, 2017, 2021 and 2025 are later than
+NLTK's corpus, so their source has to be confirmed and named before they are
+published.
