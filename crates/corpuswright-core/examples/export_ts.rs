@@ -25,11 +25,11 @@ use corpuswright_core::analysis::{
     CorpusOverviewRankFrequency, CorpusOverviewReading, CorpusOverviewTotals,
     CorpusOverviewVocabularyGrowth, CorpusProfile, CoverageCurvePoint, CoverageTargetCrossing,
     CumulativeCoveragePoint, DispersionBand, DispersionPercentiles, DispersionProfileBucket,
-    DispersionRosterEntry, DispersionWitness, DispersionWitnessKind, FrequencyGroupMode,
-    FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage, FrequencyQuery,
-    FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem, FrequencyTokenClass,
-    LengthHistogramBin, LexFrequencyRow, MattrWitness, OverviewDistributionBin,
-    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    DispersionRosterEntry, DispersionWitness, DispersionWitnessKind, DocumentGroup,
+    FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage,
+    FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
+    FrequencyTokenClass, LengthHistogramBin, LexFrequencyRow, MattrWitness,
+    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
     OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
     OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
@@ -1125,6 +1125,7 @@ fn main() {
         &[],
     );
     export_type::<VocabularyMap>(&out_dir, &[], &[]);
+    export_type::<DocumentGroup>(&out_dir, &[], &[]);
     export_type::<corpuswright_core::analysis::ConcordancePhase>(&out_dir, &[], &[]);
     export_type::<corpuswright_core::analysis::ConcordanceProgress>(
         &out_dir,

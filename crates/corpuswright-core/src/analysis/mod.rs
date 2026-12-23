@@ -11,6 +11,7 @@ mod compare;
 pub mod concordance;
 mod corpus_profile;
 mod distribution;
+mod document_groups;
 mod frequency;
 mod input;
 mod overview;
@@ -78,6 +79,8 @@ pub use distribution::{
     AnnotatedTermSelector, TermDistributionItem, TermDistributionPage, TermDistributionQuery,
     query_analysis_documents, query_annotated_term_distribution, query_term_distribution,
 };
+
+pub use document_groups::{DocumentGroup, query_document_groups};
 
 pub use frequency::{
     AnnotatedFrequencyMode, AnnotatedFrequencyQuery, AnnotatedFrequencyResult, FrequencyGroupMode,

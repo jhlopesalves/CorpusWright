@@ -21,10 +21,17 @@ for (const column of ["frequencies", "documentFrequencies", "dispersions"]) {
 }
 assert.match(map, /truncated: boolean/);
 
-for (const [name, command] of [
-  ["CorpusProfile", "query_corpus_profile_command"],
-  ["VocabularyMap", "query_vocabulary_map_command"],
+const group = generated("DocumentGroup");
+assert.match(group, /name: string \| null/);
+assert.match(group, /path: string \| null/);
+assert.match(group, /documentIds: Array<number>/);
+assert.match(group, /tokenCount: number/);
+
+for (const [name, answer, command] of [
+  ["CorpusProfile", "CorpusProfile", "query_corpus_profile_command"],
+  ["VocabularyMap", "VocabularyMap", "query_vocabulary_map_command"],
+  ["DocumentGroup", "DocumentGroup[]", "query_document_groups_command"],
 ]) {
   assert.match(analysis, new RegExp(`generated/${name}\\.js`), `ipc.ts must consume generated ${name}`);
-  assert.match(analysis, new RegExp(`invoke<${name}>\\("${command}"`), `ipc.ts must wrap ${command}`);
+  assert.ok(analysis.includes(`invoke<${answer}>("${command}"`), `ipc.ts must wrap ${command}`);
 }
