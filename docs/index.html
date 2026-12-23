@@ -69,13 +69,13 @@
       <section class="walk-hero" aria-labelledby="product-title">
         <div class="walk-hero-copy">
           <h1 id="product-title">CorpusWright</h1>
-          <p class="lede">Open-source desktop software for preparing text corpora, describing them statistically and reading the occurrences behind the counts.</p>
+          <p class="lede">Open-source desktop software for corpus preparation, descriptive statistics and concordancing.</p>
           <div class="actions">
             <a class="btn primary" href="#download">Download CorpusWright</a>
             <a class="btn ghost" href="quick-start.html">Read the Guide</a>
           </div>
           <p class="walk-status">Public alpha. <a href="https://github.com/jhlopesalves/CorpusWright/releases">Release notes</a></p>
-          <p class="walk-cue">Follow one corpus from its files to a figure and back to the text.</p>
+          <p class="walk-cue">Worked example: ten nineteenth-century works on logic and probability</p>
         </div>
         <figure class="walk-hero-figure">
           <picture>
@@ -94,7 +94,7 @@
       <div class="walkthrough-steps">
         <section class="walk-step" data-walk-step="sources" aria-labelledby="sources">
           <p class="walk-step-label"><span>01</span> Sources</p>
-          <h2 id="sources">Read the files before counting</h2>
+          <h2 id="sources">Source files and token counts</h2>
           <p>The corpus brings together <span data-fact="sources">10</span> nineteenth-century works on logic, probability and related subjects. Prepare counts <span data-fact="originalTokens">1,150,196</span> tokens extracted from plain text, HTML and PDF.</p>
           <p>Before preparation, the corpus count includes both the books and their digitisation notices.</p>
           <figure>
@@ -109,9 +109,9 @@
 
         <section class="walk-step" data-walk-step="artefacts" aria-labelledby="artefacts">
           <p class="walk-step-label"><span>02</span> Repeated artefacts</p>
-          <h2 id="artefacts">Review repeated text before removing it</h2>
+          <h2 id="artefacts">Repeated passages and licence notices</h2>
           <p>The Repeated Artefact Finder groups recurring lines and short blocks. The highlighted licence fragment occurs <span data-fact="artefactCandidateOccurrences">6</span> times across <span data-fact="artefactCandidateRange">3</span> files.</p>
-          <p>Review the examples before accepting individual removal rules. Different editions can wrap the same notice differently or carry a different notice.</p>
+          <p>The same notice may be wrapped differently across editions, so each removal rule is accepted individually.</p>
           <figure>
             <picture>
               <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/02-artefacts-dark.png">
@@ -124,9 +124,9 @@
 
         <section class="walk-step" data-walk-step="cleaning" aria-labelledby="cleaning">
           <p class="walk-step-label"><span>03</span> Cleaning</p>
-          <h2 id="cleaning">Check which text reaches the counts</h2>
-          <p>Open <em>Flatland</em> in Prepare and compare its Original Text and Processed Text tabs. The original preserves the extracted text, and the processed preview reflects the current preparation settings.</p>
-          <p>This rule removes <span data-fact="tokensRemoved">84</span> tokens across the corpus, leaving <span data-fact="preparedTokens">1,150,112</span>. Check what remains in each edition before relying on its counts.</p>
+          <h2 id="cleaning">Original and processed text</h2>
+          <p>The Original Text and Processed Text tabs show <em>Flatland</em> before and after the current rules.</p>
+          <p>This rule removes <span data-fact="tokensRemoved">84</span> tokens across the corpus, leaving <span data-fact="preparedTokens">1,150,112</span>. Notices with a different wording remain in the text.</p>
           <figure>
             <picture>
               <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/03-cleaning-dark.png">
@@ -139,8 +139,8 @@
 
         <section class="walk-step" data-walk-step="counts" aria-labelledby="counts">
           <p class="walk-step-label"><span>04</span> Counts</p>
-          <h2 id="counts">Read frequency with range and dispersion</h2>
-          <p>Frequency counts all occurrences. Range counts the documents in which a type occurs. Gries's DP compares a type's observed shares across documents with the token shares of those documents.</p>
+          <h2 id="counts">Frequency, range and dispersion</h2>
+          <p>Frequency is the number of occurrences; range, the number of texts in which the type occurs. Gries's DP compares each text's share of the occurrences with its share of the tokens.</p>
           <p>Before cleaning, <em>gutenberg</em> occurred <span data-fact="originalGutenbergHits">223</span> times across <span data-fact="originalGutenbergRange">10</span> works (DP <span data-fact="originalGutenbergDp" data-decimals="4">0.3531</span>). All <span data-fact="preparedGutenbergHits">223</span> occurrences remain after applying the reviewed rule, which targets a licence line without that word.</p>
           <figure>
             <picture>
@@ -154,9 +154,9 @@
 
         <section class="walk-step" data-walk-step="dispersion" aria-labelledby="dispersion">
           <p class="walk-step-label"><span>05</span> Dispersion</p>
-          <h2 id="dispersion">Frequency alone hides how a type is spread</h2>
+          <h2 id="dispersion">The dispersion plane</h2>
           <p>The Dispersion plane plots frequency against DP for the <span data-fact="preparedTypes">34,954</span> observed types. A low DP indicates that a type's occurrences are distributed roughly in proportion to document sizes.</p>
-          <p>Use the plane to see how different combinations of frequency and dispersion occur in the corpus. Look up a particular word in the Frequency list or read its occurrences in Concordance.</p>
+          <p>Individual types are listed in the frequency list, and their occurrences in the concordance.</p>
           <figure>
             <picture>
               <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/05-dispersion-dark.png">
@@ -169,9 +169,9 @@
 
         <section class="walk-step" data-walk-step="context" aria-labelledby="context">
           <p class="walk-step-label"><span>06</span> Context</p>
-          <h2 id="context">Return from the distribution to the text</h2>
-          <p>Search for <em>probability</em> in Concordance. It appears <span data-fact="probabilityHits">1,765</span> times in <span data-fact="probabilityRange">8</span> works. Distribution shows which books contain the word, and the lines show individual matches in context.</p>
-          <p>Outside the treatises by Boole, Venn, Laplace and Jevons, <span data-fact="phraseOutsideTreatises">7</span> of the <span data-fact="probabilityOutsideTreatises">17</span> hits occur in the phrase <em>in all probability</em>. It expresses how likely the writer judges something to be.</p>
+          <h2 id="context">Concordance and distribution by text</h2>
+          <p><em>Probability</em> occurs <span data-fact="probabilityHits">1,765</span> times in <span data-fact="probabilityRange">8</span> of the <span data-fact="sources">10</span> works. The distribution panel gives the counts by text, and the concordance lines show each occurrence in context.</p>
+          <p>Outside the treatises by Boole, Venn, Laplace and Jevons, <span data-fact="phraseOutsideTreatises">7</span> of the <span data-fact="probabilityOutsideTreatises">17</span> occurrences belong to the phrase <em>in all probability</em>, an epistemic expression.</p>
           <figure>
             <picture>
               <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/06-context-dark.png">
@@ -189,9 +189,9 @@
 
         <section class="walk-step" data-walk-step="record" aria-labelledby="record">
           <p class="walk-step-label"><span>07</span> Record</p>
-          <h2 id="record">Keep the record that accompanies the export</h2>
+          <h2 id="record">Export and provenance record</h2>
           <p>The cleaned-corpus export includes preparation settings, warning records and SHA-256 checksums for source and processed files. This export recorded <span data-fact="exportWarnings">4</span> warnings.</p>
-          <p>Keep the original files and the software release alongside the export. Use the checksums to verify the bytes when you revisit the analysis.</p>
+          <p>The checksums allow the source and processed files to be verified when the analysis is repeated.</p>
           <figure>
             <pre class="code walk-record"><code data-export-excerpt>{
   "cleaning_config": {"removal_rules": [{"enabled": true,"scope": "whole_line"}]},
@@ -238,7 +238,7 @@
           </section>
           <section class="walk-card" aria-labelledby="citation-title">
             <h3 id="citation-title">Cite CorpusWright</h3>
-            <p>Use the citation for the software release used in your analysis.</p>
+            <p>The citation should name the release used in the analysis.</p>
             <div class="actions">
               <a class="btn ghost" href="citation.html">Citation files</a>
               <a class="btn ghost" href="about.html#citation">Citation guidance</a>
