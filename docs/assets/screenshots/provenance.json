@@ -66,8 +66,8 @@
     "sowing-guide.txt": "57ac8e60c8a000debe176debdc1ab9849da731c268b75d8ef7f59b30f8b72de8",
     "watering-plan.txt": "f1384cc4a27dfb96cf532518e6d6a6fef817f6f5485a3293544b32e4a94be6fd"
   },
-  "coreTree": "bdc8ccb92d8a239218ecc49193681e3f6c33f447",
-  "frontendTree": "84d910a73910a0acecf2beb3c15a8238290813b2",
+  "coreTree": "46c6be7273e3e282eeda219a0c44fdedda2fc156",
+  "frontendTree": "bcebd87bfd5e8d19f1f0e6db0a20ee16c8732199",
   "captureInputs": {
     "apps/desktop/scripts/capture-public-product.mjs": "93acbc51ae966437fef7a357da900681604433870c3681b2196c01481b1cdbe4",
     "apps/desktop/scripts/browser-capture.mjs": "9ce8146babf2672e837b166f3ef77fa99a785041175591bcd673d1947c6ec811",
@@ -86,7 +86,7 @@
     {
       "stage": "overview",
       "asset": "corpuswright-overview.png",
-      "sha256": "34df63e0bc633929435ec61c15b7cec186d80249499dcbea38c050224b2f3dd1",
+      "sha256": "3151bb3f8206922d065e7a1a2bbc2b73ddcfd95c1734584b81ba6eb716ff1e06",
       "visibleTextSha256": "08a4b4ed1166b103a71f3ca4525ae089ae448bf755ff5d22025fd51f3e545f11"
     },
     {
