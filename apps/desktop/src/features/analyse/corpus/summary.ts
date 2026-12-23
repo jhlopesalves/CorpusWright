@@ -142,10 +142,16 @@ function dispersionMarks(dispersions: readonly number[]): SVGElement[] {
 }
 
 /** How the analysis was built, with nothing left out and no comment. */
-export function drawRecord({ build, builtAt }: CorpusOverview): HTMLElement {
+export function drawRecord({ build, builtAt, population }: CorpusOverview): HTMLElement {
   const date = new Date(build.snapshotDate ?? builtAt);
+  const { sourcesInProject, usingSourceTextFallback } = population;
+  const count = (name: string, sources: number): [string, string] => [name, whole(sources)];
   const rows: Array<[string, string | null]> = [
     ["Built", Number.isNaN(date.getTime()) ? build.snapshotDate : date.toLocaleString("en-GB")],
+    ...(sourcesInProject === null ? [] : [count("Sources in the project", sourcesInProject)]),
+    count("Sources included", population.includedInAnalysis),
+    count("Empty or failed extractions", population.emptyOrFailed),
+    ...(usingSourceTextFallback > 0 ? [count("Sources using source-text fallback", usingSourceTextFallback)] : []),
     ["Input", build.inputSource],
     ["Tokenisation", build.tokenisation],
     ["Case", build.caseHandling],

@@ -30,6 +30,8 @@ const DOCUMENTS_PER_PAGE = 500;
 export interface TextSize {
   id: number;
   path: string;
+  /** The whole path of the file, by which its source is known. */
+  sourcePath: string;
   tokens: number;
 }
 
@@ -109,7 +111,7 @@ export class BuiltCorpus {
         defaultAnalysisDocumentSelection(), "", sizes.length, DOCUMENTS_PER_PAGE, this.#config,
       );
       sizes.push(...page.items.map((item) => ({
-        id: item.id, path: item.relativePath, tokens: Number(item.tokenCount),
+        id: item.id, path: item.relativePath, sourcePath: item.sourcePath, tokens: Number(item.tokenCount),
       })));
       if (page.items.length === 0 || sizes.length >= this.overview.documentCount) break;
     }

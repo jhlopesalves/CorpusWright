@@ -9,6 +9,7 @@ export interface FigureHost {
   /** Entry of the method that explains the figure. */
   openMethod(term: string, from: HTMLElement): void;
   openWord(word: string): void;
+  openText(sourcePath: string): Promise<boolean>;
   announce(text: string): void;
   /** Identifier of the instructions for the keyboard. */
   keysId: string;

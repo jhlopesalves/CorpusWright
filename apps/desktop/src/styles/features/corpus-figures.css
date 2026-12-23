@@ -415,6 +415,27 @@
   font-weight: var(--cw-weight-regular);
 }
 
+.corpus-texts .corpus-open-text {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  min-height: 24px;
+  color: var(--cw-corpus-ink);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corpus-texts .corpus-open-text:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.corpus-open-text:focus-visible {
+  outline-offset: -2px;
+}
+
 .corpus-sort::after {
   content: " ↓";
 }

@@ -89,12 +89,29 @@ export async function openProject(name = project.name): Promise<void> {
     query_vocabulary_map_command: knownAnswers.map,
     query_corpus_profile_command: knownAnswers.profile,
     query_document_groups_command: knownAnswers.groups,
-    query_analysis_documents_command: knownAnswers.documents,
+    query_analysis_documents_command: {
+      ...knownAnswers.documents,
+      items: knownAnswers.documents.items.map((item) => ({ ...item, sourcePath: `${project.rootPath}/${item.relativePath}` })),
+    },
   };
   for (const [command, reply] of Object.entries(replies)) {
     const mock = await browser.tauri.mock(command);
     await mock.mockResolvedValue(reply);
   }
+  const preview = await browser.tauri.mock("query_selected_source_preview_viewport_command");
+  await preview.mockImplementation(pageFunction(`
+    const chosen = ${JSON.stringify(sources)}.filter(({ id }) => args.selection.ids.includes(id));
+    return {
+      total_selected: chosen.length, viewport_start: 0, viewport_size: chosen.length,
+      items: chosen.map((source) => ({
+        source, preview_error: null,
+        preview: {
+          source_path: source.path, relative_path: source.file_name, document_type: "Text",
+          text: (args.processed ? "Processed text of " : "Source text of ") + source.file_name,
+          truncated: false, warnings: [],
+        },
+      })),
+    };`));
   await $(".recent-project-open").click();
   await expect(view("prepare")).toBeEnabled();
 }

@@ -7,7 +7,7 @@ import type {
   OverviewDistributionResult,
 } from "../ipc";
 import type { OverviewGlossaryId } from "../overview/glossary";
-import type { BuiltCorpus } from "./answers";
+import type { BuiltCorpus, TextSize } from "./answers";
 import { lorenzCurve, predictedTypes } from "./derived";
 import {
   drawBands,
@@ -57,6 +57,7 @@ export class ProfileView {
   readonly #tables: TextsTable[] = [];
   readonly #lengthSpan = html("dd", {}, NONE);
   readonly #subcorpora = new Map<number, string>();
+  readonly #sourcePaths = new Map<number, string>();
   #profile: CorpusProfile | null = null;
   #lengths: OverviewDistributionResult | null = null;
   #lengthView: LengthView = "histogram";
@@ -115,6 +116,11 @@ export class ProfileView {
     for (const group of groups) {
       for (const id of group.documentIds) this.#subcorpora.set(id, group.name ?? TOP_FOLDER);
     }
+    for (const table of this.#tables) table.refresh();
+  }
+
+  receiveSizes(sizes: TextSize[]): void {
+    for (const { id, sourcePath } of sizes) this.#sourcePaths.set(id, sourcePath);
     for (const table of this.#tables) table.refresh();
   }
 
@@ -334,6 +340,8 @@ export class ProfileView {
       page: (query) => this.#corpus.page(query),
       subcorpus: (id) => this.#subcorpora.get(id) ?? null,
       hasSubcorpora: () => this.#subcorpora.size > 0,
+      sourcePath: (id) => this.#sourcePaths.get(id) ?? null,
+      open: (sourcePath) => this.#host.openText(sourcePath),
       onClear: () => this.#figures.get(figure)?.clearInterval(),
     });
     this.#tables.push(table);

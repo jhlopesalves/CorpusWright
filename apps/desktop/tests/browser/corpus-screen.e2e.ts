@@ -83,6 +83,22 @@ describe("the Corpus screen", () => {
     await expect(lengths.$("tbody tr td")).toHaveText("first.txt");
   });
 
+  it("opens a text from its row in the preview of Prepare, and returns to the same table", async () => {
+    const lengths = figure("lengths");
+    await lengths.scrollIntoView();
+    await lengths.$("button=Texts").click();
+    await lengths.$('[aria-label="Open drains.txt"]').click();
+    await expect($("#prepare-workbench")).toBeDisplayed();
+    await expect(view("prepare")).toHaveAttribute("aria-current", "page");
+    await expect($("#processed-text .file-card-body")).toHaveText("Processed text of drains.txt");
+    await expect($$("#file-list .source-row.selected")).toBeElementsArrayOfSize(1);
+    await expect($("#file-list .source-row.selected .file-name")).toHaveText("drains.txt");
+    await expect($('[data-target="processed-text"]')).toBeFocused();
+
+    await view("corpus").click();
+    await expect(lengths.$('[aria-label="Open drains.txt"]')).toBeDisplayedInViewport();
+  });
+
   it("keeps a point open after a click, Enter or a change of view, until Escape", async () => {
     await focus('[data-figure="coverage"] svg.corpus-plot');
     await browser.keys("End");
