@@ -159,6 +159,40 @@ pub(crate) fn concordance_document_from_record(
     })
 }
 
+/// Bind all registered project sources to the exclusion resolver, including the
+/// persisted PDF original-text route used by analysis after raw-cache eviction.
+pub(crate) fn bind_preparation_project(
+    root: &Path,
+    records: &[DocumentRecord],
+    cache: &ExtractionCache,
+) -> Result<(), String> {
+    use corpuswright_core::preparation::exclusions::project_context::ProjectPreparation;
+    use corpuswright_core::project::sources::{ProjectSourceKind, load_project_source_manifest};
+    let inventory = load_project_source_manifest(root)?;
+    let ids = inventory
+        .sources
+        .iter()
+        .filter(|source| source.kind != ProjectSourceKind::Unknown)
+        .map(|source| source.id.clone())
+        .collect();
+    let reader_root = root.to_path_buf();
+    let project = ProjectPreparation::new(
+        root.to_path_buf(),
+        crate::features::project::project_version_for_root(root)? >= 3,
+        records.to_vec(),
+        ids,
+        Some(std::sync::Arc::new(move |record, config| {
+            if record.document_type == DocumentType::Pdf {
+                read_project_source_text_cache(&reader_root, record, config)
+            } else {
+                None
+            }
+        })),
+    )?;
+    cache.bind_preparation_project(project);
+    Ok(())
+}
+
 pub(crate) fn modified_time_secs(path: &Path) -> Option<u64> {
     std::fs::metadata(path)
         .ok()
