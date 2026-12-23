@@ -6,7 +6,6 @@ import { toggleLightDarkTheme } from "./appearance";
 
 export function initThemeToggle(): void {
   dom.themeToggle.addEventListener("click", toggleLightDarkTheme);
-  dom.menuToggleTheme.addEventListener("click", toggleLightDarkTheme);
 }
 
 export function closeAppMenu(restoreFocus = false): void {
@@ -40,14 +39,11 @@ export function initAppChrome(): void {
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    closeAppMenu(dom.appMenu.contains(document.activeElement));
+    closeAppMenu(true);
     if (!dom.settingsModal.classList.contains("hidden")) {
       dom.settingsModal.classList.add("hidden");
     }
   });
-
-  dom.railAppearance.addEventListener("click", () => dom.menuAppearance.click());
-  dom.railAbout.addEventListener("click", () => dom.menuAboutCorpusWright.click());
 
   const splitter = dom.sidebarSplitter;
   const leftPanel = getLeftPanel();

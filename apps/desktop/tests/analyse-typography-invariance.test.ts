@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { loadStyleGraph } from "../scripts/style-graph.mjs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const shell = readFileSync(new URL("../src/features/analyse/workbench/shell.ts", import.meta.url), "utf8");
+const navigation = readFileSync(new URL("../src/app/view-navigation.ts", import.meta.url), "utf8");
 const styles = (await loadStyleGraph(new URL("../src/styles.css", import.meta.url))).css;
 
 function ruleBody(selector: string): string {
@@ -15,7 +15,6 @@ for (const selector of [
   ".analyse-workbench",
   ".analyse-content",
   ".analyse-status-row",
-  ".analyse-workspace-shell",
   ".analyse-tool-content",
   ".analyse-overview",
 ]) {
@@ -38,8 +37,7 @@ const stableMarkup = html.slice(
 );
 for (const witness of [
   'class="analyse-eyebrow">Analyse',
-  '<h1>Analyse corpus</h1>',
-  'id="analyse-tools-title">Analysis tools',
+  '<h1 id="analyse-title">Analyse corpus</h1>',
   'id="analyse-overview-title">Corpus overview',
   'id="analyse-build-button" class="primary-btn"',
   'id="analyse-build-note"',
@@ -47,16 +45,14 @@ for (const witness of [
   assert(stableMarkup.includes(witness), `Stable Analyse markup must retain ${witness}`);
 }
 
-const renderAnalysisTools = shell.match(
-  /function renderAnalysisTools\(\): void \{([\s\S]*?)\n\}\n\nfunction renderAnalysisToolPanels/,
-)?.[1] ?? "";
-assert.match(renderAnalysisTools, /button\.className = "analyse-tool-item"/);
-assert.match(renderAnalysisTools, /button\.dataset\.analysisTool = tool\.id/);
-assert.match(renderAnalysisTools, /button\.textContent = tool\.name/);
+const views = html.slice(html.indexOf('<nav id="view-navigation"'), html.indexOf("</nav>"));
+for (const [view, name] of [["prepare", "Prepare"], ["corpus", "Corpus"], ["words", "Words"], ["search", "Search"]]) {
+  assert.match(views, new RegExp(`<button class="frame-view" type="button" data-view="${view}"[^>]*>${name}</button>`));
+}
 assert.doesNotMatch(
-  renderAnalysisTools,
-  /analysisStatus|analysisCorpus|is-ready|is-building|fontWeight|style\.font/,
-  "Stable Analyse navigation must not vary its classes or typography by analysis state",
+  navigation,
+  /analysisStatus|analysisCorpus|is-ready|is-building|classList|className|fontWeight|style\.font/,
+  "The views must not vary their classes or typography by analysis state",
 );
 
 const statefulSelector = /([^{}]*(?:analysis|analyse)[^{}]*(?:ready|building|cancelled|error|stale|not-built|result-state)[^{}]*)\{([^{}]*)\}/gi;
@@ -73,8 +69,6 @@ for (const selector of [
   ".analyse-header h1",
   ".analyse-status-text",
   ".analyse-section h2",
-  ".analyse-tool-rail h2",
-  '.analyse-tool-item[aria-current="page"]',
 ]) {
   const body = ruleBody(selector);
   const weight = selector === ".analyse-header h1" ? "--type-display-font-weight" : "--cw-weight-bold";
@@ -87,8 +81,8 @@ for (const selector of [
 }
 assert.match(styles, /--cw-weight-bold:\s*700/);
 
-const selectedTool = ruleBody('.analyse-tool-item[aria-current="page"]');
-assert.match(selectedTool, /border-color: transparent/);
-assert.match(selectedTool, /border-inline-start-color: var\(--accent-color\)/);
-assert.match(selectedTool, /background: transparent/);
-assert.match(ruleBody(".analyse-tool-item:focus-visible"), /outline: var\(--cw-interaction-focus-outline\)/);
+assert.match(ruleBody(".frame-bar .frame-view"), /font-weight: var\(--cw-weight-semibold\)/);
+const currentView = ruleBody('.frame-bar .frame-view[aria-current="page"]');
+assert.match(currentView, /box-shadow: inset 0 -3px var\(--cw-frame-current-line\)/);
+assert.doesNotMatch(currentView, /font/, "The current view must keep the weight of the others so that the names do not move");
+assert.match(ruleBody(".frame-bar :focus-visible"), /outline: 2px solid var\(--cw-frame-focus\)/);

@@ -65,12 +65,6 @@ export const contrastChecks = [
   })),
 ];
 
-const navigationChecks = ["bg", "hover", "selected", "selected-hover"].flatMap(ground => [
-  { label: `navigation text on ${ground}`, fg: "--cw-navigation-text", bg: `--cw-navigation-${ground}`, min: 4.5 },
-  { label: `navigation secondary text on ${ground}`, fg: "--cw-navigation-muted", bg: `--cw-navigation-${ground}`, min: 4.5 },
-  { label: `navigation focus on ${ground}`, fg: "--cw-navigation-focus", bg: `--cw-navigation-${ground}`, min: 3 },
-]);
-
 const frameChecks = [
   ...["name", "control", "view", "view-active", "unavailable"].map(role => ({
     label: `frame ${role} on the bar`, fg: `--cw-frame-${role}`, bg: "--cw-frame-bar", min: 4.5,
@@ -96,7 +90,7 @@ const componentChecks = [
   { label: "warning ink", fg: "--cw-warning-text", bg: "--cw-warning-bg", bgBase: "--panel-bg", min: 4.5 },
   { label: "danger ink in a status", fg: "--cw-danger-text", bg: "--cw-danger-bg-subtle", bgBase: "--panel-bg", min: 4.5 },
   { label: "accent ink on hover", fg: "--cw-accent-ink", bg: "--cw-interaction-bg-hover", min: 4.5 },
-  { label: "project path", fg: "--cw-text-metadata", bg: "--cw-header-bg", min: 4.5 },
+  { label: "number of a file", fg: "--cw-text-metadata", bg: "--bg-color", min: 4.5 },
   { label: "field boundary on app", fg: "--cw-field-border", bg: "--bg-color", min: 3 },
   { label: "field boundary on panel", fg: "--cw-field-border", bg: "--panel-bg", min: 3 },
 ];
@@ -416,7 +410,6 @@ const failures = [];
 if (themes.length !== 4) failures.push(`expected exactly 4 complete themes, found ${themes.length}`);
 if (contrastChecks.length !== 44) failures.push(`expected exactly 44 contrast checks, found ${contrastChecks.length}`);
 failures.push(...validateThemeContrast(themes));
-failures.push(...validateThemeContrast(themes, navigationChecks));
 failures.push(...validateThemeContrast(themes, frameChecks));
 failures.push(...validateThemeContrast(themes, componentChecks));
 failures.push(...validateThemeContrast(themes, paletteChecks));
@@ -431,7 +424,7 @@ if (failures.length) {
 }
 
 console.log(`Theme contrast check passed for exactly ${themes.length} complete themes (${contrastChecks.length} base checks and ${Object.keys(paletteRoleTokens).length * paletteRoleLabels.length} theme × palette role checks each).`);
-console.log(`Each theme passed ${navigationChecks.length} navigation, ${frameChecks.length} frame and ${componentChecks.length} component pairings.`);
+console.log(`Each theme passed ${frameChecks.length} frame and ${componentChecks.length} component pairings.`);
 console.log(`Wright passed ${wrightChecks.length} additional pairings per variant.`);
 console.log(`Analytical scale checks passed (${analytical.counts.densityModeChecks} theme × mode density checks, ${analytical.counts.witnessChromaticChecks} chromatic witness checks, ${analytical.counts.themeRampChecks} theme ramp/track checks, ${analytical.counts.wrightSeparationChecks} Wright separation/monotonicity checks).`);
 
@@ -439,7 +432,7 @@ if (process.argv.includes("--report")) {
   const names = themes.map(theme => theme.id);
   console.log(`\n| Pairing | Ink / ground | Minimum | ${names.join(" | ")} |`);
   console.log(`|---|---|---:|${names.map(() => "---:").join("|")}|`);
-  const sharedChecks = [...contrastChecks, ...navigationChecks, ...frameChecks, ...componentChecks, ...paletteChecks];
+  const sharedChecks = [...contrastChecks, ...frameChecks, ...componentChecks, ...paletteChecks];
   for (const check of [...sharedChecks, ...wrightChecks]) {
     const ratios = themes.map(theme => {
       if (wrightChecks.includes(check) && !theme.id.startsWith("wright-")) return "—";

@@ -14,6 +14,7 @@ const expectedModules = [
   "foundations/base.css",
   "layout/app-shell.css",
   "layout/workbenches.css",
+  "components/frame.css",
   "components/navigation.css",
   "components/controls.css",
   "components/panels.css",

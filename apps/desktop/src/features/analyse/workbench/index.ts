@@ -1,8 +1,5 @@
 export {
-  resetWorkbenchWithoutProject,
-  initWorkbenchSwitcher,
+  initWorkbenches,
   refreshAnalyseWorkbench,
-  renderAnalyseWorkbench,
-  resetWorkbenchForProject,
-  setActiveWorkbench,
+  resetWorkbench,
 } from "./shell";

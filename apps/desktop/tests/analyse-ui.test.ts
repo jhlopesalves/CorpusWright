@@ -45,7 +45,7 @@ function collectTypescriptFiles(directory: URL, files: URL[]): void {
 }
 
 const topAnalyseMatch = html.match(
-  /<div class="analyse-status-row">([\s\S]*?)<div class="analyse-workspace-shell">/,
+  /<div class="analyse-status-row">([\s\S]*?)<div class="analyse-tool-content">/,
 );
 assert(topAnalyseMatch, "Top Analyse status row should exist");
 const topAnalyse = topAnalyseMatch[1];

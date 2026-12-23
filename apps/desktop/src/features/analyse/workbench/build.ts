@@ -36,9 +36,7 @@ import {
   inputTextSourceLabel,
   pluralise,
   processedSourceCount,
-  refreshStageNavigator,
   renderAnalyseWorkbench,
-  setActiveAnalysisToolForBuild,
 } from "./shell";
 import { renderFrequencyList, resetFrequencyCorpusState } from "./frequency";
 
@@ -272,7 +270,7 @@ async function refreshAnnotationCacheAvailability(
   } finally {
     if (annotationCacheProbeGeneration.isCurrent(generation)) {
       annotationCacheProbePending = false;
-      if (state.activeWorkbench === "analyse") {
+      if (state.activeView !== "prepare") {
         renderFrequencyList();
       }
     }
@@ -587,7 +585,6 @@ export async function handleAnnotationLayerAction(): Promise<void> {
       annotationBuildStartedAt = null;
       annotationBuildAnnotatingStartedAt = null;
       renderFrequencyList();
-      refreshStageNavigator();
     }
   }
 }
@@ -619,7 +616,6 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
     };
     dom.statusBar.textContent = "No text available for analysis.";
     renderAnalyseWorkbench();
-    refreshStageNavigator();
     return;
   }
 
@@ -644,7 +640,6 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
     const overview = await computeCorpusOverview(effectiveCleaningConfig()).catch(() => builtOverview);
     state.analysisCorpus = overview;
     resetFrequencyCorpusState();
-    setActiveAnalysisToolForBuild("overview");
     const sourceMessage = overview.population.usingSourceTextFallback > 0
       ? `Built from processed text with ${pluralise(overview.population.usingSourceTextFallback, "source")} using source-text fallback.`
       : "Built from processed text.";
@@ -681,7 +676,6 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
     analysisBuildProgress = null;
     dom.analyseBuildButton.disabled = false;
     renderAnalyseWorkbench();
-    refreshStageNavigator();
   }
 }
 
@@ -732,7 +726,7 @@ export async function initialiseAnalysisBuildState(): Promise<void> {
     analysisBuildProgress = event.payload;
     const progressText = analysisBuildProgressText(event.payload);
     dom.statusBar.textContent = `Building surface analysis… ${progressText}`;
-    if (state.activeWorkbench === "analyse") {
+    if (state.activeView !== "prepare") {
       renderAnalyseStatus();
     }
   });

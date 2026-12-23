@@ -4,6 +4,10 @@
   --cw-type-workspace-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
   --cw-type-page-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
   --cw-type-dialog-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
+  --cw-type-frame-size: calc(15px * var(--cw-font-scale));
+  --cw-type-frame-name-size: calc(16px * var(--cw-font-scale));
+  --cw-type-frame-note-size: calc(11.5px * var(--cw-font-scale));
+  --cw-type-frame-title-size: calc(21px * var(--cw-font-scale));
   --cw-type-icon-size: 1.3rem;
   --cw-type-subsection-heading-size: calc(var(--type-title-font-size) * var(--cw-font-scale));
   --cw-type-section-heading-size: calc(var(--type-heading-font-size) * var(--cw-font-scale));

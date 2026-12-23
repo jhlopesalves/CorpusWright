@@ -144,31 +144,6 @@
   outline: none;
 }
 
-.project-context {
-  background: var(--cw-header-bg);
-  border-bottom: 1px solid var(--border-color);
-  font-size: var(--cw-type-help-size);
-  line-height: var(--type-meta-line-height);
-}
-
-#project-context-name {
-  color: var(--text-color);
-  font-weight: var(--cw-weight-semibold);
-}
-
-#project-context-language {
-  color: var(--text-muted);
-}
-
-#project-context-path {
-  color: var(--cw-text-metadata);
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .project-empty-state {
   min-height: 100%;
   display: flex;

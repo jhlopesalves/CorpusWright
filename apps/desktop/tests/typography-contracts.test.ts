@@ -105,7 +105,6 @@ for (const block of findTopLevelCssBlocks(allCss)) {
 for (const [selector, token] of [
   [".analyse-eyebrow", "--cw-type-section-label-size"],
   [".analyse-header h1", "--cw-type-page-title-size"],
-  [".analyse-tool-rail h2", "--cw-type-section-label-size"],
   [".analyse-section h2", "--cw-type-section-heading-size"],
 ] as const) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -19,11 +19,12 @@ import type {
 
 export type { ActiveProject };
 
-export type WorkbenchId = "prepare" | "analyse";
+/** The views of the bar. Corpus, Words and Search are the three panes of the Analyse workbench. */
+export type ViewId = "prepare" | "corpus" | "words" | "search";
 
 export const state = {
   activeProject: null as ActiveProject | null,
-  activeWorkbench: "prepare" as WorkbenchId,
+  activeView: "prepare" as ViewId,
   analysisCorpus: null as CorpusOverview | null,
   sourceManifestVersion: 1,
   projectSources: [] as ProjectSource[],
