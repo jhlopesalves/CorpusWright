@@ -241,15 +241,6 @@
   outline-offset: 2px;
 }
 
-.cw-overview-segmented-control {
-  display: inline-flex;
-  overflow: hidden;
-  min-height: var(--control-height);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-control);
-  background: var(--panel-bg);
-}
-
 #search-input {
   padding: 6px;
   background: var(--bg-color);
@@ -348,7 +339,6 @@
   font-size: var(--cw-type-control-size);
   padding: 7px 9px;
 }
-
 
 /* UI Refinements */
 

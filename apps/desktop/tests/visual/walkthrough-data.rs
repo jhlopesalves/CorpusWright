@@ -3,8 +3,9 @@
 use corpuswright_core::analysis::concordance::index::SurfaceIndexCancellationToken;
 use corpuswright_core::analysis::{
     AnalysisBuildOptions, AnalysisCorpus, CorpusOverviewContext, OverviewDistributionQuery,
-    build_analysis_corpus, cleaning_config_signature, query_frequency_list,
-    query_overview_distribution, resolve_analysis_input,
+    build_analysis_corpus, cleaning_config_signature, query_analysis_documents,
+    query_corpus_profile, query_document_groups, query_frequency_list, query_overview_distribution,
+    query_vocabulary_map, resolve_analysis_input,
 };
 use corpuswright_core::corpus::{DocumentRecord, ScanReport, word_count::count_words_for_record};
 use corpuswright_core::preparation::repeated_artifacts::{
@@ -294,6 +295,25 @@ impl CaptureCore {
                         state: AnnotationCacheState::Missing,
                         detail: None,
                     },
+                ))?)
+            }
+            "query_corpus_profile_command" => Ok(serde_json::to_value(query_corpus_profile(
+                self.analysis.as_ref().ok_or("Missing analysis")?,
+            ))?),
+            "query_vocabulary_map_command" => Ok(serde_json::to_value(query_vocabulary_map(
+                self.analysis.as_ref().ok_or("Missing analysis")?,
+                args["minimumFrequency"].as_u64().unwrap_or(1),
+            ))?),
+            "query_document_groups_command" => Ok(serde_json::to_value(query_document_groups(
+                self.analysis.as_ref().ok_or("Missing analysis")?,
+            ))?),
+            "query_analysis_documents_command" => {
+                Ok(serde_json::to_value(query_analysis_documents(
+                    self.analysis.as_ref().ok_or("Missing analysis")?,
+                    &serde_json::from_value(args["selection"].clone())?,
+                    args["query"].as_str().unwrap_or_default(),
+                    args["offset"].as_u64().unwrap_or(0) as usize,
+                    args["limit"].as_u64().unwrap_or(500) as usize,
                 ))?)
             }
             "query_overview_distribution_command" => {

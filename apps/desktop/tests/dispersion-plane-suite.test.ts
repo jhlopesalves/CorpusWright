@@ -7,7 +7,6 @@ import {
   estimateLabelBox,
 } from "../src/plots/model.ts";
 import { layoutBoxesOverlap } from "../src/plots/layout.ts";
-import { OverviewFigureController } from "../src/plots/figure-workbench.ts";
 import { colourForToken, parseColour } from "../scripts/colour-contracts.mjs";
 import { findTopLevelCssBlocks, parseDeclarations, resolveCompleteThemes } from "../scripts/css-contracts.mjs";
 import { loadStyleGraph } from "../scripts/style-graph.mjs";
@@ -69,26 +68,23 @@ const wrightCss = styleGraph.modules.find((module) => module.path.endsWith("/fou
 const paletteCss = styleGraph.modules.find((module) => module.path.endsWith("/foundations/figure-palettes.css"))?.contents ?? "";
 const paletteBlocks = findTopLevelCssBlocks(paletteCss);
 const themePalette = parseDeclarations(paletteBlocks.find((block) => block.selector.includes(".cw-overview-figure"))?.body ?? "");
-const monochromePalette = parseDeclarations(paletteBlocks.find((block) => block.selector.includes('data-figure-palette="monochrome"'))?.body ?? "");
 for (const theme of resolveCompleteThemes(themeCss, wrightCss)) {
-  for (const palette of [themePalette, monochromePalette]) {
-    const declarations = new Map([...theme.declarations, ...palette]);
-    const computedFills = new Set(
-      logRaw.cells
-        .filter((cell) => cell.count > 0)
-        .map((cell) => {
-          const resolved = parseColour(cell.fill, declarations);
-          return `${Math.round(resolved.r)},${Math.round(resolved.g)},${Math.round(resolved.b)}`;
-        }),
-    );
-    assert(computedFills.size >= 5, `${theme.id} occupied density cells must resolve to at least five distinct fills`);
-    const stop0 = colourForToken("--cw-plot-density-0", declarations);
-    const stop8 = colourForToken("--cw-plot-density-8", declarations);
-    const minFill = parseColour(logRaw.cells.find((cell) => cell.count === 1)!.fill, declarations);
-    const maxFill = parseColour(logRaw.cells.find((cell) => cell.count === 5)!.fill, declarations);
-    assert.deepEqual(minFill, stop0);
-    assert.deepEqual(maxFill, stop8);
-  }
+  const declarations = new Map([...theme.declarations, ...themePalette]);
+  const computedFills = new Set(
+    logRaw.cells
+      .filter((cell) => cell.count > 0)
+      .map((cell) => {
+        const resolved = parseColour(cell.fill, declarations);
+        return `${Math.round(resolved.r)},${Math.round(resolved.g)},${Math.round(resolved.b)}`;
+      }),
+  );
+  assert(computedFills.size >= 5, `${theme.id} occupied density cells must resolve to at least five distinct fills`);
+  const stop0 = colourForToken("--cw-plot-density-0", declarations);
+  const stop8 = colourForToken("--cw-plot-density-8", declarations);
+  const minFill = parseColour(logRaw.cells.find((cell) => cell.count === 1)!.fill, declarations);
+  const maxFill = parseColour(logRaw.cells.find((cell) => cell.count === 5)!.fill, declarations);
+  assert.deepEqual(minFill, stop0);
+  assert.deepEqual(maxFill, stop8);
 }
 for (let row = 0; row < plane.yBins; row += 1) {
   const rowCells = logRaw.cells.filter((cell) => cell.row === row).sort((left, right) => left.column - right.column);
@@ -127,13 +123,11 @@ for (const [index, cell] of perMillion.cells.entries()) {
 assert.equal(perMillion.xScale.domain[0] - logRaw.xScale.domain[0], 1);
 assert.equal(perMillion.witnesses[0]!.rawX - logRaw.witnesses[0]!.rawX, 1);
 assert.equal(perMillion.xAxisLabel, "Frequency per million (log scale)");
-assert(perMillion.cells.find((cell) => cell.count > 0)?.tooltipRows.some((row) => row.startsWith("per million")));
 
 assert(logRaw.witnesses.every((witness) => witness.shape === "circle"));
 assert.deepEqual(logRaw.witnesses.map((witness) => witness.datum), witnesses);
 assert(logRaw.witnesses.every((witness) => witness.className === "cw-plot-plane-witness-mark"));
-assert(logRaw.witnesses.every((witness) => witness.ariaLabel?.includes(witness.datum.token)));
-assert(logRaw.witnesses.every((witness) => witness.tooltipRows?.some((row) => row.startsWith("DP ")) && witness.tooltipRows?.some((row) => row.startsWith("frequency ")) && !witness.tooltipRows?.some((row) => row.startsWith("category "))));
+assert(logRaw.witnesses.every((witness) => witness.ariaLabel?.startsWith(`${witness.datum.token}, frequency `) && /, DP \d\.\d{3}$/.test(witness.ariaLabel)));
 assert.equal(logRaw.labels.filter((label) => label.text.startsWith("core-")).length, 1);
 assert.equal(logRaw.labels.filter((label) => label.text.startsWith("loud-")).length, 1);
 assert.equal(logRaw.labels.filter((label) => label.text.startsWith("quiet-")).length, 1);
@@ -141,7 +135,7 @@ assert.equal(logRaw.labels.filter((label) => label.text.startsWith("rare-")).len
 assert(logRaw.labels.length <= 4);
 assert(logRaw.witnesses.every((witness) => witness.rampIndex === undefined));
 assert.deepEqual(logRaw.quadrantLabels, [], "Fixed references must not create qualitative vocabulary categories");
-for (const label of logRaw.labels.filter((candidate) => !candidate.pinned)) {
+for (const label of logRaw.labels) {
   for (const threshold of logRaw.thresholdLabels) {
     assert(!layoutBoxesOverlap(estimateLabelBox(label), estimateLabelBox(threshold), 1));
   }
@@ -159,18 +153,6 @@ logRaw.dpMarginal.forEach((marginal, row) => {
   assert(Math.abs(marginal.height - cell.height) < 1e-9);
 });
 
-const pinned = buildDispersionPlaneGeometry({
-  plane,
-  totalTypes: 15,
-  examplesMode: "labelled",
-  pinnedKeys: new Set(["plane:core:core-3"]),
-});
-assert.equal(pinned.labels[0]?.text, "core-3");
-assert.equal(pinned.labels[0]?.pinned, true);
-assert.equal(pinned.witnesses.find((witness) => witness.datum.token === "core-3")?.pinned, true);
-assert(pinned.labels.filter((label) => !label.pinned).length <= 4);
-assert.equal(pinned.labels.filter((label) => label.pinned).length, 1);
-
 const hiddenLayers = buildDispersionPlaneGeometry({
   plane,
   totalTypes: 15,
@@ -186,18 +168,7 @@ assert.equal(hiddenLayers.thresholdLines.length, 0);
 assert.equal(hiddenLayers.thresholdLabels.length, 0);
 assert.deepEqual(logRaw.thresholdLabels.map((label) => label.text), ["DP reference 0.50", "Frequency reference 1,000"]);
 
-const controller = new OverviewFigureController({
-  initialControls: { frequency: "raw", density: "log", examples: "labelled", marginals: "show", thresholds: "show" },
-  exportMetadata: (controls) => [
-    `frequency ${controls.frequency} · density ${controls.density} · examples ${controls.examples} · marginals ${controls.marginals} · thresholds ${controls.thresholds}`,
-  ],
-});
-controller.updateControls({ frequency: "perMillion", density: "linear", examples: "points", marginals: "hide", thresholds: "hide" });
-assert.deepEqual(controller.exportMetadata(), ["frequency perMillion · density linear · examples points · marginals hide · thresholds hide"]);
-
-const shell = readFileSync(new URL("../src/features/analyse/workbench/shell.ts", import.meta.url), "utf8");
 const render = readFileSync(new URL("../src/plots/render.ts", import.meta.url), "utf8");
-const figure = readFileSync(new URL("../src/plots/figure.ts", import.meta.url), "utf8");
 const marks = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
 const figures = readFileSync(new URL("../src/styles/plots/figures.css", import.meta.url), "utf8");
 const legends = readFileSync(new URL("../src/styles/plots/legends-and-annotations.css", import.meta.url), "utf8");
@@ -210,38 +181,31 @@ assert.doesNotMatch(render, /cw-plot-witness-legend|renderPlaneWitnessLegend/);
 assert.match(render, /renderPlaneMarginals\(svg, geometry\)/);
 assert.match(render, /rx: 0,[\s\S]*cw-plot-density-cell/);
 assert.match(render, /"data-point-shape": "circle"/);
-assert.match(render, /cw-plot-plane-witness-pin-ring/);
 assert.match(marks, /cw-plot-plane-witness\s*\{[^}]*--cw-plot-witness[^}]*stroke:\s*var\(--panel-bg\)[^}]*stroke-width:\s*2\.2[^}]*fill-opacity:\s*1/s);
-assert.match(marks, /cw-plot-plane-witness-pin-ring\s*\{[^}]*stroke:\s*var\(--text-color\)/s);
 assert.doesNotMatch(marks, /cw-plot-witness-(?:core|loud-local|quiet-even|rare-local)/);
-assert.match(marks, /data-figure-palette="monochrome"[^}]*cw-plot-plane-witness\s*\{[^}]*fill:\s*var\(--panel-bg\)[^}]*stroke:\s*var\(--text-color\)[^}]*stroke-width:\s*2/s);
 assert.match(legends, /\.cw-plot-plane-witness-label\s*\{[^}]*stroke-width:\s*3px/s);
-assert.match(legends, /\.cw-plot-plane-witness-label\.is-pinned\s*\{[^}]*stroke-width:\s*3\.4px/s);
-assert.match(figures, /cw-overview-figure-controls[\s\S]*flex-wrap: wrap/);
 assert.match(figures, /cw-overview-figure-body[\s\S]*overflow-x: auto/);
-assert.match(legends, /max-width: 700px[\s\S]*is-narrow-optional:not\(\.is-pinned\)/);
+assert.match(legends, /max-width: 700px[\s\S]*is-narrow-optional \{/);
 assert.match(legends, /cw-plot-quadrant-label/);
 assert.doesNotMatch(legends, /cw-plot-quadrant-pill/);
-assert.match(figure, /cw-plot-crosshair-x, \.cw-plot-crosshair-y, \.cw-plot-tooltip/);
-assert.match(figure, /target\.removeAttribute\("data-tooltip-title"\)/);
 assert.doesNotMatch(render, /renderDispersionCompositionBar/);
 assert.match(render, /if \(geometry\.compositionStrip\) renderCompositionStrip/);
 
-for (const question of [
-  "How unevenly is the corpus divided among documents?",
-  "How much does lexical diversity vary between documents?",
-  "How quickly does frequency fall as vocabulary rank increases?",
-  "How quickly does the corpus encounter new types as tokens accumulate?",
-  "How many types occur once, twice or at each higher frequency?",
-  "How much token mass is carried by the most frequent vocabulary?",
-  "How widely across documents does the vocabulary reach?",
-  "Which types are frequent, and which are evenly distributed across documents?",
+// Every figure of the Corpus screen has a title, a caption and a method.
+const profile = readFileSync(new URL("../src/features/analyse/corpus/profile.ts", import.meta.url), "utf8");
+for (const [title, term] of [
+  ["Distribution of text length", "distributionDiagnostics"],
+  ["Concentration of tokens", "giniCoefficient"],
+  ["Frequency spectrum", "exactLexicalSpectrum"],
+  ["Vocabulary growth", "heapsFit"],
+  ["Lexical diversity by text", "mattr"],
+  ["Rank and frequency", "zipfFit"],
+  ["Coverage", "topNCoverage"],
+  ["DP by frequency", "griesDp"],
+  ["Number of texts", "documentFrequencySpectrum"],
 ]) {
-  assert(shell.includes(question), `missing question subtitle: ${question}`);
+  assert.match(profile, new RegExp(`title: "${title}",\\s*term: "${term}",\\s*caption: \\(\\) =>`), `missing figure: ${title}`);
 }
-assert.equal(shell.match(/captionReading:/g)?.length, 8);
-assert((shell.match(/explanation: createFigureExplanation/g)?.length ?? 0) >= 7);
-assert.match(shell, /isLength \? \["distributionDiagnostics" as const\] : \["mattr" as const, "distributionDiagnostics" as const\]/);
-assert((shell.match(/exportMetadata:/g)?.length ?? 0) >= 7);
-assert.doesNotMatch(shell, /representative sample/i);
-assert.doesNotMatch(shell, /DP[^\n]{0,80}(?:statistically significant|significance threshold)/i);
+assert.equal(profile.match(/caption: \(\) =>/g)?.length, 9);
+assert.doesNotMatch(profile, /representative sample/i);
+assert.doesNotMatch(profile, /DP[^\n]{0,80}(?:statistically significant|significance threshold)/i);

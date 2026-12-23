@@ -13,6 +13,7 @@ const desktopRoot = path.resolve("apps/desktop");
 const graph = await loadStyleGraph(new URL("../src/styles.css", import.meta.url));
 const themesPath = path.join(desktopRoot, "src/styles/foundations/themes.css");
 const frameColoursPath = path.join(desktopRoot, "src/styles/foundations/frame-colours.css");
+const corpusColoursPath = path.join(desktopRoot, "src/styles/foundations/corpus-colours.css");
 const overridesPath = path.join(desktopRoot, "src/styles/foundations/theme-overrides.css");
 const themesModule = graph.modules.find(module => module.path === themesPath);
 const overridesModule = graph.modules.find(module => module.path === overridesPath);
@@ -51,19 +52,21 @@ for (const theme of themes) {
   }
 }
 
-const frameColoursModule = graph.modules.find(module => module.path === frameColoursPath);
-assert(frameColoursModule, "style graph must contain the frame colours");
-const frameTokens = new Map<string, Set<string>>();
-for (const block of parseCompleteThemes(frameColoursModule.contents, "foundations/frame-colours.css")) {
-  frameTokens.set(block.id, new Set([...(frameTokens.get(block.id) ?? []), ...block.declarations.keys()]));
-}
-assert.deepEqual([...frameTokens.keys()].sort(), themes.map(theme => theme.id).sort(), "every theme must colour the frame");
-const frameContract = [...frameTokens.get(themes[0].id)!].sort();
-for (const [id, tokens] of frameTokens) {
-  assert.deepEqual([...tokens].sort(), frameContract, `${id} must define every frame colour`);
-}
-for (const token of frameContract) {
-  assert.match(token, /^--cw-frame-/, `${token} must be named as a frame colour`);
+for (const [area, modulePath] of [["frame", frameColoursPath], ["corpus", corpusColoursPath]]) {
+  const coloursModule = graph.modules.find(module => module.path === modulePath);
+  assert(coloursModule, `style graph must contain the ${area} colours`);
+  const areaTokens = new Map<string, Set<string>>();
+  for (const block of parseCompleteThemes(coloursModule.contents, `foundations/${area}-colours.css`)) {
+    areaTokens.set(block.id, new Set([...(areaTokens.get(block.id) ?? []), ...block.declarations.keys()]));
+  }
+  assert.deepEqual([...areaTokens.keys()].sort(), themes.map(theme => theme.id).sort(), `every theme must colour the ${area}`);
+  const contract = [...areaTokens.get(themes[0].id)!].sort();
+  for (const [id, tokens] of areaTokens) {
+    assert.deepEqual([...tokens].sort(), contract, `${id} must define every ${area} colour`);
+  }
+  for (const token of contract) {
+    assert(token.startsWith(`--cw-${area}-`), `${token} must be named as a ${area} colour`);
+  }
 }
 
 for (const block of findTopLevelCssBlocks(overridesModule.contents)) {
@@ -77,7 +80,7 @@ assert.match(appearanceSource, /invoke\("set_window_titlebar_color", \{ color: t
 
 const rawColour = /(?<!&)#(?:[0-9a-fA-F]{3,8})\b|rgba?\([^)\n]+\)|hsla?\([^)\n]+\)/;
 for (const module of graph.modules) {
-  if ([themesPath, frameColoursPath].includes(module.path) || module.path.endsWith("/foundations/wright-tokens.css")) continue;
+  if ([themesPath, frameColoursPath, corpusColoursPath].includes(module.path) || module.path.endsWith("/foundations/wright-tokens.css")) continue;
   assert.doesNotMatch(module.contents, rawColour, `raw component colours are prohibited in ${path.relative(desktopRoot, module.path)}`);
 }
 

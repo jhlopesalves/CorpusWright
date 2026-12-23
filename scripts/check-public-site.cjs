@@ -368,7 +368,7 @@ function checkWorkedExamples() {
   assert.match(html, /Research design and analytical flexibility/);
   assert.match(html, /pp\. 1–16/);
   const glossary = fs.readFileSync(path.join(ROOT, "apps/desktop/src/features/analyse/overview/glossary.ts"), "utf8");
-  assert.match(glossary, /label: "Effective document count"/);
+  assert.match(glossary, /label: "Effective text count"/);
   assert.match(glossary, /not an inferential effective sample size/);
   assert.match(glossary, /Ranks 1–3 and frequency-one types/);
   assert.doesNotMatch(glossary, /Rank 1 and|removes raw TTR|Raw H rises|far from saturation|so corpora with different vocabulary sizes can be compared/);

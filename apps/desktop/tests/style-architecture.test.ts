@@ -11,6 +11,7 @@ const expectedModules = [
   "foundations/wright-tokens.css",
   "foundations/themes.css",
   "foundations/frame-colours.css",
+  "foundations/corpus-colours.css",
   "foundations/base.css",
   "layout/app-shell.css",
   "layout/workbenches.css",
@@ -29,6 +30,8 @@ const expectedModules = [
   "features/project.css",
   "features/prepare.css",
   "features/analyse.css",
+  "features/corpus.css",
+  "features/corpus-figures.css",
   "features/frequency.css",
   "features/concordance.css",
   "features/sources-and-preview.css",
@@ -65,7 +68,7 @@ assert.match(moduleSource("components/controls.css"), /\.primary-btn/);
 assert.match(moduleSource("plots/axes-and-grids.css"), /\.cw-plot-axis-baseline/);
 assert.match(moduleSource("plots/marks.css"), /\.cw-plot-point/);
 assert.match(moduleSource("plots/legends-and-annotations.css"), /\.cw-plot-legend-bg/);
-assert.match(moduleSource("plots/interactions.css"), /\.cw-plot-tooltip/);
+assert.match(moduleSource("plots/interactions.css"), /\.cw-plot-export-static/);
 
 const featureCss = expectedModules
   .filter(file => file.startsWith("features/"))

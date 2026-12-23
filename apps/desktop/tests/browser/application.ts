@@ -1,0 +1,141 @@
+/** The application in a browser: one recent project with the eight known texts, answered as the core would. */
+import { expect } from "@wdio/globals";
+import type { ProjectSource } from "../../src/generated/ProjectSource.js";
+import { evidencePage, knownAnswers } from "../known-corpus.js";
+import { knownTexts } from "../known-texts.js";
+import { frequencyPage } from "./frequency-page.js";
+
+export const panes = {
+  prepare: "#prepare-workbench",
+  corpus: "#corpus-view",
+  words: "#frequency-list-pane",
+  search: "#concordance-pane",
+};
+export type View = keyof typeof panes;
+
+export const view = (name: View) => $(`[data-view="${name}"]`);
+
+export const project = {
+  name: "Garden texts",
+  rootPath: "/tmp/corpuswright-browser/garden-texts",
+  manifestPath: "/tmp/corpuswright-browser/garden-texts/corpuswright.json",
+  projectVersion: 1,
+  sourceRoots: [],
+  language: "en",
+  description: null,
+};
+
+/** Load the application afresh, with one recent project and the given text size. */
+export async function startApplication(fontSize = 16): Promise<void> {
+  await browser.tauri.restoreAllMocks();
+  await browser.url("/?browser-workflow=1");
+  await browser.execute((name, rootPath, size) => {
+    localStorage.setItem("corpuswright.recentProjects.v1", JSON.stringify({
+      version: 1,
+      projects: [{ name, rootPath, lastOpenedAt: "2026-10-05T12:00:00Z" }],
+    }));
+    localStorage.setItem("corpuswright.appearance.v1", JSON.stringify({
+      themeFamilyId: "wright", themeVariant: "light", fontSize: size,
+    }));
+  }, project.name, project.rootPath, fontSize);
+  await browser.url("/?browser-workflow=1");
+}
+
+export async function openProject(name = project.name): Promise<void> {
+  const { overview } = knownAnswers;
+  const sources: ProjectSource[] = knownTexts.map(({ path }) => path).map((path, index) => ({
+    id: `source-${index}`,
+    path: `${project.rootPath}/${path}`,
+    file_name: path.split("/")[1]!,
+    extension: "txt",
+    kind: "txt",
+    status: "text_extracted",
+    reason_codes: [],
+    extraction_route: "plain_text",
+    pdf_profile: null,
+    ocr_quality: null,
+    added_at: "2026-10-05T12:00:00Z",
+    last_checked_at: null,
+    last_processed_at: null,
+  }));
+  const count = sources.length;
+  const summary = {
+    total_count: count,
+    loadable_count: count,
+    extracted_text_count: count,
+    processed_count: 0,
+    warning_count: 0,
+    status_counts: {
+      unprocessed: 0, ready_to_process: 0, needs_ocr: 0, text_extracted: count,
+      text_extracted_with_warnings: 0, processed: 0, processed_with_warnings: 0, failed: 0,
+    },
+    kind_counts: { pdf: 0, docx: 0, txt: count, html: 0, unknown: 0 },
+  };
+  const replies: Record<string, unknown> = {
+    open_corpus_project_command: { ...project, name },
+    load_repeated_artifact_decisions_command: '{"version":1,"decisions":{}}',
+    query_project_sources_command: {
+      total_count: count, offset: 0, limit: 200, items: sources, summary, inventory_summary: summary,
+    },
+    load_project_source_records_command: {
+      summary: { total_files: count, total_bytes: 12_000 }, corpusVersion: 1, recordCount: count,
+    },
+    compute_word_count_window_command: {
+      totalWords: overview.totalTokens, skippedOcrMode: false, processedCount: count, totalCount: count,
+    },
+    get_annotation_cache_availability_command: { state: "missing", detail: null },
+    query_frequency_list_command: frequencyPage,
+    clear_corpus_command: null,
+    query_vocabulary_map_command: knownAnswers.map,
+    query_corpus_profile_command: knownAnswers.profile,
+    query_document_groups_command: knownAnswers.groups,
+    query_analysis_documents_command: {
+      ...knownAnswers.documents,
+      items: knownAnswers.documents.items.map((item) => ({ ...item, sourcePath: `${project.rootPath}/${item.relativePath}` })),
+    },
+  };
+  for (const [command, reply] of Object.entries(replies)) {
+    const mock = await browser.tauri.mock(command);
+    await mock.mockResolvedValue(reply);
+  }
+  const preview = await browser.tauri.mock("query_selected_source_preview_viewport_command");
+  await preview.mockImplementation(pageFunction(`
+    const chosen = ${JSON.stringify(sources)}.filter(({ id }) => args.selection.ids.includes(id));
+    return {
+      total_selected: chosen.length, viewport_start: 0, viewport_size: chosen.length,
+      items: chosen.map((source) => ({
+        source, preview_error: null,
+        preview: {
+          source_path: source.path, relative_path: source.file_name, document_type: "Text",
+          text: (args.processed ? "Processed text of " : "Source text of ") + source.file_name,
+          truncated: false, warnings: [],
+        },
+      })),
+    };`));
+  await $(".recent-project-open").click();
+  await expect(view("prepare")).toBeEnabled();
+}
+
+/** Build the analysis. The build is up to date when it carries the signature it was asked for. */
+export async function buildAnalysis(upToDate = true): Promise<void> {
+  const build = await browser.tauri.mock("build_analysis_corpus_command");
+  const signature = upToDate ? "args.request.buildSignature" : '"an earlier build"';
+  await build.mockImplementation(pageFunction(
+    `return { ...${JSON.stringify(knownAnswers.overview)}, buildSignature: ${signature} };`,
+  ));
+  const lengths = await browser.tauri.mock("query_overview_distribution_command");
+  await lengths.mockResolvedValue(knownAnswers.lengths);
+  const { byLength, byMattr } = knownAnswers;
+  const evidence = await browser.tauri.mock("query_overview_distribution_evidence_command");
+  await evidence.mockImplementation(pageFunction(
+    `return (${evidencePage.toString()})(${JSON.stringify({ byLength, byMattr })}, args.query);`,
+  ));
+  await view("corpus").click();
+  await $("button=Build analysis").click();
+  await expect($(".corpus-totals")).toHaveText("8 texts, 2,000 tokens, 64 types");
+}
+
+/** The body of a function that answers a command inside the page. */
+function pageFunction(body: string): (...args: unknown[]) => unknown {
+  return new Function("args", body) as (...args: unknown[]) => unknown;
+}

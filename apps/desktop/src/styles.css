@@ -7,6 +7,7 @@
 @import "./styles/foundations/wright-tokens.css";
 @import "./styles/foundations/themes.css";
 @import "./styles/foundations/frame-colours.css";
+@import "./styles/foundations/corpus-colours.css";
 @import "./styles/foundations/base.css";
 @import "./styles/layout/app-shell.css";
 @import "./styles/layout/workbenches.css";
@@ -25,6 +26,8 @@
 @import "./styles/features/project.css";
 @import "./styles/features/prepare.css";
 @import "./styles/features/analyse.css";
+@import "./styles/features/corpus.css";
+@import "./styles/features/corpus-figures.css";
 @import "./styles/features/frequency.css";
 @import "./styles/features/concordance.css";
 @import "./styles/features/sources-and-preview.css";

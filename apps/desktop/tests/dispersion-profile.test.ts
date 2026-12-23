@@ -50,15 +50,15 @@ assert.match(countProfile.cumulativeCallout?.detail ?? "", /Cumulative threshold
 assert.equal(countProfile.xScale.kind, "log");
 assert.equal(countProfile.points[0]?.x, scaleValue(countProfile.xScale, 100));
 assert(countProfile.labels.some((label) => label.text === "1 document"));
-assert.deepEqual(countProfile.points[1]?.tooltipRows, [
+assert.deepEqual(countProfile.points[1]?.details, [
   "93 types",
   `${((93 / 685) * 100).toFixed(1)}% of vocabulary`,
   "Reach: 2 of 20 documents",
   "Examples: sample-1-a, sample-1-b, sample-1-c +90 more",
 ]);
-assert.equal(countProfile.points[1]?.tooltipRows?.find((row) => row.startsWith("Examples:"))?.split(",").length, 3);
-assert(!countProfile.points[1]?.tooltipRows?.join(" ").includes("sample-1-d"));
-assert.deepEqual(countProfile.compositionStrip?.segments[1]?.tooltipRows, countProfile.points[1]?.tooltipRows);
+assert.equal(countProfile.points[1]?.details?.find((row) => row.startsWith("Examples:"))?.split(",").length, 3);
+assert(!countProfile.points[1]?.details?.join(" ").includes("sample-1-d"));
+assert.deepEqual(countProfile.compositionStrip?.segments[1]?.details, countProfile.points[1]?.details);
 
 const rowLabels = countProfile.labels.filter((label) => label.className?.includes("cw-plot-axis-row-label"));
 const endpointLabels = countProfile.labels.filter((label) => label.className?.includes("cw-plot-profile-endpoint-label"));
@@ -114,7 +114,7 @@ const singularProfile = buildDispersionGeometry({
   totalTypes: 1,
   totalDocuments: 1,
 });
-assert.deepEqual(singularProfile.points[0]?.tooltipRows, [
+assert.deepEqual(singularProfile.points[0]?.details, [
   "1 type",
   "100.0% of vocabulary",
   "Reach: 1 of 1 document",
@@ -124,10 +124,8 @@ assert.deepEqual(singularProfile.points[0]?.tooltipRows, [
 const palette = readFileSync(new URL("../src/styles/foundations/figure-palettes.css", import.meta.url), "utf8");
 const marks = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
 const annotations = readFileSync(new URL("../src/styles/plots/legends-and-annotations.css", import.meta.url), "utf8");
-const shell = readFileSync(new URL("../src/features/analyse/workbench/shell.ts", import.meta.url), "utf8");
 const model = readFileSync(new URL("../src/plots/model.ts", import.meta.url), "utf8");
 const render = readFileSync(new URL("../src/plots/render.ts", import.meta.url), "utf8");
-const workbench = readFileSync(new URL("../src/plots/figure-workbench.ts", import.meta.url), "utf8");
 for (let index = 0; index < 10; index += 1) {
   assert.match(palette, new RegExp(`--cw-plot-profile-${index}:`));
   assert.match(marks, new RegExp(`\\.cw-plot-profile-band-${index}`));
@@ -137,7 +135,6 @@ assert.match(annotations, /cw-plot-cumulative-callout-detail/);
 assert.match(annotations, /composition-entry\.is-wide\[class\*="cw-plot-profile-band-"\]/);
 assert.match(annotations, /composition-entry\.is-medium\[class\*="cw-plot-profile-band-"\][^\n]+is-category/);
 assert.doesNotMatch(annotations, /composition-entry\[class\*="cw-plot-profile-band-"\] \.cw-plot-composition-label/);
-for (const source of [shell, model, render, workbench, marks, annotations]) {
+for (const source of [model, render, marks, annotations]) {
   assert.doesNotMatch(source, /Dispersion roster|DispersionRoster|dispersion-roster|cw-plot-roster/);
 }
-assert.match(render, /renderDispersionSvg[\s\S]*renderInteractionLayer\(svg, geometry\.box, false\)/);

@@ -127,13 +127,13 @@ try {
     const preparationTokenCount = await page.evaluate("Number(document.querySelector('#summary-total-words').textContent.replace(/[,\\s]/g, ''))");
     const coreWordCount = await queryCore("compute_word_count_window_command", { offset: 0, limit: 1000 });
     assert.equal(preparationTokenCount, coreWordCount.totalWords, "Prepare must display the shared core token count");
-    await page.evaluate("document.querySelector('[data-view=corpus]').click(); document.querySelector('#analyse-build-button').click()");
-    await waitFor(page, "document.querySelector('#analyse-status-chip')?.innerText.includes('Built') && document.querySelectorAll('#analyse-overview svg').length >= 6");
+    await page.evaluate("document.querySelector('[data-view=corpus]').click(); document.querySelector('.corpus-do').click()");
+    await waitFor(page, "document.querySelectorAll('.corpus-figure').length === 9 && !document.querySelector('.corpus-figure.is-waiting')");
     await waitFor(page, "window.publicProductPendingRequests === 0");
     const overviewTotals = await page.evaluate("window.publicProductOverview.totals");
-    assert.equal(preparationTokenCount, overviewTotals.tokens, "Prepare and Overview must count the same default-prepared sample");
-    await page.evaluate("document.querySelector('[data-plot-id=overview-lexical-spectrum]').closest('.analysis-panel').scrollIntoView({ block: 'start' })");
-    assert.equal(await page.evaluate("[...document.querySelectorAll('#analyse-overview .analysis-panel > h3, #analyse-overview .cw-overview-figure-title-block h4')].filter(el => el.textContent.trim() === 'Lexical spectrum').length"), 1);
+    assert.equal(preparationTokenCount, overviewTotals.tokens, "Prepare and Corpus must count the same default-prepared sample");
+    await page.evaluate("document.querySelector('.corpus-part[data-part=vocabulary]').scrollIntoView({ block: 'start' })");
+    assert.equal(await page.evaluate("[...document.querySelectorAll('#corpus-view h4')].filter(el => el.textContent.trim() === 'Frequency spectrum').length"), 1);
     await capture("overview");
     await page.evaluate("document.querySelector('[data-view=search]').click(); document.querySelector('#concordance-pane').scrollIntoView({ block: 'start' }); const input = document.querySelector('#concordance-query-input'); input.value = 'seed'; input.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#concordance-search-button').click()");
     await waitFor(page, "document.querySelectorAll('#concordance-lines-body tr').length > 5");
@@ -171,7 +171,7 @@ try {
     writeFileSync(join(output, "provenance.json"), JSON.stringify({
       schemaVersion: 1, identity: "GUI demonstration corpus", purpose: "Eight synthetic documents illustrating the application workflow; no collected observations.", viewport, theme, browser: "Chrome headless", capture: "Unmodified application HTML and controllers, native IPC replaced by this isolated core adapter",
       command: "npm --prefix apps/desktop run capture:public-product", generator: "apps/desktop/tests/visual/public-product-corpus.mjs",
-      renderedChecks: ["Prepare uses the shared core token count; Overview agrees", "Single Lexical spectrum heading", "Complete Concordance filenames and contexts", "Default MI collocate tray", "Enter opens wider context; Escape closes it"],
+      renderedChecks: ["Prepare uses the shared core token count; Corpus agrees", "Single Frequency spectrum heading", "Complete Concordance filenames and contexts", "Default MI collocate tray", "Enter opens wider context; Escape closes it"],
       totals: overviewTotals, concordanceAudit, collocationAudit,
       sourceChecksums: sources, coreTree: tree("crates/corpuswright-core"), frontendTree: tree("apps/desktop/src"),
       captureInputs: Object.fromEntries([
