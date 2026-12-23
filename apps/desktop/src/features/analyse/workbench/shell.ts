@@ -66,7 +66,10 @@ import { projectLanguageLabel } from "../../project/creation-dialog";
 import { sourceHasExtractedText } from "../../prepare/sources";
 import { state, type ViewId } from "../../../app/state";
 import { initViewNavigation, renderViewNavigation } from "../../../app/view-navigation";
+import { CorpusScreen } from "../corpus/screen";
 import {
+  analysisBuildState,
+  analysisIsStale,
   currentAnalysisNotice,
   handleAnnotationLayerAction,
   handleBuildAnalysisCorpus,
@@ -139,15 +142,16 @@ interface OverviewMetricRow {
   sampleTypeCount?: number;
 }
 
-/** The elements that scroll in each view. Corpus, Words and Search share the scroll of Analyse. */
+/** The elements that scroll in each view. Words and Search share the scroll of Analyse. */
 const VIEW_SCROLLERS: Record<ViewId, HTMLElement[]> = {
   prepare: [],
-  corpus: [dom.analyseWorkbench],
+  corpus: [dom.corpusView],
   words: [dom.analyseWorkbench, dom.frequencyTableWrap],
   search: [dom.analyseWorkbench],
 };
 
 const viewScrollPositions = new Map<ViewId, number[]>();
+let corpusScreen: CorpusScreen | null = null;
 let renderedOverview: { corpus: AnalysisCorpus | null; notice: string | null } | null = null;
 let overviewGlossaryControlId = 0;
 let overviewSampleControlId = 0;
@@ -1863,7 +1867,7 @@ function renderBuildDetails(corpus: AnalysisCorpus): HTMLElement {
   return details;
 }
 
-function renderCorpusOverview(): void {
+export function renderCorpusOverview(): void {
   const corpus = state.analysisCorpus;
   const notice = corpus ? null : currentAnalysisNotice()?.message ?? null;
   // The overview answers for one build. Rendering it again would close what the person opened in it.
@@ -1895,14 +1899,42 @@ function renderCorpusOverview(): void {
 }
 
 
-/** Render the common parts of Analyse and the pane in view. The other panes render when opened. */
+/** Open Search with a word or phrase already searched. */
+function searchFor(query: string): void {
+  dom.concordanceQueryInput.value = query;
+  showView("search");
+  runConcordanceSearch();
+  dom.concordanceQueryInput.focus();
+}
+
+export function renderCorpusView(): void {
+  corpusScreen ??= new CorpusScreen(dom.corpusView, {
+    build: () => void handleBuildAnalysisCorpus(),
+    openPrepare: () => showView("prepare"),
+    search: searchFor,
+  });
+  corpusScreen.render({
+    name: state.activeProject?.name ?? "",
+    description: state.activeProject?.description ?? null,
+    overview: state.analysisCorpus,
+    config: state.analysisConfig,
+    stale: analysisIsStale(),
+    notice: currentAnalysisNotice()?.message ?? null,
+    ...analysisBuildState(),
+  });
+}
+
+/** Render the view that is open. The others render when opened. */
 export function renderAnalyseWorkbench(): void {
+  if (state.activeView === "prepare") return;
+  if (state.activeView === "corpus") {
+    renderCorpusView();
+    return;
+  }
   renderAnalyseStatus();
   renderAnalysisNotice();
   renderProjectSummary();
   switch (state.activeView) {
-    case "prepare": return;
-    case "corpus": return renderCorpusOverview();
     case "words": return renderFrequencyList();
     case "search": return renderConcordance();
   }
@@ -1912,19 +1944,21 @@ function showView(view: ViewId): void {
   viewScrollPositions.set(state.activeView, VIEW_SCROLLERS[state.activeView].map((element) => element.scrollTop));
   state.activeView = view;
 
-  const analyseIsActive = view !== "prepare";
-  dom.prepareWorkbench.classList.toggle("hidden", analyseIsActive);
+  const analyseIsActive = view === "words" || view === "search";
+  dom.prepareWorkbench.classList.toggle("hidden", view !== "prepare");
+  dom.corpusView.classList.toggle("hidden", view !== "corpus");
   dom.analyseWorkbench.classList.toggle("hidden", !analyseIsActive);
-  dom.prepareWorkbench.setAttribute("aria-hidden", String(analyseIsActive));
+  dom.prepareWorkbench.setAttribute("aria-hidden", String(view !== "prepare"));
+  dom.corpusView.setAttribute("aria-hidden", String(view !== "corpus"));
   dom.analyseWorkbench.setAttribute("aria-hidden", String(!analyseIsActive));
-  dom.analyseOverviewPane.classList.toggle("hidden", view !== "corpus");
+  dom.analyseOverviewPane.classList.add("hidden");
   dom.frequencySection.classList.toggle("hidden", view !== "words");
   dom.concordanceSection.classList.toggle("hidden", view !== "search");
 
   const projectOpen = !dom.projectWorkspace.classList.contains("hidden");
   renderViewNavigation(projectOpen ? view : null);
   refreshPrepareCockpit();
-  if (analyseIsActive) renderAnalyseWorkbench();
+  if (view !== "prepare") renderAnalyseWorkbench();
 
   const positions = viewScrollPositions.get(view) ?? [];
   VIEW_SCROLLERS[view].forEach((element, index) => {

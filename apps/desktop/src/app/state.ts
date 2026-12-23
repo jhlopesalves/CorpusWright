@@ -19,13 +19,15 @@ import type {
 
 export type { ActiveProject };
 
-/** The views of the bar. Corpus, Words and Search are the three panes of the Analyse workbench. */
+/** The views of the bar. Words and Search are two panes of the Analyse workbench. */
 export type ViewId = "prepare" | "corpus" | "words" | "search";
 
 export const state = {
   activeProject: null as ActiveProject | null,
   activeView: "prepare" as ViewId,
   analysisCorpus: null as CorpusOverview | null,
+  /** The settings that the analysis was built with. The core answers questions about it only with these. */
+  analysisConfig: null as CleaningConfig | null,
   sourceManifestVersion: 1,
   projectSources: [] as ProjectSource[],
   projectSourceSummary: null as ProjectSourceSummary | null,

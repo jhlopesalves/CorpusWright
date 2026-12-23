@@ -1,109 +1,8 @@
 import { expect } from "@wdio/globals";
-import type { ProjectSource } from "../../src/generated/ProjectSource.js";
-import { builtCorpus, frequencyPage } from "./built-corpus.js";
+import { knownAnswers } from "../known-corpus.js";
+import { buildAnalysis, openProject, panes, project, startApplication, view, type View } from "./application.js";
 
-const project = {
-  name: "Garden texts",
-  rootPath: "/tmp/corpuswright-browser/garden-texts",
-  manifestPath: "/tmp/corpuswright-browser/garden-texts/corpuswright.json",
-  projectVersion: 1,
-  sourceRoots: [],
-  language: "en",
-  description: null,
-};
-
-const panes = {
-  prepare: "#prepare-workbench",
-  corpus: "#analyse-overview-pane",
-  words: "#frequency-list-pane",
-  search: "#concordance-pane",
-};
-type View = keyof typeof panes;
 const views = Object.keys(panes) as View[];
-
-const view = (name: View) => $(`[data-view="${name}"]`);
-
-/** Load the application afresh, with one recent project and the given text size. */
-async function startApplication(fontSize = 16): Promise<void> {
-  await browser.tauri.restoreAllMocks();
-  await browser.url("/?browser-workflow=1");
-  await browser.execute((name, rootPath, size) => {
-    localStorage.setItem("corpuswright.recentProjects.v1", JSON.stringify({
-      version: 1,
-      projects: [{ name, rootPath, lastOpenedAt: "2026-10-05T12:00:00Z" }],
-    }));
-    localStorage.setItem("corpuswright.appearance.v1", JSON.stringify({
-      themeFamilyId: "wright", themeVariant: "light", fontSize: size,
-    }));
-  }, project.name, project.rootPath, fontSize);
-  await browser.url("/?browser-workflow=1");
-}
-
-async function openProject(name = project.name): Promise<void> {
-  const sources: ProjectSource[] = builtCorpus.documents.map((text, index) => ({
-    id: `source-${index}`,
-    path: `${project.rootPath}/${text.name}`,
-    file_name: text.name,
-    extension: "txt",
-    kind: "txt",
-    status: "text_extracted",
-    reason_codes: [],
-    extraction_route: "plain_text",
-    pdf_profile: null,
-    ocr_quality: null,
-    added_at: "2026-10-05T12:00:00Z",
-    last_checked_at: null,
-    last_processed_at: null,
-  }));
-  const count = sources.length;
-  const summary = {
-    total_count: count,
-    loadable_count: count,
-    extracted_text_count: count,
-    processed_count: 0,
-    warning_count: 0,
-    status_counts: {
-      unprocessed: 0, ready_to_process: 0, needs_ocr: 0, text_extracted: count,
-      text_extracted_with_warnings: 0, processed: 0, processed_with_warnings: 0, failed: 0,
-    },
-    kind_counts: { pdf: 0, docx: 0, txt: count, html: 0, unknown: 0 },
-  };
-  const replies: Record<string, unknown> = {
-    open_corpus_project_command: { ...project, name },
-    load_repeated_artifact_decisions_command: '{"version":1,"decisions":{}}',
-    query_project_sources_command: {
-      total_count: count, offset: 0, limit: 200, items: sources, summary, inventory_summary: summary,
-    },
-    load_project_source_records_command: {
-      summary: { total_files: count, total_bytes: 60 }, corpusVersion: 1, recordCount: count,
-    },
-    compute_word_count_window_command: {
-      totalWords: builtCorpus.totalTokens, skippedOcrMode: false, processedCount: count, totalCount: count,
-    },
-    get_annotation_cache_availability_command: { state: "missing", detail: null },
-    query_frequency_list_command: frequencyPage,
-    clear_corpus_command: null,
-  };
-  for (const [command, reply] of Object.entries(replies)) {
-    const mock = await browser.tauri.mock(command);
-    await mock.mockResolvedValue(reply);
-  }
-  await $(".recent-project-open").click();
-  await expect(view("prepare")).toBeEnabled();
-}
-
-/** Build the analysis. The build is up to date when it carries the signature it was asked for. */
-async function buildAnalysis(upToDate = true): Promise<void> {
-  const build = await browser.tauri.mock("build_analysis_corpus_command");
-  const signature = upToDate ? "args.request.buildSignature" : '"an earlier build"';
-  await build.mockImplementation(new Function(
-    "args",
-    `return { ...${JSON.stringify(builtCorpus)}, buildSignature: ${signature} };`,
-  ) as (...args: unknown[]) => unknown);
-  await view("corpus").click();
-  await $("#analyse-build-button").click();
-  await expect($("#analyse-build-button")).toHaveText("Rebuild surface analysis");
-}
 
 async function expectOnlyView(current: View): Promise<void> {
   for (const name of views) {
@@ -147,13 +46,21 @@ describe("views in the bar", () => {
 
   it("shows the build button and the state of the analysis in every analytical view", async () => {
     await openProject();
-    for (const name of ["corpus", "words", "search"] as const) {
+    await view("corpus").click();
+    await expect($("h1=Analysis not built")).toBeDisplayed({ withinViewport: true });
+    await expect($("button=Build analysis")).toBeDisplayed({ withinViewport: true });
+    for (const name of ["words", "search"] as const) {
       await view(name).click();
       await expect($("#analyse-build-button")).toBeDisplayed({ withinViewport: true });
       await expect($("#analyse-status-chip")).toHaveText("Surface analysis not built");
     }
     await buildAnalysis(false);
-    for (const name of ["corpus", "words", "search"] as const) {
+    await expect($(".corpus-stale p")).toHaveText("Settings changed since the last build.");
+    await expect($("button=Rebuild analysis")).toBeDisplayed({ withinViewport: true });
+    for (const id of ["#analyse-build-button", "#analyse-status-chip", "#analyse-input-banner"]) {
+      await expect($(id)).not.toBeDisplayed();
+    }
+    for (const name of ["words", "search"] as const) {
       await view(name).click();
       await expect($("#analyse-build-button")).toBeDisplayed({ withinViewport: true });
       await expect($("#analyse-status-chip")).toHaveText("Surface analysis stale");
@@ -165,7 +72,7 @@ describe("views in the bar", () => {
     await openProject();
     await view("words").click();
     const build = await browser.tauri.mock("build_analysis_corpus_command");
-    await build.mockResolvedValue(builtCorpus);
+    await build.mockResolvedValue(knownAnswers.overview);
     await $("#analyse-build-button").click();
     await expect($("#frequency-table-body")).toHaveText(expect.stringContaining("garden"));
     await expectOnlyView("words");
@@ -175,12 +82,13 @@ describe("views in the bar", () => {
     await openProject();
     await buildAnalysis();
     await browser.setWindowSize(1200, 480);
-    const scrollTo = (top: number) => browser.execute((value) => {
-      document.querySelector("#analyse-workbench")!.scrollTop = value;
-    }, top);
-    const scrollTop = () => browser.execute(() => document.querySelector("#analyse-workbench")!.scrollTop);
+    const scrollTo = (top: number, scroller = "#analyse-workbench") => browser.execute((value, selector) => {
+      document.querySelector(selector)!.scrollTop = value;
+    }, top, scroller);
+    const scrollTop = (scroller = "#analyse-workbench") =>
+      browser.execute((selector) => document.querySelector(selector)!.scrollTop, scroller);
 
-    await scrollTo(400);
+    await scrollTo(400, panes.corpus);
     await view("words").click();
     await expect($("#frequency-table-body")).toHaveText(expect.stringContaining("garden"));
     await $("#frequency-search-input").setValue("gar");
@@ -194,7 +102,7 @@ describe("views in the bar", () => {
     await $("#search-input").setValue("a.txt");
 
     await view("corpus").click();
-    expect(await scrollTop()).toBe(400);
+    expect(await scrollTop(panes.corpus)).toBe(400);
     await view("words").click();
     expect(await scrollTop()).toBe(120);
     await expect($("#frequency-search-input")).toHaveValue("gar");
