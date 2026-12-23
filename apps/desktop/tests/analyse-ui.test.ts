@@ -1039,3 +1039,23 @@ assert(
 
 assert(!html.includes('<option value="logDice"'), "The inactive slot score must not remain in the association selector");
 assert(html.includes('<option value="mi" selected>MI</option>'), "The static selector and model must share the MI default");
+
+const renderCorpusReadingMatch = workbench.match(
+  /function renderCorpusReading\(corpus: AnalysisCorpus\): HTMLElement \{([\s\S]*?)\n\}/,
+);
+assert(renderCorpusReadingMatch, "renderCorpusReading should exist");
+assert(
+  !renderCorpusReadingMatch[1].includes("analysis-reading-status-dot"),
+  "renderCorpusReading no longer renders a finding status dot",
+);
+const readingFindingRule = styles.match(/\.analysis-reading-finding \{([\s\S]*?)\n\}/)?.[1] ?? "";
+assert(
+  readingFindingRule.includes("min-width: 0;")
+    && !readingFindingRule.includes("grid-template-columns: 10px"),
+  "Overview reading findings should use the full panel width instead of a 10px dot column",
+);
+assert(
+  !styles.includes(".analysis-reading-status-dot")
+    && !styles.includes(".analysis-severity-legend"),
+  "Unused status-dot and severity-legend rules should be removed from Analyse CSS",
+);
