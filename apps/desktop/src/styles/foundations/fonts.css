@@ -223,6 +223,14 @@
 }
 
 @font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("../../assets/fonts/Newsreader[opsz,wght].ttf") format("truetype");
+}
+
+@font-face {
   font-family: "Source Sans 3";
   font-style: italic;
   font-weight: 200 900;

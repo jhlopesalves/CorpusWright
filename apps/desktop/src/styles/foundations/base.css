@@ -1,5 +1,6 @@
 :root {
   --cw-font-scale: 1;
+  --cw-font-title: Newsreader, "Noto Serif", Georgia, serif;
   --cw-type-workspace-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
   --cw-type-page-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
   --cw-type-dialog-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));

@@ -217,6 +217,13 @@
       "licenseFile": "docs/assets/fonts/wright/manrope-OFL.txt"
     },
     {
+      "path": "apps/desktop/src/assets/fonts/Newsreader[opsz,wght].ttf",
+      "sha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
+      "source": "newsreader",
+      "upstreamPath": "ofl/newsreader/Newsreader[opsz,wght].ttf",
+      "licenseFile": "third-party/fonts/licenses/newsreader-OFL.txt"
+    },
+    {
       "path": "apps/desktop/src/assets/fonts/NotoSans.ttf",
       "sha256": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d",
       "source": "googleFonts",
