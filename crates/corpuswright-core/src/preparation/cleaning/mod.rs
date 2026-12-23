@@ -87,6 +87,11 @@ pub enum PdfOcrQuality {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 pub struct CleaningConfig {
+    /// Canonical digest of the project's location-specific exclusions, when non-empty.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub prepare_exclusions_digest: Option<String>,
     #[serde(default)]
     pub normalize_whitespace_line_endings: bool,
     #[serde(default)]

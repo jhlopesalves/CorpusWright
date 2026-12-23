@@ -1,5 +1,6 @@
 use crate::corpus::DocumentType;
 use crate::preparation::cleaning::CleaningConfig;
+use crate::preparation::exclusions::ExportPreparationExclusions;
 use crate::sources::decode::{DecodeStrategy, SourceEncoding};
 use crate::text::tokenisation::TokenizationManifest;
 use serde::{Deserialize, Serialize};
@@ -16,6 +17,10 @@ pub struct ManifestFileRecord {
     #[ts(type = "number")]
     pub source_size_bytes: u64,
     pub original_char_count: usize,
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub applied_exclusion_ranges: Option<usize>,
     pub processed_char_count: usize,
     pub source_hash_sha256: String,
     pub processed_hash_sha256: String,
@@ -41,6 +46,10 @@ pub struct ExportManifest {
     pub files_exported: usize,
     pub warnings_count: usize,
     pub cleaning_config: CleaningConfig,
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub preparation_exclusions: Option<ExportPreparationExclusions>,
     #[serde(default = "crate::sources::decode::decode_policy_version")]
     pub decode_policy_version: u32,
     #[serde(default)]

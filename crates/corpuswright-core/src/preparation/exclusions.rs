@@ -1,4 +1,5 @@
 //! Project-local decisions expressed in the line coordinates of original extractions.
+pub mod project_context;
 use super::inspection::PreparationLineRange;
 use crate::corpus::DocumentRecord;
 use crate::project::sources::{PROJECT_METADATA_DIR, stable_project_source_id};

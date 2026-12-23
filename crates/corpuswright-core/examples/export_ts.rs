@@ -53,6 +53,10 @@ use corpuswright_core::preparation::cleaning::{
     RemovalScope, RemovalSummary, RemovedTextExample, ReplacementRule, SkippedRuleNotice,
     TableExtractionStrategy,
 };
+use corpuswright_core::preparation::exclusions::{
+    ExportPreparationExclusions, PreparationExclusionReport, PreparationExclusionSet,
+    StoredPreparationExclusion,
+};
 use corpuswright_core::preparation::inspection::{
     CleaningRuleEffect, PreparationBlock, PreparationBlockKind, PreparationExclusions,
     PreparationLineRange, PreparationRule, PreparationTextSummary,
@@ -1323,6 +1327,10 @@ fn main() {
         &out_dir,
         &[
             TypeImport {
+                name: "ExportPreparationExclusions",
+                file: "ExportPreparationExclusions",
+            },
+            TypeImport {
                 name: "CleaningConfig",
                 file: "CleaningConfig",
             },
@@ -1555,6 +1563,37 @@ fn main() {
         &[],
     );
 
+    export_type::<StoredPreparationExclusion>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
+        &[],
+    );
+    export_type::<PreparationExclusionSet>(
+        &out_dir,
+        &[TypeImport {
+            name: "StoredPreparationExclusion",
+            file: "StoredPreparationExclusion",
+        }],
+        &[],
+    );
+    export_type::<PreparationExclusionReport>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PreparationExclusionSet",
+                file: "PreparationExclusionSet",
+            },
+            TypeImport {
+                name: "PreparationExclusions",
+                file: "PreparationExclusions",
+            },
+        ],
+        &[],
+    );
+    export_type::<ExportPreparationExclusions>(&out_dir, &[], &[]);
     export_type::<AnnotationCacheBuildPhase>(&out_dir, &[], &[]);
     export_type::<AnnotationCacheBuildProgress>(
         &out_dir,

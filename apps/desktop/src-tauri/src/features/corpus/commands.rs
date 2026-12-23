@@ -184,10 +184,11 @@ pub(crate) fn compute_word_count_command(
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<WordCountBatchResult, String> {
     let records = corpus.records_for_indices(&indices, corpus_version)?;
+    let scoped = cache.for_preparation(&cleaning_config)?;
     let mut total_words = 0;
     let mut skipped_ocr_mode = false;
     for record in &records {
-        let outcome = count_words_for_record(record, &cleaning_config, Some(&*cache));
+        let outcome = count_words_for_record(record, &cleaning_config, Some(&scoped))?;
         total_words += outcome.count as u64;
         skipped_ocr_mode |= outcome.skipped_ocr_mode;
     }
@@ -207,10 +208,11 @@ pub(crate) fn compute_word_count_window_command(
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<WordCountWindowResult, String> {
     let (records, total_count) = corpus.records_window(offset, limit.min(1_000), corpus_version)?;
+    let scoped = cache.for_preparation(&cleaning_config)?;
     let mut total_words = 0;
     let mut skipped_ocr_mode = false;
     for record in &records {
-        let outcome = count_words_for_record(record, &cleaning_config, Some(&*cache));
+        let outcome = count_words_for_record(record, &cleaning_config, Some(&scoped))?;
         total_words += outcome.count as u64;
         skipped_ocr_mode |= outcome.skipped_ocr_mode;
     }
