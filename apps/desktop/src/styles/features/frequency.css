@@ -88,6 +88,7 @@
 .frequency-file-scope-control {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 4px;
   color: var(--text-muted);
   font-size: var(--cw-type-compact-size);
@@ -101,12 +102,19 @@
 .frequency-controls input:not([type="checkbox"]),
 .frequency-controls select {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 5px 8px;
   font-size: var(--cw-type-control-size);
 }
 
+.frequency-controls .cw-toggle {
+  max-width: 100%;
+  min-width: 0;
+}
+
 #frequency-search-input {
-  width: clamp(260px, 32vw, 420px);
+  width: 100%;
 }
 
 #frequency-min-input {
