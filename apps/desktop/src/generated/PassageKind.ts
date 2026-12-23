@@ -1,0 +1,1 @@
+export type PassageKind = "separator" | "page_number" | "notice" | "web_boilerplate" | "running_header_footer" | "list_item_field" | "heading" | "unclassified" | "date_numeral" | "sentence_fragment" | "speaker_label";

@@ -4,6 +4,40 @@ pub mod cleaning;
 pub mod repeated_artifacts;
 pub mod repeated_passages;
 
+/// Map reliable PDF pages to zero-based half-open ranges in the original flat
+/// extraction. The extractor trims each non-empty page and inserts a blank line
+/// between pages. Empty pages have no original line interval.
+fn original_page_ranges(
+    text: &str,
+    pages: &[String],
+) -> Option<Vec<Option<std::ops::Range<usize>>>> {
+    let flat = pages
+        .iter()
+        .map(|page| page.trim())
+        .filter(|page| !page.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    if flat != text {
+        return None;
+    }
+    let mut offset = 0;
+    Some(
+        pages
+            .iter()
+            .map(|page| {
+                let page = page.trim();
+                if page.is_empty() {
+                    return None;
+                }
+                let end = offset + page.lines().count();
+                let range = offset..end;
+                offset = end + 1;
+                Some(range)
+            })
+            .collect(),
+    )
+}
+
 use crate::corpus::DocumentRecord;
 use crate::{TokenizationConfig, tokenize};
 
