@@ -1,4 +1,5 @@
 use corpuswright_core::corpus::{DocumentRecord, scan_directory};
+use corpuswright_core::preparation::inspection::{PreparationRule, cleaning_rule_effect};
 use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactScanError, RepeatedArtifactScanPhase,
 };
@@ -191,4 +192,24 @@ fn pdf_page_edges_are_evidence_for_running_lines_and_page_numbers() {
             .any(|line| line.kind == PassageKind::PageNumber
                 && line.reason == PassageReason::NumeralsAtPageEdges)
     );
+}
+
+#[test]
+fn single_rule_effect_uses_its_own_configuration() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("a.txt"), "UPPERCASE\nhttps://example.com\n").unwrap();
+    let records = scan_directory(dir.path()).unwrap().files;
+    let active = CleaningConfig {
+        lowercase: true,
+        ..Default::default()
+    };
+    let effect = cleaning_rule_effect(
+        &records,
+        &active,
+        PreparationRule::RemoveUrlOnlyLines,
+        &[],
+        None,
+    )
+    .unwrap();
+    assert_eq!((effect.removed, effect.changed, effect.texts), (1, 0, 1));
 }

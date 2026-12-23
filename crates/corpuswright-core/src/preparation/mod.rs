@@ -1,6 +1,7 @@
 //! Applies deterministic text preparation and discovers repeated source artefacts.
 
 pub mod cleaning;
+pub mod inspection;
 pub mod repeated_artifacts;
 pub mod repeated_passages;
 

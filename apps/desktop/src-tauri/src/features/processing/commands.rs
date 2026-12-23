@@ -6,6 +6,9 @@ use crate::features::pdf::service::pdf_intake_file_name;
 use crate::features::project;
 use corpuswright_core::export::{ExportError, ExportOptions, ExportReport, export_corpus};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
+use corpuswright_core::preparation::inspection::{
+    CleaningRuleEffect, PreparationExclusions, PreparationRule, cleaning_rule_effect,
+};
 use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactScanConfig, RepeatedArtifactScanError, RepeatedArtifactScanReport,
     scan_repeated_artifacts_report_with_cancel_cache_and_progress,
@@ -342,4 +345,33 @@ pub(crate) fn scan_repeated_passages_command(
             },
         )
     })
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command(async)]
+pub(crate) fn cleaning_rule_effect_command(
+    indices: Option<Vec<usize>>,
+    source_paths: Option<Vec<String>>,
+    root_path: Option<String>,
+    all_matching_query: Option<String>,
+    excluded_source_ids: Option<Vec<String>>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
+    rule: PreparationRule,
+    cleaning_config: CleaningConfig,
+    exclusions: Vec<PreparationExclusions>,
+    cache: tauri::State<'_, ExtractionCache>,
+    inventory: tauri::State<'_, project::ProjectSourceInventoryState>,
+) -> Result<CleaningRuleEffect, String> {
+    let records = preparation_records(
+        indices,
+        source_paths,
+        root_path,
+        all_matching_query,
+        excluded_source_ids,
+        corpus_version,
+        &corpus,
+        &inventory,
+    )?;
+    cleaning_rule_effect(&records, &cleaning_config, rule, &exclusions, Some(&*cache))
 }
