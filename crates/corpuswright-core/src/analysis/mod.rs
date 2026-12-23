@@ -107,6 +107,8 @@ pub use overview_distribution::{
     query_overview_distribution, query_overview_distribution_evidence,
 };
 
+pub use vocabulary::{VocabularyMap, query_vocabulary_map};
+
 #[cfg(test)]
 pub(crate) fn aggregate_concordance_collocations_documents_routed(
     documents: &[ConcordanceDocument],

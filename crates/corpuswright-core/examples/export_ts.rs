@@ -35,6 +35,7 @@ use corpuswright_core::analysis::{
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
     PosFrequencyRow, ProfileType, ProfileTypeList, RankFrequencyPoint, SortDirection,
     TermDistributionItem, TermDistributionPage, UniversalType, VocabularyGrowthPoint,
+    VocabularyMap,
 };
 use corpuswright_core::corpus::preview::{
     CombinedPreview, FilePreview, PreviewWarning, PreviewWarningKind,
@@ -1123,6 +1124,7 @@ fn main() {
         ],
         &[],
     );
+    export_type::<VocabularyMap>(&out_dir, &[], &[]);
     export_type::<corpuswright_core::analysis::ConcordancePhase>(&out_dir, &[], &[]);
     export_type::<corpuswright_core::analysis::ConcordanceProgress>(
         &out_dir,
