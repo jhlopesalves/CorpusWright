@@ -637,6 +637,8 @@ async function loadTermDistribution(token: string, offset: number): Promise<void
       currentFrequencyGroupMode(),
       currentFrequencyCaseFold(),
       currentFrequencyLanguage(),
+      currentFrequencyTokenClassFilter(),
+      currentFrequencyPosFilter(),
       offset,
       TERM_DISTRIBUTION_PAGE_SIZE,
       effectiveCleaningConfig(),

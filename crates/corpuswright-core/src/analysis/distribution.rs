@@ -5,9 +5,8 @@
 
 use super::build::{AnalysisCorpus, AnalysisDocumentSelection};
 use super::frequency::{
-    FrequencyGroupMode, FrequencyMatchMode, FrequencyQuery, FrequencySortKey, FrequencyTokenClass,
-    SortDirection, annotated_frequency_group_key, frequency_group_key, frequency_query_key,
-    resolve_frequency_grouping, selected_documents_have_annotation,
+    FrequencyGroupMode, FrequencyMatchMode, FrequencyQuery, FrequencySortKey, FrequencyTerm,
+    FrequencyTermRules, FrequencyTokenClass, SortDirection,
 };
 use super::shared::MAX_QUERY_WINDOW;
 use serde::{Deserialize, Serialize};
@@ -68,12 +67,17 @@ pub struct TermDistributionPage {
 }
 
 /// Parameters for one bounded per-document frequency distribution.
+///
+/// The options are those that change the frequency of a term, so they must equal the list's for
+/// the counts to add up to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TermDistributionQuery {
     pub selection: AnalysisDocumentSelection,
     pub group_by: FrequencyGroupMode,
     pub case_fold: bool,
     pub language: Option<String>,
+    pub token_class: FrequencyTokenClass,
+    pub pos_filter: Option<String>,
     pub offset: usize,
     pub limit: usize,
 }
@@ -172,62 +176,49 @@ pub fn query_analysis_documents(
     }
 }
 
-/// Returns one bounded per-document distribution window for a token.
+/// Returns one bounded per-document distribution window for a token, as the frequency list shows it.
+///
+/// The counts of all the documents add up to the frequency in the list.
 pub fn query_term_distribution(
     corpus: &AnalysisCorpus,
     token: &str,
     query: &TermDistributionQuery,
 ) -> TermDistributionPage {
     let (selected, selected_count) = selected_document_mask(corpus, &query.selection);
-    let grouping_query = FrequencyQuery {
+    let list_query = FrequencyQuery {
         selection: query.selection.clone(),
         query: String::new(),
         match_mode: FrequencyMatchMode::Contains,
         minimum_frequency: 1,
-        token_class: FrequencyTokenClass::All,
+        token_class: query.token_class,
         hide_stopwords: false,
         group_by: query.group_by,
         case_fold: query.case_fold,
         language: query.language.clone(),
-        pos_filter: None,
+        pos_filter: query.pos_filter.clone(),
         sort_key: FrequencySortKey::Token,
         sort_direction: SortDirection::Asc,
         offset: 0,
         limit: 1,
     };
-    let annotation_available = query.group_by != FrequencyGroupMode::Lemma
-        || selected_documents_have_annotation(corpus, &selected);
-    let grouping = resolve_frequency_grouping(&grouping_query, annotation_available);
-    let normalised_token = frequency_query_key(token, &grouping);
+    let rules = FrequencyTermRules::resolve(corpus, &selected, &list_query);
     let mut counts = HashMap::<usize, u64>::new();
-    if grouping.group_by == FrequencyGroupMode::Lemma {
-        for document in corpus
-            .documents
-            .iter()
-            .filter(|document| selected[document.summary.id])
-        {
-            for annotated_count in &document.annotated_term_counts {
-                let surface = &corpus.surface_terms[annotated_count.surface_term_id as usize].token;
-                let lemma = corpus
-                    .lemma_table
-                    .lookup(annotated_count.lemma_id)
-                    .unwrap_or(surface);
-                if annotated_frequency_group_key(surface, lemma, &grouping) == normalised_token {
-                    *counts.entry(document.summary.id).or_default() += annotated_count.count;
-                }
+    // A term recurs in many documents, but its key needs to be worked out only once.
+    let mut is_counted = HashMap::<FrequencyTerm, bool>::new();
+    for document in corpus
+        .documents
+        .iter()
+        .filter(|document| selected[document.summary.id])
+    {
+        rules.for_each_term(document, |term, count| {
+            // The token is compared as it stands: the stem of a stem can be another word.
+            if *is_counted
+                .entry(term)
+                .or_insert_with(|| rules.group_key(corpus, term).as_deref() == Some(token))
+            {
+                *counts.entry(document.summary.id).or_default() += count;
             }
-        }
-    } else {
-        for surface_term in &corpus.surface_terms {
-            if frequency_group_key(&surface_term.token, &grouping) != normalised_token {
-                continue;
-            }
-            for &(document_id, count) in &surface_term.document_counts {
-                if selected[document_id] {
-                    *counts.entry(document_id).or_default() += count;
-                }
-            }
-        }
+        });
     }
     let mut max_rate_per_10k = 0.0f64;
     let mut max_rate_per_million = 0.0f64;
@@ -278,7 +269,7 @@ pub fn query_term_distribution(
         .collect();
 
     TermDistributionPage {
-        token: normalised_token,
+        token: token.to_string(),
         total_documents: selected_count,
         offset,
         limit,

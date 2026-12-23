@@ -456,6 +456,8 @@ pub(super) fn snapshot_analysis_product(product: &AnalysisBuildProduct) -> Analy
                 group_by: FrequencyGroupMode::Surface,
                 case_fold: true,
                 language: None,
+                token_class: FrequencyTokenClass::All,
+                pos_filter: None,
                 offset: 0,
                 limit: 10,
             },

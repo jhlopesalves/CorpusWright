@@ -1311,6 +1311,8 @@ mod tests {
                 group_by: FrequencyGroupMode::Surface,
                 case_fold: true,
                 language: None,
+                token_class: FrequencyTokenClass::All,
+                pos_filter: None,
                 offset: 0,
                 limit: 20,
             },

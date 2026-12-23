@@ -344,7 +344,7 @@ pub(super) struct ResolvedFrequencyGrouping {
     pub(super) notices: Vec<FrequencyNotice>,
 }
 
-pub(super) fn resolve_frequency_grouping(
+fn resolve_frequency_grouping(
     query: &FrequencyQuery,
     annotation_available: bool,
 ) -> ResolvedFrequencyGrouping {
@@ -406,10 +406,7 @@ pub(super) fn resolve_frequency_grouping(
     }
 }
 
-pub(super) fn selected_documents_have_annotation(
-    corpus: &AnalysisCorpus,
-    selected: &[bool],
-) -> bool {
+fn selected_documents_have_annotation(corpus: &AnalysisCorpus, selected: &[bool]) -> bool {
     corpus
         .documents
         .iter()
@@ -417,7 +414,7 @@ pub(super) fn selected_documents_have_annotation(
         .all(|document| document.annotation_available)
 }
 
-pub(super) fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> String {
+fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> String {
     match grouping.group_by {
         FrequencyGroupMode::Surface | FrequencyGroupMode::Lemma => {
             if grouping.case_fold {
@@ -437,7 +434,7 @@ pub(super) fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGro
     }
 }
 
-pub(super) fn annotated_frequency_group_key(
+fn annotated_frequency_group_key(
     surface: &str,
     lemma: &str,
     grouping: &ResolvedFrequencyGrouping,
@@ -454,7 +451,7 @@ pub(super) fn annotated_frequency_group_key(
     }
 }
 
-pub(super) fn frequency_query_key(query: &str, grouping: &ResolvedFrequencyGrouping) -> String {
+fn frequency_query_key(query: &str, grouping: &ResolvedFrequencyGrouping) -> String {
     let query = query.trim();
     if query.is_empty() {
         return String::new();

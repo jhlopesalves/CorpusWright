@@ -14,7 +14,7 @@ use corpuswright_core::analysis::{
     AnalysisDocumentPage, AnalysisDocumentSelection, AnnotatedFrequencyQuery,
     AnnotatedFrequencyResult, AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions,
     CorpusOverview, CorpusOverviewContext, CorpusProfile, DocumentGroup, FrequencyGroupMode,
-    FrequencyPage, FrequencyQuery, GroupFrequencyQuery, GroupFrequencyResult,
+    FrequencyPage, FrequencyQuery, FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult,
     OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery, OverviewDistributionQuery,
     OverviewDistributionResult, TermDistributionPage, TermDistributionQuery, VocabularyMap,
     annotation_cache_availability_for_corpus, build_analysis_corpus,
@@ -702,6 +702,8 @@ pub(crate) async fn query_term_distribution_command(
     group_by: FrequencyGroupMode,
     case_fold: bool,
     language: Option<String>,
+    token_class: FrequencyTokenClass,
+    pos_filter: Option<String>,
     offset: usize,
     limit: usize,
     cleaning_config: CleaningConfig,
@@ -717,6 +719,8 @@ pub(crate) async fn query_term_distribution_command(
                 group_by,
                 case_fold,
                 language,
+                token_class,
+                pos_filter,
                 offset,
                 limit,
             },
@@ -741,7 +745,7 @@ pub(crate) async fn query_annotated_term_distribution_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use corpuswright_core::analysis::{FrequencyTokenClass, resolve_analysis_input};
+    use corpuswright_core::analysis::resolve_analysis_input;
     use corpuswright_core::corpus::DocumentType;
     use corpuswright_core::preparation::cleaning::PdfOcrQuality;
     use corpuswright_core::project::sources::{
