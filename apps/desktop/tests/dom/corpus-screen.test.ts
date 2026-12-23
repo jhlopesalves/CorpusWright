@@ -27,7 +27,7 @@ const built: CorpusScreenState = {
   name: "Garden texts", description: null, overview, config,
   stale: false, building: false, progress: null, notice: null,
 };
-const actions = { build: vi.fn(), openPrepare: vi.fn(), search: vi.fn() };
+const actions = { build: vi.fn(), openPrepare: vi.fn(), search: vi.fn(), openText: vi.fn() };
 let root: HTMLElement;
 let screen: CorpusScreen;
 
@@ -326,6 +326,40 @@ describe("the texts of a figure", () => {
     expect(words("tbody tr:first-child td", figure("mattr"))).toEqual(["drains.txt", "Reports", "200", "0.343"]);
   });
 
+  it("open from their rows, by the whole path of the file", async () => {
+    const lengths = figure("lengths");
+    named("Texts", lengths).click();
+    await settle();
+    expect(words("tbody .corpus-open-text", lengths)).toHaveLength(8);
+    actions.openText.mockResolvedValueOnce(true);
+    one('[aria-label="Open year.txt"]', lengths).click();
+    await settle();
+    const { sourcePath } = knownAnswers.documents.items.find(({ relativePath }) => relativePath.endsWith("year.txt"))!;
+    expect(actions.openText).toHaveBeenCalledExactlyOnceWith(sourcePath);
+    const status = one('.corpus-texts [role="status"]', lengths);
+    expect(status.textContent).toBe("1 to 8 of 8 texts");
+
+    actions.openText.mockResolvedValueOnce(false);
+    one('[aria-label="Open first.txt"]', lengths).click();
+    await settle();
+    expect(status.textContent).toBe("first.txt is no longer in the project.");
+  });
+
+  it("have no button until their paths have arrived", async () => {
+    let arrive: (documents: typeof knownAnswers.documents) => void = () => undefined;
+    ipc.queryAnalysisDocuments.mockImplementationOnce(() => new Promise((resolve) => { arrive = resolve; }));
+    screen.render({ ...built, overview: { ...overview } });
+    await settle();
+    const lengths = figure("lengths");
+    named("Texts", lengths).click();
+    await settle();
+    expect(words("tbody td:first-child", lengths)[0]).toBe("year.txt");
+    expect(all("tbody button", lengths)).toHaveLength(0);
+    arrive(knownAnswers.documents);
+    await settle();
+    expect(all("tbody button", lengths)).toHaveLength(8);
+  });
+
   it("are those of the bar that is chosen, until the filter is cleared", async () => {
     const lengths = figure("lengths");
     const plot = one("svg.corpus-plot", lengths);
@@ -372,7 +406,8 @@ describe("the texts of a figure", () => {
       items: items.slice(query.offset, query.offset + query.limit), totalMatchingDocuments: 45, offset: query.offset, limit: query.limit,
     }));
     const table = new TextsTable({
-      metric: "documentLength", title: "Lengths", page, subcorpus: () => null, hasSubcorpora: () => false, onClear: () => undefined,
+      metric: "documentLength", title: "Lengths", page, subcorpus: () => null, hasSubcorpora: () => false,
+      sourcePath: () => null, open: async () => true, onClear: () => undefined,
     });
     document.body.append(table.element);
     table.toggle();

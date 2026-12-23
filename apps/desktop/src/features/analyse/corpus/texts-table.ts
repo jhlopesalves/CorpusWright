@@ -1,7 +1,7 @@
 /**
  * The texts behind a figure: a table in pages, in the order of the value that the figure shows.
  *
- * Choosing a bar of the histogram leaves only the texts of that bar.
+ * Choosing a bar of the histogram leaves only the texts of that bar. The name of a text opens it.
  */
 import { GenerationCounter } from "../../../app/generation";
 import type {
@@ -22,6 +22,10 @@ export interface TextsTableOptions {
   /** The subcorpus of a text, or null when the corpus has none. */
   subcorpus(documentId: number): string | null;
   hasSubcorpora(): boolean;
+  /** The whole path of a text, or null while it is not known. */
+  sourcePath(documentId: number): string | null;
+  /** Show a text. False when the project no longer has it. */
+  open(sourcePath: string): Promise<boolean>;
   /** Called when the reader clears the filter here. */
   onClear(): void;
 }
@@ -83,7 +87,7 @@ export class TextsTable {
     if (this.isOpen) void this.#load();
   }
 
-  /** Draw the rows again, when the subcorpora arrive after them. */
+  /** Draw the rows again, when the subcorpora or the paths arrive after them. */
   refresh(): void {
     if (this.#page) this.#draw(this.#page);
   }
@@ -133,7 +137,7 @@ export class TextsTable {
       sorted,
     );
     this.#body.replaceChildren(...page.items.map((row) => html("tr", {},
-      html("td", { class: "corpus-text-name", title: row.relativePath }, fileName(row.relativePath)),
+      html("td", { class: "corpus-text-name", title: row.relativePath }, this.#name(row)),
       ...(grouped ? [html("td", {}, subcorpus(row.documentId) ?? "")] : []),
       html("td", { class: "is-number" }, whole(Number(row.tokenCount))),
       ...(metric === "mattr" ? [html("td", { class: "is-number" }, row.metricValue.toFixed(3))] : []),
@@ -146,6 +150,23 @@ export class TextsTable {
       : `${whole(page.offset + 1)} to ${whole(last)} of ${texts(total)}`;
     this.#turnable(this.#previous, page.offset > 0);
     this.#turnable(this.#next, last < total);
+  }
+
+  #name({ documentId, relativePath }: OverviewDistributionEvidencePage["items"][number]): HTMLElement | string {
+    const name = fileName(relativePath);
+    const sourcePath = this.#options.sourcePath(documentId);
+    return sourcePath === null ? name
+      : button("corpus-open-text", name, () => void this.#open(name, sourcePath), { "aria-label": `Open ${name}` });
+  }
+
+  async #open(name: string, sourcePath: string): Promise<void> {
+    try {
+      if (!await this.#options.open(sourcePath)) {
+        this.#status.textContent = `${name} is no longer in the project.`;
+      }
+    } catch (error) {
+      this.#status.textContent = `${error}`;
+    }
   }
 
   /** A button that leads nowhere stays in place, so that the focus is not lost. */

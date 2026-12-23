@@ -393,6 +393,21 @@ export async function loadProjectSourcesForActiveProject(offset = 0): Promise<Pr
   }
 }
 
+/** The source of a file, wherever it is in the list, or null when the project does not have it. */
+export async function findProjectSource(path: string): Promise<ProjectSource | null> {
+  if (!state.activeProject) return null;
+  const page = await invoke<ProjectSourcePage>("query_project_sources_command", {
+    rootPath: state.activeProject.rootPath,
+    query: path,
+    statusFilter: null,
+    kindFilter: null,
+    offset: 0,
+    limit: state.projectSourcePageLimit,
+  });
+  const source = page.items.find((item) => pathKey(item.path) === pathKey(path));
+  return source ? normalizeProjectSource(source) : null;
+}
+
 export async function fastImportFilesToActiveProject(
   paths: string[],
 ): Promise<ProjectSourceFastImportResult | null> {

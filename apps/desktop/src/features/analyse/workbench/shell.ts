@@ -55,7 +55,8 @@ import {
 } from "../../../plots/render";
 import type { ProjectLanguage } from "../../../generated/ProjectLanguage.js";
 import { projectLanguageLabel } from "../../project/creation-dialog";
-import { sourceHasExtractedText } from "../../prepare/sources";
+import { openProjectSource } from "../../prepare/corpus/file-list";
+import { findProjectSource, sourceHasExtractedText } from "../../prepare/sources";
 import { state, type ViewId } from "../../../app/state";
 import { initViewNavigation, renderViewNavigation } from "../../../app/view-navigation";
 import { CorpusScreen } from "../corpus/screen";
@@ -1364,11 +1365,25 @@ function searchFor(query: string): void {
   dom.concordanceQueryInput.focus();
 }
 
+/** Open Prepare with one text selected and its processed text in the preview. */
+async function openText(sourcePath: string): Promise<boolean> {
+  const project = state.activeProject;
+  const source = await findProjectSource(sourcePath);
+  if (!source) return false;
+  // The reader may have gone elsewhere in the meantime.
+  if (state.activeProject === project && state.activeView === "corpus") {
+    showView("prepare");
+    openProjectSource(source);
+  }
+  return true;
+}
+
 export function renderCorpusView(): void {
   corpusScreen ??= new CorpusScreen(dom.corpusView, {
     build: () => void handleBuildAnalysisCorpus(),
     openPrepare: () => showView("prepare"),
     search: searchFor,
+    openText,
   });
   corpusScreen.render({
     name: state.activeProject?.name ?? "",

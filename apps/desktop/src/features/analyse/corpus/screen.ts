@@ -36,6 +36,8 @@ export interface CorpusScreenActions {
   build(): void;
   openPrepare(): void;
   search(query: string): void;
+  /** Show a text. False when the project no longer has it. */
+  openText(sourcePath: string): Promise<boolean>;
 }
 
 const KEYS_ID = "corpus-point-keys";
@@ -125,6 +127,7 @@ export class CorpusScreen {
     }
     const page = new CorpusPage(new BuiltCorpus(overview, config), {
       openWord: (word) => this.#actions.search(word),
+      openText: (sourcePath) => this.#actions.openText(sourcePath),
       announce: (text) => { this.#announcer.textContent = text; },
       keysId: KEYS_ID,
       textScale: () => Number(getComputedStyle(this.#root).getPropertyValue("--cw-font-scale")) || 1,
@@ -274,6 +277,7 @@ class CorpusPage {
       },
       sizes: (sizes) => {
         this.#sizes = sizes;
+        this.#profile.receiveSizes(sizes);
         this.#drawSubcorpora();
       },
       lengths: (lengths) => this.#profile.receiveLengths(lengths),
