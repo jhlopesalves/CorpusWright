@@ -34,10 +34,11 @@ static RE_DOI_ONLY_LINE: LazyLock<Regex> =
 // A caption label and number count as a caption when nothing but punctuation follows, when a
 // full stop, colon or dash introduces the text, or when the next word begins with a capital
 // letter. A lower-case word after the number begins a sentence, as in wrapped prose that opens
-// with "Fig. 2 shows", and the line is retained.
+// with "Fig. 2 shows", and the line is retained. A dotted number such as 2.1 and a letter
+// suffix such as 3a belong to the number, so the full stop in "Fig. 2.1" never introduces text.
 static RE_FIGURE_TABLE_CAPTION_LINE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)^(?:figure|fig\.|table|tabela|quadro|gr[aá]fico)\s+(?:\d+|[ivxlcdm]+)(?:[\s\p{P}]*|\s*[:.\-–—].*|\s+(?-i:\p{Lu}).*)$",
+        r"(?i)^(?:figure|fig\.|table|tabela|quadro|gr[aá]fico)\s+(?:\d+(?:\.\d+)*[a-z]?|[ivxlcdm]+)(?:[\s\p{P}]*|\s*(?:[:\-–—].*|\.(?:\D.*)?)|\s+(?-i:\p{Lu}).*)$",
     )
     .unwrap()
 });
@@ -3669,6 +3670,70 @@ mod tests {
         .join("\n");
 
         assert_eq!(clean_text(&input, &caption_config(false)), input);
+    }
+
+    #[test]
+    fn caption_rule_reads_a_dotted_number_as_the_number() {
+        let input = [
+            "Before",
+            "Fig. 2.1",
+            "Fig. 2.1: Regression",
+            "Fig. 2.1 Regression line",
+            "Table 3.2.4 - Coefficients",
+            "Fig. 2.1 shows the curve",
+            "Table 3.2 lists the coefficients",
+            "Tabela 4.1 mostra os resultados por região.",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(
+            clean_text(&input, &caption_config(false)),
+            [
+                "Before",
+                "Fig. 2.1 shows the curve",
+                "Table 3.2 lists the coefficients",
+                "Tabela 4.1 mostra os resultados por região.",
+                "After",
+            ]
+            .join("\n")
+        );
+    }
+
+    #[test]
+    fn caption_rule_reads_a_letter_suffix_as_part_of_the_number() {
+        let input = [
+            "Before",
+            "Figure 3a Distribution",
+            "Fig. 3b.",
+            "Table 2a: Coefficients",
+            "Fig. 3a shows the second panel",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(
+            clean_text(&input, &caption_config(false)),
+            "Before\nFig. 3a shows the second panel\nAfter"
+        );
+    }
+
+    #[test]
+    fn caption_rule_still_reads_roman_numerals() {
+        let input = [
+            "Before",
+            "Table IV",
+            "Table IV Results by decade",
+            "Figure ii: Token counts",
+            "Table iv shows the results by decade",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(
+            clean_text(&input, &caption_config(false)),
+            "Before\nTable iv shows the results by decade\nAfter"
+        );
     }
 
     #[test]
