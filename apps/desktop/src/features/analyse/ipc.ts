@@ -79,6 +79,8 @@ import type { FrequencyQuery as GeneratedFrequencyQuery } from "../../generated/
 import type { FrequencySortKey as GeneratedFrequencySortKey } from "../../generated/FrequencySortKey.js";
 import type { FrequencyTermItem as GeneratedFrequencyTermItem } from "../../generated/FrequencyTermItem.js";
 import type { FrequencyTokenClass as GeneratedFrequencyTokenClass } from "../../generated/FrequencyTokenClass.js";
+import type { GroupFrequencyQuery as GeneratedGroupFrequencyQuery } from "../../generated/GroupFrequencyQuery.js";
+import type { GroupFrequencyResult as GeneratedGroupFrequencyResult } from "../../generated/GroupFrequencyResult.js";
 import type { SortDirection as GeneratedSortDirection } from "../../generated/SortDirection.js";
 import type { OverviewDistributionEvidencePage as GeneratedOverviewDistributionEvidencePage } from "../../generated/OverviewDistributionEvidencePage.js";
 import type { OverviewDistributionEvidenceQuery as GeneratedOverviewDistributionEvidenceQuery } from "../../generated/OverviewDistributionEvidenceQuery.js";
@@ -160,6 +162,8 @@ export type CorpusOverview = GeneratedCorpusOverview;
 export type CorpusProfile = GeneratedCorpusProfile;
 export type VocabularyMap = GeneratedVocabularyMap;
 export type DocumentGroup = GeneratedDocumentGroup;
+export type GroupFrequencyQuery = GeneratedGroupFrequencyQuery;
+export type GroupFrequencyResult = GeneratedGroupFrequencyResult;
 
 export interface AnalysisBuildProgress {
   filesDone: number;
@@ -280,6 +284,13 @@ export function queryDocumentGroups(cleaningConfig: CleaningConfig): Promise<Doc
   return invoke<DocumentGroup[]>("query_document_groups_command", { cleaningConfig });
 }
 
+export function queryGroupFrequencies(
+  query: GroupFrequencyQuery,
+  cleaningConfig: CleaningConfig,
+): Promise<GroupFrequencyResult> {
+  return invoke<GroupFrequencyResult>("query_group_frequencies_command", { query, cleaningConfig });
+}
+
 export function queryOverviewDistribution(
   query: OverviewDistributionQuery,
   cleaningConfig: CleaningConfig,
@@ -393,6 +404,8 @@ export function queryTermDistribution(
   groupBy: FrequencyGroupMode,
   caseFold: boolean,
   language: string | null,
+  tokenClass: FrequencyTokenClass,
+  posFilter: string | null,
   offset: number,
   limit: number,
   cleaningConfig: CleaningConfig,
@@ -403,6 +416,8 @@ export function queryTermDistribution(
     groupBy,
     caseFold,
     language,
+    tokenClass,
+    posFilter,
     offset,
     limit,
     cleaningConfig,
