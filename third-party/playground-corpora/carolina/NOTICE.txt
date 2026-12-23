@@ -1,0 +1,34 @@
+Brazilian Portuguese (Carolina): licence notice
+
+These texts are not covered by CorpusWright's MIT licence.
+
+Source: Carolina 2.0.1 (Bea), C4AI, Universidade de São Paulo,
+https://sites.usp.br/corpuscarolina/
+The corpus is distributed under CC BY-NC-SA 4.0,
+https://creativecommons.org/licenses/by-nc-sa/4.0/, and each text under the
+licence in its metadata. Carolina recast most texts as CC BY-NC-SA 4.0 or
+CC BY-SA 4.0. Where Carolina's licence and the original differ, the stricter
+applies; until each file's Carolina licence is recorded, the corpus is offered
+on the terms of CC BY-NC-SA 4.0.
+
+Licences by section:
+- Science news: Pesquisa FAPESP via NILC, CC BY-NC 2.0,
+  https://creativecommons.org/licenses/by-nc/2.0/
+- University news: Jornal da USP, free reproduction with credit to the paper
+  and the author, https://jornal.usp.br/contato/
+- Encyclopaedia: Wikipedia, CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+- Court decisions and Parliament: not protected (Lei 9.610/1998, art. 8 IV),
+  https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
+- Literature: Domínio Público portal, each text's own licence (CC BY,
+  CC BY-SA, CC0 or the Creative Commons public domain mark), as in texts.csv.
+
+Non-commercial: the site must stay free and without advertising.
+
+ShareAlike: the texts are shown unchanged, with their credit and licence. An
+edited or translated version would have to carry the same licence.
+
+Held until the author is added: all 595 University news texts (Jornal da USP
+asks for the author's name) and 135 Science news texts without an author.
+
+Left out: "As Fábulas de Esopo" (GNU FDL 1.2) and two theses marked
+"Autorizado para domínio público", listed in ../excluded.csv.

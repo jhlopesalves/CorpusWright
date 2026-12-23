@@ -77,21 +77,21 @@
         <aside class="docs-toc" aria-labelledby="docs-toc-title" data-docs-toc>
           <h2 id="docs-toc-title">On this page</h2>
           <nav aria-label="On this page">
-            <div class="toc-group"><h3>Foundations</h3><ol><li><a href="#how-to-read-this-section">How to read this section</a></li><li><a href="#how-the-workbench-treats-your-text">How the workbench treats your text</a></li><li><a href="#tokens-and-types-why-the-definition-comes-first">Tokens and types</a></li></ol></div>
+            <div class="toc-group"><h3>Foundations</h3><ol><li><a href="#how-to-read-this-section">Scope</a></li><li><a href="#how-the-workbench-treats-your-text">Text processing</a></li><li><a href="#tokens-and-types-why-the-definition-comes-first">Tokens and types</a></li></ol></div>
             <div class="toc-group"><h3>Counts and distribution</h3><ol><li><a href="#frequency-raw-and-normalised">Frequency: raw and normalised</a></li><li><a href="#dispersion-how-evenly-a-word-is-spread">Dispersion: concentration across documents</a></li><li><a href="#document-size-concentration">Document-size concentration</a></li><li><a href="#collocation">Collocation: association within a context window</a></li></ol></div>
             <div class="toc-group"><h3>Vocabulary</h3><ol><li><a href="#lexical-diversity-past-the-type-token-ratio">Lexical diversity: TTR, MATTR, MTLD</a></li><li><a href="#vocabulary-structure-hapax-legomena-and-dislegomena">Frequency spectrum: hapax legomena and dislegomena</a></li><li><a href="#the-frequency-distribution-zipfs-law">Rank-frequency distribution</a></li><li><a href="#vocabulary-growth-heaps-law">Vocabulary growth in the observed document order</a></li><li><a href="#entropy-shannon-and-normalised">Entropy: Shannon and normalised</a></li></ol></div>
-            <div class="toc-group"><h3>Design and interpretation</h3><ol><li><a href="#corpus-design-representativeness-balance-dispersion">Corpus design: representativeness and balance</a></li><li><a href="#reading-the-overview">Reading the overview</a></li><li><a href="#how-the-numbers-are-produced">Reproducibility and provenance</a></li><li><a href="#further-reading">Further reading</a></li></ol></div>
+            <div class="toc-group"><h3>Design and interpretation</h3><ol><li><a href="#corpus-design-representativeness-balance-dispersion">Corpus design: representativeness and balance</a></li><li><a href="#reading-the-overview">Interpretation of the corpus overview</a></li><li><a href="#how-the-numbers-are-produced">Reproducibility and provenance</a></li><li><a href="#further-reading">Further reading</a></li></ol></div>
           </nav>
         </aside>
 
         <div class="docs-content learn-prose">
           <section class="learn-section">
 
-            <h2 id="how-to-read-this-section">How to read this section</h2>
+            <h2 id="how-to-read-this-section">Scope</h2>
 
 <p>CorpusWright reports counts and descriptive measures for the prepared sample. This page defines the quantities shown in Corpus overview and Concordance, explains their calculation and states the limits of their interpretation.</p>
 
-<p>Use this page alongside the application: start with <a href="#tokens-and-types-why-the-definition-comes-first">tokens and types</a>, then follow the measure you are reading. Each section gives its definition, a worked example or plot and limits on interpretation. For installation and the practical workflow, use the <a href="../quick-start.html">Guide</a>.</p>
+<p>Each section gives its definition, a worked example or plot and limits on interpretation. For installation and the practical workflow, use the <a href="../quick-start.html">Guide</a>.</p>
 
             <p>Descriptive diagnostics may prompt further research questions. They do not by themselves supply confirmatory evidence. If a question, comparison or model is chosen after inspecting the same data, treat the analysis as exploratory unless later inference explicitly accounts for that data-dependent choice. Independent validation and prespecified replication are common ways to separate exploration from confirmation. Undisclosed analytical flexibility can increase false-positive results (<a href="#ref-simmons">Simmons, Nelson &amp; Simonsohn, 2011</a>).</p>
 
@@ -118,7 +118,7 @@
 
           <section class="learn-section">
 
-            <h2 id="how-the-workbench-treats-your-text">How the workbench treats your text</h2>
+            <h2 id="how-the-workbench-treats-your-text">Text processing</h2>
 
 <figure>
               <ol class="method-flow">
@@ -226,7 +226,7 @@
               <figcaption>The application's Dispersion plane places frequency and DP in one view. Colour records the number of types in a region; labelled witnesses are selected examples. Exported from the same 12-document synthetic corpus used in the other application figures on this page. It is a demonstration of the display, not evidence about a language variety. Select the image to view the figure at full size.</figcaption>
             </figure>
 
-            <p>DP depends on the document partition, token shares and occurrence counts. Raw DP values from different partitions need not have the same attainable scale, because the maximum depends on the smallest token share. At low frequency, occurrence allocations are coarse: even a single occurrence is necessarily confined to one document. Read DP with the raw count and document range, rather than ranking rare and frequent forms as though their allocations had equal resolution. High DP describes concentration relative to document size; it does not identify a cause such as corpus imbalance. Topic, register, terminology, authorship and sampling composition are possible explanations to examine through document metadata and context.</p>
+            <p>DP depends on the document partition, token shares and occurrence counts. Raw DP values from different partitions need not have the same attainable scale, because the maximum depends on the smallest token share. At low frequency, occurrence allocations are coarse: even a single occurrence is necessarily confined to one document. Read DP with the raw count and document range, rather than ranking rare and frequent forms as though their allocations had equal resolution. High DP describes concentration relative to document size; it does not identify a cause such as corpus imbalance. Topic, text type, terminology, authorship and sampling composition are possible explanations to examine through document metadata and context.</p>
 
           </section>
 
@@ -285,7 +285,7 @@
             <details class="association-definition" id="association-mi3">
               <summary>MI³ – an association ranking with greater weight on event count</summary>
               <div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">I</mi></mrow><mn>3</mn></msup><mo>=</mo><msub><mrow><mi>log</mi><mo>⁡</mo></mrow><mn>2</mn></msub><mo stretchy="false">(</mo><msup><mi>c</mi><mn>3</mn></msup><mi mathvariant="normal">/</mi><mi>E</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathrm{MI}^3=\log_2(c^3/E)</annotation></semantics></math></div>
-              <p>This is not MI cubed: the event count is cubed inside the logarithm. It equals MI plus <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><msub><mrow><mi>log</mi><mo>⁡</mo></mrow><mn>2</mn></msub><mi>c</mi></mrow><annotation encoding="application/x-tex">2\log_2 c</annotation></semantics></math>, giving more weight to frequent co-occurrences. Its zero is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>c</mi><mn>3</mn></msup><mo>=</mo><mi>E</mi></mrow><annotation encoding="application/x-tex">c^3=E</annotation></semantics></math>, so its sign does not indicate whether <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math> exceeds <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi></mrow><annotation encoding="application/x-tex">E</annotation></semantics></math>. It requires positive <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math>, positive <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi></mrow><annotation encoding="application/x-tex">E</annotation></semantics></math> and a finite ratio; there is no smoothing. Values depend on the event counts and corpus size.</p>
+              <p>The cube applies to the event count, inside the logarithm. It equals MI plus <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><msub><mrow><mi>log</mi><mo>⁡</mo></mrow><mn>2</mn></msub><mi>c</mi></mrow><annotation encoding="application/x-tex">2\log_2 c</annotation></semantics></math>, giving more weight to frequent co-occurrences. Its zero is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>c</mi><mn>3</mn></msup><mo>=</mo><mi>E</mi></mrow><annotation encoding="application/x-tex">c^3=E</annotation></semantics></math>, so its sign does not indicate whether <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math> exceeds <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi></mrow><annotation encoding="application/x-tex">E</annotation></semantics></math>. It requires positive <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math>, positive <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi></mrow><annotation encoding="application/x-tex">E</annotation></semantics></math> and a finite ratio; there is no smoothing. Values depend on the event counts and corpus size.</p>
             </details>
             <details class="association-definition" id="association-t-score">
               <summary>t-score – event excess scaled by the observed count</summary>
@@ -558,7 +558,7 @@
 
             <p>Balance is a design property relative to the corpus purpose, sampling frame and intended contrasts. Meaningful external proportions, where they can be estimated, may inform allocation; equal allocation or deliberate oversampling may serve other designs. Language-use populations do not always have knowable component proportions, so no universal allocation rule defines balance (<a href="#ref-sinclair">Sinclair, 2005</a>, sections 2 and 5). Retain metadata such as source, date, genre, author and language to interpret the sample.</p>
 
-            <p>Dispersion describes the distribution of a feature under a chosen partition. High DP may reflect register, topic, terminology, authorship or sampling composition; it does not diagnose an unbalanced design. Likewise, hapax share is not a corpus-size adequacy test. No combination of rank-frequency trend, growth exponent, hapax share, entropy and dispersion establishes representativeness.</p>
+            <p>Dispersion describes the distribution of a feature under a chosen partition. High DP may reflect text type, topic, terminology, authorship or sampling composition; it does not diagnose an unbalanced design. Likewise, hapax share is not a corpus-size adequacy test. No combination of rank-frequency trend, growth exponent, hapax share, entropy and dispersion establishes representativeness.</p>
 
 
             <p>The displayed reading retains continuous counts without quality grades. The default Dispersion plane has no dividing reference lines or reference-based category count. Its witnesses are selected examples. The DP summary reports a median for types with at least ten occurrences; that reporting selection is not an adequacy threshold. Other analysis responses label their fixed DP intervals numerically rather than treating them as linguistic categories.</p>
@@ -567,16 +567,16 @@
 
           <section class="learn-section">
 
-            <h2 id="reading-the-overview">Reading the overview</h2>
+            <h2 id="reading-the-overview">Interpretation of the corpus overview</h2>
 
 <p>Open Analyse, select Build surface analysis, then choose Corpus overview in the Analysis tools rail. Use the following order to inspect a prepared sample:</p>
             <ol>
-              <li><strong>What entered the analysis?</strong> Compare included documents, processed-text use, source-text fallback and token totals with the intended sample. Inspect discrepancies in the inventory and previews.</li>
-              <li><strong>How much does document size vary?</strong> Read Document-size concentration, token shares and the effective document count. Unequal sizes do not by themselves judge the design.</li>
-              <li><strong>Where are selected forms distributed?</strong> Read frequency with document range and DP; use Concordance to examine occurrences in context. Concentration is an observation, not an explanation.</li>
-              <li><strong>What does the vocabulary distribution look like?</strong> Read the Lexical spectrum, Rank-frequency structure and empirical entropy together. Inspect unexpected forms directly.</li>
-              <li><strong>Which construction choices matter?</strong> MATTR and MTLD depend on window, threshold and sequence; Observed-order vocabulary growth depends on source-path order and its nested checkpoints.</li>
-              <li><strong>What does the design support?</strong> Return to the target domain, selection criteria, coverage and exclusions before making a claim beyond the prepared sample.</li>
+              <li><strong>Composition.</strong> Compare included documents, processed-text use, source-text fallback and token totals with the intended sample. Inspect discrepancies in the inventory and previews.</li>
+              <li><strong>Text length.</strong> Read Document-size concentration, token shares and the effective document count. Unequal sizes do not by themselves judge the design.</li>
+              <li><strong>Distribution of forms.</strong> Read frequency with document range and DP; use Concordance to examine occurrences in context. Concentration is an observation, not an explanation.</li>
+              <li><strong>Vocabulary.</strong> Read the Lexical spectrum, Rank-frequency structure and empirical entropy together. Inspect unexpected forms directly.</li>
+              <li><strong>Analytical settings.</strong> MATTR and MTLD depend on window, threshold and sequence; Observed-order vocabulary growth depends on source-path order and its nested checkpoints.</li>
+              <li><strong>Inferential scope.</strong> Return to the target domain, selection criteria, coverage and exclusions before making a claim beyond the prepared sample.</li>
             </ol>
             <details class="method-illustration">
               <summary>Reading sequence</summary>
