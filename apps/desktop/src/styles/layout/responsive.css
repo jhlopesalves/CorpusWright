@@ -14,30 +14,9 @@
     padding-top: 24px;
   }
 
-  .analyse-workspace-shell {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .analyse-tool-rail {
-    position: static;
-    padding-right: 0;
-    padding-bottom: 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-color);
-  }
-
   .analyse-project-summary {
     grid-template-columns: 1fr;
     gap: 4px;
-  }
-
-  .app-rail {
-    padding-inline: var(--space-2);
-  }
-
-  .stage-tab-status {
-    display: none;
   }
 
   .document-length-header,

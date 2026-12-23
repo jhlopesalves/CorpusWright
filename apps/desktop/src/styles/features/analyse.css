@@ -122,30 +122,6 @@
   font-weight: var(--cw-weight-bold);
 }
 
-.analyse-workspace-shell {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 22px;
-  align-items: start;
-}
-
-.analyse-tool-rail {
-  position: sticky;
-  top: 18px;
-  min-width: 0;
-  padding-right: 14px;
-  border-right: 1px solid var(--border-color);
-}
-
-.analyse-tool-rail h2 {
-  margin: 0 0 10px;
-  color: var(--text-muted);
-  font-size: var(--cw-type-section-label-size);
-  font-weight: var(--cw-weight-bold);
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
 .analyse-tool-content {
   min-width: 0;
 }
@@ -189,77 +165,6 @@
 
 .analyse-project-details .analyse-project-summary {
   margin-top: 12px;
-}
-
-.analyse-tools-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.analyse-tool-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: var(--control-height);
-  gap: 12px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-inline-start-width: 3px;
-  border-radius: var(--radius-row);
-  color: var(--text-muted);
-  background: transparent;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--cw-type-control-size);
-  text-align: left;
-  transition: background-color var(--motion-fast) var(--motion-easing), border-color var(--motion-fast) var(--motion-easing), color var(--motion-fast) var(--motion-easing);
-}
-
-.analyse-tool-status {
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: var(--cw-type-compact-size);
-}
-
-.analyse-tool-item:hover {
-  border-color: var(--cw-interaction-border-hover);
-  background: var(--cw-interaction-bg-hover);
-  color: var(--text-color);
-  box-shadow: var(--cw-interaction-shadow);
-}
-
-.analyse-tool-item:focus-visible {
-  outline: var(--cw-interaction-focus-outline);
-  outline-offset: 2px;
-}
-
-.analyse-tool-item[aria-current="page"] {
-  border-color: transparent;
-  border-inline-start-color: var(--accent-color);
-  color: var(--text-color);
-  background: transparent;
-  font-weight: var(--cw-weight-bold);
-}
-
-.analyse-tool-item[aria-current="page"]:hover {
-  box-shadow: none;
-}
-
-.analyse-tool-item.is-future {
-  border-style: dashed;
-  cursor: not-allowed;
-  background: transparent;
-  opacity: 0.72;
-}
-
-.analyse-tool-item.is-future:hover {
-  color: var(--text-muted);
-  background: transparent;
 }
 
 .analyse-overview {
