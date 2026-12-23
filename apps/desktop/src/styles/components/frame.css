@@ -1,0 +1,264 @@
+/* The bar at the top of the window, the project menu it opens and the views it moves between. */
+.frame-bar {
+  position: relative;
+  z-index: 110;
+  container: frame-bar / inline-size;
+  background: var(--cw-frame-bar);
+  box-shadow: 0 1px var(--cw-frame-edge);
+  color: var(--cw-frame-name);
+  font-size: var(--cw-type-frame-size);
+  line-height: 1.5;
+}
+
+.frame-bar-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 60px;
+  padding: 0 clamp(16px, 3.2vw, 48px);
+}
+
+.frame-bar button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.frame-bar :focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--cw-frame-focus);
+  outline-offset: 3px;
+}
+
+.frame-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-right: 18px;
+}
+
+.frame-mark img {
+  border-radius: 7px;
+}
+
+.frame-name {
+  font-size: var(--cw-type-frame-name-size);
+  font-weight: var(--cw-weight-bold);
+}
+
+.app-menu-anchor {
+  position: relative;
+  min-width: 6rem;
+}
+
+.frame-bar .frame-project {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--cw-frame-control);
+  font-weight: var(--cw-weight-semibold);
+}
+
+.frame-project span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-project::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -4px 2px 0 10px;
+  border: solid;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+
+.frame-bar .frame-project:hover,
+.frame-bar .frame-project[aria-expanded="true"] {
+  background: var(--cw-frame-control-active-surface);
+  color: var(--cw-frame-control-active);
+}
+
+.frame-views {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.frame-bar .frame-view {
+  height: 60px;
+  padding: 0 14px;
+  color: var(--cw-frame-view);
+  font-weight: var(--cw-weight-semibold);
+  white-space: nowrap;
+}
+
+.frame-bar .frame-view:hover {
+  color: var(--cw-frame-view-active);
+}
+
+.frame-bar .frame-view[aria-current="page"] {
+  box-shadow: inset 0 -3px var(--cw-frame-current-line);
+  color: var(--cw-frame-view-active);
+}
+
+.frame-bar .frame-view:focus-visible {
+  border-radius: 0;
+  outline-offset: -6px;
+}
+
+.frame-bar .frame-view:disabled {
+  color: var(--cw-frame-unavailable);
+  cursor: default;
+}
+
+.frame-view small {
+  margin-left: 3px;
+  font-size: var(--cw-type-frame-note-size);
+}
+
+.frame-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--cw-frame-divider);
+}
+
+.frame-bar .frame-theme {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  color: var(--cw-frame-control);
+}
+
+.app-menu {
+  position: absolute;
+  top: calc(100% + 18px);
+  left: 0;
+  box-sizing: border-box;
+  width: min(430px, calc(100vw - 80px));
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--cw-frame-menu-line);
+  border-radius: 14px;
+  background: var(--cw-frame-menu);
+  color: var(--cw-frame-menu-text);
+  box-shadow: var(--cw-frame-menu-shadow);
+}
+
+.app-menu :focus-visible {
+  outline-color: var(--cw-frame-menu-focus);
+  outline-offset: -2px;
+}
+
+.project-context {
+  padding: 11px 14px;
+  color: var(--cw-frame-menu-muted);
+  font-size: var(--cw-type-help-size);
+}
+
+.project-context p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-context #project-context-name {
+  color: var(--cw-frame-menu-text);
+  font-family: var(--cw-font-title);
+  font-size: var(--cw-type-frame-title-size);
+  font-weight: var(--cw-weight-regular);
+  line-height: 1.2;
+}
+
+.app-menu-group + .app-menu-group,
+.project-context:not(.hidden) + .app-menu-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--cw-frame-menu-line);
+}
+
+.frame-bar .app-menu-item {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.frame-bar .app-menu-item:hover {
+  background: var(--cw-frame-menu-hover);
+}
+
+/* Narrow windows: the spacing tightens, then the planned views and the dividers go, then the name. */
+@container frame-bar (max-width: 72rem) {
+  .frame-mark {
+    margin-right: 6px;
+  }
+
+  .frame-bar .frame-view {
+    padding: 0 9px;
+  }
+
+  .frame-divider {
+    margin: 0 2px;
+  }
+}
+
+@container frame-bar (max-width: 58.75rem) or (max-width: 800px) {
+  .frame-view-planned,
+  .frame-divider {
+    display: none;
+  }
+}
+
+@container frame-bar (max-width: 47rem) or (max-width: 600px) {
+  .frame-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .frame-bar-content {
+    padding: 0 10px;
+  }
+
+  .frame-bar .frame-theme {
+    margin-right: 0;
+  }
+}
+
+@container frame-bar (max-width: 38rem) or (max-width: 480px) {
+  .frame-bar-content {
+    gap: 2px;
+  }
+
+  .frame-views {
+    gap: 0;
+  }
+
+  .frame-bar .frame-view {
+    padding: 0 5px;
+  }
+
+  .app-menu-anchor {
+    min-width: 4rem;
+  }
+}

@@ -127,7 +127,7 @@ try {
     const preparationTokenCount = await page.evaluate("Number(document.querySelector('#summary-total-words').textContent.replace(/[,\\s]/g, ''))");
     const coreWordCount = await queryCore("compute_word_count_window_command", { offset: 0, limit: 1000 });
     assert.equal(preparationTokenCount, coreWordCount.totalWords, "Prepare must display the shared core token count");
-    await page.evaluate("document.querySelector('#workbench-analyse').click(); document.querySelector('#analyse-build-button').click()");
+    await page.evaluate("document.querySelector('[data-view=corpus]').click(); document.querySelector('#analyse-build-button').click()");
     await waitFor(page, "document.querySelector('#analyse-status-chip')?.innerText.includes('Built') && document.querySelectorAll('#analyse-overview svg').length >= 6");
     await waitFor(page, "window.publicProductPendingRequests === 0");
     const overviewTotals = await page.evaluate("window.publicProductOverview.totals");
@@ -135,7 +135,7 @@ try {
     await page.evaluate("document.querySelector('[data-plot-id=overview-lexical-spectrum]').closest('.analysis-panel').scrollIntoView({ block: 'start' })");
     assert.equal(await page.evaluate("[...document.querySelectorAll('#analyse-overview .analysis-panel > h3, #analyse-overview .cw-overview-figure-title-block h4')].filter(el => el.textContent.trim() === 'Lexical spectrum').length"), 1);
     await capture("overview");
-    await page.evaluate("document.querySelector('[data-analysis-tool=concordance]').click(); document.querySelector('#concordance-pane').scrollIntoView({ block: 'start' }); const input = document.querySelector('#concordance-query-input'); input.value = 'seed'; input.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#concordance-search-button').click()");
+    await page.evaluate("document.querySelector('[data-view=search]').click(); document.querySelector('#concordance-pane').scrollIntoView({ block: 'start' }); const input = document.querySelector('#concordance-query-input'); input.value = 'seed'; input.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#concordance-search-button').click()");
     await waitFor(page, "document.querySelectorAll('#concordance-lines-body tr').length > 5");
     await page.evaluate("const rows = document.querySelector('#concordance-page-size-input'); rows.value = '3'; rows.dispatchEvent(new Event('change', { bubbles: true }));");
     await waitFor(page, "document.querySelectorAll('#concordance-table-body tr').length === 3 && document.querySelector('#concordance-collocations-table-body')?.innerText.trim().length > 0");

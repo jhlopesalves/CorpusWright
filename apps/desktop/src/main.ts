@@ -29,7 +29,7 @@ import { initRepeatedArtifactFinder } from "./features/prepare/repeated-artifact
 import { handlePreviewTabChanged, initSearch } from "./features/prepare/search";
 import { initSettingsModal, syncInitialSettingsControls } from "./app/settings-modal";
 import { initAppChrome, initThemeToggle } from "./app/theme";
-import { initWorkbenchSwitcher } from "./features/analyse/workbench";
+import { initWorkbenches } from "./features/analyse/workbench";
 import { updateWordCount } from "./features/prepare/corpus/word-count";
 
 function init(): void {
@@ -54,7 +54,7 @@ function init(): void {
 
   initThemeToggle();
 
-  initWorkbenchSwitcher();
+  initWorkbenches();
 
   initCustomRemovals();
 

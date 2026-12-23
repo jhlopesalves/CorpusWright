@@ -51,7 +51,6 @@ import {
   formatFixedNumber,
   formatNumber,
   inputTextSourceLabel,
-  isFrequencyAnalysisToolActive,
 } from "./shell";
 import {
   refreshConcordance,
@@ -939,7 +938,7 @@ function renderAnnotatedFrequencyList(corpus: AnalysisCorpus): void {
     dom.frequencyPageStatus.textContent = "";
     dom.frequencyPagePreviousButton.disabled = true;
     dom.frequencyPageNextButton.disabled = true;
-    if (isFrequencyAnalysisToolActive() && !frequencyQueryPending && !frequencyQueryFailure) {
+    if (state.activeView === "words" && !frequencyQueryPending && !frequencyQueryFailure) {
       void refreshFrequencyPage(false);
     }
     return;
@@ -1122,7 +1121,7 @@ export function renderFrequencyList(): void {
     dom.frequencyPageStatus.textContent = "";
     dom.frequencyPagePreviousButton.disabled = true;
     dom.frequencyPageNextButton.disabled = true;
-    if (isFrequencyAnalysisToolActive() && !frequencyQueryPending && !frequencyQueryFailure) {
+    if (state.activeView === "words" && !frequencyQueryPending && !frequencyQueryFailure) {
       void refreshFrequencyPage(false);
     }
     return;

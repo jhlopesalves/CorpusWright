@@ -2,14 +2,18 @@ import { expect } from "@wdio/globals";
 
 describe("runtime-generated synthetic corpus workflow", () => {
 
-  it("keeps project stages visible and opens the application menu from the keyboard", async () => {
-    const rail = await $("nav.app-rail");
-    await expect(rail).toBeDisplayed();
-    for (const stage of ["prepare", "analyse", "export"]) {
-      const button = await $(`#workbench-${stage}`);
+  it("keeps the views visible and opens the project menu from the keyboard", async () => {
+    await browser.setWindowSize(1200, 800);
+    await expect($("#view-navigation")).toBeDisplayed();
+    for (const view of ["prepare", "corpus", "words", "search"]) {
+      const button = await $(`[data-view="${view}"]`);
       await expect(button).toBeDisplayed();
       await expect(button).toBeDisabled();
       await expect(button).toHaveAttribute("aria-disabled", "true");
+    }
+    for (const button of await $$(".frame-view-planned")) {
+      await expect(button).toBeDisplayed();
+      await expect(button).toBeDisabled();
     }
 
     const trigger = await $("#app-menu-button");
@@ -27,7 +31,8 @@ describe("runtime-generated synthetic corpus workflow", () => {
     await browser.keys("Escape");
     await expect($("#app-menu")).not.toBeDisplayed();
 
-    await $("#rail-appearance").click();
+    await trigger.click();
+    await $("#menu-appearance").click();
     for (const field of await $$(".appearance-controls :is(select, input)")) {
       await expect(field).toBeDisplayed();
       expect(await field.getSize("height")).toBe(36);

@@ -3,9 +3,11 @@ import { dom } from "./dom";
 let returnFocusTarget: HTMLElement | null = null;
 
 function openAboutModal(): void {
+  // The menu closes as the dialog opens, so an item of it cannot take the focus back.
   returnFocusTarget = document.activeElement instanceof HTMLElement
+    && !dom.appMenu.contains(document.activeElement)
     ? document.activeElement
-    : dom.menuAboutCorpusWright;
+    : dom.appMenuButton;
 
   dom.aboutModal.classList.remove("hidden");
   dom.btnCloseAboutModalTop.focus();
@@ -15,7 +17,7 @@ function closeAboutModal(): void {
   if (dom.aboutModal.classList.contains("hidden")) return;
 
   dom.aboutModal.classList.add("hidden");
-  const focusTarget = returnFocusTarget ?? dom.menuAboutCorpusWright;
+  const focusTarget = returnFocusTarget ?? dom.appMenuButton;
   returnFocusTarget = null;
   focusTarget.focus();
 }

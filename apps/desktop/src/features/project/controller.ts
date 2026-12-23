@@ -30,7 +30,7 @@ import {
 } from "./creation-dialog";
 import { clearDecisions, loadDecisionsForProject } from "../prepare/repeated-artifacts/controller";
 import { formatRemovalRuleMigrationSummary } from "../prepare/cleaning/removal-rule-migration.ts";
-import { resetWorkbenchWithoutProject, resetWorkbenchForProject } from "../analyse/workbench";
+import { resetWorkbench } from "../analyse/workbench";
 
 interface RecentProject {
   name: string;
@@ -149,10 +149,12 @@ function showWelcome(message = ""): void {
   dom.projectWorkspace.classList.add("hidden");
   dom.menuCloseProject.classList.add("hidden");
   dom.projectContext.classList.add("hidden");
+  dom.appMenuProject.textContent = "No project";
+  dom.appMenuButton.title = "";
   dom.projectContextName.textContent = "";
   dom.projectContextLanguage.textContent = "";
   dom.projectContextPath.textContent = "";
-  resetWorkbenchWithoutProject();
+  resetWorkbench();
   setWelcomeStatus(message);
   renderRecentProjects();
   closeAppMenu();
@@ -166,7 +168,9 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   dom.projectWorkspace.classList.remove("hidden");
   dom.menuCloseProject.classList.remove("hidden");
   dom.projectContext.classList.remove("hidden");
-  dom.projectContextName.textContent = `Project: ${project.name}`;
+  dom.appMenuProject.textContent = project.name;
+  dom.appMenuButton.title = project.name;
+  dom.projectContextName.textContent = project.name;
   dom.projectContextLanguage.textContent = `Language: ${projectLanguageLabel(project.language)}`;
   dom.projectContextPath.textContent = project.rootPath;
 
@@ -178,7 +182,7 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   dom.searchInput.value = "";
   clearStateForLoad();
   renderProjectEmptyState();
-  resetWorkbenchForProject();
+  resetWorkbench();
   closeAppMenu();
 
   await loadProjectSourcesForActiveProject();

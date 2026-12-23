@@ -10,6 +10,7 @@
 @import "./styles/foundations/base.css";
 @import "./styles/layout/app-shell.css";
 @import "./styles/layout/workbenches.css";
+@import "./styles/components/frame.css";
 @import "./styles/components/navigation.css";
 @import "./styles/components/controls.css";
 @import "./styles/components/panels.css";

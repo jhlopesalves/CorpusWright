@@ -150,7 +150,7 @@ assert(root.style.values.get("--cw-font-mono")?.startsWith('"Source Code Pro"'),
 assert(!root.style.values.has("--cw-font-chrome"), "appearance preferences cannot replace chrome typography");
 assert(root.style.values.get("--cw-font-size-base") === "16px", "initial appearance must apply the default font size");
 assert(element("theme-toggle").disabled === false, "paired default theme must leave the quick toggle enabled");
-assert(element("menu-toggle-theme").textContent === "Switch to light variant", "dark themes must target their light pair");
+assert(element("theme-toggle").getAttribute("aria-label") === "Switch to light variant", "dark themes must target their light pair");
 
 element("menu-appearance").dispatch("click");
 element("appearance-theme-select").value = "high-contrast";
@@ -179,18 +179,18 @@ element("appearance-theme-select").value = "wright";
 element("appearance-theme-select").dispatch("change");
 assert(root.dataset.theme === "wright-dark", "cancelled edits must still preview before cancellation");
 assert(element("theme-toggle").disabled === false, "all current theme families have light/dark variants");
-assert(element("menu-toggle-theme").textContent === "Switch to light variant", "dark paired themes must target their light pair");
+assert(element("theme-toggle").getAttribute("aria-label") === "Switch to light variant", "dark paired themes must target their light pair");
 element("appearance-cancel-button").dispatch("click");
 assert(root.dataset.theme === "high-contrast-dark", "cancel must restore the last saved theme");
 assert(element("theme-toggle").disabled === false, "restoring a paired theme must re-enable the title-bar toggle");
-assert(element("menu-toggle-theme").textContent === "Switch to light variant", "dark themes must target their light pair");
+assert(element("theme-toggle").getAttribute("aria-label") === "Switch to light variant", "dark themes must target their light pair");
 
 appearance.toggleLightDarkTheme();
 saved = JSON.parse(localStorage.getItem(key) ?? "{}");
 assert(saved.themeFamilyId === "high-contrast", "quick toggle must preserve the active theme family");
 assert(saved.themeVariant === "light", "quick toggle must persist the active theme's light variant");
 assert(root.dataset.theme === "high-contrast-light", "quick toggle must apply the active theme's light pair immediately");
-assert(element("menu-toggle-theme").textContent === "Switch to dark variant", "light paired themes must target their dark pair");
+assert(element("theme-toggle").getAttribute("aria-label") === "Switch to dark variant", "light paired themes must target their dark pair");
 
 appearance.toggleLightDarkTheme();
 saved = JSON.parse(localStorage.getItem(key) ?? "{}");

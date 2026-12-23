@@ -1,7 +1,7 @@
 /**
  * Composes the Analyse workspace, Overview evidence, and analytical feature cards.
  *
- * Backend modules own measures and bounded queries. This shell owns workbench navigation, figure
+ * Backend modules own measures and bounded queries. This shell owns the change of view, figure
  * curation, rendering recovery, and transitions between corpus generations.
  */
 import katex from "katex";
@@ -64,9 +64,9 @@ import {
 import type { ProjectLanguage } from "../../../generated/ProjectLanguage.js";
 import { projectLanguageLabel } from "../../project/creation-dialog";
 import { sourceHasExtractedText } from "../../prepare/sources";
-import { state, type WorkbenchId } from "../../../app/state";
+import { state, type ViewId } from "../../../app/state";
+import { initViewNavigation, renderViewNavigation } from "../../../app/view-navigation";
 import {
-  analysisStatus,
   currentAnalysisNotice,
   handleAnnotationLayerAction,
   handleBuildAnalysisCorpus,
@@ -127,13 +127,6 @@ import {
   runConcordanceSearch,
 } from "./concordance/shared";
 
-const FUTURE_ANALYSIS_TOOLS = [
-  "N-grams",
-  "Exports",
-];
-
-type AnalysisToolId = "overview" | "frequency" | "concordance";
-
 interface OverviewMetricRow {
   label: string;
   value: string;
@@ -146,26 +139,21 @@ interface OverviewMetricRow {
   sampleTypeCount?: number;
 }
 
-const ANALYSIS_TOOLS: Array<{
-  id: AnalysisToolId;
-  name: string;
-  panelId: string;
-}> = [
-  { id: "overview", name: "Corpus overview", panelId: "analyse-overview-pane" },
-  { id: "frequency", name: "Frequency list", panelId: "frequency-list-pane" },
-  { id: "concordance", name: "Concordance", panelId: "concordance-pane" },
-];
+/** The elements that scroll in each view. Corpus, Words and Search share the scroll of Analyse. */
+const VIEW_SCROLLERS: Record<ViewId, HTMLElement[]> = {
+  prepare: [],
+  corpus: [dom.analyseWorkbench],
+  words: [dom.analyseWorkbench, dom.frequencyTableWrap],
+  search: [dom.analyseWorkbench],
+};
 
-let activeAnalysisTool: AnalysisToolId = "overview";
+const viewScrollPositions = new Map<ViewId, number[]>();
+let renderedOverview: { corpus: AnalysisCorpus | null; notice: string | null } | null = null;
 let overviewGlossaryControlId = 0;
 let overviewSampleControlId = 0;
 
 export function pluralise(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
-}
-
-function activeAnalysisToolName(): string {
-  return ANALYSIS_TOOLS.find((tool) => tool.id === activeAnalysisTool)?.name ?? "Corpus overview";
 }
 
 export function activeProjectLanguageCode(): ProjectLanguage | null {
@@ -191,17 +179,6 @@ function extractedTextSourceCount(): number {
     return state.projectSourceSummary?.extracted_text_count ?? 0;
   }
   return state.projectSources.filter(sourceHasExtractedText).length;
-}
-
-function warningSourceCount(): number {
-  if (state.activeProject) {
-    return state.projectSourceSummary?.warning_count ?? 0;
-  }
-  return state.projectSources.filter((source) =>
-    source.status === "text_extracted_with_warnings" ||
-    source.status === "processed_with_warnings" ||
-    source.reason_codes.length > 0
-  ).length;
 }
 
 export function formatNumber(value: number, maximumFractionDigits = 0): string {
@@ -282,26 +259,6 @@ function prepareSourceCount(): number | null {
   return state.projectSourceSummary?.total_count ?? state.projectSources.length;
 }
 
-function prepareStageStatus(): string {
-  const sourceCount = prepareSourceCount();
-  const extractedCount = extractedTextSourceCount();
-  const warnings = warningSourceCount();
-
-  if (sourceCount === null) {
-    return state.projectSourceQueryPending ? "Sources loading…" : "Loading source summary…";
-  }
-  if (sourceCount === 0) {
-    return "No sources";
-  }
-  if (warnings > 0) {
-    return `${pluralise(sourceCount, "source")} | warnings`;
-  }
-  if (extractedCount > 0) {
-    return `${pluralise(extractedCount, "source")} text available`;
-  }
-  return pluralise(sourceCount, "source");
-}
-
 function activeCleaningItemCount(): number {
   const config = effectiveCleaningConfig();
   const enabledBooleanRules = BOOLEAN_CLEANING_CONFIG_KEYS
@@ -334,44 +291,6 @@ function refreshPrepareCockpit(): void {
       : `${formatNumber(extractedCount)} text available | Processed Text previews current settings`;
 }
 
-function analyseStageStatus(): string {
-  switch (analysisStatus()) {
-    case "ready": return activeAnalysisToolName();
-    case "stale": return "Stale";
-    case "not-built": return "Not built";
-  }
-}
-
-export function refreshStageNavigator(): void {
-  const analyseIsActive = state.activeWorkbench === "analyse";
-  const status = analysisStatus();
-  const sourceCount = prepareSourceCount();
-
-  const projectOpen = !dom.projectWorkspace.classList.contains("hidden");
-  for (const [button, active] of [
-    [dom.workbenchPrepare, !analyseIsActive],
-    [dom.workbenchAnalyse, analyseIsActive],
-  ] as const) {
-    button.disabled = !projectOpen;
-    button.setAttribute("aria-disabled", String(!projectOpen));
-    button.classList.toggle("active", projectOpen && active);
-    if (projectOpen && active) {
-      button.setAttribute("aria-current", "page");
-    } else {
-      button.removeAttribute("aria-current");
-    }
-  }
-
-  dom.workbenchPrepare.dataset.stageState = sourceCount === null ? "loading" : sourceCount > 0 ? "ready" : "blocked";
-  dom.workbenchAnalyse.dataset.stageState = status === "ready" ? "ready" : status === "stale" ? "stale" : "blocked";
-  dom.workbenchExport.dataset.stageState = "future";
-
-  dom.stagePrepareStatus.textContent = prepareStageStatus();
-  dom.stageAnalyseStatus.textContent = analyseStageStatus();
-  dom.stageExportStatus.textContent = "Coming later";
-  refreshPrepareCockpit();
-}
-
 function renderProjectSummary(): void {
   const sourceCount = prepareSourceCount() ?? 0;
   const fileCount = state.activeProject ? state.projectCorpusFileCount : state.allFiles.length;
@@ -388,51 +307,6 @@ function renderProjectSummary(): void {
   if (state.cleanedTokenCountText) {
     appendSummaryRow(state.activeProject ? "Source token count" : "Cleaned token count", state.cleanedTokenCountText);
   }
-}
-
-function renderAnalysisTools(): void {
-  dom.analyseToolsList.replaceChildren();
-
-  for (const tool of ANALYSIS_TOOLS) {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "analyse-tool-item";
-    button.dataset.analysisTool = tool.id;
-    button.setAttribute("aria-controls", tool.panelId);
-    button.setAttribute("aria-current", activeAnalysisTool === tool.id ? "page" : "false");
-    button.textContent = tool.name;
-
-    item.appendChild(button);
-    dom.analyseToolsList.appendChild(item);
-  }
-
-  for (const name of FUTURE_ANALYSIS_TOOLS) {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "analyse-tool-item is-future";
-    button.disabled = true;
-    button.setAttribute("aria-disabled", "true");
-
-    const label = document.createElement("span");
-    label.textContent = name;
-
-    const status = document.createElement("span");
-    status.className = "analyse-tool-status";
-    status.textContent = "Later";
-
-    button.append(label, status);
-    item.appendChild(button);
-    dom.analyseToolsList.appendChild(item);
-  }
-}
-
-function renderAnalysisToolPanels(): void {
-  dom.analyseOverviewPane.classList.toggle("hidden", activeAnalysisTool !== "overview");
-  dom.frequencySection.classList.toggle("hidden", activeAnalysisTool !== "frequency");
-  dom.concordanceSection.classList.toggle("hidden", activeAnalysisTool !== "concordance");
-  dom.analyseWorkbench.classList.toggle("is-concordance-active", activeAnalysisTool === "concordance");
 }
 
 function createOverviewPanel(titleText: string): HTMLElement {
@@ -1990,12 +1864,17 @@ function renderBuildDetails(corpus: AnalysisCorpus): HTMLElement {
 }
 
 function renderCorpusOverview(): void {
-  dom.analyseOverview.replaceChildren();
   const corpus = state.analysisCorpus;
+  const notice = corpus ? null : currentAnalysisNotice()?.message ?? null;
+  // The overview answers for one build. Rendering it again would close what the person opened in it.
+  if (renderedOverview?.corpus === corpus && renderedOverview.notice === notice) return;
+  renderedOverview = { corpus, notice };
+
+  dom.analyseOverview.replaceChildren();
   if (!corpus) {
     const empty = document.createElement("p");
     empty.className = "analysis-empty-state";
-    empty.textContent = currentAnalysisNotice()?.message ??
+    empty.textContent = notice ??
       "Build surface analysis to see the first-stage corpus diagnostics.";
     dom.analyseOverview.appendChild(empty);
     return;
@@ -2016,104 +1895,56 @@ function renderCorpusOverview(): void {
 }
 
 
-
+/** Render the common parts of Analyse and the pane in view. The other panes render when opened. */
 export function renderAnalyseWorkbench(): void {
   renderAnalyseStatus();
   renderAnalysisNotice();
   renderProjectSummary();
-  renderAnalysisTools();
-  renderAnalysisToolPanels();
-  renderCorpusOverview();
-  renderFrequencyList();
-  renderConcordance();
+  switch (state.activeView) {
+    case "prepare": return;
+    case "corpus": return renderCorpusOverview();
+    case "words": return renderFrequencyList();
+    case "search": return renderConcordance();
+  }
 }
 
-export function setActiveWorkbench(workbench: WorkbenchId): void {
-  state.activeWorkbench = workbench;
+function showView(view: ViewId): void {
+  viewScrollPositions.set(state.activeView, VIEW_SCROLLERS[state.activeView].map((element) => element.scrollTop));
+  state.activeView = view;
 
-  const analyseIsActive = workbench === "analyse";
+  const analyseIsActive = view !== "prepare";
   dom.prepareWorkbench.classList.toggle("hidden", analyseIsActive);
   dom.analyseWorkbench.classList.toggle("hidden", !analyseIsActive);
-  dom.prepareWorkbench.setAttribute("aria-hidden", analyseIsActive ? "true" : "false");
-  dom.analyseWorkbench.setAttribute("aria-hidden", analyseIsActive ? "false" : "true");
+  dom.prepareWorkbench.setAttribute("aria-hidden", String(analyseIsActive));
+  dom.analyseWorkbench.setAttribute("aria-hidden", String(!analyseIsActive));
+  dom.analyseOverviewPane.classList.toggle("hidden", view !== "corpus");
+  dom.frequencySection.classList.toggle("hidden", view !== "words");
+  dom.concordanceSection.classList.toggle("hidden", view !== "search");
 
-  refreshStageNavigator();
+  const projectOpen = !dom.projectWorkspace.classList.contains("hidden");
+  renderViewNavigation(projectOpen ? view : null);
+  refreshPrepareCockpit();
+  if (analyseIsActive) renderAnalyseWorkbench();
 
-  if (analyseIsActive) {
-    renderAnalyseWorkbench();
-  }
+  const positions = viewScrollPositions.get(view) ?? [];
+  VIEW_SCROLLERS[view].forEach((element, index) => {
+    element.scrollTop = positions[index] ?? 0;
+  });
 }
 
-export function setActiveAnalysisTool(tool: AnalysisToolId): void {
-  activeAnalysisTool = tool;
-  renderAnalysisTools();
-  renderAnalysisToolPanels();
-  if (tool === "frequency") {
-    renderFrequencyList();
-  } else if (tool === "concordance") {
-    renderConcordance();
-  }
-  refreshStageNavigator();
-}
-
-
-export function setActiveAnalysisToolForBuild(tool: AnalysisToolId): void {
-  activeAnalysisTool = tool;
-}
-
-export function isFrequencyAnalysisToolActive(): boolean {
-  return activeAnalysisTool === "frequency";
-}
-
-export function resetWorkbenchForProject(): void {
+/** Return to Prepare with nothing remembered, for a project that has just opened or closed. */
+export function resetWorkbench(): void {
   resetAnalysisBuildStateForWorkbench();
-  activeAnalysisTool = "overview";
   resetFrequencyCorpusState();
-  setActiveWorkbench("prepare");
-}
-
-export function resetWorkbenchWithoutProject(): void {
-  resetAnalysisBuildStateForWorkbench();
-  activeAnalysisTool = "overview";
-  resetFrequencyCorpusState();
-  setActiveWorkbench("prepare");
+  showView("prepare");
+  viewScrollPositions.clear();
 }
 
 export function refreshAnalyseWorkbench(): void {
-  refreshStageNavigator();
-  if (state.activeWorkbench === "analyse") {
+  refreshPrepareCockpit();
+  if (state.activeView !== "prepare") {
     renderAnalyseWorkbench();
   }
-}
-
-function focusWorkbench(workbench: WorkbenchId): void {
-  setActiveWorkbench(workbench);
-  const button = workbench === "prepare" ? dom.workbenchPrepare : dom.workbenchAnalyse;
-  button.focus();
-}
-
-function handleWorkbenchKeydown(event: KeyboardEvent): void {
-  if (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "Home") {
-    event.preventDefault();
-    focusWorkbench("prepare");
-  } else if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key === "End") {
-    event.preventDefault();
-    focusWorkbench("analyse");
-  }
-}
-
-function handleAnalysisToolClick(event: Event): void {
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-analysis-tool]");
-  if (!button) {
-    return;
-  }
-
-  const nextTool = button.dataset.analysisTool as AnalysisToolId | undefined;
-  if (!nextTool || nextTool === activeAnalysisTool) {
-    return;
-  }
-
-  setActiveAnalysisTool(nextTool);
 }
 
 function handleAnnotationLayerClick(event: Event): void {
@@ -2124,24 +1955,18 @@ function handleAnnotationLayerClick(event: Event): void {
   void handleAnnotationLayerAction();
 }
 
-export function initWorkbenchSwitcher(): void {
+export function initWorkbenches(): void {
   window.addEventListener("corpuswright:project-sources-updated", () => {
     refreshAnalyseWorkbench();
   });
 
-  dom.workbenchPrepare.addEventListener("click", () => {
-    setActiveWorkbench("prepare");
+  initViewNavigation((view) => {
+    if (view !== state.activeView) showView(view);
   });
-  dom.workbenchAnalyse.addEventListener("click", () => {
-    setActiveWorkbench("analyse");
-  });
-  dom.workbenchPrepare.addEventListener("keydown", handleWorkbenchKeydown);
-  dom.workbenchAnalyse.addEventListener("keydown", handleWorkbenchKeydown);
 
   dom.analyseBuildButton.addEventListener("click", () => {
     void handleBuildAnalysisCorpus();
   });
-  dom.analyseToolsList.addEventListener("click", handleAnalysisToolClick);
   dom.concordanceSearchButton.addEventListener("click", runConcordanceSearch);
   dom.concordanceCancelButton.addEventListener("click", () => {
     void cancelConcordance();
@@ -2221,8 +2046,4 @@ export function initWorkbenchSwitcher(): void {
 
   void initialiseAnalysisBuildState();
   void initialiseConcordanceState();
-
-  refreshStageNavigator();
-  renderAnalysisTools();
-  renderAnalysisToolPanels();
 }
