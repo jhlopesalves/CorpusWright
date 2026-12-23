@@ -31,9 +31,14 @@ static RE_EMAIL_ONLY_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$").unwrap());
 static RE_DOI_ONLY_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(?:doi:\s*)?10\.\d{4,9}/\S+$").unwrap());
+// A caption label and number count as a caption when nothing but punctuation follows, when a
+// full stop, colon or dash introduces the text, or when the next word begins with a capital
+// letter. A lower-case word after the number begins a sentence, as in wrapped prose that opens
+// with "Fig. 2 shows", and the line is retained. A dotted number such as 2.1 and a letter
+// suffix such as 3a belong to the number, so the full stop in "Fig. 2.1" never introduces text.
 static RE_FIGURE_TABLE_CAPTION_LINE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)^(?:figure|fig\.|table|tabela|quadro|gr[aá]fico)\s+(?:\d+|[ivxlcdm]+)(?:[\s:.\-–—].*)?$",
+        r"(?i)^(?:figure|fig\.|table|tabela|quadro|gr[aá]fico)\s+(?:\d+(?:\.\d+)*[a-z]?|[ivxlcdm]+)(?:[\s\p{P}]*|\s*(?:[:\-–—].*|\.(?:\D.*)?)|\s+(?-i:\p{Lu}).*)$",
     )
     .unwrap()
 });
@@ -801,7 +806,8 @@ pub(crate) fn clean_text_impl(
         cleaned = cleaned.replace("\r\n", "\n").replace('\r', "\n");
     }
 
-    let normalised = apply_early_normalisations(&cleaned, config, true);
+    // Lower case is applied after the caption rule, which needs the original case.
+    let normalised = apply_early_normalisations(&cleaned, config, false);
     cleaned = normalised.text;
     if let Some(col) = collector.as_deref_mut() {
         for mut effect in normalised.effects {
@@ -858,6 +864,10 @@ pub(crate) fn clean_text_impl(
                     .then(|| vec!["remove_figure_table_captions".to_string()])
             },
         );
+    }
+
+    if config.lowercase {
+        cleaned = cleaned.to_lowercase();
     }
 
     if config.remove_obvious_extraction_noise {
@@ -3580,6 +3590,184 @@ mod tests {
         assert_eq!(
             clean_text(&input, &config),
             "Before\nThe table 3 result is discussed here.\nAfter"
+        );
+    }
+
+    const SENTENCES_OPENING_WITH_A_FIGURE: [&str; 5] = [
+        "Fig. 2 shows as nearly the same sort of thing as possible for the case",
+        "Fig. 6 shows normal reflexion for the case of a moving medium. The",
+        "Fig. 12 shows a photograph of the whirling machine before being bolted",
+        "Fig. 13 is a photograph of the optical square, which was ultimately to",
+        "Fig. 16 exhibits something like the appearance seen in the eye-piece,",
+    ];
+
+    fn caption_config(lowercase: bool) -> CleaningConfig {
+        CleaningConfig {
+            remove_figure_table_captions: true,
+            lowercase,
+            ..CleaningConfig::default()
+        }
+    }
+
+    #[test]
+    fn caption_rule_removes_a_label_and_number_with_nothing_or_punctuation_after() {
+        let input = ["Before", "Table 3", "Fig. 7.]", "After"].join("\n");
+
+        assert_eq!(clean_text(&input, &caption_config(false)), "Before\nAfter");
+    }
+
+    #[test]
+    fn caption_rule_removes_text_after_a_full_stop_colon_or_dash() {
+        let input = [
+            "Before",
+            "Figure 1. Distribution of tokens",
+            "Fig. 2: Regression line",
+            "Table 3 - Coefficients",
+            "Quadro 5 – Categorias de análise",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(clean_text(&input, &caption_config(false)), "Before\nAfter");
+    }
+
+    #[test]
+    fn caption_rule_removes_a_word_beginning_with_a_capital_letter() {
+        let input = [
+            "Before",
+            "Tabela 4 Resultados",
+            "FIG. 14 Plan of optical frame with steel disk in position, and",
+            "Gráfico 2 Evolução anual das ocorrências",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(clean_text(&input, &caption_config(false)), "Before\nAfter");
+    }
+
+    #[test]
+    fn caption_rule_retains_a_word_beginning_with_a_lower_case_letter() {
+        let mut lines = vec!["Before"];
+        lines.extend(SENTENCES_OPENING_WITH_A_FIGURE);
+        lines.extend([
+            "Tabela 4 mostra os resultados por região.",
+            "Figure 1 and Table 2 summarise the corpus.",
+            "After",
+        ]);
+        let input = lines.join("\n");
+
+        assert_eq!(clean_text(&input, &caption_config(false)), input);
+    }
+
+    #[test]
+    fn caption_rule_retains_portuguese_sentences_for_each_portuguese_label() {
+        let input = [
+            "Tabela 2 apresenta a distribuição dos textos por década.",
+            "Quadro 1 resume as categorias usadas na anotação.",
+            "Gráfico 3 mostra a evolução anual das ocorrências.",
+            "Grafico 4 indica a mesma tendência sem acento.",
+        ]
+        .join("\n");
+
+        assert_eq!(clean_text(&input, &caption_config(false)), input);
+    }
+
+    #[test]
+    fn caption_rule_reads_a_dotted_number_as_the_number() {
+        let input = [
+            "Before",
+            "Fig. 2.1",
+            "Fig. 2.1: Regression",
+            "Fig. 2.1 Regression line",
+            "Table 3.2.4 - Coefficients",
+            "Fig. 2.1 shows the curve",
+            "Table 3.2 lists the coefficients",
+            "Tabela 4.1 mostra os resultados por região.",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(
+            clean_text(&input, &caption_config(false)),
+            [
+                "Before",
+                "Fig. 2.1 shows the curve",
+                "Table 3.2 lists the coefficients",
+                "Tabela 4.1 mostra os resultados por região.",
+                "After",
+            ]
+            .join("\n")
+        );
+    }
+
+    #[test]
+    fn caption_rule_reads_a_letter_suffix_as_part_of_the_number() {
+        let input = [
+            "Before",
+            "Figure 3a Distribution",
+            "Fig. 3b.",
+            "Table 2a: Coefficients",
+            "Fig. 3a shows the second panel",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(
+            clean_text(&input, &caption_config(false)),
+            "Before\nFig. 3a shows the second panel\nAfter"
+        );
+    }
+
+    #[test]
+    fn caption_rule_still_reads_roman_numerals() {
+        let input = [
+            "Before",
+            "Table IV",
+            "Table IV Results by decade",
+            "Figure ii: Token counts",
+            "Table iv shows the results by decade",
+            "After",
+        ]
+        .join("\n");
+
+        assert_eq!(
+            clean_text(&input, &caption_config(false)),
+            "Before\nTable iv shows the results by decade\nAfter"
+        );
+    }
+
+    #[test]
+    fn caption_rule_gives_the_same_result_when_lowercase_is_on() {
+        let mut lines = vec![
+            "Before",
+            "Table 3",
+            "Fig. 7.]",
+            "Fig. 2: Regression line",
+            "Table 3 - Coefficients",
+            "Tabela 4 Resultados",
+            "FIG. 14 Plan of optical frame with steel disk in position, and",
+        ];
+        lines.extend(SENTENCES_OPENING_WITH_A_FIGURE);
+        lines.extend([
+            "Tabela 4 mostra os resultados por região.",
+            "Figure 1 and Table 2 summarise the corpus.",
+            "After",
+        ]);
+        let input = lines.join("\n");
+
+        let mut retained = vec!["Before"];
+        retained.extend(SENTENCES_OPENING_WITH_A_FIGURE);
+        retained.extend([
+            "Tabela 4 mostra os resultados por região.",
+            "Figure 1 and Table 2 summarise the corpus.",
+            "After",
+        ]);
+        let expected = retained.join("\n");
+
+        assert_eq!(clean_text(&input, &caption_config(false)), expected);
+        assert_eq!(
+            clean_text(&input, &caption_config(true)),
+            expected.to_lowercase()
         );
     }
 
