@@ -141,6 +141,7 @@ pub(crate) fn process_project_sources_command(
         return Err("No processable project sources are available.".to_string());
     }
 
+    let scoped_cache = cache.for_preparation(&cleaning_config)?;
     let output_dir = project::processed_output_dir_for_root(&project_root)?;
     std::fs::create_dir_all(&output_dir)
         .map_err(|error| format!("Could not create project processed folder: {error}"))?;
@@ -157,7 +158,7 @@ pub(crate) fn process_project_sources_command(
             record,
             &cleaning_config,
             DocumentTextMode::Processed,
-            Some(&*cache),
+            Some(&scoped_cache),
         ) {
             Ok(document) => {
                 let output_path = processed_text_path(&project_root, &output_dir, record);

@@ -1,6 +1,8 @@
 use crate::corpus::DocumentRecord;
 use crate::preparation::cleaning::CleaningConfig;
-use crate::sources::cache::{DocumentTextMode, ExtractionCache, document_text_for_record};
+use crate::sources::cache::{
+    DocumentTextMode, ExtractionCache, document_text_for_record, preparation_cache,
+};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -66,6 +68,12 @@ pub fn search_corpus(
     max_hits: usize,
     cache: Option<&ExtractionCache>,
 ) -> Result<SearchResult, String> {
+    let scoped = if is_processed {
+        preparation_cache(cache, cleaning_config)?
+    } else {
+        cache.cloned()
+    };
+    let cache = scoped.as_ref();
     let query = query.trim();
 
     if query.is_empty() {
@@ -166,6 +174,7 @@ fn search_text_for_record(
             "Text has not been extracted yet. Use Extract/OCR selected PDFs before searching this source."
                 .to_string(),
         ),
+        Err(error) if is_processed && cleaning_config.prepare_exclusions_digest.is_some() => Err(error),
         Err(_) => Ok(String::new()),
     }
 }
@@ -512,8 +521,14 @@ mod tests {
         )
         .unwrap();
         let search_text = search_text_for_record(&record, true, &cleaning, Some(&cache)).unwrap();
-        let document =
-            document_text_from_cache_entry(&record, &cleaning, DocumentTextMode::Processed, entry);
+        let document = document_text_from_cache_entry(
+            &record,
+            &cleaning,
+            DocumentTextMode::Processed,
+            entry,
+            None,
+        )
+        .unwrap();
 
         assert_eq!(preview.files[0].text, document.text);
         assert_eq!(search_text, document.text);

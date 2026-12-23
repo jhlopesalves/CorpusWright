@@ -77,7 +77,14 @@ pub(crate) fn analysis_document_text(
             .and_then(|root| read_project_source_text_cache(root, record, cleaning_config))
             .or_else(|| cache.try_get(record, Some(pdf_options), cleaning_config))
         {
-            return Ok(document_text_from_cache_entry(record, cleaning_config, mode, entry).text);
+            return document_text_from_cache_entry(
+                record,
+                cleaning_config,
+                mode,
+                entry,
+                Some(cache),
+            )
+            .map(|document| document.text);
         }
     }
 
@@ -150,6 +157,40 @@ pub(crate) fn concordance_document_from_record(
         },
         text,
     })
+}
+
+/// Bind all registered project sources to the exclusion resolver, including the
+/// persisted PDF original-text route used by analysis after raw-cache eviction.
+pub(crate) fn bind_preparation_project(
+    root: &Path,
+    records: &[DocumentRecord],
+    cache: &ExtractionCache,
+) -> Result<(), String> {
+    use corpuswright_core::preparation::exclusions::project_context::ProjectPreparation;
+    use corpuswright_core::project::sources::{ProjectSourceKind, load_project_source_manifest};
+    let inventory = load_project_source_manifest(root)?;
+    let ids = inventory
+        .sources
+        .iter()
+        .filter(|source| source.kind != ProjectSourceKind::Unknown)
+        .map(|source| source.id.clone())
+        .collect();
+    let reader_root = root.to_path_buf();
+    let project = ProjectPreparation::new(
+        root.to_path_buf(),
+        crate::features::project::project_version_for_root(root)? >= 3,
+        records.to_vec(),
+        ids,
+        Some(std::sync::Arc::new(move |record, config| {
+            if record.document_type == DocumentType::Pdf {
+                read_project_source_text_cache(&reader_root, record, config)
+            } else {
+                None
+            }
+        })),
+    )?;
+    cache.bind_preparation_project(project);
+    Ok(())
 }
 
 pub(crate) fn modified_time_secs(path: &Path) -> Option<u64> {
@@ -357,6 +398,122 @@ mod tests {
         let analysis_tokens =
             corpuswright_core::text::tokenisation::tokenize(analysis_text, 0, &config);
         assert_eq!(prepare_tokens, analysis_tokens);
+        let _ = fs::remove_dir_all(root);
+    }
+    #[test]
+    fn concordance_loader_uses_the_shared_exclusion_pipeline_for_all_formats() {
+        use corpuswright_core::corpus::scan_directory;
+        use corpuswright_core::preparation::exclusions::project_context::ProjectPreparation;
+        use corpuswright_core::preparation::exclusions::{
+            PreparationExclusionSet, save_exclusions,
+        };
+        use corpuswright_core::preparation::inspection::PreparationLineRange;
+        let root = unique_temp_dir("all-format-exclusions");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("a.txt"), "NOTICE\nbody").unwrap();
+        fs::write(
+            root.join("a.html"),
+            "<html>\n<p>NOTICE</p>\n<p>body</p>\n</html>",
+        )
+        .unwrap();
+        fs::write(
+            root.join("a.docx"),
+            corpuswright_test_support::comprehensive_docx_bytes().unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            root.join("a.pdf"),
+            corpuswright_test_support::born_digital_pdf_bytes(&["NOTICE", "body"]).unwrap(),
+        )
+        .unwrap();
+        let records = scan_directory(&root).unwrap().files;
+        let cache = ExtractionCache::new();
+        let mut config = CleaningConfig {
+            extract_html: true,
+            ..Default::default()
+        };
+        let pdf = records
+            .iter()
+            .find(|record| record.document_type == DocumentType::Pdf)
+            .unwrap();
+        let entry = CacheEntry {
+            extracted_text: "NOTICE\nbody".into(),
+            warnings: vec![],
+            page_count: Some(1),
+            page_texts: Some(vec!["NOTICE\nbody".into()]),
+        };
+        let pdf_options = PdfExtractionOptions::raw_from_record_and_cleaning_config(pdf, &config);
+        persist_project_source_text_cache(&root, pdf, pdf_options, &entry).unwrap();
+        cache.insert_extracted(pdf, Some(pdf_options), &config, entry);
+        let mut set = PreparationExclusionSet::default();
+        for record in &records {
+            let original =
+                document_text_for_record(record, &config, DocumentTextMode::Original, Some(&cache))
+                    .unwrap()
+                    .text;
+            let needle = if record.document_type == DocumentType::Docx {
+                "Synthetic header"
+            } else {
+                "NOTICE"
+            };
+            let line = original
+                .lines()
+                .position(|line| line.contains(needle))
+                .unwrap();
+            set.replace(
+                stable_project_source_id(&root, &record.source_path),
+                &original,
+                vec![PreparationLineRange {
+                    start: line,
+                    end: line,
+                }],
+            )
+            .unwrap();
+        }
+        config.prepare_exclusions_digest = set.digest();
+        save_exclusions(&root, &set).unwrap();
+        let ids = records
+            .iter()
+            .map(|record| stable_project_source_id(&root, &record.source_path))
+            .collect();
+        let reader_root = root.clone();
+        cache.bind_preparation_project(
+            ProjectPreparation::new(
+                root.clone(),
+                true,
+                records.clone(),
+                ids,
+                Some(std::sync::Arc::new(move |record, config| {
+                    read_project_source_text_cache(&reader_root, record, config)
+                })),
+            )
+            .unwrap(),
+        );
+        let scoped = cache.for_preparation(&config).unwrap();
+        for (index, record) in records.iter().enumerate() {
+            let text = document_text_for_record(
+                record,
+                &config,
+                DocumentTextMode::Processed,
+                Some(&scoped),
+            )
+            .unwrap()
+            .text;
+            let resolution =
+                resolve_analysis_input_for_record(record, Some(&root), &config, &scoped);
+            assert_eq!(resolution.text.as_deref(), Some(text.as_str()));
+            let concordance =
+                concordance_document_from_record(record, index, Some(&root), &config, &scoped)
+                    .unwrap();
+            assert_eq!(concordance.text, text);
+            assert!(
+                !text.contains(if record.document_type == DocumentType::Docx {
+                    "Synthetic header"
+                } else {
+                    "NOTICE"
+                })
+            );
+        }
         let _ = fs::remove_dir_all(root);
     }
 }

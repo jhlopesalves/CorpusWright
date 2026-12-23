@@ -3,8 +3,8 @@ use super::{ordered_records, words};
 use crate::CleaningConfig;
 use crate::corpus::{DocumentRecord, DocumentType};
 use crate::sources::cache::{
-    CacheEntry, DocumentText, DocumentTextMode, ExtractionCache, document_text_for_record,
-    document_text_from_cache_entry,
+    CacheEntry, DocumentText, DocumentTextMode, ExtractionCache, clean_document_entry,
+    document_text_for_record, preparation_cache, raw_document_entry,
 };
 use serde::{Deserialize, Serialize};
 use similar::{Algorithm, DiffOp, capture_diff_slices};
@@ -134,6 +134,8 @@ pub fn cleaning_rule_effect(
     exclusions: &[PreparationExclusions],
     cache: Option<&ExtractionCache>,
 ) -> Result<CleaningRuleEffect, String> {
+    let scoped_cache = preparation_cache(cache, extraction)?;
+    let cache = scoped_cache.as_ref();
     let mut effect = CleaningRuleEffect {
         rule,
         removed: 0,
@@ -147,7 +149,13 @@ pub fn cleaning_rule_effect(
     for record in ordered_records(records) {
         let raw = document_text_for_record(record, extraction, DocumentTextMode::Original, cache)?;
         let original: Vec<_> = raw.text.lines().collect();
-        let cut = cut_lines(original.len(), ranges_for(&exclusions, &record.source_path))?;
+        let cut = combined_cut(
+            record,
+            &raw.text,
+            ranges_for(&exclusions, &record.source_path),
+            extraction,
+            cache,
+        )?;
         let kept = retained_text(&original, &cut);
         let cleaned = processed_text(record, &raw, &kept, &cut, &config)?;
         if kept == cleaned {
@@ -189,10 +197,12 @@ pub fn preparation_blocks(
     ranges: &[PreparationLineRange],
     cache: Option<&ExtractionCache>,
 ) -> Result<Vec<PreparationBlock>, String> {
+    let scoped_cache = preparation_cache(cache, config)?;
+    let cache = scoped_cache.as_ref();
     let raw = document_text_for_record(record, config, DocumentTextMode::Original, cache)?;
     let original: Vec<_> = raw.text.lines().collect();
-    let cut = cut_lines(original.len(), ranges)?;
-    let cleaned = inspection_text(record, &raw, &original, &cut, config, cache)?;
+    let cut = combined_cut(record, &raw.text, ranges, config, cache)?;
+    let cleaned = inspection_text(record, &raw, &cut, config, cache)?;
     Ok(diff_blocks(&original, &cut, &cleaned))
 }
 
@@ -203,14 +213,22 @@ pub fn preparation_text_summaries(
     exclusions: &[PreparationExclusions],
     cache: Option<&ExtractionCache>,
 ) -> Result<Vec<PreparationTextSummary>, String> {
+    let scoped_cache = preparation_cache(cache, config)?;
+    let cache = scoped_cache.as_ref();
     let exclusions = exclusions_by_path(records, exclusions)?;
     ordered_records(records)
         .into_iter()
         .map(|record| {
             let raw = document_text_for_record(record, config, DocumentTextMode::Original, cache)?;
             let original: Vec<_> = raw.text.lines().collect();
-            let cut = cut_lines(original.len(), ranges_for(&exclusions, &record.source_path))?;
-            let cleaned = inspection_text(record, &raw, &original, &cut, config, cache)?;
+            let cut = combined_cut(
+                record,
+                &raw.text,
+                ranges_for(&exclusions, &record.source_path),
+                config,
+                cache,
+            )?;
+            let cleaned = inspection_text(record, &raw, &cut, config, cache)?;
             Ok(PreparationTextSummary {
                 source_path: record.source_path.clone(),
                 lines: original.len(),
@@ -266,6 +284,20 @@ fn cut_lines(count: usize, ranges: &[PreparationLineRange]) -> Result<Vec<bool>,
     Ok(cut)
 }
 
+fn combined_cut(
+    record: &DocumentRecord,
+    original: &str,
+    ranges: &[PreparationLineRange],
+    config: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
+) -> Result<Vec<bool>, String> {
+    let mut combined = ranges.to_vec();
+    if let Some(cache) = cache {
+        combined.extend(cache.ranges_for_original(record, original, config)?);
+    }
+    cut_lines(original.lines().count(), &combined)
+}
+
 fn excluded_ranges(cut: &[bool]) -> Vec<PreparationLineRange> {
     let mut ranges: Vec<PreparationLineRange> = Vec::new();
     for (at, excluded) in cut.iter().enumerate() {
@@ -296,7 +328,6 @@ fn retained_text(original: &[&str], cut: &[bool]) -> String {
 fn inspection_text(
     record: &DocumentRecord,
     raw: &DocumentText,
-    original: &[&str],
     cut: &[bool],
     config: &CleaningConfig,
     cache: Option<&ExtractionCache>,
@@ -305,31 +336,31 @@ fn inspection_text(
         return document_text_for_record(record, config, DocumentTextMode::Processed, cache)
             .map(|document| document.text);
     }
-    if record.document_type == DocumentType::Docx {
-        let extraction_config = CleaningConfig {
-            remove_headers: config.remove_headers,
-            remove_footers: config.remove_footers,
-            remove_footnotes: config.remove_footnotes,
-            remove_endnotes: config.remove_endnotes,
-            remove_comments: config.remove_comments,
-            remove_table_of_contents: config.remove_table_of_contents,
-            table_extraction_strategy: config.table_extraction_strategy,
-            ..Default::default()
-        };
-        if extraction_config != CleaningConfig::default() {
-            let configured = document_text_for_record(
-                record,
-                &extraction_config,
-                DocumentTextMode::Processed,
-                cache,
-            )?;
-            if configured.text != raw.text {
-                let retained = project_docx_exclusions(original, cut, &configured.text)?;
-                return processed_text(record, raw, &retained, cut, config);
-            }
-        }
-    }
-    processed_text(record, raw, &retained_text(original, cut), cut, config)
+    let configured = if record.document_type == DocumentType::Docx {
+        raw_document_entry(record, config, DocumentTextMode::Processed, cache)?.extracted_text
+    } else {
+        raw.text.clone()
+    };
+    let entry = exclude_original_lines(record, raw, &excluded_ranges(cut), &configured)?;
+    Ok(clean_document_entry(record, config, DocumentTextMode::Processed, entry).text)
+}
+
+/// Apply ranges in original coordinates, preserving the page structure and projecting
+/// extraction-time DOCX transformations exactly as the line inspection does.
+pub(crate) fn exclude_original_lines(
+    record: &DocumentRecord,
+    raw: &DocumentText,
+    ranges: &[PreparationLineRange],
+    configured: &str,
+) -> Result<CacheEntry, String> {
+    let original: Vec<_> = raw.text.lines().collect();
+    let cut = cut_lines(original.len(), ranges)?;
+    let retained = if record.document_type == DocumentType::Docx && configured != raw.text {
+        project_docx_exclusions(&original, &cut, configured)?
+    } else {
+        retained_text(&original, &cut)
+    };
+    retained_entry(raw, &retained, &cut)
 }
 
 /// Project original-line exclusions through DOCX extraction-time deletions or
@@ -404,6 +435,16 @@ fn processed_text(
     cut: &[bool],
     config: &CleaningConfig,
 ) -> Result<String, String> {
+    Ok(clean_document_entry(
+        record,
+        config,
+        DocumentTextMode::Processed,
+        retained_entry(raw, retained, cut)?,
+    )
+    .text)
+}
+
+fn retained_entry(raw: &DocumentText, retained: &str, cut: &[bool]) -> Result<CacheEntry, String> {
     let page_texts = if !cut.iter().any(|excluded| *excluded) {
         raw.page_texts.clone()
     } else if let Some(pages) = &raw.page_texts {
@@ -425,13 +466,12 @@ fn processed_text(
     } else {
         None
     };
-    let entry = CacheEntry {
+    Ok(CacheEntry {
         extracted_text: retained.to_string(),
         warnings: raw.warnings.clone(),
         page_count: raw.page_count,
         page_texts,
-    };
-    Ok(document_text_from_cache_entry(record, config, DocumentTextMode::Processed, entry).text)
+    })
 }
 
 fn diff_blocks(original: &[&str], cut: &[bool], cleaned: &str) -> Vec<PreparationBlock> {

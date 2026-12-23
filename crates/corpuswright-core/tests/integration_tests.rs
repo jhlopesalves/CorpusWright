@@ -194,7 +194,9 @@ fn source_decode_policy_matches_preview_export_and_word_count() {
         assert_eq!(exported, expected_text);
         assert!(!exported.contains('\u{fffd}'));
 
-        let word_count = count_words_for_record(record, &CleaningConfig::default(), None).count;
+        let word_count = count_words_for_record(record, &CleaningConfig::default(), None)
+            .unwrap()
+            .count;
         assert_eq!(word_count, expected_word_count);
     }
 }
@@ -280,7 +282,8 @@ fn manually_marked_repeated_artifact_rule_reaches_preview_processing_and_export(
         raw_text,
         &cleaning_config,
         &mut warnings,
-    );
+    )
+    .unwrap();
     assert!(!processed.contains("Flat Header"));
     assert!(processed.contains("Body"));
 

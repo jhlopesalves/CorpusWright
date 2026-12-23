@@ -200,11 +200,13 @@ fn rule_effects_blocks_and_token_counts_use_the_cleaner() {
             .unwrap();
         assert_eq!(
             item.before,
-            count_words_for_record(record, &CleaningConfig::default(), None).count
+            count_words_for_record(record, &CleaningConfig::default(), None)
+                .unwrap()
+                .count
         );
         assert_eq!(
             item.after,
-            count_words_for_record(record, &config, None).count
+            count_words_for_record(record, &config, None).unwrap().count
         );
     }
     let ranges = vec![PreparationLineRange { start: 1, end: 1 }];
@@ -365,7 +367,9 @@ fn docx_exclusions_preserve_extraction_options() {
     let plain = preparation_text_summaries(&records, &cleaning, &[], None).unwrap();
     assert_eq!(
         plain[0].after,
-        count_words_for_record(&records[0], &cleaning, None).count
+        count_words_for_record(&records[0], &cleaning, None)
+            .unwrap()
+            .count
     );
     let raw =
         document_text_for_record(&records[0], &cleaning, DocumentTextMode::Original, None).unwrap();

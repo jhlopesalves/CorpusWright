@@ -1,6 +1,8 @@
 use crate::corpus::{DocumentRecord, DocumentType};
 use crate::preparation::cleaning::CleaningConfig;
-use crate::sources::cache::{DocumentTextMode, ExtractionCache, document_text_for_record};
+use crate::sources::cache::{
+    DocumentTextMode, ExtractionCache, document_text_for_record, preparation_cache,
+};
 use crate::sources::pdf::PdfExtractionOptions;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -351,6 +353,11 @@ pub fn preview_processed_files(
     cleaning_config: &CleaningConfig,
     cache: Option<&ExtractionCache>,
 ) -> Result<CombinedPreview, PreviewError> {
+    let scoped = preparation_cache(cache, cleaning_config).map_err(|message| PreviewError::Io {
+        path: PathBuf::new(),
+        message,
+    })?;
+    let cache = scoped.as_ref();
     let limit = preview_options
         .max_files
         .unwrap_or(records.len())
@@ -377,12 +384,19 @@ pub fn preview_processed_files(
                 cache,
             ) {
                 Ok(document) => document,
+                Err(message) if cleaning_config.prepare_exclusions_digest.is_some() => {
+                    return Err(PreviewError::Io {
+                        path: record.source_path.clone(),
+                        message,
+                    });
+                }
                 Err(message) => crate::sources::cache::DocumentText {
                     text: String::new(),
                     warnings: vec![message],
                     page_count: None,
                     page_texts: None,
                     cleaning_report: Some(crate::preparation::cleaning::CleaningReport::default()),
+                    applied_exclusion_ranges: 0,
                 },
             };
             let source_read = limit_text(document.text, preview_options.max_chars_per_file, false);
@@ -1226,7 +1240,9 @@ mod tests {
                 &cleaning,
                 DocumentTextMode::Processed,
                 entry,
-            );
+                None,
+            )
+            .unwrap();
 
             assert_eq!(preview.files[0].text, document.text, "{name}");
         }

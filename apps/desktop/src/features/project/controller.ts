@@ -4,7 +4,7 @@
  * Project activation resets corpus-owned feature state before source inventory and prepared text
  * are loaded for the new root.
  */
-import { invoke, open } from "./ipc";
+import { invoke, open, listen } from "./ipc";
 
 import {
   clearStateForLoad,
@@ -30,7 +30,9 @@ import {
 } from "./creation-dialog";
 import { clearDecisions, loadDecisionsForProject } from "../prepare/repeated-artifacts/controller";
 import { formatRemovalRuleMigrationSummary } from "../prepare/cleaning/removal-rule-migration.ts";
-import { resetWorkbench } from "../analyse/workbench";
+import { resetWorkbench, refreshAnalyseWorkbench } from "../analyse/workbench";
+import { updateWordCount } from "../prepare/corpus/word-count";
+import { schedulePreviewUpdate } from "../prepare/preview/controller";
 
 interface RecentProject {
   name: string;
@@ -598,6 +600,16 @@ function renderRecentProjects(): void {
 }
 
 export function initProjectEntry(): void {
+  void listen<{ rootPath: string; digest: string | null; projectVersion: number }>("prepare-exclusions-changed", ({ payload }) => {
+    const project = state.activeProject;
+    if (!project || project.rootPath !== payload.rootPath) return;
+    project.projectVersion = payload.projectVersion;
+    if (payload.digest) project.prepareExclusionsDigest = payload.digest;
+    else delete project.prepareExclusionsDigest;
+    void updateWordCount();
+    schedulePreviewUpdate(150);
+    refreshAnalyseWorkbench();
+  });
   dom.btnNewProject.addEventListener("click", () => {
     handleNewProject();
   });

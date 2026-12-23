@@ -369,7 +369,7 @@ pub(crate) fn prepare_concordance_search(
         context_key,
         query: query.clone(),
         cleaning_config: cleaning_config.clone(),
-        cache: cache.clone(),
+        cache: cache.for_preparation(cleaning_config)?,
         index_context: Arc::clone(index_context),
         mode,
     })
@@ -422,7 +422,7 @@ pub(crate) fn prepare_compare_expressions(
         project_root,
         query: query.clone(),
         cleaning_config: cleaning_config.clone(),
-        cache: cache.clone(),
+        cache: cache.for_preparation(cleaning_config)?,
     })
 }
 
@@ -504,7 +504,7 @@ pub(crate) fn prepare_concordance_collocations(
             cache_key,
             query: query.clone(),
             cleaning_config: cleaning_config.clone(),
-            cache: cache.clone(),
+            cache: cache.for_preparation(cleaning_config)?,
             index_context: Arc::clone(index_context),
             mode,
         },
@@ -578,7 +578,7 @@ pub(crate) fn prepare_concordance_expansion(
         project_root,
         query: query.clone(),
         cleaning_config: cleaning_config.clone(),
-        cache: cache.clone(),
+        cache: cache.for_preparation(cleaning_config)?,
     })
 }
 
@@ -1688,5 +1688,125 @@ mod tests {
 
             let _ = fs::remove_dir_all(&dir);
         }
+    }
+    #[test]
+    fn persisted_exclusions_invalidate_old_analysis_and_wider_context() {
+        use corpuswright_core::preparation::exclusions::project_context::ProjectPreparation;
+        use corpuswright_core::preparation::exclusions::{
+            PreparationExclusionSet, save_exclusions,
+        };
+        use corpuswright_core::preparation::inspection::PreparationLineRange;
+        use corpuswright_core::project::sources::stable_project_source_id;
+        let dir = unique_temp_dir("persisted-exclusions");
+        fs::create_dir_all(&dir).unwrap();
+        let records = vec![
+            write_text_record(&dir, "a.txt", "alpha notice\npear survives"),
+            write_text_record(&dir, "b.txt", "alpha notice\npear remains"),
+        ];
+        let corpus = CorpusState::new();
+        let corpus_version = corpus.load(Some(dir.clone()), records.clone());
+        let cache = ExtractionCache::new();
+        let index = ConcordanceIndexContextState::new(None);
+        let handle = index.context_handle();
+        let initial = CleaningConfig::default();
+        let analysis = build_analysis_state(&records, Some(&dir), &initial, &cache);
+        let before = search_concordance_with_state(
+            &concordance_query("notice", AnalysisDocumentSelection::default()),
+            corpus_version,
+            &initial,
+            &corpus,
+            &analysis,
+            &cache,
+            &handle,
+            ConcordanceBackendMode::StrictIndex,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(before.total_hits, 2);
+        let mut set = PreparationExclusionSet::default();
+        set.replace(
+            stable_project_source_id(&dir, &records[0].source_path),
+            "alpha notice\npear survives",
+            vec![PreparationLineRange { start: 0, end: 0 }],
+        )
+        .unwrap();
+        save_exclusions(&dir, &set).unwrap();
+        let ids = records
+            .iter()
+            .map(|record| stable_project_source_id(&dir, &record.source_path))
+            .collect();
+        cache.bind_preparation_project(
+            ProjectPreparation::new(dir.clone(), true, records.clone(), ids, None).unwrap(),
+        );
+        let changed = CleaningConfig {
+            prepare_exclusions_digest: set.digest(),
+            ..initial.clone()
+        };
+        analysis.mark_stale();
+        index.cancel();
+        index.clear();
+        assert!(
+            prepare_concordance_search(
+                &concordance_query("notice", AnalysisDocumentSelection::default()),
+                corpus_version,
+                &initial,
+                &corpus,
+                &analysis,
+                &cache,
+                &handle,
+                ConcordanceBackendMode::StrictIndex
+            )
+            .is_err()
+        );
+        assert!(
+            prepare_concordance_expansion(
+                &ConcordanceExpansionQuery {
+                    document_index: 0,
+                    token_index: 1,
+                    node_token_length: 1,
+                    window_tokens: 10
+                },
+                corpus_version,
+                &changed,
+                &corpus,
+                &analysis,
+                &cache
+            )
+            .is_err()
+        );
+        let rebuilt = build_analysis_state(&records, Some(&dir), &changed, &cache);
+        let after = search_concordance_with_state(
+            &concordance_query("notice", AnalysisDocumentSelection::default()),
+            corpus_version,
+            &changed,
+            &corpus,
+            &rebuilt,
+            &cache,
+            &handle,
+            ConcordanceBackendMode::StrictIndex,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(after.total_hits, 1);
+        assert_eq!(after.rows.as_ref().unwrap()[0].display_name, "b.txt");
+        let context = expand_concordance_context_with_state(
+            &ConcordanceExpansionQuery {
+                document_index: 0,
+                token_index: 0,
+                node_token_length: 1,
+                window_tokens: 10,
+            },
+            corpus_version,
+            &changed,
+            &corpus,
+            &rebuilt,
+            &cache,
+        )
+        .unwrap();
+        assert_eq!(context.display_name, "a.txt");
+        assert_eq!(context.node, "pear");
+        assert!(context.left_context.is_empty());
+        assert_eq!(context.right_context, ["survives"]);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

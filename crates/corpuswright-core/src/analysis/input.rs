@@ -73,6 +73,15 @@ where
             source_name,
             status: AnalysisInputStatus::Empty,
         },
+        Err(error) if cleaning_config.prepare_exclusions_digest.is_some() => {
+            AnalysisInputResolution {
+                text: None,
+                provenance: AnalysisInputProvenance::EmptyOrFailed,
+                source_id,
+                source_name,
+                status: AnalysisInputStatus::Failed { error },
+            }
+        }
         Err(processed_error) => match load_source_text(record, cleaning_config) {
             Ok(text) if !text.trim().is_empty() => AnalysisInputResolution {
                 text: Some(text),

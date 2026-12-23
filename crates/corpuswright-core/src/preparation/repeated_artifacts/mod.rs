@@ -11,7 +11,9 @@ use crate::preparation::cleaning::CleaningConfig;
 use crate::preparation::repeated_artifacts::promotion::{
     RepeatedArtifactPromotion, promotion_for_candidate,
 };
-use crate::sources::cache::{DocumentTextMode, ExtractionCache, document_text_for_record};
+use crate::sources::cache::{
+    DocumentTextMode, ExtractionCache, document_text_for_record, preparation_cache,
+};
 use crate::sources::structured_document::StructuredDocument;
 use crate::text::normalisation::normalize_line_for_repeated_artifact as normalize_line;
 use crate::text::profile::{
@@ -1167,7 +1169,9 @@ fn get_document_text_with_status(
             fatal_error: None,
         },
         Err(error) => {
-            let fatal_error = if error.contains("OCR text is not materialised") {
+            let fatal_error = if error.contains("OCR text is not materialised")
+                || (analyse_processed_text && cleaning_config.prepare_exclusions_digest.is_some())
+            {
                 Some(error)
             } else {
                 None
@@ -2301,6 +2305,12 @@ pub fn scan_repeated_artifacts_report_with_cancel_cache_and_progress<Progress>(
 where
     Progress: FnMut(RepeatedArtifactScanProgress),
 {
+    let scoped = if config.analyse_processed_text {
+        preparation_cache(cache, cleaning_config)?
+    } else {
+        cache.cloned()
+    };
+    let cache = scoped.as_ref();
     let files_requested = records.len();
     let analysed_processed_text = config.analyse_processed_text;
     let custom_removals_active = cleaning_config.remove_patterns.len()
