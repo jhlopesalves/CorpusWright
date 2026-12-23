@@ -4,14 +4,13 @@
   "rightsDate": "2027-01-01",
   "rightsBasis": "Lei 9.610/1998, art. 41 and 43 (Brazil); each corpus's licence as read at its source on 23 December 2026",
   "holdRule": "A text is held when a term of its licence is not yet met or when its credit line would be inaccurate. Held texts and corpora must not be published. Open items improve a credit line that is already accurate and do not hold a text.",
-  "modifier": "Jhonatan H. Lopes Alves",
+  "modifier": "Jhonatan H. Lopes",
   "corpora": [
     {
       "id": "oanc",
       "name": "American English (OANC)",
       "language": "en",
-      "status": "held",
-      "holdReason": "The OANC agreement asks that its text be shown with every modified version. Add it as oanc/AGREEMENT.txt from the licence file in the OANC 1.0.1 download.",
+      "status": "ready",
       "requiredFiles": ["oanc/AGREEMENT.txt"],
       "source": { "name": "Open American National Corpus", "version": "1.0.1", "url": "https://anc.org/data/oanc/" },
       "licence": { "name": "Open ANC agreement", "url": "https://Catalog.ldc.upenn.edu/license/anc-2nd-release-open.pdf" },
@@ -26,7 +25,7 @@
         "Science": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." },
         "Travel guides": { "credit": "Open American National Corpus 1.0.1. {rights}Excerpted and reformatted by {modifier}, {modified}. Original: {source}, file {basename}, OANC 1.0.1." }
       },
-      "openItems": ["Check that the licence file inside the OANC 1.0.1 download is the agreement read at the LDC."]
+      "openItems": []
     },
     {
       "id": "amalgum",
@@ -63,9 +62,6 @@
         "Inaugural": { "credit": "{author}, {title}. Public domain (US government work). Compiled from C-SPAN, distributed with NLTK." },
         "State of the Union": { "credit": "{author}, {title}. Public domain (US government work). Compiled from C-SPAN, distributed with NLTK." }
       },
-      "holds": [
-        { "files": ["inaugural/2013-Obama", "inaugural/2017-Trump", "inaugural/2021-Biden", "inaugural/2025-Trump"], "reason": "Confirm where this address came from: NLTK's corpus is older, so its credit line may name the wrong source." }
-      ],
       "openItems": ["NLTK's licence list marks state_union as unclarified; a lawyer's view on recent speeches in Brazil if wanted."]
     },
     {

@@ -12,6 +12,5 @@ States (17 U.S.C. 105). In Brazil, official acts are not protected (Lei
 lawyer would have to say so for speeches by presidents who are alive or died
 after 1956.
 
-Held: the inaugural addresses of 2013, 2017, 2021 and 2025 are later than
-NLTK's corpus, so their source has to be confirmed and named before they are
-published.
+The inaugural addresses of 2013, 2017, 2021 and 2025 are in the same NLTK
+package as the earlier ones, checked in the download of 22 December 2026.

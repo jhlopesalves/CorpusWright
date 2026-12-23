@@ -1,6 +1,6 @@
 C-ORAL-BRASIL II: what goes here and how
 
-This corpus adds a formal register beside C-ORAL-BRASIL I. Its files are not
+This corpus adds formal speech beside C-ORAL-BRASIL I. Its files are not
 in the repository yet, because they are downloaded through the form on the
 project's site, which the maintainer fills in.
 

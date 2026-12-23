@@ -13,10 +13,10 @@ publishers, be labelled as modified, name the person who made the
 modifications and the date, and identify the location of the original
 document. Changes of meaning need the rights holders' written permission.
 
-The texts here are excerpted and reformatted by Jhonatan H. Lopes Alves. Each
+The texts here are excerpted and reformatted by Jhonatan H. Lopes. Each
 row of texts.csv carries its credit line, with the rights holder, the
 modification and the original file in OANC 1.0.1.
 
-Status: held. The agreement's text has to go beside the data as AGREEMENT.txt,
-copied from the licence file in the OANC 1.0.1 download. Until it is there,
-this corpus is not published.
+The agreement is in AGREEMENT.txt, with the words of OANC/license.txt in the
+OANC 1.0.1 download. Only its character encoding and trailing spaces were
+changed. It has to be shown wherever these texts are published.
