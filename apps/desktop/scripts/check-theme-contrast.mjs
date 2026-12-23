@@ -71,6 +71,20 @@ const navigationChecks = ["bg", "hover", "selected", "selected-hover"].flatMap(g
   { label: `navigation focus on ${ground}`, fg: "--cw-navigation-focus", bg: `--cw-navigation-${ground}`, min: 3 },
 ]);
 
+const frameChecks = [
+  ...["name", "control", "view", "view-active", "unavailable"].map(role => ({
+    label: `frame ${role} on the bar`, fg: `--cw-frame-${role}`, bg: "--cw-frame-bar", min: 4.5,
+  })),
+  { label: "frame control in use", fg: "--cw-frame-control-active", bg: "--cw-frame-control-active-surface", min: 4.5 },
+  { label: "line under the current view", fg: "--cw-frame-current-line", bg: "--cw-frame-bar", min: 3 },
+  { label: "focus on the bar", fg: "--cw-frame-focus", bg: "--cw-frame-bar", min: 3 },
+  ...["menu", "menu-hover"].flatMap(ground => [
+    { label: `frame menu text on ${ground}`, fg: "--cw-frame-menu-text", bg: `--cw-frame-${ground}`, min: 4.5 },
+    { label: `frame menu focus on ${ground}`, fg: "--cw-frame-menu-focus", bg: `--cw-frame-${ground}`, min: 3 },
+  ]),
+  { label: "frame menu secondary text", fg: "--cw-frame-menu-muted", bg: "--cw-frame-menu", min: 4.5 },
+];
+
 const componentChecks = [
   { label: "node ink", fg: "--cw-node-ink", bg: "--cw-node-bg", min: 4.5 },
   { label: "node underline", fg: "--cw-node-line", bg: "--cw-node-bg", min: 3 },
@@ -395,12 +409,15 @@ const palettesModule = graph.modules.find(module => module.path === palettesPath
 if (!palettesModule) throw new Error("The style graph does not import foundations/figure-palettes.css");
 const wrightModule = graph.modules.find(module => module.path.endsWith("/foundations/wright-tokens.css"));
 if (!wrightModule) throw new Error("The style graph does not import the Wright token source");
-const themes = resolveCompleteThemes(themesModule.contents, wrightModule.contents);
+const frameModule = graph.modules.find(module => module.path.endsWith("/foundations/frame-colours.css"));
+if (!frameModule) throw new Error("The style graph does not import foundations/frame-colours.css");
+const themes = resolveCompleteThemes(themesModule.contents, `${wrightModule.contents}\n${frameModule.contents}`);
 const failures = [];
 if (themes.length !== 4) failures.push(`expected exactly 4 complete themes, found ${themes.length}`);
 if (contrastChecks.length !== 44) failures.push(`expected exactly 44 contrast checks, found ${contrastChecks.length}`);
 failures.push(...validateThemeContrast(themes));
 failures.push(...validateThemeContrast(themes, navigationChecks));
+failures.push(...validateThemeContrast(themes, frameChecks));
 failures.push(...validateThemeContrast(themes, componentChecks));
 failures.push(...validateThemeContrast(themes, paletteChecks));
 failures.push(...validateThemeContrast(themes.filter(theme => theme.id.startsWith("wright-")), wrightChecks));
@@ -414,7 +431,7 @@ if (failures.length) {
 }
 
 console.log(`Theme contrast check passed for exactly ${themes.length} complete themes (${contrastChecks.length} base checks and ${Object.keys(paletteRoleTokens).length * paletteRoleLabels.length} theme × palette role checks each).`);
-console.log(`Each theme passed ${navigationChecks.length} navigation and ${componentChecks.length} component pairings.`);
+console.log(`Each theme passed ${navigationChecks.length} navigation, ${frameChecks.length} frame and ${componentChecks.length} component pairings.`);
 console.log(`Wright passed ${wrightChecks.length} additional pairings per variant.`);
 console.log(`Analytical scale checks passed (${analytical.counts.densityModeChecks} theme × mode density checks, ${analytical.counts.witnessChromaticChecks} chromatic witness checks, ${analytical.counts.themeRampChecks} theme ramp/track checks, ${analytical.counts.wrightSeparationChecks} Wright separation/monotonicity checks).`);
 
@@ -422,7 +439,7 @@ if (process.argv.includes("--report")) {
   const names = themes.map(theme => theme.id);
   console.log(`\n| Pairing | Ink / ground | Minimum | ${names.join(" | ")} |`);
   console.log(`|---|---|---:|${names.map(() => "---:").join("|")}|`);
-  const sharedChecks = [...contrastChecks, ...navigationChecks, ...componentChecks, ...paletteChecks];
+  const sharedChecks = [...contrastChecks, ...navigationChecks, ...frameChecks, ...componentChecks, ...paletteChecks];
   for (const check of [...sharedChecks, ...wrightChecks]) {
     const ratios = themes.map(theme => {
       if (wrightChecks.includes(check) && !theme.id.startsWith("wright-")) return "—";
