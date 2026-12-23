@@ -192,12 +192,13 @@ mod tests {
 
     fn collocation_cache_key(
         corpus_version: u64,
+        documents_signature: &str,
         selection: AnalysisDocumentSelection,
         query: &str,
         case_sensitive: bool,
     ) -> ConcordanceCollocationCacheKey {
         ConcordanceCollocationCacheKey {
-            index: IndexIdentity::from_ipc(corpus_version, "cleaning-v1"),
+            index: IndexIdentity::from_ipc(corpus_version, "cleaning-v1", documents_signature),
             project_root: Some(ProjectRootIdentity::new("project")),
             selection,
             aggregation: ConcordanceCollocationAggregationSignature {
@@ -256,7 +257,7 @@ mod tests {
         let aggregation =
             concordance_collocation_aggregation_signature(query, &tokenization_config).unwrap();
         let cache_key = ConcordanceCollocationCacheKey {
-            index: IndexIdentity::from_ipc(7, "cleaning-v1"),
+            index: IndexIdentity::from_ipc(7, "cleaning-v1", "docs-v1"),
             project_root: Some(ProjectRootIdentity::new("project")),
             selection: query.selection.clone(),
             aggregation: aggregation.clone(),
@@ -273,7 +274,13 @@ mod tests {
     #[test]
     fn concordance_collocation_cache_is_keyed_by_aggregation_inputs() {
         let cache = ConcordanceCollocationCache::new();
-        let key = collocation_cache_key(7, AnalysisDocumentSelection::default(), "movie", false);
+        let key = collocation_cache_key(
+            7,
+            "docs-v1",
+            AnalysisDocumentSelection::default(),
+            "movie",
+            false,
+        );
         cache.insert(
             key.clone(),
             Arc::new(collocation_aggregate(key.aggregation.clone())),
@@ -290,7 +297,19 @@ mod tests {
         assert!(
             cache
                 .get(&collocation_cache_key(
+                    7,
+                    "docs-v2",
+                    AnalysisDocumentSelection::default(),
+                    "movie",
+                    false,
+                ))
+                .is_none()
+        );
+        assert!(
+            cache
+                .get(&collocation_cache_key(
                     8,
+                    "docs-v1",
                     AnalysisDocumentSelection::default(),
                     "movie",
                     false,
@@ -301,6 +320,7 @@ mod tests {
             cache
                 .get(&collocation_cache_key(
                     7,
+                    "docs-v1",
                     AnalysisDocumentSelection {
                         all_documents: false,
                         ids: vec![1],
@@ -315,6 +335,7 @@ mod tests {
             cache
                 .get(&collocation_cache_key(
                     7,
+                    "docs-v1",
                     AnalysisDocumentSelection::default(),
                     "film",
                     false,
@@ -325,6 +346,7 @@ mod tests {
             cache
                 .get(&collocation_cache_key(
                     7,
+                    "docs-v1",
                     AnalysisDocumentSelection::default(),
                     "movie",
                     true,
@@ -336,7 +358,13 @@ mod tests {
     #[test]
     fn concordance_collocation_cache_shares_and_releases_aggregate_allocations() {
         let cache = ConcordanceCollocationCache::new();
-        let key = collocation_cache_key(7, AnalysisDocumentSelection::default(), "movie", false);
+        let key = collocation_cache_key(
+            7,
+            "docs-v1",
+            AnalysisDocumentSelection::default(),
+            "movie",
+            false,
+        );
         let mut owned = collocation_aggregate(key.aggregation.clone());
         owned.symbols.push("candidate".to_string());
         owned.collocate_frequencies.push(11);
@@ -459,7 +487,13 @@ mod tests {
     #[test]
     fn poisoned_concordance_locks_recover_without_panicking() {
         let cache = ConcordanceCollocationCache::new();
-        let key = collocation_cache_key(7, AnalysisDocumentSelection::default(), "movie", false);
+        let key = collocation_cache_key(
+            7,
+            "docs-v1",
+            AnalysisDocumentSelection::default(),
+            "movie",
+            false,
+        );
         cache.insert(
             key.clone(),
             Arc::new(collocation_aggregate(key.aggregation.clone())),
@@ -473,7 +507,7 @@ mod tests {
 
         let index_state = ConcordanceIndexContextState::new(None);
         let context_key = ConcordanceIndexContextKey {
-            index: IndexIdentity::from_ipc(7, "cleaning-v1"),
+            index: IndexIdentity::from_ipc(7, "cleaning-v1", "docs-v1"),
         };
         let active_token = {
             let mut guard = lock_index_context(&index_state.inner);

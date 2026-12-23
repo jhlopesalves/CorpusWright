@@ -149,6 +149,33 @@ impl CorpusState {
         Ok((inner.records.clone(), inner.root.clone()))
     }
 
+    /// Resolves records in the analysis corpus's own document order, keeping
+    /// each slot aligned with its analysis document ID even if a record is missing.
+    pub(crate) fn analysis_records_and_root(
+        &self,
+        analysis: &corpuswright_core::analysis::AnalysisCorpus,
+        corpus_version: u64,
+    ) -> Result<(Vec<Option<DocumentRecord>>, Option<PathBuf>), String> {
+        let inner = read_checked(&self.inner, CORPUS_STATE_RESOURCE)?;
+        if inner.version != CorpusVersion::from_ipc(corpus_version) {
+            return Err(
+                "Corpus has been reloaded. Please re-select files and try again.".to_string(),
+            );
+        }
+        let records = analysis
+            .document_summaries()
+            .map(|summary| {
+                let key = record_path_key(Path::new(&summary.source_path));
+                inner
+                    .record_index_by_path
+                    .get(&key)
+                    .and_then(|index| inner.records.get(*index))
+                    .cloned()
+            })
+            .collect();
+        Ok((records, inner.root.clone()))
+    }
+
     pub(crate) fn records_window(
         &self,
         offset: usize,

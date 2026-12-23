@@ -22,6 +22,7 @@ use crate::text::language::detect_and_resolve;
 use crate::text::tokenisation::TokenizationConfig;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use ts_rs::TS;
@@ -134,6 +135,7 @@ pub struct AnalysisCorpus {
     pub(super) lemma_table: LemmaTable,
     pub(super) overview: CorpusOverview,
     pub tokenization: TokenizationConfig,
+    documents_signature: String,
 }
 
 impl AnalysisCorpus {
@@ -142,17 +144,25 @@ impl AnalysisCorpus {
         &self.overview
     }
 
+    pub fn document_count(&self) -> usize {
+        self.documents.len()
+    }
+
     pub fn document_summary(&self, document_index: usize) -> Option<&AnalysisDocumentSummary> {
         self.documents
             .get(document_index)
             .map(|document| &document.summary)
     }
 
+    pub fn documents_signature(&self) -> &str {
+        &self.documents_signature
+    }
+
     pub fn is_stale_for_cleaning_config(&self, cleaning_config: &CleaningConfig) -> bool {
         self.overview.processing_config_signature != cleaning_config_signature(cleaning_config)
     }
 
-    pub(crate) fn document_summaries(&self) -> impl Iterator<Item = &AnalysisDocumentSummary> {
+    pub fn document_summaries(&self) -> impl ExactSizeIterator<Item = &AnalysisDocumentSummary> {
         self.documents.iter().map(|doc| &doc.summary)
     }
 
@@ -422,6 +432,8 @@ where
     let mut growth_tokens = 0u64;
     let mut next_growth_checkpoint = 1u64;
     let mut vocabulary_growth = Vec::<VocabularyGrowthPoint>::new();
+    let mut documents_hasher = Sha256::new();
+    documents_hasher.update(b"corpuswright-analysis-documents-v1\0");
 
     report_progress(AnalysisBuildProgress {
         files_done: 0,
@@ -469,6 +481,21 @@ where
                 term.document_counts.push((document_id as usize, count));
             }
             total_tokens += mapped_document.token_count;
+            let source_path = mapped_document.record.source_path.to_string_lossy();
+            let relative_path = mapped_document.record.relative_path.to_string_lossy();
+            documents_hasher.update((document_id as u64).to_le_bytes());
+            documents_hasher.update((source_path.len() as u64).to_le_bytes());
+            documents_hasher.update(source_path.as_bytes());
+            documents_hasher.update((relative_path.len() as u64).to_le_bytes());
+            documents_hasher.update(relative_path.as_bytes());
+            documents_hasher.update(mapped_document.token_count.to_le_bytes());
+            documents_hasher.update((mapped_document.surface_terms.len() as u64).to_le_bytes());
+            for local_term in &mapped_document.surface_terms {
+                documents_hasher.update((local_term.token.len() as u64).to_le_bytes());
+                documents_hasher.update(local_term.token.as_bytes());
+                documents_hasher.update(local_term.count.to_le_bytes());
+                documents_hasher.update(local_term.first_token_position.to_le_bytes());
+            }
             documents.push(AnalysisDocument {
                 summary: document_summary(
                     mapped_document.record,
@@ -555,12 +582,14 @@ where
         },
     );
 
+    let documents_signature = format!("{:x}", documents_hasher.finalize());
     let mut corpus = AnalysisCorpus {
         documents,
         surface_terms,
         lemma_table,
         overview,
         tokenization,
+        documents_signature,
     };
 
     if let Some(ref cache_root) = annotation_cache_root {
