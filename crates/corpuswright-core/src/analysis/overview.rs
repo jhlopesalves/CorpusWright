@@ -12,8 +12,8 @@ use ts_rs::TS;
 
 pub(super) const OVERVIEW_DOCUMENT_LIMIT: usize = 20;
 const FREQUENT_TERM_THRESHOLD: u64 = 10;
-const HIGH_DISPERSION_THRESHOLD: f64 = 0.5;
-const PLANE_LOUD_MIN_FREQUENCY: u64 = 1000;
+pub(super) const HIGH_DISPERSION_THRESHOLD: f64 = 0.5;
+pub(super) const PLANE_LOUD_MIN_FREQUENCY: u64 = 1000;
 const DISPERSION_SAMPLE_TYPE_LIMIT: usize = 20;
 const UNIVERSAL_TYPE_LIMIT: usize = 12;
 const DISPERSION_PLANE_X_BINS: usize = 48;
@@ -938,7 +938,7 @@ pub(super) fn effective_document_count(values: &[u64], total_tokens: u64) -> Opt
     (squared_shares > 0.0).then(|| 1.0 / squared_shares)
 }
 
-fn numeric_only(token: &str) -> bool {
+pub(super) fn numeric_only(token: &str) -> bool {
     // Separators are accepted only when every other scalar is numeric; this avoids
     // classifying mixed alphanumeric identifiers as numeric extraction debris.
     let mut has_digit = false;
@@ -963,7 +963,7 @@ fn type_share(count: usize, total: usize) -> Option<f64> {
     (total > 0).then(|| count as f64 / total as f64)
 }
 
-fn document_frequency_threshold(document_count: usize, proportion: f64) -> usize {
+pub(super) fn document_frequency_threshold(document_count: usize, proportion: f64) -> usize {
     if document_count == 0 {
         return 0;
     }
@@ -1035,7 +1035,7 @@ impl TypeSampleCollector {
     }
 }
 
-fn compare_type_sample(
+pub(super) fn compare_type_sample(
     left_frequency: u64,
     left_token: &str,
     right_frequency: u64,

@@ -610,7 +610,7 @@ fn robust_qq_line(sorted_observed: &[f64]) -> (Option<f64>, Option<f64>) {
     (Some(q1 - slope * x1), Some(slope))
 }
 
-fn quantile(sorted_values: &[f64], probability: f64) -> Option<f64> {
+pub(super) fn quantile(sorted_values: &[f64], probability: f64) -> Option<f64> {
     if sorted_values.is_empty() {
         return None;
     }

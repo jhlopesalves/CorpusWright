@@ -1,0 +1,82 @@
+//! Reconstructs the types of the whole corpus from its surface index.
+//!
+//! The index keeps surface forms, so the types that the overview counted are rebuilt by grouping
+//! surfaces under the corpus's own aggregation key. Totals therefore agree with the overview.
+
+use super::build::{AnalysisCorpus, AnalysisSurfaceTerm, compute_dispersion};
+use super::overview::compare_type_sample;
+use std::borrow::Cow;
+use std::collections::HashMap;
+
+/// One type of the whole corpus, before any file selection.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct CorpusType {
+    pub(super) token: String,
+    pub(super) frequency: u64,
+    pub(super) document_frequency: usize,
+    pub(super) dispersion: f64,
+}
+
+/// Returns every type with at least `minimum_frequency` occurrences, highest frequency first and
+/// then by token, which is the order of the frequency list.
+pub(super) fn ranked_corpus_types(
+    corpus: &AnalysisCorpus,
+    minimum_frequency: u64,
+) -> Vec<CorpusType> {
+    let mut surfaces_by_key = HashMap::<String, Vec<&AnalysisSurfaceTerm>>::new();
+    for surface_term in &corpus.surface_terms {
+        surfaces_by_key
+            .entry(corpus.tokenization.aggregation_key(&surface_term.token))
+            .or_default()
+            .push(surface_term);
+    }
+    let mut types = surfaces_by_key
+        .into_iter()
+        .filter_map(|(token, surfaces)| {
+            let document_counts = merged_document_counts(&surfaces);
+            let frequency = document_counts.iter().map(|(_, count)| count).sum::<u64>();
+            (frequency >= minimum_frequency).then(|| CorpusType {
+                token,
+                frequency,
+                document_frequency: document_counts.len(),
+                dispersion: compute_dispersion(
+                    &document_counts,
+                    frequency,
+                    &corpus.documents,
+                    corpus.overview.total_tokens,
+                ),
+            })
+        })
+        .collect::<Vec<_>>();
+    types.sort_unstable_by(|left, right| {
+        compare_type_sample(left.frequency, &left.token, right.frequency, &right.token)
+    });
+    types
+}
+
+/// Adds the counts of several surfaces, keeping documents in ascending order so that DP sums its
+/// terms in the same order as the frequency list.
+fn merged_document_counts<'corpus>(
+    surfaces: &[&'corpus AnalysisSurfaceTerm],
+) -> Cow<'corpus, [(usize, u64)]> {
+    if let [surface] = surfaces {
+        return Cow::Borrowed(&surface.document_counts);
+    }
+    let mut document_counts = surfaces
+        .iter()
+        .flat_map(|surface| surface.document_counts.iter().copied())
+        .collect::<Vec<_>>();
+    document_counts.sort_unstable_by_key(|(document_id, _)| *document_id);
+    document_counts.dedup_by(|next, kept| {
+        let same_document = next.0 == kept.0;
+        if same_document {
+            kept.1 += next.1;
+        }
+        same_document
+    });
+    Cow::Owned(document_counts)
+}
+
+#[cfg(test)]
+#[path = "vocabulary_tests.rs"]
+mod tests;

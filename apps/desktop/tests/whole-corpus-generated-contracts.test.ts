@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const generated = (name: string): string =>
+  readFileSync(new URL(`../src/generated/${name}.ts`, import.meta.url), "utf8");
+const analysis = readFileSync(new URL("../src/features/analyse/ipc.ts", import.meta.url), "utf8");
+
+const profile = generated("CorpusProfile");
+assert.match(profile, /documentLengths: Array<number>/);
+assert.match(profile, /frequencySpectrum: Array<FrequencySpectrumPoint>/);
+assert.match(profile, /coverageCurve: Array<CoverageCurvePoint>/);
+assert.match(profile, /dispersionBands: Array<DispersionBand>/);
+assert.match(profile, /widespreadTypes: ProfileTypeList/);
+assert.match(generated("DispersionBand"), /maximumFrequency: number \| null/);
+assert.match(generated("DispersionBand"), /percentiles: DispersionPercentiles \| null/);
+
+for (const [name, command] of [["CorpusProfile", "query_corpus_profile_command"]]) {
+  assert.match(analysis, new RegExp(`generated/${name}\\.js`), `ipc.ts must consume generated ${name}`);
+  assert.match(analysis, new RegExp(`invoke<${name}>\\("${command}"`), `ipc.ts must wrap ${command}`);
+}
