@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bindModalVisibility } from "../../src/app/modal";
 import { bindProjectCreationMetadataControls } from "../../src/features/project/creation-dialog";
-import { attachPlotHover } from "../../src/plots/render";
 
 describe("project creation metadata dialog", () => {
   beforeEach(() => {
@@ -67,21 +66,5 @@ describe("settings modal visibility", () => {
     expect(modal.classList.contains("hidden")).toBe(false);
     document.querySelector<HTMLButtonElement>("#top")!.click();
     expect(modal.classList.contains("hidden")).toBe(true);
-  });
-});
-
-describe("figure keyboard pinning", () => {
-  it("dispatches the production pin event on Enter", () => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    marker.dataset.pinKey = "document:1";
-    svg.append(marker);
-    document.body.append(svg);
-    const toggled = vi.fn();
-    svg.addEventListener("cw-plot-pin-toggle", toggled);
-    attachPlotHover(svg);
-    marker.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    expect(toggled).toHaveBeenCalledOnce();
-    expect((toggled.mock.calls[0]![0] as CustomEvent).detail).toEqual({ key: "document:1" });
   });
 });

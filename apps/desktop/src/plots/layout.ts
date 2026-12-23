@@ -167,7 +167,7 @@ function placeOccupancyAwareLegends(
   const view = svg.viewBox.baseVal;
   const innerPlot = readInnerPlotBounds(svg, view);
   const marks = Array.from(svg.querySelectorAll<SVGGraphicsElement>(
-    ".cw-plot-hover-target, .cw-plot-label, .cw-plot-fitted-range-label",
+    ".cw-plot-point, .cw-plot-bar, .cw-plot-composition-segment:not(.is-zero), .cw-plot-label, .cw-plot-fitted-range-label",
   ))
     .map(measuredElementBox)
     .filter((box): box is MeasuredLayoutBox => box !== null);
@@ -256,9 +256,8 @@ function resolveMountedAnnotationCollisions(
       && !label.classList.contains("cw-plot-profile-endpoint-label")
       && !label.classList.contains("cw-plot-quadrant-label"),
   );
-  labels.sort((left, right) => Number(right.classList.contains("is-pinned")) - Number(left.classList.contains("is-pinned")));
   const obstacles = Array.from(svg.querySelectorAll<SVGGraphicsElement>(
-    ".cw-plot-legend, .cw-plot-density-legend, .cw-plot-dispersion-cumulative, .cw-plot-axis-title, .cw-plot-label.is-pinned",
+    ".cw-plot-legend, .cw-plot-density-legend, .cw-plot-dispersion-cumulative, .cw-plot-axis-title",
   )).map(measuredElementBox).filter((box): box is MeasuredLayoutBox => box !== null);
   const placed: MeasuredLayoutBox[] = [];
   let railY = 18;

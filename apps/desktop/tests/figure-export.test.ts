@@ -92,15 +92,9 @@ assert.match(interactionStyles, /\.cw-plot-svg\.cw-plot-export-static[\s\S]*opac
 assert.match(interactionStyles, /\.cw-plot-svg\.cw-plot-export-static[\s\S]*transform:\s*none/);
 
 assert.match(figureSource, /prepareStaticExportClone\(exportedSvg\)/);
-assert.match(figureSource, /classList\.remove\("is-hovering"\)/);
-assert.match(figureSource, /\.cw-plot-crosshair-x, \.cw-plot-crosshair-y, \.cw-plot-tooltip, \.cw-plot-ecdf-hit-targets/);
-assert.match(figureSource, /transient\.remove\(\)/);
-assert.match(figureSource, /target\.removeAttribute\("tabindex"\)/);
+assert.doesNotMatch(renderSource, /tabindex|aria-pressed|data-tooltip|addEventListener/, "a drawn figure has no controls to remove");
 assert.match(figureSource, /\^\(\?:--cw-plot-stagger\|animation\|animation-delay\|transition\)/);
-assert.match(figureSource, /decorateFigureSvg\(exportedSvg, exportOptions\(options, paletteMode\)\);[\s\S]*serializeSvgWithResolvedTokens\(exportedSvg\)/);
-assert.match(figureSource, /Current theme colours/);
-assert.match(figureSource, /Colour-blind-safe colours/);
-assert.match(figureSource, /Monochrome \/ print/);
+assert.match(figureSource, /decorateFigureSvg\(exportedSvg, options\);[\s\S]*serializeSvgWithResolvedTokens\(exportedSvg\)/);
 assert.match(figureSource, /document\.createElementNS\(SVG_NS, "title"\)/);
 assert.match(figureSource, /document\.createElementNS\(SVG_NS, "desc"\)/);
 assert.match(figureSource, /aria-labelledby/);

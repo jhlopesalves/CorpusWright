@@ -139,42 +139,19 @@ const wrightChecks = [
   { label: "primary text during hover", fg: "--color-on-accent", bg: "--color-accent-hover", min: 4.5 },
 ];
 
-const paletteRoleTokens = {
-  theme: [
-    "--cw-plot-point", "--cw-theme-plot-model-fit", "--cw-theme-plot-statistical-reference", "--cw-theme-plot-target",
-    "--cw-viz-overlay-strong", "--cw-danger-text",
-    "--cw-viz-overlay",
-    "--cw-viz-density-8", "--cw-plot-ramp-0", "--cw-plot-ramp-4",
-    "--cw-theme-plot-coverage-trajectory",
-  ],
-  colorBlind: [
-    "--cw-plot-point", "--cw-theme-plot-model-fit", "--cw-theme-plot-statistical-reference", "--cw-theme-plot-target",
-    "--cw-viz-overlay-strong", "--cw-danger-text",
-    "--cw-viz-overlay",
-    "--cw-viz-density-8", "--cw-plot-ramp-0", "--cw-plot-ramp-4",
-    "--cw-theme-plot-coverage-trajectory",
-  ],
-  monochrome: [
-    "--text-color", "--text-color", "--text-muted", "--text-color",
-    "--text-color", "--text-color",
-    "--text-color",
-    "--text-color", "--text-muted", "--text-color",
-    "--text-color",
-  ],
-};
-
-const paletteRoleLabels = [
-  "observed", "model fit", "statistical reference", "selected target", "selected", "attention",
-  "witness",
-  "density high", "composition low", "composition high",
-  "coverage trajectory",
-];
-
-const paletteChecks = Object.entries(paletteRoleTokens).flatMap(([mode, tokens]) =>
-  tokens.map((fg, index) => ({
-    label: `${mode}: ${paletteRoleLabels[index]}`, fg, bg: "--panel-bg", min: 3,
-  })),
-);
+const paletteChecks = [
+  ["observed", "--cw-plot-point"],
+  ["model fit", "--cw-theme-plot-model-fit"],
+  ["statistical reference", "--cw-theme-plot-statistical-reference"],
+  ["selected target", "--cw-theme-plot-target"],
+  ["selected", "--cw-viz-overlay-strong"],
+  ["attention", "--cw-danger-text"],
+  ["witness", "--cw-viz-overlay"],
+  ["density high", "--cw-viz-density-8"],
+  ["composition low", "--cw-plot-ramp-0"],
+  ["composition high", "--cw-plot-ramp-4"],
+  ["coverage trajectory", "--cw-theme-plot-coverage-trajectory"],
+].map(([role, fg]) => ({ label: `figure: ${role}`, fg, bg: "--panel-bg", min: 3 }));
 
 function measureContrast(declarations, { fg, bg, bgBase }) {
   const background = opaqueTokenColour(bg, declarations, bgBase);
@@ -227,13 +204,9 @@ const KWIC_SORT_TOKENS = [
   ["--cw-kwic-sort-3", "KWIC Sort 3"],
 ];
 
-function extractPaletteModeDeclarations(figurePaletteSource) {
+function extractFigureRoleDeclarations(figurePaletteSource) {
   const blocks = findTopLevelCssBlocks(figurePaletteSource);
-  return {
-    theme: parseDeclarations(blocks.find(block => block.selector.includes(".cw-overview-figure"))?.body ?? ""),
-    colorBlind: parseDeclarations(blocks.find(block => block.selector.includes('[data-figure-palette="colorBlind"]'))?.body ?? ""),
-    monochrome: parseDeclarations(blocks.find(block => block.selector.includes('[data-figure-palette="monochrome"]'))?.body ?? ""),
-  };
+  return parseDeclarations(blocks.find(block => block.selector.includes(".cw-overview-figure"))?.body ?? "");
 }
 
 function colourKey(colour) {
@@ -268,10 +241,10 @@ function isMonotonicLightness(colours, direction = "either") {
 }
 
 function measureAnalyticalScales(themes, figurePaletteSource) {
-  const paletteModes = extractPaletteModeDeclarations(figurePaletteSource);
+  const figureRoles = extractFigureRoleDeclarations(figurePaletteSource);
   const failures = [];
   const reportRows = [];
-  let densityModeChecks = 0;
+  let densityChecks = 0;
   let witnessChromaticChecks = 0;
   let themeRampChecks = 0;
   let wrightSeparationChecks = 0;
@@ -281,52 +254,47 @@ function measureAnalyticalScales(themes, figurePaletteSource) {
     const panelLightness = rgbToLab(panel).l;
     const expectedDensityDirection = panelLightness >= 50 ? "decreasing" : "increasing";
 
-    for (const mode of ["theme", "colorBlind", "monochrome"]) {
-      const effective = new Map([
-        ...theme.declarations,
-        ...paletteModes.theme,
-        ...paletteModes[mode],
-      ]);
-      const densities = DENSITY_TOKENS.map(token => colourForToken(token, effective));
-      const lightnesses = densities.map(colour => rgbToLab(colour).l);
-      const monotonic = isMonotonicLightness(densities, expectedDensityDirection);
-      const span = Math.abs(lightnesses[8] - lightnesses[0]);
-      const adjacentMin = minAdjacentDeltaE(densities);
-      const stop0Distance = deltaE76(densities[0], panel);
-      densityModeChecks += 1;
+    const effective = new Map([
+      ...theme.declarations,
+      ...figureRoles,
+    ]);
+    const densities = DENSITY_TOKENS.map(token => colourForToken(token, effective));
+    const lightnesses = densities.map(colour => rgbToLab(colour).l);
+    const monotonic = isMonotonicLightness(densities, expectedDensityDirection);
+    const span = Math.abs(lightnesses[8] - lightnesses[0]);
+    const adjacentMin = minAdjacentDeltaE(densities);
+    const stop0Distance = deltaE76(densities[0], panel);
+    densityChecks += 1;
 
-      if (!monotonic) {
-        failures.push(`${theme.id} (${mode}): density ramp L* must be strictly ${expectedDensityDirection} from panel L*=${panelLightness.toFixed(1)}`);
-      }
-      if (span < 60) {
-        failures.push(`${theme.id} (${mode}): density ramp L* span is ${span.toFixed(1)}, expected at least 60`);
-      }
-      if (adjacentMin < 6) {
-        failures.push(`${theme.id} (${mode}): density ramp minimum adjacent deltaE76 is ${adjacentMin.toFixed(2)}, expected at least 6`);
-      }
-      if (stop0Distance > 10) {
-        failures.push(`${theme.id} (${mode}): density stop 0 is deltaE76 ${stop0Distance.toFixed(2)} from panel, expected at most 10`);
-      }
-      reportRows.push({
-        themeId: theme.id,
-        label: `density (${mode})`,
-        value: `span ${span.toFixed(1)}, adj >= ${adjacentMin.toFixed(1)}, d0 ${stop0Distance.toFixed(1)}`,
-      });
-
-      if (mode !== "monochrome") {
-        const witness = colourForToken("--cw-plot-witness", effective);
-        const witnessMin = Math.min(...densities.map(density => deltaE76(witness, density)));
-        witnessChromaticChecks += 1;
-        if (witnessMin < 40) {
-          failures.push(`${theme.id} (${mode}): plane witness minimum deltaE76 from density stops is ${witnessMin.toFixed(2)}, expected at least 40`);
-        }
-        reportRows.push({
-          themeId: theme.id,
-          label: `witness vs density (${mode})`,
-          value: `min deltaE76 ${witnessMin.toFixed(1)}`,
-        });
-      }
+    if (!monotonic) {
+      failures.push(`${theme.id}: density ramp L* must be strictly ${expectedDensityDirection} from panel L*=${panelLightness.toFixed(1)}`);
     }
+    if (span < 60) {
+      failures.push(`${theme.id}: density ramp L* span is ${span.toFixed(1)}, expected at least 60`);
+    }
+    if (adjacentMin < 6) {
+      failures.push(`${theme.id}: density ramp minimum adjacent deltaE76 is ${adjacentMin.toFixed(2)}, expected at least 6`);
+    }
+    if (stop0Distance > 10) {
+      failures.push(`${theme.id}: density stop 0 is deltaE76 ${stop0Distance.toFixed(2)} from panel, expected at most 10`);
+    }
+    reportRows.push({
+      themeId: theme.id,
+      label: "density",
+      value: `span ${span.toFixed(1)}, adj >= ${adjacentMin.toFixed(1)}, d0 ${stop0Distance.toFixed(1)}`,
+    });
+
+    const witness = colourForToken("--cw-plot-witness", effective);
+    const witnessMin = Math.min(...densities.map(density => deltaE76(witness, density)));
+    witnessChromaticChecks += 1;
+    if (witnessMin < 40) {
+      failures.push(`${theme.id}: plane witness minimum deltaE76 from density stops is ${witnessMin.toFixed(2)}, expected at least 40`);
+    }
+    reportRows.push({
+      themeId: theme.id,
+      label: "witness vs density",
+      value: `min deltaE76 ${witnessMin.toFixed(1)}`,
+    });
 
     const frequency = FREQUENCY_TOKENS.map(token => colourForToken(token, theme.declarations));
     const frequencyDistinct = new Set(frequency.map(colourKey)).size;
@@ -407,7 +375,7 @@ function measureAnalyticalScales(themes, figurePaletteSource) {
     failures,
     reportRows,
     counts: {
-      densityModeChecks,
+      densityChecks,
       witnessChromaticChecks,
       themeRampChecks,
       wrightSeparationChecks,
@@ -452,10 +420,10 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`Theme contrast check passed for exactly ${themes.length} complete themes (${contrastChecks.length} base checks and ${Object.keys(paletteRoleTokens).length * paletteRoleLabels.length} theme × palette role checks each).`);
+console.log(`Theme contrast check passed for exactly ${themes.length} complete themes (${contrastChecks.length} base checks and ${paletteChecks.length} figure role checks each).`);
 console.log(`Each theme passed ${frameChecks.length} frame, ${corpusChecks.length} corpus and ${componentChecks.length} component pairings.`);
 console.log(`Wright passed ${wrightChecks.length} additional pairings per variant.`);
-console.log(`Analytical scale checks passed (${analytical.counts.densityModeChecks} theme × mode density checks, ${analytical.counts.witnessChromaticChecks} chromatic witness checks, ${analytical.counts.themeRampChecks} theme ramp/track checks, ${analytical.counts.wrightSeparationChecks} Wright separation/monotonicity checks).`);
+console.log(`Analytical scale checks passed (${analytical.counts.densityChecks} density checks, ${analytical.counts.witnessChromaticChecks} chromatic witness checks, ${analytical.counts.themeRampChecks} theme ramp/track checks, ${analytical.counts.wrightSeparationChecks} Wright separation/monotonicity checks).`);
 
 if (process.argv.includes("--report")) {
   const names = themes.map(theme => theme.id);

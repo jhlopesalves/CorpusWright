@@ -1,13 +1,7 @@
-.analysis-empty-state,
 .frequency-empty {
   color: var(--text-muted);
   font-size: var(--cw-type-body-compact-size);
   line-height: 1.5;
-}
-
-.analysis-composition-segment.is-mid-frequency,
-.analysis-composition-legend-item.is-mid-frequency dt::before {
-  background: var(--cw-viz-frequency-mid);
 }
 
 .frequency-section-header {

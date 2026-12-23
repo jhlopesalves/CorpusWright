@@ -59,10 +59,6 @@
   display: none;
 }
 
-.cw-plot-composition-entry.is-pinned :is(.is-category, .is-detail) {
-  font-weight: var(--cw-weight-semibold);
-}
-
 .cw-plot-composition-entry.is-wide:is(
   .cw-plot-ramp-0,
   .cw-plot-ramp-1
@@ -108,37 +104,10 @@
   stroke-width: 3px;
 }
 
-.cw-plot-plane-witness-label.is-pinned {
-  font-weight: var(--cw-weight-semibold);
-  stroke-width: 3.4px;
-}
-
-.cw-plot-halo {
-  fill: none;
-  stroke: var(--accent-color);
-  stroke-width: 1.6;
-  stroke-opacity: 0.85;
-}
-
 .cw-plot-label {
   fill: var(--text-muted);
   font-size: var(--cw-type-plot-tooltip-size);
   pointer-events: none;
-}
-
-.cw-plot-status-message {
-  fill: var(--text-muted);
-  font-family: var(--cw-font-ui);
-  font-size: var(--cw-type-plot-subtitle-size);
-}
-
-.cw-plot-label.is-pinned {
-  fill: var(--text-color);
-  font-weight: var(--cw-weight-semibold);
-  paint-order: stroke;
-  stroke: var(--panel-bg);
-  stroke-width: 3px;
-  stroke-linejoin: round;
 }
 
 .cw-plot-label-leader {
@@ -171,11 +140,6 @@
 .cw-plot-label-mono[class*="cw-plot-ramp-"],
 .cw-plot-label-callout[class*="cw-plot-ramp-"] {
   fill: currentColor;
-}
-
-.cw-plot-label-strong {
-  fill: var(--text-color);
-  font-weight: var(--cw-weight-bold);
 }
 
 .cw-plot-label-callout {
@@ -321,7 +285,7 @@
 }
 
 @media (max-width: 700px) {
-  .cw-plot-label.is-narrow-optional:not(.is-pinned) {
+  .cw-plot-label.is-narrow-optional {
     display: none;
   }
 }
@@ -330,10 +294,4 @@
   fill: var(--text-muted);
   font-family: var(--cw-font-ui);
   font-size: var(--cw-type-plot-tick-size);
-}
-
-.cw-plot-legend-note {
-  fill: var(--text-muted);
-  font-family: var(--cw-font-ui);
-  font-size: var(--cw-type-plot-micro-size);
 }

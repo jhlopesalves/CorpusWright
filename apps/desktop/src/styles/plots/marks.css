@@ -45,7 +45,7 @@
 }
 
 .cw-plot-svg[data-plot-id="overview-lexical-spectrum"]
-  .cw-plot-point:not(.is-pinned) {
+  .cw-plot-point {
     stroke-width: 0.55;
 }
 
@@ -54,15 +54,8 @@
   stroke-width: 1.3;
 }
 
-.cw-plot-point.cw-plot-qq-point:not(.is-pinned) {
+.cw-plot-point.cw-plot-qq-point {
   stroke: none;
-  opacity: 1;
-  transform: none;
-  animation: none;
-}
-
-.cw-plot-point.cw-plot-qq-point.is-pinned {
-  fill-opacity: 1;
   opacity: 1;
   transform: none;
   animation: none;
@@ -117,7 +110,6 @@
   stroke: none;
   shape-rendering: crispEdges;
 }
-
 
 .cw-plot-spectrum-band {
   fill: var(--cw-surface-subtle);
@@ -200,34 +192,6 @@
   fill: var(--cw-plot-excluded);
 }
 
-.cw-plot-point.is-pinned,
-.cw-plot-bar.is-pinned,
-.cw-plot-composition-segment.is-pinned {
-  stroke: var(--cw-plot-selected, var(--cw-plot-ramp-4));
-  stroke-width: 2.6;
-}
-
-[data-figure-palette="monochrome"] .cw-plot-fit-line {
-  stroke-dasharray: 7 4;
-}
-
-[data-figure-palette="monochrome"] .cw-plot-composition-strip .cw-plot-composition-segment {
-  fill: var(--text-color);
-  stroke: var(--panel-bg);
-}
-
-[data-figure-palette="monochrome"] .cw-plot-composition-strip .cw-plot-ramp-0 { fill-opacity: 0.2; }
-[data-figure-palette="monochrome"] .cw-plot-composition-strip .cw-plot-ramp-1 { fill-opacity: 0.34; }
-[data-figure-palette="monochrome"] .cw-plot-composition-strip .cw-plot-ramp-2 { fill-opacity: 0.48; }
-[data-figure-palette="monochrome"] .cw-plot-composition-strip .cw-plot-ramp-3 { fill-opacity: 0.62; }
-[data-figure-palette="monochrome"] .cw-plot-composition-strip .cw-plot-ramp-4 { fill-opacity: 0.78; }
-
-.cw-plot-cumulative-marker {
-  fill: var(--cw-plot-point);
-  stroke: var(--panel-bg);
-  stroke-width: 1.2;
-}
-
 .cw-plot-svg[data-plot-id="overview-cumulative-coverage"] .cw-plot-line {
   stroke: var(--cw-plot-coverage-trajectory);
   stroke-width: 2.1;
@@ -235,13 +199,6 @@
 
 .cw-plot-svg[data-plot-id="overview-cumulative-coverage"] .cw-plot-area-stop {
   stop-color: var(--cw-plot-coverage-trajectory);
-}
-
-.cw-plot-mattr-witness-tick {
-  stroke: var(--cw-plot-point);
-  stroke-linecap: round;
-  stroke-width: 1.4;
-  vector-effect: non-scaling-stroke;
 }
 
 .cw-plot-plane-witness {
@@ -253,28 +210,11 @@
   transform-origin: center;
 }
 
-.cw-plot-plane-witness.is-pinned {
-  fill: var(--cw-plot-selected, var(--cw-theme-plot-target));
-}
-
 .cw-plot-plane-marginal {
   fill: var(--cw-plot-observed, var(--cw-plot-point));
   fill-opacity: 0.52;
   stroke: none;
   shape-rendering: crispEdges;
-}
-
-.cw-plot-plane-witness-pin-ring {
-  fill: none;
-  stroke: var(--text-color);
-  stroke-width: 2.4;
-  vector-effect: non-scaling-stroke;
-}
-
-[data-figure-palette="monochrome"] .cw-plot-plane-witness {
-  fill: var(--panel-bg);
-  stroke: var(--text-color);
-  stroke-width: 2;
 }
 
 .cw-plot-point,

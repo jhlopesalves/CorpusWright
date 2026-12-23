@@ -1,11 +1,11 @@
-import { DENSITY_RAMP_STEPS } from "./model";
 /**
- * Renders the figure grammar into SVG and attaches mark-level interaction.
+ * Renders the figure grammar into SVG.
  *
  * Rendering is derived from the supplied model. Theme resolution for portable export happens on a
- * clone, leaving the mounted interactive figure unchanged.
+ * clone, leaving the mounted figure unchanged.
  */
 import {
+  DENSITY_RAMP_STEPS,
   labelLineHeight,
   labelTextLines,
   placeAxisTickLabels,
@@ -15,20 +15,13 @@ import {
   hasUnresolvedCssVariables,
   normalizeComputedSvgPaint,
 } from "./svg-export";
-import { applyMountedFigureLayout } from "./layout";
-import {
-  PLOT_TOOLTIP_MAX_WIDTH,
-  wrapPlotTooltipRows,
-} from "./figure-text";
 import type {
   CoverageGeometry,
   CompositionStripGeometry,
   DispersionGeometry,
   DistributionDiagnosticGeometry,
   DispersionPlaneGeometry,
-  LengthHistogramGeometry,
   LexicalSpectrumGeometry,
-  MattrDistributionGeometry,
   PlotBarGeometry,
   PlotBox,
   PlotFittedRangeGeometry,
@@ -45,9 +38,6 @@ import type {
 } from "./model";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const PLOT_TOOLTIP_MIN_WIDTH = 92;
-const PLOT_TOOLTIP_HORIZONTAL_PADDING = 16;
-const PLOT_TOOLTIP_LINE_HEIGHT = 15;
 
 export function renderRankFrequencySvg(plotId: string, geometry: RankFrequencyGeometry, yAxisLabel: string): SVGSVGElement {
   const svg = createBaseSvg(plotId, geometry.box);
@@ -63,7 +53,6 @@ export function renderRankFrequencySvg(plotId: string, geometry: RankFrequencyGe
   renderPoints(svg, geometry.points, "cw-plot-point");
   renderSvgLegend(svg, geometry.box, geometry.legend);
   renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, true);
   return svg;
 }
 
@@ -105,7 +94,6 @@ export function renderVocabularyGrowthSvg(plotId: string, geometry: VocabularyGr
   renderPoints(svg, geometry.points, "cw-plot-point is-panel-stroked");
   renderSvgLegend(svg, geometry.box, geometry.legend);
   renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, true);
   return svg;
 }
 
@@ -121,7 +109,6 @@ export function renderLexicalSpectrumSvg(plotId: string, geometry: LexicalSpectr
   });
   renderPoints(svg, geometry.points, "cw-plot-point");
   renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, false);
   return svg;
 }
 
@@ -152,15 +139,10 @@ export function renderCoverageSvg(plotId: string, geometry: CoverageGeometry): S
       rawY: geometry.halfCrossing.share,
       datum: { k: geometry.halfCrossing.k, share: geometry.halfCrossing.share },
       className: "cw-plot-coverage-crossing",
-      tooltipTitle: `${Math.round(geometry.halfCrossing.targetShare * 100)}% target crossing`,
-      tooltipRows: [
-        `first reached by top ${geometry.halfCrossing.k.toLocaleString("en-US")} types`,
-        `${(geometry.halfCrossing.share * 100).toFixed(1)}% actual cumulative share`,
-      ],
+      title: `${Math.round(geometry.halfCrossing.targetShare * 100)}% target crossing`,
     }], "cw-plot-point is-panel-stroked");
   }
   renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, true);
   return svg;
 }
 
@@ -178,7 +160,6 @@ export function renderDispersionSvg(plotId: string, geometry: DispersionGeometry
   renderPoints(svg, geometry.points, "cw-plot-point is-panel-stroked is-lollipop");
   renderDispersionCumulativeCallout(svg, geometry);
   renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, false);
   return svg;
 }
 
@@ -213,38 +194,6 @@ export function renderDispersionPlaneSvg(plotId: string, geometry: DispersionPla
   renderPlaneWitnesses(svg, geometry);
   renderLabels(svg, geometry.labels);
   renderPlaneDensityLegend(svg, geometry);
-  renderInteractionLayer(svg, geometry.box, true);
-  return svg;
-}
-
-export function renderLengthHistogramSvg(plotId: string, geometry: LengthHistogramGeometry): SVGSVGElement {
-  const svg = createBaseSvg(plotId, geometry.box);
-  renderDefinitions(svg, plotId);
-  renderAxes(svg, geometry.box, geometry.xScale, geometry.yScale, geometry.xTicks, geometry.yTicks, {
-    x: "tokens per document",
-    y: "documents",
-    valueAxis: "y",
-  });
-  renderBars(svg, geometry.bars, "cw-plot-bar");
-  if (geometry.medianLine) renderLine(svg, geometry.medianLine);
-  renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, false);
-  return svg;
-}
-
-export function renderMattrDistributionSvg(plotId: string, geometry: MattrDistributionGeometry): SVGSVGElement {
-  const svg = createBaseSvg(plotId, geometry.box);
-  renderDefinitions(svg, plotId);
-  renderAxes(svg, geometry.box, geometry.xScale, geometry.yScale, geometry.xTicks, geometry.yTicks, {
-    x: "MATTR",
-    y: "documents",
-    valueAxis: "y",
-  });
-  renderBars(svg, geometry.bars, "cw-plot-bar");
-  if (geometry.medianLine) renderLine(svg, geometry.medianLine);
-  renderMattrWitnessTicks(svg, geometry);
-  renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, false);
   return svg;
 }
 
@@ -268,160 +217,13 @@ export function renderDistributionDiagnosticSvg(
   renderBars(svg, geometry.bars, "cw-plot-bar");
   if (geometry.linePath) renderPath(svg, geometry.linePath, plotId);
   if (geometry.medianLine) renderLine(svg, geometry.medianLine);
-  if (geometry.view === "ecdf") renderEcdfHitTargets(svg, geometry.points);
-  else renderPoints(svg, geometry.points, "cw-plot-point");
+  if (geometry.view !== "ecdf") renderPoints(svg, geometry.points, "cw-plot-point");
   renderPoints(svg, geometry.witnesses, "cw-plot-point cw-plot-distribution-witness");
   if (geometry.referencePath) renderPath(svg, geometry.referencePath, plotId);
   renderSvgLegend(svg, geometry.box, geometry.legend);
   renderZeroTokenSummary(svg, geometry);
   renderLabels(svg, geometry.labels);
-  renderInteractionLayer(svg, geometry.box, geometry.crosshairEnabled);
   return svg;
-}
-
-export function renderFigureStatusSvg(plotId: string, message: string): SVGSVGElement {
-  const box: PlotBox = {
-    width: 720,
-    height: 260,
-    margin: { top: 30, right: 40, bottom: 40, left: 40 },
-    innerWidth: 640,
-    innerHeight: 190,
-  };
-  const svg = createBaseSvg(plotId, box);
-  const text = createSvgElement("text");
-  setAttrs(text, {
-    x: box.width / 2,
-    y: box.height / 2,
-    class: "cw-plot-status-message",
-    "text-anchor": "middle",
-  });
-  text.textContent = message;
-  svg.appendChild(text);
-  return svg;
-}
-
-export function attachPlotHover(svg: SVGSVGElement): void {
-  const applyLayout = () => applyMountedFigureLayout(svg);
-  if (document.fonts) void document.fonts.ready.then(applyLayout);
-  else queueMicrotask(applyLayout);
-  attachOwnedPlotNavigation(svg);
-  svg.addEventListener("click", (event) => dispatchPinToggle(svg, event.target));
-  svg.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    if (dispatchPinToggle(svg, event.target)) event.preventDefault();
-  });
-  const crosshairX = svg.querySelector<SVGLineElement>(".cw-plot-crosshair-x");
-  const crosshairY = svg.querySelector<SVGLineElement>(".cw-plot-crosshair-y");
-  const tooltip = svg.querySelector<SVGGElement>(".cw-plot-tooltip");
-  const tooltipText = svg.querySelector<SVGTextElement>(".cw-plot-tooltip-text");
-  const tooltipBox = svg.querySelector<SVGRectElement>(".cw-plot-tooltip-box");
-  if (!tooltip || !tooltipText || !tooltipBox) return;
-
-  const hide = () => {
-    svg.classList.remove("is-hovering");
-    tooltip.setAttribute("aria-hidden", "true");
-  };
-  svg.addEventListener("pointerleave", hide);
-  svg.addEventListener("focusout", (event) => {
-    if (!svg.contains(event.relatedTarget as Node | null)) hide();
-  });
-  svg.addEventListener("pointerover", (event) => updateHover(svg, event.target, crosshairX, crosshairY, tooltip, tooltipText, tooltipBox));
-  svg.addEventListener("focusin", (event) => updateHover(svg, event.target, crosshairX, crosshairY, tooltip, tooltipText, tooltipBox));
-}
-
-function attachOwnedPlotNavigation(svg: SVGSVGElement): void {
-  if (svg.dataset.plotNavigationReady === "true") return;
-  svg.dataset.plotNavigationReady = "true";
-  svg.addEventListener("keydown", (event) => {
-    const targets = navigablePlotTargets(svg);
-    if (event.key === "Escape") {
-      svg.focus();
-      svg.classList.remove("is-hovering");
-      event.preventDefault();
-      return;
-    }
-    const navigationKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
-    if (!navigationKeys.has(event.key) || targets.length === 0) return;
-    const current = event.target instanceof SVGElement ? event.target.closest<SVGElement>(".cw-plot-hover-target") : null;
-    const density = current?.classList.contains("cw-plot-density-cell") || (!current && targets[0]?.classList.contains("cw-plot-density-cell"));
-    const next = density
-      ? spatialGridTarget(targets, current, event.key, event.ctrlKey)
-      : linearPlotTarget(targets, current, event.key);
-    if (!next) return;
-    next.focus();
-    event.preventDefault();
-  });
-}
-
-function navigablePlotTargets(svg: SVGSVGElement): SVGElement[] {
-  return Array.from(svg.querySelectorAll<SVGElement>(".cw-plot-hover-target[data-plot-x][data-plot-y]"))
-    .filter((target) => {
-      if (target.getAttribute("width") === "0" || target.getAttribute("height") === "0") return false;
-      if (target.classList.contains("is-zero")) return false;
-      const style = window.getComputedStyle(target);
-      return style.display !== "none" && style.visibility !== "hidden";
-    });
-}
-
-function linearPlotTarget(
-  targets: SVGElement[],
-  current: SVGElement | null,
-  key: string,
-): SVGElement | null {
-  const index = current ? targets.indexOf(current) : -1;
-  if (key === "Home") return targets[0] ?? null;
-  if (key === "End") return targets[targets.length - 1] ?? null;
-  const direction = key === "ArrowLeft" || key === "ArrowUp" || key === "PageUp" ? -1 : 1;
-  const increment = key === "PageUp" || key === "PageDown" ? 10 : 1;
-  const nextIndex = index < 0
-    ? direction < 0 ? targets.length - 1 : 0
-    : Math.min(targets.length - 1, Math.max(0, index + direction * increment));
-  return targets[nextIndex] ?? null;
-}
-
-function spatialGridTarget(
-  targets: SVGElement[],
-  current: SVGElement | null,
-  key: string,
-  control: boolean,
-): SVGElement | null {
-  const cells = targets.filter((target) => target.classList.contains("cw-plot-density-cell"));
-  if (cells.length === 0) return null;
-  if (!current) return key === "End" || key === "ArrowLeft" || key === "ArrowUp" ? cells[cells.length - 1] ?? null : cells[0] ?? null;
-  const row = Number(current.dataset.gridRow);
-  const column = Number(current.dataset.gridColumn);
-  if (control && key === "Home") return cells[0] ?? null;
-  if (control && key === "End") return cells[cells.length - 1] ?? null;
-  if (key === "Home" || key === "End") {
-    const rowCells = cells.filter((cell) => Number(cell.dataset.gridRow) === row);
-    return key === "Home" ? rowCells[0] ?? current : rowCells[rowCells.length - 1] ?? current;
-  }
-  const rowDelta = key === "ArrowUp" ? -1 : key === "ArrowDown" ? 1 : 0;
-  const columnDelta = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : 0;
-  const exact = cells.find((cell) =>
-    Number(cell.dataset.gridRow) === row + rowDelta
-    && Number(cell.dataset.gridColumn) === column + columnDelta
-  );
-  if (exact) return exact;
-  const sameAxis = cells
-    .filter((cell) => rowDelta
-      ? Number(cell.dataset.gridColumn) === column
-      : Number(cell.dataset.gridRow) === row)
-    .sort((left, right) => rowDelta
-      ? Number(left.dataset.gridRow) - Number(right.dataset.gridRow)
-      : Number(left.dataset.gridColumn) - Number(right.dataset.gridColumn));
-  return linearPlotTarget(sameAxis, current, rowDelta < 0 || columnDelta < 0 ? "ArrowLeft" : "ArrowRight") ?? current;
-}
-
-function dispatchPinToggle(svg: SVGSVGElement, target: EventTarget | null): boolean {
-  const marker = target instanceof Element ? target.closest<SVGElement>("[data-pin-key]") : null;
-  const key = marker?.dataset.pinKey;
-  if (!marker || !key || !svg.contains(marker)) return false;
-  svg.dispatchEvent(new CustomEvent("cw-plot-pin-toggle", {
-    bubbles: true,
-    detail: { key },
-  }));
-  return true;
 }
 
 export function serializeSvgWithResolvedTokens(svg: SVGSVGElement): string {
@@ -484,12 +286,9 @@ export function serializeSvgWithResolvedTokens(svg: SVGSVGElement): string {
 
 function createBaseSvg(plotId: string, box: PlotBox): SVGSVGElement {
   const svg = createSvgElement("svg");
-  const instructionId = `${plotId}-interaction-instructions`;
   setAttrs(svg, {
     class: "cw-plot-svg",
     role: "group",
-    tabindex: "0",
-    "aria-describedby": instructionId,
     viewBox: `0 0 ${box.width} ${box.height}`,
     "data-plot-id": plotId,
     "data-plot-inner-left": box.margin.left,
@@ -497,10 +296,6 @@ function createBaseSvg(plotId: string, box: PlotBox): SVGSVGElement {
     "data-plot-inner-right": box.width - box.margin.right,
     "data-plot-inner-bottom": box.height - box.margin.bottom,
   });
-  const instructions = createSvgElement("desc");
-  instructions.id = instructionId;
-  instructions.textContent = "Interactive plot. Use arrow keys to explore marks, Home and End for boundaries, Enter or Space to pin evidence and Escape to return to the plot.";
-  svg.appendChild(instructions);
   return svg;
 }
 
@@ -701,7 +496,7 @@ function renderLegendSwatch(item: PlotLegendItem, x: number, y: number): SVGElem
   const kind = item.kind ?? "line";
   const className = `cw-plot-legend-swatch ${item.className ?? ""} ${item.dashed ? "is-dashed" : ""} ${item.hollow ? "is-hollow" : ""}`.trim();
   if (kind === "point") {
-    return createPointShapeElement(item.shape ?? "circle", x, y, 0, className, false);
+    return createPointShapeElement(item.shape ?? "circle", x, y, 0, className);
   }
   if (kind === "density" || kind === "composition") {
     if (kind === "density") {
@@ -797,8 +592,6 @@ function renderPoints(svg: SVGSVGElement, points: Array<PlotPointGeometry>, base
       point.rampIndex !== undefined ? `cw-plot-ramp-${point.rampIndex}` : "",
       point.excluded ? "is-excluded" : "",
       point.className ?? "",
-      point.pinned ? "is-pinned" : "",
-      "cw-plot-hover-target",
     ].filter(Boolean).join(" ");
     const mark = createPointShapeElement(
       point.shape ?? "circle",
@@ -808,19 +601,10 @@ function renderPoints(svg: SVGSVGElement, points: Array<PlotPointGeometry>, base
         ? baseClass.includes("is-lollipop") ? 0.8 : 0
         : point.radius - 4.3,
       className,
-      true,
     );
     setAttrs(mark, {
       class: className,
-      tabindex: "-1",
-      role: point.key ? "button" : undefined,
-      "aria-label": point.ariaLabel ?? point.tooltipTitle ?? undefined,
-      "aria-pressed": point.key ? String(Boolean(point.pinned)) : undefined,
-      "data-plot-x": point.x,
-      "data-plot-y": point.y,
-      "data-tooltip-title": point.tooltipTitle ?? "",
-      "data-tooltip-rows": (point.tooltipRows ?? []).join("\n"),
-      "data-pin-key": point.key,
+      "aria-label": point.ariaLabel ?? point.title,
       "data-point-shape": point.shape ?? "circle",
       style: [
         `--cw-plot-stagger: ${Math.min(index, 60) * 8}ms`,
@@ -832,35 +616,12 @@ function renderPoints(svg: SVGSVGElement, points: Array<PlotPointGeometry>, base
   svg.appendChild(group);
 }
 
-function renderEcdfHitTargets(svg: SVGSVGElement, points: Array<PlotPointGeometry>): void {
-  const group = createSvgElement("g");
-  group.setAttribute("class", "cw-plot-ecdf-hit-targets");
-  points.forEach((point) => {
-    const target = createSvgElement("circle");
-    setAttrs(target, {
-      cx: point.x,
-      cy: point.y,
-      r: Math.max(6, point.radius ?? 0),
-      class: "cw-plot-ecdf-hit-target cw-plot-hover-target",
-      tabindex: "-1",
-      "aria-label": point.ariaLabel ?? point.tooltipTitle ?? undefined,
-      "data-plot-x": point.x,
-      "data-plot-y": point.y,
-      "data-tooltip-title": point.tooltipTitle ?? "",
-      "data-tooltip-rows": (point.tooltipRows ?? []).join("\n"),
-    });
-    group.appendChild(target);
-  });
-  svg.appendChild(group);
-}
-
 function createPointShapeElement(
   shape: PlotPointShape,
   x: number,
   y: number,
   sizeAdjustment: number,
   className: string,
-  interactive: boolean,
 ): SVGElement {
   if (shape === "circle") {
     const circle = createSvgElement("circle");
@@ -878,7 +639,7 @@ function createPointShapeElement(
     : shape === "diamond"
       ? `M${x} ${y - diamondHalf}L${x + diamondHalf} ${y}L${x} ${y + diamondHalf}L${x - diamondHalf} ${y}Z`
       : `M${x} ${triangleTop}L${x + triangleHalf} ${triangleBottom}L${x - triangleHalf} ${triangleBottom}Z`;
-  setAttrs(path, { d, class: className, "data-shape-interactive": interactive ? "true" : undefined });
+  setAttrs(path, { d, class: className });
   return path;
 }
 
@@ -887,7 +648,6 @@ export function renderCompositionStrip(svg: SVGSVGElement, geometry: Composition
   group.setAttribute("class", "cw-plot-composition-strip");
   geometry.segments.forEach((segment, index) => {
     const rect = createSvgElement("rect");
-    const interactive = segment.width > 0;
     setAttrs(rect, {
       x: segment.x,
       y: segment.y,
@@ -897,19 +657,10 @@ export function renderCompositionStrip(svg: SVGSVGElement, geometry: Composition
         "cw-plot-composition-segment",
         segment.datum.rampIndex !== undefined ? `cw-plot-ramp-${segment.datum.rampIndex}` : "",
         segment.datum.className ?? "",
-        segment.pinned ? "is-pinned" : "",
-        interactive ? "cw-plot-hover-target" : "is-zero",
+        segment.width > 0 ? "" : "is-zero",
       ].filter(Boolean).join(" "),
-      tabindex: interactive ? "-1" : undefined,
-      role: interactive ? "button" : undefined,
-      "aria-label": `${segment.datum.label}, ${segment.tooltipRows.join(", ")}`,
-      "aria-pressed": interactive ? String(segment.pinned) : undefined,
+      "aria-label": `${segment.title}, ${segment.details.join(", ")}`,
       "data-composition-index": index,
-      "data-pin-key": interactive ? segment.datum.key : undefined,
-      "data-plot-x": segment.x + segment.width / 2,
-      "data-plot-y": segment.y + segment.height / 2,
-      "data-tooltip-title": segment.tooltipTitle,
-      "data-tooltip-rows": segment.tooltipRows.join("\n"),
     });
     group.appendChild(rect);
     const entry = createSvgElement("g");
@@ -917,7 +668,6 @@ export function renderCompositionStrip(svg: SVGSVGElement, geometry: Composition
       "cw-plot-composition-entry",
       segment.datum.rampIndex !== undefined ? `cw-plot-ramp-${segment.datum.rampIndex}` : "",
       segment.datum.className ?? "",
-      segment.pinned ? "is-pinned" : "",
     ].filter(Boolean).join(" "));
     entry.dataset.segmentIndex = String(index);
     entry.dataset.segmentX = String(segment.x);
@@ -974,15 +724,9 @@ function renderDensityCells(svg: SVGSVGElement, geometry: DispersionPlaneGeometr
       width: cell.width,
       height: cell.height,
       rx: 0,
-      class: `cw-plot-density-cell ${cell.count > 0 ? "cw-plot-hover-target" : "is-zero"}`,
-      tabindex: cell.count > 0 ? "-1" : undefined,
-      role: cell.count > 0 ? "gridcell" : undefined,
+      class: `cw-plot-density-cell ${cell.count > 0 ? "" : "is-zero"}`.trim(),
       "data-grid-column": cell.column,
       "data-grid-row": cell.row,
-      "data-plot-x": cell.x + cell.width / 2,
-      "data-plot-y": cell.y + cell.height / 2,
-      "data-tooltip-title": cell.tooltipTitle,
-      "data-tooltip-rows": cell.tooltipRows.join("\n"),
       style: `fill: ${cell.fill}; opacity: ${cell.opacity};`,
     });
     group.appendChild(rect);
@@ -1042,35 +786,15 @@ function renderPlaneWitnesses(svg: SVGSVGElement, geometry: DispersionPlaneGeome
   const group = createSvgElement("g");
   group.setAttribute("class", "cw-plot-plane-witnesses");
   geometry.witnesses.forEach((witness, index) => {
-    if (witness.pinned) {
-      const ring = createSvgElement("circle");
-      setAttrs(ring, {
-        cx: witness.x,
-        cy: witness.y,
-        r: 8,
-        class: "cw-plot-plane-witness-pin-ring",
-        "aria-hidden": "true",
-      });
-      group.appendChild(ring);
-    }
     const mark = createPointShapeElement(
       "circle",
       witness.x,
       witness.y,
       0.7,
-      ["cw-plot-plane-witness", witness.pinned ? "is-pinned" : "", "cw-plot-hover-target"].filter(Boolean).join(" "),
-      true,
+      "cw-plot-plane-witness",
     );
     setAttrs(mark, {
-      tabindex: "-1",
-      role: "button",
-      "aria-label": witness.ariaLabel ?? witness.tooltipTitle ?? "",
-      "aria-pressed": String(Boolean(witness.pinned)),
-      "data-pin-key": witness.key,
-      "data-plot-x": witness.x,
-      "data-plot-y": witness.y,
-      "data-tooltip-title": witness.tooltipTitle ?? "",
-      "data-tooltip-rows": (witness.tooltipRows ?? []).join("\n"),
+      "aria-label": witness.ariaLabel,
       "data-point-shape": "circle",
       "data-witness-kind": witness.datum.kind,
       style: `--cw-plot-stagger: ${Math.min(index, 30) * 18}ms;`,
@@ -1091,46 +815,11 @@ function renderBars(svg: SVGSVGElement, bars: Array<PlotBarGeometry>, baseClass:
       width: bar.width,
       height: bar.height,
       rx: 2,
-      class: [
-        baseClass,
-        bar.className ?? "",
-        bar.pinned ? "is-pinned" : "",
-        "cw-plot-hover-target",
-      ].filter(Boolean).join(" "),
-      tabindex: "-1",
-      role: bar.key ? "button" : undefined,
-      "aria-label": bar.ariaLabel ?? bar.tooltipTitle ?? undefined,
-      "aria-pressed": bar.key ? String(Boolean(bar.pinned)) : undefined,
-      "data-pin-key": bar.key,
-      "data-plot-x": bar.x + bar.width / 2,
-      "data-plot-y": bar.y,
-      "data-tooltip-title": bar.tooltipTitle ?? "",
-      "data-tooltip-rows": (bar.tooltipRows ?? []).join("\n"),
+      class: baseClass,
+      "aria-label": bar.title,
       style: `--cw-plot-stagger: ${Math.min(index, 30) * 14}ms;`,
     });
     group.appendChild(rect);
-  });
-  svg.appendChild(group);
-}
-
-function renderMattrWitnessTicks(svg: SVGSVGElement, geometry: MattrDistributionGeometry): void {
-  const group = createSvgElement("g");
-  group.setAttribute("class", "cw-plot-mattr-witnesses");
-  geometry.witnessTicks.forEach((witness) => {
-    const line = createSvgElement("line");
-    setAttrs(line, {
-      x1: witness.x,
-      y1: witness.y1,
-      x2: witness.x,
-      y2: witness.y2,
-      class: "cw-plot-mattr-witness-tick cw-plot-hover-target",
-      tabindex: "-1",
-      "data-plot-x": witness.x,
-      "data-plot-y": witness.y2,
-      "data-tooltip-title": witness.tooltipTitle,
-      "data-tooltip-rows": witness.tooltipRows.join("\n"),
-    });
-    group.appendChild(line);
   });
   svg.appendChild(group);
 }
@@ -1145,8 +834,7 @@ function renderLabels(svg: SVGSVGElement, labels: PlotLabelGeometry[]): void {
       class: [
         "cw-plot-label",
         label.className ?? "",
-        label.pinned ? "is-pinned" : "",
-        label.priority !== undefined && label.priority <= 20 && !label.pinned ? "is-narrow-optional" : "",
+        label.priority !== undefined && label.priority <= 20 ? "is-narrow-optional" : "",
       ].filter(Boolean).join(" "),
       "text-anchor": label.anchor,
     });
@@ -1203,38 +891,6 @@ function renderFittedRange(svg: SVGSVGElement, range: PlotFittedRangeGeometry): 
   svg.appendChild(group);
 }
 
-function renderInteractionLayer(svg: SVGSVGElement, box: PlotBox, crosshairEnabled: boolean): void {
-  const group = createSvgElement("g");
-  group.setAttribute("class", "cw-plot-interaction-layer");
-  group.setAttribute("aria-hidden", "true");
-  svg.dataset.crosshairEnabled = String(crosshairEnabled);
-  if (crosshairEnabled) {
-    const vertical = createSvgElement("line");
-    setAttrs(vertical, {
-      class: "cw-plot-crosshair-x",
-      y1: box.margin.top,
-      y2: box.height - box.margin.bottom,
-    });
-    const horizontal = createSvgElement("line");
-    setAttrs(horizontal, {
-      class: "cw-plot-crosshair-y",
-      x1: box.margin.left,
-      x2: box.width - box.margin.right,
-    });
-    group.append(vertical, horizontal);
-  }
-  const tooltip = createSvgElement("g");
-  tooltip.setAttribute("class", "cw-plot-tooltip");
-  tooltip.setAttribute("aria-hidden", "true");
-  const tooltipBox = createSvgElement("rect");
-  tooltipBox.setAttribute("class", "cw-plot-tooltip-box");
-  const tooltipText = createSvgElement("text");
-  tooltipText.setAttribute("class", "cw-plot-tooltip-text");
-  tooltip.append(tooltipBox, tooltipText);
-  group.appendChild(tooltip);
-  svg.appendChild(group);
-}
-
 function renderLine(svg: SVGSVGElement, line: PlotLineGeometry): void {
   const element = createSvgElement("line");
   setAttrs(element, {
@@ -1260,76 +916,6 @@ function renderRect(
     class: rect.className,
   });
   svg.appendChild(element);
-}
-
-function updateHover(
-  svg: SVGSVGElement,
-  target: EventTarget | null,
-  crosshairX: SVGLineElement | null,
-  crosshairY: SVGLineElement | null,
-  tooltip: SVGGElement,
-  tooltipText: SVGTextElement,
-  tooltipBox: SVGRectElement,
-): void {
-  const marker = target instanceof Element ? target.closest<SVGElement>(".cw-plot-hover-target") : null;
-  if (!marker || !svg.contains(marker)) return;
-  const x = Number(marker.dataset.plotX);
-  const y = Number(marker.dataset.plotY);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-  svg.classList.add("is-hovering");
-  crosshairX?.setAttribute("x1", String(x));
-  crosshairX?.setAttribute("x2", String(x));
-  crosshairY?.setAttribute("y1", String(y));
-  crosshairY?.setAttribute("y2", String(y));
-  tooltipText.replaceChildren();
-  const rows = [marker.dataset.tooltipTitle ?? "", ...(marker.dataset.tooltipRows ?? "").split("\n")]
-    .map((row) => row.trim())
-    .filter(Boolean);
-  const maximumContentWidth = PLOT_TOOLTIP_MAX_WIDTH - PLOT_TOOLTIP_HORIZONTAL_PADDING;
-  const measure = (value: string) => measureTooltipText(tooltipText, value);
-  const visualLines = wrapPlotTooltipRows(rows, maximumContentWidth, measure);
-  visualLines.forEach((line, index) => {
-    const tspan = createSvgElement("tspan");
-    setAttrs(tspan, {
-      x: 8,
-      y: 16 + index * PLOT_TOOLTIP_LINE_HEIGHT,
-      class: line.title ? "cw-plot-tooltip-title" : "cw-plot-tooltip-row",
-      "data-tooltip-source-row": line.sourceRow,
-    });
-    tspan.textContent = line.text;
-    tooltipText.appendChild(tspan);
-  });
-  const measuredLineWidth = Math.max(0, ...visualLines.map((line) => measure(line.text)));
-  const width = Math.min(
-    PLOT_TOOLTIP_MAX_WIDTH,
-    Math.max(PLOT_TOOLTIP_MIN_WIDTH, measuredLineWidth + PLOT_TOOLTIP_HORIZONTAL_PADDING),
-  );
-  const height = visualLines.length * PLOT_TOOLTIP_LINE_HEIGHT + 10;
-  setAttrs(tooltipBox, { x: 0, y: 0, width, height, rx: 6 });
-  const plotWidth = Number(svg.viewBox.baseVal.width) || 720;
-  const plotHeight = Number(svg.viewBox.baseVal.height) || 360;
-  const edgeInset = 4;
-  const preferredX = x + width + 18 > plotWidth ? x - width - 12 : x + 12;
-  const preferredY = y + height + 18 > plotHeight ? y - height - 12 : y + 12;
-  const tooltipX = Math.min(plotWidth - width - edgeInset, Math.max(edgeInset, preferredX));
-  const tooltipY = Math.min(plotHeight - height - edgeInset, Math.max(edgeInset, preferredY));
-  tooltip.setAttribute("transform", `translate(${tooltipX} ${tooltipY})`);
-  tooltip.setAttribute("aria-hidden", "false");
-}
-
-function measureTooltipText(text: SVGTextElement, value: string): number {
-  const witness = createSvgElement("tspan");
-  witness.setAttribute("class", "cw-plot-tooltip-title");
-  witness.textContent = value;
-  text.appendChild(witness);
-  try {
-    const measured = witness.getComputedTextLength();
-    return measured > 0 ? measured : Array.from(value).length * 7.2;
-  } catch {
-    return Array.from(value).length * 7.2;
-  } finally {
-    witness.remove();
-  }
 }
 
 function createSvgElement<K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[K] {

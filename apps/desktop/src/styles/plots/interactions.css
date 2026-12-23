@@ -1,103 +1,4 @@
-/* Plot hover, focus, tooltip, crosshair, animation, and reduced-motion rules. */
-
-.cw-plot-crosshair-x,
-.cw-plot-crosshair-y {
-  display: none;
-  stroke: var(--text-muted);
-  stroke-dasharray: 4 4;
-  stroke-opacity: 0.65;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.cw-plot-svg.is-hovering .cw-plot-crosshair-x,
-.cw-plot-svg.is-hovering .cw-plot-crosshair-y {
-  display: inline;
-}
-
-.cw-plot-tooltip {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion-fast) var(--motion-easing);
-}
-
-.cw-plot-tooltip[aria-hidden="false"] {
-  visibility: visible;
-  opacity: 1;
-}
-
-.cw-plot-tooltip-box {
-  fill: var(--cw-surface-elevated);
-  stroke: var(--border-color);
-  stroke-width: 1;
-}
-
-.cw-plot-tooltip-text {
-  fill: var(--text-color);
-  font-family: var(--cw-font-mono);
-  font-size: var(--cw-type-plot-tooltip-size);
-}
-
-.cw-plot-tooltip-title {
-  fill: var(--text-color);
-  font-weight: var(--cw-weight-semibold);
-}
-
-.cw-plot-tooltip-row {
-  fill: var(--text-muted);
-}
-
-.cw-plot-hover-target:hover,
-.cw-plot-hover-target:focus {
-  outline: none;
-}
-
-.cw-plot-ecdf-hit-target,
-.cw-plot-ecdf-hit-target:hover,
-.cw-plot-ecdf-hit-target:focus {
-  fill: transparent;
-  stroke: none;
-  opacity: 0;
-  pointer-events: all;
-  transform: none;
-}
-
-.cw-plot-point.cw-plot-hover-target:not(.is-lollipop):not(.is-pinned):hover,
-.cw-plot-point.cw-plot-hover-target:not(.is-lollipop):not(.is-pinned):focus {
-  stroke-width: 1.8;
-  transform: scale(1.04);
-}
-
-.cw-plot-hover-target[aria-pressed="true"]:focus-visible {
-  outline: none;
-  filter: drop-shadow(0 0 3px var(--cw-plot-selected, var(--cw-plot-ramp-4)));
-}
-
-.cw-plot-density-cell.cw-plot-hover-target:hover,
-.cw-plot-density-cell.cw-plot-hover-target:focus,
-.cw-plot-bar.cw-plot-hover-target:not(.is-pinned):hover,
-.cw-plot-bar.cw-plot-hover-target:not(.is-pinned):focus,
-.cw-plot-composition-segment.cw-plot-hover-target:not(.is-pinned):hover,
-.cw-plot-composition-segment.cw-plot-hover-target:not(.is-pinned):focus {
-  transform: none;
-  stroke: var(--cw-plot-selected, var(--cw-plot-ramp-4));
-  stroke-width: 1.4;
-}
-
-.cw-plot-point.is-lollipop.cw-plot-hover-target:not(.is-pinned):hover,
-.cw-plot-point.is-lollipop.cw-plot-hover-target:not(.is-pinned):focus,
-.cw-plot-mattr-witness-tick.cw-plot-hover-target:hover,
-.cw-plot-mattr-witness-tick.cw-plot-hover-target:focus {
-  stroke: var(--cw-plot-selected, var(--cw-plot-ramp-4));
-  stroke-width: 2;
-}
-
-.cw-plot-plane-witness.cw-plot-hover-target:not(.is-pinned):hover,
-.cw-plot-plane-witness.cw-plot-hover-target:not(.is-pinned):focus {
-  fill: var(--cw-plot-selected, var(--cw-theme-plot-target));
-  stroke: var(--panel-bg);
-}
+/* Animation of plot marks, their static export state, and reduced motion. */
 
 .cw-plot-animated-path {
   stroke-dasharray: 1;
@@ -135,10 +36,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cw-plot-tooltip {
-    transition: none;
-  }
-
   .cw-plot-svg.cw-plot-export-static,
   .cw-plot-svg.cw-plot-export-static * {
     transition: none;

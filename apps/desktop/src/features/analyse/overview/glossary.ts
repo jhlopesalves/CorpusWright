@@ -7,7 +7,6 @@ export interface OverviewGlossaryEntry {
   symbols?: Array<{ sym: string; def: string }>;
   interpretation?: string;
   limitations?: string[];
-  example?: string;
 }
 
 export const overviewGlossary = {
@@ -231,25 +230,6 @@ export const overviewGlossary = {
     limitations: [
       "Both axes are logarithmic, so equal screen distances represent multiplicative changes.",
       "The display series may be deterministically bounded even though each returned point remains an exact frequency count.",
-    ],
-  },
-  dispersionPlaneDensity: {
-    id: "dispersion-plane-density",
-    label: "dispersion-plane density",
-    explanation:
-      "Counts types within cells of logarithmic raw frequency and Gries's DP, separating the population field from selected lexical witnesses.",
-    latex: String.raw`c_{ij}=\left\lvert\{w:x_i\le\log_{10}f(w)<x_{i+1},\ y_j\le\mathrm{DP}(w)<y_{j+1}\}\right\rvert`,
-    detail: "The density field represents the complete bounded grid returned by Rust. Log density changes colour contrast, not cell membership or raw counts. Witnesses are selected deterministically to illustrate positions in the plane, not as a random or representative sample.",
-    symbols: [
-      { sym: String.raw`c_{ij}`, def: "Type count in frequency cell i and DP cell j." },
-      { sym: String.raw`f(w)`, def: "Raw frequency of type w." },
-      { sym: String.raw`\mathrm{DP}(w)`, def: "Gries's DP of type w." },
-    ],
-    interpretation:
-      "Read horizontal position as frequency, vertical position as concentration and colour strength as the number of types in that region. Witness marks sit above the density field as evidence, not as the population itself.",
-    limitations: [
-      "The grid fixes visual resolution; its cells are not natural vocabulary categories.",
-      "The default view uses continuous coordinates without dividing reference lines or validated categories.",
     ],
   },
   shannonEntropy: {

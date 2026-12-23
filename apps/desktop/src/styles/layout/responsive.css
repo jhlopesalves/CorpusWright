@@ -19,15 +19,6 @@
     gap: 4px;
   }
 
-  .document-length-header,
-  .document-length-row {
-    grid-template-columns: minmax(90px, 1fr) minmax(72px, 1fr) minmax(72px, max-content);
-  }
-
-  .document-length-share {
-    display: none;
-  }
-
   .concordance-table-wrap {
     overflow: visible;
   }
@@ -196,4 +187,3 @@
     white-space: normal;
   }
 }
-

@@ -99,9 +99,6 @@ export function validateVisualContracts({
   }
   const exportSource = typescriptSources.map(source => source.contents).join("\n");
   for (const [witness, label] of [
-    ['classList.remove("is-hovering")', "hover-state normalisation"],
-    [".cw-plot-crosshair-x", "crosshair removal"],
-    [".cw-plot-tooltip", "tooltip removal"],
     ["--cw-plot-stagger", "animation-delay sanitisation"],
     ["hasUnresolvedCssVariables", "unresolved-variable rejection"],
     ["normalizeComputedSvgPaint", "portable paint normalisation"],

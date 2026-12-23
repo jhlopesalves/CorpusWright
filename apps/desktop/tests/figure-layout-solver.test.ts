@@ -9,6 +9,7 @@ import {
 import {
   buildCompositionStripGeometry,
   buildDispersionGeometry,
+  placeLabels,
 } from "../src/plots/model.ts";
 
 const bounds = { x: 0, y: 0, width: 200, height: 120 };
@@ -78,6 +79,45 @@ assert(profile.cumulativeCallout);
 assert(profile.cumulativeCallout.y > profile.compositionStrip.y + profile.compositionStrip.height);
 assert(profile.box.margin.top > profile.cumulativeCallout.y + profile.cumulativeCallout.height);
 assert(profile.box.height < 700, "content-derived profile height must not become giant whitespace");
+
+const evenStrip = buildCompositionStripGeometry({
+  total: 100,
+  x: 10,
+  y: 20,
+  width: 500,
+  segments: [
+    { key: "a", label: "A", count: 20, rampIndex: 0 },
+    { key: "b", label: "B", count: 30, rampIndex: 2 },
+    { key: "c", label: "C", count: 50, rampIndex: 5 },
+  ],
+});
+assert.equal(evenStrip.segments.reduce((sum, segment) => sum + segment.width, 0), 500);
+assert.equal(evenStrip.segments.reduce((sum, segment) => sum + segment.datum.count, 0), 100);
+assert.throws(
+  () => buildCompositionStripGeometry({
+    total: 4,
+    x: 0,
+    y: 0,
+    width: 100,
+    segments: [
+      { key: "a", label: "A", count: 1, rampIndex: 0 },
+      { key: "b", label: "B", count: 2, rampIndex: 1 },
+    ],
+  }),
+  /expected 4/,
+);
+
+const placed = placeLabels(
+  [
+    { x: 20, y: 20, text: "low", priority: 1, candidates: [{ dx: 0, dy: 0, anchor: "start" }] },
+    { x: 50, y: 20, text: "none", candidates: [{ dx: 0, dy: 0, anchor: "start" }] },
+    { x: 80, y: 20, text: "high", priority: 10, candidates: [{ dx: 0, dy: 0, anchor: "start" }] },
+  ],
+  [],
+  { left: 0, top: 0, right: 200, bottom: 100 },
+  2,
+);
+assert.deepEqual(placed.map((label) => label.text), ["high", "low"], "labels are placed in order of priority, within their limit");
 
 const layoutSource = readFileSync(new URL("../src/plots/layout.ts", import.meta.url), "utf8");
 assert.match(layoutSource, /getComputedTextLength\(\)/);

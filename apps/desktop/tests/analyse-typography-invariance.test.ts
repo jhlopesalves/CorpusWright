@@ -38,12 +38,13 @@ const stableMarkup = html.slice(
 for (const witness of [
   'class="analyse-eyebrow">Analyse',
   '<h1 id="analyse-title">Analyse corpus</h1>',
-  'id="analyse-overview-title">Corpus overview',
   'id="analyse-build-button" class="primary-btn"',
   'id="analyse-build-note"',
 ]) {
   assert(stableMarkup.includes(witness), `Stable Analyse markup must retain ${witness}`);
 }
+
+assert(html.includes('<section id="corpus-view" class="corpus-view hidden" aria-label="Corpus">'), "The Corpus view must keep its name");
 
 const views = html.slice(html.indexOf('<nav id="view-navigation"'), html.indexOf("</nav>"));
 for (const [view, name] of [["prepare", "Prepare"], ["corpus", "Corpus"], ["words", "Words"], ["search", "Search"]]) {

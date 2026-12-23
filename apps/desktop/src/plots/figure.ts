@@ -1,13 +1,11 @@
 /**
- * Defines the semantic figure contract and mounts figure-level interaction state.
+ * Defines the frame of a documentation figure: its title, statistics, drawing, and caption.
  *
  * Plot models supply data and marks, the renderer owns SVG construction, and standalone export
  * resolves the current theme into portable paint values.
  */
-import {
-  attachPlotHover,
-  serializeSvgWithResolvedTokens,
-} from "./render";
+import { applyMountedFigureLayout } from "./layout";
+import { serializeSvgWithResolvedTokens } from "./render";
 import {
   expandViewBoxForContent,
   wrapSvgText,
@@ -15,14 +13,6 @@ import {
   type SvgViewBox,
 } from "./figure-text";
 
-import { saveSvgFile } from "./save-svg";
-import {
-  figurePaletteLabel,
-  type FigurePaletteMode,
-  type OverviewFigureControllerContract,
-} from "./figure-workbench";
-
-const FIGURE_COLLAPSE_STORAGE_KEY = "corpuswright.overview.figureCollapse";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const FIGURE_IDENTITY_HORIZONTAL_PADDING = 12;
 const FIGURE_IDENTITY_PLOT_GAP = 14;
@@ -38,25 +28,8 @@ export interface OverviewFigureOptions {
   captionStats: string;
   captionDetail?: string;
   captionReading: string;
-  controls?: HTMLElement;
-  explanation?: HTMLElement;
-  controller?: OverviewFigureControllerContract;
-  onPinChange?: (key: string, pinned: boolean) => void;
-  onClearPins?: () => void;
-  exportMetadata?: () => string[];
   layoutFamily?: "standard" | "profile" | "plane";
   renderSvg: () => SVGSVGElement;
-}
-
-export interface SegmentedControlOption<TValue extends string> {
-  value: TValue;
-  label: string;
-}
-
-export interface OverviewFigureTextUpdate {
-  subtitle?: string;
-  captionStats?: string;
-  captionReading?: string;
 }
 
 export function createOverviewFigure(options: OverviewFigureOptions): HTMLElement {
@@ -85,43 +58,13 @@ export function createOverviewFigure(options: OverviewFigureOptions): HTMLElemen
   appendCaptionStats(stats, options.captionStats);
   titleBlock.append(title, subtitle, stats);
 
-  const actions = document.createElement("div");
-  actions.className = "cw-overview-figure-actions";
-
-  const exportButton = document.createElement("button");
-  exportButton.type = "button";
-  exportButton.className = "cw-overview-figure-action cw-overview-figure-export";
-  exportButton.title = "Export SVG";
-  exportButton.setAttribute("aria-label", `Export ${options.title} as SVG`);
-  exportButton.textContent = "Export SVG";
-
-  const collapseButton = document.createElement("button");
-  collapseButton.type = "button";
-  collapseButton.className = "cw-overview-figure-action cw-overview-figure-collapse";
-  collapseButton.title = "Collapse figure";
-  collapseButton.setAttribute("aria-label", `Collapse ${options.title}`);
-
-  const collapseLabel = document.createElement("span");
-  collapseLabel.textContent = "Collapse";
-  collapseButton.appendChild(collapseLabel);
-  const clearPinsButton = document.createElement("button");
-  clearPinsButton.type = "button";
-  clearPinsButton.className = "cw-overview-figure-action cw-overview-figure-clear-pins";
-  clearPinsButton.textContent = "Clear pins";
-  clearPinsButton.hidden = !(options.controller?.pins.size);
-  actions.append(clearPinsButton, exportButton, collapseButton);
-  header.append(titleBlock, actions);
+  header.append(titleBlock);
 
   const body = document.createElement("div");
   body.className = "cw-overview-figure-body";
   body.dataset.figureSvgMount = "true";
-  replaceFigureSvgElement(body, initialSvg);
-  clearPinsButton.addEventListener("click", () => {
-    options.controller?.clearPins();
-    replaceFigureSvgElement(body, options.renderSvg());
-    syncClearPinsAction(clearPinsButton, options.controller);
-    options.onClearPins?.();
-  });
+  body.appendChild(initialSvg);
+  void document.fonts.ready.then(() => applyMountedFigureLayout(initialSvg));
 
   const caption = document.createElement("figcaption");
   caption.className = "cw-overview-figure-caption";
@@ -136,170 +79,11 @@ export function createOverviewFigure(options: OverviewFigureOptions): HTMLElemen
   if (detail) caption.append(detail);
   caption.append(reading);
 
-  const explanation = options.explanation;
-  if (explanation) explanation.classList.add("cw-overview-figure-explanation");
-
-  const collapsed = readCollapsedFigures().has(options.id);
-  setFigureCollapsed(figure, collapseButton, collapseLabel, options.title, collapsed);
-
-  collapseButton.addEventListener("click", () => {
-    const next = !figure.classList.contains("is-collapsed");
-    const collapsedFigures = readCollapsedFigures();
-    if (next) collapsedFigures.add(options.id);
-    else collapsedFigures.delete(options.id);
-    writeCollapsedFigures(collapsedFigures);
-    setFigureCollapsed(figure, collapseButton, collapseLabel, options.title, next);
-  });
-
-  const exportDialog = createExportDialog(figure, options.id);
-  exportButton.addEventListener("click", () => exportDialog.showModal());
-
-  figure.addEventListener("cw-plot-pin-toggle", (event) => {
-    if (!(event instanceof CustomEvent) || typeof event.detail?.key !== "string") return;
-    const controller = options.controller;
-    if (!controller) return;
-    const pinned = controller.togglePin(event.detail.key);
-    replaceFigureSvgElement(body, options.renderSvg());
-    syncClearPinsAction(clearPinsButton, controller);
-    options.onPinChange?.(event.detail.key, pinned);
-  });
-
-  figure.appendChild(header);
-  if (options.controls) {
-    options.controls.classList.add("cw-overview-figure-controls");
-    const controlRow = document.createElement("div");
-    controlRow.className = "cw-overview-figure-control-row";
-    controlRow.appendChild(options.controls);
-    figure.appendChild(controlRow);
-  }
-  figure.append(body, caption);
-  if (explanation) figure.appendChild(explanation);
-  figure.appendChild(exportDialog);
+  figure.append(header, body, caption);
   return figure;
 }
 
-export function replaceFigureSvg(
-  figure: HTMLElement,
-  svg: SVGSVGElement,
-  textUpdate?: OverviewFigureTextUpdate,
-): void {
-  const mount = figure.querySelector<HTMLElement>("[data-figure-svg-mount='true']");
-  if (!mount) return;
-  const previous = figureMetadata.get(figure);
-  const options = previous && textUpdate ? { ...previous, ...textUpdate } : previous;
-  if (options && textUpdate) {
-    figureMetadata.set(figure, options);
-    refreshFigureText(figure, options);
-  }
-  replaceFigureSvgElement(mount, svg);
-  const clearPins = figure.querySelector<HTMLButtonElement>(".cw-overview-figure-clear-pins");
-  if (clearPins) syncClearPinsAction(clearPins, options?.controller);
-}
-
-function refreshFigureText(figure: HTMLElement, options: OverviewFigureOptions): void {
-  figure.setAttribute("aria-label", `${options.title}. ${options.subtitle}`);
-  const titleBlock = figure.querySelector<HTMLElement>(".cw-overview-figure-title-block");
-  if (titleBlock) titleBlock.setAttribute("aria-label", `${options.title}. ${options.subtitle}`);
-  const subtitle = figure.querySelector<HTMLElement>(".cw-overview-figure-subtitle");
-  if (subtitle) subtitle.textContent = options.subtitle;
-  const stats = figure.querySelector<HTMLElement>(".cw-overview-figure-stats");
-  if (stats) {
-    stats.replaceChildren();
-    appendCaptionStats(stats, options.captionStats);
-  }
-  const reading = figure.querySelector<HTMLElement>(".cw-overview-figure-caption-reading:last-child");
-  if (reading) reading.textContent = options.captionReading;
-}
-
-export function createOverviewSegmentedControl<TValue extends string>(
-  label: string,
-  options: Array<SegmentedControlOption<TValue>>,
-  initialValue: TValue,
-  onChange: (value: TValue) => void,
-): HTMLElement {
-  const field = document.createElement("div");
-  field.className = "cw-overview-control-field cw-overview-segmented-field";
-  field.appendChild(createControlLabel(label));
-  const group = document.createElement("div");
-  group.className = "cw-overview-segmented-control";
-  group.setAttribute("role", "group");
-  group.setAttribute("aria-label", label);
-  for (const option of options) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "cw-overview-segment";
-    button.textContent = option.label;
-    button.dataset.value = option.value;
-    button.setAttribute("aria-pressed", String(option.value === initialValue));
-    button.addEventListener("click", () => {
-      for (const sibling of group.querySelectorAll<HTMLButtonElement>(".cw-overview-segment")) {
-        sibling.setAttribute("aria-pressed", String(sibling === button));
-      }
-      onChange(option.value);
-    });
-    group.appendChild(button);
-  }
-  field.appendChild(group);
-  return field;
-}
-
-export function createOverviewRangeControl(
-  label: string,
-  options: {
-    minimum: number;
-    maximum: number;
-    step: number;
-    initialValue: number;
-    onInput?: (value: number) => void;
-    onChange: (value: number) => void;
-  },
-): HTMLElement {
-  const field = createControlField(label);
-  field.classList.add("cw-overview-range-control");
-  const range = document.createElement("input");
-  range.type = "range";
-  range.min = String(options.minimum);
-  range.max = String(options.maximum);
-  range.step = String(options.step);
-  range.value = String(options.initialValue);
-  range.setAttribute("aria-label", `${label} slider`);
-  const number = document.createElement("input");
-  number.type = "number";
-  number.min = range.min;
-  number.max = range.max;
-  number.step = range.step;
-  number.value = range.value;
-  number.className = "cw-overview-control-number";
-  number.setAttribute("aria-label", `${label} value`);
-  const clamp = (value: number) => Math.min(options.maximum, Math.max(options.minimum, value));
-  range.addEventListener("input", () => {
-    number.value = range.value;
-    options.onInput?.(Number(range.value));
-  });
-  range.addEventListener("change", () => options.onChange(Number(range.value)));
-  number.addEventListener("change", () => {
-    const value = clamp(Number(number.value));
-    number.value = String(value);
-    range.value = String(value);
-    options.onChange(value);
-  });
-  field.append(range, number);
-  return field;
-}
-
-export function createOverviewResetAction(label: string, onReset: () => void): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "cw-overview-figure-action cw-overview-reset-action";
-  button.textContent = label;
-  button.addEventListener("click", onReset);
-  return button;
-}
-
-export function overviewFigureSvgString(
-  figure: HTMLElement,
-  paletteMode: FigurePaletteMode = "theme",
-): string | null {
+export function overviewFigureSvgString(figure: HTMLElement): string | null {
   const svg = figure.querySelector<SVGSVGElement>(".cw-plot-svg");
   const options = figureMetadata.get(figure);
   if (!svg || !options) return null;
@@ -307,72 +91,15 @@ export function overviewFigureSvgString(
   prepareStaticExportClone(exportedSvg);
   const exportMount = document.createElement("div");
   exportMount.className = "cw-plot-export-mount";
-  exportMount.dataset.figurePalette = paletteMode;
   exportMount.style.setProperty("--cw-plot-export-width", `${svg.viewBox.baseVal.width || 720}px`);
   exportMount.appendChild(exportedSvg);
   figure.appendChild(exportMount);
   try {
-    decorateFigureSvg(exportedSvg, exportOptions(options, paletteMode));
+    decorateFigureSvg(exportedSvg, options);
     return serializeSvgWithResolvedTokens(exportedSvg);
   } finally {
     exportMount.remove();
   }
-}
-
-function exportOptions(
-  options: OverviewFigureOptions,
-  paletteMode: FigurePaletteMode,
-): OverviewFigureOptions {
-  const metadata = [
-    ...(options.controller?.exportMetadata() ?? []),
-    ...(options.exportMetadata?.() ?? []),
-  ];
-  if (paletteMode !== "theme") {
-    metadata.push(`palette ${figurePaletteLabel(paletteMode)}`);
-  }
-  return metadata.length === 0
-    ? options
-    : { ...options, captionStats: `${options.captionStats} · ${metadata.join(" · ")}` };
-}
-
-function replaceFigureSvgElement(mount: HTMLElement, svg: SVGSVGElement): void {
-  mount.replaceChildren(svg);
-  attachPlotHover(svg);
-}
-
-function setFigureCollapsed(
-  figure: HTMLElement,
-  button: HTMLButtonElement,
-  label: HTMLElement,
-  title: string,
-  collapsed: boolean,
-): void {
-  figure.classList.toggle("is-collapsed", collapsed);
-  button.setAttribute("aria-expanded", String(!collapsed));
-  button.title = collapsed ? "Expand figure" : "Collapse figure";
-  button.setAttribute("aria-label", collapsed ? `Expand ${title}` : `Collapse ${title}`);
-  label.textContent = collapsed ? "Expand" : "Collapse";
-}
-
-function syncClearPinsAction(
-  button: HTMLButtonElement,
-  controller: OverviewFigureControllerContract | undefined,
-): void {
-  button.hidden = !controller || controller.pins.size === 0;
-}
-
-function createControlLabel(label: string): HTMLSpanElement {
-  const element = document.createElement("span");
-  element.className = "cw-overview-control-label";
-  element.textContent = label;
-  return element;
-}
-
-function createControlField(label: string): HTMLElement {
-  const field = document.createElement("label");
-  field.className = "cw-overview-control-field";
-  field.appendChild(createControlLabel(label));
-  return field;
 }
 
 function decorateFigureSvg(svg: SVGSVGElement, options: OverviewFigureOptions): void {
@@ -460,26 +187,7 @@ function decorateFigureSvg(svg: SVGSVGElement, options: OverviewFigureOptions): 
 }
 
 function prepareStaticExportClone(svg: SVGSVGElement): void {
-  svg.classList.remove("is-hovering");
   svg.classList.add("cw-plot-export-static");
-  svg.removeAttribute("tabindex");
-  delete svg.dataset.plotNavigationReady;
-  for (const transient of svg.querySelectorAll(
-    ".cw-plot-crosshair-x, .cw-plot-crosshair-y, .cw-plot-tooltip, .cw-plot-ecdf-hit-targets",
-  )) {
-    transient.remove();
-  }
-  for (const target of svg.querySelectorAll<SVGElement>(".cw-plot-hover-target")) {
-    target.classList.remove("cw-plot-hover-target");
-    target.removeAttribute("tabindex");
-    target.removeAttribute("role");
-    target.removeAttribute("aria-pressed");
-    target.removeAttribute("data-plot-x");
-    target.removeAttribute("data-plot-y");
-    target.removeAttribute("data-tooltip-title");
-    target.removeAttribute("data-tooltip-rows");
-    target.removeAttribute("data-pin-key");
-  }
   for (const element of [svg, ...Array.from(svg.querySelectorAll<SVGElement>("*"))]) {
     const inlineStyle = element.getAttribute("style");
     if (inlineStyle === null) continue;
@@ -595,83 +303,4 @@ function createCaptionStatSpan(text: string, className: string): HTMLElement {
   span.className = className;
   span.textContent = text;
   return span;
-}
-
-function readCollapsedFigures(): Set<string> {
-  try {
-    const raw = localStorage.getItem(FIGURE_COLLAPSE_STORAGE_KEY);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed)
-      ? new Set(parsed.filter((value): value is string => typeof value === "string"))
-      : new Set();
-  } catch {
-    return new Set();
-  }
-}
-
-function writeCollapsedFigures(values: Set<string>): void {
-  try {
-    localStorage.setItem(FIGURE_COLLAPSE_STORAGE_KEY, JSON.stringify([...values].sort()));
-  } catch {
-    // Persistence is best-effort; the figure still works without storage.
-  }
-}
-
-function createExportDialog(figure: HTMLElement, figureId: string): HTMLDialogElement {
-  const dialog = document.createElement("dialog");
-  dialog.className = "cw-overview-export-dialog";
-  dialog.setAttribute("aria-labelledby", `${figureId}-export-heading`);
-  const form = document.createElement("form");
-  form.method = "dialog";
-  const heading = document.createElement("h5");
-  heading.id = `${figureId}-export-heading`;
-  heading.textContent = "Export SVG colours";
-  const choices = document.createElement("fieldset");
-  const legend = document.createElement("legend");
-  legend.textContent = "Colour mode";
-  choices.appendChild(legend);
-  const modes: Array<{ value: FigurePaletteMode; label: string }> = [
-    { value: "theme", label: "Current theme colours" },
-    { value: "colorBlind", label: "Colour-blind-safe colours" },
-    { value: "monochrome", label: "Monochrome / print" },
-  ];
-  for (const [index, mode] of modes.entries()) {
-    const choice = document.createElement("label");
-    const input = document.createElement("input");
-    input.type = "radio";
-    input.name = `${figureId}-export-palette`;
-    input.value = mode.value;
-    input.checked = index === 0;
-    choice.append(input, document.createTextNode(mode.label));
-    choices.appendChild(choice);
-  }
-  const actions = document.createElement("div");
-  actions.className = "cw-overview-export-dialog-actions";
-  const cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.textContent = "Cancel";
-  cancel.addEventListener("click", () => dialog.close());
-  const download = document.createElement("button");
-  download.type = "button";
-  download.textContent = "Download SVG";
-  download.addEventListener("click", () => {
-    const selected = form.querySelector<HTMLInputElement>("input[type='radio']:checked");
-    const paletteMode = (selected?.value ?? "theme") as FigurePaletteMode;
-    dialog.close();
-    void saveFigureSvg(figure, figureId, paletteMode);
-  });
-  actions.append(cancel, download);
-  form.append(heading, choices, actions);
-  dialog.appendChild(form);
-  return dialog;
-}
-
-async function saveFigureSvg(
-  figure: HTMLElement,
-  figureId: string,
-  paletteMode: FigurePaletteMode,
-): Promise<void> {
-  if (!figure.querySelector<SVGSVGElement>(".cw-plot-svg")) return;
-  await saveSvgFile(`${figureId}.svg`, () => overviewFigureSvgString(figure, paletteMode));
 }
