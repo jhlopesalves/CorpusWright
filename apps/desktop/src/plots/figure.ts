@@ -14,9 +14,8 @@ import {
   type SvgBounds,
   type SvgViewBox,
 } from "./figure-text";
-import { invoke, save } from "./export-ipc";
 
-import { dom } from "../app/dom";
+import { saveSvgFile } from "./save-svg";
 import {
   figurePaletteLabel,
   type FigurePaletteMode,
@@ -673,23 +672,6 @@ async function saveFigureSvg(
   figureId: string,
   paletteMode: FigurePaletteMode,
 ): Promise<void> {
-  const svg = figure.querySelector<SVGSVGElement>(".cw-plot-svg");
-  if (!svg) return;
-  const path = await save({
-    defaultPath: `${figureId}.svg`,
-    filters: [{ name: "SVG", extensions: ["svg"] }],
-  });
-  if (path === null) return;
-  try {
-    const content = overviewFigureSvgString(figure, paletteMode);
-    if (content === null) return;
-    await invoke("save_svg_file_command", {
-      path,
-      content,
-    });
-    dom.statusBar.textContent = `Saved SVG: ${path}`;
-  } catch (error) {
-    dom.statusBar.textContent = `SVG export error: ${error}`;
-    console.error("SVG export error", error);
-  }
+  if (!figure.querySelector<SVGSVGElement>(".cw-plot-svg")) return;
+  await saveSvgFile(`${figureId}.svg`, () => overviewFigureSvgString(figure, paletteMode));
 }
