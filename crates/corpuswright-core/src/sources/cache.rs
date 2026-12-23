@@ -260,11 +260,7 @@ impl ExtractionCache {
     /// Freeze the validated decisions for a processing operation. Raw extraction
     /// cache entries remain shared and retain their original extraction keys.
     pub fn for_preparation(&self, config: &CleaningConfig) -> Result<Self, String> {
-        let project = self
-            .project
-            .read()
-            .map_err(|_| "Preparation project is unavailable.".to_string())?
-            .clone();
+        let project = self.bound_project();
         let mut scoped = self.clone();
         if let Some(project) = project {
             if let Some(prepared) = &self.prepared
@@ -286,14 +282,17 @@ impl ExtractionCache {
         Ok(scoped)
     }
 
+    /// The bound project, without keeping the binding locked. Resolving decisions
+    /// reads the binding again while holding the project's own locks, so a caller
+    /// that waited for those locks with the binding still locked could stop everything
+    /// as soon as another project was being opened.
+    fn bound_project(&self) -> Option<Arc<ProjectPreparation>> {
+        self.project.read().unwrap().clone()
+    }
+
     /// Validate persisted decisions before serving an already-built analysis index.
     pub fn validate_preparation_digest(&self, config: &CleaningConfig) -> Result<(), String> {
-        match self
-            .project
-            .read()
-            .map_err(|_| "Preparation project is unavailable.".to_string())?
-            .as_ref()
-        {
+        match self.bound_project() {
             Some(project) => {
                 let current = project.validate_digest(config)?;
                 if let Some(prepared) = &self.prepared
@@ -314,14 +313,9 @@ impl ExtractionCache {
         &self,
         config: &CleaningConfig,
     ) -> Result<PreparationExclusionReport, String> {
-        let project = self
-            .project
-            .read()
-            .map_err(|_| "Preparation project is unavailable.".to_string())?
-            .clone()
-            .ok_or_else(|| {
-                "Load the project before reviewing preparation exclusions.".to_string()
-            })?;
+        let project = self.bound_project().ok_or_else(|| {
+            "Load the project before reviewing preparation exclusions.".to_string()
+        })?;
         project.report(config, self)
     }
 
@@ -353,11 +347,7 @@ impl ExtractionCache {
         record: &DocumentRecord,
         config: &CleaningConfig,
     ) -> Option<CacheEntry> {
-        self.project
-            .read()
-            .ok()?
-            .as_ref()?
-            .read_extraction(record, config)
+        self.bound_project()?.read_extraction(record, config)
     }
 
     /// Returns the text extracted for `record`, using the cache if possible.
@@ -431,7 +421,7 @@ impl ExtractionCache {
         cleaning_config: &CleaningConfig,
         entry: CacheEntry,
     ) {
-        if let Some(project) = self.project.read().unwrap().as_ref() {
+        if let Some(project) = self.bound_project() {
             project.invalidate();
         }
         let entry_bytes = cache_entry_bytes(&entry);
