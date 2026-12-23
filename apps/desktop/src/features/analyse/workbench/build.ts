@@ -37,6 +37,7 @@ import {
   pluralise,
   processedSourceCount,
   renderAnalyseWorkbench,
+  renderCorpusView,
 } from "./shell";
 import { renderFrequencyList, resetFrequencyCorpusState } from "./frequency";
 
@@ -471,20 +472,22 @@ async function refreshSurfaceAnalysisAfterAnnotationBuild(
     return;
   }
   const indices = annotationBuildRequestIndices();
+  const config = effectiveCleaningConfig();
   const builtOverview = await buildAnalysisCorpus(
     indices,
     state.currentCorpusVersion,
     analysisBuildSignature(),
-    effectiveCleaningConfig(),
+    config,
   );
   if (!annotationBuildGeneration.isCurrent(generation)) {
     return;
   }
-  const overview = await computeCorpusOverview(effectiveCleaningConfig()).catch(() => builtOverview);
+  const overview = await computeCorpusOverview(config).catch(() => builtOverview);
   if (!annotationBuildGeneration.isCurrent(generation)) {
     return;
   }
   state.analysisCorpus = overview;
+  state.analysisConfig = config;
   resetFrequencyCorpusState(false);
   annotationCacheAvailability = overview.annotationAvailable
     ? readyAnnotationCacheAvailability()
@@ -604,6 +607,7 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
 
   const indices = state.activeProject ? null : state.allFiles.map((_, index) => index);
   const buildSignature = analysisBuildSignature();
+  const config = effectiveCleaningConfig();
 
   analysisNotice = null;
 
@@ -632,13 +636,17 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
       indices,
       state.currentCorpusVersion,
       buildSignature,
-      effectiveCleaningConfig(),
+      config,
     );
     if (!analysisBuildGeneration.isCurrent(buildGeneration)) {
       return;
     }
-    const overview = await computeCorpusOverview(effectiveCleaningConfig()).catch(() => builtOverview);
+    const overview = await computeCorpusOverview(config).catch(() => builtOverview);
+    if (!analysisBuildGeneration.isCurrent(buildGeneration)) {
+      return;
+    }
     state.analysisCorpus = overview;
+    state.analysisConfig = config;
     resetFrequencyCorpusState();
     const sourceMessage = overview.population.usingSourceTextFallback > 0
       ? `Built from processed text with ${pluralise(overview.population.usingSourceTextFallback, "source")} using source-text fallback.`
@@ -726,21 +734,30 @@ export async function initialiseAnalysisBuildState(): Promise<void> {
     analysisBuildProgress = event.payload;
     const progressText = analysisBuildProgressText(event.payload);
     dom.statusBar.textContent = `Building surface analysis… ${progressText}`;
-    if (state.activeView !== "prepare") {
+    if (state.activeView === "corpus") {
+      renderCorpusView();
+    } else if (state.activeView !== "prepare") {
       renderAnalyseStatus();
     }
   });
 
   try {
-    const status = await getAnalysisBuildStatus(effectiveCleaningConfig());
+    const config = effectiveCleaningConfig();
+    const status = await getAnalysisBuildStatus(config);
     analysisBuildInProgress = status.state === "building";
     analysisBuildProgress = status.progress;
     if (status.state === "ready" && status.overview && !state.analysisCorpus) {
-      state.analysisCorpus = await computeCorpusOverview(effectiveCleaningConfig()).catch(() => status.overview);
+      state.analysisCorpus = await computeCorpusOverview(config).catch(() => status.overview);
+      state.analysisConfig = config;
     }
   } catch {
     // The Analyse screen remains usable even if startup status recovery is unavailable.
   }
+}
+
+/** Whether a build is running, and how far it has gone. */
+export function analysisBuildState(): { building: boolean; progress: AnalysisBuildProgress | null } {
+  return { building: analysisBuildInProgress, progress: analysisBuildProgress };
 }
 
 export function currentAnalysisNotice(): { kind: "info" | "warning"; message: string } | null {

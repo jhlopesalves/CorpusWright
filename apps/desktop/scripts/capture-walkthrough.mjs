@@ -192,7 +192,7 @@ async function frameSection(page, selector, topAllowance = 115) {
   await page.evaluate(`${target}.scrollIntoView({ block: "start", behavior: "instant" })`);
   await waitFor(page, `(() => {
     const bounds = ${target}.getBoundingClientRect();
-    const viewport = document.querySelector(".analyse-workbench").getBoundingClientRect();
+    const viewport = ${target}.closest(".corpus-view, .analyse-workbench").getBoundingClientRect();
     return bounds.top >= viewport.top - 1 && bounds.top < viewport.top + ${topAllowance}
       && bounds.bottom <= viewport.bottom + 1;
   })()`);
@@ -238,8 +238,8 @@ async function walkthrough(url, theme, family) {
     await waitFor(page, "document.querySelector('#processed-preview-content').innerText.includes('Flatland') && !document.querySelector('#processed-preview-content').innerText.includes('This eBook is for the use of anyone')");
     await capture(page, "03-cleaning", theme, family);
     await page.evaluate(nodeClick('[data-view="corpus"]'));
-    await page.evaluate(nodeClick("#analyse-build-button"));
-    await waitFor(page, "document.querySelector('#analyse-status-chip')?.innerText.includes('Built') && document.querySelector('[data-plot-id=overview-dispersion-plane]')", 120_000);
+    await page.evaluate(nodeClick(".corpus-do"));
+    await waitFor(page, "document.querySelectorAll('.corpus-figure').length === 9 && !document.querySelector('.corpus-figure.is-waiting')", 120_000);
     await page.evaluate(nodeClick('[data-view="words"]'));
     await page.evaluate(control("#frequency-search-input", "gutenberg", "input"));
     await page.evaluate(control("#frequency-match-mode", "exact"));
@@ -248,7 +248,7 @@ async function walkthrough(url, theme, family) {
     await waitFor(page, "document.querySelector('#frequency-table-body').innerText.toLowerCase().includes('gutenberg')");
     await capture(page, "04-counts", theme, family);
     await page.evaluate(nodeClick('[data-view="corpus"]'));
-    await frameSection(page, ".cw-overview-figure:has([data-plot-id=overview-dispersion-plane])");
+    await frameSection(page, '.corpus-figure[data-figure="bands"]');
     await capture(page, "05-dispersion", theme, family);
     await page.evaluate(nodeClick('[data-view="search"]'));
     await page.evaluate(control("#concordance-sort-1-select", "filePosition"));

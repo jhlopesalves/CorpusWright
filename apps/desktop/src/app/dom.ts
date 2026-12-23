@@ -12,6 +12,7 @@ export const dom = {
   welcomeScreen: getElement<HTMLElement>("welcome-screen"),
   projectWorkspace: getElement<HTMLElement>("project-workspace"),
   prepareWorkbench: getElement<HTMLElement>("prepare-workbench"),
+  corpusView: getElement<HTMLElement>("corpus-view"),
   analyseWorkbench: getElement<HTMLElement>("analyse-workbench"),
   appMenu: getElement<HTMLDivElement>("app-menu"),
   appMenuButton: getElement<HTMLButtonElement>("app-menu-button"),

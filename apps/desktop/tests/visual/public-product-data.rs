@@ -2,7 +2,8 @@
 use corpuswright_core::analysis::concordance::index::SurfaceIndexCancellationToken;
 use corpuswright_core::analysis::{
     AnalysisBuildOptions, CorpusOverviewContext, OverviewDistributionQuery, build_analysis_corpus,
-    cleaning_config_signature, query_frequency_list, query_overview_distribution,
+    cleaning_config_signature, query_analysis_documents, query_corpus_profile,
+    query_document_groups, query_frequency_list, query_overview_distribution, query_vocabulary_map,
     resolve_analysis_input,
 };
 use corpuswright_core::corpus::word_count::count_words_for_record;
@@ -172,6 +173,23 @@ fn main() -> Result<(), Box<dyn Error>> {
                     &serde_json::from_value::<OverviewDistributionQuery>(request["query"].clone())?,
                 )?)?
             }
+            "query_corpus_profile_command" => {
+                serde_json::to_value(query_corpus_profile(&analysis))?
+            }
+            "query_vocabulary_map_command" => serde_json::to_value(query_vocabulary_map(
+                &analysis,
+                request["minimumFrequency"].as_u64().unwrap_or(1),
+            ))?,
+            "query_document_groups_command" => {
+                serde_json::to_value(query_document_groups(&analysis))?
+            }
+            "query_analysis_documents_command" => serde_json::to_value(query_analysis_documents(
+                &analysis,
+                &serde_json::from_value(request["selection"].clone())?,
+                request["query"].as_str().unwrap_or_default(),
+                request["offset"].as_u64().unwrap_or(0) as usize,
+                request["limit"].as_u64().unwrap_or(500) as usize,
+            ))?,
             "query_frequency_list_command" => serde_json::to_value(query_frequency_list(
                 &analysis,
                 &serde_json::from_value::<FrequencyQuery>(request["query"].clone())?,

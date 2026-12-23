@@ -84,7 +84,7 @@
         <nav id="view-navigation" class="frame-views" aria-label="Views">
           <button class="frame-view" type="button" data-view="prepare" aria-controls="prepare-workbench" disabled>Prepare</button>
           <span class="frame-divider" aria-hidden="true"></span>
-          <button class="frame-view" type="button" data-view="corpus" aria-controls="analyse-overview-pane" disabled>Corpus</button>
+          <button class="frame-view" type="button" data-view="corpus" aria-controls="corpus-view" disabled>Corpus</button>
           <span class="frame-divider" aria-hidden="true"></span>
           <button class="frame-view" type="button" data-view="words" aria-controls="frequency-list-pane" disabled>Words</button>
           <button class="frame-view" type="button" data-view="search" aria-controls="concordance-pane" disabled>Search</button>
@@ -223,6 +223,7 @@
         </div>
         </section>
       </div>
+      <section id="corpus-view" class="corpus-view hidden" aria-label="Corpus"></section>
       <section id="analyse-workbench" class="analyse-workbench hidden" role="region" aria-labelledby="analyse-title">
         <div class="analyse-content">
           <header class="analyse-header">
