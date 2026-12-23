@@ -23,17 +23,18 @@ use corpuswright_core::analysis::{
     CorpusOverviewFindingSeverity, CorpusOverviewFrequencyConcentration,
     CorpusOverviewLexicalSpectrum, CorpusOverviewMattrDistribution, CorpusOverviewPopulation,
     CorpusOverviewRankFrequency, CorpusOverviewReading, CorpusOverviewTotals,
-    CorpusOverviewVocabularyGrowth, CoverageTargetCrossing, CumulativeCoveragePoint,
-    DispersionProfileBucket, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
-    FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage,
-    FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
-    FrequencyTokenClass, LengthHistogramBin, LexFrequencyRow, MattrWitness,
-    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    CorpusOverviewVocabularyGrowth, CorpusProfile, CoverageCurvePoint, CoverageTargetCrossing,
+    CumulativeCoveragePoint, DispersionBand, DispersionPercentiles, DispersionProfileBucket,
+    DispersionRosterEntry, DispersionWitness, DispersionWitnessKind, FrequencyGroupMode,
+    FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage, FrequencyQuery,
+    FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem, FrequencyTokenClass,
+    LengthHistogramBin, LexFrequencyRow, MattrWitness, OverviewDistributionBin,
+    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
     OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
     OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
-    PosFrequencyRow, RankFrequencyPoint, SortDirection, TermDistributionItem, TermDistributionPage,
-    UniversalType, VocabularyGrowthPoint,
+    PosFrequencyRow, ProfileType, ProfileTypeList, RankFrequencyPoint, SortDirection,
+    TermDistributionItem, TermDistributionPage, UniversalType, VocabularyGrowthPoint,
 };
 use corpuswright_core::corpus::preview::{
     CombinedPreview, FilePreview, PreviewWarning, PreviewWarningKind,
@@ -1079,6 +1080,47 @@ fn main() {
             name: "TermDistributionItem",
             file: "TermDistributionItem",
         }],
+        &[],
+    );
+    export_type::<CoverageCurvePoint>(&out_dir, &[], &[]);
+    export_type::<DispersionPercentiles>(&out_dir, &[], &[]);
+    export_type::<DispersionBand>(
+        &out_dir,
+        &[TypeImport {
+            name: "DispersionPercentiles",
+            file: "DispersionPercentiles",
+        }],
+        &[],
+    );
+    export_type::<ProfileType>(&out_dir, &[], &[]);
+    export_type::<ProfileTypeList>(
+        &out_dir,
+        &[TypeImport {
+            name: "ProfileType",
+            file: "ProfileType",
+        }],
+        &[],
+    );
+    export_type::<CorpusProfile>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "FrequencySpectrumPoint",
+                file: "FrequencySpectrumPoint",
+            },
+            TypeImport {
+                name: "CoverageCurvePoint",
+                file: "CoverageCurvePoint",
+            },
+            TypeImport {
+                name: "DispersionBand",
+                file: "DispersionBand",
+            },
+            TypeImport {
+                name: "ProfileTypeList",
+                file: "ProfileTypeList",
+            },
+        ],
         &[],
     );
     export_type::<corpuswright_core::analysis::ConcordancePhase>(&out_dir, &[], &[]);

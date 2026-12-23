@@ -51,6 +51,7 @@ import type {
   UniversalType as GeneratedUniversalType,
   VocabularyGrowthPoint as GeneratedVocabularyGrowthPoint,
 } from "../../generated/CorpusOverview.js";
+import type { CorpusProfile as GeneratedCorpusProfile } from "../../generated/CorpusProfile.js";
 import type { CoverageTargetCrossing as GeneratedCoverageTargetCrossing } from "../../generated/CoverageTargetCrossing.js";
 import type { CompareExpressionsQuery as GeneratedCompareExpressionsQuery } from "../../generated/CompareExpressionsQuery.js";
 import type { CompareExpressionsResult as GeneratedCompareExpressionsResult } from "../../generated/CompareExpressionsResult.js";
@@ -154,6 +155,7 @@ export type CorpusOverviewFinding = GeneratedCorpusOverviewFinding;
 export type CorpusOverviewReading = GeneratedCorpusOverviewReading;
 export type CorpusOverviewBuild = GeneratedCorpusOverviewBuild;
 export type CorpusOverview = GeneratedCorpusOverview;
+export type CorpusProfile = GeneratedCorpusProfile;
 
 export interface AnalysisBuildProgress {
   filesDone: number;
@@ -257,6 +259,10 @@ export function getAnalysisBuildStatus(cleaningConfig: CleaningConfig): Promise<
 
 export function computeCorpusOverview(cleaningConfig: CleaningConfig): Promise<CorpusOverview> {
   return invoke<CorpusOverview>("compute_corpus_overview_command", { cleaningConfig });
+}
+
+export function queryCorpusProfile(cleaningConfig: CleaningConfig): Promise<CorpusProfile> {
+  return invoke<CorpusProfile>("query_corpus_profile_command", { cleaningConfig });
 }
 
 export function queryOverviewDistribution(

@@ -10,17 +10,17 @@ use crate::features::sources::{project_annotation_cache_dir, resolve_analysis_in
 use crate::runtime::config::DesktopRuntimeConfig;
 use crate::runtime::sync::{read_checked, write_checked};
 use corpuswright_core::analysis::{
-    AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildProgress, AnalysisDocumentPage,
-    AnalysisDocumentSelection, AnnotatedFrequencyQuery, AnnotatedFrequencyResult,
-    AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions, CorpusOverview,
-    CorpusOverviewContext, FrequencyGroupMode, FrequencyPage, FrequencyQuery,
-    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery, OverviewDistributionQuery,
-    OverviewDistributionResult, TermDistributionPage, TermDistributionQuery,
-    annotation_cache_availability_for_corpus, build_analysis_corpus,
+    AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildProgress, AnalysisCorpus,
+    AnalysisDocumentPage, AnalysisDocumentSelection, AnnotatedFrequencyQuery,
+    AnnotatedFrequencyResult, AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions,
+    CorpusOverview, CorpusOverviewContext, CorpusProfile, FrequencyGroupMode, FrequencyPage,
+    FrequencyQuery, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    OverviewDistributionQuery, OverviewDistributionResult, TermDistributionPage,
+    TermDistributionQuery, annotation_cache_availability_for_corpus, build_analysis_corpus,
     build_and_write_annotation_cache_with_reusable_surface_corpus, cleaning_config_signature,
     query_analysis_documents, query_annotated_frequency, query_annotated_term_distribution,
-    query_frequency_list, query_overview_distribution, query_overview_distribution_evidence,
-    query_term_distribution,
+    query_corpus_profile, query_frequency_list, query_overview_distribution,
+    query_overview_distribution_evidence, query_term_distribution,
 };
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
@@ -418,6 +418,38 @@ pub(crate) fn compute_corpus_overview_command(
     compute_corpus_overview(&analysis, &cleaning_config)
 }
 
+/// Owned input for the profile of the whole corpus. The command and the tests both build it with
+/// [`prepare_corpus_profile`].
+pub(crate) struct CorpusProfileRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+}
+
+pub(crate) fn prepare_corpus_profile(
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<CorpusProfileRequest, String> {
+    Ok(CorpusProfileRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+    })
+}
+
+impl CorpusProfileRequest {
+    pub(crate) fn run(self) -> CorpusProfile {
+        query_corpus_profile(&self.analysis_corpus)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_corpus_profile_command(
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<CorpusProfile, String> {
+    let request = prepare_corpus_profile(&cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Corpus profile query task failed: {error}"))
+}
+
 #[tauri::command]
 pub(crate) async fn query_frequency_list_command(
     query: FrequencyQuery,
@@ -603,6 +635,7 @@ pub(crate) async fn query_annotated_term_distribution_command(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use corpuswright_core::analysis::resolve_analysis_input;
     use corpuswright_core::corpus::DocumentType;
     use corpuswright_core::preparation::cleaning::PdfOcrQuality;
     use corpuswright_core::project::sources::{
@@ -610,6 +643,7 @@ mod tests {
     };
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::atomic::AtomicBool;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn unique_temp_dir(label: &str) -> PathBuf {
@@ -637,6 +671,106 @@ mod tests {
             pdf_profile: profile,
             ocr_quality: Some(PdfOcrQuality::Balanced),
         }
+    }
+
+    fn ready_analysis_state(
+        texts: &[(&str, &str)],
+        cleaning_config: &CleaningConfig,
+    ) -> AnalysisState {
+        let text_by_name = texts.iter().copied().collect::<HashMap<_, _>>();
+        let records = texts
+            .iter()
+            .map(|(name, _)| DocumentRecord {
+                document_type: DocumentType::Text,
+                ocr_quality: None,
+                ..pdf_record(name, None, None)
+            })
+            .collect::<Vec<_>>();
+        let analysis_corpus = build_analysis_corpus(
+            &records,
+            AnalysisBuildOptions {
+                built_at: "2026-12-23T12:00:00Z".to_string(),
+                build_signature: "whole-corpus-test".to_string(),
+                processing_config_signature: cleaning_config_signature(cleaning_config),
+                overview_context: CorpusOverviewContext::default(),
+                udpipe_model_dir: None,
+                force_compute_hashes: false,
+                language_overrides: HashMap::new(),
+                tokenization: TokenizationConfig::default(),
+                annotation_cache_root: None,
+            },
+            &AtomicBool::new(false),
+            |record| {
+                let text = text_by_name[record.source_path.to_str().unwrap()];
+                Ok(resolve_analysis_input(
+                    record,
+                    cleaning_config,
+                    |_, _| Ok(text.to_string()),
+                    |_, _| Ok(text.to_string()),
+                ))
+            },
+            |_| {},
+        )
+        .unwrap();
+        let analysis = AnalysisState::new();
+        {
+            let mut inner = analysis.inner.write().unwrap();
+            inner.state = AnalysisBuildStateKind::Ready;
+            inner.corpus = Some(Arc::new(analysis_corpus));
+        }
+        analysis
+    }
+
+    /// Asserts that a command refuses a missing and a stale analysis with the messages of the
+    /// frequency list, whose command calls [`AnalysisState::corpus`] directly.
+    fn assert_requires_current_analysis<Prepared>(
+        prepare: impl Fn(&CleaningConfig, &AnalysisState) -> Result<Prepared, String>,
+    ) {
+        let cleaning = CleaningConfig::default();
+        let changed = CleaningConfig {
+            lowercase: !cleaning.lowercase,
+            ..cleaning.clone()
+        };
+        let missing = AnalysisState::new();
+        let stale = ready_analysis_state(&[("a.txt", "one two")], &cleaning);
+        for (config, analysis, expected) in [
+            (
+                &cleaning,
+                &missing,
+                "Build the analysis corpus before querying it.",
+            ),
+            (
+                &changed,
+                &stale,
+                "The analysis corpus is stale because processing settings changed. Rebuild it before querying.",
+            ),
+        ] {
+            let error = prepare(config, analysis).err().unwrap();
+            assert_eq!(error, expected);
+            assert_eq!(error, analysis.corpus(config).unwrap_err());
+        }
+        assert!(prepare(&cleaning, &stale).is_ok());
+    }
+
+    #[test]
+    fn corpus_profile_requires_a_current_analysis() {
+        assert_requires_current_analysis(prepare_corpus_profile);
+    }
+
+    #[test]
+    fn corpus_profile_describes_the_whole_analysis() {
+        let cleaning = CleaningConfig::default();
+        let analysis = ready_analysis_state(
+            &[("a.txt", "one two two"), ("b.txt", "two 3 one four five")],
+            &cleaning,
+        );
+        let profile = prepare_corpus_profile(&cleaning, &analysis).unwrap().run();
+
+        assert_eq!(profile.document_lengths, [3, 5]);
+        assert_eq!(profile.coverage_curve[0].token, "two");
+        assert_eq!(profile.coverage_curve.last().unwrap().cumulative_share, 1.0);
+        assert_eq!(profile.numeric_only_types.total_count, 1);
+        assert_eq!(profile.widespread_types.total_count, 2);
     }
 
     #[test]

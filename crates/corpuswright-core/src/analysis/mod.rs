@@ -9,12 +9,14 @@ mod build;
 mod collocation;
 mod compare;
 pub mod concordance;
+mod corpus_profile;
 mod distribution;
 mod frequency;
 mod input;
 mod overview;
 mod overview_distribution;
 mod shared;
+mod vocabulary;
 
 pub(crate) use build::compare_document_records;
 pub use build::{
@@ -64,6 +66,11 @@ pub use concordance::{
     search_concordance_documents, search_concordance_documents_routed,
     search_concordance_documents_routed_provider,
     search_concordance_documents_routed_scan_provider,
+};
+
+pub use corpus_profile::{
+    CorpusProfile, CoverageCurvePoint, DispersionBand, DispersionPercentiles, ProfileType,
+    ProfileTypeList, query_corpus_profile,
 };
 
 pub use distribution::{

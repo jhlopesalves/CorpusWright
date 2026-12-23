@@ -51,6 +51,18 @@ impl Default for TokenizationConfig {
     }
 }
 
+impl TokenizationConfig {
+    /// Returns the type key of a surface form; two surfaces are one type when their keys match.
+    pub fn aggregation_key(&self, surface: &str) -> String {
+        if !self.fold_aggregation_keys {
+            return surface.to_string();
+        }
+        match self.normalization {
+            UnicodeNormalizationForm::Nfc => surface.nfc().collect::<String>().to_lowercase(),
+        }
+    }
+}
+
 /// Tokeniser identity and policy written to the export manifest.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -95,15 +107,7 @@ pub struct Token<'text> {
 impl Token<'_> {
     /// Returns the stable type key used by frequency and diversity measures.
     pub fn aggregation_key(&self, config: &TokenizationConfig) -> String {
-        if config.fold_aggregation_keys {
-            match config.normalization {
-                UnicodeNormalizationForm::Nfc => {
-                    self.surface.nfc().collect::<String>().to_lowercase()
-                }
-            }
-        } else {
-            self.surface.to_string()
-        }
+        config.aggregation_key(self.surface)
     }
 
     /// Prepare's user-facing word count excludes standalone punctuation.
