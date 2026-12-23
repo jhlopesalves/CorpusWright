@@ -10,6 +10,9 @@ use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactScanConfig, RepeatedArtifactScanError, RepeatedArtifactScanReport,
     scan_repeated_artifacts_report_with_cancel_cache_and_progress,
 };
+use corpuswright_core::preparation::repeated_passages::{
+    PassageScanConfig, RepeatedPassageReport, scan_repeated_passages,
+};
 use corpuswright_core::project::sources::{
     ProjectSourceProcessingResult, ProjectSourceSelectionDescriptor,
     update_project_source_processing_results,
@@ -235,25 +238,16 @@ pub(crate) fn scan_repeated_artifacts_command(
     inventory: tauri::State<'_, project::ProjectSourceInventoryState>,
     window: Window,
 ) -> Result<RepeatedArtifactScanReport, RepeatedArtifactScanError> {
-    let records = if let (Some(root_path), Some(selection_query)) = (root_path, all_matching_query)
-    {
-        let root = project::validated_project_root(&root_path)?;
-        let paths = inventory.matching_paths(
-            &root,
-            &selection_query,
-            excluded_source_ids.as_deref().unwrap_or_default(),
-        )?;
-        corpus.records_for_paths(paths, corpus_version)?
-    } else if let Some(paths) = source_paths {
-        corpus.records_for_paths(
-            paths.into_iter().map(PathBuf::from).collect(),
-            corpus_version,
-        )?
-    } else if let Some(indices) = indices {
-        corpus.records_for_indices(&indices, corpus_version)?
-    } else {
-        corpus.all_records_and_root(corpus_version)?.0
-    };
+    let records = preparation_records(
+        indices,
+        source_paths,
+        root_path,
+        all_matching_query,
+        excluded_source_ids,
+        corpus_version,
+        &corpus,
+        &inventory,
+    )?;
     let cancellation = state.cancel.begin();
     let result = scan_repeated_artifacts_report_with_cancel_cache_and_progress(
         &records,
@@ -275,4 +269,77 @@ pub(crate) fn cancel_repeated_artifacts_command(
 ) -> Result<(), String> {
     state.cancel.cancel();
     Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn preparation_records(
+    indices: Option<Vec<usize>>,
+    source_paths: Option<Vec<String>>,
+    root_path: Option<String>,
+    all_matching_query: Option<String>,
+    excluded_source_ids: Option<Vec<String>>,
+    corpus_version: u64,
+    corpus: &CorpusState,
+    inventory: &project::ProjectSourceInventoryState,
+) -> Result<Vec<corpuswright_core::corpus::DocumentRecord>, String> {
+    if let (Some(root_path), Some(selection_query)) = (root_path, all_matching_query) {
+        let root = project::validated_project_root(&root_path)?;
+        let paths = inventory.matching_paths(
+            &root,
+            &selection_query,
+            excluded_source_ids.as_deref().unwrap_or_default(),
+        )?;
+        corpus.records_for_paths(paths, corpus_version)
+    } else if let Some(paths) = source_paths {
+        corpus.records_for_paths(
+            paths.into_iter().map(PathBuf::from).collect(),
+            corpus_version,
+        )
+    } else if let Some(indices) = indices {
+        corpus.records_for_indices(&indices, corpus_version)
+    } else {
+        Ok(corpus.all_records_and_root(corpus_version)?.0)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command(async)]
+pub(crate) fn scan_repeated_passages_command(
+    indices: Option<Vec<usize>>,
+    source_paths: Option<Vec<String>>,
+    root_path: Option<String>,
+    all_matching_query: Option<String>,
+    excluded_source_ids: Option<Vec<String>>,
+    corpus_version: u64,
+    corpus: tauri::State<'_, CorpusState>,
+    config: PassageScanConfig,
+    cleaning_config: CleaningConfig,
+    state: tauri::State<'_, ScanState>,
+    cache: tauri::State<'_, ExtractionCache>,
+    inventory: tauri::State<'_, project::ProjectSourceInventoryState>,
+    window: Window,
+) -> Result<RepeatedPassageReport, RepeatedArtifactScanError> {
+    let records = preparation_records(
+        indices,
+        source_paths,
+        root_path,
+        all_matching_query,
+        excluded_source_ids,
+        corpus_version,
+        &corpus,
+        &inventory,
+    )?;
+
+    state.cancel.run(|cancel| {
+        scan_repeated_passages(
+            &records,
+            &config,
+            &cleaning_config,
+            Some(&*cache),
+            cancel,
+            |progress| {
+                let _ = window.emit("repeated-passage-scan-progress", progress);
+            },
+        )
+    })
 }

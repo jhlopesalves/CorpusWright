@@ -1,0 +1,11 @@
+Copyright of the example collection
+
+Title: Astronomy
+Edition c
+All rights reserved.
+
+The narrative in this text concerns astronomy and discusses its particular subject in an extended and original paragraph unlike the other texts.
+CHAPTER II
+The next section examines a different problem in astronomy and explains it in another extended paragraph composed especially for this test.
+***
+This ends the account of astronomy.

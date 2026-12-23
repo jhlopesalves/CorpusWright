@@ -122,6 +122,7 @@ pub fn run() {
             features::corpus::commands::compute_word_count_command,
             features::corpus::commands::compute_word_count_window_command,
             features::processing::commands::scan_repeated_artifacts_command,
+            features::processing::commands::scan_repeated_passages_command,
             features::processing::commands::cancel_repeated_artifacts_command,
             features::files::save_config_file_command,
             features::files::save_svg_file_command,
