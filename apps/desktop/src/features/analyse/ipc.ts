@@ -71,6 +71,7 @@ import type { ConcordanceCollocationSortKey as GeneratedConcordanceCollocationSo
 import type { ConcordanceResult as GeneratedConcordanceResult } from "../../generated/ConcordanceResult.js";
 import type { ConcordanceRow as GeneratedConcordanceRow } from "../../generated/ConcordanceRow.js";
 import type { ConcordanceSortKey as GeneratedConcordanceSortKey } from "../../generated/ConcordanceSortKey.js";
+import type { DocumentGroup as GeneratedDocumentGroup } from "../../generated/DocumentGroup.js";
 import type { FrequencyGroupMode as GeneratedFrequencyGroupMode } from "../../generated/FrequencyGroupMode.js";
 import type { FrequencyMatchMode as GeneratedFrequencyMatchMode } from "../../generated/FrequencyMatchMode.js";
 import type { FrequencyPage as GeneratedFrequencyPage } from "../../generated/FrequencyPage.js";
@@ -158,6 +159,7 @@ export type CorpusOverviewBuild = GeneratedCorpusOverviewBuild;
 export type CorpusOverview = GeneratedCorpusOverview;
 export type CorpusProfile = GeneratedCorpusProfile;
 export type VocabularyMap = GeneratedVocabularyMap;
+export type DocumentGroup = GeneratedDocumentGroup;
 
 export interface AnalysisBuildProgress {
   filesDone: number;
@@ -272,6 +274,10 @@ export function queryVocabularyMap(
   cleaningConfig: CleaningConfig,
 ): Promise<VocabularyMap> {
   return invoke<VocabularyMap>("query_vocabulary_map_command", { minimumFrequency, cleaningConfig });
+}
+
+export function queryDocumentGroups(cleaningConfig: CleaningConfig): Promise<DocumentGroup[]> {
+  return invoke<DocumentGroup[]>("query_document_groups_command", { cleaningConfig });
 }
 
 export function queryOverviewDistribution(

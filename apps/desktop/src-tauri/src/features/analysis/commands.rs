@@ -13,15 +13,15 @@ use corpuswright_core::analysis::{
     AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildProgress, AnalysisCorpus,
     AnalysisDocumentPage, AnalysisDocumentSelection, AnnotatedFrequencyQuery,
     AnnotatedFrequencyResult, AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions,
-    CorpusOverview, CorpusOverviewContext, CorpusProfile, FrequencyGroupMode, FrequencyPage,
-    FrequencyQuery, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
-    OverviewDistributionQuery, OverviewDistributionResult, TermDistributionPage,
-    TermDistributionQuery, VocabularyMap, annotation_cache_availability_for_corpus,
-    build_analysis_corpus, build_and_write_annotation_cache_with_reusable_surface_corpus,
-    cleaning_config_signature, query_analysis_documents, query_annotated_frequency,
-    query_annotated_term_distribution, query_corpus_profile, query_frequency_list,
-    query_overview_distribution, query_overview_distribution_evidence, query_term_distribution,
-    query_vocabulary_map,
+    CorpusOverview, CorpusOverviewContext, CorpusProfile, DocumentGroup, FrequencyGroupMode,
+    FrequencyPage, FrequencyQuery, OverviewDistributionEvidencePage,
+    OverviewDistributionEvidenceQuery, OverviewDistributionQuery, OverviewDistributionResult,
+    TermDistributionPage, TermDistributionQuery, VocabularyMap,
+    annotation_cache_availability_for_corpus, build_analysis_corpus,
+    build_and_write_annotation_cache_with_reusable_surface_corpus, cleaning_config_signature,
+    query_analysis_documents, query_annotated_frequency, query_annotated_term_distribution,
+    query_corpus_profile, query_document_groups, query_frequency_list, query_overview_distribution,
+    query_overview_distribution_evidence, query_term_distribution, query_vocabulary_map,
 };
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
@@ -487,6 +487,38 @@ pub(crate) async fn query_vocabulary_map_command(
         .map_err(|error| format!("Vocabulary map query task failed: {error}"))
 }
 
+/// Owned input for the document groups of the whole corpus. The command and the tests both build
+/// it with [`prepare_document_groups`].
+pub(crate) struct DocumentGroupsRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+}
+
+pub(crate) fn prepare_document_groups(
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<DocumentGroupsRequest, String> {
+    Ok(DocumentGroupsRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+    })
+}
+
+impl DocumentGroupsRequest {
+    pub(crate) fn run(self) -> Vec<DocumentGroup> {
+        query_document_groups(&self.analysis_corpus)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_document_groups_command(
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<Vec<DocumentGroup>, String> {
+    let request = prepare_document_groups(&cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Document group query task failed: {error}"))
+}
+
 #[tauri::command]
 pub(crate) async fn query_frequency_list_command(
     query: FrequencyQuery,
@@ -723,8 +755,18 @@ mod tests {
                 ..pdf_record(name, None, None)
             })
             .collect::<Vec<_>>();
+        ready_analysis_state_for(&records, cleaning_config, |record| {
+            text_by_name[record.source_path.to_str().unwrap()].to_string()
+        })
+    }
+
+    fn ready_analysis_state_for(
+        records: &[DocumentRecord],
+        cleaning_config: &CleaningConfig,
+        read: impl Fn(&DocumentRecord) -> String + Sync,
+    ) -> AnalysisState {
         let analysis_corpus = build_analysis_corpus(
-            &records,
+            records,
             AnalysisBuildOptions {
                 built_at: "2026-12-23T12:00:00Z".to_string(),
                 build_signature: "whole-corpus-test".to_string(),
@@ -738,12 +780,12 @@ mod tests {
             },
             &AtomicBool::new(false),
             |record| {
-                let text = text_by_name[record.source_path.to_str().unwrap()];
+                let text = read(record);
                 Ok(resolve_analysis_input(
                     record,
                     cleaning_config,
-                    |_, _| Ok(text.to_string()),
-                    |_, _| Ok(text.to_string()),
+                    |_, _| Ok(text.clone()),
+                    |_, _| Ok(text.clone()),
                 ))
             },
             |_| {},
@@ -834,6 +876,88 @@ mod tests {
         assert_eq!(map.dispersions.len(), 2);
         assert_eq!(map.total_types, 2);
         assert!(!map.truncated);
+    }
+
+    #[test]
+    fn document_groups_require_a_current_analysis() {
+        assert_requires_current_analysis(prepare_document_groups);
+    }
+
+    #[test]
+    fn document_groups_are_the_same_with_and_without_a_project() {
+        let root = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(unique_temp_dir("document-groups").file_name().unwrap());
+        // The two texts of `one` share their file name, and `two` has no folders of its own.
+        for (file, text) in [
+            ("one/spoken/a.txt", "one two"),
+            ("one/written/a.txt", "one two three"),
+            ("two/b.txt", "one"),
+        ] {
+            let file = root.join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+        let cleaning = CleaningConfig::default();
+        let groups_of = |records: &[DocumentRecord]| {
+            let analysis = ready_analysis_state_for(records, &cleaning, |record| {
+                fs::read_to_string(&record.source_path).unwrap()
+            });
+            prepare_document_groups(&cleaning, &analysis)
+                .unwrap()
+                .run()
+                .into_iter()
+                .map(|group| (group.name, group.path, group.token_count))
+                .collect::<Vec<_>>()
+        };
+        let group = |folder: &str, tokens: u64| {
+            let folder = folder
+                .split('/')
+                .fold(root.clone(), |path, name| path.join(name));
+            (
+                Some(folder.file_name().unwrap().to_string_lossy().into_owned()),
+                Some(folder.to_string_lossy().into_owned()),
+                tokens,
+            )
+        };
+
+        let project = root.join("project");
+        project::create_corpus_project_command(corpuswright_core::CreateCorpusProjectRequest {
+            root_path: project.to_string_lossy().into_owned(),
+            name: "Document Groups".to_string(),
+            language: corpuswright_core::ProjectLanguage::En,
+            description: None,
+        })
+        .unwrap();
+        let import = |folder: &str| {
+            project::confirm_project_source_folder_import_command(
+                project.to_string_lossy().into_owned(),
+                root.join(folder).to_string_lossy().into_owned(),
+                Vec::new(),
+            )
+            .unwrap();
+            project::load_project_source_records(project.to_string_lossy().into_owned())
+                .unwrap()
+                .files
+        };
+
+        let registers = vec![group("one/written", 3), group("one/spoken", 2)];
+        let records = import("one");
+        assert!(
+            records
+                .iter()
+                .all(|record| record.relative_path == Path::new("a.txt")),
+            "a project keeps showing file names alone"
+        );
+        assert_eq!(groups_of(&records), registers);
+        let opened_folder = corpuswright_core::corpus::scan_directory(root.join("one")).unwrap();
+        assert_eq!(groups_of(&opened_folder.files), registers);
+
+        assert_eq!(
+            groups_of(&import("two")),
+            [group("one", 5), group("two", 1)]
+        );
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
