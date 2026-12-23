@@ -183,13 +183,29 @@ describe("the numbers on the screen", () => {
     const rows = all(".corpus-record dl > div").map((row) => [one("dt", row).textContent, one("dd", row).textContent]);
     const { build } = overview;
     expect(rows.map(([name]) => name)).toEqual([
-      "Built", "Input", "Tokenisation", "Case", "Numbers and punctuation", "Lemmatisation", "Configuration version",
+      "Built", "Sources in the project", "Sources included", "Empty or failed extractions",
+      "Input", "Tokenisation", "Case", "Numbers and punctuation", "Lemmatisation", "Configuration version",
     ]);
     expect(rows.slice(1).map(([, value]) => value)).toEqual([
+      "8", "8", "0",
       build.inputSource, build.tokenisation, build.caseHandling, build.numberPunctuationHandling, build.lemmatisation, "none",
     ]);
     expect(rows[0]![1]).toBe(new Date(build.snapshotDate!).toLocaleString("en-GB"));
     expect(root.querySelector(".corpus-record p, .corpus-record details")).toBeNull();
+  });
+
+  it("record the sources that were left out or read from the source text", () => {
+    const recorded = (): Record<string, string> => Object.fromEntries(all(".corpus-record dl > div")
+      .map((row) => [one("dt", row).textContent!, one("dd", row).textContent!]));
+    expect(recorded()).not.toHaveProperty("Sources using source-text fallback");
+    const population = {
+      ...overview.population, sourcesInProject: 1012, includedInAnalysis: 1009, emptyOrFailed: 3, usingSourceTextFallback: 2,
+    };
+    screen.render({ ...built, overview: { ...overview, population } });
+    expect(recorded()).toMatchObject({
+      "Sources in the project": "1,012", "Sources included": "1,009",
+      "Empty or failed extractions": "3", "Sources using source-text fallback": "2",
+    });
   });
 
   it("are written in the terms of the screen", () => {
