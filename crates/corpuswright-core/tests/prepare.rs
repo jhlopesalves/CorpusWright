@@ -13,12 +13,27 @@ use corpuswright_core::preparation::repeated_passages::{
     scan_repeated_passages,
 };
 use corpuswright_core::{CancellationToken, CleaningConfig};
-use std::path::Path;
 
-fn records() -> Vec<DocumentRecord> {
-    scan_directory(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/prepare"))
-        .unwrap()
-        .files
+/// Generate three small source texts with a recurring notice, a variable field,
+/// unmatched short lines, distinct long prose, headings and separators.
+fn fixture_records() -> (tempfile::TempDir, Vec<DocumentRecord>) {
+    let directory = tempfile::tempdir().unwrap();
+    for (name, topic, title) in [
+        ("a", "botany", "Botany"),
+        ("b", "history", "History"),
+        ("c", "astronomy", "Astronomy"),
+    ] {
+        let text = format!(
+            "Copyright of the example collection\n\nTitle: {title}\nEdition {name}\nAll rights reserved.\n\n\
+             The narrative in this text concerns {topic} and discusses its particular subject in an extended and original paragraph unlike the other texts.\n\
+             CHAPTER II\n\
+             The next section examines a different problem in {topic} and explains it in another extended paragraph composed especially for this test.\n\
+             ***\nThis ends the account of {topic}.\n"
+        );
+        std::fs::write(directory.path().join(format!("{name}.txt")), text).unwrap();
+    }
+    let records = scan_directory(directory.path()).unwrap().files;
+    (directory, records)
 }
 
 fn find(records: &[DocumentRecord]) -> RepeatedPassageReport {
@@ -35,7 +50,7 @@ fn find(records: &[DocumentRecord]) -> RepeatedPassageReport {
 
 #[test]
 fn finds_passages_with_variable_fields_and_preserves_remaining_lines() {
-    let mut records = records();
+    let (_directory, mut records) = fixture_records();
     let report = find(&records);
     assert_eq!(report.passages.len(), 1);
     let passage = &report.passages[0];
@@ -70,7 +85,8 @@ fn finds_passages_with_variable_fields_and_preserves_remaining_lines() {
 #[test]
 fn empty_single_unique_and_identical_texts() {
     assert!(find(&[]).passages.is_empty());
-    assert!(find(&records()[..1]).passages.is_empty());
+    let (_directory, records) = fixture_records();
+    assert!(find(&records[..1]).passages.is_empty());
     let dir = tempfile::tempdir().unwrap();
     for (name, text) in [
         ("a.txt", "One unique line\nAnother distinct line"),
@@ -96,7 +112,7 @@ fn empty_single_unique_and_identical_texts() {
 
 #[test]
 fn scan_reports_progress_and_observes_cancellation_and_ceiling() {
-    let records = records();
+    let (_directory, records) = fixture_records();
     let config = CleaningConfig::default();
     let mut phases = Vec::new();
     let result = scan_repeated_passages(
