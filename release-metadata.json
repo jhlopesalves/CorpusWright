@@ -2,12 +2,12 @@
   "version": "0.1.0-alpha.10",
   "dateReleased": "2026-12-23",
   "publishedDownloads": {
-    "tag": "v0.1.0-alpha.9",
+    "tag": "v0.1.0-alpha.10",
     "assets": {
-      "macos-arm64": "CorpusWright_0.1.0-alpha.9_aarch64.dmg",
-      "macos-x64": "CorpusWright_0.1.0-alpha.9_x64.dmg",
-      "windows-x64": "CorpusWright_0.1.0-alpha.9_x64-setup.exe",
-      "linux-x64": "CorpusWright_0.1.0-alpha.9_amd64.deb"
+      "macos-arm64": "CorpusWright_0.1.0-alpha.10_aarch64.dmg",
+      "macos-x64": "CorpusWright_0.1.0-alpha.10_x64.dmg",
+      "windows-x64": "CorpusWright_0.1.0-alpha.10_x64-setup.exe",
+      "linux-x64": "CorpusWright_0.1.0-alpha.10_amd64.deb"
     }
   }
 }
