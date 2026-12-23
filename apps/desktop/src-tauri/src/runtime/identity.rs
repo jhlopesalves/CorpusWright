@@ -62,6 +62,15 @@ impl CleaningConfigSignature {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct AnalysisDocumentsSignature(String);
+
+impl AnalysisDocumentsSignature {
+    pub(crate) fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct ProjectRootIdentity(String);
 
 impl ProjectRootIdentity {
@@ -74,13 +83,19 @@ impl ProjectRootIdentity {
 pub(crate) struct IndexIdentity {
     pub(crate) corpus: CorpusVersion,
     pub(crate) cleaning: CleaningConfigSignature,
+    pub(crate) documents: AnalysisDocumentsSignature,
 }
 
 impl IndexIdentity {
-    pub(crate) fn from_ipc(corpus_version: u64, cleaning: impl Into<String>) -> Self {
+    pub(crate) fn from_ipc(
+        corpus_version: u64,
+        cleaning: impl Into<String>,
+        documents: impl Into<String>,
+    ) -> Self {
         Self {
             corpus: CorpusVersion::from_ipc(corpus_version),
             cleaning: CleaningConfigSignature::new(cleaning),
+            documents: AnalysisDocumentsSignature::new(documents),
         }
     }
 }
@@ -108,12 +123,14 @@ mod tests {
         let first = IndexIdentity {
             corpus: CorpusVersion::from_ipc(1),
             cleaning: CleaningConfigSignature::new("a"),
+            documents: AnalysisDocumentsSignature::new("docs-a"),
         };
         assert_ne!(
             first,
             IndexIdentity {
                 corpus: CorpusVersion::from_ipc(2),
                 cleaning: CleaningConfigSignature::new("a"),
+                documents: AnalysisDocumentsSignature::new("docs-a"),
             }
         );
         assert_ne!(
@@ -121,6 +138,15 @@ mod tests {
             IndexIdentity {
                 corpus: CorpusVersion::from_ipc(1),
                 cleaning: CleaningConfigSignature::new("b"),
+                documents: AnalysisDocumentsSignature::new("docs-a"),
+            }
+        );
+        assert_ne!(
+            first,
+            IndexIdentity {
+                corpus: CorpusVersion::from_ipc(1),
+                cleaning: CleaningConfigSignature::new("a"),
+                documents: AnalysisDocumentsSignature::new("docs-b"),
             }
         );
     }

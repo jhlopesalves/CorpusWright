@@ -832,3 +832,101 @@ fn test_build_is_deterministic() {
 
     assert_eq!(envelope1, envelope2);
 }
+
+#[test]
+fn documents_signature_is_order_independent_and_ignores_empty_records() {
+    let forward = analysis_product_for(
+        &[
+            ("a.txt", ""),
+            ("b.txt", "apple apple apple pear"),
+            ("c.txt", "pear pear plum fig"),
+        ],
+        build_options(),
+        false,
+    );
+    let reversed_with_empty_last = analysis_product_for(
+        &[
+            ("c.txt", "pear pear plum fig"),
+            ("b.txt", "apple apple apple pear"),
+            ("a.txt", ""),
+        ],
+        build_options(),
+        false,
+    );
+    let without_empty = analysis_product_for(
+        &[
+            ("b.txt", "apple apple apple pear"),
+            ("c.txt", "pear pear plum fig"),
+        ],
+        build_options(),
+        false,
+    );
+
+    assert!(!forward.corpus.documents_signature().is_empty());
+    assert_eq!(
+        forward.corpus.documents_signature(),
+        reversed_with_empty_last.corpus.documents_signature()
+    );
+    assert_eq!(
+        forward.corpus.documents_signature(),
+        without_empty.corpus.documents_signature()
+    );
+    assert_eq!(forward.corpus.document_count(), 2);
+    assert_eq!(
+        forward
+            .corpus
+            .document_summaries()
+            .map(|summary| (summary.id, summary.relative_path.as_str()))
+            .collect::<Vec<_>>(),
+        vec![(0, "b.txt"), (1, "c.txt")]
+    );
+}
+
+#[test]
+fn documents_signature_changes_when_analysed_documents_or_tokens_change() {
+    let baseline = analysis_product_for(
+        &[
+            ("a.txt", ""),
+            ("b.txt", "apple apple apple pear"),
+            ("c.txt", "pear pear plum fig"),
+        ],
+        build_options(),
+        false,
+    );
+    let empty_populated = analysis_product_for(
+        &[
+            ("a.txt", "quince"),
+            ("b.txt", "apple apple apple pear"),
+            ("c.txt", "pear pear plum fig"),
+        ],
+        build_options(),
+        false,
+    );
+    let subset = analysis_product_for(
+        &[("b.txt", "apple apple apple pear")],
+        build_options(),
+        false,
+    );
+    let changed_tokens = analysis_product_for(
+        &[
+            ("a.txt", ""),
+            ("b.txt", "apple apple pear pear"),
+            ("c.txt", "pear pear plum fig"),
+        ],
+        build_options(),
+        false,
+    );
+
+    assert_ne!(
+        baseline.corpus.documents_signature(),
+        empty_populated.corpus.documents_signature()
+    );
+    assert_ne!(
+        baseline.corpus.documents_signature(),
+        subset.corpus.documents_signature()
+    );
+    assert_ne!(
+        baseline.corpus.documents_signature(),
+        changed_tokens.corpus.documents_signature()
+    );
+}

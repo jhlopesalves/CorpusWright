@@ -1039,3 +1039,55 @@ assert(
 
 assert(!html.includes('<option value="logDice"'), "The inactive slot score must not remain in the association selector");
 assert(html.includes('<option value="mi" selected>MI</option>'), "The static selector and model must share the MI default");
+
+const renderCorpusReadingMatch = workbench.match(
+  /function renderCorpusReading\(corpus: AnalysisCorpus\): HTMLElement \{([\s\S]*?)\n\}/,
+);
+assert(renderCorpusReadingMatch, "renderCorpusReading should exist");
+assert(
+  !renderCorpusReadingMatch[1].includes("analysis-reading-status-dot"),
+  "renderCorpusReading no longer renders a finding status dot",
+);
+const readingFindingRule = styles.match(/\.analysis-reading-finding \{([\s\S]*?)\n\}/)?.[1] ?? "";
+assert(
+  readingFindingRule.includes("min-width: 0;")
+    && !readingFindingRule.includes("grid-template-columns: 10px"),
+  "Overview reading findings should use the full panel width instead of a 10px dot column",
+);
+assert(
+  !styles.includes(".analysis-reading-status-dot")
+    && !styles.includes(".analysis-severity-legend"),
+  "Unused status-dot and severity-legend rules should be removed from Analyse CSS",
+);
+
+const frequencySearchRule = styles.match(/#frequency-search-input \{([\s\S]*?)\n\}/)?.[1] ?? "";
+assert(
+  frequencySearchRule.includes("width: 100%;")
+    && !frequencySearchRule.includes("clamp(")
+    && !frequencySearchRule.includes("vw"),
+  "Frequency token search input should fill its grid cell without a viewport-based clamp width",
+);
+const frequencyControlLabelRule = styles.match(
+  /\.frequency-controls label,\s*\.frequency-file-scope-control \{([\s\S]*?)\n\}/,
+)?.[1] ?? "";
+assert(
+  frequencyControlLabelRule.includes("min-width: 0;"),
+  "Frequency control grid items should allow shrinking to fit their tracks",
+);
+const frequencyControlFieldRule = styles.match(
+  /\.frequency-controls input:not\(\[type="checkbox"\]\),\s*\.frequency-controls select \{([\s\S]*?)\n\}/,
+)?.[1] ?? "";
+assert(
+  frequencyControlFieldRule.includes("width: 100%;")
+    && frequencyControlFieldRule.includes("max-width: 100%;")
+    && frequencyControlFieldRule.includes("min-width: 0;"),
+  "Frequency control inputs and selects should remain bounded within their grid cells",
+);
+const frequencyToggleRule = styles.match(
+  /\.frequency-controls \.cw-toggle \{([\s\S]*?)\n\}/,
+)?.[1] ?? "";
+assert(
+  frequencyToggleRule.includes("max-width: 100%;")
+    && frequencyToggleRule.includes("min-width: 0;"),
+  "Frequency toggle controls should remain bounded within their grid cells",
+);

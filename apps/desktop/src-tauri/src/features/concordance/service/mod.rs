@@ -990,8 +990,19 @@ mod tests {
     }
 
     fn concordance_test_context_key(corpus_version: u64) -> ConcordanceIndexContextKey {
+        concordance_test_context_key_with_documents(corpus_version, "docs-v1")
+    }
+
+    fn concordance_test_context_key_with_documents(
+        corpus_version: u64,
+        documents_signature: &str,
+    ) -> ConcordanceIndexContextKey {
         ConcordanceIndexContextKey {
-            index: crate::runtime::identity::IndexIdentity::from_ipc(corpus_version, "cleaning-v1"),
+            index: crate::runtime::identity::IndexIdentity::from_ipc(
+                corpus_version,
+                "cleaning-v1",
+                documents_signature,
+            ),
         }
     }
 
@@ -1537,10 +1548,19 @@ mod tests {
             concordance_test_context_key(8),
         )
         .unwrap();
+        let fourth = search_concordance_documents_with_warm_index(
+            &documents,
+            &query,
+            &tokenization_config,
+            &context,
+            concordance_test_context_key_with_documents(8, "docs-v2"),
+        )
+        .unwrap();
 
         assert!(first.index_rebuilt);
         assert!(!second.index_rebuilt);
         assert!(third.index_rebuilt);
+        assert!(fourth.index_rebuilt);
     }
 
     #[test]
