@@ -296,3 +296,69 @@ fn a_request_holds_at_most_500_types() {
     );
     assert_eq!(counts(&corpus, &query(&[])), Vec::<Vec<u64>>::new());
 }
+
+#[test]
+fn lemmas_and_parts_of_speech_are_counted_by_group() {
+    use crate::analysis::frequency::{
+        AnnotatedFrequencyMode, LexFrequencyRow, query_annotated_frequency,
+    };
+    use UniversalPos::{Noun, Verb};
+    let mut corpus = grouped_corpus();
+    for (path, entries) in [
+        (
+            "/c/spoken/a.txt",
+            vec![
+                ("run", "run", Noun, 1),
+                ("running", "run", Verb, 1),
+                ("Run", "run", Verb, 1),
+            ],
+        ),
+        ("/c/spoken/b.txt", Vec::new()),
+        (
+            "/c/written/c.txt",
+            vec![("runs", "run", Verb, 1), ("cats", "cat", Noun, 1)],
+        ),
+        ("/c/loose.txt", vec![("cat", "cat", Noun, 1)]),
+    ] {
+        let id = corpus
+            .documents
+            .iter()
+            .position(|document| document.summary.source_path == path)
+            .unwrap();
+        add_document_annotations(&mut corpus, id, &entries);
+    }
+    let list = |mode| {
+        query_annotated_frequency(
+            &corpus,
+            &annotated_frequency_query(mode),
+            ready_annotation_cache(),
+        )
+    };
+    let lemmas = list(AnnotatedFrequencyMode::LemmaPos)
+        .lex_rows
+        .into_iter()
+        .map(|item| {
+            let LexFrequencyRow { lemma, upos, .. } = item;
+            (AnnotatedTermSelector::LemmaPos { lemma, upos }, item.raw)
+        });
+    let parts = list(AnnotatedFrequencyMode::Pos)
+        .pos_rows
+        .into_iter()
+        .map(|item| (AnnotatedTermSelector::Pos { upos: item.upos }, item.raw));
+    let (rows, frequencies): (Vec<_>, Vec<_>) = lemmas.chain(parts).unzip();
+    let result =
+        query_annotated_group_frequencies(&corpus, &AnnotatedGroupFrequencyQuery { rows }).unwrap();
+    // `run` as a verb, `cat` and `run` as nouns, then the two parts of speech.
+    assert_eq!(
+        result.counts,
+        [[2, 1, 0], [0, 1, 1], [1, 0, 0], [1, 1, 1], [2, 1, 0]]
+    );
+    assert_eq!(
+        result
+            .counts
+            .iter()
+            .map(|row| row.iter().sum::<u64>())
+            .collect::<Vec<_>>(),
+        frequencies
+    );
+}

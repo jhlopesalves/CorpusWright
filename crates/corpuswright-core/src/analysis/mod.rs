@@ -94,7 +94,9 @@ pub use frequency::{
 };
 
 pub use group_frequency::{
-    GroupFrequencyQuery, GroupFrequencyResult, GroupFrequencyRow, query_group_frequencies,
+    AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult, GroupFrequencyQuery,
+    GroupFrequencyResult, GroupFrequencyRow, query_annotated_group_frequencies,
+    query_group_frequencies,
 };
 
 pub use overview::{
