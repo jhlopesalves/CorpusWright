@@ -46,8 +46,9 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         "security" => security(),
         "browser-test" => run_named("frontend browser tests", npm(&["run", "test:browser"])),
         "package-linux" => package_linux(&args[1..]),
-        "public-site-check" => public_site_check(),
-        "release-preflight" => release_preflight(),
+        "public-site-check" => public_site_check(false),
+        "development-preflight" => preflight(true),
+        "release-preflight" => preflight(false),
         "help" | "--help" | "-h" => {
             print_help();
             Ok(())
@@ -67,6 +68,7 @@ fn print_help() {
          cargo xtask browser-test\n\
          cargo xtask package-linux [--install-smoke]\n\
          cargo xtask public-site-check\n\
+         cargo xtask development-preflight\n\
          cargo xtask release-preflight"
     );
 }
@@ -178,7 +180,7 @@ fn check(args: &[String]) -> Result<()> {
         run_named("frontend check", npm(&["run", "check"]))?;
     }
     if scope == CheckScope::All {
-        release_preflight()?;
+        preflight(true)?;
         run_named("working-tree whitespace", git(&["diff", "--check"]))?;
     }
     println!("CorpusWright check passed for scope {scope:?}.");
@@ -552,18 +554,19 @@ fn find_deb_packages(directory: &Path) -> Result<Vec<PathBuf>> {
     Ok(packages)
 }
 
-fn public_site_check() -> Result<()> {
-    run_named(
-        "public site static contracts",
-        node(&["scripts/check-public-site.cjs"]),
-    )?;
+fn public_site_check(development: bool) -> Result<()> {
+    let mut args = vec!["scripts/check-public-site.cjs"];
+    if development {
+        args.push("--development");
+    }
+    run_named("public site static contracts", node(&args))?;
     run_named(
         "public site browser contracts",
         node(&["scripts/check-public-site-browser.mjs"]),
     )
 }
 
-fn release_preflight() -> Result<()> {
+fn preflight(development: bool) -> Result<()> {
     run_named(
         "release metadata consistency",
         node(&["scripts/check-release-consistency.cjs"]),
@@ -585,8 +588,12 @@ fn release_preflight() -> Result<()> {
         node(&["scripts/check-repository-references.cjs"]),
     )?;
     run_named("PDFium provenance", node(&["scripts/check-pdfium.cjs"]))?;
+    run_named(
+        "witness freshness regression tests",
+        node(&["--test", "scripts/witness-freshness.test.cjs"]),
+    )?;
     repository_policy()?;
-    public_site_check()
+    public_site_check(development)
 }
 
 fn required_path(args: &[String], flag: &str) -> Result<PathBuf> {
