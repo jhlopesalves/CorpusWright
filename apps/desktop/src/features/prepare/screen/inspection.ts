@@ -42,6 +42,7 @@ export class Inspection {
   notApplied = 0;
   private digest: string | null = null;
   private writes = Promise.resolve();
+  private editVersion = 0;
   private pending: { paths: string[]; items: Item[]; chosen: Set<Item>; exclude: boolean }[] = [];
 
   get projected(): Decisions {
@@ -55,7 +56,15 @@ export class Inspection {
   }
 
   get hasPending() { return this.pending.length > 0; }
-  settle() { return this.writes; }
+  async settle() {
+    // An edit can be queued while the previous write is still settling.
+    let waiting: Promise<void>;
+    do { waiting = this.writes; await waiting; } while (waiting !== this.writes);
+  }
+
+  get observation() {
+    return JSON.stringify([this.editVersion, effectiveCleaningConfig()]);
+  }
 
   constructor(project: ActiveProject, sources: ProjectSource[]) {
     this.project = project;
@@ -87,6 +96,7 @@ export class Inspection {
 
   change(paths: string[], items: Item[], chosen: Set<Item>, exclude: boolean) {
     const edit = { paths, items, chosen, exclude };
+    this.editVersion++;
     this.pending.push(edit);
     const operation = this.writes.then(async () => {
       if (!this.current) return [];

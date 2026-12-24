@@ -174,10 +174,99 @@ class NativeWindow:
 
     def capture(self, name: str):
         """Save both the actual webview image and the complete active native window."""
+        # Wait for layout and the compositor to present the updated view.
+        self.command("POST", "/execute/async", {
+            "script": "const done=arguments[arguments.length-1]; requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)));",
+            "args": [],
+        })
         png = self.command("GET", "/screenshot")
         (self.output / f"{name}-webview.png").write_bytes(base64.b64decode(png))
         subprocess.run(["scrot", "-u", "-o", str(self.output / f"{name}-window.png")], check=True)
         print(f"Captured {name}", flush=True)
+
+    def bundled_fonts(self):
+        """Require actual loaded faces, not a successful fallback check."""
+        result = self.command("POST", "/execute/async", {
+            "script": """
+                const done = arguments[arguments.length - 1];
+                Promise.all(["Manrope", "Newsreader"].map(async family => {
+                    const faces = await document.fonts.load("16px " + family);
+                    return [family, faces.length, faces.every(face => face.status === "loaded")];
+                })).then(done, error => done(String(error)));
+            """,
+            "args": [],
+        })
+        assert isinstance(result, list) and len(result) == 2, f"Bundled fonts: {result}"
+        assert all(count > 0 and loaded for _, count, loaded in result), result
+        print("Bundled fonts loaded:", result, flush=True)
+
+    def prepare_controls(self, filters=None):
+        result = self.script(r"""
+            const luminance = colour => {
+                const rgb = colour.match(/[\d.]+/g).map(Number).slice(0, 3);
+                const linear = rgb.map(value => {
+                    const s = value / 255;
+                    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+            };
+            const tabs = [...document.querySelectorAll("#preparation [role=tab]")];
+            return {
+                colours: tabs.map(tab => getComputedStyle(tab).color),
+                underlines: tabs.map(tab => {
+                    const style = getComputedStyle(tab);
+                    return parseFloat(style.borderBottomWidth) > 0
+                        && style.borderBottomColor !== "rgba(0, 0, 0, 0)";
+                }),
+                selected: tabs.map(tab => tab.getAttribute("aria-selected") === "true"),
+                filters: [...document.querySelectorAll("#preparation .prep-tabs select")]
+                    .map(select => {
+                        const style = getComputedStyle(select);
+                        const foreground = luminance(style.color);
+                        const background = luminance(style.backgroundColor);
+                        return [style.appearance, (Math.max(foreground, background) + 0.05) /
+                            (Math.min(foreground, background) + 0.05)];
+                    }),
+            };
+        """)
+        assert len(set(result["colours"])) == 1, result
+        assert result["underlines"] == result["selected"], result
+        if filters is not None:
+            assert len(result["filters"]) == filters, result
+        assert all(appearance == "none" and contrast >= 4.5
+                   for appearance, contrast in result["filters"]), result
+        print("Native Prepare controls:", result, flush=True)
+
+    def start_contrast(self):
+        """Check the actual start controls against their painted backgrounds."""
+        failures = self.script(r"""
+            const luminance = colour => {
+                const values = colour.match(/[\d.]+/g).map(Number).slice(0, 3);
+                const linear = values.map(value => {
+                    const s = value / 255;
+                    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+            };
+            const failures = [];
+            const controls = document.querySelectorAll("#welcome-screen button:not(.primary-btn), #project-create-language");
+            for (const control of controls) {
+                if (!control.getClientRects().length || control.disabled) continue;
+                const style = getComputedStyle(control);
+                let background = style.backgroundColor;
+                for (let node = control.parentElement;
+                    background === "rgba(0, 0, 0, 0)" && node; node = node.parentElement) {
+                    background = getComputedStyle(node).backgroundColor;
+                }
+                const contrast = (Math.max(luminance(style.color), luminance(background)) + 0.05) /
+                    (Math.min(luminance(style.color), luminance(background)) + 0.05);
+                if (style.appearance !== "none" || contrast < 4.5) {
+                    failures.push([control.textContent, style.appearance, contrast]);
+                }
+            }
+            return failures;
+        """)
+        assert not failures, f"Start control contrast: {failures}"
 
     def resize(self, width: int):
         """Resize the real X11 window; assert the corresponding webview fits."""
@@ -247,9 +336,17 @@ class NativeWindow:
         assert not (directory / ".corpuswright" / "project.json").exists(), "Inspection created a project prematurely"
         assert self.text("#project-create-source-summary").startswith(f"{expected_sources:,} files"), self.text("#project-create-source-summary")
         assert self.text("#project-create-root") == str(directory.resolve())
+        self.start_contrast()
         self.capture("start-found-" + directory.name + "-light")
+        self.script("document.querySelector('#project-create-root').scrollIntoView({block:'center'})")
+        self.capture("start-form-" + directory.name + "-light")
+        self.script("document.querySelector('#welcome-screen').scrollTop = 0")
         self.theme("dark")
+        self.start_contrast()
         self.capture("start-found-" + directory.name + "-dark")
+        self.script("document.querySelector('#project-create-root').scrollIntoView({block:'center'})")
+        self.capture("start-form-" + directory.name + "-dark")
+        self.script("document.querySelector('#welcome-screen').scrollTop = 0")
         self.theme("light")
         self.field("#project-create-name", name)
         self.click("#project-create-language")
@@ -277,7 +374,8 @@ class NativeWindow:
             and not re.search(r"Updating|Scanning", self.text(".prep-top small")),
             "real preparation totals and scan", 240,
         )
-        assert not self.text("#preparation > [role=alert]").strip()
+        assert not self.text("#preparation [role=alert]").strip()
+        assert not self.visible("#preparation .prep-alert"), "An empty alert must not occupy space"
 
     def open_source(self, name: str):
         self.click("#prep-tab-texts")
@@ -329,8 +427,11 @@ def add_mixed_fixtures(directory: Path):
 def mixed_workflow(window: NativeWindow, directory: Path):
     """Create, inspect, exclude, OCR and build an actual mixed-format project."""
     window.theme("light")
+    window.bundled_fonts()
+    window.start_contrast()
     window.capture("00-welcome-light")
     window.theme("dark")
+    window.start_contrast()
     window.capture("00-welcome-dark")
     window.theme("light")
     # Test native file selection, mixed discovery, folder-picker cancellation
@@ -369,8 +470,25 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     window.click("#prep-tab-repeated")
     window.settled()
     wait_for(lambda: window.visible('#file-list [data-action^="bulk:"]'), "repeated material")
+    window.prepare_controls()
+    window.theme("dark")
+    window.prepare_controls()
+    window.capture("05-repeated-dark")
+    window.theme("light")
     window.capture("05-repeated")
     before = window.text(".prep-top p")
+    # Two choices in the same event turn exercise the real IPC write queue.
+    # Restore the line before the normal exclusion and analysis checks.
+    assert window.script("""
+        const line = document.querySelector('#file-list [data-field^="line:"]');
+        if (!line || line.checked) return false;
+        line.click();
+        line.click();
+        return true;
+    """), "Expected a repeated line to toggle"
+    window.settled()
+    assert window.text(".prep-top p") == before, "Quick retain did not restore the count"
+    assert window.script("return !document.querySelector('#file-list [data-field^=line]').checked;")
     window.click('#file-list [data-action^="bulk:"]')
     wait_for(lambda: window.text(".prep-top p") != before and "excluded" in window.text(".prep-top p"),
              "retained-token count changes after exclusion")
@@ -396,6 +514,16 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     assert actual == expected, f"Prepare {expected} tokens, analysis {actual} tokens"
     print("Analysis:", window.text(".corpus-totals"), flush=True)
     window.capture("10-built-analysis")
+    for variant in ("light", "dark"):
+        window.theme(variant)
+        for name in ("corpus", "words", "search"):
+            window.click(f'[data-view="{name}"]')
+            wait_for(lambda: window.script(
+                "return document.querySelector(arguments[0]).getAttribute('aria-current') === 'page';",
+                f'[data-view="{name}"]'), f"{name} view")
+            window.capture(f"font-{name}-{variant}")
+    window.theme("light")
+    window.click('[data-view="corpus"]')
     # New Project does not close the active corpus; Cancel returns to the same view.
     window.click("#app-menu-button")
     window.click("#menu-new-project")
@@ -404,8 +532,10 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     window.click("#cancel-project-create-btn")
     assert window.visible(".corpus-totals"), "Cancel did not return to the original analysis"
     window.close_project()
+    window.start_contrast()
     window.capture("start-recent-light")
     window.theme("dark")
+    window.start_contrast()
     window.capture("start-recent-dark")
     window.theme("light")
     window.click(".recent-project-open")
@@ -421,8 +551,10 @@ def british_workflow(window: NativeWindow, directory: Path):
         window.click(f"#prep-tab-{name}")
         if name == "cleaning":
             wait_for(lambda: "Evaluating rules" not in window.text("#file-list"), "British rule counts", 240)
+        window.prepare_controls(3 if name == "repeated" else 0)
         window.capture(f"british-{name}-light")
         window.theme("dark")
+        window.prepare_controls(3 if name == "repeated" else 0)
         window.capture(f"british-{name}-dark")
         window.theme("light")
     first = sorted(directory.rglob("*.txt"))[0].name
