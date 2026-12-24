@@ -64,11 +64,12 @@ pub use concordance::{
     ConcordanceBackend, ConcordanceBackendUsed, ConcordanceContextFilterDirection,
     ConcordanceDistributionItem, ConcordanceDistributionPage, ConcordanceDocument,
     ConcordanceError, ConcordanceExecutionStats, ConcordanceExpansionQuery,
-    ConcordanceExpansionResult, ConcordanceFallbackReason, ConcordanceIndex, ConcordancePhase,
-    ConcordanceProgress, ConcordanceQuery, ConcordanceResult, ConcordanceRow,
-    ConcordanceSearchContext, ConcordanceSortKey, RoutedConcordanceResult,
-    expand_concordance_context, search_concordance_documents, search_concordance_documents_routed,
-    search_concordance_documents_routed_provider,
+    ConcordanceExpansionResult, ConcordanceFallbackReason, ConcordanceGroupProfile,
+    ConcordanceIndex, ConcordanceNeighbour, ConcordancePhase, ConcordanceProfile,
+    ConcordanceProfileQuery, ConcordanceProgress, ConcordanceQuery, ConcordanceResult,
+    ConcordanceRow, ConcordanceSearchContext, ConcordanceSortKey, RoutedConcordanceResult,
+    expand_concordance_context, query_concordance_profile, search_concordance_documents,
+    search_concordance_documents_routed, search_concordance_documents_routed_provider,
     search_concordance_documents_routed_scan_provider, search_concordance_index,
 };
 
