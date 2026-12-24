@@ -34,7 +34,7 @@
 
 .concordance-lines-controls {
   display: grid;
-  grid-template-columns: 84px repeat(3, 108px) 84px;
+  grid-template-columns: 84px repeat(3, minmax(108px, max-content)) 84px;
   gap: 8px;
   align-items: flex-end;
   padding: 7px 0 2px;
@@ -122,12 +122,6 @@
 
 #concordance-page-size-input {
   width: 90px;
-}
-
-#concordance-sort-1-select,
-#concordance-sort-2-select,
-#concordance-sort-3-select {
-  width: 108px;
 }
 
 .concordance-sort-control-label {
