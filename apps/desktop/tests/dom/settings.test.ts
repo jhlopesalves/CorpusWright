@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 
 vi.mock("../../src/app/system-ipc", () => ({
-  invoke: vi.fn(), getVersion: vi.fn(async () => "1.2.3"), openUrl: vi.fn(),
+  invoke: vi.fn(async () => undefined), getVersion: vi.fn(async () => "1.2.3"), openUrl: vi.fn(),
 }));
 
 it("applies settings immediately, remembers the tab and restores defaults", async () => {
@@ -13,8 +13,10 @@ it("applies settings immediately, remembers the tab and restores defaults", asyn
   vi.stubGlobal("matchMedia", () => media);
   const { initAppearance, currentAppearance, APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE } = await import("../../src/app/appearance");
   const { initSettings } = await import("../../src/features/settings/controller");
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
   initAppearance();
   initSettings();
+  await Promise.resolve();
   const button = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!;
   const root = document.documentElement;
   button("#settings-button").click();
@@ -37,7 +39,8 @@ it("applies settings immediately, remembers the tab and restores defaults", asyn
   expect(button("#settings-keyboard").getAttribute("aria-selected")).toBe("true");
   button("#settings-keyboard").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
   expect(button("#settings-about").getAttribute("aria-selected")).toBe("true");
-  expect(document.querySelector(".settings-cite")?.textContent).toContain("CorpusWright (Version");
+  expect(document.querySelector(".settings-about")?.textContent).toContain("Version 1.2.3");
+  expect(document.querySelector(".settings-cite")?.textContent).toContain("CorpusWright (Version 1.2.3)");
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   expect(button("#settings-button").getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(button("#settings-button"));

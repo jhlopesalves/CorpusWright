@@ -123,7 +123,11 @@ describe("views in the bar", () => {
       await expect(view(name)).toBeFocused();
     }
     await browser.keys("Tab");
+    await expect($("#settings-button")).toBeFocused();
+    await browser.keys("Tab");
     await expect($("#theme-toggle")).toBeFocused();
+    await browser.keys(["Shift", "Tab"]);
+    await expect($("#settings-button")).toBeFocused();
     await browser.keys(["Shift", "Tab"]);
     await expect(view("search")).toBeFocused();
 
@@ -146,7 +150,7 @@ describe("views in the bar", () => {
     const trigger = $("#app-menu-button");
     const always = [
       "New Project", "Open Project", "Open Folder as Project",
-      "Export cleaned corpus…", "Appearance…", "About CorpusWright",
+      "Export cleaned corpus…",
     ];
     const items = async () => (await $$("#app-menu .app-menu-item").map((item) => item.getText())).filter(Boolean);
 

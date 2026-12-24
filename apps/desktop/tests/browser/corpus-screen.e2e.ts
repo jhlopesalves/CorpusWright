@@ -173,6 +173,8 @@ describe("the Corpus screen", () => {
       const page = file.querySelector("rect");
       return {
         valid: file.querySelector("parsererror") === null,
+        title: file.querySelector("title")?.textContent,
+        fonts: [...file.querySelectorAll("text[font-family]")].map(node => node.getAttribute("font-family")),
         page: page?.style.fill || page?.getAttribute("fill"),
         text: [...file.querySelectorAll("text")].map((text) => text.textContent).join("\n"),
         marks: file.querySelectorAll("path, circle, rect, line").length,
@@ -182,8 +184,8 @@ describe("the Corpus screen", () => {
       expect(path).toMatch(/^\/tmp\/[a-z0-9-]+\.svg$/);
       // Corpus words on the map retain the chosen corpus face in its saved SVG.
       expect(content).not.toMatch(/var\(|Manrope|undefined|NaN/);
-      if (read[index]!.text.startsWith("Types with ten or more occurrences, by frequency and DP")) {
-        expect(content).toMatch(/Newsreader[^;<>]*Charis SIL/);
+      if (read[index]!.title === "Types with ten or more occurrences, by frequency and DP") {
+        expect(read[index]!.fonts).toContain('"Newsreader", "Charis SIL", Georgia, serif');
       } else {
         expect(content).not.toMatch(/Newsreader/);
       }
