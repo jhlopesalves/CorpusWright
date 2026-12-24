@@ -24,14 +24,15 @@
 #playground-close { flex: 0 0 auto; }
 #playground-close::after { display: none; }
 .frame-bar #playground-close[aria-pressed="true"] {
-  background: radial-gradient(ellipse at center,
-    color-mix(in srgb, var(--cw-frame-current-line) 30%, transparent) 0%,
-    color-mix(in srgb, var(--cw-frame-current-line) 14%, transparent) 42%,
-    transparent 78%);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--cw-frame-bar) 70%, var(--cw-frame-current-line)),
+    color-mix(in srgb, var(--cw-frame-bar) 82%, var(--cw-frame-current-line)));
   color: var(--cw-frame-view-active);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--cw-frame-bar) 70%, transparent);
 }
 [data-theme^="high-contrast"] .frame-bar #playground-close[aria-pressed="true"] {
   background: transparent;
+  box-shadow: none;
   text-decoration: underline;
   text-underline-offset: 5px;
 }
