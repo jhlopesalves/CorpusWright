@@ -1,0 +1,149 @@
+import { readFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { state, type ActiveProject } from "../../src/app/state";
+import { createDefaultCleaningConfig } from "../../src/features/prepare/cleaning/config";
+import { invoke } from "../../src/features/prepare/ipc";
+import { initPreparation } from "../../src/features/prepare/screen/controller";
+import { draw } from "../../src/features/prepare/screen/view";
+import { Texts } from "../../src/features/prepare/screen/texts";
+import { Reader } from "../../src/features/prepare/screen/reader";
+import { Inspection } from "../../src/features/prepare/screen/inspection";
+import { Passages } from "../../src/features/prepare/screen/passages";
+import type { ProjectSource } from "../../src/generated/ProjectSource";
+import type { PreparationExclusions } from "../../src/generated/PreparationExclusions";
+
+vi.mock("../../src/features/prepare/ipc", () => ({ invoke: vi.fn(), listen: vi.fn(async () => () => undefined) }));
+vi.mock("../../src/features/analyse/workbench/build", () => ({ analysisStatus: () => "not-built", handleBuildAnalysisCorpus: vi.fn() }));
+vi.mock("../../src/features/prepare/repeated-artifacts/controller", () => ({ syncDecisionsWithActiveRules: vi.fn(async () => undefined) }));
+vi.mock("../../src/features/prepare/corpus/controller", () => ({
+  loadCorpusFromProjectSources: vi.fn(), openDirectoryFromPicker: vi.fn(), openFilesFromPicker: vi.fn(), openSourcePdfHandlingDialog: vi.fn(),
+}));
+vi.mock("../../src/app/system-ipc", () => ({ invoke: vi.fn(), open: vi.fn(), save: vi.fn() }));
+
+const source = (i: number, status: ProjectSource["status"] = "text_extracted"): ProjectSource => ({
+  id: String(i), path: `/project/group${i % 2}/text${i}.txt`, file_name: `text${i}.txt`,
+  extension: "txt", kind: "txt", status, reason_codes: [], extraction_route: "plain_text", pdf_profile: null,
+  ocr_quality: null, added_at: "2026-12-23T00:00:00Z", last_checked_at: null, last_processed_at: null,
+});
+
+it("keeps controls and focus in place and clears a mixed checkbox on the next answer", () => {
+  const root = document.createElement("div"); document.body.append(root);
+  draw(root, '<section><input data-field="query" value="old"><input type="checkbox" data-field="line:0" aria-checked="mixed"></section>');
+  const active = root.querySelector<HTMLInputElement>('[data-field="query"]')!;
+  const checkbox = root.querySelector<HTMLInputElement>('[data-field="line:0"]')!;
+  active.focus(); active.value = "typing";
+  expect(checkbox.indeterminate).toBe(true);
+  draw(root, '<section><input data-field="query" value="old"><input type="checkbox" data-field="line:0" checked aria-checked="true"></section>');
+  expect(root.querySelector('[data-field="query"]')).toBe(active);
+  expect(document.activeElement).toBe(active);
+  expect(active.value).toBe("typing");
+  expect(root.querySelector('[data-field="line:0"]')).toBe(checkbox);
+  expect(checkbox.checked).toBe(true);
+  expect(checkbox.indeterminate).toBe(false);
+  root.remove();
+});
+
+it("limits a large list to opened groups and pages, and keeps unavailable sources visible", () => {
+  const sources = Array.from({ length: 10_000 }, (_, i) => source(i));
+  sources[0] = { ...source(0, "needs_ocr"), kind: "pdf" };
+  const list = new Texts(sources);
+  const passages = new Passages();
+  const count = (html: string) => [...html.matchAll(/data-action="text:/g)].length;
+  expect(count(list.render(passages, "", new Set()))).toBe(0);
+  const group = [...list.groups.keys()][0];
+  list.expanded.add(group);
+  const html = list.render(passages, "", new Set());
+  expect(count(html)).toBe(100);
+  expect(html).toContain("Page images, pending OCR");
+  list.limits.set(group, 200);
+  expect(count(list.render(passages, "", new Set()))).toBe(200);
+});
+
+it("opens the new Prepare panel, applies and restores repeated material, and saves a rule immediately", async () => {
+  const reference = new DOMParser().parseFromString(readFileSync("index.html", "utf8").replace(/<head>[\s\S]*?<\/head>/i, ""), "text/html");
+  document.body.replaceChildren(reference.querySelector("#prepare-workbench")!);
+  state.activeProject = { name: "Fixture", rootPath: "/project" } as ActiveProject;
+  state.currentCorpusVersion = 1;
+  state.activeView = "prepare";
+  state.activeCleaningConfig = createDefaultCleaningConfig();
+  const sources = [source(0), source(1), source(2)];
+  const paths = sources.map(item => item.path);
+  let stored: PreparationExclusions[] = [];
+  let digest: string | null = null;
+  let sequence = 0;
+  const report = () => ({ set: { version: 1, entries: [] }, digest, applied: stored, textsNotApplied: 0 });
+  const mock = vi.mocked(invoke);
+  mock.mockImplementation(async (command, args) => {
+    switch (command) {
+      case "query_project_sources_command": return { items: sources, total_count: sources.length };
+      case "read_prepare_exclusions_command": return report();
+      case "scan_repeated_passages_command": return { texts: paths, passages: [], lines: [{ kind: "notice", reason: "legal_vocabulary", place: "start", words: 6, line: "Copyright notice", forms: 1, occurrences: 3, texts: 3, places: paths.map((_, text) => ({ text, start: 0, end: 0 })) }] };
+      case "preparation_text_summaries_command": return (args!.sourcePaths as string[]).map(sourcePath => {
+        const spans = stored.find(item => item.sourcePath === sourcePath)?.ranges ?? [];
+        return { sourcePath, lines: 2, before: 5, after: spans.length ? 3 : 5, spans };
+      });
+      case "preparation_blocks_command": return [{ kind: "kept", start: 0, lines: ["Copyright notice", "One two three"], was: [] }];
+      case "replace_prepare_exclusions_command": {
+        expect((args!.cleaningConfig as { prepare_exclusions_digest?: string }).prepare_exclusions_digest ?? null).toBe(digest);
+        stored = args!.exclusions as PreparationExclusions[];
+        digest = String(++sequence);
+        return report();
+      }
+      case "cleaning_rule_effect_command": return { rule: args!.rule, removed: 0, changed: 1, texts: 3, example: paths[0] };
+      case "save_prepare_settings_command": return null;
+      default: throw new Error(`Unmocked command ${command}`);
+    }
+  });
+  initPreparation();
+  window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
+  const root = document.querySelector("#preparation")!;
+  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("15 tokens. No exclusions."));
+  expect(sequence).toBe(0);
+  click("#prep-tab-repeated");
+  await vi.waitFor(() => expect(root.querySelector('[data-field="line:0"]')).not.toBeNull());
+  const checkbox = root.querySelector<HTMLInputElement>('[data-field="line:0"]')!;
+  checkbox.click();
+  await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("9 tokens. 6 excluded."));
+  expect(sequence).toBe(1);
+  expect(root.querySelector<HTMLInputElement>('[data-field="line:0"]')!.checked).toBe(true);
+  root.querySelector<HTMLInputElement>('[data-field="line:0"]')!.click();
+  await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("15 tokens. No exclusions."));
+  expect(sequence).toBe(2);
+  click("#prep-tab-cleaning");
+  await vi.waitFor(() => expect(root.querySelector('[data-field="rule:lowercase"]')).not.toBeNull());
+  click('[data-field="rule:lowercase"]');
+  await vi.waitFor(() => expect(mock.mock.calls.some(([command, args]) => command === "save_prepare_settings_command" && (args?.cleaningConfig as { lowercase: boolean }).lowercase)).toBe(true));
+  state.activeProject = null;
+  window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
+});
+
+it("finds every occurrence in a hundred thousand lines without rendering every line", async () => {
+  const root = document.createElement("aside");
+  root.innerHTML = "<header></header><article></article>";
+  document.body.append(root);
+  const article = root.querySelector("article")!;
+  Object.defineProperty(article, "clientHeight", { value: 600 });
+  Object.defineProperty(article, "clientWidth", { value: 640 });
+  const item = source(0);
+  const texts = new Texts([item]);
+  const project = { name: "Long text", rootPath: "/project" } as ActiveProject;
+  state.activeProject = project;
+  const inspection = new Inspection(project, [item]);
+  vi.spyOn(inspection, "blocks").mockResolvedValue([{ kind: "kept", start: 0, was: [],
+    lines: Array.from({ length: 100_000 }, (_, i) => i === 0 || i === 99_999 ? "Needle" : `Line ${i + 1}`),
+  }]);
+  const passages = new Passages();
+  const reader = new Reader(root);
+  await reader.open(item.path, inspection, texts, passages);
+  expect(article.querySelectorAll("[data-row]").length).toBeLessThan(300);
+  reader.query = "needle";
+  reader.layout(inspection, passages);
+  expect(root.querySelector('[role="status"]')!.textContent).toBe("2");
+  reader.step(1);
+  expect(article.querySelector("[data-line='100000'] mark.current")?.textContent).toBe("Needle");
+  expect(article.querySelectorAll("[data-row]").length).toBeLessThan(300);
+  reader.close();
+  state.activeProject = null;
+  root.remove();
+});

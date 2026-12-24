@@ -1,5 +1,7 @@
 export const config: WebdriverIO.Config = {
   runner: "local",
+  // Chrome is already headless; keep worker IPC on a direct Node fork.
+  autoXvfb: false,
   specs: ["./tests/browser/**/*.e2e.ts"],
   baseUrl: "http://127.0.0.1:4173",
   maxInstances: 1,

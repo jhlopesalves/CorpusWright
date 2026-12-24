@@ -1,0 +1,430 @@
+"""Drive the compiled Tauri window and real file-system IPC on a Linux X display."""
+
+import argparse
+from collections import deque
+import base64
+import json
+import re
+import subprocess
+import time
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from PIL import Image, ImageDraw, ImageFont
+
+
+def wait_for(predicate, description: str, timeout: float = 90):
+    """Wait until a visible UI condition is satisfied, not for a fixed delay."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        result = predicate()
+        if result:
+            return result
+        time.sleep(0.25)
+    raise AssertionError(f"Timed out: {description}")
+
+
+def xdotool(*args: str) -> str:
+    """Use the X display for the native GTK folder chooser."""
+    return subprocess.check_output(["xdotool", *args], text=True).strip()
+
+
+def accessible_nodes():
+    """Visit the live AT-SPI tree breadth first; transient nodes can disappear."""
+    import pyatspi
+    from gi.repository import GLib
+
+    queue = deque([pyatspi.Registry.getDesktop(0)])
+    while queue:
+        node = queue.popleft()
+        try:
+            for index in range(node.childCount):
+                child = node.getChildAtIndex(index)
+                if child is not None:
+                    queue.append(child)
+            yield node
+        except (LookupError, RuntimeError, GLib.Error):
+            continue
+
+
+def click_accessible(name: str, *, role: str | None = None,
+                     sensitive: bool = False):
+    """Click the named visible native control, not an assumed screen coordinate."""
+    import pyatspi
+    from gi.repository import GLib
+
+    def position():
+        for node in accessible_nodes():
+            try:
+                if node.name != name or role and node.getRoleName() != role:
+                    continue
+                states = node.getState()
+                if not states.contains(pyatspi.STATE_SHOWING):
+                    continue
+                if sensitive and not states.contains(pyatspi.STATE_SENSITIVE):
+                    continue
+                bounds = node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                if bounds.x >= 0 and bounds.y >= 0 and bounds.width > 0 and bounds.height > 0:
+                    return bounds.x + bounds.width // 2, bounds.y + bounds.height // 2
+            except (LookupError, RuntimeError, NotImplementedError, GLib.Error):
+                continue
+        return None
+
+    try:
+        x, y = wait_for(position, f"native control: {name}", 30)
+    except AssertionError:
+        print("Available native controls:", flush=True)
+        for node in accessible_nodes():
+            try:
+                if node.name and node.getState().contains(pyatspi.STATE_SHOWING):
+                    print(f"  {node.getRoleName()}: {node.name}", flush=True)
+            except (LookupError, RuntimeError, GLib.Error):
+                continue
+        raise
+    xdotool("mousemove", "--sync", str(x), str(y))
+    xdotool("click", "1")
+    print(f"Native chooser: {name}", flush=True)
+
+
+class NativeWindow:
+    """WebDriver commands against Tauri's actual WebKit webview."""
+
+    def __init__(self, binary: Path, output: Path):
+        self.output = output
+        self.session = ""
+        self.log = (output / "driver.log").open("w")
+        self.manager = subprocess.Popen(["openbox"], stdout=self.log, stderr=self.log)
+        self.driver = subprocess.Popen(["tauri-driver"], stdout=self.log, stderr=self.log)
+        try:
+            wait_for(self.ready, "tauri-driver status", 30)
+            result = self.request("POST", "/session", {
+                "capabilities": {"alwaysMatch": {
+                    "browserName": "wry",
+                    "tauri:options": {"application": str(binary.resolve())},
+                }},
+            })
+            self.session = result["sessionId"]
+        except Exception:
+            self.close()
+            raise
+
+    @staticmethod
+    def request(method: str, path: str, data=None):
+        """Send a W3C WebDriver command and propagate protocol failures."""
+        request = Request(
+            f"http://127.0.0.1:4444{path}",
+            data=None if data is None else json.dumps(data).encode(),
+            headers={"Content-Type": "application/json"},
+            method=method,
+        )
+        try:
+            with urlopen(request, timeout=180) as response:
+                result = json.load(response)
+        except HTTPError as error:
+            raise RuntimeError(f"{method} {path}: {error.read().decode()}") from error
+        value = result["value"]
+        if isinstance(value, dict) and value.get("error"):
+            raise RuntimeError(value)
+        return value
+
+    def ready(self):
+        try:
+            return self.request("GET", "/status").get("ready", True)
+        except (URLError, RuntimeError):
+            return False
+
+    def command(self, method: str, path: str, data=None):
+        return self.request(method, f"/session/{self.session}{path}", data)
+
+    def script(self, source: str, *args):
+        return self.command("POST", "/execute/sync", {"script": source, "args": args})
+
+    def visible(self, selector: str) -> bool:
+        return self.script(
+            "const el = document.querySelector(arguments[0]);"
+            "return !!el && !!el.getClientRects().length && "
+            "getComputedStyle(el).visibility !== 'hidden';", selector,
+        )
+
+    def text(self, selector: str) -> str:
+        return self.script(
+            "return document.querySelector(arguments[0])?.innerText ?? '';", selector,
+        )
+
+    def click(self, selector: str):
+        wait_for(lambda: self.visible(selector), f"visible {selector}")
+        element = self.command("POST", "/element", {"using": "css selector", "value": selector})
+        self.command("POST", f"/element/{element['element-6066-11e4-a52e-4f735466cecf']}/click", {})
+
+    def field(self, selector: str, value: str):
+        wait_for(lambda: self.visible(selector), f"visible {selector}")
+        element = self.command("POST", "/element", {"using": "css selector", "value": selector})
+        path = f"/element/{element['element-6066-11e4-a52e-4f735466cecf']}"
+        if value:
+            self.command("POST", path + "/clear", {})
+            self.command("POST", path + "/value", {"text": value, "value": list(value)})
+        else:
+            # WebKitWebDriver rejects an empty send-keys payload. Use the
+            # actual input's keyboard clearing action so its input event fires.
+            self.click(selector)
+            xdotool("key", "--clearmodifiers", "ctrl+a", "BackSpace")
+        wait_for(lambda: self.script("return document.querySelector(arguments[0]).value === arguments[1];",
+                                     selector, value), f"field value: {selector}")
+
+    def capture(self, name: str):
+        """Save both the actual webview image and the complete active native window."""
+        png = self.command("GET", "/screenshot")
+        (self.output / f"{name}-webview.png").write_bytes(base64.b64decode(png))
+        subprocess.run(["scrot", "-u", "-o", str(self.output / f"{name}-window.png")], check=True)
+        print(f"Captured {name}", flush=True)
+
+    def resize(self, width: int):
+        """Resize the real X11 window; assert the corresponding webview fits."""
+        window = xdotool("search", "--onlyvisible", "--name", "^CorpusWright$").splitlines()[0]
+        xdotool("windowactivate", "--sync", window)
+        xdotool("windowsize", window, str(width), "800")
+        wait_for(
+            lambda: abs(self.script("return innerWidth") - width) < 40,
+            f"window width {width}",
+        )
+        assert self.script("return document.documentElement.scrollWidth <= innerWidth + 1"), (
+            f"Horizontal overflow at {width}"
+        )
+
+    def reader_variant(self, variant: str):
+        """Select a text mode explicitly before naming its screenshot."""
+        selector = f'#preparation [data-action="{variant}"]'
+        self.click(selector)
+        wait_for(lambda: self.visible(f'{selector}[aria-pressed="true"]'),
+                 f"{variant} text mode")
+
+    def theme(self, variant: str):
+        if not self.script("return document.documentElement.dataset.theme").endswith(variant):
+            self.click("#theme-toggle")
+        wait_for(lambda: self.script("return document.documentElement.dataset.theme").endswith(variant),
+                 f"{variant} theme")
+
+    def theme_family(self, family: str):
+        self.click("#app-menu-button")
+        self.click("#menu-appearance")
+        self.click("#appearance-theme-select")
+        xdotool("key", "--clearmodifiers", "End" if family == "high-contrast" else "Home", "Return")
+        self.click("#appearance-save-button")
+        wait_for(lambda: self.script("return document.documentElement.dataset.theme").startswith(family),
+                 f"{family} theme")
+
+    def folder_chooser(self, selector: str, directory: Path):
+        """Select a folder by its exact name in the real GTK file chooser."""
+        before = xdotool("getactivewindow")
+        self.script("document.querySelector(arguments[0]).click();", selector)
+        dialog = wait_for(
+            lambda: (wid if (wid := xdotool("getactivewindow")) != before else None),
+            "native folder chooser", 30,
+        )
+        xdotool("windowfocus", "--sync", dialog)
+        # Select the exact fixture directory from Home. No nested navigation
+        # or location-entry completion is needed.
+        assert directory.resolve().parent == Path.home(), "Stage native fixtures directly in Home"
+        click_accessible("Home")
+        click_accessible(directory.name, role="table cell")
+        click_accessible("Open", role="push button", sensitive=True)
+        wait_for(lambda: xdotool("getactivewindow") != dialog, "folder chooser closes", 30)
+
+    def open_project(self, directory: Path, name: str, expected_sources: int):
+        """Create a fresh project through the existing folder-opening flow."""
+        wait_for(lambda: self.visible("#btn-open-folder-project"), "welcome page")
+        self.folder_chooser("#btn-open-folder-project", directory)
+        wait_for(lambda: self.visible("#project-create-modal"), "new project form")
+        self.field("#project-create-name", name)
+        self.click("#project-create-language")
+        xdotool("key", "--clearmodifiers", "Home", "Return")
+        wait_for(lambda: self.script("return document.querySelector('#project-create-language').value === 'en'"),
+                 "English project language")
+        self.click("#confirm-project-create-btn")
+
+        def imported():
+            if self.visible("#confirm-source-import-btn"):
+                self.click("#confirm-source-import-btn")
+            return (
+                self.visible("#preparation")
+                and self.text("#prep-tab-texts").strip().endswith(str(expected_sources))
+            )
+
+        wait_for(imported, f"import {expected_sources} sources", 240)
+        self.settled()
+        assert (directory / ".corpuswright" / "project.json").is_file(), "No real project manifest"
+        print(f"{name}: {self.text('.prep-top p')}", flush=True)
+
+    def settled(self):
+        wait_for(
+            lambda: bool(re.search(r"[1-9][\d,]* tokens?", self.text(".prep-top p")))
+            and not re.search(r"Updating|Scanning", self.text(".prep-top small")),
+            "real preparation totals and scan", 240,
+        )
+        assert not self.text("#preparation > [role=alert]").strip()
+
+    def open_source(self, name: str):
+        self.click("#prep-tab-texts")
+        self.field('#preparation [data-field="filter"]', name)
+        # Large corpora start with folded groups.
+        if self.visible('#file-list [data-action^="fold:"][aria-expanded="false"]'):
+            self.click('#file-list [data-action^="fold:"][aria-expanded="false"]')
+        self.click('#file-list [data-action^="text:"]')
+        wait_for(lambda: name in self.text(".prep-reader h2"), name)
+
+    def close_project(self):
+        self.click("#app-menu-button")
+        self.click("#menu-close-project")
+        wait_for(lambda: self.visible("#btn-open-folder-project"), "project closed")
+
+    def close(self):
+        if self.session:
+            try:
+                self.command("DELETE", "")
+            except Exception as error:
+                print(f"Session cleanup: {error}", flush=True)
+        for process in (self.driver, self.manager):
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+        self.log.close()
+
+
+def add_mixed_fixtures(directory: Path):
+    """Extend the repository's synthetic fixtures with repeated lines and an image-only PDF."""
+    for index, subject in enumerate(("gardens", "trains", "rivers"), 1):
+        (directory / f"notice-{index}.txt").write_text(
+            "Copyright notice: all rights reserved.\n"
+            f"Researchers study {subject} with several different methods.\n",
+            encoding="utf-8",
+        )
+    image = Image.new("L", (1200, 500), 255)
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 40)
+    draw.text((40, 80), "Synthetic scanned text for testing.\nAmber quartz appears on this page.",
+              font=font, fill=0, spacing=20)
+    image.convert("RGB").save(directory / "scanned.pdf", "PDF", resolution=150)
+
+
+def mixed_workflow(window: NativeWindow, directory: Path):
+    """Create, inspect, exclude, OCR and build an actual mixed-format project."""
+    window.theme("light")
+    window.capture("00-welcome")
+    window.open_project(directory, "Mixed format verification", 12)
+    window.open_source("basic.docx")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "Word text")
+    window.reader_variant("original")
+    window.capture("01-word-original")
+    window.reader_variant("processed")
+    window.capture("02-word-processed")
+    window.open_source("scanned.pdf")
+    wait_for(lambda: "pending OCR" in window.text(".prep-reader header"), "image-only PDF awaiting OCR")
+    window.capture("03-scanned-pdf-pending")
+    window.click('#preparation [data-action="ocr"]')
+    wait_for(lambda: "pending OCR" not in window.text(".prep-reader header")
+             and window.visible(".prep-reader article .file-card-body"), "actual scanned PDF extraction", 240)
+    window.capture("04-scanned-pdf-extracted")
+    window.click("#prep-tab-repeated")
+    window.settled()
+    wait_for(lambda: window.visible('#file-list [data-action^="bulk:"]'), "repeated material")
+    window.capture("05-repeated")
+    before = window.text(".prep-top p")
+    window.click('#file-list [data-action^="bulk:"]')
+    wait_for(lambda: window.text(".prep-top p") != before and "excluded" in window.text(".prep-top p"),
+             "retained-token count changes after exclusion")
+    window.settled()
+    window.capture("06-exclusions-applied")
+    window.click("#prep-tab-cleaning")
+    wait_for(lambda: "Evaluating rules" not in window.text("#file-list"), "cleaning-rule counts")
+    window.capture("07-cleaning")
+    window.resize(760)
+    window.capture("08-reader-narrow")
+    window.click('#preparation [data-action="close"]')
+    assert not window.visible(".prep-reader"), "Narrow reader did not close"
+    window.capture("08-cleaning-narrow")
+    window.resize(1200)
+    window.theme("dark")
+    window.capture("09-cleaning-dark")
+    window.theme("light")
+    window.settled()
+    expected = re.search(r"([\d,]+) tokens?", window.text(".prep-top p")).group(1)
+    window.click('#preparation [data-action="build"]')
+    wait_for(lambda: window.visible(".corpus-totals"), "real analysis completed", 240)
+    actual = re.search(r"([\d,]+) tokens?", window.text(".corpus-totals")).group(1)
+    assert actual == expected, f"Prepare {expected} tokens, analysis {actual} tokens"
+    print("Analysis:", window.text(".corpus-totals"), flush=True)
+    window.capture("10-built-analysis")
+    window.close_project()
+
+
+def british_workflow(window: NativeWindow, directory: Path):
+    """Inspect the pinned 522-text real corpus in each Prepare panel."""
+    window.open_project(directory, "British English verification", 522)
+    for name in ("texts", "repeated", "cleaning"):
+        window.click(f"#prep-tab-{name}")
+        if name == "cleaning":
+            wait_for(lambda: "Evaluating rules" not in window.text("#file-list"), "British rule counts", 240)
+        window.capture(f"british-{name}-light")
+        window.theme("dark")
+        window.capture(f"british-{name}-dark")
+        window.theme("light")
+    first = sorted(directory.rglob("*.txt"))[0].name
+    window.open_source(first)
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "real corpus reader")
+    window.reader_variant("original")
+    window.capture("british-original")
+    window.reader_variant("processed")
+    window.capture("british-processed")
+    # The reader is a fixed overlay only below 1000 px; that is where Close exists.
+    window.resize(760)
+    window.click('#preparation [data-action="close"]')
+    assert not window.visible(".prep-reader"), "Narrow reader did not close"
+    window.resize(1200)
+    window.field('#preparation [data-field="filter"]', "")
+    wait_for(lambda: window.script("return document.querySelectorAll('#file-list .prep-group').length === 6"),
+             "all six subcorpora restored after clearing the filter")
+    window.theme_family("high-contrast")
+    for width in (760, 1920):
+        window.resize(width)
+        for tab in ("texts", "repeated"):
+            window.click(f"#prep-tab-{tab}")
+            window.capture(f"british-{tab}-high-contrast-{width}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("mixed", type=Path)
+    parser.add_argument("british", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    add_mixed_fixtures(args.mixed)
+    # Start the accessibility bus before GTK loads.
+    import pyatspi
+
+    pyatspi.Registry.getDesktop(0)
+    window = NativeWindow(args.binary, args.output)
+    try:
+        wait_for(lambda: window.visible("#btn-open-folder-project"), "actual application loaded")
+        window.resize(1200)
+        mixed_workflow(window, args.mixed)
+        british_workflow(window, args.british)
+        print("Native Prepare workflow passed.", flush=True)
+    except Exception:
+        try:
+            window.capture("failure")
+        except Exception as error:
+            print(f"Failure screenshot unavailable: {error}", flush=True)
+        raise
+    finally:
+        window.close()
+
+
+if __name__ == "__main__":
+    main()
