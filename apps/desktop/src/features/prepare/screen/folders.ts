@@ -36,3 +36,26 @@ export function subcorpora(paths: string[]) {
   if (groups.size < 2) groups.clear();
   return groups;
 }
+
+/** The shortest common suffix length that distinguishes files with the same name. */
+export function sourceLabels(paths: string[]): Map<string, string> {
+  const groups = new Map<string, { path: string; parts: string[] }[]>();
+  for (const path of paths) {
+    const parts = path.startsWith("/") ? path.split("/") : path.split(/[/\\]/);
+    const name = parts.at(-1) ?? path;
+    const group = groups.get(name) ?? [];
+    group.push({ path, parts }); groups.set(name, group);
+  }
+  const labels = new Map<string, string>();
+  for (const group of groups.values()) {
+    const max = Math.max(...group.map(item => item.parts.length));
+    for (let count = 1; count <= max; count++) {
+      const suffixes = group.map(item => item.parts.slice(-count).join("/"));
+      if (new Set(suffixes).size === group.length || count === max) {
+        group.forEach((item, index) => labels.set(item.path, suffixes[index]));
+        break;
+      }
+    }
+  }
+  return labels;
+}

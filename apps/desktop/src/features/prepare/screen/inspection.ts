@@ -42,6 +42,20 @@ export class Inspection {
   notApplied = 0;
   private digest: string | null = null;
   private writes = Promise.resolve();
+  private pending: { paths: string[]; items: Item[]; chosen: Set<Item>; exclude: boolean }[] = [];
+
+  get projected(): Decisions {
+    if (!this.pending.length) return this.saved;
+    const result = new Map(this.saved);
+    for (const edit of this.pending) {
+      for (const { sourcePath, ranges } of replacements(edit.paths, result, edit.items, edit.chosen, edit.exclude))
+        result.set(sourcePath, ranges);
+    }
+    return result;
+  }
+
+  get hasPending() { return this.pending.length > 0; }
+  settle() { return this.writes; }
 
   constructor(project: ActiveProject, sources: ProjectSource[]) {
     this.project = project;
@@ -62,15 +76,22 @@ export class Inspection {
   }
 
   async read() {
-    this.accept(await invoke<PreparationExclusionReport>("read_prepare_exclusions_command", {
-      rootPath: this.project.rootPath, cleaningConfig: effectiveCleaningConfig(),
-    }));
+    await this.writes;
+    if (!this.current) return;
+    const cleaningConfig = effectiveCleaningConfig();
+    const report = await invoke<PreparationExclusionReport>("read_prepare_exclusions_command", {
+      rootPath: this.project.rootPath, cleaningConfig,
+    });
+    if (JSON.stringify(cleaningConfig) === JSON.stringify(effectiveCleaningConfig())) this.accept(report);
   }
 
   change(paths: string[], items: Item[], chosen: Set<Item>, exclude: boolean) {
+    const edit = { paths, items, chosen, exclude };
+    this.pending.push(edit);
     const operation = this.writes.then(async () => {
       if (!this.current) return [];
       const exclusions = replacements(paths, this.saved, items, chosen, exclude);
+      if (!exclusions.length) return [];
       const cleaningConfig = effectiveCleaningConfig();
       if (this.digest) cleaningConfig.prepare_exclusions_digest = this.digest;
       else delete cleaningConfig.prepare_exclusions_digest;
@@ -79,7 +100,7 @@ export class Inspection {
       });
       this.accept(report);
       return exclusions.map(entry => entry.sourcePath);
-    });
+    }).finally(() => { this.pending = this.pending.filter(entry => entry !== edit); });
     this.writes = operation.then(() => undefined, () => undefined);
     return operation;
   }

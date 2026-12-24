@@ -6,15 +6,14 @@ export type Item = { places: PassagePlace[] };
 export type Decisions = Map<string, Range[]>;
 
 export function coverage(item: Item, paths: string[], saved: Decisions) {
-  const texts = new Set<number>();
+  const texts = new Map<number, boolean>();
   let count = 0;
   for (const { text, start, end } of item.places) {
-    if (saved.get(paths[text])?.some(range => range.start <= start && range.end >= end)) {
-      texts.add(text);
-      count++;
-    }
+    const covered = saved.get(paths[text])?.some(range => range.start <= start && range.end >= end) ?? false;
+    if (covered) count++;
+    texts.set(text, (texts.get(text) ?? true) && covered);
   }
-  return { all: count > 0 && count === item.places.length, some: count > 0, texts: texts.size };
+  return { all: count > 0 && count === item.places.length, some: count > 0, texts: [...texts.values()].filter(Boolean).length };
 }
 
 function merge(ranges: Range[]) {

@@ -1,11 +1,11 @@
 /* High Contrast Dark legibility overrides to avoid giant yellow background blocks */
-[data-theme="high-contrast-dark"] #file-list li.selected {
+[data-theme="high-contrast-dark"] #source-viewport li.selected {
   background-color: var(--cw-theme-selection-bg);
   color: var(--cw-theme-selection-text);
   outline: 1.5px solid var(--cw-theme-selection-outline);
   outline-offset: -1.5px;
 }
-[data-theme="high-contrast-dark"] #file-list li.selected:hover {
+[data-theme="high-contrast-dark"] #source-viewport li.selected:hover {
   background-color: var(--cw-theme-selection-hover-bg);
 }
 

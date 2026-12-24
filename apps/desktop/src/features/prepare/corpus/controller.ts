@@ -1502,6 +1502,7 @@ export async function loadCorpusFromProjectSources(): Promise<void> {
   if (!sourceSummary || sourceSummary.loadable_count === 0) {
     clearStateForLoad();
     renderProjectEmptyState();
+    window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
     dom.statusBar.textContent = (sourceSummary?.total_count ?? 0) === 0
       ? "This project has no source files yet."
       : "This project has no processable source files.";
@@ -1519,6 +1520,7 @@ export async function loadCorpusFromProjectSources(): Promise<void> {
     state.currentCorpusVersion = result.corpusVersion;
     state.currentCorpusRoot = result.summary.root;
     state.projectCorpusFileCount = result.recordCount;
+    window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
     state.allFiles = [];
     state.visibleFiles = [];
 

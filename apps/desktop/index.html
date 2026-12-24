@@ -120,6 +120,31 @@
 
     <main id="project-workspace" class="project-workspace hidden">
       <div id="prepare-workbench" class="prepare-workbench" role="region" aria-label="Prepare">
+        <section id="preparation">
+          <header class="prep-top">
+            <h1></h1><div><p role="status"></p><small></small></div>
+            <button data-action="undo" hidden></button><button class="primary-btn" data-action="build">Build analysis</button>
+          </header>
+          <div class="prep-tabs">
+            <div role="tablist" aria-label="Preparation">
+              <button role="tab" id="prep-tab-texts" aria-controls="file-list" aria-selected="true" tabindex="0" data-action="tab:texts">Texts <small></small></button>
+              <button role="tab" id="prep-tab-repeated" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:repeated">Repeated passages <small></small></button>
+              <button role="tab" id="prep-tab-cleaning" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:cleaning">Cleaning rules <small></small></button>
+            </div>
+            <div class="prep-tools"></div>
+            <button data-action="load">Load settings</button><button data-action="save">Save settings</button>
+          </div>
+          <div role="alert"></div>
+          <div class="prep-stage">
+            <div id="file-list" role="tabpanel" aria-labelledby="prep-tab-texts"></div>
+            <aside class="prep-reader" aria-label="The text">
+              <header>No text selected.</header>
+              <button data-action="pick" hidden>Exclude from all texts</button>
+              <article tabindex="0" aria-label="Text"></article>
+            </aside>
+          </div>
+        </section>
+        <div hidden>
         <aside class="left-panel">
         <div class="source-panel-header">
           <h2>Sources</h2>
@@ -158,7 +183,7 @@
           </label>
         </div>
         <div class="file-list-container">
-          <ul id="file-list"></ul>
+          <ul id="source-viewport"></ul>
         </div>
         <div class="corpus-summary cw-panel cw-panel--inset" id="corpus-summary">
           <!-- Summary card goes here -->
@@ -180,7 +205,7 @@
 
         <div class="tabs">
           <button class="tab active" data-target="original-text">Original Text</button>
-          <button class="tab" data-target="processed-text">Processed Text</button>
+          <button class="tab" data-target="prior-processed-text">Processed Text</button>
         </div>
 
         <div class="preview-toolbar">
@@ -217,11 +242,12 @@
             contents.</div>
         </div>
 
-        <div class="tab-content" id="processed-text">
+        <div class="tab-content" id="prior-processed-text">
           <div id="processed-preview-content" class="preview-cards-container">Select files from the left panel to
             preview processed text.</div>
         </div>
         </section>
+      </div>
       </div>
       <section id="corpus-view" class="corpus-view hidden" aria-label="Corpus"></section>
       <section id="analyse-workbench" class="analyse-workbench hidden" role="region" aria-labelledby="analyse-title">

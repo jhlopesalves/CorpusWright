@@ -167,7 +167,7 @@ export const dom = {
   sourceActionRetry: getElement<HTMLDivElement>("source-action-retry"),
   sourceActionChangeHandling: getElement<HTMLDivElement>("source-action-change-handling"),
   sourceActionRemove: getElement<HTMLDivElement>("source-action-remove"),
-  fileList: getElement<HTMLUListElement>("file-list"),
+  fileList: getElement<HTMLUListElement>("source-viewport"),
   searchInput: getElement<HTMLInputElement>("search-input"),
   selectAllCheckbox: getElement<HTMLInputElement>("select-all-checkbox"),
   filesStatus: getElement<HTMLDivElement>("files-status"),
