@@ -188,7 +188,19 @@ try {
         await f.locator(".words-table[aria-label='Lemma'] tbody tr").first().waitFor({timeout:120000});
         const lemmas=seconds(lemmaStart);
         await f.locator('[data-view="search"]').click();
+        const dispersionHash = `#${corpus.id}/search/${encodeURIComponent(query)}/dispersion`;
+        const linesHash = `#${corpus.id}/search/${encodeURIComponent(query)}/lines`;
+        // The child posts its route to the containing document. Wait for the
+        // address to be committed before testing browser history or reloading.
+        await page.waitForURL(url => url.hash === dispersionHash);
         await f.getByRole("tab",{name:"Lines"}).click();
+        await page.waitForURL(url => url.hash === linesHash);
+        await f.locator(".lines-list .is-node").first().waitFor();
+        await page.goBack();
+        await page.waitForURL(url => url.hash === dispersionHash);
+        await f.getByRole("tab",{name:"Dispersion",selected:true}).waitFor();
+        await page.goForward();
+        await page.waitForURL(url => url.hash === linesHash);
         await f.locator(".lines-list .is-node").first().waitFor();
         const beforeReload=requests.length;
         const reloadStart=now();
