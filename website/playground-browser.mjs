@@ -210,6 +210,7 @@ try {
         await frame(page).locator("#playground-close").click();
         await page.locator("#playground-frame").waitFor({state:"detached"});
         assert.equal(errors.join("\n"),"");
+        assert.deepEqual(diagnostics, []);
         console.log(engine,corpus.id,JSON.stringify(timings.at(-1)));
         } catch(error) {
           failures.push({engine,corpus:corpus.id,error:String(error),pageErrors:[...errors],diagnostics:[...diagnostics]});
@@ -218,6 +219,7 @@ try {
           errors.length=0;
         } finally {clearInterval(sample);}
       }
+      diagnostics.length=0;
       await landing(page);
       await page.locator("#own-language").selectOption("en");
       await page.locator("#own-files-button:not([disabled])").waitFor({timeout:120000});
@@ -243,6 +245,7 @@ try {
       await page.reload();
       await page.locator("#playground-frame").waitFor({state:"detached"});
       assert.equal(errors.join("\n"),"");
+      assert.deepEqual(diagnostics, []);
       await context.close();
       const fixture=corpora[0];
       if(process.env.PLAYGROUND_BENCHMARK!=="1") {
