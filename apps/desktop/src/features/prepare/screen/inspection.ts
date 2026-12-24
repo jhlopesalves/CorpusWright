@@ -1,0 +1,116 @@
+import type { ActiveProject } from "../../../generated/ActiveProject";
+import type { CleaningRuleEffect } from "../../../generated/CleaningRuleEffect";
+import type { PreparationBlock } from "../../../generated/PreparationBlock";
+import type { PreparationExclusionReport } from "../../../generated/PreparationExclusionReport";
+import type { PreparationRule } from "../../../generated/PreparationRule";
+import type { PreparationTextSummary } from "../../../generated/PreparationTextSummary";
+import type { ProjectSourcePage } from "../../../generated/ProjectSourcePage";
+import type { ProjectSource } from "../../../generated/ProjectSource";
+import type { RepeatedPassageReport } from "../../../generated/RepeatedPassageReport";
+import { state } from "../../../app/state";
+import { effectiveCleaningConfig } from "../cleaning/effective-config";
+import { invoke } from "../ipc";
+import { normalizeProjectSource, sourceHasExtractedText } from "../sources";
+import { replacements, type Decisions, type Item } from "./ranges";
+
+/** Analysis can read native text directly, even before materialisation. */
+export function hasText(source: ProjectSource) {
+  return sourceHasExtractedText(source) || (source.status === "ready_to_process"
+    && source.reason_codes.includes("native_text_available"));
+}
+
+export async function inventory(project: ActiveProject) {
+  const sources: ProjectSource[] = [];
+  while (state.activeProject === project) {
+    const page = await invoke<ProjectSourcePage>("query_project_sources_command", {
+      rootPath: project.rootPath, query: "", statusFilter: null, kindFilter: null,
+      offset: sources.length, limit: 500,
+    });
+    sources.push(...page.items.map(normalizeProjectSource));
+    if (!page.items.length || sources.length >= page.total_count) break;
+  }
+  return sources;
+}
+
+/** Each instance owns a single loaded corpus. Only decisions returned by a
+ * successful write can supply the digest and ranges for the following edit. */
+export class Inspection {
+  readonly project: ActiveProject;
+  readonly version = state.currentCorpusVersion;
+  readonly paths: string[];
+  saved: Decisions = new Map();
+  notApplied = 0;
+  private digest: string | null = null;
+  private writes = Promise.resolve();
+
+  constructor(project: ActiveProject, sources: ProjectSource[]) {
+    this.project = project;
+    this.paths = sources.filter(hasText).map(source => source.path);
+  }
+
+  get current() {
+    return this.project === state.activeProject && this.version === state.currentCorpusVersion;
+  }
+
+  private accept(report: PreparationExclusionReport) {
+    if (!this.current) return;
+    this.digest = report.digest;
+    if (report.digest) this.project.prepareExclusionsDigest = report.digest;
+    else delete this.project.prepareExclusionsDigest;
+    this.saved = new Map(report.applied.map(({ sourcePath, ranges }) => [sourcePath, ranges]));
+    this.notApplied = report.textsNotApplied;
+  }
+
+  async read() {
+    this.accept(await invoke<PreparationExclusionReport>("read_prepare_exclusions_command", {
+      rootPath: this.project.rootPath, cleaningConfig: effectiveCleaningConfig(),
+    }));
+  }
+
+  change(paths: string[], items: Item[], chosen: Set<Item>, exclude: boolean) {
+    const operation = this.writes.then(async () => {
+      if (!this.current) return [];
+      const exclusions = replacements(paths, this.saved, items, chosen, exclude);
+      const cleaningConfig = effectiveCleaningConfig();
+      if (this.digest) cleaningConfig.prepare_exclusions_digest = this.digest;
+      else delete cleaningConfig.prepare_exclusions_digest;
+      const report = await invoke<PreparationExclusionReport>("replace_prepare_exclusions_command", {
+        rootPath: this.project.rootPath, cleaningConfig, exclusions,
+      });
+      this.accept(report);
+      return exclusions.map(entry => entry.sourcePath);
+    });
+    this.writes = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  // The project-bound cache resolves persisted exclusions by extraction hash.
+  // Sending the same ranges as transient decisions would bypass that guard.
+  private request(sourcePaths = this.paths) {
+    return { corpusVersion: this.version, cleaningConfig: effectiveCleaningConfig(), sourcePaths, exclusions: [] };
+  }
+
+  summaries(paths = this.paths) {
+    return invoke<PreparationTextSummary[]>("preparation_text_summaries_command", this.request(paths));
+  }
+
+  blocks(sourcePath: string) {
+    return invoke<PreparationBlock[]>("preparation_blocks_command", {
+      corpusVersion: this.version, cleaningConfig: effectiveCleaningConfig(), sourcePath, ranges: [],
+    });
+  }
+
+  scan(minimumTexts: number) {
+    return invoke<RepeatedPassageReport>("scan_repeated_passages_command", {
+      ...this.request(), config: { minimumTexts, memoryCeilingBytes: 1_288_490_188 },
+    });
+  }
+
+  effect(rule: PreparationRule) {
+    return invoke<CleaningRuleEffect>("cleaning_rule_effect_command", { ...this.request(), rule });
+  }
+
+  literalCounts() {
+    return invoke<number[]>("preparation_literal_counts_command", this.request());
+  }
+}
