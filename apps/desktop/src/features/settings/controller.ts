@@ -131,7 +131,7 @@ export function initSettings() {
     tabs[next].focus();
   });
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !panel.hidden && !document.querySelector<HTMLDialogElement>("#settings-notices")!.open
+    if (event.key === "Escape" && !panel.hidden && !document.querySelector("dialog[open]")
       && !document.querySelector('.modal:not(.hidden):not([hidden])')) {
       event.preventDefault(); event.stopPropagation(); closePanel();
     }

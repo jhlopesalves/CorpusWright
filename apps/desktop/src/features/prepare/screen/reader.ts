@@ -116,7 +116,7 @@ export class Reader {
       summary.before === summary.after ? "" : number(summary.after) + " retained");
     let html = `<div class="prep-title"><h2>${escape(source.file_name)}</h2><p title="${escape(source.path)}">${facts.filter(Boolean).join(", ")}</p>${
       source.status.endsWith("with_warnings") ? `<p>Extracted with warnings. ${escape(sourceReasonDescriptions(source).join(" "))}</p>` : ""}${icon("close", "Close text")}</div>`;
-    if (extracting) html += '<div class="prep-scan"><p>Extracting text</p><button class="prep-plain" data-action="cancel">Cancel</button></div>';
+    if (extracting) html += '<div class="prep-scan"><p>Extracting text</p></div>';
     else if (!hasText(source)) {
       const quality = { "quality:Fast": "Fast", "quality:Balanced": "Balanced", "quality:HighQuality": "High quality" };
       html += `<div class="prep-scan"><p>${unavailable(source)}</p>${source.kind === "pdf"

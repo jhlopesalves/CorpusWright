@@ -44,24 +44,6 @@
   line-height: 1.4;
 }
 
-.project-language-upgrade-modal-content {
-  width: min(92vw, 520px);
-}
-
-.project-language-upgrade-path {
-  margin: 0 0 14px;
-  color: var(--text-muted);
-  font-size: var(--cw-type-compact-size);
-  word-break: break-word;
-}
-
-.project-language-upgrade-field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: var(--cw-type-control-size);
-}
-
 .modal-actions {
   display: flex;
   justify-content: flex-end;

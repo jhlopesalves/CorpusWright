@@ -376,3 +376,22 @@
     }
   }
 }
+
+/* Extraction reports its progress under the tabs without blocking other views. */
+#preparation .prep-extraction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 280px) auto;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 8px var(--gutter);
+  background: var(--cw-corpus-accent-wash);
+  border-bottom: var(--rule);
+}
+#preparation .prep-extraction[hidden] { display: none; }
+#preparation .prep-extraction b { font-weight: var(--cw-weight-semibold); overflow-wrap: anywhere; }
+#preparation .prep-extraction small { display: block; color: var(--muted); font-size: var(--cw-type-settings-key-size); overflow-wrap: anywhere; }
+#preparation .prep-extraction progress { width: 100%; accent-color: var(--accent); }
+@container preparation (max-width: 700px) {
+  #preparation .prep-extraction { grid-template-columns: minmax(0, 1fr) auto; }
+  #preparation .prep-extraction progress { grid-column: 1/-1; grid-row: 2; }
+}
