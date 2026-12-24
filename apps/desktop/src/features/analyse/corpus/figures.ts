@@ -469,6 +469,7 @@ export function drawBands(bands: CorpusProfile["dispersionBands"], size: DrawSiz
   const points = shown.map((band, index): FigurePoint => {
     const y = top + row * (index + 0.5);
     const { p5, p25, p50, p75, p95 } = band.percentiles;
+    const random = band.medianRandomDispersion;
     const name = band.maximumFrequency === null
       ? `${whole(band.minimumFrequency)} or more`
       : `${whole(band.minimumFrequency)} to ${whole(band.maximumFrequency)}`;
@@ -478,6 +479,9 @@ export function drawBands(bands: CorpusProfile["dispersionBands"], size: DrawSiz
       text(0, y + 15 * scale, counted(band.typeCount, "type", "types")),
       svg("line", { class: `corpus-band-range ${colour}`, x1: at(p5), x2: at(p95), y1: y, y2: y }),
       svg("line", { class: `corpus-band-middle ${colour}`, x1: at(p25), x2: at(p75), y1: y, y2: y }),
+      ...(random === null ? [] : [
+        svg("line", { class: "corpus-band-random", x1: at(random), x2: at(random), y1: y - 11, y2: y + 11 }),
+      ]),
       svg("circle", { class: `corpus-band-median ${colour}`, cx: at(p50), cy: y, r: 5.5 }),
     );
     return {
@@ -487,6 +491,7 @@ export function drawBands(bands: CorpusProfile["dispersionBands"], size: DrawSiz
       lines: [
         `${name} occurrences`,
         `Median DP ${p50.toFixed(2)}`,
+        ...(random === null ? [] : [`Median of random placement: ${random.toFixed(2)}`]),
         `Interquartile range: ${p25.toFixed(2)} to ${p75.toFixed(2)}`,
         `5th to 95th percentile: ${p5.toFixed(2)} to ${p95.toFixed(2)}`,
       ],

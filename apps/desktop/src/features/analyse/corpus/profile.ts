@@ -284,7 +284,7 @@ export class ProfileView {
     return this.#part("dispersion", "Dispersion",
       dispersion.medianDp === null
         ? "No type has ten or more occurrences."
-        : `Types with ten or more occurrences: median DP ${dispersion.medianDp.toFixed(2)}. DP is 0.5 or higher for ${whole(dispersion.highDpFrequentTypes)} of the ${whole(dispersion.frequentTypes)}.`, [
+        : `Types with ten or more occurrences: median DP ${dispersion.medianDp.toFixed(2)}, against ${orNone(dispersion.medianRandomDp, (value) => value.toFixed(2))} for random placement. DP is 0.5 or higher for ${whole(dispersion.highDpFrequentTypes)} of the ${whole(dispersion.frequentTypes)}.`, [
         this.#measure("Median DP", orNone(dispersion.medianDp, (value) => value.toFixed(2)), "griesDp"),
         this.#measure("In one text only", percent(dispersion.dfIn1Share ?? 0), "documentFrequencySpectrum"),
         this.#measure("In at least half of the texts", whole(dispersion.dfAtLeast50pctCount), "documentFrequencySpectrum"),
@@ -294,7 +294,7 @@ export class ProfileView {
           id: "bands",
           title: "DP by frequency",
           term: "griesDp",
-          caption: () => "Ring: median. Thick bar: interquartile range. Thin line: 5th to 95th percentile.",
+          caption: () => "Ring: median. Thick bar: interquartile range. Thin line: 5th to 95th percentile. Vertical mark: median for random placement.",
           draw: (size) => this.#profile && drawBands(this.#profile.dispersionBands, size),
         })]),
         this.#figure({

@@ -161,6 +161,16 @@ describe("the numbers on the screen", () => {
     );
     // Four types occur 10 to 29 times: too few for percentiles.
     expect(words(".corpus-row", figure("bands"))).toEqual(["30 to 99"]);
+    const band = profile.dispersionBands.find(({ typeCount }) => typeCount >= 5)!;
+    const mark = one(".corpus-band-random", figure("bands"));
+    const ring = one("circle", figure("bands"));
+    const across = (name: string, element: Element): number => Number(element.getAttribute(name));
+    expect(all(".corpus-band-random", figure("bands"))).toHaveLength(1);
+    expect(across("x1", mark)).toBe(across("x2", mark));
+    expect(Math.sign(across("x1", mark) - across("cx", ring)))
+      .toBe(Math.sign(band.medianRandomDispersion! - band.percentiles!.p50));
+    expect(one("figcaption", figure("bands")).textContent).toBe(
+      "Ring: median. Thick bar: interquartile range. Thin line: 5th to 95th percentile. Vertical mark: median for random placement.");
     expect(words(".corpus-row", figure("range"))).toEqual(overview.dispersion.profileBuckets
       .filter(({ lowerBound }) => lowerBound <= 8).map(({ label }) => label.replace("–", " to ")));
   });
@@ -178,6 +188,13 @@ describe("the numbers on the screen", () => {
     one<HTMLInputElement>("input", figure("zipf")).click();
     const { zipfExponent, rSquared } = overview.rankFrequency;
     expect(words(".corpus-say", figure("zipf"))).toEqual([`Slope −${zipfExponent!.toFixed(2)}, R² ${rSquared!.toFixed(2)}`]);
+  });
+
+  it("set the median DP against random placement", () => {
+    const { medianDp, medianRandomDp, highDpFrequentTypes, frequentTypes } = overview.dispersion;
+    expect(one('[data-part="dispersion"] .corpus-finding').textContent).toBe(
+      `Types with ten or more occurrences: median DP ${medianDp!.toFixed(2)}, against ${medianRandomDp!.toFixed(2)} for random placement. `
+      + `DP is 0.5 or higher for ${highDpFrequentTypes} of the ${frequentTypes}.`);
   });
 
   it("record how the analysis was built", () => {

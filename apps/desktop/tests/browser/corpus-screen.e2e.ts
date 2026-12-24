@@ -195,6 +195,13 @@ describe("the Corpus screen", () => {
     expect(read.some(({ text }) => text.includes(caption))).toBe(true);
   });
 
+  it("gives the bands of DP and the types of the map against random placement", async () => {
+    await focus('[data-figure="bands"] svg.corpus-plot');
+    await expect(tip("bands")).toHaveText(expect.stringMatching(/Median DP \d\.\d\d\nMedian of random placement: \d\.\d\d/));
+    await focus(".corpus-map-canvas");
+    await expect($(".corpus-map .corpus-tip")).toHaveText(expect.stringMatching(/DP 0\.00\nRandom placement: 0\.07$/));
+  });
+
   for (const fontSize of [12, 16, 20]) {
     it(`fits in the window at a text size of ${fontSize}, with its tables and a method open`, async () => {
       await startApplication(fontSize);

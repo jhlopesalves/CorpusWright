@@ -354,6 +354,11 @@
   stroke-width: 9;
 }
 
+.corpus-band-random {
+  stroke: var(--cw-corpus-ink);
+  stroke-width: 2.4;
+}
+
 .corpus-band-median {
   fill: var(--cw-corpus-surface);
   stroke: currentColor;
