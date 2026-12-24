@@ -2,61 +2,41 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jhlopesalves/CorpusWright/ci.yml?branch=main&label=CI&labelColor=222b36)](https://github.com/jhlopesalves/CorpusWright/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/jhlopesalves/CorpusWright?include_prereleases&label=release&labelColor=222b36&color=016cd6)](https://github.com/jhlopesalves/CorpusWright/releases/latest)
-[![Website](https://img.shields.io/badge/website-guide%20%C2%B7%20methods-016cd6?labelColor=222b36)](https://jhlopesalves.com/CorpusWright/)
+[![Website](https://img.shields.io/badge/website-guide%20and%20methods-016cd6?labelColor=222b36)](https://jhlopesalves.com/CorpusWright/)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-536171?labelColor=222b36)](LICENSE)
 
-**Desktop software for preparing text corpora, describing them statistically and reading the occurrences behind the counts.**
+**Open-source desktop software for corpus preparation, descriptive statistics and concordancing.**
 
-CorpusWright takes PDF, DOCX, HTML and plain-text sources through preparation, description and reading in a single workflow, and keeps every step between the files and the figures open to inspection. Corpus files are processed on your computer.
-
-[Download CorpusWright](https://github.com/jhlopesalves/CorpusWright/releases/latest) ·
-[Guide](https://jhlopesalves.com/CorpusWright/quick-start.html) ·
-[Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html) ·
+[Download](https://github.com/jhlopesalves/CorpusWright/releases) |
+[Guide](https://jhlopesalves.com/CorpusWright/quick-start.html) |
+[Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html) |
 [Citation](CITATION.cff)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/walkthrough/05-dispersion-dark.png">
-  <img src="docs/assets/walkthrough/05-dispersion-light.png" width="100%" alt="The Analyse workspace showing the Dispersion plane: 34,954 word types binned by raw frequency on a logarithmic axis against Gries's DP, with cell density on a logarithmic colour scale.">
-</picture>
+<img src="docs/assets/pictures/map.webp" width="100%" alt="The Corpus screen for a corpus of British English with 522 texts, 2,187,264 tokens and 56,650 types. A map places each type by frequency and by DP.">
 
-<sub>The Dispersion plane for ten nineteenth-century works on logic, probability and related subjects, 1,150,112 tokens after cleaning. The <a href="https://jhlopesalves.com/CorpusWright/">walkthrough</a> on the website follows this corpus from its files to its figures.</sub>
+<sub>Types with ten or more occurrences in 522 British English texts, by frequency and dispersion (DP).</sub>
 
-## From the files to the figures and back
+## Functions
 
-**Prepare.** Import the sources and read what was extracted before anything is counted. PDFs are read from their embedded text by default, and a scanned PDF can be imported with full OCR instead. The Repeated Artefact Finder groups recurring lines and short blocks, such as licence notices and running heads, so that each removal rule is reviewed before it is accepted. The Original Text and Processed Text tabs show what the rules change, and the source files are never modified.
+**Prepare.** Text, HTML, Word and PDF files, with OCR for scanned pages. Repeated passages are listed as candidates for exclusion, each cleaning rule shows the lines it affects, and exclusions are marked in the original text. Source files are never modified.
 
-**Analyse.** Build the corpus from the processed text and describe it: frequency with range and Gries's DP, the Dispersion plane, lexical diversity, concentration and vocabulary growth. Lemma and part-of-speech annotation is available for English, French and Portuguese.
+**Corpus.** Text length, vocabulary, frequency and dispersion of the whole corpus, and the size of its subcorpora. Each measure is given with its formula, its calculation on the corpus and its reference.
 
-**Read.** Return from any count to the text. Concordance gives sortable key-word-in-context lines together with the document distribution of the search, and Collocates ranks the forms that occur around it.
+**Words.** Frequency list by word, lemma, part of speech or stem, with range, Gries's DP and the rate in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.
 
-**Record.** The cleaned-corpus export includes the preparation settings, the warning records and SHA-256 checksums for every source and processed file, so a later analysis can be checked against the same bytes.
+**Search.** Concordance lines for a word or phrase, sorted by left or right context, with a longer passage of the text for each line. Collocates and dispersion by text are computed from the same occurrences.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/walkthrough/02-artefacts-dark.png">
-  <img src="docs/assets/walkthrough/02-artefacts-light.png" width="100%" alt="The Repeated Artefact Finder listing a licence fragment that occurs 6 times across 3 files, marked for removal, with the scan settings above it.">
-</picture>
-
-<sub>The Repeated Artefact Finder on the same corpus. A licence fragment that occurs 6 times across 3 files is marked for removal, and no source file is changed.</sub>
-
-<details>
-<summary>The processed text and the concordance</summary>
-<br>
+Corpus files are processed on the computer and are not uploaded.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/walkthrough/03-cleaning-dark.png">
-  <img src="docs/assets/walkthrough/03-cleaning-light.png" width="100%" alt="Prepare showing the processed text of Flatland beside the source list and the corpus summary.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/prepare-dark.webp">
+  <img src="docs/assets/pictures/prepare-light.webp" width="100%" alt="Prepare with fourteen books. A notice repeated in all fourteen texts is excluded and appears struck through in the original text.">
 </picture>
-
-<sub>The processed text of <i>Flatland</i> under the accepted rules, beside the source list and the corpus summary.</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/walkthrough/06-context-dark.png">
-  <img src="docs/assets/walkthrough/06-context-light.png" width="100%" alt="Concordance lines for probability, 1,765 hits in 8 of 10 files, with the collocates panel below.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/search-dark.webp">
+  <img src="docs/assets/pictures/search-light.webp" width="100%" alt="Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings.">
 </picture>
-
-<sub><i>probability</i> in context: 1,765 hits in 8 of the 10 works, sorted by file, with its collocates below.</sub>
-
-</details>
 
 ## Measures
 
@@ -66,7 +46,7 @@ CorpusWright takes PDF, DOCX, HTML and plain-text sources through preparation, d
 | Lexical diversity | Moving-average type-token ratio and measure of textual lexical diversity | Covington & McFall, 2010; McCarthy & Jarvis, 2010 |
 | Collocation | Association within a context window | Evert, 2008; Hardie, 2014 |
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |
-| Vocabulary | Lexical spectrum, rank–frequency and observed-order vocabulary growth | Baayen, 2001; Clauset, Shalizi & Newman, 2009 |
+| Vocabulary | Frequency spectrum, rank and frequency, and vocabulary growth over all orders of the texts | Baayen, 2001; Clauset, Shalizi & Newman, 2009; Colwell, Mao & Chang, 2004 |
 
 [Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html) sets out how each measure is calculated and the limits on interpreting it.
 
@@ -105,13 +85,17 @@ Repository tasks run through `cargo xtask`:
 ```sh
 cargo xtask check                 # formatting, Clippy, tests and binding drift for every part
 cargo xtask check --scope core    # one part only: core, desktop or frontend
-cargo xtask development-preflight # repository and site integrity, with witness freshness warnings
-cargo xtask release-preflight     # strict publication and release validation
+cargo xtask website-check         # the website, and whether docs/ is up to date
+cargo xtask release-preflight     # repository policy and release metadata
 cargo xtask security              # cargo-deny and npm audit
 cargo xtask help                  # the full list of tasks
 ```
 
-Development checks report stale source witnesses without modifying the recorded provenance or bypassing asset integrity, reproducibility and website contracts. The strict publication preflight rejects stale witnesses on `main`, on pull requests targeting `main` and before the release build. Regenerate and review the affected figures or captures before publication.
+The website is written in `website/` and published from `docs/`, which is generated and not edited by hand:
+
+```sh
+node website/build.mjs docs --release
+```
 
 ## Repository layout
 
@@ -120,10 +104,11 @@ apps/desktop/                      Tauri application and its TypeScript interfac
 crates/corpuswright-core/          Rust core: extraction, preparation, analysis and export
 crates/corpuswright-xtask/         Repository tasks: checks, security, packaging, release
 crates/corpuswright-test-support/  Synthetic document fixtures shared by the tests
-docs/                              The website, published with GitHub Pages
+docs/                              The published website, built from website/
 fuzz/                              Fuzz targets: source parsers, tokenisation, project state
 scripts/                           Repository policy checks and asset generators
 third-party/                       Provenance records: fonts, OCR models, PDFium
+website/                           Source of the website
 legacy/pyside/                     CorpusAid, the earlier PySide prototype, frozen
 ```
 
