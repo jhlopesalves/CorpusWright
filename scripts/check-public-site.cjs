@@ -10,7 +10,13 @@ const os = require("node:os");
 const path = require("node:path");
 const { Script } = require("node:vm");
 const { pathToFileURL } = require("node:url");
+const { createWitnessFreshness } = require("./witness-freshness.cjs");
 const { getReleaseMetadata, renderPublishedDownloads } = require("./sync-release-metadata.cjs");
+
+const args = process.argv.slice(2);
+assert.ok(args.length === 0 || (args.length === 1 && args[0] === "--development"),
+  "Usage: node scripts/check-public-site.cjs [--development]");
+const freshness = createWitnessFreshness({ development: args.includes("--development") });
 
 const ROOT = path.resolve(__dirname, "..");
 const DOCS = path.join(ROOT, "docs");
@@ -126,9 +132,7 @@ function checkWitnesses() {
   const demo = provenance.demonstration;
   assert.equal(sha256(path.join(ROOT, demo.generator)), demo.generatorSha256, "Demonstration generator changed");
   for (const [directory, expected] of [["crates/corpuswright-core", demo.coreTree], ["apps/desktop/src/plots", demo.plotTree]]) {
-    execFileSync("git", ["diff", "--quiet", "--", directory], { cwd: ROOT });
-    const actual = execFileSync("git", ["write-tree", `--prefix=${directory}/`], { cwd: ROOT, encoding: "utf8" }).trim();
-    assert.equal(actual, expected, `${directory}: canonical witnesses require review after source changes`);
+    freshness.tree(ROOT, directory, expected, `Analytical figures: ${directory}`);
   }
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "corpuswright-site-demo-check-"));
   try {
@@ -178,11 +182,10 @@ function checkGuideCaptures() {
     assert.equal(png.readUInt32BE(20), provenance.viewport.height);
   }
   for (const [file, expected] of Object.entries(provenance.captureInputs)) {
-    assert.equal(sha256(path.join(ROOT, file)), expected, `${file}: recapture after capture input changes`);
+    freshness.compare(sha256(path.join(ROOT, file)), expected, `Guide capture input: ${file}`);
   }
   for (const [directory, expected] of [["crates/corpuswright-core", provenance.coreTree], ["apps/desktop/src", provenance.frontendTree]]) {
-    execFileSync("git", ["diff", "--quiet", "--", directory], { cwd: ROOT });
-    assert.equal(execFileSync("git", ["write-tree", `--prefix=${directory}/`], { cwd: ROOT, encoding: "utf8" }).trim(), expected);
+    freshness.tree(ROOT, directory, expected, `Guide: ${directory}`);
   }
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "corpuswright-product-check-"));
   try {
@@ -222,8 +225,7 @@ function checkWalkthrough() {
   }
   assert.deepEqual(provenance.sourceChecksums, Object.fromEntries(pins.map(pin => [pin.path, pin.sha256])));
   for (const [directory, tree] of [["crates/corpuswright-core", provenance.coreTree], ["apps/desktop/src", provenance.frontendTree]]) {
-    execFileSync("git", ["diff", "--quiet", "--", directory], { cwd: ROOT });
-    assert.equal(execFileSync("git", ["write-tree", `--prefix=${directory}/`], { cwd: ROOT, encoding: "utf8" }).trim(), tree);
+    freshness.tree(ROOT, directory, tree, `Walkthrough: ${directory}`);
   }
   const mandatoryCaptureInputs = [
     "Cargo.lock", "rust-toolchain.toml", "apps/desktop/index.html", "apps/desktop/package-lock.json",
@@ -233,7 +235,7 @@ function checkWalkthrough() {
   ];
   assert.deepEqual(Object.keys(provenance.captureInputs).sort(), mandatoryCaptureInputs.sort());
   for (const [file, expectedHash] of Object.entries(provenance.captureInputs)) {
-    assert.equal(sha256(path.join(ROOT, file)), expectedHash, `${file}: recapture after capture input changes`);
+    freshness.compare(sha256(path.join(ROOT, file)), expectedHash, `Walkthrough capture input: ${file}`);
   }
   const captureCount = expected.length * 2;
   assert.equal(provenance.captures.length, captureCount);
@@ -435,3 +437,8 @@ const workedExamples = checkWorkedExamples();
 checkSocialPreview();
 execFileSync(process.execPath, [path.join(ROOT, "scripts/check-repository-references.cjs")], { stdio: "inherit" });
 console.log(`Public site contracts passed: ${pages.length} HTML pages, inline JavaScript, CSS asset paths, ${witnesses} audited product figures, ${workedExamples} worked calculations, ${guideScreenshots} Guide screenshots, ${walkthroughScreenshots} walkthrough screenshots, social preview and reproducible demonstration bytes.`);
+
+if (freshness.notices.length > 0) {
+  const summary = `Development only: ${freshness.notices.length} stale witness input(s). Publication validation would fail. No recorded digest or asset was changed.`;
+  console.warn(process.env.GITHUB_ACTIONS === "true" ? `::warning title=Stale publication witnesses::${summary}` : summary);
+}
