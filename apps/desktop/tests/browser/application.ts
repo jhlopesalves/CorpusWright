@@ -73,6 +73,8 @@ export async function openProject(name = project.name): Promise<void> {
   };
   const replies: Record<string, unknown> = {
     open_corpus_project_command: { ...project, name },
+    read_prepare_settings_command: null,
+    save_prepare_settings_command: null,
     load_repeated_artifact_decisions_command: '{"version":1,"decisions":{}}',
     query_project_sources_command: {
       total_count: count, offset: 0, limit: 200, items: sources, summary, inventory_summary: summary,

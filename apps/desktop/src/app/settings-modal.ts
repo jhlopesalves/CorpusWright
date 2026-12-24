@@ -1,7 +1,7 @@
 import { invoke, open, save } from "./system-ipc";
+import { saveProjectCleaningConfig } from "../features/prepare/cleaning/project-settings";
 
 import {
-  BOOLEAN_CLEANING_CONFIG_KEYS,
   normalisePdfTextSource,
   normaliseCleaningConfigWithMigration,
   type BooleanCleaningConfigKey,
@@ -77,11 +77,10 @@ function setModalConfigStatus(message: string): void {
   dom.modalConfigStatus.textContent = message;
 }
 
+let draftConfig: CleaningConfig | null = null;
+
 function buildConfigFromModalControls(): CleaningConfig {
-  const config = { ...state.activeCleaningConfig };
-  for (const key of BOOLEAN_CLEANING_CONFIG_KEYS) {
-    config[key] = false;
-  }
+  const config = { ...(draftConfig ?? state.activeCleaningConfig) };
   readCheckboxesIntoConfig(config);
   config.table_extraction_strategy = dom.selTableExtraction.value as TableExtractionStrategy;
   config.pdf_text_source = normalisePdfTextSource(dom.selPdfTextSource.value as PdfTextSource);
@@ -93,10 +92,12 @@ function buildConfigFromModalControls(): CleaningConfig {
     matcher: { ...rule.matcher },
   }));
   config.replace_patterns = [...state.tempReplacePatterns];
+  delete config.prepare_exclusions_digest;
   return config;
 }
 
 function syncModalControlsFromConfig(config: CleaningConfig): void {
+  draftConfig = structuredClone(config);
   syncCheckboxesFromConfig(config);
   dom.selTableExtraction.value = config.table_extraction_strategy;
   dom.selPdfTextSource.value = normalisePdfTextSource(config.pdf_text_source);
@@ -171,6 +172,7 @@ async function handleSaveConfig(): Promise<void> {
 }
 
 function closeSettingsModal(): void {
+  draftConfig = null;
   setModalConfigStatus("");
   dom.settingsModal.classList.add("hidden");
 }
@@ -194,6 +196,7 @@ export function openSettingsModal(targetId: SettingsTabId = "tab-general"): void
 }
 
 export function syncInitialSettingsControls(): void {
+  draftConfig = null;
   syncCheckboxesFromConfig(state.activeCleaningConfig);
   dom.selTableExtraction.value = state.activeCleaningConfig.table_extraction_strategy;
   dom.selPdfTextSource.value = normalisePdfTextSource(state.activeCleaningConfig.pdf_text_source);
@@ -230,18 +233,29 @@ export function initSettingsModal(callbacks: SettingsModalCallbacks): void {
     closeSettingsModal,
   );
 
-  dom.applySettingsBtn.addEventListener("click", () => {
+  dom.applySettingsBtn.addEventListener("click", async () => {
+    const project = state.activeProject;
     const nextConfig = buildConfigFromModalControls();
-    Object.assign(state.activeCleaningConfig, nextConfig);
-    syncDecisionsWithActiveRules();
+    dom.applySettingsBtn.disabled = true;
+    try {
+      if (JSON.stringify(nextConfig) !== JSON.stringify(state.activeCleaningConfig)) {
+        await saveProjectCleaningConfig(nextConfig);
+      }
+      if (state.activeProject !== project) return;
+      state.activeCleaningConfig = nextConfig;
+      await syncDecisionsWithActiveRules();
+      if (state.activeProject !== project) return;
+      closeSettingsModal();
 
-    setModalConfigStatus("");
-    dom.settingsModal.classList.add("hidden");
+      callbacks.updateWordCount();
 
-    callbacks.updateWordCount();
-
-    if (state.selectedCorpusIndices.size > 0 || hasProjectSourceSelection()) {
-      callbacks.schedulePreviewUpdate(150);
+      if (state.selectedCorpusIndices.size > 0 || hasProjectSourceSelection()) {
+        callbacks.schedulePreviewUpdate(150);
+      }
+    } catch (error) {
+      if (state.activeProject === project) setModalConfigStatus(`Could not save preparation settings: ${error}`);
+    } finally {
+      dom.applySettingsBtn.disabled = false;
     }
   });
 }
