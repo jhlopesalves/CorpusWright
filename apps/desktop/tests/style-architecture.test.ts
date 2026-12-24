@@ -36,7 +36,6 @@ const expectedModules = [
   "features/sources-and-preview.css",
   "features/settings.css",
   "foundations/figure-palettes.css",
-  "layout/responsive.css",
 ];
 
 const entry = readFileSync(entryPath, "utf8");

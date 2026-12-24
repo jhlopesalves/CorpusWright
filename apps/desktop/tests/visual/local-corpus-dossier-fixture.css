@@ -22,7 +22,7 @@ body {
   border-radius: 3px;
   background: var(--panel-bg);
   color: var(--text-color);
-  font: var(--cw-weight-semibold) var(--cw-type-compact-size)/1.2 var(--cw-font-mono);
+  font: var(--cw-weight-semibold) var(--cw-type-help-size)/1.2 var(--cw-font-mono);
 }
 
 body[data-export-ready="true"] #suite-status {

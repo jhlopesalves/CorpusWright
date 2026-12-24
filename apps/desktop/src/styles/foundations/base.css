@@ -48,9 +48,7 @@
   --cw-type-ui-size: calc(var(--type-control-font-size) * var(--cw-font-scale));
   --cw-type-control-size: calc(var(--type-control-font-size) * var(--cw-font-scale));
   --cw-type-help-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
-  --cw-type-compact-size: 0.78rem;
   --cw-type-caption-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
-  --cw-type-micro-size: 0.7rem;
   --cw-type-code-size: calc(var(--type-code-font-size) * var(--cw-font-scale));
   --cw-type-plot-title-size: calc(var(--type-title-font-size) * var(--cw-font-scale));
   --cw-type-plot-subtitle-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));

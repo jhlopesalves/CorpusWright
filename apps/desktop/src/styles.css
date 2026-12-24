@@ -1,7 +1,7 @@
 /*
  * CorpusWright visual architecture entrypoint. Import order is the cascade:
- * foundations, layout, shared components, plots, feature geometry,
- * then responsive overrides. Rules belong in owner modules.
+ * foundations, layout, shared components, plots, then feature geometry.
+ * Rules belong in owner modules.
  */
 @import "./styles/foundations/fonts.css";
 @import "./styles/foundations/wright-tokens.css";
@@ -32,4 +32,3 @@
 @import "./styles/features/sources-and-preview.css";
 @import "./styles/features/settings.css";
 @import "./styles/foundations/figure-palettes.css";
-@import "./styles/layout/responsive.css";
