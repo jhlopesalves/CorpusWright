@@ -9,6 +9,7 @@ import { Texts } from "../../src/features/prepare/screen/texts";
 import { Reader } from "../../src/features/prepare/screen/reader";
 import { Inspection } from "../../src/features/prepare/screen/inspection";
 import { Passages } from "../../src/features/prepare/screen/passages";
+import { cleaning } from "../../src/features/prepare/screen/rules";
 import { clearProjectSourceSelection, selectedProjectSources } from "../../src/features/prepare/sources";
 import type { ProjectSource } from "../../src/generated/ProjectSource";
 import type { PreparationExclusions } from "../../src/generated/PreparationExclusions";
@@ -193,6 +194,23 @@ it("states the threshold of the scan and names the texts without a subcorpus", (
   expect(box.textContent).toContain("Other texts");
 });
 
+it("offers the known markup of the texts under the custom exclusions and hides it once excluded", () => {
+  const known = ["<br/>", "<br>", "<br />", "<BR/>", "<BR>", "<BR />", "&nbsp;", "&amp;", "&lt;", "&gt;", "&quot;", "&apos;"];
+  const counts = new Map(known.map((value, i): [string, number] => [value, 1_000 * i + 1]));
+  const config = createDefaultCleaningConfig();
+  const box = document.createElement("div");
+  const rows = () => [...box.querySelectorAll<HTMLElement>('[data-action^="drop:"],[data-action^="markup:"]')].map(button => {
+    const row = button.closest(".prep-rule")!;
+    return [row.querySelector("q")!.textContent, row.querySelector(".prep-effect")!.textContent, button.textContent];
+  });
+  box.innerHTML = cleaning(config, [], 3, new Map(), counts, known, "", false);
+  expect(rows()).toEqual(known.map((value, i) => [value, i ? `${(1_000 * i + 1).toLocaleString("en-GB")} occurrences` : "1 occurrence", "Exclude"]));
+  box.innerHTML = cleaning({ ...config, remove_patterns: ["<br>", "Page"] }, [], 3, new Map(), counts, ["<br>", "&nbsp;"], "", false);
+  expect(rows()).toEqual([["<br>", "1,001 occurrences", "Remove"], ["Page", "Counting", "Remove"], ["&nbsp;", "6,001 occurrences", "Exclude"]]);
+  box.innerHTML = cleaning(config, [], 3, new Map(), new Map(), [], "", false);
+  expect(rows()).toEqual([]);
+});
+
 it("opens the new Prepare panel, applies and restores repeated material, and saves a rule immediately", async () => {
   const reference = new DOMParser().parseFromString(readFileSync("index.html", "utf8").replace(/<head>[\s\S]*?<\/head>/i, ""), "text/html");
   document.body.replaceChildren(reference.querySelector("#prepare-workbench")!);
@@ -245,6 +263,8 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
       }
       case "cleaning_rule_effect_command": return { rule: args!.rule, removed: 0, changed: 1, texts: 3, example: paths[0] };
       case "save_prepare_settings_command": return null;
+      case "preparation_literal_counts_command":
+        return { custom: (args!.cleaningConfig as { remove_patterns: string[] }).remove_patterns.map(() => 7), markup: [["<br>", 12], ["&nbsp;", 3]] };
       default: throw new Error(`Unmocked command ${command}`);
     }
   });
@@ -301,6 +321,23 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
   await vi.waitFor(() => expect(root.querySelector('[data-field="rule:lowercase"]')).not.toBeNull());
   click('[data-field="rule:lowercase"]');
   await vi.waitFor(() => expect(mock.mock.calls.some(([command, args]) => command === "save_prepare_settings_command" && (args?.cleaningConfig as { lowercase: boolean }).lowercase)).toBe(true));
+
+  // Known markup is excluded and restored like any other string, from the same count.
+  const saved = () => (mock.mock.calls.filter(([command]) => command === "save_prepare_settings_command").at(-1)![1]!.cleaningConfig as { remove_patterns: string[] }).remove_patterns;
+  const reads = () => mock.mock.calls.filter(([command]) => command === "preparation_literal_counts_command").length;
+  await vi.waitFor(() => expect(root.querySelector('[data-action="markup:0"]')).not.toBeNull());
+  expect(saved()).toEqual([]);
+  const before = reads();
+  click('[data-action="markup:1"]');
+  expect((document.activeElement as HTMLElement).dataset.action).toBe("drop:0");
+  await vi.waitFor(() => expect(saved()).toEqual(["&nbsp;"]));
+  expect(root.querySelector('[data-action="markup:1"]')).toBeNull();
+  expect(root.querySelector('[data-action="drop:0"]')!.closest(".prep-rule")!.textContent).toContain("3 occurrences");
+  click('[data-action="drop:0"]');
+  await vi.waitFor(() => expect(saved()).toEqual([]));
+  expect(root.querySelector('[data-action="markup:1"]')).not.toBeNull();
+  await vi.waitFor(() => expect(root.querySelector(".prep-top small")!.textContent).not.toContain("Updating"));
+  expect(reads()).toBe(before);
   state.activeProject = null;
   window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
 });

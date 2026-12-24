@@ -47,7 +47,9 @@ export function initPreparation() {
   let updating = false;
   let expanded = false;
   let shift = false;
-  let literals: number[] = [];
+  /** Occurrences in the original texts: only another extraction changes them. */
+  let occurrences: Map<string, number> | null = null;
+  let markup: string[] = [];
   const effects = new Map<PreparationRule, CleaningRuleEffect>();
   const pending = new Set<string>();
   const extracting = new Set<string>();
@@ -118,7 +120,7 @@ export function initPreparation() {
     const group = passages.group && texts.groups.get(passages.group === "." ? "" : passages.group);
     const html = tab === "texts" ? texts.render(passages, reader.path, extracting)
       : tab === "repeated" ? passages.render(session.projected, group ? new Set(group.paths) : undefined)
-      : cleaning(state.activeCleaningConfig, texts.sources, session.paths.length, effects, literals, draft, expanded);
+      : cleaning(state.activeCleaningConfig, texts.sources, session.paths.length, effects, occurrences ?? new Map(), markup, draft, expanded);
     draw(list, html);
   }
 
@@ -130,6 +132,15 @@ export function initPreparation() {
     const observation = owner.observation;
     const current = () => id === countId && owner === session && owner.current
       && observation === owner.observation;
+    const patterns = state.activeCleaningConfig.remove_patterns;
+    if (!occurrences || patterns.some(value => !occurrences!.has(value))) {
+      void owner.literalCounts().then(result => {
+        if (!current()) return;
+        occurrences = new Map([...patterns.map((value, i): [string, number] => [value, result.custom[i]]), ...result.markup]);
+        markup = result.markup.map(([value]) => value);
+        render();
+      }).catch(error => { if (current()) fail(error); });
+    }
     for (const [key] of rules) {
       if (!current()) return;
       if (effects.has(key)) continue;
@@ -158,11 +169,6 @@ export function initPreparation() {
     const reading = reader.path && (pending.has(reader.path) || !texts.summaries.has(reader.path))
       ? reader.open(reader.path, owner, texts, passages).then(() => null, error => ({ error }))
       : Promise.resolve(null);
-    if (state.activeCleaningConfig.remove_patterns.length) {
-      void owner.literalCounts().then(result => {
-        if (current()) { literals = result; render(); }
-      }).catch(error => { if (current()) fail(error); });
-    } else literals = [];
     let result;
     try { result = pending.size ? await owner.summaries([...pending]) : []; }
     catch (error) {
@@ -229,13 +235,13 @@ export function initPreparation() {
     if (!same) {
       tab = "texts"; draft = ""; expanded = false; positions.clear();
       reader.close(); passages = new Passages(); texts = new Texts([]);
-      list.replaceChildren(); tools.replaceChildren(); literals = [];
+      list.replaceChildren(); tools.replaceChildren(); markup = [];
       root.querySelector("h1")!.textContent = project?.name ?? "";
       root.querySelector(".prep-top p")!.textContent = "";
       root.querySelector(".prep-top small span")!.textContent = "";
     }
     clearError();
-    pending.clear(); effects.clear(); extracting.clear();
+    pending.clear(); effects.clear(); extracting.clear(); occurrences = null;
     scanBusy = false; progress = ""; applying = 0;
     if (!project) return;
     const sources = await inventory(project);
@@ -281,7 +287,7 @@ export function initPreparation() {
     if (extraction) await owner.settle();
     if (!owner.current) return;
     state.activeCleaningConfig = config;
-    if (previous.remove_patterns !== config.remove_patterns) literals = [];
+    if (extraction) occurrences = null;
     render();
     try {
       try { await saveProjectCleaningConfig(config); } catch (error) {
@@ -417,6 +423,13 @@ export function initPreparation() {
       case "quality": reader.quality = arg; reader.header(source, texts, false); return;
       case "disable": return apply({ ...config, [field]: false });
       case "drop": return apply({ ...config, remove_patterns: config.remove_patterns.filter((_, n) => n !== i) });
+      case "markup": {
+        if (config.remove_patterns.includes(markup[i])) return;
+        const applied = apply({ ...config, remove_patterns: [...config.remove_patterns, markup[i]] });
+        // The row is now among the exclusions, and so is its button.
+        root.querySelector<HTMLElement>(`[data-action="drop:${config.remove_patterns.length}"]`)?.focus();
+        return applied;
+      }
       case "forget": return apply({ ...config, removal_rules: config.removal_rules.filter((_, n) => n !== i) });
       case "pick": case "literal": {
         const literal = key === "pick" ? selection : draft;

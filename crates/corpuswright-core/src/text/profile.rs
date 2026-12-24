@@ -91,7 +91,7 @@ static PAGE_LABEL_KEYS: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
 static RE_DECIMAL_DIGIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\p{Nd}$").unwrap());
 
 /// Known inline markup/conversion patterns.
-pub(crate) const KNOWN_INLINE_PATTERNS: &[&str] = &[
+pub const KNOWN_INLINE_PATTERNS: &[&str] = &[
     "<br/>", "<br>", "<br />", "<BR/>", "<BR>", "<BR />", "&nbsp;", "&amp;", "&lt;", "&gt;",
     "&quot;", "&apos;",
 ];
