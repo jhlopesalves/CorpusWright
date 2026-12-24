@@ -9,6 +9,7 @@ const path = require("node:path");
 const ROOT = path.resolve(__dirname, "..");
 
 const MARKDOWN_ALLOWLIST = new Set([
+  "CONTRIBUTING.md",
   "README.md",
   "THIRD_PARTY_NOTICES.md",
   "apps/desktop/src-tauri/resources/ocr/README.md",
