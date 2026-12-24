@@ -1,6 +1,7 @@
 """Drive the compiled Tauri window and real file-system IPC on a Linux X display."""
 
 import argparse
+from collections import deque
 import base64
 import json
 import re
@@ -27,6 +28,63 @@ def wait_for(predicate, description: str, timeout: float = 90):
 def xdotool(*args: str) -> str:
     """Use the X display for the native GTK folder chooser."""
     return subprocess.check_output(["xdotool", *args], text=True).strip()
+
+
+def accessible_nodes():
+    """Visit the live AT-SPI tree breadth first; transient nodes can disappear."""
+    import pyatspi
+    from gi.repository import GLib
+
+    queue = deque([pyatspi.Registry.getDesktop(0)])
+    while queue:
+        node = queue.popleft()
+        try:
+            for index in range(node.childCount):
+                child = node.getChildAtIndex(index)
+                if child is not None:
+                    queue.append(child)
+            yield node
+        except (LookupError, RuntimeError, GLib.Error):
+            continue
+
+
+def click_accessible(name: str, *, double: bool = False, role: str | None = None,
+                     sensitive: bool = False):
+    """Click the named visible native control, not an assumed screen coordinate."""
+    import pyatspi
+    from gi.repository import GLib
+
+    def position():
+        for node in accessible_nodes():
+            try:
+                if node.name != name or role and node.getRoleName() != role:
+                    continue
+                states = node.getState()
+                if not states.contains(pyatspi.STATE_SHOWING):
+                    continue
+                if sensitive and not states.contains(pyatspi.STATE_SENSITIVE):
+                    continue
+                bounds = node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                if bounds.x >= 0 and bounds.y >= 0 and bounds.width > 0 and bounds.height > 0:
+                    return bounds.x + bounds.width // 2, bounds.y + bounds.height // 2
+            except (LookupError, RuntimeError, NotImplementedError, GLib.Error):
+                continue
+        return None
+
+    try:
+        x, y = wait_for(position, f"native control: {name}", 30)
+    except AssertionError:
+        print("Available native controls:", flush=True)
+        for node in accessible_nodes():
+            try:
+                if node.name and node.getState().contains(pyatspi.STATE_SHOWING):
+                    print(f"  {node.getRoleName()}: {node.name}", flush=True)
+            except (LookupError, RuntimeError, GLib.Error):
+                continue
+        raise
+    xdotool("mousemove", "--sync", str(x), str(y))
+    xdotool("click", "--repeat", "2" if double else "1", "--delay", "100", "1")
+    print(f"Native chooser: {name}", flush=True)
 
 
 class NativeWindow:
@@ -142,21 +200,22 @@ class NativeWindow:
                  f"{family} theme")
 
     def folder_chooser(self, selector: str, directory: Path):
-        """Open and accept the real GTK directory chooser."""
+        """Select a folder by its exact name in the real GTK file chooser."""
         before = xdotool("getactivewindow")
-        # The click starts an asynchronous native dialog; do not await its IPC promise.
         self.script("document.querySelector(arguments[0]).click();", selector)
         dialog = wait_for(
             lambda: (wid if (wid := xdotool("getactivewindow")) != before else None),
             "native folder chooser", 30,
         )
         xdotool("windowfocus", "--sync", dialog)
-        xdotool("key", "--clearmodifiers", "ctrl+l")
-        xdotool("type", "--clearmodifiers", str(directory.resolve()))
-        xdotool("key", "--clearmodifiers", "Return")
-        time.sleep(0.5)
-        if xdotool("getactivewindow") == dialog:
-            xdotool("key", "--clearmodifiers", "Return")
+        # Navigate the actual folder rows from Home. Return in GTK's location
+        # entry can accept an autocompleted child rather than the typed path.
+        parts = directory.resolve().relative_to(Path.home()).parts
+        click_accessible("Home")
+        for component in parts[:-1]:
+            click_accessible(component, double=True)
+        click_accessible(parts[-1])
+        click_accessible("Open", role="push button", sensitive=True)
         wait_for(lambda: xdotool("getactivewindow") != dialog, "folder chooser closes", 30)
 
     def open_project(self, directory: Path, name: str, expected_sources: int):
@@ -322,6 +381,10 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     add_mixed_fixtures(args.mixed)
+    # Start the accessibility bus before GTK loads.
+    import pyatspi
+
+    pyatspi.Registry.getDesktop(0)
     window = NativeWindow(args.binary, args.output)
     try:
         wait_for(lambda: window.visible("#btn-open-folder-project"), "actual application loaded")
