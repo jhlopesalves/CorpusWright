@@ -134,6 +134,7 @@ pub fn run() {
             features::files::read_config_file_command,
             platform::commands::set_window_titlebar_color,
             features::project::create_corpus_project_command,
+            features::project::intake::inspect_project_intake_command,
             features::project::open_corpus_project_command,
             features::project::initialise_folder_as_corpus_project_command,
             features::project::upgrade_project_language_command,

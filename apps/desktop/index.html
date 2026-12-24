@@ -102,20 +102,38 @@
     </header>
 
     <main id="welcome-screen" class="welcome-screen">
-      <section class="welcome-content" aria-labelledby="welcome-title">
-        <h1 id="welcome-title">Welcome to CorpusWright</h1>
-        <p>Create or open a corpus project to prepare documents, review cleaning decisions and analyse your corpus.</p>
-        <div class="welcome-actions">
-          <button id="btn-new-project" class="primary-btn" type="button">New corpus project</button>
-          <button id="btn-open-project" type="button">Open Existing Project</button>
-          <button id="btn-open-folder-project" type="button">Open Folder as Corpus Project</button>
-        </div>
-        <div id="welcome-status" class="welcome-status" aria-live="polite"></div>
-        <section class="recent-projects" aria-labelledby="recent-projects-title">
-          <h2 id="recent-projects-title">Recent projects</h2>
-          <div id="recent-projects-list" class="recent-projects-list"></div>
+      <div class="welcome-content">
+        <section aria-labelledby="welcome-title">
+          <h1 id="welcome-title">New project</h1>
+          <div id="project-create-sources" class="project-drop">
+            <p class="project-drop-title">Drop files or a folder</p>
+            <p>Plain text, HTML, Word and PDF. Subfolders define subcorpora. Source files are read, not modified.</p>
+            <div class="project-drop-actions">
+              <button id="project-create-add-folder" type="button" class="primary-btn">Select folder</button>
+              <button id="project-create-add-files" type="button">Select files</button>
+            </div>
+          </div>
+          <p id="project-create-source-summary" role="status"></p>
+          <div id="project-create-sources-list" class="project-create-sources-list"></div>
+          <form id="project-create-form" class="project-create-form" hidden>
+            <label>Name<input id="project-create-name" required autocomplete="off"></label>
+            <label>Language<select id="project-create-language" required></select></label>
+            <label class="project-wide">Description (optional)<input id="project-create-description" autocomplete="off"></label>
+            <div class="project-wide project-folder">
+              <span>Project folder</span>
+              <div><span id="project-create-root"></span><button id="project-create-change-root" type="button">Change</button></div>
+            </div>
+            <button id="confirm-project-create-btn" class="primary-btn" type="submit" disabled>Create project</button>
+          </form>
+          <button id="cancel-project-create-btn" type="button" hidden>Cancel</button>
+          <div id="welcome-status" class="welcome-status" role="status"></div>
         </section>
-      </section>
+        <aside class="recent-projects" aria-labelledby="recent-projects-title">
+          <h2 id="recent-projects-title">Open project</h2>
+          <div id="recent-projects-list" class="recent-projects-list"></div>
+          <button id="btn-open-project" type="button">Open project</button>
+        </aside>
+      </div>
     </main>
 
     <main id="project-workspace" class="project-workspace hidden">
@@ -763,64 +781,6 @@
           <span id="frequency-files-status" class="frequency-files-status"></span>
           <button id="frequency-files-cancel" class="secondary-btn" type="button">Cancel</button>
           <button id="frequency-files-apply" class="primary-btn" type="button">Apply</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Project Creation Modal -->
-    <div id="project-create-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="project-create-title" aria-describedby="project-create-description-text">
-      <div class="modal-content project-create-modal-content">
-        <button
-          id="btn-close-project-create-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close New corpus project"
-        >
-          &times;
-        </button>
-        <h2 id="project-create-title">New corpus project</h2>
-        <p id="project-create-description-text" class="modal-description">
-          Set the project identity before CorpusWright creates the project.
-        </p>
-
-        <div class="project-create-form">
-          <label for="project-create-name">
-            <span>Project name</span>
-            <input id="project-create-name" type="text" autocomplete="off" />
-          </label>
-
-          <label for="project-create-language">
-            <span>Project language</span>
-            <select id="project-create-language" class="settings-select">
-              <option value="en">English</option>
-              <option value="fr">French</option>
-              <option value="pt">Portuguese</option>
-            </select>
-          </label>
-
-          <label for="project-create-description">
-            <span>Description</span>
-            <textarea id="project-create-description" rows="4"></textarea>
-          </label>
-        </div>
-
-        <section id="project-create-sources" class="project-create-sources" aria-label="Initial sources">
-          <div class="project-create-section-header">
-            <h3>Sources</h3>
-            <div class="project-create-source-actions">
-              <button id="project-create-add-files" class="secondary-btn" type="button">Add files</button>
-              <button id="project-create-add-folder" class="secondary-btn" type="button">Add folder</button>
-            </div>
-          </div>
-          <p id="project-create-source-summary" class="project-create-source-summary"></p>
-          <div id="project-create-sources-list" class="project-create-sources-list"></div>
-        </section>
-
-        <div class="modal-actions">
-          <span id="project-create-status" class="project-create-status"></span>
-          <button id="cancel-project-create-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-project-create-btn" class="primary-btn" type="button" disabled>Create Project</button>
         </div>
       </div>
     </div>
