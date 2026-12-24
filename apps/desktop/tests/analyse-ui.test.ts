@@ -985,9 +985,9 @@ assert(
     && measureFieldCssMatch[1].includes("opacity: 1;")
     && !measureFieldCssMatch[1].includes("opacity: 0.86;")
     && measureSelectCssMatch[1].includes("border-color: var(--border-color);")
-    && measureSelectCssMatch[1].includes("background: var(--bg-color);")
+    && measureSelectCssMatch[1].includes("background-color: var(--bg-color);")
     && measureSelectCssMatch[1].includes("color: var(--text-color);")
-    && !measureSelectCssMatch[1].includes("background: var(--cw-surface-subtle);")
+    && !measureSelectCssMatch[1].includes("var(--cw-surface-subtle)")
     && !measureSelectCssMatch[1].includes("color: var(--text-muted);"),
   "The retained collocation measure select should fit its options without disabled-looking muted styling",
 );

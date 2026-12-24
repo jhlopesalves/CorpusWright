@@ -172,7 +172,7 @@
   width: auto;
   max-width: 100%;
   border-color: var(--border-color);
-  background: var(--bg-color);
+  background-color: var(--bg-color);
   color: var(--text-color);
   font-size: var(--cw-type-help-size);
 }
