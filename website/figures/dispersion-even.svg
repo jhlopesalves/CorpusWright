@@ -1,0 +1,21 @@
+<svg role="img" aria-label="labyrinth: three occurrences in each of four texts, DP 0" viewBox="0 0 382 300">
+<text class="cited" x="0" y="26">labyrinth</text>
+<text class="value" x="380" y="26" text-anchor="end">DP 0</text>
+<rect class="share" x="1" y="202.5" width="86" height="47.5"/>
+<rect class="ink" x="21" y="202.50" width="46" height="47.50"/>
+<text class="say" x="44" y="193.50" text-anchor="middle">3</text>
+<text x="44" y="272" text-anchor="middle">Text 1</text>
+<rect class="share" x="99" y="202.5" width="86" height="47.5"/>
+<rect class="ink" x="119" y="202.50" width="46" height="47.50"/>
+<text class="say" x="142" y="193.50" text-anchor="middle">3</text>
+<text x="142" y="272" text-anchor="middle">Text 2</text>
+<rect class="share" x="197" y="202.5" width="86" height="47.5"/>
+<rect class="ink" x="217" y="202.50" width="46" height="47.50"/>
+<text class="say" x="240" y="193.50" text-anchor="middle">3</text>
+<text x="240" y="272" text-anchor="middle">Text 3</text>
+<rect class="share" x="295" y="202.5" width="86" height="47.5"/>
+<rect class="ink" x="315" y="202.50" width="46" height="47.50"/>
+<text class="say" x="338" y="193.50" text-anchor="middle">3</text>
+<text x="338" y="272" text-anchor="middle">Text 4</text>
+<line class="base" x1="0" x2="382" y1="250" y2="250"/>
+</svg>

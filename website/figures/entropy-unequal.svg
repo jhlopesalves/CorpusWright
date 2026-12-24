@@ -1,0 +1,17 @@
+<svg role="img" aria-label="Four types with probabilities 0.7, 0.1, 0.1, 0.1: entropy 1.36 bits." viewBox="0 0 382 284">
+<text x="0.0" y="22.0" class="value">1.36 bits</text>
+<text x="380.0" y="22.0" text-anchor="end" class="value">2.56 types</text>
+<rect class="ink" x="1" y="89.0" width="86" height="161.0"/>
+<text x="44.0" y="80.0" text-anchor="middle" class="say">0.7</text>
+<text x="44.0" y="272.0" text-anchor="middle">A</text>
+<rect class="ink" x="99" y="227.0" width="86" height="23.0"/>
+<text x="142.0" y="218.0" text-anchor="middle" class="say">0.1</text>
+<text x="142.0" y="272.0" text-anchor="middle">B</text>
+<rect class="ink" x="197" y="227.0" width="86" height="23.0"/>
+<text x="240.0" y="218.0" text-anchor="middle" class="say">0.1</text>
+<text x="240.0" y="272.0" text-anchor="middle">C</text>
+<rect class="ink" x="295" y="227.0" width="86" height="23.0"/>
+<text x="338.0" y="218.0" text-anchor="middle" class="say">0.1</text>
+<text x="338.0" y="272.0" text-anchor="middle">D</text>
+<line class="base" x1="0.0" x2="382.0" y1="250.0" y2="250.0"/>
+</svg>
