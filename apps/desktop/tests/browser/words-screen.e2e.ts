@@ -172,6 +172,11 @@ describe("the Words screen", () => {
               .toEqual({ width, name, list, overflow: 0, overlap: false, beyond: false });
           }
         }
+        // The names of the project and of the texts are read whole, at the expense of the application's own.
+        if (fontSize === 16) {
+          expect(await browser.execute(() => [...document.querySelectorAll(".frame-project > span:first-child, #scope-button > span:first-child")]
+            .map((name) => name.scrollWidth <= name.clientWidth + 1))).toEqual([true, true]);
+        }
         await scope().click();
         expect({ width, menu: true, ...await outside() }).toEqual({ width, menu: true, overflow: 0, overlap: false, beyond: false });
         await $("#scope-menu").$("button*=Selected texts").click();
