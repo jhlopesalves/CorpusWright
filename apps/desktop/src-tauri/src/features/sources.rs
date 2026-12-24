@@ -514,6 +514,63 @@ mod tests {
                 })
             );
         }
+
+        config.lowercase = true;
+        config.remove_patterns = vec!["od".into(), "synthetic".into()];
+        assert_prepare_matches_build(&records, &root, &config, &scoped);
         let _ = fs::remove_dir_all(root);
+    }
+
+    fn assert_prepare_matches_build(
+        records: &[DocumentRecord],
+        root: &Path,
+        config: &CleaningConfig,
+        cache: &ExtractionCache,
+    ) {
+        use corpuswright_core::analysis::{
+            AnalysisBuildOptions, build_analysis_corpus, cleaning_config_signature,
+        };
+        use corpuswright_core::preparation::inspection::preparation_text_summaries;
+        use std::sync::atomic::AtomicBool;
+
+        let summaries = preparation_text_summaries(records, config, &[], Some(cache)).unwrap();
+        assert_eq!(summaries.len(), 4);
+        for summary in summaries {
+            let record = records
+                .iter()
+                .find(|r| r.source_path == summary.source_path)
+                .unwrap();
+            let analysis = build_analysis_corpus(
+                std::slice::from_ref(record),
+                AnalysisBuildOptions {
+                    built_at: "2026-12-23T12:00:00Z".into(),
+                    build_signature: "prepare-agreement".into(),
+                    processing_config_signature: cleaning_config_signature(config),
+                    overview_context: Default::default(),
+                    udpipe_model_dir: None,
+                    force_compute_hashes: false,
+                    language_overrides: Default::default(),
+                    tokenization: Default::default(),
+                    annotation_cache_root: None,
+                },
+                &AtomicBool::new(false),
+                |record| {
+                    Ok(resolve_analysis_input_for_record(
+                        record,
+                        Some(root),
+                        config,
+                        cache,
+                    ))
+                },
+                |_| {},
+            )
+            .unwrap();
+            assert_eq!(
+                analysis.overview().totals.tokens,
+                summary.after as u64,
+                "{:?}",
+                record.source_path
+            );
+        }
     }
 }
