@@ -215,7 +215,7 @@ class NativeWindow:
                  f"{family} theme")
 
     def folder_chooser(self, selector: str, directory: Path):
-        """Select a folder by its exact name in the real GTK file chooser."""
+        """Select a path by its exact name in the real GTK file chooser."""
         before = xdotool("getactivewindow")
         self.script("document.querySelector(arguments[0]).click();", selector)
         dialog = wait_for(
@@ -231,14 +231,29 @@ class NativeWindow:
         click_accessible("Open", role="push button", sensitive=True)
         wait_for(lambda: xdotool("getactivewindow") != dialog, "folder chooser closes", 30)
 
+    def cancel_chooser(self, selector: str):
+        before = xdotool("getactivewindow")
+        self.script("document.querySelector(arguments[0]).click();", selector)
+        dialog = wait_for(lambda: (wid if (wid := xdotool("getactivewindow")) != before else None),
+                          "native chooser to cancel", 30)
+        click_accessible("Cancel", role="push button", sensitive=True)
+        wait_for(lambda: xdotool("getactivewindow") != dialog, "cancelled chooser closes", 30)
+
     def open_project(self, directory: Path, name: str, expected_sources: int):
-        """Create a fresh project through the existing folder-opening flow."""
-        wait_for(lambda: self.visible("#btn-open-folder-project"), "welcome page")
-        self.folder_chooser("#btn-open-folder-project", directory)
-        wait_for(lambda: self.visible("#project-create-modal"), "new project form")
+        """Discover files, then create a fresh project through the actual start page."""
+        wait_for(lambda: self.visible("#project-create-add-folder"), "welcome page")
+        self.folder_chooser("#project-create-add-folder", directory)
+        wait_for(lambda: self.visible("#project-create-form"), "new project form")
+        assert not (directory / ".corpuswright" / "project.json").exists(), "Inspection created a project prematurely"
+        assert self.text("#project-create-source-summary").startswith(f"{expected_sources:,} files"), self.text("#project-create-source-summary")
+        assert self.text("#project-create-root") == str(directory.resolve())
+        self.capture("start-found-" + directory.name + "-light")
+        self.theme("dark")
+        self.capture("start-found-" + directory.name + "-dark")
+        self.theme("light")
         self.field("#project-create-name", name)
         self.click("#project-create-language")
-        xdotool("key", "--clearmodifiers", "Home", "Return")
+        xdotool("key", "--clearmodifiers", "Home", "Down", "Return")
         wait_for(lambda: self.script("return document.querySelector('#project-create-language').value === 'en'"),
                  "English project language")
         self.click("#confirm-project-create-btn")
@@ -276,7 +291,7 @@ class NativeWindow:
     def close_project(self):
         self.click("#app-menu-button")
         self.click("#menu-close-project")
-        wait_for(lambda: self.visible("#btn-open-folder-project"), "project closed")
+        wait_for(lambda: self.visible("#project-create-add-folder"), "project closed")
 
     def close(self):
         if self.session:
@@ -314,7 +329,29 @@ def add_mixed_fixtures(directory: Path):
 def mixed_workflow(window: NativeWindow, directory: Path):
     """Create, inspect, exclude, OCR and build an actual mixed-format project."""
     window.theme("light")
-    window.capture("00-welcome")
+    window.capture("00-welcome-light")
+    window.theme("dark")
+    window.capture("00-welcome-dark")
+    window.theme("light")
+    # Test native file selection, mixed discovery, folder-picker cancellation
+    # and cancellation before a single project manifest exists.
+    extra = Path.home() / "cw-intake-only.txt"
+    extra.write_text("A file selected separately.\n", encoding="utf-8")
+    try:
+        window.cancel_chooser("#project-create-add-files")
+        assert not window.visible("#project-create-form")
+        window.folder_chooser("#project-create-add-files", extra)
+        wait_for(lambda: window.text("#project-create-source-summary") == "1 file.", "one selected file")
+        assert window.text("#project-create-root") == "No folder selected."
+        window.cancel_chooser("#project-create-change-root")
+        assert window.text("#project-create-root") == "No folder selected."
+        window.folder_chooser("#project-create-add-folder", directory)
+        wait_for(lambda: window.text("#project-create-source-summary").startswith("13 files"), "files and folder")
+        assert not (directory / ".corpuswright" / "project.json").exists()
+        window.click("#cancel-project-create-btn")
+        assert not window.visible("#project-create-form")
+    finally:
+        extra.unlink()
     window.open_project(directory, "Mixed format verification", 12)
     window.open_source("basic.docx")
     wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "Word text")
@@ -359,6 +396,21 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     assert actual == expected, f"Prepare {expected} tokens, analysis {actual} tokens"
     print("Analysis:", window.text(".corpus-totals"), flush=True)
     window.capture("10-built-analysis")
+    # New Project does not close the active corpus; Cancel returns to the same view.
+    window.click("#app-menu-button")
+    window.click("#menu-new-project")
+    wait_for(lambda: window.visible("#project-create-add-folder"), "new project screen")
+    assert window.text("#app-menu-project") == "Mixed format verification"
+    window.click("#cancel-project-create-btn")
+    assert window.visible(".corpus-totals"), "Cancel did not return to the original analysis"
+    window.close_project()
+    window.capture("start-recent-light")
+    window.theme("dark")
+    window.capture("start-recent-dark")
+    window.theme("light")
+    window.click(".recent-project-open")
+    wait_for(lambda: window.text("#app-menu-project") == "Mixed format verification", "reopen recent project")
+    window.settled()
     window.close_project()
 
 
@@ -411,7 +463,7 @@ def main():
     pyatspi.Registry.getDesktop(0)
     window = NativeWindow(args.binary, args.output)
     try:
-        wait_for(lambda: window.visible("#btn-open-folder-project"), "actual application loaded")
+        wait_for(lambda: window.visible("#project-create-add-folder"), "actual application loaded")
         window.resize(1200)
         mixed_workflow(window, args.mixed)
         british_workflow(window, args.british)

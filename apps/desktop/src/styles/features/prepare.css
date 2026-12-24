@@ -186,39 +186,6 @@
   display: block;
 }
 
-.project-create-source-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-.project-create-source-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  background: var(--bg-color);
-}
-
-.project-create-source-path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--cw-type-ui-size);
-}
-
-.project-create-source-kind {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: var(--cw-type-compact-size);
-}
-
 .sidebar-splitter {
   width: 4px;
   background-color: var(--border-color);
