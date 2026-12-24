@@ -6,9 +6,7 @@ const path = require("path");
 
 const {
   ROOT,
-  alphaLabel,
   getReleaseMetadata,
-  renderPublishedDownloads,
   syncReleaseMetadata,
   versionPattern,
 } = require("./sync-release-metadata.cjs");
@@ -55,84 +53,20 @@ function reportSource(label, actual, expected) {
   return false;
 }
 
-function checkNoLiveVersionCopy(metadata) {
-  const scannedFiles = listLiveDocumentation();
-  const liveVersionPattern = /\bv?\d+\.\d+\.\d+-alpha\.\d+\b|\balpha\.\d+\b/gi;
+/** The README and the workflow name no version, because nothing would keep it up to date. */
+function checkNoLiveVersionCopy() {
   let ok = true;
-
-  for (const relativePath of scannedFiles) {
-    const text = stripGeneratedReleaseCopy(relativePath, readText(relativePath), metadata);
-    const matches = [...text.matchAll(liveVersionPattern)];
-    if (matches.length === 0) {
-      console.log(`  OK  ${relativePath} has no hard-coded live alpha version`);
-      continue;
-    }
-
-    ok = false;
+  for (const relativePath of ["README.md", ".github/workflows/release.yml"]) {
+    const text = readText(relativePath);
+    const matches = [...text.matchAll(/\bv?\d+\.\d+\.\d+-(?:alpha|beta)\.\d+\b|\b(?:alpha|beta)\.\d+\b/gi)];
+    if (matches.length === 0) console.log(`  OK  ${relativePath} has no hard-coded version`);
     for (const match of matches) {
-      const before = text.slice(0, match.index);
-      const line = before.split(/\r?\n/).length;
-      console.error(
-        `MISMATCH: ${relativePath}:${line} hard-codes "${match[0]}"; use release-metadata sync or agnostic copy`
-      );
+      ok = false;
+      const line = text.slice(0, match.index).split(/\r?\n/).length;
+      console.error(`MISMATCH: ${relativePath}:${line} hard-codes "${match[0]}"`);
     }
   }
-
-  if (!ok) {
-    console.error(
-      `\nLive docs should not hard-code "${metadata.version}" or "${alphaLabel(
-        metadata
-      )}" outside release-history pages.`
-    );
-  }
-
   return ok;
-}
-
-function listLiveDocumentation() {
-  const files = ["README.md", ".github/workflows/release.yml"];
-
-  function visit(relativeDirectory) {
-    const absoluteDirectory = path.join(ROOT, relativeDirectory);
-    for (const entry of fs.readdirSync(absoluteDirectory, { withFileTypes: true })) {
-      const relativePath = path.posix.join(relativeDirectory, entry.name);
-      if (entry.isDirectory()) {
-        if (relativePath === "docs/releases" || relativePath === "docs/archive") {
-          continue;
-        }
-        visit(relativePath);
-        continue;
-      }
-      if (!entry.isFile() || !/\.(?:html|md)$/i.test(entry.name)) {
-        continue;
-      }
-      files.push(relativePath);
-    }
-  }
-
-  visit("docs");
-  return files.sort();
-}
-
-function stripGeneratedReleaseCopy(relativePath, text, metadata) {
-  let next = text;
-  next = next.replace(
-    /\*\*Current `CITATION\.cff`:\*\*\r?\n```yaml\r?\n[\s\S]*?\r?\n```/g,
-    ""
-  );
-  next = next.replace(
-    /<pre class="code" id="citation-bibtex"><code class="mono">[\s\S]*?<\/code><\/pre>/g,
-    ""
-  );
-
-  if (relativePath === "docs/citation.html") {
-    next = next.replace(/<p><strong>Lopes, J\. H\.[\s\S]*?<\/strong><\/p>/g, "");
-  }
-  if (relativePath === "docs/index.html") {
-    next = next.replace(renderPublishedDownloads(metadata), "");
-  }
-
-  return next;
 }
 
 function extractReleaseMetadataKeys(workflowText) {
@@ -200,7 +134,7 @@ const expected = metadata.version;
 
 if (!versionPattern().test(expected)) {
   console.error(
-    `FATAL: release-metadata.json version "${expected}" does not match X.Y.Z-alpha.N.`
+    `FATAL: release-metadata.json version "${expected}" does not match X.Y.Z-alpha.N or X.Y.Z-beta.N.`
   );
   process.exit(1);
 }
@@ -248,7 +182,7 @@ if (staleFiles.length > 0) {
   console.error("\nRun: node scripts/sync-release-metadata.cjs");
 }
 
-allOk = checkNoLiveVersionCopy(metadata) && allOk;
+allOk = checkNoLiveVersionCopy() && allOk;
 allOk = checkReleaseWorkflowMetadataKeys(metadata) && allOk;
 if (!allOk) {
   console.error("\nRelease consistency check FAILED.");

@@ -7,12 +7,13 @@ const { execFileSync } = require("node:child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const REPOSITORY_URL = "https://github.com/jhlopesalves/CorpusWright";
+const WEBSITE = "website/build.mjs";
 const WEBSITE_URL = "https://jhlopesalves.com/CorpusWright/";
 const DOWNLOAD_PLATFORMS = [
-  { id: "macos-arm64", label: "macOS, Apple silicon", suffix: "_aarch64.dmg", extension: ".dmg" },
-  { id: "macos-x64", label: "macOS, Intel", suffix: "_x64.dmg", extension: ".dmg" },
-  { id: "windows-x64", label: "Windows, x64", suffix: "_x64-setup.exe", extension: ".exe" },
-  { id: "linux-x64", label: "Linux, Ubuntu", suffix: "_amd64.deb", extension: ".deb" },
+  { id: "macos-arm64", suffix: "_aarch64.dmg" },
+  { id: "macos-x64", suffix: "_x64.dmg" },
+  { id: "windows-x64", suffix: "_x64-setup.exe" },
+  { id: "linux-x64", suffix: "_amd64.deb" },
 ];
 
 function rootPath(relativePath) {
@@ -39,21 +40,14 @@ function stringifyJsonLike(original, value) {
   return preserveNewline(original, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function htmlEscape(text) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
 function versionPattern() {
-  return /^\d+\.\d+\.\d+-alpha\.\d+$/;
+  return /^\d+\.\d+\.\d+-(?:alpha|beta)\.\d+$/;
 }
 
 function validateMetadata(metadata) {
   if (!versionPattern().test(metadata.version || "")) {
     throw new Error(
-      `release-metadata.json version "${metadata.version}" must match X.Y.Z-alpha.N`
+      `release-metadata.json version "${metadata.version}" must match X.Y.Z-alpha.N or X.Y.Z-beta.N`
     );
   }
 
@@ -85,12 +79,16 @@ function downloadAssetUrl(tag, name) {
 
 function validatePublishedDownloads(downloads) {
   if (!downloads || !/^v/.test(downloads.tag) || !versionPattern().test(downloads.tag.slice(1))) {
-    throw new Error("Published downloads must identify a valid alpha release tag");
+    throw new Error("Published downloads must identify a valid release tag");
   }
   if (!downloads.assets || typeof downloads.assets !== "object" || Array.isArray(downloads.assets)) {
     throw new Error("Published downloads must include an asset map");
   }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(downloads.date || "")) {
+    throw new Error("Published downloads must include the date of the release");
+  }
   for (const [id, name] of Object.entries(downloads.assets)) {
+    if (!(downloads.sizes?.[id] > 0)) throw new Error(`Published downloads must include the size of ${name}`);
     const platform = DOWNLOAD_PLATFORMS.find(item => item.id === id);
     if (!platform || name !== downloadAssetName(downloads.tag, platform)) {
       throw new Error(`Unexpected published asset for ${id}: ${name}`);
@@ -110,6 +108,7 @@ function fetchPublishedDownloads(tag) {
     throw new Error(`${tag} is not a published release`);
   }
   const assets = {};
+  const sizes = {};
   for (const platform of DOWNLOAD_PLATFORMS) {
     const name = downloadAssetName(tag, platform);
     const asset = release.assets.find(item => item.name === name);
@@ -118,36 +117,14 @@ function fetchPublishedDownloads(tag) {
       throw new Error(`Asset ${name} is not ready for download`);
     }
     assets[platform.id] = name;
+    sizes[platform.id] = asset.size;
   }
-  return { tag, assets };
+  return { tag, date: release.published_at.slice(0, 10), assets, sizes };
 }
 
-function renderPublishedDownloads(metadata) {
-  const downloads = metadata.publishedDownloads;
-  validatePublishedDownloads(downloads);
-  const rows = DOWNLOAD_PLATFORMS.map(platform => {
-    const label = `<span>${platform.label}</span>`;
-    const name = downloads.assets[platform.id];
-    const content = name
-      ? `<a href="${downloadAssetUrl(downloads.tag, name)}">${label}<code>${platform.extension}</code></a>`
-      : `<div>${label}<span class="muted">Installer pending</span></div>`;
-    return `              <li data-platform="${platform.id}">${content}</li>`;
-  });
-  return [
-    `<p class="walk-download-release muted">Published release ${downloads.tag}</p>`,
-    '            <ul class="walk-downloads">',
-    ...rows,
-    "            </ul>",
-  ].join("\n");
-}
-
-function alphaLabel(metadata) {
-  const match = metadata.version.match(/-alpha\.(\d+)$/);
-  return `alpha.${match[1]}`;
-}
-
-function releaseYear(metadata) {
-  return metadata.dateReleased.slice(0, 4);
+/** "alpha" or "beta". */
+function releaseStage(metadata) {
+  return metadata.version.match(/-(alpha|beta)\.\d+$/)[1];
 }
 
 function buildCitationCff(metadata) {
@@ -176,18 +153,6 @@ keywords:
   - reproducibility
   - Rust
 `;
-}
-
-function buildBibtex(metadata) {
-  const year = releaseYear(metadata);
-  return `@software{lopes_corpuswright_${year},
-  author  = {Lopes, Jhonatan H.},
-  title   = {CorpusWright},
-  year    = {${year}},
-  version = {${metadata.version}},
-  url     = {${REPOSITORY_URL}},
-  note    = {ORCID: 0009-0008-4914-0262}
-}`;
 }
 
 function replaceOrThrow(content, pattern, replacement, relativePath, label) {
@@ -277,90 +242,23 @@ function syncCargoLock(writer, metadata) {
 }
 
 function syncReadme(writer, metadata) {
-  const cff = buildCitationCff(metadata).trimEnd();
-  syncText(writer, "README.md", (content) => {
-    let next = content;
-    next = replaceOrThrow(
-      next,
-      /^\[!\[Release\]\([^)]+\)\]\([^)]+\)$/m,
-      "[![Release](https://img.shields.io/github/v/release/jhlopesalves/CorpusWright?include_prereleases&label=release&labelColor=222b36&color=016cd6)](https://github.com/jhlopesalves/CorpusWright/releases/latest)",
+  syncText(writer, "README.md", (content) =>
+    replaceOrThrow(
+      content,
+      /^CorpusWright is in public (?:alpha|beta)\./m,
+      `CorpusWright is in public ${releaseStage(metadata)}.`,
       "README.md",
-      "release badge"
-    );
-    const legacyDownload = /^\*\*Download (?:the experimental alpha|the latest experimental alpha):\*\* \[[^\]]+\]\([^)]+\)$/m;
-    if (legacyDownload.test(next)) {
-      next = next.replace(
-        legacyDownload,
-        "**Download the latest experimental alpha:** [CorpusWright releases](https://github.com/jhlopesalves/CorpusWright/releases/latest)"
-      );
-    } else {
-      next = replaceOrThrow(
-        next,
-        /^\[Download CorpusWright\]\([^)]+\) ·$/m,
-        "[Download CorpusWright](https://github.com/jhlopesalves/CorpusWright/releases/latest) ·",
-        "README.md",
-        "download link"
-      );
-    }
-    next = next.replace(/\bdogfood alpha\.\d+ on\b/, "dogfood the current alpha on");
-    const citationSnippet = /\*\*(?:`CITATION\.cff` template|Current `CITATION\.cff`):\*\*\r?\n```yaml\r?\n[\s\S]*?\r?\n```/;
-    if (citationSnippet.test(next)) {
-      next = next.replace(
-        citationSnippet,
-        `**Current \`CITATION.cff\`:**\n\`\`\`yaml\n${cff}\n\`\`\``
-      );
-    } else if (!/^\[Citation\]\(CITATION\.cff\)$/m.test(next)) {
-      throw new Error("Could not find CITATION.cff link in README.md");
-    }
-    return next;
-  });
-}
-
-function stripFooterVersion(writer, relativePath) {
-  syncText(writer, relativePath, (content) =>
-    content.replace(
-      /\s*\(v\d+\.\d+\.\d+-alpha\.\d+\)(?=\.<\/span>)/g,
-      ""
+      "release stage"
     )
   );
 }
 
-function syncRoadmap(writer) {
-  syncText(writer, "docs/roadmap.html", (content) => {
-    let next = content;
-    next = next.replace(
-      /CorpusWright alpha\.\d+ covers/,
-      "The current public alpha covers"
-    );
-    next = next.replace(/\bDogfood alpha\.\d+ on\b/, "Dogfood the current alpha on");
-    next = next.replace(
-      /\bpublic alpha\.\d+ builds\b/,
-      "current public alpha builds"
-    );
-    return next;
-  });
-}
-
-function syncCitationPage(writer, metadata) {
-  const year = releaseYear(metadata);
-  syncText(writer, "docs/citation.html", (content) => {
-    let next = content;
-    next = replaceOrThrow(
-      next,
-      /<p><strong>Lopes, J\. H\.[\s\S]*?<\/strong><\/p>/,
-      `<p><strong>Lopes, J. H. (${year}). <em>CorpusWright</em> (Version ${metadata.version}) [Computer software]. <a href="${REPOSITORY_URL}">${REPOSITORY_URL}</a></strong></p>`,
-      "docs/citation.html",
-      "APA citation"
-    );
-    next = replaceOrThrow(
-      next,
-      /<pre class="code"(?: id="citation-bibtex")?><code class="mono">@software[\s\S]*?<\/code><\/pre>/,
-      `<pre class="code" id="citation-bibtex"><code class="mono">${htmlEscape(buildBibtex(metadata))}</code></pre>`,
-      "docs/citation.html",
-      "BibTeX citation"
-    );
-    return next;
-  });
+/** The site is built again, because its pages give the version, the date and the packages. */
+function buildWebsite() {
+  if (!fs.existsSync(rootPath("apps/desktop/node_modules/katex"))) {
+    throw new Error("The website needs the packages of apps/desktop. Run npm ci there first.");
+  }
+  execFileSync(process.execPath, [rootPath(WEBSITE), rootPath("docs"), "--release"], { stdio: "inherit" });
 }
 
 function syncReleaseMetadata(options = {}) {
@@ -401,31 +299,9 @@ function syncReleaseMetadata(options = {}) {
   );
 
   syncReadme(writer, metadata);
-  syncText(writer, "docs/index.html", (content) =>
-    replaceOrThrow(
-      content,
-      /(?:<p class="walk-download-release muted">[^<]*<\/p>\s*)?<ul class="walk-downloads">[\s\S]*?<\/ul>/,
-      renderPublishedDownloads(metadata),
-      "docs/index.html",
-      "published download rows"
-    )
-  );
-  syncRoadmap(writer);
-  syncCitationPage(writer, metadata);
-
-  for (const relativePath of [
-    "docs/404.html",
-    "docs/citation.html",
-    "docs/index.html",
-    "docs/method-and-measures.html",
-    "docs/quick-start.html",
-    "docs/roadmap.html",
-    "docs/technical-docs.html",
-  ]) {
-    stripFooterVersion(writer, relativePath);
-  }
-
-  return writer.finish();
+  const changed = writer.finish();
+  if (!options.check) buildWebsite();
+  return changed;
 }
 
 if (require.main === module) {
@@ -438,12 +314,10 @@ if (require.main === module) {
 
 module.exports = {
   ROOT,
-  alphaLabel,
-  buildBibtex,
   buildCitationCff,
   getReleaseMetadata,
+  releaseStage,
   releaseTag,
-  renderPublishedDownloads,
   syncReleaseMetadata,
   versionPattern,
 };

@@ -3,7 +3,8 @@
  *
  *   node website/build.mjs [folder] [--release]
  *
- * The pages go to target/website when no folder is given. Pictures of the application are optional
+ * The pages go to target/website when no folder is given. The published site is the folder docs,
+ * built with --release; it is never edited by hand. Pictures of the application are optional
  * during development: a missing one is left out and listed. With --release it stops the build.
  *
  * Marks used in the pages:
@@ -35,12 +36,12 @@ const unescape = (text) => text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").
 /** The facts of the published release, from the record that the release tools keep. */
 function releaseFacts(site) {
   const metadata = JSON.parse(readFileSync(join(ROOT, "release-metadata.json"), "utf8"));
-  const { tag, assets } = metadata.publishedDownloads;
-  assert.equal(site.downloads.tag, tag, "The sizes in pages.json belong to another release");
-  const date = new Date(`${metadata.dateReleased}T12:00:00Z`);
-  const rows = site.downloads.packages.map(({ id, system, label, size }) => {
+  const { tag, date: published, assets, sizes } = metadata.publishedDownloads;
+  const date = new Date(`${published}T12:00:00Z`);
+  const rows = site.packages.map(({ id, system, label }) => {
     const file = assets[id];
     assert.ok(file, `No published package for ${id}`);
+    const size = `${(sizes[id] / 1e6).toFixed(1)} MB`;
     return `          <tr data-system="${system}"><td><a href="${REPOSITORY}/releases/download/${tag}/${file}" aria-label="Download for ${label}">${label}</a></td>`
       + `<td>${file.slice(file.lastIndexOf("."))}</td><td>${size}</td><td><span class="disc"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">`
       + '<path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg></span></td></tr>';
@@ -222,6 +223,7 @@ export function build(output, { release = false } = {}) {
       title: page.title,
       description: page.description,
       address: site.address + (page.output === "index.html" ? "" : page.output),
+      site: site.address,
       home: "#home",
       styles: styles.map((file) => `<link rel="stylesheet" href="${file}">`).join("\n") + (page.hidden ? '\n<meta name="robots" content="noindex, follow">' : ""),
       navigation: navigation.join("\n"),
@@ -237,7 +239,8 @@ export function build(output, { release = false } = {}) {
   for (const [file, target] of Object.entries(site.redirects)) writeFileSync(join(output, file), redirect(target, site.address));
 
   cpSync(join(HERE, "assets"), join(output, "assets"), { recursive: true });
-  for (const icon of ["icon.png", "icon-32.png"]) cpSync(join(ROOT, "docs/assets", icon), join(output, "assets", icon));
+  // GitHub Pages serves the files as they are.
+  writeFileSync(join(output, ".nojekyll"), "");
   mkdirSync(join(output, "assets/katex/fonts"), { recursive: true });
   cpSync(join(KATEX, "katex.min.css"), join(output, "assets/katex/katex.min.css"));
   cpSync(join(dirname(KATEX), "LICENSE"), join(output, "assets/katex/LICENSE"));

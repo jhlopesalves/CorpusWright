@@ -1,4 +1,4 @@
-name: Draft alpha release
+name: Draft release
 
 on:
   workflow_dispatch:
@@ -22,8 +22,6 @@ jobs:
           node-version: 22
       - name: Activate pinned Rust toolchain
         run: rustc --version && cargo --version
-      - name: Verify Chrome for public-site acceptance
-        run: google-chrome --version
       - name: Run strict publication preflight
         run: cargo xtask release-preflight
 
@@ -77,15 +75,15 @@ jobs:
 
           node -e "
           const v = process.argv[1];
-          const semverRe = /^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$/;
-          const tagRe    = /^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$/;
+          const semverRe = /^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$/;
+          const tagRe    = /^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$/;
           if (!semverRe.test(v)) {
-            console.error('FATAL: Version \"' + v + '\" does not match strict alpha semver (required: X.Y.Z-alpha.N)');
+            console.error('FATAL: Version \"' + v + '\" does not match a prerelease (required: X.Y.Z-alpha.N or X.Y.Z-beta.N)');
             process.exit(1);
           }
           const tag = 'v' + v;
           if (!tagRe.test(tag)) {
-            console.error('FATAL: Computed tag \"' + tag + '\" is malformed (required: vX.Y.Z-alpha.N)');
+            console.error('FATAL: Computed tag \"' + tag + '\" is malformed (required: vX.Y.Z-alpha.N or vX.Y.Z-beta.N)');
             process.exit(1);
           }
           console.log('release_tag=' + tag);

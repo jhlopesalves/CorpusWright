@@ -80,7 +80,7 @@ licences.
 ## Bundled fonts
 
 - **Components:** Application and website font files under
-  `apps/desktop/src/assets/fonts/` and `docs/assets/fonts/`
+  `apps/desktop/src/assets/fonts/` and `website/assets/fonts/`
 - **Sources:** Google Fonts, Inter, IBM Plex, JetBrains Mono, Adobe Source Sans,
   Adobe Source Serif, Adobe Source Code Pro and SIL Gentium
 - **Licence:** SIL Open Font License 1.1
@@ -89,17 +89,19 @@ licences.
   release
 - **Licence texts:** `third-party/fonts/licenses/` retains the applicable
   upstream copyright, Reserved Font Name and OFL terms
-- **Wright public-site typefaces:** Manrope 4.505, Source Sans 3 3.052
-  (upright and italic) and Source Code Pro 1.026 Variable (upright) are served
-  as local WOFF2 subsets. The Adobe subsets are named Wright Reading and
-  Wright Code to respect the upstream Reserved Font Name. Their original
-  notices accompany the subsets in `docs/assets/fonts/wright/`.
 - **Application title typeface:** Newsreader 1.003 (roman, variable), from
   Google Fonts, is bundled unmodified with its full character set.
-- **Footer typeface:** Newsreader 1.003 (regular, optical size 20), from
-  Google Fonts, is served as a local WOFF2 subset containing the characters
-  of the maintainer’s name. Its OFL notice accompanies the subset in
-  `docs/assets/fonts/`.
+- **Website typefaces:** Manrope 4.505 and Newsreader 1.003 (roman and italic)
+  are served as local WOFF2 subsets. Their OFL notices accompany them in
+  `website/assets/fonts/`.
+
+## KaTeX
+
+- **Component:** KaTeX 0.17.0, with its fonts, for the formulae of the application
+  and of the website
+- **Source:** `https://github.com/KaTeX/KaTeX`
+- **Licence:** MIT License. Copyright (c) 2013-2020 Khan Academy and other
+  contributors. The full text accompanies the website in `docs/assets/katex/LICENSE`.
 
 ## stopwords-iso
 
