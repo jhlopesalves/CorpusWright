@@ -6,49 +6,36 @@
  * when the reader returns.
  */
 import type { CleaningConfig } from "../../../generated/CleaningConfig.js";
-import type { AnalysisBuildPhase, AnalysisBuildProgress, CorpusOverview } from "../ipc";
+import type { CorpusOverview, DocumentGroup } from "../ipc";
 import type { OverviewGlossaryId } from "../overview/glossary";
+import { AnalysisStates, type AnalysisScreenState, type AnalysisStateActions } from "../states";
 import { BuiltCorpus, forgetBuild, type TextSize } from "./answers";
-import type { DocumentGroup } from "../ipc";
 import type { FigureHost } from "./figure-view";
-import { buildAmount, corpusSize } from "./format";
+import { corpusSize } from "./format";
 import { MapView } from "./map-view";
-import { button, html } from "./markup";
+import { html } from "./markup";
 import { MethodPanel } from "./method";
 import { ProfileView, type PartId } from "./profile";
-import { drawRecord, drawSmallFigures, drawSubcorpora } from "./summary";
+import { drawRecord, drawSmallFigures, drawSubcorpora, markSubcorpora } from "./summary";
 
-export interface CorpusScreenState {
+export interface CorpusScreenState extends AnalysisScreenState {
   name: string;
   description: string | null;
-  overview: CorpusOverview | null;
-  /** The settings that the analysis was built with. */
-  config: CleaningConfig | null;
-  stale: boolean;
-  building: boolean;
-  progress: AnalysisBuildProgress | null;
-  /** The message of a build that failed or was cancelled. */
-  notice: string | null;
+  /** Place of the subcorpus that Words and Search describe, or null. */
+  subcorpus: number | null;
+  /** Whether Words and Search describe the whole corpus. */
+  whole: boolean;
 }
 
-export interface CorpusScreenActions {
-  /** Start a build, or cancel the one that is running. */
-  build(): void;
-  openPrepare(): void;
+export interface CorpusScreenActions extends AnalysisStateActions {
   search(query: string): void;
   /** Show a text. False when the project no longer has it. */
   openText(sourcePath: string): Promise<boolean>;
+  /** Choose a subcorpus for Words and Search, or release the chosen one. */
+  chooseSubcorpus(index: number): void;
 }
 
 const KEYS_ID = "corpus-point-keys";
-
-const PHASES: Record<AnalysisBuildPhase, string> = {
-  loadingSources: "Loading sources",
-  readingFiles: "Reading files",
-  tokenising: "Tokenising",
-  computingDispersion: "Computing dispersion",
-  finalisingSummaries: "Finalising summaries",
-};
 
 export class CorpusScreen {
   readonly #root: HTMLElement;
@@ -56,19 +43,17 @@ export class CorpusScreen {
   readonly #announcer = html("p", { class: "corpus-announcer", role: "status" });
   readonly #keys = html("p", { class: "corpus-announcer", id: KEYS_ID },
     "Arrow keys move between points. Enter keeps the information of a point open and Escape closes it.");
-  readonly #stale: HTMLElement;
-  readonly #content = html("div", { class: "corpus-content" });
+  readonly #states: AnalysisStates;
   #page: CorpusPage | EmptyPage | null = null;
-  #building: BuildingPanel | null = null;
-  #shown = "";
 
   constructor(root: HTMLElement, actions: CorpusScreenActions) {
     this.#root = root;
     this.#actions = actions;
-    this.#stale = html("div", { class: "corpus-stale", hidden: true },
-      html("p", { role: "status" }, "Settings changed since the last build."),
-      button("corpus-link", "Rebuild analysis", () => actions.build()));
-    root.append(this.#stale, this.#content, this.#announcer, this.#keys);
+    this.#states = new AnalysisStates(root, actions, () => {
+      this.#page = null;
+      this.#announcer.textContent = "";
+    });
+    root.append(this.#announcer, this.#keys);
     new ResizeObserver(() => this.draw()).observe(root);
     new MutationObserver(() => this.draw(true))
       .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
@@ -80,11 +65,10 @@ export class CorpusScreen {
   }
 
   render(state: CorpusScreenState): void {
-    this.#stale.hidden = !state.stale || state.building || state.overview === null;
-    if (state.building) this.#showBuilding(state.progress);
-    else if (state.overview === null || state.config === null) this.#showUnbuilt(state.notice);
-    else this.#showPage(state.overview, state.config);
+    if (this.#states.render(state)) this.#showPage(state.overview!, state.config!);
+    else forgetBuild();
     this.#page?.rename(state.name, state.description);
+    this.#page?.choose(state.subcorpus, state.whole);
   }
 
   /** Fit the drawings to the width of the window, or draw them again whatever its width. */
@@ -94,85 +78,25 @@ export class CorpusScreen {
     this.#page?.draw(again);
   }
 
-  #showBuilding(progress: AnalysisBuildProgress | null): void {
-    if (this.#shown !== "building") {
-      forgetBuild();
-      this.#building = new BuildingPanel(() => this.#actions.build());
-      this.#replace("building", this.#building.element);
-    }
-    this.#building!.update(progress);
-  }
-
-  #showUnbuilt(notice: string | null): void {
-    const state = `unbuilt ${notice ?? ""}`;
-    if (this.#shown === state) return;
-    forgetBuild();
-    this.#replace(state, html("div", { class: "corpus-unbuilt" },
-      html("h1", { tabindex: -1 }, "Analysis not built"),
-      notice === null ? null : html("p", { class: "corpus-notice", role: "alert" }, notice),
-      html("p", { class: "corpus-lead" },
-        "The corpus profile, the frequency list and the concordance are computed from the processed text. Exclusions and cleaning rules are set in Prepare."),
-      html("p", { class: "corpus-actions" },
-        button("corpus-do", "Build analysis", () => this.#actions.build()),
-        button("corpus-link", "Open Prepare", () => this.#actions.openPrepare()))));
-  }
-
   #showPage(overview: CorpusOverview, config: CleaningConfig): void {
-    if (this.#page?.overview === overview && this.#shown === "page") return;
+    if (this.#page?.overview === overview) return;
     if (overview.totalTokens === 0) {
       const empty = new EmptyPage(overview);
-      this.#replace("page", ...empty.elements);
+      this.#states.replace("page", ...empty.elements);
       this.#page = empty;
       return;
     }
     const page = new CorpusPage(new BuiltCorpus(overview, config), {
       openWord: (word) => this.#actions.search(word),
       openText: (sourcePath) => this.#actions.openText(sourcePath),
+      chooseSubcorpus: (index) => this.#actions.chooseSubcorpus(index),
       announce: (text) => { this.#announcer.textContent = text; },
       keysId: KEYS_ID,
       textScale: () => Number(getComputedStyle(this.#root).getPropertyValue("--cw-font-scale")) || 1,
     }, this.#root);
-    this.#replace("page", ...page.elements);
+    this.#states.replace("page", ...page.elements);
     this.#page = page;
     this.draw(true);
-  }
-
-  /** Put another state on the screen. The focus follows if what held it is gone. */
-  #replace(state: string, ...content: HTMLElement[]): void {
-    const held = this.#root.contains(document.activeElement);
-    this.#page = null;
-    this.#shown = state;
-    this.#announcer.textContent = "";
-    this.#content.replaceChildren(...content);
-    this.#root.scrollTop = 0;
-    if (held) this.#content.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
-  }
-}
-
-class BuildingPanel {
-  readonly element: HTMLElement;
-  readonly #phase = html("p", { role: "status" });
-  readonly #amount = html("p", { class: "corpus-lead" });
-  readonly #bar = html("progress", { max: 1, "aria-label": "Building the analysis" });
-
-  constructor(cancel: () => void) {
-    const stop = button("corpus-link", "Cancel", () => {
-      stop.disabled = true;
-      cancel();
-    });
-    this.element = html("div", { class: "corpus-unbuilt" },
-      html("h1", { tabindex: -1 }, "Building the analysis"),
-      this.#phase, this.#bar, this.#amount,
-      html("p", { class: "corpus-actions" }, stop));
-  }
-
-  update(progress: AnalysisBuildProgress | null): void {
-    const phase = progress ? PHASES[progress.currentPhase] : PHASES.loadingSources;
-    // The same words written again would be announced again.
-    if (this.#phase.textContent !== phase) this.#phase.textContent = phase;
-    this.#amount.textContent = progress ? buildAmount(progress) : "";
-    if (progress && progress.filesTotal > 0) this.#bar.value = progress.filesDone / progress.filesTotal;
-    else this.#bar.removeAttribute("value");
   }
 }
 
@@ -194,6 +118,8 @@ class EmptyPage {
   rename(name: string, description: string | null): void {
     nameProject(this.#name, this.#description, name, description);
   }
+
+  choose(): void {}
 
   draw(): void {}
 
@@ -218,6 +144,7 @@ class CorpusPage {
   readonly #profile: ProfileView;
   readonly #method: MethodPanel;
   readonly #facts = html("div", { class: "corpus-facts" });
+  readonly #profileLead = html("p", { class: "corpus-lead" });
   readonly #subcorpora = html("section", { class: "corpus-subcorpora", hidden: true },
     html("h2", {}, "Subcorpora"),
     html("p", { class: "corpus-lead" }, "Text length in tokens, logarithmic scale. One dot per text."));
@@ -226,9 +153,16 @@ class CorpusPage {
   #dispersions: number[] | null = null;
   #groups: DocumentGroup[] = [];
   #sizes: TextSize[] | null = null;
+  #subcorpus: number | null = null;
+  readonly #chooseSubcorpus: (index: number) => void;
 
-  constructor(corpus: BuiltCorpus, host: Omit<FigureHost, "openMethod">, scroller: HTMLElement) {
+  constructor(
+    corpus: BuiltCorpus,
+    host: Omit<FigureHost, "openMethod"> & Pick<CorpusScreenActions, "chooseSubcorpus">,
+    scroller: HTMLElement,
+  ) {
     const { overview } = corpus;
+    this.#chooseSubcorpus = host.chooseSubcorpus;
     this.overview = overview;
     this.#scroller = scroller;
     const figureHost: FigureHost = {
@@ -250,8 +184,7 @@ class CorpusPage {
         this.#subcorpora,
         html("section", { class: "corpus-profile" },
           html("h2", {}, "Corpus profile"),
-          html("p", { class: "corpus-lead" },
-            "Descriptive statistics for the whole corpus. Quality, balance and representativeness depend on the sampling design."),
+          this.#profileLead,
           this.#facts,
           status,
           html("div", { class: "corpus-profile-grid" }, this.#profile.element, this.#method.element)),
@@ -345,8 +278,20 @@ class CorpusPage {
   #drawSubcorpora(): void {
     if (this.#groups.length < 2) return;
     this.#subcorpora.hidden = false;
+    const held = document.activeElement?.closest<HTMLElement>(".corpus-groups button")?.dataset.group;
     this.#subcorpora.querySelector(".corpus-groups")?.remove();
-    this.#subcorpora.append(drawSubcorpora(this.#groups, this.#sizes));
+    this.#subcorpora.append(drawSubcorpora(this.#groups, this.#sizes, this.#chooseSubcorpus));
+    markSubcorpora(this.#subcorpora, this.#subcorpus);
+    if (held) this.#subcorpora.querySelector<HTMLElement>(`[data-group="${held}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** Mark what Words and Search describe. The figures here are of the whole corpus whatever it is. */
+  choose(subcorpus: number | null, whole: boolean): void {
+    this.#subcorpus = subcorpus;
+    markSubcorpora(this.#subcorpora, subcorpus);
+    const apart = whole ? "" : `, independent of the selected ${subcorpus === null ? "texts" : "subcorpus"}`;
+    this.#profileLead.textContent =
+      `Descriptive statistics for the whole corpus${apart}. Quality, balance and representativeness depend on the sampling design.`;
   }
 
   #toggleMethod(term: OverviewGlossaryId, from: HTMLElement): void {

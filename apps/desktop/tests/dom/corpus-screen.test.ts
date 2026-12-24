@@ -26,9 +26,9 @@ const { overview } = knownAnswers;
 const config = createDefaultCleaningConfig();
 const built: CorpusScreenState = {
   name: "Garden texts", description: null, overview, config,
-  stale: false, building: false, progress: null, notice: null,
+  stale: false, building: false, progress: null, notice: null, subcorpus: null, whole: true,
 };
-const actions = { build: vi.fn(), openPrepare: vi.fn(), search: vi.fn(), openText: vi.fn() };
+const actions = { build: vi.fn(), openPrepare: vi.fn(), search: vi.fn(), openText: vi.fn(), chooseSubcorpus: vi.fn() };
 let root: HTMLElement;
 let screen: CorpusScreen;
 
@@ -143,7 +143,28 @@ describe("the numbers on the screen", () => {
       ["Letters", "4 texts", "520 tokens"],
     ]);
     expect(rows.map((row) => row.querySelectorAll("circle").length)).toEqual([4, 4]);
-    expect(all(".corpus-subcorpora button")).toEqual([]);
+  });
+
+  it("choose a subcorpus for Words and Search, and stay those of the whole corpus", () => {
+    const lead = one(".corpus-profile .corpus-lead");
+    const values = words("dd");
+    expect(words(".corpus-group b")).toEqual(["Reports", "Letters"]);
+    named("Letters4 texts520 tokens").click();
+    expect(actions.chooseSubcorpus).toHaveBeenCalledWith(1);
+    const row = all(".corpus-group")[1]!;
+    row.focus();
+
+    screen.render({ ...built, subcorpus: 1, whole: false });
+    expect(all(".corpus-group").map((each) => each.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    expect(document.activeElement).toBe(row);
+    expect(lead.textContent).toBe("Descriptive statistics for the whole corpus, independent of the selected subcorpus. Quality, balance and representativeness depend on the sampling design.");
+    expect(words("dd")).toEqual(values);
+
+    screen.render({ ...built, whole: false });
+    expect(lead.textContent).toContain("independent of the selected texts.");
+    screen.render(built);
+    expect(all(".corpus-group").map((each) => each.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
+    expect(lead.textContent).toBe("Descriptive statistics for the whole corpus. Quality, balance and representativeness depend on the sampling design.");
   });
 
   it("give the marks of each figure", () => {

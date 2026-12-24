@@ -60,6 +60,7 @@ import {
 } from "./concordance/shared";
 import { normaliseConcordanceQuery } from "../concordance/model";
 import { markConcordanceCollocationsForAggregationChange } from "./concordance/collocations";
+import { textChoice } from "./scope";
 import {
   annotationCacheStateForUi,
   ensureAnnotationCacheAvailability,
@@ -1591,7 +1592,7 @@ export function handleFrequencyModalKeydown(event: KeyboardEvent): void {
 }
 
 export function currentFrequencyDocumentScope(): AnalysisDocumentSelection {
-  return frequencyDocumentScope;
+  return textChoice.scope.selection;
 }
 
 export function handleFrequencyRateScaleChange(): void {

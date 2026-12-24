@@ -13,7 +13,11 @@ const bar = (x: number, y: number, width: number, height: number, opacity = 1): 
   svg("rect", { x, y, width: Math.max(0.5, width), height: Math.max(0, height), "fill-opacity": opacity });
 
 /** One row for each subcorpus, with one dot for each of its texts once their lengths are known. */
-export function drawSubcorpora(groups: DocumentGroup[], sizes: TextSize[] | null): HTMLElement {
+export function drawSubcorpora(
+  groups: DocumentGroup[],
+  sizes: TextSize[] | null,
+  choose: (index: number) => void,
+): HTMLElement {
   const byId = new Map(sizes?.map((size) => [size.id, size]));
   let shortest = Infinity;
   let longest = 1;
@@ -25,17 +29,24 @@ export function drawSubcorpora(groups: DocumentGroup[], sizes: TextSize[] | null
     `${(Math.log(Math.max(tokens, 1) / shortest) / (Math.log(longest / shortest) || 1) * 100).toFixed(2)}%`;
   const ticks = [10, 100, 1000, 10000, 100000, 1000000].filter((tick) => tick >= shortest && tick <= longest);
   return html("div", { class: "corpus-groups" },
-    html("ul", {}, ...groups.map((group) => html("li", {},
+    html("ul", {}, ...groups.map((group, index) => html("li", {}, button("corpus-group", [
       html("b", {}, group.name ?? TOP_FOLDER),
       svg("svg", { "aria-hidden": "true" }, ...group.documentIds.flatMap((id) => {
         const size = byId.get(id);
         return size ? [svg("circle", { cx: at(size.tokens), cy: 23 + (spread(size.path) - 0.5) * 32, r: 3.4 })] : [];
       })),
       html("small", {}, html("span", {}, texts(group.documentIds.length)), html("span", {}, counted(group.tokenCount, "token", "tokens"))),
-    ))),
+    ], () => choose(index), { "data-group": index, "aria-pressed": "false" })))),
     html("div", { class: "corpus-groups-axis", "aria-hidden": "true" },
       svg("svg", {}, ...ticks.map((tick) => svg("text", { x: at(tick), y: 13, "text-anchor": "middle" }, whole(tick))))),
   );
+}
+
+/** Show which subcorpus is chosen. */
+export function markSubcorpora(rows: HTMLElement, chosen: number | null): void {
+  for (const row of rows.querySelectorAll<HTMLElement>("[data-group]")) {
+    row.setAttribute("aria-pressed", String(row.dataset.group === String(chosen)));
+  }
 }
 
 interface SmallFigure {
