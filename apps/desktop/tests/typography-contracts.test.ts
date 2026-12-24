@@ -52,6 +52,8 @@ const semanticSizeTokens = [
   "--cw-type-plot-tooltip-size",
   "--cw-type-plot-micro-size",
 ];
+const sizes = [...base.matchAll(/^  (--cw-type-[\w-]+):/gm)].map(([, name]) => name!);
+assert.equal(new Set(sizes).size, sizes.length, "each size must have one definition");
 for (const token of semanticSizeTokens) {
   assert.match(base, new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*[^;]+;`));
   const consumers = [...allCss.matchAll(new RegExp(`var\\(${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`, "g"))];

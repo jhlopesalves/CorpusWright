@@ -252,6 +252,17 @@
   }
 }
 
+/* The names of the project and of the chosen texts say more than the application's own. */
+@container frame-bar (max-width: 53.75rem) {
+  .frame-mark:has(~ .scope-anchor:not([hidden])) .frame-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 @container frame-bar (max-width: 47rem) or (max-width: 600px) {
   .frame-name {
     position: absolute;
