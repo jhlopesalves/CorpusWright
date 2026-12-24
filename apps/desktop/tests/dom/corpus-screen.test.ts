@@ -457,8 +457,10 @@ describe("the lines of the map", () => {
     screen.render(built);
     await settle();
     const lastType = calls.lastIndexOf("type");
-    expect(calls.slice(lastType + 1, lastType + 5)).toEqual(["solid", "dashed", "Lowest possible DP", "Random placement"]);
-    expect(calls.slice(lastType + 5)).toContain("the");
+    // The edges of both lines, the lines, and their names.
+    expect(calls.slice(lastType + 1, lastType + 7))
+      .toEqual(["solid", "solid", "solid", "dashed", "Lowest possible DP", "Random placement"]);
+    expect(calls.slice(lastType + 7)).toContain("the");
 
     const drawn = calls.length;
     const map = one(".corpus-map-canvas");
@@ -476,7 +478,7 @@ describe("the lines of the map", () => {
     const content = saveSvgFile.mock.calls[0]![1]() as string;
     const file = new DOMParser().parseFromString(content, "image/svg+xml");
     const lines = [...file.querySelectorAll("path")];
-    expect(lines.map((line) => line.getAttribute("stroke-dasharray"))).toEqual([null, "6 5"]);
+    expect(lines.map((line) => line.getAttribute("stroke-dasharray"))).toEqual([null, null, null, "6 5"]);
     const written = [...file.querySelectorAll("text")].map((text) => text.textContent);
     expect(written).toEqual(expect.arrayContaining(["Lowest possible DP", "Random placement"]));
     expect(written.join(" ")).toContain("Dashed line: mean DP when the occurrences are placed at random among the tokens.");

@@ -319,7 +319,7 @@ describe("the Corpus screen for ten texts or more", () => {
       };
     }), (await saved()).map(({ content }) => content));
     const [map, bands, curves] = files;
-    expect(map!.dashed).toEqual([false, true]);
+    expect(map!.dashed).toEqual([false, false, false, true]);
     expect(map!.text).toContain("Lowest possible DP");
     expect(map!.text).toContain("Random placement");
     expect(map!.text).toContain("Dashed line: mean DP when the occurrences are placed at random among the tokens.");

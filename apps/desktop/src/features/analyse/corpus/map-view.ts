@@ -6,7 +6,7 @@
  */
 import type { VocabularyMap } from "../ipc";
 import { counted, whole } from "./format";
-import { layOutMap, nearestInDirection, nearestMark, wordAt, type Direction, type MapLayout } from "./map-layout";
+import { layOutMap, nearestInDirection, nearestMark, wordAt, type Direction, type MapCurve, type MapLayout } from "./map-layout";
 import { button, html, svg } from "./markup";
 import { PointExplorer } from "./points";
 import { drawFile, measureWith, saveFigure, withFileColours } from "./save-figure";
@@ -21,6 +21,8 @@ const SHADES = 100;
 /** Closer than this to a mark, a click is meant for the mark and not for a word written over it. */
 const ON_MARK = 5;
 const CURVE_WIDTH = 1.6;
+/** The edge that separates a line from the types under it. */
+const CURVE_EDGE = 4.4;
 const CURVE_DASHES = [6, 5];
 
 /** The colours between the ten steps of a ramp. */
@@ -163,11 +165,17 @@ export class MapView {
         stroke: read("--cw-corpus-surface"), "stroke-width": 4, "stroke-linejoin": "round", "paint-order": "stroke",
       };
       const soft = read("--cw-corpus-soft");
-      marks.push(...layout.curves.map(({ points, dashed }) => svg("path", {
-        d: points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(""),
-        fill: "none", stroke: soft, "stroke-width": CURVE_WIDTH, "stroke-linejoin": "round",
-        "stroke-dasharray": dashed ? CURVE_DASHES.join(" ") : null,
-      })));
+      const curve = ({ points }: MapCurve, attributes: Record<string, string | number | null>): SVGElement =>
+        svg("path", {
+          d: points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(""),
+          fill: "none", "stroke-linejoin": "round", ...attributes,
+        });
+      marks.push(
+        ...layout.curves.map((line) => curve(line, { stroke: halo.stroke, "stroke-width": CURVE_EDGE })),
+        ...layout.curves.map((line) => curve(line, {
+          stroke: soft, "stroke-width": CURVE_WIDTH, "stroke-dasharray": line.dashed ? CURVE_DASHES.join(" ") : null,
+        })),
+      );
       marks.push(...layout.curves.map(({ name, x, y, size }) => svg("text", {
         ...halo, fill: soft, "font-family": sans, "font-weight": 600, x, y, "font-size": size,
       }, name)));
@@ -238,13 +246,19 @@ export class MapView {
     context.globalAlpha = 1;
 
     context.lineJoin = "round";
-    context.lineWidth = CURVE_WIDTH;
-    context.strokeStyle = colour("field-text");
-    for (const { points, dashed } of layout.curves) {
-      context.setLineDash(dashed ? CURVE_DASHES : []);
+    const trace = ({ points }: MapCurve): void => {
       context.beginPath();
       for (const [x, y] of points) context.lineTo(x, y);
       context.stroke();
+    };
+    context.lineWidth = CURVE_EDGE;
+    context.strokeStyle = colour("field");
+    layout.curves.forEach(trace);
+    context.lineWidth = CURVE_WIDTH;
+    context.strokeStyle = colour("field-text");
+    for (const curve of layout.curves) {
+      context.setLineDash(curve.dashed ? CURVE_DASHES : []);
+      trace(curve);
     }
     context.setLineDash([]);
 
