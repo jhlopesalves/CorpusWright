@@ -47,6 +47,7 @@ function releaseFacts(site) {
   });
   return {
     version: tag.slice(1),
+    stage: tag.match(/-(alpha|beta)\.\d+$/)[1],
     downloads: rows.join("\n"),
     "release address": `${REPOSITORY}/releases/tag/${tag}`,
     "release date": date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
