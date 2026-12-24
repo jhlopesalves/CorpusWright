@@ -1,54 +1,17 @@
 import {
-  BUILD_ANNOTATIONS_HELP,
   annotationHeartbeatLine,
-  annotationLayerControlViewModel,
-  annotationTokenEtaLabel,
+  annotationScreenState,
+  annotationTimeRemaining,
   appendAnnotationTokenProgressSample,
   estimateAnnotationTokenThroughput,
+  formatAnnotationElapsed,
   formatAnnotationTokenRate,
-  type AnnotationTokenProgressSample,
+  type AnnotationLayerTransientState,
 } from "../src/features/analyse/annotation/control.ts";
-import type { AnnotationCacheAvailability } from "../src/generated/AnnotationCacheAvailability.ts";
 import type { AnnotationCacheBuildProgress } from "../src/generated/AnnotationCacheBuildProgress.ts";
-import type { AnnotationCacheState } from "../src/generated/AnnotationCacheState.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
-}
-
-function cache(state: AnnotationCacheState): AnnotationCacheAvailability {
-  return { state, detail: null };
-}
-
-function model(
-  state: AnnotationCacheState,
-  transient: Parameters<typeof annotationLayerControlViewModel>[0]["transient"] = null,
-) {
-  return annotationLayerControlViewModel({
-    cache: cache(state),
-    transient,
-    surfaceAnalysisBuilt: true,
-    surfaceAnalysisRequired: false,
-    languageLabel: "English",
-    annotatedDocumentCount: 50000,
-  });
-}
-
-function building(
-  progress: AnnotationCacheBuildProgress | null = null,
-  elapsedMs = 38000,
-  annotatingElapsedMs: number | null = null,
-  progressSamples: AnnotationTokenProgressSample[] = [],
-  cancellationRequested = false,
-): Parameters<typeof annotationLayerControlViewModel>[0]["transient"] {
-  return {
-    status: "building",
-    elapsedMs,
-    annotatingElapsedMs,
-    cancellationRequested,
-    progress,
-    progressSamples,
-  };
 }
 
 function progress(
@@ -67,109 +30,57 @@ function progress(
   };
 }
 
-assert(model("missing").statusLabel === "Missing", "Missing status should render");
-assert(model("stale").statusLabel === "Stale", "Stale status should render");
-assert(model("invalid").statusLabel === "Invalid", "Invalid status should render");
-assert(model("ready").statusLabel === "Ready", "Ready status should render");
+const building = (
+  current: AnnotationCacheBuildProgress | null,
+  progressSamples: Array<{ atMs: number; tokensDone: bigint }> = [],
+  cancellationRequested = false,
+): AnnotationLayerTransientState => ({
+  status: "building", elapsedMs: 90_000, annotatingElapsedMs: 50_000, cancellationRequested, progress: current, progressSamples,
+});
+const running = (...given: Parameters<typeof building>) => {
+  const state = annotationScreenState("missing", building(...given));
+  if (state.kind !== "running") throw new Error("The annotation should run");
+  return state;
+};
+
+for (const state of ["missing", "stale", "ready"] as const) {
+  assert(annotationScreenState(state, null).kind === state, `${state} should be shown as it is`);
+}
+assert(annotationScreenState("invalid", null).kind === "stale", "An annotation that cannot be read is replaced like an old one");
+assert(annotationScreenState(null, null).kind === "unknown", "Nothing is said before the state is known");
+assert(annotationScreenState("missing", { status: "failed", message: "UDPipe failed." }).kind === "failed", "A failure should be shown");
+assert(annotationScreenState("missing", { status: "cancelled" }).kind === "cancelled", "A cancelled annotation should be shown");
+assert(running(null).phase === null && running(null).tokensTotal === 0, "No amount is shown before the first one arrives");
+assert(running(null, [], true).cancelling, "A requested cancellation should be acknowledged");
 assert(
-  model("missing").help === BUILD_ANNOTATIONS_HELP,
-  "Missing copy should point to building annotations",
-);
-assert(
-  model("ready").help === "English · 50,000 annotated documents",
-  "Ready copy should show language and annotated document count",
+  running(progress(0, 10, 0n, 0n, { type: "LoadingModel" })).remaining === null,
+  "The time left is not told while the model is loaded",
 );
 
-assert(model("missing").actionLabel === "Build annotations", "Missing should build");
-assert(model("invalid").actionLabel === "Build annotations", "Invalid should build");
-assert(
-  model("missing", { status: "failed", message: "UDPipe failed." }).actionLabel === "Build annotations",
-  "Failed should build",
-);
-assert(
-  model("missing", { status: "cancelled" }).actionLabel === "Build annotations",
-  "Cancelled should build",
-);
-assert(
-  model("missing", building()).actionLabel === "Cancel",
-  "Building should cancel",
-);
-assert(
-  model("missing", building()).action === "cancel",
-  "Building should wire the action to cancel",
-);
-const cancelling = model("missing", building(null, 38000, null, [], true));
-assert(cancelling.actionLabel === "Cancelling…", "Requested cancellation should be acknowledged");
-assert(cancelling.actionDisabled, "Requested cancellation should disable a second cancel click");
-assert(model("ready").actionLabel === "Rebuild annotations", "Ready should rebuild");
-assert(model("stale").actionLabel === "Rebuild annotations", "Stale should rebuild");
-assert(
-  model("missing", building()).help === "38s elapsed · Preparing annotation build",
-  "Building copy should show elapsed annotation work before backend progress arrives",
-);
-
-const loading = model("missing", building(progress(0, 10, 0n, 0n, { type: "LoadingModel" })));
-assert(loading.progress?.kind === "indeterminate", "Loading model should render indeterminate progress");
-assert(
-  loading.progress.phaseLabel === "Loading model / preparing models",
-  "Loading model phase should have a phase-aware label",
-);
-assert(loading.progress.etaLabel === "Estimating…", "Indeterminate phases should estimate ETA");
-
-const annotatingSamples = [
+const annotating = running(progress(25, 100, 40000n, 200000n, { type: "Annotating" }), [
   { atMs: 0, tokensDone: 0n },
   { atMs: 50000, tokensDone: 40000n },
-];
-const annotating = model("missing", building(
-  progress(25, 100, 40000n, 200000n, { type: "Annotating" }),
-  90000,
-  50000,
-  annotatingSamples,
-));
-assert(annotating.progress?.kind === "determinate", "Annotating should render determinate progress");
-assert(annotating.progress.percent === 20, "Percentage should use tokens_done / tokens_total");
-assert(annotating.progress.percentLabel === "20%", "Percentage label should be formatted");
+]);
+assert(annotating.tokensDone === 40_000 && annotating.tokensTotal === 200_000, "The share is that of the tokens");
+assert(annotating.filesDone === 25 && annotating.filesTotal === 100, "The texts done should be shown");
+assert(annotating.remaining === 200_000, "The time left should follow the rolling pace of the tokens");
 assert(
-  annotating.progress.filesLine === "25 / 100 files",
-  "Annotating progress should show the file count line",
-);
-assert(
-  annotating.progress.etaLabel === "3m 20s remaining",
-  "ETA should use rolling token throughput",
-);
-assert(
-  annotating.progress.heartbeatLine === "annotating – 800 tokens/s",
-  "Annotating progress should show rounded token throughput",
-);
-
-const earlyAnnotating = model("missing", building(
-  progress(1, 100, 10000n, 200000n, { type: "Annotating" }),
-  90000,
-  50000,
-  [
+  running(progress(1, 100, 10000n, 200000n, { type: "Annotating" }), [
     { atMs: 0, tokensDone: 0n },
     { atMs: 20000, tokensDone: 10000n },
-  ],
-));
-assert(
-  earlyAnnotating.progress?.etaLabel === "Estimating…",
-  "ETA should wait until enough token-window data is available",
+  ]).remaining === null,
+  "The time left should wait for enough of the work",
 );
+const overdone = running(progress(105, 100, 250n, 100n, { type: "Annotating" }));
+assert(overdone.tokensDone === 100 && overdone.filesDone === 100, "The amounts should not pass their totals");
 assert(
-  earlyAnnotating.progress?.heartbeatLine === "annotating – Estimating…",
-  "Heartbeat should show active annotation before throughput is ready",
+  annotationTimeRemaining(progress(5, 10, 10000n, 70000n, { type: "Annotating" }), [
+    { atMs: 0, tokensDone: 0n },
+    { atMs: 30000, tokensDone: 10000n },
+  ]) === 180_000,
+  "The tokens left should be divided by the pace",
 );
-
-const overdoneAnnotating = model("missing", building(
-  progress(105, 100, 250n, 100n, { type: "Annotating" }),
-  90000,
-  50000,
-));
-assert(overdoneAnnotating.progress?.percent === 100, "Percentage should clamp at 100");
-assert(
-  overdoneAnnotating.progress?.etaLabel === "0s remaining",
-  "ETA should never be negative",
-);
+assert(formatAnnotationElapsed(38_000) === "38s elapsed" && formatAnnotationElapsed(200_000) === "3m 20s elapsed", "The time spent should be short");
 
 const rollingSamples = [
   { atMs: 0, tokensDone: 0n },
@@ -186,26 +97,6 @@ assert(
     { atMs: 20000, tokensDone: 20000n },
   ]) === null,
   "Throughput should wait for at least a 30s window",
-);
-assert(
-  annotationTokenEtaLabel(
-    progress(5, 10, 10000n, 70000n, { type: "Annotating" }),
-    [
-      { atMs: 0, tokensDone: 0n },
-      { atMs: 30000, tokensDone: 10000n },
-    ],
-  ) === "3m 00s remaining",
-  "ETA should project remaining tokens from token throughput",
-);
-assert(
-  annotationTokenEtaLabel(
-    progress(5, 10, 69500n, 70000n, { type: "Annotating" }),
-    [
-      { atMs: 0, tokensDone: 0n },
-      { atMs: 30000, tokensDone: 69500n },
-    ],
-  ) === "Almost done",
-  "ETA should not show a stale one-second remaining label",
 );
 assert(
   annotationHeartbeatLine(
@@ -228,18 +119,4 @@ assert(
 assert(
   appendAnnotationTokenProgressSample([{ atMs: 0, tokensDone: 0n }], { atMs: 61000, tokensDone: 61000n }).length === 1,
   "Token sample history should keep only the trailing throughput window",
-);
-
-const blocked = annotationLayerControlViewModel({
-  cache: cache("missing"),
-  transient: null,
-  surfaceAnalysisBuilt: false,
-  surfaceAnalysisRequired: true,
-  languageLabel: null,
-  annotatedDocumentCount: null,
-});
-assert(blocked.actionDisabled, "Surface dependency should disable the build action when required");
-assert(
-  blocked.actionDisabledReason === "Build surface analysis first.",
-  "Surface dependency copy should name the required first step",
 );

@@ -24,7 +24,6 @@ import {
 import { GenerationCounter, type Generation } from "../../../app/generation";
 import {
   appendAnnotationTokenProgressSample,
-  annotationLayerControlViewModel,
   annotationScreenState,
   type AnnotationLayerTransientState,
   type AnnotationScreenState,
@@ -33,17 +32,12 @@ import { dom } from "../../../app/dom";
 import { effectiveCleaningConfig } from "../../prepare/cleaning/effective-config";
 import { state } from "../../../app/state";
 import {
-  activeProjectLanguageLabel,
-  formatNumber,
   inputTextSourceLabel,
   pluralise,
-  processedSourceCount,
   renderAnalyseWorkbench,
-  renderCorpusView,
   renderWordsView,
 } from "./shell";
 import { buildAmount, corpusSize, texts } from "../corpus/format";
-import { resetFrequencyCorpusState } from "./frequency";
 import { resetTextChoice } from "./scope";
 
 let analysisBuildInProgress = false;
@@ -89,7 +83,6 @@ let annotationProgressUnlisten: (() => void) | null = null;
 /** The analysis has gone, or another one took its place: nothing of the former one is kept. */
 export function analysisReplaced(): void {
   analysisRun += 1;
-  resetFrequencyCorpusState();
   void resetTextChoice();
 }
 
@@ -158,102 +151,6 @@ function annotationCacheProbeSignature(corpus: AnalysisCorpus): string {
     corpus.buildSignature,
     corpus.processingConfigSignature,
   ].join(":");
-}
-
-export function renderAnalyseStatus(): void {
-  const status = analysisStatus();
-  const corpus = state.analysisCorpus;
-  const processedCount = processedSourceCount();
-
-  dom.analyseStatusChip.dataset.status = status;
-  dom.analyseBuildButton.textContent = corpus ? "Rebuild surface analysis" : "Build surface analysis";
-
-  if (analysisBuildInProgress) {
-    dom.analyseStatusChip.textContent = "Building surface analysis";
-    dom.analyseStatusDetail.textContent = analysisBuildProgressText(analysisBuildProgress);
-    dom.analyseBuildButton.textContent = "Cancel build";
-    dom.analyseBuildButton.disabled = false;
-    dom.analyseBuildNote.textContent = analysisBuildProgressText(analysisBuildProgress);
-    return;
-  }
-
-  if (status === "ready" && corpus) {
-    dom.analyseStatusChip.textContent =
-      `Built ${new Date(corpus.builtAt).toLocaleString()} from ${inputTextSourceLabel(corpus.inputTextSource)}`;
-    dom.analyseStatusDetail.textContent =
-      `${pluralise(corpus.documentCount, "document")} – ${formatNumber(corpus.totalTokens)} tokens`;
-    dom.analyseBuildNote.textContent = "Rebuilds surface analysis from the current project text.";
-    return;
-  }
-
-  if (status === "stale") {
-    dom.analyseStatusChip.textContent = "Surface analysis stale";
-    dom.analyseStatusDetail.textContent =
-      "Prepare-side inputs changed after the surface analysis was built. Rebuild to refresh the counts.";
-    dom.analyseBuildNote.textContent = "Rebuild keeps the surface analysis data in memory for this session.";
-    return;
-  }
-
-  dom.analyseStatusChip.textContent = "Surface analysis not built";
-  dom.analyseStatusDetail.textContent = processedCount > 0
-    ? "Processed text is available. Build surface analysis to inspect descriptive counts."
-    : "Surface analysis not built yet.";
-  dom.analyseBuildNote.textContent = "Builds surface analysis from the current project text.";
-}
-
-function analysisPhaseLabel(progress: AnalysisBuildProgress): string {
-  switch (progress.currentPhase) {
-    case "loadingSources": return "loading sources";
-    case "readingFiles": return "reading files";
-    case "tokenising": return "tokenising";
-    case "computingDispersion": return "computing dispersion";
-    case "finalisingSummaries": return "finalising summaries";
-  }
-}
-
-function analysisBuildProgressText(progress: AnalysisBuildProgress | null): string {
-  if (!progress) {
-    return "Building surface analysis…";
-  }
-  return `${formatNumber(progress.filesDone)} / ${formatNumber(progress.filesTotal)} sources · ${formatNumber(progress.tokensSeen)} tokens · ${analysisPhaseLabel(progress)}`;
-}
-
-export function renderAnalysisNotice(): void {
-  dom.analyseInputBanner.classList.add("hidden");
-  dom.analyseInputBanner.classList.remove("warning");
-  dom.analyseInputBanner.textContent = "";
-
-  const corpus = state.analysisCorpus;
-  if (!corpus) {
-    if (analysisNotice) {
-      dom.analyseInputBanner.textContent = analysisNotice.message;
-      dom.analyseInputBanner.classList.toggle("warning", analysisNotice.kind === "warning");
-      dom.analyseInputBanner.classList.remove("hidden");
-    }
-    return;
-  }
-
-  if (analysisIsStale(corpus)) {
-    dom.analyseInputBanner.textContent =
-      "The current surface analysis is stale because Prepare-side data or cleaning settings changed.";
-    dom.analyseInputBanner.classList.add("warning");
-    dom.analyseInputBanner.classList.remove("hidden");
-    return;
-  }
-
-  if (analysisNotice) {
-    dom.analyseInputBanner.textContent = analysisNotice.message;
-    dom.analyseInputBanner.classList.toggle("warning", analysisNotice.kind === "warning");
-    dom.analyseInputBanner.classList.remove("hidden");
-    return;
-  }
-
-  if (corpus.population.usingSourceTextFallback > 0) {
-    dom.analyseInputBanner.textContent =
-      `${pluralise(corpus.population.usingSourceTextFallback, "source")} used native/extracted text because processed text could not be produced.`;
-    dom.analyseInputBanner.classList.add("warning");
-    dom.analyseInputBanner.classList.remove("hidden");
-  }
 }
 
 function annotationCacheAvailabilityForUi(corpus: AnalysisCorpus | null = state.analysisCorpus): AnnotationCacheAvailability {
@@ -349,91 +246,6 @@ export function currentAnnotationState(): AnnotationScreenState {
 export function analysedLanguages(): string[] {
   const language = state.activeProject?.language;
   return lastAnnotationBuildReport?.languagesUsed ?? (language ? [language] : []);
-}
-
-function annotationLayerControlInput() {
-  const corpus = state.analysisCorpus;
-  const cache = annotationCacheAvailabilityForUi(corpus);
-  const annotatedDocumentCount = lastAnnotationBuildReport?.documentsAnnotated
-    ?? (corpus?.annotationAvailable ? corpus.documentCount : null);
-  return {
-    cache,
-    transient: annotationBuildTransient,
-    surfaceAnalysisBuilt: corpus !== null,
-    surfaceAnalysisRequired: false,
-    languageLabel: activeProjectLanguageLabel(),
-    annotatedDocumentCount,
-  };
-}
-
-export function renderFrequencyAnnotationLayer(): void {
-  const view = annotationLayerControlViewModel(annotationLayerControlInput());
-  dom.frequencyAnnotationLayer.dataset.status = view.status;
-  dom.frequencyAnnotationLayer.classList.remove("is-hidden");
-  dom.frequencyAnnotationLayer.replaceChildren();
-
-  const copy = document.createElement("div");
-  copy.className = "annotation-layer-copy";
-
-  const title = document.createElement("p");
-  title.className = "annotation-layer-title";
-  title.textContent = view.title;
-
-  const help = document.createElement("p");
-  help.className = "annotation-layer-help";
-  help.textContent = view.help;
-
-  copy.append(title, help);
-
-  if (view.progress) {
-    const progress = document.createElement("div");
-    progress.className = "annotation-layer-progress";
-
-    const progressLabel = document.createElement("p");
-    progressLabel.className = "annotation-layer-progress-label";
-    progressLabel.textContent = view.progress.phaseLabel;
-
-    const bar = document.createElement("div");
-    bar.className = `annotation-layer-progress-bar is-${view.progress.kind}`;
-    bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-label", view.progress.phaseLabel);
-
-    const fill = document.createElement("span");
-    fill.className = "annotation-layer-progress-fill";
-    if (view.progress.kind === "determinate") {
-      const percent = view.progress.percent ?? 0;
-      bar.setAttribute("aria-valuemin", "0");
-      bar.setAttribute("aria-valuemax", "100");
-      bar.setAttribute("aria-valuenow", `${percent}`);
-      fill.style.width = `${percent}%`;
-    }
-    bar.append(fill);
-
-    const meta = document.createElement("p");
-    meta.className = "annotation-layer-progress-meta";
-    meta.textContent = view.progress.kind === "determinate"
-      ? `${view.progress.percentLabel} · ${view.progress.filesLine} · ETA ${view.progress.etaLabel}`
-      : view.progress.etaLabel;
-
-    progress.append(progressLabel, bar, meta);
-    if (view.progress.heartbeatLine) {
-      const heartbeat = document.createElement("p");
-      heartbeat.className = "annotation-layer-progress-meta";
-      heartbeat.textContent = view.progress.heartbeatLine;
-      progress.append(heartbeat);
-    }
-    copy.append(progress);
-  }
-
-  const action = document.createElement("button");
-  action.type = "button";
-  action.className = `${view.action === "cancel" ? "secondary-btn" : "primary-btn"} annotation-layer-action`;
-  action.textContent = view.actionLabel;
-  action.disabled = view.actionDisabled;
-  action.dataset.annotationLayerAction = view.action;
-  action.title = view.actionDisabledReason ?? "";
-
-  dom.frequencyAnnotationLayer.append(copy, action);
 }
 
 function stopAnnotationBuildTimer(): void {
@@ -552,7 +364,6 @@ async function readAnalysisAgain(generation: Generation<"annotation-build">): Pr
   }
   state.analysisCorpus = overview;
   state.analysisConfig = config;
-  resetFrequencyCorpusState(false);
   annotationCacheAvailability = overview.annotationAvailable
     ? readyAnnotationCacheAvailability()
     : annotationCacheAvailability;
@@ -560,18 +371,9 @@ async function readAnalysisAgain(generation: Generation<"annotation-build">): Pr
 }
 
 export async function handleAnnotationLayerAction(): Promise<void> {
-  const view = annotationLayerControlViewModel(annotationLayerControlInput());
-  if (view.actionDisabled) {
-    return;
-  }
-
-  if (view.action === "cancel") {
-    if (annotationBuildTransient?.status === "building") {
-      annotationBuildTransient = {
-        ...annotationBuildTransient,
-        cancellationRequested: true,
-      };
-    }
+  if (annotationBuildTransient?.status === "building") {
+    if (annotationBuildTransient.cancellationRequested) return;
+    annotationBuildTransient = { ...annotationBuildTransient, cancellationRequested: true };
     dom.statusBar.textContent = "Cancelling the annotation";
     renderWordsView();
     await cancelAnnotationBuild().catch(() => undefined);
@@ -654,14 +456,8 @@ export async function handleAnnotationLayerAction(): Promise<void> {
 
 export async function handleBuildAnalysisCorpus(): Promise<void> {
   if (analysisBuildInProgress) {
-    dom.analyseBuildButton.disabled = true;
-    dom.analyseBuildNote.textContent = "Cancelling analysis build…";
     dom.statusBar.textContent = "Cancelling analysis build…";
-    try {
-      await cancelAnalysisBuild();
-    } finally {
-      dom.analyseBuildButton.disabled = false;
-    }
+    await cancelAnalysisBuild();
     return;
   }
 
@@ -742,7 +538,6 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
     }
     analysisBuildInProgress = false;
     analysisBuildProgress = null;
-    dom.analyseBuildButton.disabled = false;
     renderAnalyseWorkbench();
   }
 }
@@ -793,13 +588,7 @@ export async function initialiseAnalysisBuildState(): Promise<void> {
     }
     analysisBuildProgress = event.payload;
     dom.statusBar.textContent = `Building the analysis: ${buildAmount(event.payload)}`;
-    if (state.activeView === "corpus") {
-      renderCorpusView();
-    } else if (state.activeView === "words") {
-      renderWordsView();
-    } else if (state.activeView !== "prepare") {
-      renderAnalyseStatus();
-    }
+    renderAnalyseWorkbench();
   });
 
   try {
@@ -825,17 +614,6 @@ export function analysisBuildState(): { building: boolean; progress: AnalysisBui
 
 export function currentAnalysisNotice(): { kind: "info" | "warning"; message: string } | null {
   return analysisNotice;
-}
-
-export function setAnalysisNotice(notice: { kind: "info" | "warning"; message: string } | null): void {
-  analysisNotice = notice;
-}
-
-export function updateAnnotationCacheAvailabilityFromFrequencyPage(
-  cache: AnnotationCacheAvailability,
-): void {
-  annotationCacheAvailability = cache;
-  annotationCacheProbeKey = null;
 }
 
 export function resetAnalysisBuildStateForWorkbench(): void {
