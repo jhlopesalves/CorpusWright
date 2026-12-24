@@ -22,12 +22,14 @@
 }
 .playground-mark { color: var(--cw-frame-name); text-decoration: none; }
 #playground-close { flex: 0 0 auto; }
+#playground-close::after { display: none; }
 #playground-text { width: min(850px, 95vw); max-height: 88vh; padding: 1.5rem; background: var(--cw-surface); color: var(--cw-text); }
 #playground-text header { display:flex; justify-content:space-between; align-items:start; gap:1rem; }
 #playground-text article { max-height: 58vh; overflow:auto; white-space:pre-wrap; line-height:1.65; }
 @media(max-width:950px) {
   .frame-bar-content { flex-wrap:wrap; height:auto; overflow:visible; padding:6px 10px; gap:4px; }
   #view-navigation { width:100%; order:3; justify-content:flex-start; overflow-x:auto; }
+  #view-navigation .frame-view-planned { display:inline-flex; align-items:center; gap:3px; flex:0 0 auto; }
   .frame-mark .frame-name { display:none; }
   .frame-bar .frame-project { max-width:130px; }
 }

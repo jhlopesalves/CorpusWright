@@ -46,7 +46,16 @@ for language, samples in {
         archive.writestr("corpus.json", json.dumps(metadata))
         archive.writestr("NOTICE.txt", "Invented texts for tests.")
         for index, original in enumerate(samples):
-            sample = (original + " ") * 8
+            # Add background tokens away from the query window so the collocate
+            # has finite log odds, rather than occurring exclusively nearby.
+            background = (
+                " Rain fell quietly across fields and distant hills. " * 12
+                + "Garden tree bird fox. "
+                if language == "en"
+                else " Choveu muito nas montanhas durante uma longa madrugada. " * 12
+                + "Café manhã tarde chuva. "
+            )
+            sample = (original + " ") * 8 + background
             path = f"texts/group-{index}/text.txt"
             archive.writestr(path, sample)
             writer.writerow([path, f"Group {index}", f"Sample {index}", "", "", "", "CC0", len(sample.split()), "", "Invented text.", ""])

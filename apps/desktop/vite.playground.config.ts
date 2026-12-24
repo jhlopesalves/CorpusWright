@@ -20,6 +20,8 @@ export default defineConfig({
     }
   }],
   build: {
+    // Keep all fonts as same-origin files under the strict font-source policy.
+    assetsInlineLimit: 0,
     outDir: here("../../target/playground-runtime"),
     emptyOutDir: true,
     rollupOptions: {

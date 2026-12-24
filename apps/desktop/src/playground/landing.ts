@@ -158,7 +158,7 @@ function navigate() {
   const corpus=route&&catalogue.find(item=>item.id===route.id);
   if(!route||!corpus){close();return;}
   if(frame&&current?.id===route.id){current=route;frame.contentWindow?.postMessage({kind:"route",route},location.origin);return;}
-  close(false);current=route;
+  close(false);current=route;status.textContent="";
   frame=element("iframe");frame.id="playground-frame";frame.title=`CorpusWright Playground: ${corpus.name}`;
   frame.src=new URL("./runtime/playground-workbench.html",location.href).href;
   document.body.append(frame);document.body.classList.add("playground-opened");
