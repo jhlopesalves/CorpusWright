@@ -149,7 +149,7 @@ export async function buildAnalysis(upToDate = true): Promise<void> {
     `return (${evidencePage.toString()})(${JSON.stringify({ byLength, byMattr })}, args.query);`,
   ));
   await view("corpus").click();
-  await $("button=Build analysis").click();
+  await $(panes.corpus).$("button=Build analysis").click();
   await expect($(".corpus-totals")).toHaveText("8 texts, 2,000 tokens, 64 types");
 }
 
