@@ -34,7 +34,17 @@
   font: inherit; color: inherit; background: inherit; max-width: 100%;
   padding: 6px; border: var(--rule); border-radius: 6px; accent-color: var(--accent);
 }
-#preparation option { background: var(--cw-corpus-surface); }
+#preparation select {
+  appearance: none;
+  background-color: var(--cw-corpus-surface);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 22px;
+}
+#preparation option { background: var(--cw-corpus-surface); color: var(--cw-corpus-ink); }
 #preparation input[type=number] { width: 5em; }
 #preparation input[type=search] { width: 11em; flex: 1 1 9em; }
 #preparation input[type=checkbox] { width: 16px; height: 16px; margin: 4px; }
@@ -51,8 +61,15 @@
 #preparation .prep-tabs { border-bottom: var(--rule); flex-wrap: wrap; padding-bottom: 6px; }
 #preparation .prep-tools { flex: 1 1 auto; flex-wrap: wrap; gap: 6px; }
 #preparation .prep-tabs .prep-tools { justify-content: end; }
-#preparation [role=tab] { color: inherit; border-bottom: 3px solid transparent; border-radius: 0; }
-#preparation [aria-selected=true] { border-color: var(--accent); color: var(--accent); }
+#preparation button[role=tab]:not(.primary-btn) {
+  color: inherit; border-bottom: 3px solid transparent; border-radius: 0;
+}
+#preparation button[role=tab][aria-selected=true]:not(.primary-btn) { border-bottom-color: var(--accent); }
+#preparation .prep-alert {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; margin: 8px var(--gutter); padding: 6px 10px;
+  border: var(--rule); overflow-wrap: anywhere;
+}
 #preparation .prep-stage { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0,46fr) minmax(0,54fr); }
 #preparation #file-list { position: static; height: auto; overflow: auto; padding: 14px clamp(16px,2vw,30px) 40px var(--gutter); }
 #preparation .prep-head, #preparation .prep-source button { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) 5.8em; align-items: center; color: inherit; flex: 1; }

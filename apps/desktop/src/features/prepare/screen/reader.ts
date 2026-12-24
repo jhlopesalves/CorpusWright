@@ -33,6 +33,7 @@ export class Reader {
   private hits: { row: number; offset: number }[] = [];
   private cursor = -1;
   private generation = 0;
+  private targetLine: number | undefined;
   private from = -1;
   private lineHeight = 24;
   private heights = new RowHeights(0, 24);
@@ -53,6 +54,7 @@ export class Reader {
 
   close() {
     this.path = "";
+    this.targetLine = undefined;
     this.blocks = [];
     this.rows = [];
     this.heights = new RowHeights(0, this.lineHeight);
@@ -67,6 +69,7 @@ export class Reader {
     const source = texts.sources[texts.index.get(path)!];
     if (!source) return this.close();
     if (this.path !== path) {
+      this.targetLine = undefined;
       this.scroll = 0;
       this.query = "";
       this.cursor = -1;
@@ -78,17 +81,28 @@ export class Reader {
       this.article.replaceChildren();
     } else this.scroll = this.article.scrollTop;
     this.path = path;
+    if (line !== undefined) this.targetLine = line;
     this.container.classList.add("open");
     this.header(source, texts, extracting);
     if (!hasText(source) || extracting) {
       this.blocks = []; this.rows = []; this.article.replaceChildren();
       return;
     }
-    const blocks = await inspection.blocks(path);
+    // The requested text must use the digest returned by the last queued edit.
+    await inspection.settle();
     if (ticket !== this.generation || !inspection.current) return;
+    const observation = inspection.observation;
+    const current = () => ticket === this.generation && inspection.current
+      && observation === inspection.observation;
+    let blocks;
+    try { blocks = await inspection.blocks(path); }
+    catch (error) { if (current()) throw error; return; }
+    if (!current()) return;
     this.blocks = blocks;
     this.layout(inspection, passages);
-    if (line !== undefined) this.jump(this.rows.findIndex(row => row.at >= line));
+    const target = this.targetLine;
+    this.targetLine = undefined;
+    if (target !== undefined) this.jump(this.rows.findIndex(row => row.at >= target));
   }
 
   header(source: ProjectSource, texts: Texts, extracting: boolean) {

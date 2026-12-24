@@ -26,6 +26,7 @@ export function initPreparation() {
   const reader = new Reader(root.querySelector(".prep-reader")!);
   const tools = root.querySelector<HTMLElement>(".prep-tabs .prep-tools")!;
   const alert = root.querySelector<HTMLElement>('[role="alert"]')!;
+  const alertPanel = alert.parentElement!;
   const build = root.querySelector<HTMLButtonElement>('[data-action="build"]')!;
   const undo = root.querySelector<HTMLButtonElement>('[data-action="undo"]')!;
   let texts = new Texts([]);
@@ -39,6 +40,7 @@ export function initPreparation() {
   let countId = 0;
   let queryId = 0;
   let loadId = 0;
+  let actionId = 0;
   let progress = "";
   let scanBusy = false;
   let applying = 0;
@@ -52,6 +54,20 @@ export function initPreparation() {
 
   function fail(error: unknown) {
     alert.textContent = String(error);
+    alertPanel.hidden = false;
+  }
+
+  function clearError() {
+    alert.textContent = "";
+    alertPanel.hidden = true;
+  }
+
+  function run(task: () => Promise<unknown>) {
+    const id = ++actionId;
+    const owner = session;
+    const current = () => id === actionId && owner === session && owner?.current;
+    void task().then(() => { if (current()) clearError(); },
+      error => { if (current()) fail(error); });
   }
 
   function header() {
@@ -108,12 +124,17 @@ export function initPreparation() {
     const id = ++countId;
     const owner = session;
     if (!owner?.current || tab !== "cleaning" || state.activeView !== "prepare") return;
+    await owner.settle();
+    const observation = owner.observation;
+    const current = () => id === countId && owner === session && owner.current
+      && observation === owner.observation;
     for (const [key] of rules) {
+      if (!current()) return;
       if (effects.has(key)) continue;
       let effect;
       try { effect = await owner.effect(key); }
-      catch (error) { if (id === countId && owner === session && owner.current) throw error; else return; }
-      if (id !== countId || owner !== session || !owner.current) return;
+      catch (error) { if (current()) throw error; else return; }
+      if (!current()) return;
       effects.set(key, effect);
       render();
     }
@@ -126,27 +147,35 @@ export function initPreparation() {
     updating = true;
     if (resetEffects) effects.clear();
     render();
-    void countRules().catch(fail);
-    if (reader.path && (pending.has(reader.path) || !texts.summaries.has(reader.path)))
-      void reader.open(reader.path, owner, texts, passages).catch(error => { if (owner === session && owner.current) fail(error); });
+    await owner.settle();
+    const observation = owner.observation;
+    const current = () => id === revision && owner === session && owner.current
+      && observation === owner.observation;
+    if (!current()) return;
+    void countRules().catch(error => { if (current()) fail(error); });
+    const reading = reader.path && (pending.has(reader.path) || !texts.summaries.has(reader.path))
+      ? reader.open(reader.path, owner, texts, passages).then(() => null, error => ({ error }))
+      : Promise.resolve(null);
     if (state.activeCleaningConfig.remove_patterns.length) {
       void owner.literalCounts().then(result => {
-        if (id === revision && owner === session && owner.current) { literals = result; render(); }
-      }).catch(error => { if (id === revision && owner === session && owner.current) fail(error); });
+        if (current()) { literals = result; render(); }
+      }).catch(error => { if (current()) fail(error); });
     } else literals = [];
     let result;
     try { result = pending.size ? await owner.summaries([...pending]) : []; }
     catch (error) {
-      if (id === revision && owner === session && owner.current) { updating = false; render(); throw error; }
+      if (current()) { updating = false; render(); throw error; }
       return;
     }
-    if (id !== revision || owner !== session || !owner.current) return;
+    if (!current()) return;
     pending.clear();
     for (const summary of result) texts.summaries.set(summary.sourcePath, summary);
     updating = false;
     render();
     const source = texts.sources[texts.index.get(reader.path)!];
     if (source) reader.header(source, texts, extracting.has(source.path));
+    const failure = await reading;
+    if (failure && current()) throw failure.error;
   }
 
   async function scan() {
@@ -192,7 +221,7 @@ export function initPreparation() {
 
   async function load() {
     const id = ++loadId;
-    revision++; scanId++; countId++; queryId++;
+    revision++; scanId++; countId++; queryId++; actionId++;
     const project = state.activeProject;
     const same = project && session?.project === project;
     if (!same) {
@@ -203,7 +232,7 @@ export function initPreparation() {
       root.querySelector(".prep-top p")!.textContent = "";
       root.querySelector(".prep-top small")!.textContent = "";
     }
-    alert.textContent = "";
+    clearError();
     pending.clear(); effects.clear(); extracting.clear();
     scanBusy = false; progress = ""; applying = 0;
     if (!project) return;
@@ -300,8 +329,9 @@ export function initPreparation() {
 
   async function action(value: string, control?: HTMLElement) {
     const [key, arg] = value.split(":");
-    if (extracting.size && !["cancel", "close"].includes(key)) return;
+    if (extracting.size && !["cancel", "close", "dismiss"].includes(key)) return;
     const i = Number(arg);
+    if (key === "dismiss") { clearError(); return; }
     if (!session?.current) return;
     const config = state.activeCleaningConfig;
     const item = passages.items[i];
@@ -357,11 +387,12 @@ export function initPreparation() {
         if (!item || scanBusy) return;
         passages.focus = i;
         const place = item.places[0];
+        // Queue the write before opening the text: the reader waits for the saved digest.
+        const decision = key !== "go" ? decide([item], key === "exclude") : Promise.resolve();
         if (key === "go" || list.contains(control ?? null)) {
           reader.processed = false;
-          void reader.open(passages.paths[place.text], session, texts, passages, place.start).catch(fail);
-        }
-        if (key !== "go") return decide([item], key === "exclude");
+          await Promise.all([decision, reader.open(passages.paths[place.text], session, texts, passages, place.start)]);
+        } else await decision;
         break;
       }
       case "restore": {
@@ -421,13 +452,13 @@ export function initPreparation() {
 
   root.onclick = event => {
     const control = (event.target as Element).closest<HTMLElement>("[data-action]");
-    if (control) void action(control.dataset.action!, control).catch(fail);
+    if (control) run(() => action(control.dataset.action!, control));
   };
   root.oninput = event => {
     const control = event.target as HTMLInputElement;
-    if (control.dataset.field) void input(control).catch(fail);
+    if (control.dataset.field) run(() => input(control));
   };
-  root.onsubmit = event => { event.preventDefault(); void action("literal").catch(fail); };
+  root.onsubmit = event => { event.preventDefault(); run(() => action("literal")); };
   list.addEventListener("toggle", event => {
     if (event.target instanceof HTMLDetailsElement) expanded = event.target.open;
   }, true);

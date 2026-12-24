@@ -71,22 +71,42 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
   let stored: PreparationExclusions[] = [];
   let digest: string | null = null;
   let sequence = 0;
+  let writing = false;
+  let prematureReads = 0;
+  let failNextRead = false;
+  let holdNextRead = false;
+  let rejectLate: ((error: Error) => void) | undefined;
   const report = () => ({ set: { version: 1, entries: [] }, digest, applied: stored, textsNotApplied: 0 });
   const mock = vi.mocked(invoke);
   mock.mockImplementation(async (command, args) => {
     switch (command) {
       case "query_project_sources_command": return { items: sources, total_count: sources.length };
       case "read_prepare_exclusions_command": return report();
-      case "scan_repeated_passages_command": return { texts: paths, passages: [], lines: [{ kind: "notice", reason: "legal_vocabulary", place: "start", words: 6, line: "Copyright notice", forms: 1, occurrences: 3, texts: 3, places: paths.map((_, text) => ({ text, start: 0, end: 0 })) }] };
+      case "scan_repeated_passages_command": return { texts: paths, passages: [{
+        kind: "notice", reason: "legal_vocabulary", place: "start", first: "One two three", last: "One two three",
+        lines: 1, varying: 0, position: 1, words: 9, texts: 3, textsTotal: 3,
+        places: paths.map((_, text) => ({ text, start: 1, end: 1 })),
+      }], lines: [{ kind: "notice", reason: "legal_vocabulary", place: "start", words: 6, line: "Copyright notice", forms: 1, occurrences: 3, texts: 3, places: paths.map((_, text) => ({ text, start: 0, end: 0 })) }] };
       case "preparation_text_summaries_command": return (args!.sourcePaths as string[]).map(sourcePath => {
         const spans = stored.find(item => item.sourcePath === sourcePath)?.ranges ?? [];
         return { sourcePath, lines: 2, before: 5, after: spans.length ? 3 : 5, spans };
       });
-      case "preparation_blocks_command": return [{ kind: "kept", start: 0, lines: ["Copyright notice", "One two three"], was: [] }];
+      case "preparation_blocks_command":
+        if (writing) { prematureReads++; throw new Error("Read during exclusion write"); }
+        expect((args!.cleaningConfig as { prepare_exclusions_digest?: string }).prepare_exclusions_digest ?? null).toBe(digest);
+        if (holdNextRead) {
+          holdNextRead = false;
+          return new Promise((_, reject) => { rejectLate = reject; });
+        }
+        if (failNextRead) { failNextRead = false; throw new Error("Current reader failure"); }
+        return [{ kind: "kept", start: 0, lines: ["Copyright notice", "One two three"], was: [] }];
       case "replace_prepare_exclusions_command": {
         expect((args!.cleaningConfig as { prepare_exclusions_digest?: string }).prepare_exclusions_digest ?? null).toBe(digest);
+        writing = true;
+        await new Promise(resolve => setTimeout(resolve, 15));
         stored = args!.exclusions as PreparationExclusions[];
         digest = String(++sequence);
+        writing = false;
         return report();
       }
       case "cleaning_rule_effect_command": return { rule: args!.rule, removed: 0, changed: 1, texts: 3, example: paths[0] };
@@ -101,15 +121,48 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
   await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("15 tokens. No exclusions."));
   expect(sequence).toBe(0);
   click("#prep-tab-repeated");
-  await vi.waitFor(() => expect(root.querySelector('[data-field="line:0"]')).not.toBeNull());
-  const checkbox = root.querySelector<HTMLInputElement>('[data-field="line:0"]')!;
+  await vi.waitFor(() => expect(root.querySelector('[data-field="line:1"]')).not.toBeNull());
+  const checkbox = root.querySelector<HTMLInputElement>('[data-field="line:1"]')!;
   checkbox.click();
   await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("9 tokens. 6 excluded."));
   expect(sequence).toBe(1);
-  expect(root.querySelector<HTMLInputElement>('[data-field="line:0"]')!.checked).toBe(true);
-  root.querySelector<HTMLInputElement>('[data-field="line:0"]')!.click();
+  expect(root.querySelector<HTMLInputElement>('[data-field="line:1"]')!.checked).toBe(true);
+  root.querySelector<HTMLInputElement>('[data-field="line:1"]')!.click();
   await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("15 tokens. No exclusions."));
   expect(sequence).toBe(2);
+
+  // A reader request issued before the edits can fail after both have saved.
+  // The two new reader requests must wait for the writes, and the old failure
+  // must not appear in the alert even though the project is still open.
+  holdNextRead = true;
+  click('[data-action="go:0"]');
+  await vi.waitFor(() => expect(rejectLate).toBeTypeOf("function"));
+  click('[data-action="exclude:0"]');
+  click('[data-field="line:1"]');
+  await vi.waitFor(() => expect(sequence).toBe(4));
+  await vi.waitFor(() => expect(root.querySelector(".prep-top small")!.textContent).not.toContain("Updating"));
+  expect(prematureReads).toBe(0);
+  expect(stored).toHaveLength(paths.length);
+  expect(stored.every(item => item.ranges.length === 1 && item.ranges[0].start === 0 && item.ranges[0].end === 1)).toBe(true);
+  rejectLate!(new Error("Preparation exclusions have changed"));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const alert = root.querySelector<HTMLElement>('[role="alert"]')!;
+  expect(alert.textContent).toBe("");
+  expect(alert.parentElement!.hidden).toBe(true);
+
+  // Genuine current errors remain visible, can be dismissed, and clear after
+  // the next successful action rather than requiring a project reload.
+  failNextRead = true;
+  click('[data-action="go:0"]');
+  await vi.waitFor(() => expect(alert.textContent).toContain("Current reader failure"));
+  expect(alert.parentElement!.hidden).toBe(false);
+  click('[data-action="dismiss"]');
+  expect(alert.parentElement!.hidden).toBe(true);
+  failNextRead = true;
+  click('[data-action="go:0"]');
+  await vi.waitFor(() => expect(alert.textContent).toContain("Current reader failure"));
+  click('[data-action="go:0"]');
+  await vi.waitFor(() => expect(alert.parentElement!.hidden).toBe(true));
   click("#prep-tab-cleaning");
   await vi.waitFor(() => expect(root.querySelector('[data-field="rule:lowercase"]')).not.toBeNull());
   click('[data-field="rule:lowercase"]');
