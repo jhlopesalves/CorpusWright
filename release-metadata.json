@@ -2,19 +2,19 @@
   "version": "0.1.0-beta.1",
   "dateReleased": "2026-12-24",
   "publishedDownloads": {
-    "tag": "v0.1.0-alpha.10",
-    "date": "2026-12-23",
+    "tag": "v0.1.0-beta.1",
+    "date": "2026-12-24",
     "assets": {
-      "macos-arm64": "CorpusWright_0.1.0-alpha.10_aarch64.dmg",
-      "macos-x64": "CorpusWright_0.1.0-alpha.10_x64.dmg",
-      "windows-x64": "CorpusWright_0.1.0-alpha.10_x64-setup.exe",
-      "linux-x64": "CorpusWright_0.1.0-alpha.10_amd64.deb"
+      "macos-arm64": "CorpusWright_0.1.0-beta.1_aarch64.dmg",
+      "macos-x64": "CorpusWright_0.1.0-beta.1_x64.dmg",
+      "windows-x64": "CorpusWright_0.1.0-beta.1_x64-setup.exe",
+      "linux-x64": "CorpusWright_0.1.0-beta.1_amd64.deb"
     },
     "sizes": {
-      "macos-arm64": 85602518,
-      "macos-x64": 86869702,
-      "windows-x64": 76640294,
-      "linux-x64": 85609770
+      "macos-arm64": 86392606,
+      "macos-x64": 87744586,
+      "windows-x64": 77342759,
+      "linux-x64": 86468126
     }
   }
 }
