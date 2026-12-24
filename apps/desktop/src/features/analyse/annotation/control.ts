@@ -1,6 +1,7 @@
 import type { AnnotationCacheAvailability } from "../../../generated/AnnotationCacheAvailability.js";
 import type { AnnotationCacheState } from "../../../generated/AnnotationCacheState.js";
 
+import type { AnnotationCacheBuildPhase } from "../../../generated/AnnotationCacheBuildPhase.js";
 import type { AnnotationCacheBuildProgress } from "../../../generated/AnnotationCacheBuildProgress.js";
 
 export type AnnotationLayerTransientState =
@@ -13,7 +14,69 @@ export type AnnotationLayerTransientState =
       progressSamples: AnnotationTokenProgressSample[];
     }
   | { status: "failed"; message: string }
+  | { status: "unsupported"; languages: string[] }
   | { status: "cancelled" };
+
+/** What the lists that need the annotation show in its place, or "ready" when they can be shown. */
+export type AnnotationScreenState =
+  | { kind: "unknown" }
+  | { kind: "ready" }
+  | { kind: "missing" }
+  | { kind: "stale" }
+  | { kind: "cancelled" }
+  | { kind: "failed"; message: string }
+  | { kind: "unsupported"; languages: string[] }
+  | {
+      kind: "running";
+      cancelling: boolean;
+      phase: AnnotationCacheBuildPhase["type"] | null;
+      filesDone: number;
+      filesTotal: number;
+      tokensDone: number;
+      tokensTotal: number;
+      /** Milliseconds left, or null while they cannot be told. */
+      remaining: number | null;
+    };
+
+/** The state of the annotation. `cache` is null while it is not known. */
+export function annotationScreenState(
+  cache: AnnotationCacheState | null,
+  transient: AnnotationLayerTransientState | null,
+): AnnotationScreenState {
+  switch (transient?.status) {
+    case "failed": return { kind: "failed", message: transient.message };
+    case "unsupported": return { kind: "unsupported", languages: transient.languages };
+    case "cancelled": return { kind: "cancelled" };
+    case "building": {
+      const { progress } = transient;
+      const { done, total } = progress ? clampTokenProgress(progress) : { done: 0n, total: 0n };
+      return {
+        kind: "running",
+        cancelling: transient.cancellationRequested,
+        phase: progress?.current_phase.type ?? null,
+        filesDone: Math.min(progress?.files_done ?? 0, progress?.files_total ?? 0),
+        filesTotal: progress?.files_total ?? 0,
+        tokensDone: Number(done),
+        tokensTotal: Number(total),
+        remaining: progress?.current_phase.type === "Annotating"
+          ? annotationTimeRemaining(progress, transient.progressSamples) : null,
+      };
+    }
+  }
+  if (cache === null) return { kind: "unknown" };
+  // An annotation that cannot be read is replaced in the same way as one of other texts.
+  return { kind: cache === "invalid" ? "stale" : cache };
+}
+
+/** Milliseconds that the tokens left take at the present pace, or null while it is not known. */
+export function annotationTimeRemaining(
+  progress: AnnotationCacheBuildProgress,
+  samples: readonly AnnotationTokenProgressSample[],
+): number | null {
+  const { done, total } = clampTokenProgress(progress);
+  const pace = estimateAnnotationTokenThroughput(samples);
+  return pace === null ? null : Number(total - done) / pace * 1000;
+}
 
 export type AnnotationLayerStatus = AnnotationCacheState | AnnotationLayerTransientState["status"];
 export type AnnotationLayerAction = "start" | "cancel";
@@ -67,6 +130,7 @@ function statusLabel(status: AnnotationLayerStatus): string {
     case "invalid": return "Invalid";
     case "building": return "Building";
     case "failed": return "Failed";
+    case "unsupported": return "Unsupported";
     case "cancelled": return "Cancelled";
   }
 }
@@ -291,6 +355,8 @@ function helpText(input: AnnotationLayerControlInput, status: AnnotationLayerSta
       return input.transient?.status === "failed"
         ? `Annotation build failed: ${input.transient.message}`
         : "Annotation build failed.";
+    case "unsupported":
+      return "No annotation model is available.";
     case "cancelled":
       return "Annotation build cancelled. Build annotations to enable lemma and POS frequency.";
   }
