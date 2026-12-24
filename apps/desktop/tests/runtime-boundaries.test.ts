@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { GenerationCounter } from "../src/app/generation.ts";
-import { normaliseIpcError } from "../src/app/ipc-error.ts";
+import { ipcRejection, normaliseIpcError } from "../src/app/ipc-error.ts";
 
 test("generation invalidation rejects an older completion", () => {
   const generations = new GenerationCounter<"preview">();
@@ -23,4 +23,8 @@ test("IPC classification preserves visible string wording", () => {
   });
   assert.equal(normaliseIpcError("Analysis build cancelled.").code, "cancelled");
   assert.equal(normaliseIpcError("memory limit exceeded").code, "resource_limit");
+  assert.equal(ipcRejection(message), message);
+  assert.equal(ipcRejection(new Error(message)), message);
+  const typed = { type: "unsupportedLanguages", languages: ["de"] };
+  assert.equal(ipcRejection(typed), typed);
 });

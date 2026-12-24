@@ -28,7 +28,9 @@ const MAX_WINDOW_TOKENS: usize = 20;
 pub const DEFAULT_MAX_PROJECTED_RESIDENT_INDEX_BYTES: u64 = 1_073_741_824;
 pub const DEFAULT_MAX_STAGED_PREPARED_TEXT_BYTES: u64 = 67_108_864;
 pub const DEFAULT_MAX_STAGED_TOKEN_RECORDS: u64 = 1_000_000;
-pub const DEFAULT_MAX_RETAINED_QUERY_SORT_RECORDS: u64 = 100_000;
+/// Half of the safety margin that the memory estimate of the collocates leaves for everything else.
+/// It holds the order of 33 million lines.
+pub const DEFAULT_MAX_RETAINED_ORDER_BYTES: u64 = 134_217_728;
 
 static DEFAULT_RESOURCE_LIMITS: OnceLock<SurfaceIndexResourceLimits> = OnceLock::new();
 
@@ -56,7 +58,9 @@ pub struct SurfaceIndexResourceLimits {
     pub max_projected_resident_index_bytes: u64,
     pub max_staged_prepared_text_bytes: u64,
     pub max_staged_token_records: u64,
-    pub max_retained_query_sort_records: u64,
+    /// Bytes for the orders of the concordance lines that are kept. Sorting one may use twice as
+    /// many for as long as it lasts.
+    pub max_retained_order_bytes: u64,
 }
 
 impl Default for SurfaceIndexResourceLimits {
@@ -71,7 +75,7 @@ impl SurfaceIndexResourceLimits {
             max_projected_resident_index_bytes: DEFAULT_MAX_PROJECTED_RESIDENT_INDEX_BYTES,
             max_staged_prepared_text_bytes: DEFAULT_MAX_STAGED_PREPARED_TEXT_BYTES,
             max_staged_token_records: DEFAULT_MAX_STAGED_TOKEN_RECORDS,
-            max_retained_query_sort_records: DEFAULT_MAX_RETAINED_QUERY_SORT_RECORDS,
+            max_retained_order_bytes: DEFAULT_MAX_RETAINED_ORDER_BYTES,
         }
     }
 
@@ -91,9 +95,9 @@ impl SurfaceIndexResourceLimits {
                 "CORPUSWRIGHT_SURFACE_INDEX_MAX_STAGED_TOKEN_RECORDS",
                 DEFAULT_MAX_STAGED_TOKEN_RECORDS,
             ),
-            max_retained_query_sort_records: resource_limit_from_environment(
-                "CORPUSWRIGHT_SURFACE_INDEX_MAX_SORT_RECORDS",
-                DEFAULT_MAX_RETAINED_QUERY_SORT_RECORDS,
+            max_retained_order_bytes: resource_limit_from_environment(
+                "CORPUSWRIGHT_SURFACE_INDEX_MAX_ORDER_BYTES",
+                DEFAULT_MAX_RETAINED_ORDER_BYTES,
             ),
         }
     }
@@ -221,9 +225,9 @@ pub enum SurfaceIndexError {
     TokenPopulationExceedsU32Capacity {
         token_count: u64,
     },
-    RetainedSortDepthExceedsQueryBudget {
-        requested_records: u64,
-        limit_records: u64,
+    RetainedOrderExceedsBudget {
+        requested_bytes: u64,
+        limit_bytes: u64,
     },
     Cancelled,
     Allocation(String),
@@ -279,12 +283,12 @@ impl std::fmt::Display for SurfaceIndexError {
                 formatter,
                 "surface index token population {token_count} exceeds the u32 position format capacity"
             ),
-            Self::RetainedSortDepthExceedsQueryBudget {
-                requested_records,
-                limit_records,
+            Self::RetainedOrderExceedsBudget {
+                requested_bytes,
+                limit_bytes,
             } => write!(
                 formatter,
-                "concordance sort requires {requested_records} retained records, exceeding configured limit {limit_records}"
+                "the order of the concordance lines needs {requested_bytes} bytes, exceeding configured limit {limit_bytes} bytes"
             ),
             Self::Cancelled => formatter.write_str("surface index operation was cancelled"),
             Self::Allocation(detail) => {
@@ -303,7 +307,7 @@ impl SurfaceIndexError {
             Self::ProjectedResidentIndexExceedsLimit { .. }
                 | Self::StagedBuildStateExceedsLimit { .. }
                 | Self::TokenPopulationExceedsU32Capacity { .. }
-                | Self::RetainedSortDepthExceedsQueryBudget { .. }
+                | Self::RetainedOrderExceedsBudget { .. }
                 | Self::Cancelled
         )
     }
@@ -825,6 +829,32 @@ impl InMemoryIndexStore {
             .saturating_add(document_metadata)
     }
 
+    /// Returns, for each surface, the alphabetical rank of its key among all the keys.
+    pub(super) fn key_ranks_by_surface(
+        &self,
+        case_sensitive: bool,
+    ) -> Result<Vec<u32>, SurfaceIndexError> {
+        let (keys, keys_by_surface) = if case_sensitive {
+            (&self.surface_symbols, &self.surface_to_exact)
+        } else {
+            (&self.normalised_symbols, &self.surface_to_normalised)
+        };
+        let mut sorted = Vec::new();
+        try_reserve(&mut sorted, keys.len(), "key order")?;
+        sorted.extend(0..keys.len() as u32);
+        sorted.sort_unstable_by(|left, right| keys[*left as usize].cmp(&keys[*right as usize]));
+        let mut ranks = Vec::new();
+        try_reserve(&mut ranks, keys.len(), "key ranks")?;
+        ranks.resize(keys.len(), 0);
+        for (rank, key) in sorted.into_iter().enumerate() {
+            ranks[key as usize] = rank as u32;
+        }
+        Ok(keys_by_surface
+            .iter()
+            .map(|key| ranks[*key as usize])
+            .collect())
+    }
+
     #[cfg(test)]
     fn total_postings(&self) -> usize {
         self.postings_positions.len()
@@ -853,6 +883,51 @@ impl InMemoryIndexStore {
             document.display_name = fallible_string_clone(&input.display_name, "display name")?;
         }
         Ok(())
+    }
+
+    /// Occurrences of a key in the texts that a test accepts.
+    pub(super) fn key_frequency(
+        &self,
+        key: &str,
+        case_sensitive: bool,
+        mut accepts: impl FnMut(usize) -> bool,
+    ) -> u64 {
+        let postings = self
+            .postings_for_concordance_key(key, case_sensitive)
+            .unwrap_or_default();
+        let mut frequency = 0;
+        let mut rest = postings;
+        while let Some(&position) = rest.first() {
+            let index = self
+                .documents
+                .partition_point(|document| document.global_token_start <= position)
+                - 1;
+            let document = &self.documents[index];
+            let end = document.global_token_start + document.token_count;
+            let (inside, after) = rest.split_at(rest.partition_point(|position| *position < end));
+            rest = after;
+            if !accepts(document.document_id) {
+                continue;
+            }
+            frequency += if case_sensitive {
+                inside
+                    .iter()
+                    .filter(|position| {
+                        let surface = self.token_surface_ids[**position as usize];
+                        self.concordance_key_for_record(&surface, true) == Some(key)
+                    })
+                    .count()
+            } else {
+                inside.len()
+            };
+        }
+        frequency as u64
+    }
+
+    /// Number of indexed texts that come before a text.
+    pub(super) fn documents_before(&self, document_id: usize) -> usize {
+        self.documents
+            .partition_point(|document| document.document_id < document_id)
     }
 
     fn document_mut(&mut self, document_id: usize) -> Option<&mut SurfaceIndexDocument> {
@@ -1123,7 +1198,7 @@ pub struct SurfaceIndexTerm {
 }
 
 impl SurfaceIndexTerm {
-    fn concordance_key(&self, case_sensitive: bool) -> &str {
+    pub(super) fn concordance_key(&self, case_sensitive: bool) -> &str {
         if case_sensitive {
             &self.exact_surface
         } else {
@@ -2157,6 +2232,7 @@ mod tests {
             query: query.to_string(),
             context_filter: None,
             context_filter_direction: ConcordanceContextFilterDirection::Both,
+            context_filter_window_tokens: None,
             case_sensitive,
             sort_keys: vec![ConcordanceSortKey::FilePosition],
             window_tokens: 5,

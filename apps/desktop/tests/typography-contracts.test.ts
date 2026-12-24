@@ -16,8 +16,6 @@ const base = moduleSource("foundations/base.css");
 const fonts = moduleSource("foundations/fonts.css");
 const wrightTokens = moduleSource("foundations/wright-tokens.css");
 const controls = moduleSource("components/controls.css");
-const tables = moduleSource("components/tables.css");
-const analyse = moduleSource("features/analyse.css");
 const plotCss = graph.modules
   .filter(module => module.path.includes(`${path.sep}styles${path.sep}plots${path.sep}`))
   .map(module => module.contents)
@@ -26,25 +24,15 @@ const allCss = graph.modules.map(module => module.contents).join("\n");
 
 const semanticSizeTokens = [
   "--cw-type-workspace-title-size",
-  "--cw-type-page-title-size",
   "--cw-type-dialog-title-size",
   "--cw-type-icon-size",
-  "--cw-type-subsection-heading-size",
-  "--cw-type-section-heading-size",
-  "--cw-type-section-label-size",
   "--cw-type-body-size",
   "--cw-type-body-compact-size",
   "--cw-type-ui-size",
   "--cw-type-control-size",
   "--cw-type-help-size",
-  "--cw-type-compact-size",
   "--cw-type-caption-size",
-  "--cw-type-micro-size",
-  "--cw-type-micrographic-size",
   "--cw-type-code-size",
-  "--cw-type-status-size",
-  "--cw-type-table-header-size",
-  "--cw-type-table-body-size",
   "--cw-type-plot-title-size",
   "--cw-type-plot-subtitle-size",
   "--cw-type-plot-label-size",
@@ -52,6 +40,8 @@ const semanticSizeTokens = [
   "--cw-type-plot-tooltip-size",
   "--cw-type-plot-micro-size",
 ];
+const sizes = [...base.matchAll(/^  (--cw-type-[\w-]+):/gm)].map(([, name]) => name!);
+assert.equal(new Set(sizes).size, sizes.length, "each size must have one definition");
 for (const token of semanticSizeTokens) {
   assert.match(base, new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*[^;]+;`));
   const consumers = [...allCss.matchAll(new RegExp(`var\\(${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`, "g"))];
@@ -74,10 +64,6 @@ assert.doesNotMatch(interfaceCss, /\bfont-weight\s*:\s*[1-9]\d{2}\s*;/, "interfa
 assert.doesNotMatch(`${allCss}\n${readFileSync(new URL("../src/plots/figure.ts", import.meta.url), "utf8")}`, /\b650\b/);
 assert.match(base, /html\s*\{[^}]*font-synthesis:\s*none/s, "synthetic weights must be disabled at the inherited root");
 
-assert.match(analyse, /\.analyse-header h1\s*\{[^}]*font-size:\s*var\(--cw-type-page-title-size\)/s);
-assert.match(analyse, /\.analyse-eyebrow\s*\{[^}]*font-size:\s*var\(--cw-type-section-label-size\)/s);
-assert.match(analyse, /\.analyse-section h2\s*\{[^}]*font-size:\s*var\(--cw-type-section-heading-size\)/s);
-assert.match(analyse, /\.analyse-intro[\s\S]*font-size:\s*var\(--cw-type-help-size\)/);
 assert.match(controls, /\.primary-btn,[\s\S]*font-size:\s*var\(--cw-type-control-size\)/);
 for (const token of [
   "--cw-type-plot-title-size",
@@ -89,10 +75,6 @@ for (const token of [
   assert(plotCss.includes(`var(${token})`), `${token} must govern plot text`);
 }
 
-assert.match(tables, /\.cw-result-table\s*\{[^}]*font-family:\s*var\(--cw-font-ui\)/s);
-assert.match(tables, /\.cw-result-table td\.cw-result-table-kwic,[^}]*font-family:\s*var\(--cw-font-corpus\)/s);
-assert.doesNotMatch(tables, /\.cw-result-table(?:-numeric|-lexical)?\s*\{[^}]*font-family:\s*var\(--cw-font-mono\)/s);
-
 for (const block of findTopLevelCssBlocks(allCss)) {
   if (/(?:analysis|analyse).*(?:ready|building|build-complete|result-state)/i.test(block.selector)) {
     assert.doesNotMatch(
@@ -102,15 +84,6 @@ for (const block of findTopLevelCssBlocks(allCss)) {
     );
   }
 }
-for (const [selector, token] of [
-  [".analyse-eyebrow", "--cw-type-section-label-size"],
-  [".analyse-header h1", "--cw-type-page-title-size"],
-  [".analyse-section h2", "--cw-type-section-heading-size"],
-] as const) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  assert.match(analyse, new RegExp(`${escaped}\\s*\\{[^}]*font-size:\\s*var\\(${token}\\)`, "s"));
-}
-
 const appearance = readFileSync(new URL("../src/app/appearance.ts", import.meta.url), "utf8");
 const optionNames = (constant: "FONT_OPTIONS"): string[] => {
   const block = appearance.match(new RegExp(`export const ${constant}[^=]*=\\s*\\[([\\s\\S]*?)\\n\\];`))?.[1] ?? "";

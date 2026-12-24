@@ -11,7 +11,6 @@ const wrightTokensPath = path.join(srcRoot, "styles/foundations/wright-tokens.cs
 const themesPath = path.join(srcRoot, "styles/foundations/themes.css");
 const frameColoursPath = path.join(srcRoot, "styles/foundations/frame-colours.css");
 const corpusColoursPath = path.join(srcRoot, "styles/foundations/corpus-colours.css");
-const tablesPath = path.join(srcRoot, "styles/components/tables.css");
 const axesPath = path.join(srcRoot, "styles/plots/axes-and-grids.css");
 const annotationsPath = path.join(srcRoot, "styles/plots/legends-and-annotations.css");
 const interactionsPath = path.join(srcRoot, "styles/plots/interactions.css");
@@ -25,8 +24,6 @@ const importantAllowList = [
 ];
 const dynamicStyleAllowList = [
   { file: "src/features/prepare/corpus/controller.ts", property: "width", reason: "PDF materialisation progress is data-sized." },
-  { file: "src/features/analyse/workbench/build.ts", property: "width", reason: "Analysis build progress is data-sized." },
-  { file: "src/features/analyse/workbench/concordance/collocations.ts", property: "gridTemplateColumns", reason: "Position-bin columns follow the selected evidence shape." },
 ];
 const featurePanelAllowList = [];
 
@@ -80,7 +77,6 @@ for (const module of graph.modules) {
   }
 
   const ownershipRules = [
-    { pattern: /\.cw-result-table(?:[\w-]*)?\b/, owner: tablesPath, label: "generic result-table selector" },
     { pattern: /\.cw-plot-(?:axis|grid|tick|minor-tick|reference-line|threshold-line)[\w-]*\b/, owner: axesPath, label: "generic axis/grid selector" },
     { pattern: /\.cw-plot-(?:legend|label|halo|bracket|quadrant-pill)[\w-]*\b/, owner: annotationsPath, label: "generic legend/annotation selector" },
     { pattern: /\.cw-plot-(?:tooltip|crosshair|hover-target|animated-path)[\w-]*\b/, owner: interactionsPath, label: "generic interaction selector" },

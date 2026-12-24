@@ -448,7 +448,7 @@ fn frequency_query_key(query: &str, grouping: &ResolvedFrequencyGrouping) -> Str
 /// One of a document's terms before grouping. The lemma is present when annotation is used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct FrequencyTerm {
-    surface_term_id: u32,
+    pub(super) surface_term_id: u32,
     lemma_id: Option<u32>,
 }
 
@@ -493,6 +493,15 @@ impl<'query> FrequencyTermRules<'query> {
             grouping,
             pos_filter,
             token_class: query.token_class,
+        }
+    }
+
+    /// Returns the rules of a query that has no POS filter, free from the query they came from.
+    pub(super) fn without_pos_filter(self) -> FrequencyTermRules<'static> {
+        FrequencyTermRules {
+            grouping: self.grouping,
+            pos_filter: None,
+            token_class: self.token_class,
         }
     }
 

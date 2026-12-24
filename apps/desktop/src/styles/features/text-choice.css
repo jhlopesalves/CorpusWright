@@ -1,0 +1,210 @@
+/* The choice of texts: the menu of its button in the bar, and the dialogue "Selected texts". */
+.scope-anchor[hidden] {
+  display: none;
+}
+
+.scope-anchor .app-menu {
+  left: var(--scope-shift, 0);
+}
+
+.app-menu-item b {
+  font-weight: var(--cw-weight-regular);
+}
+
+.frame-bar .scope-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.scope-item b {
+  --cw-font-reading: var(--cw-font-title);
+  font-family: var(--cw-font-reading);
+  font-size: var(--cw-type-frame-title-size);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.scope-item small {
+  flex: none;
+  color: var(--cw-frame-menu-muted);
+  font-size: var(--cw-type-corpus-label-size);
+  line-height: 1.45;
+}
+
+.frame-bar .scope-anchor .app-menu-item[aria-pressed="true"] {
+  background: var(--cw-corpus-accent-wash);
+}
+
+.frame-bar .scope-own {
+  margin-top: 6px;
+  border-top: 1px solid var(--cw-frame-menu-line);
+  border-radius: 0;
+  color: var(--cw-corpus-accent);
+  font-weight: var(--cw-weight-semibold);
+}
+
+.texts-dialogue {
+  width: min(680px, calc(100% - 24px));
+  max-width: none;
+  height: min(760px, calc(100dvh - 40px));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--cw-corpus-line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.texts-dialogue::backdrop {
+  background: var(--cw-overlay-backdrop);
+}
+
+.texts-dialogue form {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  height: 100%;
+  padding-top: 26px;
+}
+
+.texts-dialogue h2,
+.texts-dialogue form > .corpus-lead,
+.texts-tools {
+  margin-inline: 30px;
+}
+
+.texts-dialogue form > .corpus-lead {
+  margin-top: 6px;
+}
+
+.texts-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  margin-top: 12px;
+  padding-bottom: 10px;
+}
+
+.corpus-view .texts-filter {
+  flex: 1 1 200px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--cw-corpus-line);
+  border-radius: 0;
+  outline: 0;
+  background: none;
+}
+
+.corpus-view .texts-filter:focus {
+  border-color: var(--cw-corpus-accent);
+}
+
+.texts-filter::placeholder {
+  color: var(--cw-corpus-soft);
+  opacity: 1;
+}
+
+.texts-stage {
+  position: relative;
+  border-top: 1px solid var(--cw-corpus-line);
+}
+
+.texts-list {
+  position: absolute;
+  inset: 0;
+  padding: 0 30px;
+  overflow: auto;
+}
+
+.texts-list .texts-row {
+  display: flex;
+  gap: 13px;
+  height: max(36px, calc(38px * var(--cw-font-scale)));
+  padding-left: 32px;
+  border-radius: 8px;
+  color: var(--cw-corpus-ink);
+  font-size: var(--cw-type-corpus-body-size);
+}
+
+.texts-list .texts-row:hover {
+  background: var(--cw-corpus-wash);
+}
+
+.texts-row > span {
+  flex: 1;
+  font-size: var(--cw-type-corpus-entry-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.texts-row small {
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-note-size);
+  white-space: nowrap;
+}
+
+.texts-list .texts-group {
+  padding-left: 0;
+  border-bottom: 1px solid var(--cw-corpus-line);
+  border-radius: 0;
+}
+
+.texts-group button {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  height: 100%;
+}
+
+.texts-group b {
+  overflow: hidden;
+  font-family: var(--cw-font-reading);
+  font-size: var(--cw-type-corpus-group-size);
+  font-weight: var(--cw-weight-regular);
+  line-height: 1.7;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corpus-check input:indeterminate {
+  border-color: var(--cw-corpus-accent);
+}
+
+.corpus-check input:indeterminate::after {
+  width: 9px;
+  height: 2.5px;
+  border-radius: 1px;
+  background: var(--cw-corpus-accent);
+  content: "";
+}
+
+.texts-empty {
+  position: absolute;
+  top: 8px;
+  left: 30px;
+}
+
+.texts-dialogue footer {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 14px 30px;
+  border-top: 1px solid var(--cw-corpus-line);
+}
+
+.texts-dialogue footer p {
+  flex: 1;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-control-size);
+}
+
+.corpus-do:disabled {
+  cursor: default;
+  opacity: 0.45;
+}

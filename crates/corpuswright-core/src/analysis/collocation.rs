@@ -13,7 +13,7 @@ use super::build::AnalysisDocumentSelection;
 use super::concordance::{
     ConcordanceBackendUsed, ConcordanceDocument, ConcordanceError, ConcordanceFallbackReason,
     ConcordanceSearchContext, concordance_key, resolve_concordance_query_tokens,
-    selected_concordance_document_ids, visit_index_query_hits,
+    selected_concordance_document_ids, selected_indexed_document_ids, visit_index_query_hits,
 };
 use super::frequency::SortDirection;
 use super::shared::{StopwordLanguage, stopword_matches};
@@ -32,7 +32,7 @@ use ts_rs::TS;
 const CONCORDANCE_COLLOCATION_DEFAULT_SPAN: usize = 5;
 const CONCORDANCE_COLLOCATION_MAX_SPAN: usize = 20;
 const CONCORDANCE_COLLOCATION_DEFAULT_LIMIT: usize = 100;
-const CONCORDANCE_COLLOCATION_MAX_LIMIT: usize = 500;
+const CONCORDANCE_COLLOCATION_MAX_LIMIT: usize = 2_000;
 pub const CONCORDANCE_MAX_COMBINED_BYTES_ENV: &str = "CORPUSWRIGHT_CONCORDANCE_MAX_COMBINED_BYTES";
 pub const DEFAULT_CONCORDANCE_MAX_COMBINED_BYTES: u64 = 1_610_612_736;
 pub const DEFAULT_CONCORDANCE_ANALYSIS_SAFETY_MARGIN_BYTES: u64 = 268_435_456;
@@ -1538,26 +1538,7 @@ fn aggregate_concordance_collocations_index_with_limits(
         tokenization_config,
     )
     .map_err(collocation_error_from_surface_index)?;
-    let selected_document_ids = if query.selection.all_documents {
-        let excluded = query
-            .selection
-            .excluded_ids
-            .iter()
-            .copied()
-            .collect::<HashSet<_>>();
-        store
-            .indexed_documents()
-            .filter(|document| !excluded.contains(&document.document_id))
-            .map(|document| document.document_id)
-            .collect::<HashSet<_>>()
-    } else {
-        let requested = query.selection.ids.iter().copied().collect::<HashSet<_>>();
-        store
-            .indexed_documents()
-            .filter(|document| requested.contains(&document.document_id))
-            .map(|document| document.document_id)
-            .collect::<HashSet<_>>()
-    };
+    let selected_document_ids = selected_indexed_document_ids(store, &query.selection);
     let selected_tokens = store
         .indexed_documents()
         .filter(|document| selected_document_ids.contains(&document.document_id))
@@ -1616,14 +1597,15 @@ where
     Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
     Progress: FnMut(crate::analysis::ConcordanceProgress),
 {
-    let (store, index_rebuilt) = context.index_store_for_provider(
+    let (index, index_rebuilt) = context.index_for_provider(
         document_slots,
         tokenization_config,
+        cancellation,
         resolve,
         report_progress,
     )?;
     let (aggregate, _stats) = aggregate_concordance_collocations_index(
-        store,
+        index.store(),
         query,
         tokenization_config,
         cancellation.clone(),

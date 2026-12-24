@@ -58,3 +58,6 @@ const written = ([path, tokens]: (typeof TEXTS)[number], text: number): KnownTex
 
 export const knownTexts: KnownText[] = TEXTS.map(written);
 export const twelveTexts: KnownText[] = [...TEXTS, ...MORE_TEXTS].map(written);
+
+/** The texts in the order of their paths, in which the known answers number them. */
+export const numbered = (texts: KnownText[]): KnownText[] => [...texts].sort((left, right) => left.path < right.path ? -1 : 1);

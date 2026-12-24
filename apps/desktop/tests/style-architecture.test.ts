@@ -18,7 +18,6 @@ const expectedModules = [
   "components/frame.css",
   "components/controls.css",
   "components/panels.css",
-  "components/tables.css",
   "components/modals.css",
   "components/feedback.css",
   "plots/figures.css",
@@ -28,15 +27,15 @@ const expectedModules = [
   "plots/interactions.css",
   "features/project.css",
   "features/preparation.css",
-  "features/analyse.css",
   "features/corpus.css",
   "features/corpus-figures.css",
-  "features/frequency.css",
-  "features/concordance.css",
+  "features/analysis-views.css",
+  "features/text-choice.css",
+  "features/words.css",
+  "features/search.css",
   "features/sources-and-preview.css",
   "features/settings.css",
   "foundations/figure-palettes.css",
-  "layout/responsive.css",
 ];
 
 const entry = readFileSync(entryPath, "utf8");
@@ -59,8 +58,6 @@ const moduleSource = (relativePath: string): string => graph.modules.find(
   module => module.path === path.join(desktopRoot, "src/styles", relativePath),
 )?.contents ?? "";
 assert.equal(parseCompleteThemes(moduleSource("foundations/themes.css")).length, 4);
-assert.match(moduleSource("components/tables.css"), /\.cw-result-table \{/);
-assert.match(moduleSource("components/panels.css"), /\.cw-panel \{/);
 assert.match(moduleSource("components/controls.css"), /\.primary-btn/);
 assert.match(moduleSource("plots/axes-and-grids.css"), /\.cw-plot-axis-baseline/);
 assert.match(moduleSource("plots/marks.css"), /\.cw-plot-point/);
@@ -71,7 +68,6 @@ const featureCss = expectedModules
   .filter(file => file.startsWith("features/"))
   .map(moduleSource)
   .join("\n");
-assert.doesNotMatch(featureCss, /\.cw-result-table\s*\{/);
 assert.doesNotMatch(featureCss, /\.cw-plot-(?:axis|grid|legend|tooltip)[\w-]*\s*\{/);
 assert.doesNotMatch(expectedModules.join("\n"), /migration-compatibility|legacy\.css|temporary\.css/);
 assert.doesNotMatch(readFileSync(path.join(desktopRoot, "index.html"), "utf8"), /\sstyle\s*=/i);

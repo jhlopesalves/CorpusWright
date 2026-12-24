@@ -51,20 +51,14 @@ describe("views in the bar", () => {
     await expect($(panes.corpus).$("button=Build analysis")).toBeDisplayed({ withinViewport: true });
     for (const name of ["words", "search"] as const) {
       await view(name).click();
-      await expect($("#analyse-build-button")).toBeDisplayed({ withinViewport: true });
-      await expect($("#analyse-status-chip")).toHaveText("Surface analysis not built");
+      await expect($(panes[name]).$("h1=Analysis not built")).toBeDisplayed({ withinViewport: true });
+      await expect($(panes[name]).$("button=Build analysis")).toBeDisplayed({ withinViewport: true });
     }
     await buildAnalysis(false);
-    await expect($(".corpus-stale p")).toHaveText("Settings changed since the last build.");
-    await expect($(panes.corpus).$("button=Rebuild analysis")).toBeDisplayed({ withinViewport: true });
-    for (const id of ["#analyse-build-button", "#analyse-status-chip", "#analyse-input-banner"]) {
-      await expect($(id)).not.toBeDisplayed();
-    }
-    for (const name of ["words", "search"] as const) {
+    for (const name of ["corpus", "words", "search"] as const) {
       await view(name).click();
-      await expect($("#analyse-build-button")).toBeDisplayed({ withinViewport: true });
-      await expect($("#analyse-status-chip")).toHaveText("Surface analysis stale");
-      await expect($("#analyse-input-banner")).toBeDisplayed({ withinViewport: true });
+      await expect($(panes[name]).$(".corpus-stale p")).toHaveText("Settings changed since the last build.");
+      await expect($(panes[name]).$("button=Rebuild analysis")).toBeDisplayed({ withinViewport: true });
     }
   });
 
@@ -73,8 +67,8 @@ describe("views in the bar", () => {
     await view("words").click();
     const build = await browser.tauri.mock("build_analysis_corpus_command");
     await build.mockResolvedValue(knownAnswers.overview);
-    await $("#analyse-build-button").click();
-    await expect($("#frequency-table-body")).toHaveText(expect.stringContaining("garden"));
+    await $(panes.words).$("button=Build analysis").click();
+    await expect($(".words-table")).toHaveText(expect.stringContaining("garden"));
     await expectOnlyView("words");
   });
 
@@ -82,35 +76,39 @@ describe("views in the bar", () => {
     await openProject();
     await buildAnalysis();
     await browser.setWindowSize(1200, 480);
-    const scrollTo = (top: number, scroller = "#analyse-workbench") => browser.execute((value, selector) => {
+    const scrollTo = (top: number, scroller: string) => browser.execute((value, selector) => {
       document.querySelector(selector)!.scrollTop = value;
     }, top, scroller);
-    const scrollTop = (scroller = "#analyse-workbench") =>
+    const scrollTop = (scroller: string) =>
       browser.execute((selector) => document.querySelector(selector)!.scrollTop, scroller);
 
     await scrollTo(400, panes.corpus);
     await view("words").click();
-    await expect($("#frequency-table-body")).toHaveText(expect.stringContaining("garden"));
-    await $("#frequency-search-input").setValue("gar");
-    await $("#frequency-match-mode").selectByAttribute("value", "exact");
-    await $("#frequency-min-input").setValue("2");
-    await scrollTo(120);
+    await expect($(".words-table")).toHaveText(expect.stringContaining("garden"));
+    await $("aria/Match").selectByAttribute("value", "startsWith");
+    await $(".field-number input").click();
+    await browser.keys(["Control", "a"]);
+    await browser.keys(["2", "Tab"]);
+    await scrollTo(120, panes.words);
     await view("search").click();
-    await $("#concordance-query-input").setValue("garden path");
-    await scrollTo(60);
+    await $(".search-view .ask-query").setValue("the");
+    await browser.keys("Enter");
+    await expect($(".line")).toBeExisting();
+    await scrollTo(1200, ".lines-list");
+    await $(".search-view .ask-query").setValue("garden path");
     await view("prepare").click();
     await $('[data-field="filter"]').setValue("a.txt");
 
     await view("corpus").click();
     expect(await scrollTop(panes.corpus)).toBe(400);
     await view("words").click();
-    expect(await scrollTop()).toBe(120);
-    await expect($("#frequency-search-input")).toHaveValue("gar");
-    await expect($("#frequency-match-mode")).toHaveValue("exact");
-    await expect($("#frequency-min-input")).toHaveValue("2");
+    expect(await scrollTop(panes.words)).toBe(120);
+    await expect($("aria/Match")).toHaveValue("startsWith");
+    await expect($(".field-number input")).toHaveValue("2");
     await view("search").click();
-    expect(await scrollTop()).toBe(60);
-    await expect($("#concordance-query-input")).toHaveValue("garden path");
+    expect(await scrollTop(".lines-list")).toBe(1200);
+    await expect($(".line")).toHaveText(expect.stringContaining("the"));
+    await expect($(".search-view .ask-query")).toHaveValue("garden path");
     await view("prepare").click();
     await expect($('[data-field="filter"]')).toHaveValue("a.txt");
   });
