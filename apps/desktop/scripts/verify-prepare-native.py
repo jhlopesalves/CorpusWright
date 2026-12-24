@@ -174,10 +174,46 @@ class NativeWindow:
 
     def capture(self, name: str):
         """Save both the actual webview image and the complete active native window."""
+        # Wait for layout and the compositor to present the updated view.
+        self.command("POST", "/execute/async", {
+            "script": "const done=arguments[arguments.length-1]; requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)));",
+            "args": [],
+        })
         png = self.command("GET", "/screenshot")
         (self.output / f"{name}-webview.png").write_bytes(base64.b64decode(png))
         subprocess.run(["scrot", "-u", "-o", str(self.output / f"{name}-window.png")], check=True)
         print(f"Captured {name}", flush=True)
+
+    def start_contrast(self):
+        """Check the actual start controls against their painted backgrounds."""
+        failures = self.script(r"""
+            const luminance = colour => {
+                const values = colour.match(/[\d.]+/g).map(Number).slice(0, 3);
+                const linear = values.map(value => {
+                    const s = value / 255;
+                    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+            };
+            const failures = [];
+            const controls = document.querySelectorAll("#welcome-screen button:not(.primary-btn), #project-create-language");
+            for (const control of controls) {
+                if (!control.getClientRects().length || control.disabled) continue;
+                const style = getComputedStyle(control);
+                let background = style.backgroundColor;
+                for (let node = control.parentElement;
+                    background === "rgba(0, 0, 0, 0)" && node; node = node.parentElement) {
+                    background = getComputedStyle(node).backgroundColor;
+                }
+                const contrast = (Math.max(luminance(style.color), luminance(background)) + 0.05) /
+                    (Math.min(luminance(style.color), luminance(background)) + 0.05);
+                if (style.appearance !== "none" || contrast < 4.5) {
+                    failures.push([control.textContent, style.appearance, contrast]);
+                }
+            }
+            return failures;
+        """)
+        assert not failures, f"Start control contrast: {failures}"
 
     def resize(self, width: int):
         """Resize the real X11 window; assert the corresponding webview fits."""
@@ -247,9 +283,17 @@ class NativeWindow:
         assert not (directory / ".corpuswright" / "project.json").exists(), "Inspection created a project prematurely"
         assert self.text("#project-create-source-summary").startswith(f"{expected_sources:,} files"), self.text("#project-create-source-summary")
         assert self.text("#project-create-root") == str(directory.resolve())
+        self.start_contrast()
         self.capture("start-found-" + directory.name + "-light")
+        self.script("document.querySelector('#project-create-root').scrollIntoView({block:'center'})")
+        self.capture("start-form-" + directory.name + "-light")
+        self.script("document.querySelector('#welcome-screen').scrollTop = 0")
         self.theme("dark")
+        self.start_contrast()
         self.capture("start-found-" + directory.name + "-dark")
+        self.script("document.querySelector('#project-create-root').scrollIntoView({block:'center'})")
+        self.capture("start-form-" + directory.name + "-dark")
+        self.script("document.querySelector('#welcome-screen').scrollTop = 0")
         self.theme("light")
         self.field("#project-create-name", name)
         self.click("#project-create-language")
@@ -329,8 +373,10 @@ def add_mixed_fixtures(directory: Path):
 def mixed_workflow(window: NativeWindow, directory: Path):
     """Create, inspect, exclude, OCR and build an actual mixed-format project."""
     window.theme("light")
+    window.start_contrast()
     window.capture("00-welcome-light")
     window.theme("dark")
+    window.start_contrast()
     window.capture("00-welcome-dark")
     window.theme("light")
     # Test native file selection, mixed discovery, folder-picker cancellation
@@ -404,8 +450,10 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     window.click("#cancel-project-create-btn")
     assert window.visible(".corpus-totals"), "Cancel did not return to the original analysis"
     window.close_project()
+    window.start_contrast()
     window.capture("start-recent-light")
     window.theme("dark")
+    window.start_contrast()
     window.capture("start-recent-dark")
     window.theme("light")
     window.click(".recent-project-open")
