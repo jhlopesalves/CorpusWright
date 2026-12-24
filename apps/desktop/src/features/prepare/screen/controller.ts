@@ -85,7 +85,7 @@ export function initPreparation() {
     root.querySelector(".prep-top p")!.textContent = plural(session.paths.length, "text")
       + (groups ? " in " + plural(groups, "subcorpus", "subcorpora") : "")
       + ", " + plural(after, "token") + ". " + (excluded > 0 ? number(excluded) + " excluded." : "No exclusions.");
-    root.querySelector(".prep-top small")!.textContent = [
+    root.querySelector(".prep-top small span")!.textContent = [
       (updating || session.hasPending) && "Updating…", progress,
       retained && plural(retained, "candidate for exclusion", "candidates for exclusion") + " retained.",
       ocr && plural(ocr, "file") + " pending OCR.",
@@ -112,7 +112,8 @@ export function initPreparation() {
   function render() {
     if (!session?.current) return;
     header();
-    draw(tools, tab === "texts" ? texts.tools() : tab === "repeated" ? passages.tools(texts.groups) : "");
+    draw(tools, tab === "texts" ? texts.tools() : tab === "repeated" ? passages.tools(texts.groups)
+      : '<button class="prep-plain" data-action="load">Load settings</button><button class="prep-plain" data-action="save">Save settings</button>');
     const group = passages.group && texts.groups.get(passages.group === "." ? "" : passages.group);
     const html = tab === "texts" ? texts.render(passages, reader.path, extracting)
       : tab === "repeated" ? passages.render(session.projected, group ? new Set(group.paths) : undefined)
@@ -230,7 +231,7 @@ export function initPreparation() {
       list.replaceChildren(); tools.replaceChildren(); literals = [];
       root.querySelector("h1")!.textContent = project?.name ?? "";
       root.querySelector(".prep-top p")!.textContent = "";
-      root.querySelector(".prep-top small")!.textContent = "";
+      root.querySelector(".prep-top small span")!.textContent = "";
     }
     clearError();
     pending.clear(); effects.clear(); extracting.clear();
@@ -240,7 +241,7 @@ export function initPreparation() {
     if (id !== loadId || state.activeProject !== project) return;
     session = new Inspection(project, sources);
     const previous = texts;
-    texts = new Texts(sources);
+    texts = new Texts(sources, project.rootPath);
     if (same) {
       texts.filter = previous.filter; texts.candidates = previous.candidates;
       texts.expanded = previous.expanded; texts.limits = previous.limits;
@@ -386,7 +387,8 @@ export function initPreparation() {
       case "exclude": case "retain": case "go": {
         if (!item || scanBusy) return;
         passages.focus = i;
-        const place = item.places[0];
+        // Stay in the open text when the material occurs there.
+        const place = item.places.find(entry => passages.paths[entry.text] === reader.path) ?? item.places[0];
         // Queue the write before opening the text: the reader waits for the saved digest.
         const decision = key !== "go" ? decide([item], key === "exclude") : Promise.resolve();
         if (key === "go" || list.contains(control ?? null)) {
@@ -406,6 +408,12 @@ export function initPreparation() {
         if (path && session.current) { reader.processed = false; await reader.open(path, session, texts, passages); render(); }
         return;
       }
+      case "option": {
+        const [name, value] = arg.split("=");
+        if (String(config[name as keyof CleaningConfig]) === value) return;
+        return apply({ ...config, [name]: name === "extract_html" ? value === "true" : value }, true);
+      }
+      case "quality": reader.quality = arg; reader.header(source, texts, false); return;
       case "disable": return apply({ ...config, [field]: false });
       case "drop": return apply({ ...config, remove_patterns: config.remove_patterns.filter((_, n) => n !== i) });
       case "forget": return apply({ ...config, removal_rules: config.removal_rules.filter((_, n) => n !== i) });
@@ -433,7 +441,6 @@ export function initPreparation() {
         break;
       }
       case "find": reader.query = value; reader.layout(session, passages); return;
-      case "quality": reader.quality = value; return;
       case "literal": draft = value; return;
       case "line": return action((control.checked ? "exclude:" : "retain:") + i, control);
       case "query": passages.query = value; render(); return filterContent();
@@ -442,10 +449,7 @@ export function initPreparation() {
         if (!control.validity.valid || !value) return;
         passages.minimum = Number(value);
         return scan();
-      case "rule": case "option": {
-        const next = key === "rule" ? control.checked : arg === "extract_html" ? value === "true" : value;
-        return apply({ ...state.activeCleaningConfig, [arg]: next }, key === "option" || !rules.some(([rule]) => rule === arg));
-      }
+      case "rule": return apply({ ...state.activeCleaningConfig, [arg]: control.checked }, !rules.some(([rule]) => rule === arg));
     }
     render();
   }
@@ -480,12 +484,18 @@ export function initPreparation() {
   };
   const pick = root.querySelector<HTMLButtonElement>('[data-action="pick"]')!;
   pick.addEventListener("pointerdown", event => event.preventDefault());
-  document.addEventListener("selectionchange", () => {
+  const offer = () => {
     const range = document.getSelection();
     const line = range?.anchorNode?.parentElement?.closest("[data-line]");
     pick.hidden = !line || !root.contains(line) || !range?.focusNode || !line.contains(range.focusNode) || range.isCollapsed;
-    if (!pick.hidden) selection = String(range);
-  });
+    if (pick.hidden) return;
+    selection = String(range);
+    const box = range!.getRangeAt(0).getBoundingClientRect();
+    pick.style.setProperty("--pick-left", `${Math.max(8, Math.min(window.innerWidth - pick.offsetWidth - 8, box.left))}px`);
+    pick.style.setProperty("--pick-top", `${box.bottom + 8}px`);
+  };
+  document.addEventListener("selectionchange", offer);
+  root.querySelector(".prep-reader")!.addEventListener("scroll", () => { if (!pick.hidden) offer(); }, true);
   window.addEventListener("corpuswright:prepare-loaded", () => void load().catch(fail));
   window.addEventListener("corpuswright:prepare-open", event => {
     const source = (event as CustomEvent<ProjectSource>).detail;

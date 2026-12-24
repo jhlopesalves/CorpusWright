@@ -2,7 +2,7 @@ import type { RepeatedLine } from "../../../generated/RepeatedLine";
 import type { RepeatedPassage } from "../../../generated/RepeatedPassage";
 import type { RepeatedPassageReport } from "../../../generated/RepeatedPassageReport";
 import { coverage, type Decisions } from "./ranges";
-import { escape, number, plural, search, select } from "./view";
+import { choice, escape, number, plural, search, select } from "./view";
 
 export type Material = RepeatedLine | RepeatedPassage;
 const kinds = {
@@ -66,7 +66,7 @@ export class Passages {
       && (!groupPaths || item.places.some(place => groupPaths.has(this.paths[place.text])))
       && (!query || (this.bodies.get(item) ?? ("line" in item ? item.line : item.first + " " + item.last)).toLowerCase().includes(query)));
     const score = (item: Material) => this.order === "texts" ? item.texts : this.order === "times" ? item.places.length : item.words;
-    let result = `<p>Lines recurring in at least <input type="number" min="2" value="${this.minimum}" aria-label="Minimum number of texts" data-field="minimum"> texts, grouped by probable type. The classification is heuristic.</p>`;
+    let result = `<p class="prep-lead">Lines recurring in at least <input type="number" min="2" value="${this.minimum}" aria-label="Minimum number of texts" data-field="minimum"> texts, grouped by probable type. The classification is heuristic.</p>`;
     for (const primary of [true, false]) {
       let sections = "";
       for (const [kind, name] of Object.entries(kinds)) {
@@ -80,30 +80,30 @@ export class Passages {
         const lines = list.length - passages;
         const open = this.open.get(kind) ?? ((rows.length <= 60 && kind !== "sentence_fragment") || (narrowed && list.length <= 12));
         const limit = this.limits.get(kind) ?? 12;
-        sections += `<div class="prep-group"><button data-action="kind:${kind}" aria-expanded="${open}"><b>${name}</b>
-          ${[passages && plural(passages, "passage"), lines && plural(lines, "line")].filter(Boolean).join(", ")}
-          ${count ? number(count) + " excluded" : ""}</button>
-          <button data-action="bulk:${kind}">${count === list.length ? "Retain" : "Exclude"} all</button>
+        sections += `<div class="prep-group"><button data-action="kind:${kind}" aria-expanded="${open}"><i></i><b>${name}</b><small>${[
+            passages && plural(passages, "passage"), lines && plural(lines, "line"), count && number(count) + " excluded",
+          ].filter(Boolean).join(", ")}</small></button>
+          <button class="prep-link" data-action="bulk:${kind}">${count === list.length ? "Retain" : "Exclude"} all</button>
           <span>${number(list.reduce((n, item) => n + item.words, 0))}</span></div>`;
-        if (open) sections += list.slice(0, limit).map(item => this.row(item, saved)).join("")
-          + (limit < list.length ? `<button data-action="more:${kind}">Show ${Math.min(50, list.length - limit)} more</button>` : "");
+        if (open) sections += '<div class="prep-items">' + list.slice(0, limit).map(item => this.row(item, saved)).join("")
+          + (limit < list.length ? `<button class="prep-plain" data-action="more:${kind}">Show ${Math.min(50, list.length - limit)} more</button>` : "") + "</div>";
       }
-      if (sections) result += `<h3>${primary ? "Candidates for exclusion" : "Other repeated material"}<small>Tokens</small></h3>` + sections;
+      if (sections) result += `<div class="prep-half"><h3>${primary ? "Candidates for exclusion" : "Other repeated material"}</h3><span>Tokens</span></div>` + sections;
     }
-    return result + (rows.length ? "" : narrowed ? "No repeated lines match these filters." : `No line recurs in ${this.minimum} or more texts.`);
+    return result + (rows.length ? "" : `<p class="prep-empty">${narrowed ? "No repeated lines match these filters." : `No line recurs in ${this.minimum} or more texts.`}</p>`);
   }
 
   private row(item: Material, saved: Decisions) {
     const id = this.items.indexOf(item);
     const { all, some, texts } = coverage(item, this.paths, saved);
-    const reason = `<small>Criterion: ${criterion(item)}.</small>`;
-    if ("line" in item) return `<div class="prep-line"><input type="checkbox" data-field="line:${id}"
+    const current = id === this.focus ? " current" : "";
+    if ("line" in item) return `<div class="prep-line${current}"><input type="checkbox" data-field="line:${id}"
       aria-label="Exclude ${escape(item.line)}" aria-checked="${some && !all ? "mixed" : all}" ${all ? "checked" : ""}>
-      <button data-action="go:${id}"><q>${escape(item.line)}</q><span>${plural(item.occurrences, "occurrence")}</span>
-      <span>${plural(item.texts, "text")}</span>${id === this.focus ? reason : ""}</button></div>`;
-    return `<div class="prep-pass"><button data-action="go:${id}"><b>${positions[item.place]} in ${item.texts} of ${this.paths.length} texts</b>
-      <q>${escape(item.first)}</q><q>${escape(item.last)}</q><small>${plural(item.lines, "line")}${item.varying ? ", " + item.varying + " variable across texts" : ""}. ${number(item.words)} tokens in total.</small>
-      ${candidate(item) || id === this.focus ? reason : ""}${some && !all ? `Excluded in ${texts} of ${item.texts} texts` : ""}</button>
-      <div><button data-action="retain:${id}" aria-pressed="${!some}">Retain</button><button data-action="exclude:${id}" aria-pressed="${all}">Exclude</button></div></div>`;
+      <button data-action="go:${id}"><q>${escape(item.line.replace(/\s+/g, " "))}</q><span>${plural(item.occurrences, "occurrence")}</span>
+      <span>${plural(item.texts, "text")}</span>${current ? `<small>Criterion: ${criterion(item)}.</small>` : ""}</button></div>`;
+    return `<div class="prep-pass${current}"><button data-action="go:${id}"><h4>${positions[item.place]} in ${number(item.texts)} of ${plural(this.paths.length, "text")}</h4>
+      <q>${escape(item.first)}</q><q>${escape(item.last)}</q><small>${plural(item.lines, "line")}${item.varying ? ", " + number(item.varying) + " variable across texts" : ""}. ${number(item.words)} tokens in total.${
+        candidate(item) || current ? ` Criterion: ${criterion(item)}.` : ""}</small>${some && !all ? `<small class="prep-partly">Excluded in ${number(texts)} of ${plural(item.texts, "text")}</small>` : ""}</button>
+      ${choice("This passage", all ? "exclude:" + id : some ? "" : "retain:" + id, { ["retain:" + id]: "Retain", ["exclude:" + id]: "Exclude" })}</div>`;
   }
 }

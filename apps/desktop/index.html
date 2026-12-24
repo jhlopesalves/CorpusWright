@@ -140,8 +140,11 @@
       <div id="prepare-workbench" class="prepare-workbench" role="region" aria-label="Prepare">
         <section id="preparation">
           <header class="prep-top">
-            <h1></h1><div><p role="status"></p><small></small></div>
-            <button data-action="undo" hidden></button><button class="primary-btn" data-action="build">Build analysis</button>
+            <h1></h1>
+            <div class="prep-state">
+              <div><p role="status"></p><small><span></span> <button class="prep-link" data-action="undo" hidden></button></small></div>
+              <button class="primary-btn" data-action="build">Build analysis</button>
+            </div>
           </header>
           <div class="prep-tabs">
             <div role="tablist" aria-label="Preparation">
@@ -150,14 +153,13 @@
               <button role="tab" id="prep-tab-cleaning" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:cleaning">Cleaning rules <small></small></button>
             </div>
             <div class="prep-tools"></div>
-            <button data-action="load">Load settings</button><button data-action="save">Save settings</button>
           </div>
           <div class="prep-alert" hidden><span role="alert"></span><button data-action="dismiss" aria-label="Close error">×</button></div>
           <div class="prep-stage">
             <div id="file-list" role="tabpanel" aria-labelledby="prep-tab-texts"></div>
             <aside class="prep-reader" aria-label="The text">
               <header>No text selected.</header>
-              <button data-action="pick" hidden>Exclude from all texts</button>
+              <button class="primary-btn prep-pick" data-action="pick" hidden>Exclude from all texts</button>
               <article tabindex="0" aria-label="Text"></article>
             </aside>
           </div>

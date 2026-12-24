@@ -25,7 +25,7 @@ import type { PreparationRule } from "../../../generated/PreparationRule";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import { invoke, open, save } from "../../../app/system-ipc";
 import { normaliseCleaningConfigWithMigration } from "../cleaning/config";
-import { escape, plural, select } from "./view";
+import { choice, escape, plural } from "./view";
 
 type Rule = typeof groups[number][1][number];
 export const rules: Rule[] = groups.flatMap<Rule>(group => group[1]);
@@ -59,35 +59,39 @@ export function cleaning(config: CleaningConfig, sources: ProjectSource[], count
     const effect = effects.get(key);
     const n = effect ? effect.removed + effect.changed : 0;
     return `<div class="prep-rule"><label>${checkbox(key, name)}<small>${about}</small></label>
-      ${n ? `<button data-action="example:${key}">${plural(n, "line")} affected</button>`
-        : effect ? "No lines affected" : "Counting"}</div>`;
+      ${n ? `<button class="prep-effect" data-action="example:${key}">${plural(n, "line")} affected</button>`
+        : `<span class="prep-effect">${effect ? "No lines affected" : "Counting"}</span>`}</div>`;
   };
-  let html = "<p>Rules apply to the processed text; source files are not modified. Each figure gives the lines affected by a rule applied independently.</p>";
-  if (effects.size < rules.length) html += `<p role="status">Evaluating rules on ${plural(count, "text")}: ${effects.size} of ${rules.length}</p>`;
+  let html = '<p class="prep-lead">Rules apply to the processed text; source files are not modified. Each figure gives the lines affected by a rule applied independently.</p>';
+  if (effects.size < rules.length) html += `<p class="prep-empty" role="status">Evaluating rules on ${plural(count, "text")}: ${effects.size} of ${rules.length}</p>`;
   for (const [name, group] of groups) {
     const visible = group.filter(([key]) => !idle(key));
-    if (visible.length) html += `<h3>${name}</h3>` + visible.map(line).join("");
+    if (visible.length) html += `<h3 class="prep-sub">${name}</h3>` + visible.map(line).join("");
   }
   const quiet = rules.filter(([key]) => idle(key));
   if (quiet.length) html += `<details ${expanded ? "open" : ""}><summary>${plural(quiet.length, "rule")} with no effect on this corpus</summary>${quiet.map(line).join("")}</details>`;
   const extra = (Object.keys(hidden) as (keyof typeof hidden)[]).filter(key => config[key]);
-  if (extra.length) html += "<h3>Loaded from a file</h3>" + extra.map(key =>
-    `<div class="prep-rule">${hidden[key]}<button data-action="disable:${key}">Remove</button></div>`).join("");
-  html += `<h3>Custom exclusions</h3><p>Literal strings excluded from all texts.</p>
-    <form><input aria-label="String to exclude" data-field="literal" value="${escape(draft)}"><button>Add</button></form>`;
+  if (extra.length) html += '<h3 class="prep-sub">Loaded from a file</h3>' + extra.map(key =>
+    `<div class="prep-rule"><span>${hidden[key]}</span><button class="prep-plain" data-action="disable:${key}">Remove</button></div>`).join("");
+  html += `<h3 class="prep-sub">Custom exclusions</h3><p class="prep-lead">Literal strings excluded from all texts.</p>
+    <form><input aria-label="String to exclude" data-field="literal" value="${escape(draft)}"><button class="prep-plain">Add</button></form>`;
   html += config.remove_patterns.map((value, i) => `<div class="prep-rule"><q>${escape(value)}</q>
-    ${literals[i] == null ? "Counting" : plural(literals[i], "occurrence")}<button data-action="drop:${i}">Remove</button></div>`).join("");
-  html += config.removal_rules.map((rule, i) => `<div class="prep-rule">${escape(rule.label)}<button data-action="forget:${i}">Remove</button></div>`).join("");
-  const option = (key: keyof CleaningConfig, name: string, choices: Record<string, string>) =>
-    `<label class="prep-rule">${name}${select("option:" + key, name, String(config[key]), choices)}</label>`;
-  if (kinds.has("pdf")) html += "<h3>PDF extraction</h3>"
+    <div><span class="prep-effect">${literals[i] == null ? "Counting" : plural(literals[i], "occurrence")}</span><button class="prep-plain" data-action="drop:${i}">Remove</button></div></div>`).join("");
+  html += config.removal_rules.map((rule, i) => `<div class="prep-rule"><span>${escape(rule.label)}</span><button class="prep-plain" data-action="forget:${i}">Remove</button></div>`).join("");
+  const heading = (name: string) => `<h3 class="prep-sub">${name}</h3>`;
+  const option = (key: keyof CleaningConfig, name: string, values: Record<string, string>) =>
+    `<div class="prep-option"><span>${name}</span>${choice(name, `option:${key}=${config[key]}`,
+      Object.fromEntries(Object.entries(values).map(([value, label]) => [`option:${key}=${value}`, label])))}</div>`;
+  if (kinds.has("pdf")) html += heading("PDF extraction")
     + option("pdf_text_source", "Text source", { EmbeddedText: "Embedded text", ForceOcr: "Full OCR all pages" })
     + option("pdf_ocr_quality", "OCR quality", { Fast: "Fast", Balanced: "Balanced", HighQuality: "High quality" })
     + option("pdf_embedded_text_strategy", "Reading order", { PdfiumFlat: "As stored", PdfiumVisualSingleColumn: "Single column", PdfiumVisualColumnsExperimental: "Multiple columns (experimental)" });
-  if (kinds.has("docx")) html += "<h3>Word extraction</h3>"
+  if (kinds.has("docx")) html += heading("Word extraction")
     + option("table_extraction_strategy", "Tables", { TabSeparated: "Tab-separated", FlattenParagraphs: "Paragraphs", Ignore: "Excluded" })
-    + "<p>Excluded elements</p>" + (["headers", "footers", "footnotes", "endnotes", "comments", "table_of_contents"] as const)
-      .map(name => `<label>${checkbox(`remove_${name}`, name[0].toUpperCase() + name.slice(1).replace(/_/g, " "))}</label>`).join("");
-  if (kinds.has("html")) html += "<h3>HTML extraction</h3>" + option("extract_html", "Markup", { true: "Removed", false: "Retained" });
+    + '<div class="prep-option"><span>Excluded elements</span><div class="prep-many">'
+    + (["headers", "footers", "footnotes", "endnotes", "comments", "table_of_contents"] as const).map(name =>
+      `<label class="prep-check"><input type="checkbox" data-field="rule:remove_${name}" ${config[`remove_${name}`] ? "checked" : ""}>${name[0].toUpperCase() + name.slice(1).replace(/_/g, " ")}</label>`).join("")
+    + "</div></div>";
+  if (kinds.has("html")) html += heading("HTML extraction") + option("extract_html", "Markup", { true: "Removed", false: "Retained" });
   return html;
 }

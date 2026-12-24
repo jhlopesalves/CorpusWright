@@ -15,6 +15,17 @@ export function search(key: string, label: string, value: string) {
   return `<input type="search" data-field="${key}" placeholder="${label}" aria-label="${label}" value="${escape(value)}">`;
 }
 
+/** One control with a part for each choice. The keys of the options are the actions. */
+export function choice(label: string, chosen: string, options: Record<string, string>) {
+  return `<div class="prep-choice" role="group" aria-label="${label}">${Object.entries(options).map(([action, name]) =>
+    `<button type="button" data-action="${action}" aria-pressed="${action === chosen}">${name}</button>`).join("")}</div>`;
+}
+
+const shapes = { close: "M4.5 4.5l11 11M15.5 4.5l-11 11", prev: "M5 12.5l5-5 5 5", forward: "M5 7.5l5 5 5-5" };
+export function icon(action: keyof typeof shapes, label: string) {
+  return `<button class="prep-icon" data-action="${action}" aria-label="${label}" title="${label}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${shapes[action]}"/></svg></button>`;
+}
+
 // Reconcile existing nodes in place. Background inspection replies must not
 // detach controls while the user is typing, focusing or pressing them.
 function identity(node: Node): string | null {
