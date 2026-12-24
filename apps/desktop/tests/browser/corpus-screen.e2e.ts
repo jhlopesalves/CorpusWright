@@ -180,7 +180,13 @@ describe("the Corpus screen", () => {
     }), files.map(({ content }) => content));
     files.forEach(({ path, content }, index) => {
       expect(path).toMatch(/^\/tmp\/[a-z0-9-]+\.svg$/);
-      expect(content).not.toMatch(/var\(|Manrope|Newsreader|undefined|NaN/);
+      // Corpus words on the map retain the chosen corpus face in its saved SVG.
+      expect(content).not.toMatch(/var\(|Manrope|undefined|NaN/);
+      if (read[index]!.text.startsWith("Types with ten or more occurrences, by frequency and DP")) {
+        expect(content).toMatch(/Newsreader[^;<>]*Charis SIL/);
+      } else {
+        expect(content).not.toMatch(/Newsreader/);
+      }
       expect(content).toMatch(/Arial|Georgia/);
       const { valid, page, text, marks } = read[index]!;
       expect({ path, valid }).toEqual({ path, valid: true });

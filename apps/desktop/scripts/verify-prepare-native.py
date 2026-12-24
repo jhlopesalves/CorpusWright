@@ -292,11 +292,10 @@ class NativeWindow:
                  f"{variant} theme")
 
     def theme_family(self, family: str):
-        self.click("#app-menu-button")
-        self.click("#menu-appearance")
-        self.click("#appearance-theme-select")
-        xdotool("key", "--clearmodifiers", "End" if family == "high-contrast" else "Home", "Return")
-        self.click("#appearance-save-button")
+        self.click("#settings-button")
+        self.click("#settings-appearance")
+        self.click(f'[data-setting="contrast"][data-value="{"high" if family == "high-contrast" else "standard"}"]')
+        self.click(".settings-close")
         wait_for(lambda: self.script("return document.documentElement.dataset.theme").startswith(family),
                  f"{family} theme")
 
@@ -421,6 +420,128 @@ def add_mixed_fixtures(directory: Path):
     image.convert("RGB").save(directory / "scanned.pdf", "PDF", resolution=150)
 
 
+def settings_workflow(window: NativeWindow):
+    """Use the actual window and real project, including the packaged fonts."""
+    window.resize(1200)
+    window.theme("light")
+    window.click('[data-view="prepare"]')
+    window.open_source("basic.docx")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "Word text")
+    # Select a repeated letter from the open text and traverse the actual marks.
+    query = window.script("""
+        const text = document.querySelector(".prep-reader article").innerText.toLowerCase();
+        return [..."etaoin"].find(letter => text.split(letter).length > 3);
+    """)
+    assert query, "No repeated letters in the Word fixture"
+    window.field('[data-field="find"]', query)
+    wait_for(lambda: window.visible(".prep-reader mark.current"), "first occurrence")
+    occurrence = """const mark = document.querySelector(".prep-reader mark.current");
+        return mark && [mark.closest("[data-line]")?.dataset.line, mark.offsetLeft, mark.offsetTop];"""
+    first = window.script(occurrence)
+    xdotool("key", "Return")
+    wait_for(lambda: window.script(occurrence) != first, "next occurrence")
+    xdotool("key", "shift+Return")
+    wait_for(lambda: window.script(occurrence) == first, "previous occurrence")
+    window.click('[data-view="prepare"]')
+    xdotool("key", "Right")
+    wait_for(lambda: window.visible('[data-view="corpus"][aria-current="page"]'), "next view from bar")
+    xdotool("key", "Left")
+    wait_for(lambda: window.visible('[data-view="prepare"][aria-current="page"]'), "previous view from bar")
+    window.click("#app-menu-button")
+    xdotool("key", "Escape")
+    assert not window.visible("#app-menu"), "Escape did not close the menu"
+    window.click('[data-view="corpus"]')
+    plot = '[data-figure="coverage"] svg.corpus-plot'
+    window.script("document.querySelector(arguments[0]).focus()", plot)
+    xdotool("key", "Right")
+    tip = '[data-figure="coverage"] .corpus-tip'
+    wait_for(lambda: window.visible(tip), "figure point")
+    xdotool("key", "Left", "Return")
+    wait_for(lambda: window.visible(tip + ".is-open"), "fix figure point")
+    xdotool("key", "Escape")
+    wait_for(lambda: not window.visible(tip + ".is-open"), "release figure point")
+    # Open the panel with the actual keyboard, navigate its tabs and close it.
+    window.script("document.querySelector('#settings-button').focus()")
+    xdotool("key", "Return")
+    wait_for(lambda: window.visible("#settings"), "settings open")
+    xdotool("key", "Right")
+    assert window.visible('#settings-keyboard[aria-selected="true"]')
+    window.capture("settings-keyboard-light")
+    xdotool("key", "Right")
+    assert window.visible('#settings-about[aria-selected="true"]')
+    assert "Version " in window.text(".settings-about")
+    window.capture("settings-about-light")
+    window.click("[data-notices]")
+    wait_for(lambda: window.visible("#settings-notices[open]"), "offline licences")
+    assert window.script("return document.querySelectorAll('#settings-notices details').length > 10")
+    window.click("#settings-notices button")
+    xdotool("key", "Escape")
+    assert not window.visible("#settings")
+    assert window.script("return document.activeElement.id") == "settings-button"
+
+    window.click("#settings-button")
+    window.click("#settings-appearance")
+    wait_for(lambda: window.visible("#settings-sample-text"), "sample from the open project")
+    fonts = window.script("""
+        return [...document.querySelectorAll('[name=settings-face]')].map(el => el.value);
+    """)
+    assert len(fonts) == 16, fonts
+    for face in fonts:
+        window.click(f'[name="settings-face"][value="{face}"]')
+        result = window.command("POST", "/execute/async", {
+            "script": """
+                const done = arguments[arguments.length - 1];
+                const label = document.querySelector('[name=settings-face]:checked').closest("label");
+                const family = getComputedStyle(label.querySelector("b")).fontFamily.split(",")[0];
+                const phonetic = document.querySelector(".settings-sample [lang=und-fonipa]");
+                const loaded = f => document.fonts.load("400 20px " + f).then(faces =>
+                    faces.length > 0 && faces.every(face => face.status === "loaded"));
+                Promise.all([family === "system-ui" ? true : loaded(family), loaded('"Charis SIL"')])
+                    .then(values => requestAnimationFrame(() => done({
+                        values, stack: getComputedStyle(phonetic).fontFamily, text: phonetic.textContent,
+                    })), error => done(String(error)));
+            """,
+            "args": [],
+        })
+        assert result["values"] == [True, True], (face, result)
+        assert "Charis SIL" in result["stack"] and "ɐ̃" in result["text"], (face, result)
+    print("All sixteen corpus choices, including the bundled fallback, loaded", flush=True)
+    window.click("[data-reset]")
+    for width in (760, 1024, 1200, 1920):
+        window.resize(width)
+        for size in (12, 16, 20):
+            window.script("""
+                const slider = document.querySelector("#settings-size");
+                slider.value = arguments[0]; slider.dispatchEvent(new Event("input", {bubbles: true}));
+            """, size)
+            for theme, contrast in (("light", "standard"), ("dark", "standard"), ("dark", "high")):
+                window.click(f'[data-setting="theme"][data-value="{theme}"]')
+                window.click(f'[data-setting="contrast"][data-value="{contrast}"]')
+                dimensions = window.script("""
+                    const panel = document.querySelector("#settings-body");
+                    return [document.documentElement.scrollWidth, innerWidth, panel.scrollWidth, panel.clientWidth];
+                """)
+                assert dimensions[0] <= dimensions[1] + 1 and dimensions[2] <= dimensions[3] + 1, (width, size, theme, contrast, dimensions)
+                if size == 16 and ((width == 1200) or (width == 760 and contrast == "high")):
+                    window.capture(f"settings-appearance-{width}-{theme}-{contrast}")
+    window.resize(1200)
+    window.click("[data-reset]")
+    for theme in ("light", "dark"):
+        window.click(f'[data-setting="theme"][data-value="{theme}"]')
+        for view in ("prepare", "corpus", "words", "search"):
+            window.click(f'[data-view="{view}"]')
+            wait_for(lambda: window.visible(f'[data-view="{view}"][aria-current="page"]'), f"{view} stays usable with settings")
+            window.capture(f"settings-{view}-{theme}")
+        for tab in ("keyboard", "about"):
+            window.click(f"#settings-{tab}")
+            window.capture(f"settings-{tab}-{theme}")
+        window.click("#settings-appearance")
+    window.click("[data-reset]")
+    window.click(".settings-close")
+    window.theme("light")
+    print("Settings: keyboard, fonts, open-panel sizes and themes checked", flush=True)
+
+
 def mixed_workflow(window: NativeWindow, directory: Path):
     """Create, inspect, exclude, OCR and build an actual mixed-format project."""
     window.theme("light")
@@ -511,6 +632,7 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     assert actual == expected, f"Prepare {expected} tokens, analysis {actual} tokens"
     print("Analysis:", window.text(".corpus-totals"), flush=True)
     window.capture("10-built-analysis")
+    settings_workflow(window)
     for variant in ("light", "dark"):
         window.theme(variant)
         for name in ("corpus", "words", "search"):
