@@ -15,14 +15,45 @@
       "title": "Guide: CorpusWright",
       "description": "Projects, corpus preparation, analysis and searches.",
       "contents": [
-        ["Projects", ["new-project", "file-formats"]],
-        ["Prepare", ["texts", "repeated-passages", "cleaning-rules", "analysis"]],
+        [
+          "Projects",
+          [
+            "new-project",
+            "file-formats"
+          ]
+        ],
+        [
+          "Prepare",
+          [
+            "texts",
+            "repeated-passages",
+            "cleaning-rules",
+            "analysis"
+          ]
+        ],
         [
           "Corpus, Words and Search",
-          ["corpus-profile", "frequency-list", "concordance", "collocates", "dispersion-by-text"]
+          [
+            "corpus-profile",
+            "frequency-list",
+            "concordance",
+            "collocates",
+            "dispersion-by-text"
+          ]
         ],
-        ["Files", ["cleaned-corpus"]],
-        ["Application", ["settings", "source-build"]]
+        [
+          "Files",
+          [
+            "cleaned-corpus"
+          ]
+        ],
+        [
+          "Application",
+          [
+            "settings",
+            "source-build"
+          ]
+        ]
       ],
       "labels": {
         "concordance": "Lines",
@@ -41,10 +72,42 @@
       "title": "Methods and measures: CorpusWright",
       "description": "Definition, calculation and limits of each measure in CorpusWright.",
       "contents": [
-        ["Foundations", ["scope", "text-processing", "tokens-and-types"]],
-        ["Counts and distribution", ["frequency", "dispersion", "concentration", "collocation"]],
-        ["Vocabulary", ["lexical-diversity", "frequency-spectrum", "rank-frequency", "vocabulary-growth", "entropy"]],
-        ["Design and interpretation", ["corpus-design", "interpretation", "reproducibility", "references"]]
+        [
+          "Foundations",
+          [
+            "scope",
+            "text-processing",
+            "tokens-and-types"
+          ]
+        ],
+        [
+          "Counts and distribution",
+          [
+            "frequency",
+            "dispersion",
+            "concentration",
+            "collocation"
+          ]
+        ],
+        [
+          "Vocabulary",
+          [
+            "lexical-diversity",
+            "frequency-spectrum",
+            "rank-frequency",
+            "vocabulary-growth",
+            "entropy"
+          ]
+        ],
+        [
+          "Design and interpretation",
+          [
+            "corpus-design",
+            "interpretation",
+            "reproducibility",
+            "references"
+          ]
+        ]
       ],
       "labels": {
         "interpretation": "Interpretation of the profile"
@@ -67,6 +130,13 @@
         "how-the-numbers-are-produced": "reproducibility",
         "further-reading": "references"
       }
+    },
+    {
+      "source": "playground.html",
+      "output": "playground/index.html",
+      "navigation": "Playground",
+      "title": "Playground: CorpusWright",
+      "description": "Built-in corpora, ready to search in the browser."
     },
     {
       "source": "about.html",
@@ -99,9 +169,25 @@
     "technical-docs.html": "quick-start.html#source-build"
   },
   "packages": [
-    { "id": "windows-x64", "system": "windows", "label": "Windows, x64" },
-    { "id": "macos-arm64", "system": "mac", "label": "macOS, Apple silicon" },
-    { "id": "macos-x64", "system": "mac", "label": "macOS, Intel" },
-    { "id": "linux-x64", "system": "linux", "label": "Ubuntu 22.04 or 24.04, x64" }
+    {
+      "id": "windows-x64",
+      "system": "windows",
+      "label": "Windows, x64"
+    },
+    {
+      "id": "macos-arm64",
+      "system": "mac",
+      "label": "macOS, Apple silicon"
+    },
+    {
+      "id": "macos-x64",
+      "system": "mac",
+      "label": "macOS, Intel"
+    },
+    {
+      "id": "linux-x64",
+      "system": "linux",
+      "label": "Ubuntu 22.04 or 24.04, x64"
+    }
   ]
 }

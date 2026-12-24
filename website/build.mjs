@@ -171,7 +171,7 @@ function placeLinks(html, page, owners) {
     .replace(/href="#([^"]+)"/g, (link, id) => {
       const owner = owners.get(id);
       assert.ok(owner, `${page.source}: no section called ${id}`);
-      if (owner.id === id) return `href="${up}${owner.output}"`;
+      if (owner.id === id) return `href="${up}${owner.output === "playground/index.html" ? "playground/" : owner.output}"`;
       return owner.output === page.output ? link : `href="${up}${owner.output}#${id}"`;
     })
     .replace(/((?:src|href)=")assets\//g, `$1${up}assets/`);
@@ -218,11 +218,11 @@ export function build(output, { release = false } = {}) {
     const navigation = site.pages.filter((item) => item.navigation).map((item) =>
       `    <a href="#${item.id}"${item === page ? ' aria-current="page"' : ""}>${item.navigation}</a>`);
     const hasFormulae = mains[index].includes('class="katex');
-    const styles = [hasFormulae && "assets/katex/katex.min.css", "assets/site.css", page.heading && "assets/reading.css"].filter(Boolean);
+    const styles = [page.id === "playground" && "assets/playground.css", hasFormulae && "assets/katex/katex.min.css", "assets/site.css", page.heading && "assets/reading.css"].filter(Boolean);
     const parts = {
       title: page.title,
       description: page.description,
-      address: site.address + (page.output === "index.html" ? "" : page.output),
+      address: site.address + (page.output === "index.html" ? "" : page.output.replace(/index\.html$/, "")),
       site: site.address,
       home: "#home",
       styles: styles.map((file) => `<link rel="stylesheet" href="${file}">`).join("\n") + (page.hidden ? '\n<meta name="robots" content="noindex, follow">' : ""),
@@ -230,7 +230,11 @@ export function build(output, { release = false } = {}) {
       "main class": page.heading ? "wrap" : "home",
       main: mains[index],
     };
-    const html = layout.replace(/\{\{([^{}]+)\}\}/g, (_, name) => parts[name]);
+    let html = layout.replace(/\{\{([^{}]+)\}\}/g, (_, name) => parts[name]);
+    if (page.id === "playground") {
+      html = html.replace("<head>", `<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">`)
+        .replace("</body>", '<!-- playground-runtime -->\n</body>');
+    }
     const own = new Map([...owners, ...[...html.matchAll(/\bid="([^"]+)"/g)].map((match) => [match[1], page])]);
     const file = join(output, page.output);
     mkdirSync(dirname(file), { recursive: true });

@@ -1,0 +1,23 @@
+<header class="head axis playground-head">
+  <h1>Playground</h1>
+  <p class="lede">Built-in corpora, ready to search in the browser. Their texts cannot be changed.</p>
+  <p>Alpha version. Preparation, PDF files and OCR are available in the desktop application.</p>
+</header>
+<div class="wrap playground-list">
+  <p id="playground-status" role="status">Loading</p>
+  <div id="playground-corpora"></div>
+  <p class="playground-note">Length of each strip: tokens, on one scale for all corpora. Divisions: subcorpora. Each corpus is downloaded once and kept in this browser.</p>
+</div>
+<section class="wrap own-texts" aria-labelledby="own-texts-title">
+  <h2 id="own-texts-title">Texts from this computer</h2>
+  <p>Plain text, HTML and Word files, up to 30 MB. The texts are read in the browser and are not uploaded.</p>
+  <label for="own-language">Language</label>
+  <select id="own-language"><option value="">Select</option><option value="en">English</option><option value="pt">Portuguese</option><option value="fr">French</option></select>
+  <div id="own-drop" tabindex="0" aria-label="Drop files or a folder">
+    <button type="button" id="own-folder-button" disabled>Select folder</button>
+    <button type="button" id="own-files-button" disabled>Select files</button>
+    <input id="own-folder" type="file" webkitdirectory multiple hidden>
+    <input id="own-files" type="file" multiple accept=".txt,.html,.htm,.docx,.pdf" hidden>
+  </div>
+  <p id="own-status" role="status"></p>
+</section>

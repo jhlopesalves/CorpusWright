@@ -1,7 +1,7 @@
 /** The text beside a line, with the occurrence in the middle and the others marked. */
 import { GenerationCounter } from "../../../app/generation";
 import type { ConcordanceExpansionResult, ConcordanceRow } from "../ipc";
-import { fileName } from "../corpus/format";
+import { fileName, textAttribution, textTitle } from "../corpus/format";
 import { button, html, svg } from "../corpus/markup";
 import type { SearchAnswers } from "./asks";
 import { markOccurrences, nodeText, tidy } from "./line-text";
@@ -73,8 +73,16 @@ export class Reader {
     const { row } = reading;
     this.#reading = reading;
     this.element.hidden = false;
-    this.#title.textContent = fileName(row.displayName);
+    this.#title.textContent = textTitle(row.sourcePath, fileName(row.displayName));
+    const credit = textAttribution(row.sourcePath);
     this.#about.textContent = this.#host.subcorpus(row.documentIndex);
+    if (credit) {
+      this.#about.append(document.createElement("br"), document.createTextNode(credit.credit));
+      if (credit.link.startsWith("https://") || credit.link.startsWith("http://")) {
+        const link = html("a", { href: credit.link, target: "_blank", rel: "noopener noreferrer" }, "Source");
+        this.#about.append(" ", link);
+      }
+    }
     this.#copy.textContent = "Copy line and source";
     allow(this.#previous, reading.hasPrevious);
     allow(this.#next, reading.hasNext);
@@ -141,7 +149,7 @@ export class Reader {
     const line = tidy(`${row.leftText ?? `${row.leftContext.join(" ")} `}${row.nodeText ?? row.node}${
       row.rightText ?? ` ${row.rightContext.join(" ")}`}`).trim();
     try {
-      await navigator.clipboard.writeText(`${line}\n${fileName(row.displayName)}, ${this.#host.project()}`);
+      await navigator.clipboard.writeText(`${line}\n${textTitle(row.sourcePath, fileName(row.displayName))}, ${this.#host.project()}${textAttribution(row.sourcePath)?.credit ? "\n"+textAttribution(row.sourcePath)!.credit : ""}`);
       if (this.#reading === reading) this.#copy.textContent = "Copied";
     } catch {
       if (this.#reading === reading) this.#copy.textContent = "Clipboard unavailable";

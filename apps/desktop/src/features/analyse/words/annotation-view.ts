@@ -10,7 +10,7 @@ export interface AnnotatedCorpus {
   languages: readonly string[];
 }
 
-type Absent = Exclude<AnnotationScreenState, { kind: "ready" | "running" | "unknown" }>;
+type Absent = Exclude<AnnotationScreenState, { kind: "ready" | "running" | "unknown" | "download" | "downloadFailed" | "unavailable" }>;
 type Running = Extract<AnnotationScreenState, { kind: "running" }>;
 
 const HEADINGS: Record<Absent["kind"], string> = {
@@ -35,6 +35,19 @@ export class AnnotationView {
   /** Whether the lists can be shown. When they cannot, the state of the annotation is. */
   render(state: AnnotationScreenState, corpus: AnnotatedCorpus): boolean {
     this.element.hidden = state.kind === "ready" || state.kind === "unknown";
+    if (state.kind === "download") {
+      this.#replace("download", html("p", {role:"status"}, `Download: ${(state.read/1e6).toFixed(1)} of ${(state.total/1e6).toFixed(1)} MB`),
+        html("progress", {max: state.total || 1, value:state.read, "aria-label":"Download"}));
+      return false;
+    }
+    if (state.kind === "downloadFailed") {
+      this.#replace("downloadFailed", html("p", {role:"alert"}, "The corpus could not be downloaded."), button("corpus-do", "Try again", this.#act));
+      return false;
+    }
+    if (state.kind === "unavailable") {
+      this.#replace("unavailable", html("p", {}, "Lemmas and parts of speech are available in the desktop application."));
+      return false;
+    }
     if (this.element.hidden) {
       this.#replace(state.kind);
       return state.kind === "ready";

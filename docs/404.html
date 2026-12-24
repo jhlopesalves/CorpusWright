@@ -14,13 +14,7 @@
 <meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
 <meta property="og:image:alt" content="CorpusWright, with the map of a corpus: each type by frequency and dispersion.">
 <meta name="twitter:card" content="summary_large_image">
-<script>
-(function () {
-  var kept;
-  try { kept = localStorage.getItem('theme'); } catch (error) { /* The system's theme is used. */ }
-  document.documentElement.dataset.theme = kept || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-})();
-</script>
+<script src="assets/theme-init.js"></script>
 <link rel="icon" href="assets/icon-32.png">
 <link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
@@ -35,6 +29,7 @@
   <nav aria-label="Main">
     <a href="quick-start.html">Guide</a>
     <a href="concepts/overview.html">Methods</a>
+    <a href="playground/">Playground</a>
     <a href="about.html">About</a>
   </nav>
   <a class="quiet" href="index.html#download">Download</a>
@@ -58,7 +53,7 @@
     <div class="parts">
       <section><h2>Guide</h2><ul><li><a href="quick-start.html#new-project">Projects</a></li><li><a href="quick-start.html#texts">Preparation</a></li><li><a href="quick-start.html#corpus-profile">Corpus, Words and Search</a></li></ul></section>
       <section><h2>Methods</h2><ul><li><a href="concepts/overview.html#frequency">Counts and distribution</a></li><li><a href="concepts/overview.html#lexical-diversity">Vocabulary</a></li><li><a href="concepts/overview.html#corpus-design">Design and interpretation</a></li><li><a href="concepts/overview.html#references">References</a></li></ul></section>
-      <section><h2>About</h2><ul><li><a href="about.html#origin">Origin</a></li><li><a href="about.html#contact">Contact</a></li><li><a href="about.html#citation">Citation</a></li><li><a href="about.html#corpus-credits">Corpus credits</a></li></ul></section>
+      <section><h2>About</h2><ul><li><a href="playground/">Playground</a></li><li><a href="about.html#origin">Origin</a></li><li><a href="about.html#contact">Contact</a></li><li><a href="about.html#citation">Citation</a></li><li><a href="about.html#corpus-credits">Corpus credits</a></li></ul></section>
       <section><h2>Source</h2><ul><li><a href="https://github.com/jhlopesalves/CorpusWright">Repository</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li></ul></section>
     </div>
   </div>

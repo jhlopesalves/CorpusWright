@@ -39,6 +39,7 @@ export interface WordsScreenActions extends AnalysisStateActions {
   search(word: string, caseSensitive: boolean): void;
   /** Start the annotation, or cancel the one that is running. */
   annotate(): void;
+  unitChanged?(unit: Unit): void;
 }
 
 const TYPING_MS = 220;
@@ -88,6 +89,11 @@ export class WordsScreen {
     this.#run = null;
   }
 
+  select(unit: Unit): void {
+    if (this.#page) this.#page.select(unit);
+    else this.#settings.unit = unit;
+  }
+
   render(state: WordsScreenState): void {
     if (!this.#states.render(state)) return;
     if (state.overview!.totalTokens === 0) {
@@ -116,6 +122,7 @@ class WordsPage {
   readonly elements: HTMLElement[];
   readonly #scroller: HTMLElement;
   readonly #settings: WordsSettings;
+  readonly #unitChanged?: (unit: Unit) => void;
   readonly #lists: Record<Unit, ListView>;
   readonly #tops = new Map<Unit, number>();
   readonly #field = html("input", {
@@ -141,6 +148,7 @@ class WordsPage {
   constructor(scroller: HTMLElement, settings: WordsSettings, state: WordsScreenState, actions: WordsScreenActions) {
     this.#scroller = scroller;
     this.#settings = settings;
+    this.#unitChanged = actions.unitChanged;
     this.#state = state;
     const { list } = settings;
     const listActions: ListActions = {
@@ -220,11 +228,14 @@ class WordsPage {
     this.#show();
   }
 
+  select(unit: Unit): void { this.#open(unit); }
+
   #open(unit: Unit): void {
     if (unit === this.#settings.unit) return;
     this.#readField();
     this.#tops.set(this.#settings.unit, this.#scroller.scrollTop);
     this.#settings.unit = unit;
+    this.#unitChanged?.(unit);
     this.retry();
     this.#show();
     this.#scroller.scrollTop = this.#tops.get(unit) ?? 0;

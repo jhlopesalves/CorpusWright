@@ -1,0 +1,69 @@
+name: Website and Playground
+on:
+  push:
+    branches: [main, playground]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install pinned wasm-bindgen
+        run: |
+          curl --fail --location --silent --show-error https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.123/wasm-bindgen-0.2.123-x86_64-unknown-linux-musl.tar.gz -o "$RUNNER_TEMP/wasm-bindgen.tar.gz"
+          echo "80fc5c1d5c128fd67e99b14318eeabf79dfbadf459ece2d38ba93a82e55730c6  $RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum --check
+          tar -xf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-bindgen-0.2.123-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - run: npm ci --prefix apps/desktop
+      - run: node website/build-playground.mjs "$RUNNER_TEMP/site/CorpusWright"
+      - name: Verify every existing site file is staged
+        run: |
+          node --test website/*.test.mjs
+          python -c 'from pathlib import Path; import os; base=Path("docs"); staged=Path(os.environ["RUNNER_TEMP"])/"site/CorpusWright"; assert all((staged/p.relative_to(base)).is_file() for p in base.rglob("*") if p.is_file())'
+      - name: Build invented test corpora
+        run: |
+          cargo build --locked --release -p corpuswright-xtask
+          python website/playground-fixtures.py "$RUNNER_TEMP/site/corpuswright-corpora" target/release/corpuswright-xtask
+      - name: Install browser test engines
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-test" --no-save --package-lock=false playwright@1.62.1
+          node "$RUNNER_TEMP/browser-test/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
+      - name: Test Playground in browsers
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/browser-test/node_modules/playwright/index.mjs
+        run: node website/playground-browser.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/playground-screens"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playground-browser-checks
+          path: ${{ runner.temp }}/playground-screens
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: ${{ runner.temp }}/site/CorpusWright
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

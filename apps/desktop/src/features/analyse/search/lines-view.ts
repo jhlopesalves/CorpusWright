@@ -5,7 +5,7 @@
  * view are the only ones in the document, whatever the number of lines.
  */
 import type { ConcordanceNeighbour, ConcordanceProfile, ConcordanceResult, ConcordanceRow } from "../ipc";
-import { counted, fileName, whole } from "../corpus/format";
+import { counted, fileName, textTitle, whole } from "../corpus/format";
 import { button, html } from "../corpus/markup";
 import { measureWith } from "../corpus/save-figure";
 import { picker, segments, type Field } from "../fields";
@@ -291,7 +291,7 @@ export class LinesView {
         role === "plain" ? text : html("em", { class: `is-${role}` }, text))));
     element.classList.toggle("begins-group", this.#beginsGroup(index));
     element.replaceChildren(side("left"), html("span", { class: "is-node" }, nodeText(line)), side("right"),
-      html("span", { class: "is-title", title: line.displayName }, fileName(line.displayName)));
+      html("span", { class: "is-title", title: textTitle(line.sourcePath, line.displayName) }, textTitle(line.sourcePath, fileName(line.displayName))));
   }
 
   /** Whether a run of lines with the same first key begins here, or ended on the line before. */
