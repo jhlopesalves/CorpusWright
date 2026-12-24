@@ -1,3 +1,4 @@
+import release from "../../../../../release-metadata.json";
 import { DEFAULT_APPEARANCE, FONT_OPTIONS, type AppearancePreference } from "../../app/appearance";
 
 function segments(key: "theme" | "contrast", name: string, values: [string, string][]) {
@@ -39,24 +40,23 @@ const REPO = "https://github.com/jhlopesalves/CorpusWright";
 const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
 export function citation(version: string) {
-  return `Lopes, J. H. (2026). CorpusWright (Version ${version}) [Computer software]. ${SITE}`;
+  return `Lopes, J. H. (${release.dateReleased.slice(0, 4)}). CorpusWright (Version ${version}) [Computer software]. ${REPO}`;
 }
 
 export function aboutPage(version: string) {
   return `<div class="settings-about"><img src="/icoico.png" alt="" width="56" height="56"><div>
     <p class="settings-about-name">CorpusWright</p><p class="settings-note">Version ${version}</p></div></div>
     <p>Corpus linguistics software for text preparation, description and concordancing. Corpora are processed on this computer.</p>
-    <p>Created and maintained by Jhonatan H. Lopes. MIT Licence.</p>
-    <ul class="settings-links"><li>${link(SITE, "Website")}</li><li>${link(SITE + "learn.html", "Documentation")}</li>
+    <p>Created and maintained by Jhonatan H. Lopes. MIT licence.</p>
+    <ul class="settings-links"><li>${link(SITE, "Website")}</li><li>${link(SITE + "quick-start.html", "Documentation")}</li>
     <li>${link(REPO, "Source code")}</li><li>${link(REPO + "/issues", "Report an issue")}</li></ul>
     <h3>Citation</h3><p class="settings-cite">${citation(version)}</p><button type="button" class="settings-plain" data-copy>Copy citation</button>
     <h3>Third-party components</h3><dl class="settings-parts">
     <dt>Annotation</dt><dd>UDPipe models, Universal Dependencies 2.1. English EWT and Portuguese Bosque: CC BY-SA 4.0. French Sequoia: LGPL-LR.</dd>
     <dt>OCR</dt><dd>Ocrs models by Robert Knight. CC BY-SA 4.0.</dd>
-    <dt>PDF</dt><dd>PDFium. BSD 3-Clause. The binary distribution repository: MIT Licence.</dd>
-    <dt>Stopwords</dt><dd>stopwords-iso. MIT Licence.</dd>
-    <dt>Typefaces</dt><dd>Manrope, Newsreader and the bundled corpus typefaces. SIL Open Font Licence 1.1.</dd>
-    <dt>Browser Playground corpora</dt><dd>Each corpus has its own licence and attribution.</dd></dl>
+    <dt>PDF</dt><dd>PDFium. BSD 3-Clause. The binary distribution repository: MIT licence.</dd>
+    <dt>Stopwords</dt><dd>stopwords-iso. MIT licence.</dd>
+    <dt>Typefaces</dt><dd>Manrope, Newsreader and the bundled corpus typefaces. SIL Open Font Licence 1.1.</dd></dl>
     <button type="button" class="settings-plain" data-notices>Full licence texts</button>`;
 }
 

@@ -51,10 +51,7 @@ pub(crate) fn load_pdf_intake_files_command(
         return Err("Choose at least one PDF.".to_string());
     }
 
-    let _job = intake_state
-        .extraction
-        .try_lock()
-        .map_err(|_| "PDF extraction is already running.".to_string())?;
+    let _job = intake_state.start_extraction()?;
     intake_state.cancel.run(|cancellation| {
         cache.clear();
         page_cache.clear();
@@ -121,10 +118,7 @@ pub(crate) fn prepare_project_pdf_sources_command(
         return Err("Choose at least one project PDF source.".to_string());
     }
 
-    let _job = intake_state
-        .extraction
-        .try_lock()
-        .map_err(|_| "PDF extraction is already running.".to_string())?;
+    let _job = intake_state.start_extraction()?;
     intake_state.cancel.run(|cancellation| {
         // The running extraction owns its cache. Readers and analysis retain
         // their current project until a completed source is published.
