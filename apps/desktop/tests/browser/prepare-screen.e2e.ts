@@ -53,6 +53,19 @@ describe("the Prepare screen", () => {
     await expect(field("line:0")).toBeDisplayed();
   });
 
+  it("shows the tools of the current tab only, on the line of the tabs", async () => {
+    for (const [name, settings] of [["texts", false], ["repeated", false], ["cleaning", true]] as const) {
+      await tab(name).click();
+      await expect($$('#preparation [data-action="load"], #preparation [data-action="save"]')).toBeElementsArrayOfSize(settings ? 2 : 0);
+      const tops = await browser.execute(() => [...document.querySelectorAll<HTMLElement>("#preparation .prep-tabs > *")].map(part => {
+        const box = part.getBoundingClientRect();
+        return [box.top + box.height / 2, box.height];
+      }));
+      expect(Math.abs(tops[0][0] - tops[1][0])).toBeLessThan(3);
+      expect(tops[1][1]).toBeLessThan(50);
+    }
+  });
+
   it("keeps the chosen text and filters, supports keyboard tabs, and opens the reader on narrow windows", async () => {
     await field("filter").setValue("drains");
     await expect($$("#preparation .prep-source")).toBeElementsArrayOfSize(1);

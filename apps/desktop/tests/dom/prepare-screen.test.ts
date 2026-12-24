@@ -59,6 +59,66 @@ it("limits a large list to opened groups and pages, and keeps unavailable source
   expect(count(list.render(passages, "", new Set()))).toBe(200);
 });
 
+it("draws one bar for a block, names its material and strikes no empty line", async () => {
+  const root = document.createElement("aside");
+  root.innerHTML = "<header></header><article></article>";
+  document.body.append(root);
+  const article = root.querySelector("article")!;
+  Object.defineProperty(article, "clientHeight", { value: 600 });
+  Object.defineProperty(article, "clientWidth", { value: 640 });
+  const sources = [source(0), source(1), source(2)];
+  const project = { name: "Blocks", rootPath: "/project" } as ActiveProject;
+  state.activeProject = project;
+  const texts = new Texts(sources, project.rootPath);
+  const passages = new Passages();
+  passages.load({ texts: sources.map(item => item.path), lines: [], passages: [{
+    kind: "notice", reason: "legal_vocabulary", place: "start", first: "Notice", last: "Rights",
+    lines: 2, varying: 0, position: 1, words: 6, texts: 3, textsTotal: 3,
+    places: [0, 1, 2].map(text => ({ text, start: 0, end: 2 })),
+  }] } as Parameters<Passages["load"]>[0]);
+  const inspection = new Inspection(project, sources);
+  const read = vi.spyOn(inspection, "blocks");
+  const reader = new Reader(root);
+  const sections = () => [...article.querySelectorAll("section")].map(section => section.className);
+
+  read.mockResolvedValue([{ kind: "kept", start: 0, was: [], lines: ["Notice", "  ", "Rights", "Chapter one"] }]);
+  await reader.open(sources[0].path, inspection, texts, passages);
+  expect(sections()).toEqual(["found first", "found", "found last", "kept"]);
+  expect(article.querySelector(".prep-reason span")!.textContent).toBe("2 lines repeated in 3 of 3 texts");
+  expect(article.querySelector(".prep-reason button")!.textContent).toBe("Exclude");
+
+  inspection.saved = new Map([[sources[0].path, [{ start: 0, end: 2 }]]]);
+  read.mockResolvedValue([{ kind: "cut", start: 0, was: [], lines: ["Notice", "  ", "Rights"] },
+    { kind: "kept", start: 3, was: [], lines: ["Chapter one"] }]);
+  await reader.open(sources[0].path, inspection, texts, passages);
+  expect(sections()).toEqual(["cut first", "cut", "cut last", "kept"]);
+  expect(article.querySelector(".prep-reason span")!.textContent).toBe("Excluded. 2 lines repeated in 3 of 3 texts");
+  expect(article.querySelector(".prep-reason button")!.textContent).toBe("Retain");
+  expect([...article.querySelectorAll("p.blank")].map(line => line.getAttribute("data-line"))).toEqual(["2"]);
+
+  // The place inside the project is shown and the whole path is its tooltip.
+  const place = root.querySelector<HTMLElement>(".prep-title p")!;
+  expect(place.textContent).toBe("group0");
+  expect(place.title).toBe(sources[0].path);
+  reader.close(); state.activeProject = null; root.remove();
+});
+
+it("separates the counts of a subcorpus and marks the whole row of the open text", () => {
+  const sources = [source(0), source(1), source(2)];
+  const list = new Texts(sources, "/project");
+  const passages = new Passages();
+  passages.load({ texts: sources.map(item => item.path), passages: [], lines: [{
+    kind: "notice", reason: "legal_vocabulary", place: "start", words: 6, line: "Copyright notice", forms: 1,
+    occurrences: 3, texts: 3, places: [0, 1, 2].map(text => ({ text, start: 0, end: 0 })),
+  }] } as Parameters<Passages["load"]>[0]);
+  list.summaries.set(sources[0].path, { sourcePath: sources[0].path, lines: 9, before: 5, after: 3, spans: [{ start: 0, end: 0 }] });
+  const box = document.createElement("div");
+  box.innerHTML = list.render(passages, sources[0].path, new Set());
+  expect(box.querySelector(".prep-group small")!.textContent).toBe("2 texts, 2 with candidates, 1 with exclusions");
+  expect(box.querySelectorAll(".prep-source.current")).toHaveLength(1);
+  expect(box.querySelector(".prep-source.current input[type=checkbox]")).not.toBeNull();
+});
+
 it("opens the new Prepare panel, applies and restores repeated material, and saves a rule immediately", async () => {
   const reference = new DOMParser().parseFromString(readFileSync("index.html", "utf8").replace(/<head>[\s\S]*?<\/head>/i, ""), "text/html");
   document.body.replaceChildren(reference.querySelector("#prepare-workbench")!);
@@ -192,7 +252,7 @@ it("finds every occurrence in a hundred thousand lines without rendering every l
   expect(article.querySelectorAll("[data-row]").length).toBeLessThan(300);
   reader.query = "needle";
   reader.layout(inspection, passages);
-  expect(root.querySelector('[role="status"]')!.textContent).toBe("2");
+  expect(root.querySelector('.prep-find [role="status"]')!.textContent).toBe("2");
   reader.step(1);
   expect(article.querySelector("[data-line='100000'] mark.current")?.textContent).toBe("Needle");
   expect(article.querySelectorAll("[data-row]").length).toBeLessThan(300);
