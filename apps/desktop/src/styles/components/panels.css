@@ -1,32 +1,3 @@
-.cw-panel {
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-card);
-  background: var(--panel-bg);
-}
-
-.cw-panel--stacked {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-}
-
-.cw-panel__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 20px;
-  flex-wrap: wrap;
-}
-
-.cw-panel__controls {
-  padding: 8px 0 1px;
-  border-top: 1px solid var(--border-color);
-}
-
-.cw-panel__body {
-  min-width: 0;
-}
-
 .project-create-source-summary {
   margin: 8px 0;
 }

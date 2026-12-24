@@ -11,40 +11,11 @@ function ruleBody(selector: string): string {
   return styles.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
 }
 
-for (const selector of [
-  ".analyse-workbench",
-  ".analyse-content",
-  ".analyse-status-row",
-  ".analyse-tool-content",
-  ".analyse-overview",
+for (const [id, classes, name] of [
+  ["corpus-view", "corpus-view", "Corpus"], ["words-view", "corpus-view words-view", "Words"], ["search-view", "corpus-view search-view", "Search"],
 ]) {
-  assert.doesNotMatch(
-    ruleBody(selector),
-    /(?:^|;)\s*(?:font(?:-family|-weight|-style|-stretch|-synthesis|-variation-settings)?|letter-spacing|text-shadow|transform|zoom)\s*:/,
-    `${selector} must not leak typography into Analyse state content`,
-  );
+  assert(html.includes(`<section id="${id}" class="${classes} hidden" aria-label="${name}">`), `The ${name} view must keep its name`);
 }
-
-assert.match(
-  ruleBody(".analyse-workbench"),
-  /scrollbar-gutter:\s*stable/,
-  "Analyse must reserve its scrollbar gutter so state height cannot shift text onto half pixels",
-);
-
-const stableMarkup = html.slice(
-  html.indexOf('<section id="analyse-workbench"'),
-  html.indexOf('<section id="frequency-list-pane"'),
-);
-for (const witness of [
-  'class="analyse-eyebrow">Analyse',
-  '<h1 id="analyse-title">Analyse corpus</h1>',
-  'id="analyse-build-button" class="primary-btn"',
-  'id="analyse-build-note"',
-]) {
-  assert(stableMarkup.includes(witness), `Stable Analyse markup must retain ${witness}`);
-}
-
-assert(html.includes('<section id="corpus-view" class="corpus-view hidden" aria-label="Corpus">'), "The Corpus view must keep its name");
 
 const views = html.slice(html.indexOf('<nav id="view-navigation"'), html.indexOf("</nav>"));
 for (const [view, name] of [["prepare", "Prepare"], ["corpus", "Corpus"], ["words", "Words"], ["search", "Search"]]) {
@@ -65,21 +36,6 @@ for (const match of styles.matchAll(statefulSelector)) {
   );
 }
 
-for (const selector of [
-  ".analyse-eyebrow",
-  ".analyse-header h1",
-  ".analyse-status-text",
-  ".analyse-section h2",
-]) {
-  const body = ruleBody(selector);
-  const weight = selector === ".analyse-header h1" ? "--type-display-font-weight" : "--cw-weight-bold";
-  assert(body.includes(`font-weight: var(${weight})`), `${selector} must retain its semantic weight`);
-  assert.doesNotMatch(
-    body,
-    /font-weight:\s*(?:[1-9]50)/,
-    `${selector} must use an available face rather than a synthetic intermediate weight`,
-  );
-}
 assert.match(styles, /--cw-weight-bold:\s*700/);
 
 assert.match(ruleBody(".frame-bar .frame-view"), /font-weight: var\(--cw-weight-semibold\)/);

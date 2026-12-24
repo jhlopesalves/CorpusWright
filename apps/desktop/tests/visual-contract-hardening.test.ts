@@ -17,8 +17,6 @@ const allCss = graph.modules.map(module => module.contents).join("\n");
 const themes = parseCompleteThemes(moduleSource("foundations/themes.css"));
 const marks = moduleSource("plots/marks.css");
 const interactions = moduleSource("plots/interactions.css");
-const analyse = moduleSource("features/analyse.css");
-const concordance = moduleSource("features/concordance.css");
 
 assert.equal(themes.length, 4, "focus contracts must cover all four themes");
 for (const theme of themes) {
@@ -35,7 +33,6 @@ for (const match of focusRingConsumers) {
 }
 
 const focusOutlineConsumers = [...allCss.matchAll(/([\w-]+)\s*:\s*[^;{}]*var\(--cw-interaction-focus-outline\)[^;{}]*;/g)];
-assert(focusOutlineConsumers.length >= 3, "the three repaired outline consumers must retain the dedicated contract");
 for (const match of focusOutlineConsumers) {
   assert.equal(match[1], "outline", "focus-outline is an outline-only contract");
 }
@@ -56,22 +53,7 @@ assert.match(marks, /\.cw-plot-lollipop-stem\s*\{[^}]*stroke:\s*currentColor/s);
 assert.match(marks, /\.cw-plot-point\s*\{[^}]*stroke:\s*var\(--panel-bg\)/s, "ramp fill must not replace point outlines");
 
 const indefiniteAnimations = [...allCss.matchAll(/animation:\s*([\w-]+)[^;{}]*\binfinite\b/g)].map(match => match[1]).sort();
-assert.deepEqual(indefiniteAnimations, [
-  "annotation-progress-indeterminate",
-  "concordance-collocation-progress",
-]);
-for (const [source, selector] of [
-  [analyse, "\\.annotation-layer-progress-bar\\.is-indeterminate \\.annotation-layer-progress-fill"],
-  [concordance, "\\.concordance-collocation-progress-indicator"],
-] as const) {
-  assert.match(
-    source,
-    new RegExp(`@media \\(prefers-reduced-motion: reduce\\)[\\s\\S]*?${selector}\\s*\\{[^}]*animation:\\s*none`),
-    `${selector} must stop under reduced motion`,
-  );
-}
-assert.match(analyse, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.annotation-layer-progress-bar\.is-indeterminate \.annotation-layer-progress-fill\s*\{[^}]*width:\s*100%[^}]*transform:\s*none/s);
-assert.match(concordance, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.concordance-collocation-progress-indicator\s*\{[^}]*width:\s*100%[^}]*transform:\s*none/s);
+assert.deepEqual(indefiniteAnimations, [], "progress is shown by amounts, without an animation that never ends");
 for (const selector of ["cw-plot-point", "cw-plot-plane-witness"]) {
   assert.match(interactions, new RegExp(`@media \\(prefers-reduced-motion: reduce\\)[\\s\\S]*?\\.${selector}`));
 }

@@ -42,10 +42,10 @@ for (const theme of expectedThemes) {
 const componentRulePattern = /(?:^|\n)([^@{}][^{}]*)\{([^{}]*)\}/g;
 for (const match of styles.matchAll(componentRulePattern)) {
   const selector = match[1]!;
-  if (!selector.includes("concordance")) continue;
+  if (!/search|line|collocate|dispersion/.test(selector)) continue;
   assert.doesNotMatch(
     match[2]!,
     /#[0-9a-f]{3,8}\b/i,
-    `Concordance component rule must use theme tokens: ${selector.trim()}`,
+    `A rule of Search must use theme tokens: ${selector.trim()}`,
   );
 }

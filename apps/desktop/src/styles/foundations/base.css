@@ -5,7 +5,6 @@
   --cw-type-start-title-size: max(var(--cw-type-workspace-title-size), calc(clamp(44px, 5.4vw, 76px) * var(--cw-font-scale)));
   --cw-type-start-drop-size: calc(clamp(26px, 2.6vw, 36px) * var(--cw-font-scale));
   --cw-type-start-name-size: calc(28px * var(--cw-font-scale));
-  --cw-type-page-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
   --cw-type-dialog-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
   --cw-type-frame-size: calc(15px * var(--cw-font-scale));
   --cw-type-frame-name-size: calc(16px * var(--cw-font-scale));
@@ -44,9 +43,6 @@
   --cw-type-search-text-size: calc(19px * var(--cw-font-scale));
   --cw-type-line-key-size: calc(10.5px * var(--cw-font-scale));
   --cw-type-icon-size: 1.3rem;
-  --cw-type-subsection-heading-size: calc(var(--type-title-font-size) * var(--cw-font-scale));
-  --cw-type-section-heading-size: calc(var(--type-heading-font-size) * var(--cw-font-scale));
-  --cw-type-section-label-size: calc(var(--type-section-font-size) * var(--cw-font-scale));
   --cw-type-body-size: calc(var(--type-reading-body-font-size) * var(--cw-font-scale));
   --cw-type-body-compact-size: calc(var(--type-reading-small-font-size) * var(--cw-font-scale));
   --cw-type-ui-size: calc(var(--type-control-font-size) * var(--cw-font-scale));
@@ -55,11 +51,7 @@
   --cw-type-compact-size: 0.78rem;
   --cw-type-caption-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
   --cw-type-micro-size: 0.7rem;
-  --cw-type-micrographic-size: 0.625rem;
   --cw-type-code-size: calc(var(--type-code-font-size) * var(--cw-font-scale));
-  --cw-type-status-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
-  --cw-type-table-header-size: calc(var(--type-section-font-size) * var(--cw-font-scale));
-  --cw-type-table-body-size: calc(var(--type-control-font-size) * var(--cw-font-scale));
   --cw-type-plot-title-size: calc(var(--type-title-font-size) * var(--cw-font-scale));
   --cw-type-plot-subtitle-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
   --cw-type-plot-label-size: 0.75rem;
@@ -68,7 +60,6 @@
   --cw-type-plot-micro-size: 0.625rem;
   --cw-type-metric-size: calc(var(--type-metric-font-size) * var(--cw-font-scale));
   --cw-type-reading-size: calc(var(--type-reading-body-font-size) * var(--cw-font-scale));
-  --cw-type-concordance-size: calc(var(--type-concordance-font-size) * var(--cw-font-scale));
   --cw-weight-regular: 400;
   --cw-weight-medium: 500;
   --cw-weight-semibold: 600;
@@ -129,7 +120,7 @@ pre {
   display: none !important;
 }
 
-:where(button:not(.concordance-node), input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select:not([multiple])) {
+:where(button, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select:not([multiple])) {
   box-sizing: border-box;
   min-block-size: var(--control-height);
 }
