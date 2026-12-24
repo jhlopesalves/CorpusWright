@@ -4,7 +4,7 @@
  * Backend modules own measures and bounded queries. This shell owns the change of view and the
  * transitions between corpus generations.
  */
-import { type AnalysisInputSource, cancelConcordance } from "../ipc";
+import { type AnalysisInputSource, cancelConcordance, listen, type ConcordanceProgress } from "../ipc";
 import { BOOLEAN_CLEANING_CONFIG_KEYS } from "../../prepare/cleaning/config";
 import { dom } from "../../../app/dom";
 import { effectiveCleaningConfig } from "../../prepare/cleaning/effective-config";
@@ -17,6 +17,8 @@ import { state, type ViewId } from "../../../app/state";
 import { initViewNavigation, renderViewNavigation } from "../../../app/view-navigation";
 import { CorpusScreen } from "../corpus/screen";
 import type { AnalysisScreenState } from "../states";
+import type { Build } from "../words/lists";
+import { SearchScreen } from "../search/screen";
 import { WordsScreen } from "../words/screen";
 import {
   analysedLanguages,
@@ -31,8 +33,6 @@ import {
   handleAnnotationLayerAction,
   handleBuildAnalysisCorpus,
   initialiseAnalysisBuildState,
-  renderAnalyseStatus,
-  renderAnalysisNotice,
   resetAnalysisBuildStateForWorkbench,
 } from "./build";
 import {
@@ -66,10 +66,9 @@ import {
   handleConcordanceCollocationSortClick,
   handleConcordanceCollocationsShowMore,
   handleConcordancePositionProfileModeClick,
-  markConcordanceCollocationsForAggregationChange,
   syncConcordanceCollocationStopwordsToggle,
 } from "./concordance/collocations";
-import { initTextChoice, textChoice } from "./scope";
+import { analysedTexts, initTextChoice, textChoice } from "./scope";
 import {
   handleConcordanceExpansionEscape,
   handleConcordancePageSizeChange,
@@ -83,9 +82,6 @@ import {
   handleClearConcordanceLinesContextFilter,
   handleConcordanceQueryInput,
   initialiseConcordanceState,
-  refreshConcordance,
-  resetConcordanceForFrequencyScopeChange,
-  renderConcordance,
   runConcordanceSearch,
 } from "./concordance/shared";
 
@@ -94,12 +90,13 @@ const VIEW_SCROLLERS: Record<ViewId, HTMLElement[]> = {
   prepare: [],
   corpus: [dom.corpusView],
   words: [dom.wordsView],
-  search: [dom.analyseWorkbench],
+  search: [dom.searchView],
 };
 
 const viewScrollPositions = new Map<ViewId, number[]>();
 let corpusScreen: CorpusScreen | null = null;
 let wordsScreen: WordsScreen | null = null;
+let searchScreen: SearchScreen | null = null;
 
 export function pluralise(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
@@ -149,16 +146,6 @@ export function inputTextSourceLabel(inputTextSource: AnalysisInputSource): stri
   }
 }
 
-function appendSummaryRow(labelText: string, valueText: string): void {
-  const label = document.createElement("dt");
-  label.textContent = labelText;
-
-  const value = document.createElement("dd");
-  value.textContent = valueText;
-
-  dom.analyseProjectSummary.append(label, value);
-}
-
 function prepareSourceCount(): number | null {
   if (state.activeProject && state.projectSourceSummary === null) {
     return null;
@@ -198,31 +185,12 @@ function refreshPrepareCockpit(): void {
       : `${formatNumber(extractedCount)} text available | Processed Text previews current settings`;
 }
 
-function renderProjectSummary(): void {
-  const sourceCount = prepareSourceCount() ?? 0;
-  const fileCount = state.activeProject ? state.projectCorpusFileCount : state.allFiles.length;
-  const processedCount = processedSourceCount();
-  const extractedCount = extractedTextSourceCount();
-
-  dom.analyseProjectSummary.replaceChildren();
-  appendSummaryRow("Project", state.activeProject?.name ?? "No project open");
-  appendSummaryRow("Project language", activeProjectLanguageLabel());
-  appendSummaryRow("Sources", pluralise(sourceCount, "source"));
-  appendSummaryRow("Files loaded", pluralise(fileCount, "file"));
-  appendSummaryRow("Text available", `${extractedCount.toLocaleString()} of ${sourceCount.toLocaleString()} sources`);
-  appendSummaryRow("Processed sources", pluralise(processedCount, "source"));
-  if (state.cleanedTokenCountText) {
-    appendSummaryRow(state.activeProject ? "Source token count" : "Cleaned token count", state.cleanedTokenCountText);
-  }
-}
-
 /** Open Search with a word or phrase already searched. */
 function searchFor(query: string, caseSensitive = false): void {
-  dom.concordanceQueryInput.value = query;
-  dom.concordanceCaseSensitiveInput.checked = caseSensitive;
-  showView("search");
-  runConcordanceSearch();
-  dom.concordanceQueryInput.focus();
+  screenOfSearch().search(query, caseSensitive);
+  if (state.activeView === "search") renderSearchView();
+  else showView("search");
+  searchScreen!.focusQuery();
 }
 
 /** Open Prepare with one text selected and its processed text in the preview. */
@@ -238,16 +206,19 @@ async function openText(sourcePath: string): Promise<boolean> {
   return true;
 }
 
+/** Choose a subcorpus for Words and Search, or release it. */
+function chooseSubcorpus(index: number): void {
+  if (textChoice.scope.subcorpus === index) textChoice.chooseWhole();
+  else textChoice.chooseSubcorpus(index);
+}
+
 export function renderCorpusView(): void {
   corpusScreen ??= new CorpusScreen(dom.corpusView, {
     build: () => void handleBuildAnalysisCorpus(),
     openPrepare: () => showView("prepare"),
     search: (query) => searchFor(query),
     openText,
-    chooseSubcorpus: (index) => {
-      if (textChoice.scope.subcorpus === index) textChoice.chooseWhole();
-      else textChoice.chooseSubcorpus(index);
-    },
+    chooseSubcorpus,
   });
   corpusScreen.render({
     name: state.activeProject?.name ?? "",
@@ -268,6 +239,16 @@ function analysisScreenState(): AnalysisScreenState {
   };
 }
 
+/** The build that the questions of Words and Search are about. */
+function analysisBuild(): Build {
+  return {
+    config: state.analysisConfig!,
+    corpusVersion: state.currentCorpusVersion,
+    language: activeProjectLanguageCode(),
+    ask: askAnalysis,
+  };
+}
+
 /** Bring Words up to date if it is open. It is drawn when it is opened otherwise. */
 export function renderWordsView(): void {
   if (state.activeView !== "words") return;
@@ -281,12 +262,7 @@ export function renderWordsView(): void {
   wordsScreen.render({
     ...analysisScreenState(),
     run: currentAnalysisRun(),
-    build: {
-      config: state.analysisConfig!,
-      corpusVersion: state.currentCorpusVersion,
-      language: activeProjectLanguageCode(),
-      ask: askAnalysis,
-    },
+    build: analysisBuild(),
     scope: textChoice.scope,
     subcorpora: textChoice.subcorpora,
     annotation: currentAnnotationState(),
@@ -294,17 +270,36 @@ export function renderWordsView(): void {
   });
 }
 
-let askedScope = textChoice.scope;
+function screenOfSearch(): SearchScreen {
+  searchScreen ??= new SearchScreen(dom.searchView, {
+    build: () => void handleBuildAnalysisCorpus(),
+    openPrepare: () => showView("prepare"),
+    texts: analysedTexts,
+    chooseSubcorpus,
+    chooseScope: (scope) => textChoice.restore(scope),
+    cancel: () => void cancelConcordance(),
+  });
+  return searchScreen;
+}
 
-/** Both screens ask their questions again about the texts that are now chosen. */
+/** Bring Search up to date if it is open. It is drawn when it is opened otherwise. */
+export function renderSearchView(): void {
+  if (state.activeView !== "search") return;
+  screenOfSearch().render({
+    ...analysisScreenState(),
+    run: currentAnalysisRun(),
+    build: analysisBuild(),
+    scope: textChoice.scope,
+    subcorpora: textChoice.subcorpora,
+    project: state.activeProject?.name ?? "",
+  });
+}
+
+/** The three views follow the choice of texts. Words and Search ask their questions again. */
 function handleTextChoice(): void {
   if (state.activeView === "corpus") renderCorpusView();
   renderWordsView();
-  if (!state.analysisCorpus || askedScope === textChoice.scope) return;
-  askedScope = textChoice.scope;
-  resetConcordanceForFrequencyScopeChange();
-  markConcordanceCollocationsForAggregationChange();
-  if (dom.concordanceQueryInput.value.trim() !== "") void refreshConcordance();
+  renderSearchView();
 }
 
 /** Render the view that is open. The others render when opened. */
@@ -318,27 +313,21 @@ export function renderAnalyseWorkbench(): void {
     renderWordsView();
     return;
   }
-  renderAnalyseStatus();
-  renderAnalysisNotice();
-  renderProjectSummary();
-  renderConcordance();
+  renderSearchView();
 }
 
 function showView(view: ViewId): void {
   viewScrollPositions.set(state.activeView, VIEW_SCROLLERS[state.activeView].map((element) => element.scrollTop));
   state.activeView = view;
 
-  const analyseIsActive = view === "search";
   dom.prepareWorkbench.classList.toggle("hidden", view !== "prepare");
   dom.corpusView.classList.toggle("hidden", view !== "corpus");
   dom.wordsView.classList.toggle("hidden", view !== "words");
-  dom.analyseWorkbench.classList.toggle("hidden", !analyseIsActive);
+  dom.searchView.classList.toggle("hidden", view !== "search");
   dom.prepareWorkbench.setAttribute("aria-hidden", String(view !== "prepare"));
   dom.corpusView.setAttribute("aria-hidden", String(view !== "corpus"));
   dom.wordsView.setAttribute("aria-hidden", String(view !== "words"));
-  dom.analyseWorkbench.setAttribute("aria-hidden", String(!analyseIsActive));
-  dom.frequencySection.classList.add("hidden");
-  dom.concordanceSection.classList.toggle("hidden", view !== "search");
+  dom.searchView.setAttribute("aria-hidden", String(view !== "search"));
 
   const projectOpen = !dom.projectWorkspace.classList.contains("hidden");
   renderViewNavigation(projectOpen ? view : null);
@@ -357,6 +346,7 @@ export function resetWorkbench(): void {
   resetAnalysisBuildStateForWorkbench();
   analysisReplaced();
   wordsScreen?.reset();
+  searchScreen?.reset();
   showView("prepare");
   viewScrollPositions.clear();
 }
@@ -374,6 +364,18 @@ function handleAnnotationLayerClick(event: Event): void {
     return;
   }
   void handleAnnotationLayerAction();
+}
+
+/** The keys of Search: "/" goes to its field from any view, and the lines are read with the arrows, J and K. */
+function handleSearchKeys(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (dom.projectWorkspace.classList.contains("hidden") || document.querySelector("dialog[open], [role='dialog']:not(.hidden, [hidden])")) return;
+  if ((event.target as Element | null)?.closest("input, select, textarea, [role='menu']")) return;
+  if (event.key === "/") {
+    event.preventDefault();
+    if (state.activeView !== "search") showView("search");
+    searchScreen!.focusQuery();
+  } else if (state.activeView === "search" && searchScreen?.key(event)) event.preventDefault();
 }
 
 export function initWorkbenches(): void {
@@ -465,6 +467,8 @@ export function initWorkbenches(): void {
   dom.frequencyFilesCloseButton.addEventListener("click", closeFrequencyFilesModal);
   document.addEventListener("keydown", handleFrequencyModalKeydown);
 
+  document.addEventListener("keydown", handleSearchKeys);
+  void listen<ConcordanceProgress>("concordance-progress", ({ payload }) => searchScreen?.progress(payload));
   initTextChoice();
   textChoice.onChange(handleTextChoice);
   void initialiseAnalysisBuildState();
