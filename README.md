@@ -105,9 +105,13 @@ Repository tasks run through `cargo xtask`:
 ```sh
 cargo xtask check                 # formatting, Clippy, tests and binding drift for every part
 cargo xtask check --scope core    # one part only: core, desktop or frontend
+cargo xtask development-preflight # repository and site integrity, with witness freshness warnings
+cargo xtask release-preflight     # strict publication and release validation
 cargo xtask security              # cargo-deny and npm audit
 cargo xtask help                  # the full list of tasks
 ```
+
+Development checks report stale source witnesses without modifying the recorded provenance or bypassing asset integrity, reproducibility and website contracts. The strict publication preflight rejects stale witnesses on `main`, on pull requests targeting `main` and before the release build. Regenerate and review the affected figures or captures before publication.
 
 ## Repository layout
 
