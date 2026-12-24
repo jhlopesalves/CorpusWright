@@ -353,6 +353,13 @@ class NativeWindow:
 
         def imported():
             if self.visible("#confirm-source-import-btn"):
+                if "mixed" in directory.name:
+                    self.capture("files-to-add-light")
+                    self.script("document.querySelector('#theme-toggle').click()")
+                    wait_for(lambda: self.script("return document.documentElement.dataset.theme").endswith("dark"), "dark import dialogue")
+                    self.capture("files-to-add-dark")
+                    self.script("document.querySelector('#theme-toggle').click()")
+                    wait_for(lambda: self.script("return document.documentElement.dataset.theme").endswith("light"), "light import dialogue")
                 self.click("#confirm-source-import-btn")
             return (
                 self.visible("#preparation")
@@ -599,9 +606,18 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     wait_for(lambda: "pending OCR" in window.text(".prep-reader header"), "image-only PDF awaiting OCR")
     window.capture("03-scanned-pdf-pending")
     window.click('#preparation [data-action="ocr"]')
-    wait_for(lambda: "pending OCR" not in window.text(".prep-reader header")
-             and window.visible(".prep-reader article .file-card-body"), "actual scanned PDF extraction", 240)
+    wait_for(lambda: window.visible("#prep-extraction") and window.visible("#prep-extraction progress"), "nonmodal extraction strip")
+    window.capture("extraction-running-light")
+    window.click('[data-view="corpus"]')
+    wait_for(lambda: window.visible('[data-view="corpus"][aria-current="page"]'), "Corpus available during extraction")
+    window.click('[data-view="prepare"]')
+    window.open_source("basic.docx")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "Existing text available during extraction")
+    wait_for(lambda: window.text(".pdf-run-title").startswith("Text extracted from"), "actual scanned PDF extraction", 240)
+    window.open_source("scanned.pdf")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "completed scanned text visible")
     window.capture("04-scanned-pdf-extracted")
+    window.click("#prep-extraction button")
     window.click("#prep-tab-repeated")
     window.settled()
     wait_for(lambda: window.visible('#file-list [data-action^="bulk:"]'), "repeated material")
@@ -709,6 +725,111 @@ def panels_workflow(window: NativeWindow, directory: Path):
             window.capture(f"panel-{tab}-high-contrast-{width}")
 
 
+def pdf_dialog_workflow(window: NativeWindow, directory: Path):
+    """Read the first committed PDF while the next is still extracting, then cancel."""
+    window.resize(1200)
+    window.theme_family("wright")
+    window.theme("light")
+    window.click("#prep-tab-texts")
+    window.field('[data-field="filter"]', ".pdf")
+    window.click('[aria-label="Select born-digital.pdf"]')
+    window.click('[aria-label="Select scanned.pdf"]')
+    window.click('[data-action="handling"]')
+    wait_for(lambda: window.visible("#source-import-modal[open]"), "PDF handling dialogue")
+    window.capture("pdf-handling-light")
+    window.click('[data-group="embedded_text"]')
+    assert window.visible(".pdf-one"), "Expanded file controls"
+    window.click("#cancel-source-import-btn")
+    wait_for(lambda: not window.visible("#source-import-modal[open]"), "handling cancelled")
+    window.theme("dark")
+    window.click('[data-action="extract"]')
+    wait_for(lambda: window.visible("#source-import-modal[open]"), "PDF handling for extraction")
+    window.capture("pdf-handling-dark")
+    window.click("#confirm-source-import-extract-btn")
+    wait_for(lambda: window.visible("#prep-extraction progress") and "scanned.pdf" in window.text(".pdf-run-detail"),
+             "second PDF running", 240)
+    window.capture("extraction-running-dark")
+    def first_complete():
+        sources = json.loads((directory / ".corpuswright" / "sources.json").read_text())["sources"]
+        return any(source["file_name"] == "born-digital.pdf" and source["status"].startswith("text_extracted") for source in sources)
+    wait_for(first_complete, "first source committed before the second finished")
+    wait_for(lambda: window.script("""
+        const source = document.querySelector('[aria-label="Select born-digital.pdf"]');
+        return source && !source.closest(".prep-source").innerText.includes("Extracting text");
+    """), "first PDF no longer marked extracting")
+    window.open_source("born-digital.pdf")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "first completed PDF readable")
+    assert window.visible("#prep-extraction progress"), "Second extraction ended before progressive reading"
+    window.click("#prep-extraction button")
+    wait_for(lambda: window.text(".pdf-run-title").startswith("Extraction cancelled."), "cooperative cancellation", 240)
+    assert first_complete(), "Cancelling the second file removed the completed first file"
+    window.capture("extraction-cancelled-dark")
+    window.click("#prep-extraction button")
+
+    # A file can disappear after registration. The command must report the
+    # failure without losing the first successfully extracted PDF.
+    extra = Path.home() / "cw-pdf-failure.pdf"
+    extra.write_bytes((directory / "born-digital.pdf").read_bytes())
+    try:
+        if window.visible('[data-action="clear"]'):
+            window.click('[data-action="clear"]')
+        window.click('[data-action="add"]')
+        window.folder_chooser('[data-action="files"]', extra)
+        wait_for(lambda: window.visible("#source-import-modal[open]"), "new PDF import")
+        window.click("#confirm-source-import-btn")
+        window.field('[data-field="filter"]', extra.name)
+        selector = f'[aria-label="Select {extra.name}"]'
+        wait_for(lambda: window.visible(selector), "new PDF registered")
+        window.click(selector)
+        extra.unlink()
+        window.click('[data-action="extract"]')
+        wait_for(lambda: window.visible("#source-import-modal[open]"), "handling for missing PDF")
+        window.click("#confirm-source-import-extract-btn")
+        wait_for(lambda: window.text(".pdf-run-title").startswith("Extraction stopped."), "actual missing PDF failure", 120)
+        assert first_complete(), "Failed PDF affected a committed text"
+        sources = json.loads((directory / ".corpuswright" / "sources.json").read_text())["sources"]
+        assert any(source["file_name"] == extra.name and source["status"] == "failed" for source in sources)
+        window.capture("extraction-failed-dark")
+    finally:
+        extra.unlink(missing_ok=True)
+    window.close_project()
+
+
+def project_language_workflow(window: NativeWindow):
+    """Open an actual version-one project, cancel, then save its language."""
+    root = Path.home() / "cw-settings-legacy"
+    metadata = root / ".corpuswright"
+    metadata.mkdir(parents=True, exist_ok=True)
+    manifest = metadata / "project.json"
+    original = json.dumps({
+        "project_version": 1, "name": "Legacy Corpus", "root_path": str(root),
+        "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T00:00:00Z",
+        "source_roots": [], "notes": "Legacy fixture",
+    })
+    manifest.write_text(original)
+    for theme in ("light", "dark"):
+        window.theme(theme)
+        window.click("#app-menu-button")
+        window.folder_chooser("#menu-open-project", root)
+        wait_for(lambda: window.visible("#project-language-upgrade-modal[open]"), "language upgrade")
+        assert window.script("return document.querySelector('#confirm-project-language-upgrade-btn').disabled")
+        window.capture("project-language-" + theme)
+        if theme == "light":
+            window.click("#cancel-project-language-upgrade-btn")
+            wait_for(lambda: not window.visible("#project-language-upgrade-modal[open]"), "language upgrade cancelled")
+            assert manifest.read_text() == original, "Cancelling changed language metadata"
+        else:
+            window.click("#project-language-upgrade-select")
+            xdotool("key", "Home", "Down", "Down", "Return")
+            wait_for(lambda: window.script("return document.querySelector('#project-language-upgrade-select').value === 'fr'"), "French selected")
+            window.click("#confirm-project-language-upgrade-btn")
+            wait_for(lambda: window.text("#app-menu-project") == "Legacy Corpus", "legacy project opened")
+            assert json.loads(manifest.read_text())["language"] == "fr"
+            window.close_project()
+    window.theme("light")
+    print("PDF handling, progressive extraction, cancellation and language upgrade checked", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
@@ -727,6 +848,8 @@ def main():
         window.resize(1200)
         mixed_workflow(window, args.mixed)
         panels_workflow(window, args.mixed)
+        pdf_dialog_workflow(window, args.mixed)
+        project_language_workflow(window)
         print("Native Prepare workflow passed.", flush=True)
     except Exception:
         try:

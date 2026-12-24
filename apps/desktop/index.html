@@ -152,6 +152,11 @@
             </div>
             <div class="prep-tools"></div>
           </div>
+          <div id="prep-extraction" class="prep-extraction" hidden>
+            <div role="status"><b class="pdf-run-title"></b><small class="pdf-run-detail"></small><small class="pdf-run-warning"></small></div>
+            <progress max="1" aria-label="PDF extraction progress"></progress>
+            <button type="button" class="prep-plain">Cancel</button>
+          </div>
           <div class="prep-alert" hidden><span role="alert"></span><button data-action="dismiss" aria-label="Close error">×</button></div>
           <div class="prep-stage">
             <div id="file-list" role="tabpanel" aria-labelledby="prep-tab-texts"></div>
@@ -640,168 +645,28 @@
       </div>
     </div>
 
-    <!-- Project Language Upgrade Modal -->
-    <div id="project-language-upgrade-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="project-language-upgrade-title" aria-describedby="project-language-upgrade-description">
-      <div class="modal-content project-language-upgrade-modal-content">
-        <button
-          id="btn-close-project-language-upgrade-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Project Language Upgrade"
-        >
-          &times;
-        </button>
-        <h2 id="project-language-upgrade-title">Project language required</h2>
-        <p id="project-language-upgrade-description" class="modal-description">
-          Choose the language for this project before CorpusWright opens it.
-        </p>
-        <p id="project-language-upgrade-path" class="project-language-upgrade-path"></p>
-
-        <label class="project-language-upgrade-field" for="project-language-upgrade-select">
-          <span>Project language</span>
-          <select id="project-language-upgrade-select" class="settings-select">
+    <dialog id="project-language-upgrade-modal" class="pdf-dialog project-language-dialog" aria-labelledby="project-language-upgrade-title" aria-describedby="project-language-upgrade-description">
+      <form method="dialog">
+        <h2 id="project-language-upgrade-title">Project language</h2>
+        <p id="project-language-upgrade-description" class="pdf-lead">No language is recorded in this project. The language determines stopwords, stemming and annotation.</p>
+        <p id="project-language-upgrade-path" class="pdf-path"></p>
+        <label class="pdf-language-field">Language
+          <select id="project-language-upgrade-select" class="settings-select" required>
+            <option value="">Select</option>
             <option value="en">English</option>
             <option value="fr">French</option>
             <option value="pt">Portuguese</option>
           </select>
         </label>
+        <footer>
+          <p id="project-language-upgrade-status" role="status"></p>
+          <button id="cancel-project-language-upgrade-btn" class="pdf-plain" type="button">Cancel</button>
+          <button id="confirm-project-language-upgrade-btn" class="pdf-primary" type="button" disabled>Save and open</button>
+        </footer>
+      </form>
+    </dialog>
 
-        <div class="modal-actions">
-          <span id="project-language-upgrade-status" class="project-create-status"></span>
-          <button id="cancel-project-language-upgrade-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-project-language-upgrade-btn" class="primary-btn" type="button" disabled>Save Language</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Source Import Modal -->
-    <div id="source-import-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="source-import-title" aria-describedby="source-import-description">
-      <div class="modal-content source-import-modal-content">
-        <button
-          id="btn-close-source-import-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Import sources"
-        >
-          &times;
-        </button>
-        <h2 id="source-import-title">Import sources</h2>
-        <p id="source-import-description" class="modal-description">
-          CorpusWright inspected the selected files. Importing registers them in the project and stores how PDFs should be handled. Text extraction/OCR and cleaning are separate steps.
-        </p>
-
-        <p id="source-import-summary" class="source-import-summary"></p>
-        <div id="source-import-groups" class="source-import-groups"></div>
-
-        <section id="source-import-pdf-handling" class="source-import-pdf-handling hidden" aria-label="PDF handling">
-          <div class="source-import-section-header">
-            <h3>PDF handling</h3>
-            <button id="source-import-reset-pdf-handling" class="secondary-btn" type="button">Reset all to recommended</button>
-          </div>
-          <p id="source-import-pdf-scope" class="source-import-help"></p>
-          <div id="source-import-pdf-recommendations" class="source-import-recommendations"></div>
-          <div id="source-import-pdf-group-controls" class="source-import-pdf-group-controls"></div>
-          <label id="source-import-ocr-quality-row" class="source-import-ocr-quality-row" for="source-import-ocr-quality">
-            <span>OCR quality for OCR-based PDF handling</span>
-            <select id="source-import-ocr-quality" class="settings-select">
-              <option value="Fast">Fast</option>
-              <option value="Balanced">Balanced</option>
-              <option value="HighQuality">High quality</option>
-            </select>
-            <span id="source-import-ocr-quality-help" class="source-import-help"></span>
-          </label>
-        </section>
-
-        <div id="source-import-list" class="source-import-list"></div>
-
-        <div class="modal-actions">
-          <span id="source-import-status" class="source-import-status"></span>
-          <button id="cancel-source-import-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-source-import-btn" class="secondary-btn" type="button">Import only</button>
-          <button id="confirm-source-import-extract-btn" class="primary-btn" type="button">Import and Extract Text</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- PDF Intake Modal -->
-    <div id="pdf-intake-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="pdf-intake-title" aria-describedby="pdf-intake-description">
-      <div class="modal-content pdf-intake-modal-content">
-        <button
-          id="btn-close-pdf-intake-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close PDF Intake"
-        >
-          &times;
-        </button>
-        <h2 id="pdf-intake-title">Extract/OCR selected PDFs</h2>
-        <p id="pdf-intake-description" class="modal-description">
-          Using stored PDF handling. Diagnostics check embedded text availability, OCR resources, page counts and
-          extraction risk before text extraction.
-        </p>
-
-        <div id="pdf-intake-stored-handling" class="pdf-intake-stored-handling">
-          <div>
-            <h3>Using stored handling</h3>
-            <p id="pdf-intake-stored-handling-summary"></p>
-            <ul id="pdf-intake-stored-handling-list"></ul>
-          </div>
-        </div>
-
-        <div id="pdf-intake-audit-panel" class="pdf-intake-audit-panel hidden">
-          <h3>PDF diagnostics</h3>
-          <p id="pdf-intake-audit-summary" class="pdf-intake-audit-summary"></p>
-          <div id="pdf-intake-audit-results" class="pdf-intake-audit-results"></div>
-        </div>
-
-        <div id="pdf-intake-materialization-panel" class="pdf-intake-materialization-panel hidden" aria-live="polite">
-          <div class="pdf-intake-materialization-row">
-            <span>PDF handling</span>
-            <strong id="pdf-intake-materialization-profile"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Method</span>
-            <strong id="pdf-intake-materialization-method"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>File</span>
-            <strong id="pdf-intake-materialization-file"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Page</span>
-            <strong id="pdf-intake-materialization-page"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Elapsed</span>
-            <strong id="pdf-intake-materialization-elapsed"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Estimated remaining</span>
-            <strong id="pdf-intake-materialization-remaining"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Speed</span>
-            <strong id="pdf-intake-materialization-speed"></strong>
-          </div>
-          <div class="pdf-intake-materialization-progress" aria-hidden="true">
-            <div id="pdf-intake-materialization-progress-fill"></div>
-          </div>
-          <div id="pdf-intake-materialization-warning-row" class="pdf-intake-materialization-row hidden">
-            <span>Latest warning</span>
-            <strong id="pdf-intake-materialization-warning"></strong>
-          </div>
-        </div>
-
-        <div class="modal-actions">
-          <span id="pdf-intake-status" class="pdf-intake-status"></span>
-          <button id="cancel-pdf-intake-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="load-pdf-intake-files-btn" class="primary-btn hidden" type="button">Extract text now</button>
-        </div>
-      </div>
-    </div>
+    <dialog id="source-import-modal" class="pdf-dialog" aria-labelledby="source-import-title"></dialog>
 
   </div>
   <script type="module" src="/src/main.ts"></script>

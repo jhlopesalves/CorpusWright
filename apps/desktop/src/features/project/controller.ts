@@ -13,6 +13,7 @@ import {
   registerFolderForActiveProject,
 } from "../prepare/corpus/controller";
 import { dom } from "../../app/dom";
+import { cancelAndWaitForExtraction } from "../prepare/corpus/extraction";
 import { closeAppMenu } from "../../app/theme";
 import { loadProjectSourcesForActiveProject, projectSourceTotalCount } from "../prepare/sources";
 import { state, type ActiveProject } from "../../app/state";
@@ -363,6 +364,7 @@ async function createProject(): Promise<void> {
   const files = [...draft.intake.files];
   setBusy(true);
   try {
+    await cancelAndWaitForExtraction();
     setWelcomeStatus("Creating project…");
     const project = await invoke<ActiveProject>("create_corpus_project_command", { request });
     await activateProject(project, false);
@@ -387,7 +389,7 @@ function updateProjectLanguageUpgradeConfirmState(): void {
 }
 
 function closeProjectLanguageUpgradeDialog(language: ProjectLanguage | null): void {
-  dom.projectLanguageUpgradeModal.classList.add("hidden");
+  if (dom.projectLanguageUpgradeModal.open) dom.projectLanguageUpgradeModal.close();
   const resolve = projectLanguageUpgradeResolve;
   projectLanguageUpgradeResolve = null;
   resolve?.(language);
@@ -398,11 +400,12 @@ function showProjectLanguageUpgradeDialog(projectPath: string): Promise<ProjectL
     closeProjectLanguageUpgradeDialog(null);
   }
   renderLanguageOptions(dom.projectLanguageUpgradeSelect);
-  dom.projectLanguageUpgradeSelect.selectedIndex = -1;
+  dom.projectLanguageUpgradeSelect.prepend(new Option("Select", ""));
+  dom.projectLanguageUpgradeSelect.value = "";
   dom.projectLanguageUpgradePath.textContent = projectPath;
   dom.projectLanguageUpgradeStatus.textContent = "";
   updateProjectLanguageUpgradeConfirmState();
-  dom.projectLanguageUpgradeModal.classList.remove("hidden");
+  dom.projectLanguageUpgradeModal.showModal();
   dom.projectLanguageUpgradeSelect.focus();
 
   return new Promise((resolve) => {
@@ -421,6 +424,7 @@ async function upgradeProjectLanguage(path: string): Promise<ActiveProject | nul
 }
 
 async function openProjectFromPath(path: string, scanSourceRoot: boolean): Promise<void> {
+  await cancelAndWaitForExtraction();
   let project: ActiveProject | null = null;
   try {
     project = await invoke<ActiveProject>("open_corpus_project_command", { path });
@@ -490,11 +494,14 @@ async function handleOpenFolderAsProject(): Promise<void> {
 
 async function handleCloseProject(): Promise<void> {
   const generation = ++projectActivationGeneration;
+  setBusy(true);
   try {
+    await cancelAndWaitForExtraction();
     await invoke("clear_corpus_command");
   } catch (error) {
     dom.statusBar.textContent = `Close project warning: ${formatError(error)}`;
   }
+  setBusy(false);
   if (generation !== projectActivationGeneration) return;
   clearDecisions();
   state.activeProject = null;
@@ -599,7 +606,7 @@ export function initProjectEntry(): void {
   }).catch(() => {});
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !dom.welcomeScreen.classList.contains("hidden")
-      && dom.projectLanguageUpgradeModal.classList.contains("hidden")
+      && !dom.projectLanguageUpgradeModal.open
       && !busy && !choosing) cancelProjectStart();
   });
   dom.projectLanguageUpgradeSelect.addEventListener("change", () => {
@@ -608,8 +615,14 @@ export function initProjectEntry(): void {
   dom.projectLanguageUpgradeCancel.addEventListener("click", () => {
     closeProjectLanguageUpgradeDialog(null);
   });
-  dom.projectLanguageUpgradeCloseTop.addEventListener("click", () => {
+  dom.projectLanguageUpgradeModal.addEventListener("cancel", event => {
+    event.preventDefault();
     closeProjectLanguageUpgradeDialog(null);
+  });
+  dom.projectLanguageUpgradeModal.querySelector("form")!.addEventListener("submit", event => {
+    event.preventDefault();
+    const language = projectLanguageFromValue(dom.projectLanguageUpgradeSelect.value);
+    if (language !== null) closeProjectLanguageUpgradeDialog(language);
   });
   dom.projectLanguageUpgradeConfirm.addEventListener("click", () => {
     const language = projectLanguageFromValue(dom.projectLanguageUpgradeSelect.value);
