@@ -7,7 +7,7 @@ import type { RepeatedArtifactScanProgress } from "../../../generated/RepeatedAr
 import { analysisStatus, handleBuildAnalysisCorpus } from "../../analyse/workbench/build";
 import { saveProjectCleaningConfig } from "../cleaning/project-settings";
 import { effectiveCleaningConfig } from "../cleaning/effective-config";
-import { syncDecisionsWithActiveRules } from "../repeated-artifacts/controller";
+import { syncDecisionsWithActiveRules } from "../cleaning/finder-decisions";
 import { loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
 import { invoke, listen } from "../ipc";
 import { clearProjectSourceSelection, loadProjectSourcesForActiveProject,

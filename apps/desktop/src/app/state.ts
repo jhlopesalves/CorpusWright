@@ -4,12 +4,11 @@
  * Corpus versions and feature request generations guard asynchronous work. Feature controllers own
  * mutation and reset boundaries; this module owns the aggregate identity only.
  */
-import type { CleaningConfig, RemovalRule, ReplacementRule } from "../generated/CleaningConfig.js";
+import type { CleaningConfig } from "../generated/CleaningConfig.js";
 import { createDefaultCleaningConfig } from "../features/prepare/cleaning/config";
 import type { DocumentRecord } from "../generated/DocumentRecord.js";
 import type { ProjectSource } from "../generated/ProjectSource.js";
 import type { ProjectSourceSummary } from "../generated/ProjectSourceSummary.js";
-import type { RepeatedArtifactCandidate } from "../generated/RepeatedArtifactCandidate.js";
 import type { SearchResult } from "../generated/SearchResult.js";
 import type { CorpusOverview } from "../features/analyse/ipc";
 import type { ActiveProject } from "../generated/ActiveProject.js";
@@ -62,9 +61,6 @@ export const state = {
   currentPreviewOffset: 0,
   isFetchingPreview: false,
   activeCleaningConfig: createDefaultCleaningConfig() as CleaningConfig,
-  tempRemovePatterns: [] as string[],
-  tempRemovalRules: [] as RemovalRule[],
-  tempReplacePatterns: [] as ReplacementRule[],
   currentMatchIndex: -1,
   currentSearchQuery: "",
   lastSearchedQuery: "",
@@ -74,7 +70,4 @@ export const state = {
   pendingSearchNavigation: 0 as -1 | 0 | 1,
   searchDebounceTimer: undefined as number | undefined,
   lastSearchResult: null as SearchResult | null,
-  lastScanCandidates: [] as RepeatedArtifactCandidate[],
-  scanWasProcessed: false,
-  removalCountAtScanStart: 0,
 };

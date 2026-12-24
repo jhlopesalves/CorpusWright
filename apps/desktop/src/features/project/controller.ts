@@ -27,11 +27,9 @@ import {
   projectLanguageLabel,
 } from "./creation-dialog";
 import { IntakeDraft, intakeSummary, type ProjectIntake } from "./intake";
-import { clearDecisions, loadDecisionsForProject } from "../prepare/repeated-artifacts/controller";
+import { clearDecisions, loadDecisionsForProject } from "../prepare/cleaning/finder-decisions";
 import { createDefaultCleaningConfig } from "../prepare/cleaning/config";
 import { readProjectCleaningConfig } from "../prepare/cleaning/project-settings";
-import { syncDraftCustomRemovalsFromConfig } from "../prepare/cleaning/custom-removals";
-import { syncInitialSettingsControls } from "../../app/settings-modal";
 import { formatRemovalRuleMigrationSummary } from "../prepare/cleaning/removal-rule-migration.ts";
 import { resetWorkbench, refreshAnalyseWorkbench } from "../analyse/workbench";
 import { updateWordCount } from "../prepare/corpus/word-count";
@@ -162,10 +160,6 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   state.activeProject = project;
   state.analysisCorpus = null;
   state.activeCleaningConfig = config;
-  syncDraftCustomRemovalsFromConfig(config);
-  syncInitialSettingsControls();
-  dom.settingsModal.classList.add("hidden");
-  dom.customRemovalInput.value = "";
   const decisionMigration = await loadDecisionsForProject(project.rootPath);
   if (generation !== projectActivationGeneration || state.activeProject !== project) return;
   hideProjectStart();
@@ -514,10 +508,6 @@ async function handleCloseProject(): Promise<void> {
   window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
   state.analysisCorpus = null;
   state.activeCleaningConfig = createDefaultCleaningConfig();
-  syncDraftCustomRemovalsFromConfig(state.activeCleaningConfig);
-  syncInitialSettingsControls();
-  dom.settingsModal.classList.add("hidden");
-  dom.customRemovalInput.value = "";
   state.projectSources = [];
   state.projectSourceSummary = null;
   state.projectSourceQuerySummary = null;

@@ -26,14 +26,11 @@ import {
 } from "./features/prepare/preview/controller";
 import { initProjectEntry } from "./features/project/controller";
 import { handlePreviewTabChanged, initSearch } from "./features/prepare/search";
-import { syncInitialSettingsControls } from "./app/settings-modal";
 import { initAppChrome, initThemeToggle } from "./app/theme";
 import { initWorkbenches } from "./features/analyse/workbench";
 import { updateWordCount } from "./features/prepare/corpus/word-count";
 
 function init(): void {
-  syncInitialSettingsControls();
-
   initCorpusHandlers({
     updateWordCount,
   });

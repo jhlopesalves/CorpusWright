@@ -40,9 +40,6 @@ export function initAppChrome(): void {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     closeAppMenu(true);
-    if (!dom.settingsModal.classList.contains("hidden")) {
-      dom.settingsModal.classList.add("hidden");
-    }
   });
 
   const splitter = dom.sidebarSplitter;

@@ -184,7 +184,6 @@ export function clearStateForLoad(): void {
   state.focusedProjectSourceId = null;
   state.focusedProjectSourceOffset = null;
   state.projectSourcePreviewScrollTop = 0;
-  state.lastScanCandidates = [];
   dom.previewContent.textContent = "Select files from the left panel to preview their contents.";
   dom.processedPreviewContent.textContent = "Select files from the left panel to preview processed text.";
   dom.corpusSummary.replaceChildren();
