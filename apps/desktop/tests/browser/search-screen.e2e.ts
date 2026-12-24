@@ -67,6 +67,35 @@ describe("the Search screen", () => {
     expect(await browser.execute(() => document.activeElement!.className)).toContain("collocate");
   });
 
+  it("follows the text size and leaves the keys of Settings alone, with the panel beside the lines", async () => {
+    await ask("garden");
+    await screen().$(".view-tabs").$("button=Lines").click();
+    await expect(line(0)).toBeDisplayed();
+    await $("#settings-button").click();
+    await line(0).click();
+    await expect(line(0)).toHaveAttribute("aria-selected", "true");
+    const setSize = (size: number) => browser.execute((value) => {
+      const slider = document.querySelector<HTMLInputElement>("#settings-size")!;
+      slider.value = String(value);
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    }, size);
+    for (const size of [20, 12, 16]) {
+      await setSize(size);
+      await browser.waitUntil(() => browser.execute((height) => {
+        const [first, second] = [0, 1].map((index) => document.querySelector(`.lines-list [data-line="${index}"]`)!.getBoundingClientRect());
+        return Math.abs(second.top - first.top - height) < 0.5 && Math.abs(first.height - height) < 0.5;
+      }, 2 * size), { timeoutMsg: `the lines did not follow a text size of ${size}` });
+    }
+    await browser.execute(() => document.querySelector<HTMLElement>("#settings-appearance")!.focus());
+    await browser.keys("ArrowDown");
+    await expect(line(0)).toHaveAttribute("aria-selected", "true");
+    await browser.keys("Escape");
+    await expect($("#settings")).not.toBeDisplayed();
+    await expect(reader()).toBeDisplayed();
+    await browser.keys("Escape");
+    await expect(reader()).not.toBeDisplayed();
+  });
+
   it("goes to its field with / from any other view", async () => {
     for (const name of ["prepare", "corpus", "words"] as const) {
       await view(name).click();

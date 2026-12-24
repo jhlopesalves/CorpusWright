@@ -109,7 +109,13 @@ export class Reader {
     const written = (paragraphs: Node[][]): HTMLElement[] =>
       paragraphs.filter((parts) => parts.length > 0).map((parts) => html("p", {}, ...parts));
     this.#article.replaceChildren(...written(before.slice(0, -1)), middle, ...written(after.slice(1)));
-    this.#article.scrollTop = here.offsetTop - this.#article.offsetTop - this.#article.clientHeight * 0.38;
+    this.centre();
+  }
+
+  /** Bring the occurrence into view, a little above the middle. */
+  centre(): void {
+    const here = this.#article.querySelector<HTMLElement>(".is-here");
+    if (here) this.#article.scrollTop = here.offsetTop - this.#article.offsetTop - this.#article.clientHeight * 0.38;
   }
 
   /** The paragraphs of one side of the occurrence, with the other occurrences marked. */

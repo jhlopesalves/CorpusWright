@@ -47,7 +47,7 @@ export function drawDispersion(
   const unit = Number(per);
   const small = width < 620 * scale;
   const named = groups.some(({ name }) => name !== "");
-  const left = (named ? small ? 104 : 190 : small ? 92 : 130) * scale;
+  const left = (named ? small ? 118 : 190 : small ? 92 : 130) * scale;
   const right = width - 26 * scale;
   const row = 74 * scale;
   const top = 26 * scale;
