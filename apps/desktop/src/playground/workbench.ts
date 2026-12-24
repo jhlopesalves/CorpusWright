@@ -160,8 +160,8 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
 async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;bytes:ArrayBuffer}>;rejected:string[];route:Route}){
   own=true;item=null;name="Texts from this computer";language=data.language;route=initial("local");ready=false;building=true;
   document.documentElement.dataset.ownTexts="true";
-  document.getElementById("playground-close")!.textContent="Texts from this computer ×";
-  document.getElementById("playground-close")!.setAttribute("aria-label","Close texts from this computer");
+  document.getElementById("playground-close")!.textContent="Texts from this computer";
+  document.getElementById("playground-close")!.setAttribute("title","Close texts from this computer");
   dom.appMenuButton.parentElement!.hidden=true;
   setTextAttributions(new Map());annot={kind:"unavailable"};render();
   try{

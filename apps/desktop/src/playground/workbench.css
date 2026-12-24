@@ -23,6 +23,10 @@
 .playground-mark { color: var(--cw-frame-name); text-decoration: none; }
 #playground-close { flex: 0 0 auto; }
 #playground-close::after { display: none; }
+.frame-bar #playground-close[aria-pressed="true"] {
+  background: var(--cw-frame-current-line);
+  color: var(--cw-frame-bar);
+}
 #playground-text { width: min(850px, 95vw); max-height: 88vh; padding: 1.5rem; background: var(--cw-surface); color: var(--cw-text); }
 #playground-text header { display:flex; justify-content:space-between; align-items:start; gap:1rem; }
 #playground-text article { max-height: 58vh; overflow:auto; white-space:pre-wrap; line-height:1.65; }
