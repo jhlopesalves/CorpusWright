@@ -560,7 +560,7 @@
 .search-collocates {
   --corpus-part-colour: var(--cw-corpus-accent);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(calc(380px * var(--cw-font-scale)), 35vw, calc(560px * var(--cw-font-scale)));
+  grid-template-columns: minmax(0, 1fr) clamp(calc(380px * max(1, var(--cw-font-scale))), 35vw, calc(560px * max(1, var(--cw-font-scale))));
   grid-template-rows: minmax(0, 1fr);
 }
 
