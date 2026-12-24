@@ -8,12 +8,20 @@ use corpuswright_core::text::profile::KNOWN_INLINE_PATTERNS;
 use serde::Serialize;
 use std::path::PathBuf;
 
+/// Markup left inside a line, with the text it stands for and its occurrences.
+#[derive(Debug, PartialEq, Serialize)]
+pub(crate) struct InlineMarkup {
+    pattern: &'static str,
+    replacement: &'static str,
+    count: usize,
+}
+
 /// Occurrences of the custom exclusions, in the order of the settings, and of the
-/// known inline markup that the texts contain.
+/// known inline markup, in the order in which it can be replaced.
 #[derive(Debug, PartialEq, Serialize)]
 pub(crate) struct LiteralCounts {
     custom: Vec<usize>,
-    markup: Vec<(&'static str, usize)>,
+    markup: Vec<InlineMarkup>,
 }
 
 #[tauri::command(async)]
@@ -40,7 +48,7 @@ pub(crate) fn preparation_literal_counts_command(
     }
     Ok(LiteralCounts {
         custom,
-        markup: found(&markup),
+        markup: inline_markup(&markup),
     })
 }
 
@@ -53,19 +61,43 @@ fn add_counts(text: &str, patterns: &[impl AsRef<str>], counts: &mut [usize]) {
     }
 }
 
-/// The known inline markup with at least one occurrence.
-fn found(counts: &[usize]) -> Vec<(&'static str, usize)> {
-    KNOWN_INLINE_PATTERNS
+/// Pairs the known inline markup with its text and its count.
+///
+/// The ampersand comes last: `&amp;lt;` is the text `&lt;`, and not a sign to decode again.
+fn inline_markup(counts: &[usize]) -> Vec<InlineMarkup> {
+    let mut markup: Vec<_> = KNOWN_INLINE_PATTERNS
         .iter()
         .copied()
         .zip(counts.iter().copied())
-        .filter(|(_, count)| *count > 0)
-        .collect()
+        .map(|(pattern, count)| InlineMarkup {
+            pattern,
+            replacement: replacement(pattern),
+            count,
+        })
+        .collect();
+    markup.sort_by_key(|entry| entry.pattern == AMPERSAND);
+    markup
+}
+
+const AMPERSAND: &str = "&amp;";
+
+/// The text that known inline markup stands for. A line break becomes a space, which keeps the
+/// words on its two sides apart and the lines of the text as they are.
+fn replacement(pattern: &str) -> &'static str {
+    match pattern {
+        AMPERSAND => "&",
+        "&lt;" => "<",
+        "&gt;" => ">",
+        "&quot;" => "\"",
+        "&apos;" => "'",
+        _ => " ",
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use corpuswright_core::{ReplacementRule, clean_text};
 
     #[test]
     fn exact_non_overlapping_matches_do_not_cross_text_boundaries() {
@@ -77,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn each_known_markup_is_counted_as_written_and_absent_markup_is_left_out() {
+    fn each_known_markup_is_counted_as_written() {
         let mut counts = [0; KNOWN_INLINE_PATTERNS.len()];
         for (index, pattern) in KNOWN_INLINE_PATTERNS.iter().enumerate() {
             add_counts(
@@ -86,17 +118,37 @@ mod tests {
                 &mut counts,
             );
         }
-        let expected: Vec<_> = KNOWN_INLINE_PATTERNS.iter().copied().zip(1..).collect();
-        assert_eq!(expected.len(), 12);
-        assert_eq!(found(&counts), expected);
+        let markup = inline_markup(&counts);
+        assert_eq!(markup.len(), KNOWN_INLINE_PATTERNS.len());
+        for (index, pattern) in KNOWN_INLINE_PATTERNS.iter().enumerate() {
+            let entry = markup.iter().find(|entry| entry.pattern == *pattern);
+            assert_eq!(entry.unwrap().count, index + 1);
+        }
 
         let mut counts = [0; KNOWN_INLINE_PATTERNS.len()];
-        add_counts(
-            "One<br>two<br>three&nbsp;four & five < six",
-            KNOWN_INLINE_PATTERNS,
-            &mut counts,
+        let text = "One<br>two<br>three&nbsp;four & five < six";
+        add_counts(text, KNOWN_INLINE_PATTERNS, &mut counts);
+        assert_eq!(counts.iter().sum::<usize>(), 3);
+    }
+
+    #[test]
+    fn replaced_markup_keeps_words_apart_and_is_decoded_once() {
+        let config = CleaningConfig {
+            replace_patterns: inline_markup(&[0; KNOWN_INLINE_PATTERNS.len()])
+                .into_iter()
+                .map(|entry| ReplacementRule {
+                    pattern: entry.pattern.to_string(),
+                    replacement: entry.replacement.to_string(),
+                })
+                .collect(),
+            ..CleaningConfig::default()
+        };
+        assert_eq!(
+            clean_text(
+                "One<br>two<BR />three&nbsp;four\nR&amp;D &lt;b&gt; &quot;it&apos;s&quot; &amp;lt; & <i>",
+                &config
+            ),
+            "One two three four\nR&D <b> \"it's\" &lt; & <i>"
         );
-        assert_eq!(found(&counts), [("<br>", 2), ("&nbsp;", 1)]);
-        assert!(found(&[0; KNOWN_INLINE_PATTERNS.len()]).is_empty());
     }
 }
