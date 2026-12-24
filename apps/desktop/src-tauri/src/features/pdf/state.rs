@@ -4,12 +4,13 @@ use corpuswright_core::preparation::cleaning::{PdfOcrQuality, PdfTextSource};
 use corpuswright_core::sources::pdf::PdfPageRangeResult;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::RwLock;
+use std::sync::{Mutex, RwLock};
 
 const PDF_PAGE_RANGE_CACHE_RESOURCE: &str = "PDF page-range cache";
 
 pub(crate) struct PdfIntakeState {
     pub(crate) cancel: ActiveCancellation,
+    pub(crate) extraction: Mutex<()>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
