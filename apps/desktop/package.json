@@ -12,7 +12,7 @@
     "build:browser-test": "tsc && VITE_BROWSER_WORKFLOW=1 vite build",
     "test": "cd ../.. && node --experimental-strip-types --test apps/desktop/tests/*.test.ts",
     "test:dom": "vitest run",
-    "test:browser": "npm run build:browser-test && start-test preview http://127.0.0.1:4173 'wdio run wdio.browser.conf.ts'",
+    "test:browser": "npm run build:browser-test && start-test 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort' http://127.0.0.1:4173 'wdio run wdio.browser.conf.ts'",
     "test:native": "wdio run wdio.native.conf.ts",
     "check": "npm run build && npm run test && npm run test:dom && npm run check:theme-tokens && npm run check:theme-contrast && npm run check:style-ownership && npm run check:visual-contracts",
     "check:theme-tokens": "node scripts/check-theme-tokens.mjs",

@@ -1,70 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { bindModalVisibility } from "../../src/app/modal";
-import { bindProjectCreationMetadataControls } from "../../src/features/project/creation-dialog";
+import { projectCreationMetadataIsValid } from "../../src/features/project/creation-dialog";
 
-describe("project creation metadata dialog", () => {
-  beforeEach(() => {
-    document.body.innerHTML = `
-      <input id="name">
-      <select id="language"><option value=""></option><option value="en">English</option></select>
-      <button id="confirm">Create</button>
-      <button id="cancel">Cancel</button>
-      <p id="status"></p>
-    `;
-  });
-
-  it("validates DOM input and submits only a complete draft", () => {
+describe("project creation metadata form", () => {
+  it("requires the actual form values and a selected folder", () => {
+    document.body.innerHTML = `<form><input id="name" required><select id="language" required>
+      <option value="">Select</option><option value="en">English</option></select></form>`;
     const name = document.querySelector<HTMLInputElement>("#name")!;
     const language = document.querySelector<HTMLSelectElement>("#language")!;
-    const confirm = document.querySelector<HTMLButtonElement>("#confirm")!;
-    const submit = vi.fn();
-    const cancel = vi.fn();
-    bindProjectCreationMetadataControls(
-      {
-        name,
-        language,
-        confirm,
-        cancel: document.querySelector("#cancel")!,
-        status: document.querySelector("#status")!,
-      },
-      submit,
-      cancel,
-    );
-
-    expect(confirm.disabled).toBe(true);
+    const valid = (folder: string) => projectCreationMetadataIsValid({ name: name.value, language: language.value, folder });
+    expect(valid("/project")).toBe(false);
     name.value = "Synthetic study";
-    name.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    expect(confirm.disabled).toBe(true);
+    expect(valid("/project")).toBe(false);
     language.value = "en";
-    language.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(confirm.disabled).toBe(false);
-    confirm.click();
-    expect(submit).toHaveBeenCalledOnce();
-    document.querySelector<HTMLButtonElement>("#cancel")!.click();
-    expect(cancel).toHaveBeenCalledOnce();
-  });
-});
-
-describe("settings modal visibility", () => {
-  it("opens and closes from both real close controls", () => {
-    document.body.innerHTML = `
-      <button id="open">Settings</button><section id="modal" class="hidden">
-      <button id="cancel">Cancel</button><button id="top">Close</button></section>
-    `;
-    const modal = document.querySelector<HTMLElement>("#modal")!;
-    bindModalVisibility(
-      {
-        modal,
-        open: document.querySelector("#open")!,
-        close: [document.querySelector("#cancel")!, document.querySelector("#top")!],
-      },
-      () => modal.classList.remove("hidden"),
-      () => modal.classList.add("hidden"),
-    );
-    document.querySelector<HTMLButtonElement>("#open")!.click();
-    expect(modal.classList.contains("hidden")).toBe(false);
-    document.querySelector<HTMLButtonElement>("#top")!.click();
-    expect(modal.classList.contains("hidden")).toBe(true);
+    expect(valid("")).toBe(false);
+    expect(valid("/project")).toBe(true);
   });
 });

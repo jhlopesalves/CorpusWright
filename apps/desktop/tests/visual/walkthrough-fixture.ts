@@ -79,6 +79,8 @@ mockIPC(async (command, rawArgs = {}) => {
       case "open_corpus_project_command":
         return { name: projectName, rootPath: corpusName, manifestPath: `${corpusName}/corpuswright.json`,
           projectVersion: 1, sourceRoots: [], language: "en", description: null };
+      case "read_prepare_settings_command":
+      case "save_prepare_settings_command": return null;
       case "load_repeated_artifact_decisions_command":
         return decisions;
       case "save_repeated_artifact_decisions_command":

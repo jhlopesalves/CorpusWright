@@ -120,27 +120,24 @@ export const dom = {
   menuOpenFolderProject: getElement<HTMLButtonElement>("menu-open-folder-project"),
   menuCloseProject: getElement<HTMLButtonElement>("menu-close-project"),
   menuAppearance: getElement<HTMLButtonElement>("menu-appearance"),
-  prepareCockpitSourceCount: getElement<HTMLSpanElement>("prepare-cockpit-source-count"),
-  prepareCockpitCleaningSummary: getElement<HTMLSpanElement>("prepare-cockpit-cleaning-summary"),
-  prepareProcessingStatus: getElement<HTMLSpanElement>("prepare-processing-status"),
-  prepareCleaningSettings: getElement<HTMLButtonElement>("prepare-cleaning-settings"),
-  prepareRepeatedArtifactFinder: getElement<HTMLButtonElement>("prepare-repeated-artifact-finder"),
-  btnNewProject: getElement<HTMLButtonElement>("btn-new-project"),
+  // The analysis still writes these three summaries, which have no place on the page.
+  prepareCockpitSourceCount: document.createElement("span"),
+  prepareCockpitCleaningSummary: document.createElement("span"),
+  prepareProcessingStatus: document.createElement("span"),
   btnOpenProject: getElement<HTMLButtonElement>("btn-open-project"),
-  btnOpenFolderProject: getElement<HTMLButtonElement>("btn-open-folder-project"),
   welcomeStatus: getElement<HTMLDivElement>("welcome-status"),
   recentProjectsList: getElement<HTMLDivElement>("recent-projects-list"),
-  projectCreateModal: getElement<HTMLDivElement>("project-create-modal"),
+  projectCreateForm: getElement<HTMLFormElement>("project-create-form"),
+  projectCreateRoot: getElement<HTMLElement>("project-create-root"),
+  projectCreateChangeRoot: getElement<HTMLButtonElement>("project-create-change-root"),
   projectCreateName: getElement<HTMLInputElement>("project-create-name"),
   projectCreateLanguage: getElement<HTMLSelectElement>("project-create-language"),
-  projectCreateDescription: getElement<HTMLTextAreaElement>("project-create-description"),
+  projectCreateDescription: getElement<HTMLInputElement>("project-create-description"),
   projectCreateSources: getElement<HTMLElement>("project-create-sources"),
   projectCreateAddFiles: getElement<HTMLButtonElement>("project-create-add-files"),
   projectCreateAddFolder: getElement<HTMLButtonElement>("project-create-add-folder"),
   projectCreateSourceSummary: getElement<HTMLParagraphElement>("project-create-source-summary"),
   projectCreateSourcesList: getElement<HTMLDivElement>("project-create-sources-list"),
-  projectCreateStatus: getElement<HTMLSpanElement>("project-create-status"),
-  projectCreateCloseTop: getElement<HTMLButtonElement>("btn-close-project-create-modal-top"),
   projectCreateCancel: getElement<HTMLButtonElement>("cancel-project-create-btn"),
   projectCreateConfirm: getElement<HTMLButtonElement>("confirm-project-create-btn"),
   projectLanguageUpgradeModal: getElement<HTMLDivElement>("project-language-upgrade-modal"),
@@ -151,80 +148,18 @@ export const dom = {
   projectLanguageUpgradeCancel: getElement<HTMLButtonElement>("cancel-project-language-upgrade-btn"),
   projectLanguageUpgradeConfirm: getElement<HTMLButtonElement>("confirm-project-language-upgrade-btn"),
 
-  // Sources
-  sourceAddFilesBtn: getElement<HTMLButtonElement>("source-add-files-btn"),
-  sourceAddFolderBtn: getElement<HTMLButtonElement>("source-add-folder-btn"),
-  sourcePreparePdfsBtn: getElement<HTMLButtonElement>("source-prepare-pdfs-btn"),
-  sourceRemoveBtn: getElement<HTMLButtonElement>("source-remove-btn"),
-  sourceAddDropdown: getElement<HTMLDivElement>("source-add-dropdown"),
-  sourceAddTrigger: getElement<HTMLButtonElement>("source-add-trigger"),
-  sourceSelectedDropdown: getElement<HTMLDivElement>("source-selected-dropdown"),
-  sourceSelectedTrigger: getElement<HTMLButtonElement>("source-selected-trigger"),
-  sourceActionAddFiles: getElement<HTMLDivElement>("source-action-add-files"),
-  sourceActionAddFolder: getElement<HTMLDivElement>("source-action-add-folder"),
-  sourceActionExtract: getElement<HTMLDivElement>("source-action-extract"),
-  sourceActionReExtract: getElement<HTMLDivElement>("source-action-re-extract"),
-  sourceActionRetry: getElement<HTMLDivElement>("source-action-retry"),
-  sourceActionChangeHandling: getElement<HTMLDivElement>("source-action-change-handling"),
-  sourceActionRemove: getElement<HTMLDivElement>("source-action-remove"),
-  fileList: getElement<HTMLUListElement>("file-list"),
-  searchInput: getElement<HTMLInputElement>("search-input"),
-  selectAllCheckbox: getElement<HTMLInputElement>("select-all-checkbox"),
-  filesStatus: getElement<HTMLDivElement>("files-status"),
-  corpusSummary: getElement<HTMLDivElement>("corpus-summary"),
-  previewContent: getElement<HTMLDivElement>("preview-content"),
-  processedPreviewContent: getElement<HTMLDivElement>("processed-preview-content"),
-  previewLoadingOverlay: getElement<HTMLDivElement>("preview-loading-overlay"),
-  previewLoadingText: getElement<HTMLSpanElement>("preview-loading-text"),
   statusBar: getElement<HTMLElement>("status-bar"),
-  previewTabs: document.querySelectorAll<HTMLElement>(".right-panel .tab"),
-  previewTabContents: document.querySelectorAll<HTMLElement>(".right-panel .tab-content"),
-  settingsTabs: document.querySelectorAll<HTMLElement>("#settings-modal .tab"),
-  settingsTabContents: document.querySelectorAll<HTMLElement>("#settings-modal .tab-content"),
-  chkNormalizeWhitespaceLineEndings: getElement<HTMLInputElement>("chk-normalize-whitespace-line-endings"),
-  chkExpandLigatures: getElement<HTMLInputElement>("chk-expand-ligatures"),
-  chkRemoveInvisibleControls: getElement<HTMLInputElement>("chk-remove-invisible-controls"),
-  chkRepairWrappedPdfLineBreaks: getElement<HTMLInputElement>("chk-repair-wrapped-pdf-line-breaks"),
-  chkRemoveIsolatedPageMarkers: getElement<HTMLInputElement>("chk-remove-isolated-page-markers"),
-  chkRemoveUrlOnlyLines: getElement<HTMLInputElement>("chk-remove-url-only-lines"),
-  chkRemoveEmailOnlyLines: getElement<HTMLInputElement>("chk-remove-email-only-lines"),
-  chkRemoveDoiOnlyLines: getElement<HTMLInputElement>("chk-remove-doi-only-lines"),
-  chkRemoveFigureTableCaptions: getElement<HTMLInputElement>("chk-remove-figure-table-captions"),
-  chkLowercase: getElement<HTMLInputElement>("chk-lowercase"),
-  chkNormalizeUnicode: getElement<HTMLInputElement>("chk-normalize-unicode"),
-  chkReplaceDiacritics: getElement<HTMLInputElement>("chk-replace-diacritics"),
-  chkExtractHtml: getElement<HTMLInputElement>("chk-extract-html"),
-  chkRemoveObviousExtractionNoise: getElement<HTMLInputElement>("chk-remove-obvious-extraction-noise"),
-  selTableExtraction: getElement<HTMLSelectElement>("sel-table-extraction"),
-  selPdfTextSource: getElement<HTMLSelectElement>("sel-pdf-text-source"),
-  selPdfOcrQuality: getElement<HTMLSelectElement>("sel-pdf-ocr-quality"),
-  selPdfEmbeddedTextStrategy: getElement<HTMLSelectElement>("sel-pdf-embedded-text-strategy"),
-  chkRemoveHeaders: getElement<HTMLInputElement>("chk-remove-headers"),
-  chkRemoveFooters: getElement<HTMLInputElement>("chk-remove-footers"),
-  chkRemoveFootnotes: getElement<HTMLInputElement>("chk-remove-footnotes"),
-  chkRemoveEndnotes: getElement<HTMLInputElement>("chk-remove-endnotes"),
-  chkRemoveComments: getElement<HTMLInputElement>("chk-remove-comments"),
-  chkRemoveToc: getElement<HTMLInputElement>("chk-remove-toc"),
-  chkRemoveRepeatedPdfHeadersFooters: getElement<HTMLInputElement>("chk-remove-repeated-pdf-headers-footers"),
-  chkRemovePdfCodeLikeBlocks: getElement<HTMLInputElement>("chk-remove-pdf-code-like-blocks"),
-  chkRemovePdfFormulaLikeLines: getElement<HTMLInputElement>("chk-remove-pdf-formula-like-lines"),
   menuSaveCorpus: getElement<HTMLButtonElement>("menu-save-corpus"),
   menuAboutCorpusWright: getElement<HTMLButtonElement>("menu-about-corpuswright"),
   aboutModal: getElement<HTMLDivElement>("about-modal"),
   btnCloseAboutModal: getElement<HTMLButtonElement>("btn-close-about-modal"),
   btnCloseAboutModalTop: getElement<HTMLButtonElement>("btn-close-about-modal-top"),
   pdfIntakeModal: getElement<HTMLDivElement>("pdf-intake-modal"),
-  pdfIntakeTitle: getElement<HTMLHeadingElement>("pdf-intake-title"),
-  pdfIntakeDescription: getElement<HTMLParagraphElement>("pdf-intake-description"),
-  pdfIntakeStoredHandling: getElement<HTMLDivElement>("pdf-intake-stored-handling"),
   pdfIntakeStoredHandlingSummary: getElement<HTMLParagraphElement>("pdf-intake-stored-handling-summary"),
   pdfIntakeStoredHandlingList: getElement<HTMLUListElement>("pdf-intake-stored-handling-list"),
-  pdfIntakeChangeHandlingBtn: getElement<HTMLButtonElement>("pdf-intake-change-handling-btn"),
-  pdfIntakeProfiles: document.querySelector<HTMLElement>(".pdf-intake-profiles")!,
   btnClosePdfIntakeModalTop: getElement<HTMLButtonElement>("btn-close-pdf-intake-modal-top"),
   cancelPdfIntakeBtn: getElement<HTMLButtonElement>("cancel-pdf-intake-btn"),
   loadPdfIntakeFilesBtn: getElement<HTMLButtonElement>("load-pdf-intake-files-btn"),
-  choosePdfIntakeFilesBtn: getElement<HTMLButtonElement>("choose-pdf-intake-files-btn"),
   pdfIntakeStatus: getElement<HTMLSpanElement>("pdf-intake-status"),
   pdfIntakeAuditPanel: getElement<HTMLDivElement>("pdf-intake-audit-panel"),
   pdfIntakeAuditSummary: getElement<HTMLParagraphElement>("pdf-intake-audit-summary"),
@@ -259,10 +194,6 @@ export const dom = {
   cancelSourceImportBtn: getElement<HTMLButtonElement>("cancel-source-import-btn"),
   confirmSourceImportBtn: getElement<HTMLButtonElement>("confirm-source-import-btn"),
   confirmSourceImportExtractBtn: getElement<HTMLButtonElement>("confirm-source-import-extract-btn"),
-  settingsModal: getElement<HTMLDivElement>("settings-modal"),
-  cancelSettingsBtn: getElement<HTMLButtonElement>("cancel-settings-btn"),
-  applySettingsBtn: getElement<HTMLButtonElement>("apply-settings-btn"),
-  btnCloseSettingsModalTop: getElement<HTMLButtonElement>("btn-close-settings-modal-top"),
   appearanceModal: getElement<HTMLDivElement>("appearance-modal"),
   appearanceCloseButton: getElement<HTMLButtonElement>("appearance-close-button"),
   appearanceThemeSelect: getElement<HTMLSelectElement>("appearance-theme-select"),
@@ -272,84 +203,5 @@ export const dom = {
   appearanceResetButton: getElement<HTMLButtonElement>("appearance-reset-button"),
   appearanceCancelButton: getElement<HTMLButtonElement>("appearance-cancel-button"),
   appearanceSaveButton: getElement<HTMLButtonElement>("appearance-save-button"),
-  customRemovalInput: getElement<HTMLInputElement>("custom-removal-input"),
-  btnAddCustomRemoval: getElement<HTMLButtonElement>("btn-add-custom-removal"),
-  btnClearCustomRemovals: getElement<HTMLButtonElement>("btn-clear-custom-removals"),
-  customRemovalsList: getElement<HTMLDivElement>("custom-removals-list"),
-  customRemovalsCount: getElement<HTMLSpanElement>("custom-removals-count"),
-  btnFindRepeatedArtifactsSettings: getElement<HTMLButtonElement>("btn-find-repeated-artifacts-settings"),
-  repeatedArtifactScopeHelp: getElement<HTMLSpanElement>("repeated-artifact-scope-help"),
-  repeatedArtifactRulesSummary: getElement<HTMLParagraphElement>("repeated-artifact-rules-summary"),
-  btnLoadConfig: getElement<HTMLButtonElement>("btn-load-config"),
-  btnSaveConfig: getElement<HTMLButtonElement>("btn-save-config"),
-  modalConfigStatus: getElement<HTMLSpanElement>("modal-config-status"),
   themeToggle: getElement<HTMLButtonElement>("theme-toggle"),
-  previewSearchInput: getElement<HTMLInputElement>("preview-search-input"),
-  previewMatchCount: getElement<HTMLSpanElement>("preview-match-count"),
-  searchPrev: getElement<HTMLButtonElement>("search-prev"),
-  searchNext: getElement<HTMLButtonElement>("search-next"),
-  sidebarSplitter: getElement<HTMLDivElement>("sidebar-splitter"),
-  repeatedArtifactModal: getElement<HTMLDivElement>("repeated-artifact-modal"),
-  btnCloseArtifactModal: getElement<HTMLButtonElement>("btn-close-artifact-modal"),
-  btnCloseArtifactModalTop: getElement<HTMLButtonElement>("btn-close-artifact-modal-top"),
-  btnRunArtifactScan: getElement<HTMLButtonElement>("btn-run-artifact-scan"),
-  btnCancelScan: getElement<HTMLButtonElement>("btn-cancel-artifact-scan"),
-  tblArtifactCandidates: getElement<HTMLTableSectionElement>("tbl-artifact-candidates"),
-  lblArtifactResultsCount: getElement<HTMLSpanElement>("lbl-artifact-results-count"),
-  artifactDetailsContent: getElement<HTMLDivElement>("artifact-details-content"),
-  lblScanTime: getElement<HTMLSpanElement>("lbl-artifact-scan-time"),
-  lblArtifactScanScope: getElement<HTMLSpanElement>("lbl-artifact-scan-scope"),
-  btnAddSelectedRemovals: getElement<HTMLButtonElement>("btn-add-selected-removals"),
-  lblArtifactAddStatus: getElement<HTMLSpanElement>("lbl-artifact-add-status"),
-  artifactProcessedWarning: getElement<HTMLDivElement>("artifact-processed-warning"),
-  artifactDiagnostics: getElement<HTMLDivElement>("artifact-scan-diagnostics"),
-  chkArtifactExact: getElement<HTMLInputElement>("chk-artifact-exact"),
-  chkArtifactNorm: getElement<HTMLInputElement>("chk-artifact-norm"),
-  chkArtifactInline: getElement<HTMLInputElement>("chk-artifact-inline"),
-  chkArtifact2Line: getElement<HTMLInputElement>("chk-artifact-2line"),
-  chkArtifact3Line: getElement<HTMLInputElement>("chk-artifact-3line"),
-  chkArtifactText: getElement<HTMLInputElement>("chk-artifact-text"),
-  chkArtifactMixed: getElement<HTMLInputElement>("chk-artifact-mixed"),
-  chkArtifactNumeric: getElement<HTMLInputElement>("chk-artifact-numeric"),
-  chkArtifactSymbol: getElement<HTMLInputElement>("chk-artifact-symbol"),
-  numArtifactMinOcc: getElement<HTMLInputElement>("num-artifact-min-occ"),
-  numArtifactMinFiles: getElement<HTMLInputElement>("num-artifact-min-files"),
-  numArtifactMaxCand: getElement<HTMLInputElement>("num-artifact-max-cand"),
-  numArtifactMaxExamples: getElement<HTMLInputElement>("num-artifact-max-examples"),
 };
-
-export function getFileListContainer(): HTMLElement | null {
-  return document.querySelector(".file-list-container") as HTMLElement | null;
-}
-
-export function getSummaryTotalWords(): HTMLElement | null {
-  return document.getElementById("summary-total-words");
-}
-
-export function getSummaryAvgWords(): HTMLElement | null {
-  return document.getElementById("summary-avg-words");
-}
-
-export function getSummaryWordLabel(): HTMLElement | null {
-  return document.getElementById("summary-word-label");
-}
-
-export function getActivePreviewCardsContainer(): HTMLDivElement | null {
-  return document.querySelector(".right-panel .tab-content.active .preview-cards-container") as HTMLDivElement | null;
-}
-
-export function getActivePreviewTab(): HTMLElement | null {
-  return document.querySelector(".right-panel .tab.active") as HTMLElement | null;
-}
-
-export function getArtifactTextModeRadios(): NodeListOf<HTMLInputElement> {
-  return document.querySelectorAll('input[name="artifact-text-mode"]') as NodeListOf<HTMLInputElement>;
-}
-
-export function getSelectedArtifactTextMode(): HTMLInputElement | null {
-  return document.querySelector('input[name="artifact-text-mode"]:checked') as HTMLInputElement | null;
-}
-
-export function getLeftPanel(): HTMLElement | null {
-  return document.querySelector(".left-panel") as HTMLElement | null;
-}

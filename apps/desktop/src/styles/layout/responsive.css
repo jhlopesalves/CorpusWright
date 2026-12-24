@@ -24,21 +24,6 @@
   }
 }
 
-@media (max-width: 640px) {
-  .project-create-source-row {
-    grid-template-columns: 1fr;
-  }
-
-  .project-create-section-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .project-create-source-actions {
-    justify-content: flex-start;
-  }
-}
-
 @media (max-width: 720px) {
   .source-import-section-header,
   .source-import-group-select,

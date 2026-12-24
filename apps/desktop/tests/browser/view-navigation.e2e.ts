@@ -48,7 +48,7 @@ describe("views in the bar", () => {
     await openProject();
     await view("corpus").click();
     await expect($("h1=Analysis not built")).toBeDisplayed({ withinViewport: true });
-    await expect($("button=Build analysis")).toBeDisplayed({ withinViewport: true });
+    await expect($(panes.corpus).$("button=Build analysis")).toBeDisplayed({ withinViewport: true });
     for (const name of ["words", "search"] as const) {
       await view(name).click();
       await expect($("#analyse-build-button")).toBeDisplayed({ withinViewport: true });
@@ -56,7 +56,7 @@ describe("views in the bar", () => {
     }
     await buildAnalysis(false);
     await expect($(".corpus-stale p")).toHaveText("Settings changed since the last build.");
-    await expect($("button=Rebuild analysis")).toBeDisplayed({ withinViewport: true });
+    await expect($(panes.corpus).$("button=Rebuild analysis")).toBeDisplayed({ withinViewport: true });
     for (const id of ["#analyse-build-button", "#analyse-status-chip", "#analyse-input-banner"]) {
       await expect($(id)).not.toBeDisplayed();
     }
@@ -99,7 +99,7 @@ describe("views in the bar", () => {
     await $("#concordance-query-input").setValue("garden path");
     await scrollTo(60);
     await view("prepare").click();
-    await $("#search-input").setValue("a.txt");
+    await $('[data-field="filter"]').setValue("a.txt");
 
     await view("corpus").click();
     expect(await scrollTop(panes.corpus)).toBe(400);
@@ -112,7 +112,7 @@ describe("views in the bar", () => {
     expect(await scrollTop()).toBe(60);
     await expect($("#concordance-query-input")).toHaveValue("garden path");
     await view("prepare").click();
-    await expect($("#search-input")).toHaveValue("a.txt");
+    await expect($('[data-field="filter"]')).toHaveValue("a.txt");
   });
 
   it("is reached with Tab and moved through with the arrows", async () => {

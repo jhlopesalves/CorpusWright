@@ -45,13 +45,3 @@ assert(
   effectiveRules[0].matcher !== persistedRules[0].matcher,
   "building effective config must not alias the persisted matcher"
 );
-
-const finderSource = readFileSync(
-  new URL("../src/features/prepare/repeated-artifacts/controller.ts", import.meta.url),
-  "utf8"
-);
-const scanRequest = finderSource.slice(finderSource.indexOf('"scan_repeated_artifacts_command"')).split("});", 1)[0];
-assert(
-  scanRequest.includes("cleaningConfig: effectiveCleaningConfig()"),
-  "the finder must scan with the settings that identify the project's excluded passages"
-);

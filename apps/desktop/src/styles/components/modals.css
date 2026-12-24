@@ -11,6 +11,8 @@
   z-index: 1000;
 }
 
+.modal[hidden] { display: none; }
+
 .modal-content {
   background: var(--modal-bg);
   border: 1px solid var(--border-color);
@@ -65,43 +67,6 @@
   line-height: 1.4;
 }
 
-.modal-config-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.modal-config-toolbar button {
-  padding: 4px 10px;
-  background: var(--bg-color);
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-  cursor: pointer;
-  border-radius: 3px;
-  font-size: var(--cw-type-control-size);
-  font-family: inherit;
-}
-
-.modal-config-toolbar button:hover,
-.modal-config-toolbar button:focus {
-  background: var(--cw-interaction-bg-hover);
-  border-color: var(--cw-interaction-border-hover);
-  outline: none;
-}
-
-.modal-config-status {
-  font-size: var(--cw-type-status-size);
-  color: var(--text-muted);
-  margin-left: auto;
-}
-
-.project-create-modal-content {
-  width: min(92vw, 640px);
-  max-height: min(90vh, 760px);
-  overflow-y: auto;
-}
-
 .project-language-upgrade-modal-content {
   width: min(92vw, 520px);
 }
@@ -118,40 +83,6 @@
   flex-direction: column;
   gap: 5px;
   font-size: var(--cw-type-control-size);
-}
-
-.project-create-form {
-  display: grid;
-  gap: 12px;
-}
-
-.project-create-form textarea {
-  resize: vertical;
-  min-height: 88px;
-}
-
-.project-create-sources {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-color);
-}
-
-.project-create-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.project-create-section-header h3 {
-  margin: 0;
-  font-size: var(--cw-type-section-heading-size);
-}
-
-.project-create-sources-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .modal-actions {
@@ -209,36 +140,4 @@
 .modal-close-btn:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 1px;
-}
-
-.export-form {
-  margin-bottom: 16px;
-}
-
-.export-form label {
-  font-size: var(--cw-type-control-size);
-  display: block;
-  margin-bottom: 8px;
-}
-
-.export-form input {
-  width: 100%;
-  padding: 8px;
-  background: var(--bg-color);
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-  box-sizing: border-box;
-  border-radius: var(--radius-control);
-  font-family: inherit;
-}
-
-.export-form input:focus {
-  outline: 1px solid var(--accent-color);
-  border-color: var(--accent-color);
-}
-
-.export-scope {
-  font-size: var(--cw-type-body-compact-size);
-  margin-bottom: 16px;
-  color: var(--text-color);
 }

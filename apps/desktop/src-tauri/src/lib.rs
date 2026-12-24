@@ -80,6 +80,7 @@ pub fn run() {
         .manage(PdfPageRangeCache::new())
         .manage(ConcordanceCollocationCache::new())
         .manage(project::ProjectSourceInventoryState::new())
+        .manage(project::suspension::Suspended::default())
         .invoke_handler(tauri::generate_handler![
             features::corpus::commands::scan_directory_command,
             features::corpus::commands::load_files_command,
@@ -125,6 +126,7 @@ pub fn run() {
             features::processing::commands::scan_repeated_passages_command,
             features::processing::commands::cleaning_rule_effect_command,
             features::processing::commands::preparation_blocks_command,
+            features::processing::literals::preparation_literal_counts_command,
             features::processing::commands::preparation_text_summaries_command,
             features::processing::commands::cancel_repeated_artifacts_command,
             features::files::save_config_file_command,
@@ -132,6 +134,7 @@ pub fn run() {
             features::files::read_config_file_command,
             platform::commands::set_window_titlebar_color,
             features::project::create_corpus_project_command,
+            features::project::intake::inspect_project_intake_command,
             features::project::open_corpus_project_command,
             features::project::initialise_folder_as_corpus_project_command,
             features::project::upgrade_project_language_command,
@@ -140,13 +143,16 @@ pub fn run() {
             features::project::resolve_project_source_selection_pdf_paths_command,
             features::project::fast_import_project_source_files_command,
             features::project::fast_import_project_source_folder_command,
-            features::project::remove_project_source_selection_command,
+            features::project::suspension::remove_project_source_selection_command,
+            features::project::suspension::restore_project_sources_command,
             features::project::review_project_source_files_import_command,
             features::project::review_project_source_folder_import_command,
             features::project::confirm_project_source_files_import_command,
             features::project::confirm_project_source_folder_import_command,
             features::project::update_project_source_pdf_handling_command,
             features::project::load_repeated_artifact_decisions_command,
+            features::project::settings::read_prepare_settings_command,
+            features::project::settings::save_prepare_settings_command,
             features::project::exclusions::read_prepare_exclusions_command,
             features::project::exclusions::replace_prepare_exclusions_command,
             features::project::exclusions::clear_prepare_exclusions_command,

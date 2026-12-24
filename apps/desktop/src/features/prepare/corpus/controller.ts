@@ -7,7 +7,7 @@
 import { invoke, listen, open, type UnlistenFn } from "../ipc";
 
 import { dom } from "../../../app/dom";
-import { updateFileList } from "./file-list";
+import { refreshAnalyseWorkbench } from "../../analyse/workbench";
 import { state } from "../../../app/state";
 import {
   confirmFilesForActiveProjectSources,
@@ -19,10 +19,6 @@ import {
   loadProjectSourcesForActiveProject,
   pdfProfileLabel,
   pdfProfileShortLabel,
-  hasProjectSourceSelection,
-  projectSourceSelectionCount,
-  removeSelectedProjectSources,
-  resolveSelectedProjectPdfPaths,
   selectedProjectSources,
   type ProjectSourceFastImportResult,
   type ProjectSourceImportResult,
@@ -32,23 +28,13 @@ import {
   sourceHasExtractedText,
   sourceKindLabel,
 } from "../sources";
-import type { CleaningConfig } from "../../../generated/CleaningConfig.js";
-import type { CorpusSummary } from "../../../generated/CorpusSummary.js";
 import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality.js";
 import type { PdfAuditResult } from "../../../generated/PdfAuditResult.js";
 import type { PdfAuditSuggestedProfile } from "../../../generated/PdfAuditSuggestedProfile.js";
 import type { ProjectSourceImportReview } from "../../../generated/ProjectSourceImportReview.js";
 import type { ProjectSourcePdfProfile } from "../../../generated/ProjectSourcePdfProfile.js";
 import type { ProjectSource } from "../../../generated/ProjectSource.js";
-import type { CorpusLoadResult, ProjectCorpusLoadResult } from "./types";
-
-interface CorpusCallbacks {
-  updateWordCount: () => void;
-}
-
-let callbacks: CorpusCallbacks = {
-  updateWordCount: () => {},
-};
+import type { ProjectCorpusLoadResult } from "./types";
 
 type PdfIntakeProfileId = "standard" | "layout" | "force-ocr";
 
@@ -58,53 +44,6 @@ interface ImportSourcesChoice {
 }
 
 type ImportSourcesResolve = (choice: ImportSourcesChoice | null) => void;
-
-interface PdfIntakeProfile {
-  statusLabel: string;
-  apply: (config: CleaningConfig) => void;
-}
-
-const pdfIntakeProfiles: Record<PdfIntakeProfileId, PdfIntakeProfile> = {
-  standard: {
-    statusLabel: "standard embedded-text handling",
-    apply: (config) => {
-      config.pdf_text_source = "EmbeddedText";
-      config.pdf_ocr_quality = "Balanced";
-      config.pdf_embedded_text_strategy = "PdfiumFlat";
-      config.remove_repeated_pdf_headers_footers = false;
-      config.remove_pdf_page_labels = false;
-      config.remove_pdf_symbol_heavy_artifacts = false;
-      config.remove_pdf_code_like_blocks = false;
-      config.remove_pdf_formula_like_lines = false;
-    },
-  },
-  layout: {
-    statusLabel: "layout-aware embedded text handling",
-    apply: (config) => {
-      config.pdf_text_source = "EmbeddedText";
-      config.pdf_ocr_quality = "Balanced";
-      config.pdf_embedded_text_strategy = "PdfiumVisualSingleColumn";
-      config.remove_repeated_pdf_headers_footers = false;
-      config.remove_pdf_page_labels = false;
-      config.remove_pdf_symbol_heavy_artifacts = false;
-      config.remove_pdf_code_like_blocks = false;
-      config.remove_pdf_formula_like_lines = false;
-    },
-  },
-  "force-ocr": {
-    statusLabel: "full OCR all pages handling",
-    apply: (config) => {
-      config.pdf_text_source = "ForceOcr";
-      config.pdf_ocr_quality = "HighQuality";
-      config.pdf_embedded_text_strategy = "PdfiumFlat";
-      config.remove_repeated_pdf_headers_footers = false;
-      config.remove_pdf_page_labels = false;
-      config.remove_pdf_symbol_heavy_artifacts = false;
-      config.remove_pdf_code_like_blocks = false;
-      config.remove_pdf_formula_like_lines = false;
-    },
-  },
-};
 
 const auditProfileToIntakeProfile: Record<PdfAuditSuggestedProfile, PdfIntakeProfileId> = {
   standard: "standard",
@@ -137,11 +76,7 @@ const PDF_HANDLING_OPTIONS: ProjectSourcePdfProfile[] = [
 
 const OCR_BASED_PDF_HANDLING = new Set<ProjectSourcePdfProfile>(["force_ocr"]);
 
-let pdfIntakeMode: "legacy" | "prepare-sources" = "legacy";
-
 let pdfIntakeSelectedPaths: string[] = [];
-let pdfIntakeManualProfileOverride = false;
-let settingPdfIntakeProfile = false;
 let pdfIntakeMaterializing = false;
 let pdfIntakeCancelRequested = false;
 let pdfIntakeProgressUnlisten: UnlistenFn | null = null;
@@ -171,61 +106,9 @@ interface PdfIntakeMaterializationProgress {
 
 export function clearStateForLoad(): void {
   state.currentCorpusVersion = 0;
-  state.allFiles = [];
   state.projectCorpusFileCount = 0;
-  state.cleanedTokenCountText = null;
-  state.visibleFiles = [];
-  state.selectedCorpusIndices.clear();
   clearProjectSourceSelection();
   state.currentCorpusRoot = null;
-  state.lastSelectedCorpusIndex = null;
-  state.lastSelectedProjectSourceId = null;
-  state.focusedProjectSourceId = null;
-  state.focusedProjectSourceOffset = null;
-  state.projectSourcePreviewScrollTop = 0;
-  state.lastScanCandidates = [];
-  dom.previewContent.textContent = "Select files from the left panel to preview their contents.";
-  dom.processedPreviewContent.textContent = "Select files from the left panel to preview processed text.";
-  dom.corpusSummary.replaceChildren();
-  updateFileList();
-}
-
-function createProjectEmptyState(): HTMLElement {
-  const wrapper = document.createElement("div");
-  wrapper.className = "project-empty-state";
-
-  const title = document.createElement("h2");
-  title.textContent = "This corpus project has no source files yet.";
-
-  const body = document.createElement("p");
-  body.textContent = "Add PDFs, DOCX, TXT, HTML or plain text files to begin preparing your corpus.";
-
-  const actions = document.createElement("div");
-  actions.className = "project-empty-actions";
-
-  const addFiles = document.createElement("button");
-  addFiles.type = "button";
-  addFiles.className = "primary-btn";
-  addFiles.textContent = "Add Files";
-  addFiles.addEventListener("click", () => {
-    openFilesFromPicker();
-  });
-
-  const addFolder = document.createElement("button");
-  addFolder.type = "button";
-  addFolder.textContent = "Add Folder";
-  addFolder.addEventListener("click", () => {
-    openDirectoryFromPicker();
-  });
-
-  actions.append(addFiles, addFolder);
-  wrapper.append(title, body, actions);
-  return wrapper;
-}
-
-export function renderProjectEmptyState(): void {
-  dom.previewContent.replaceChildren(createProjectEmptyState());
-  dom.processedPreviewContent.textContent = "Add source files to preview processed text.";
 }
 
 function sourceImportSummaryLine(review: ProjectSourceImportReview): string {
@@ -655,24 +538,6 @@ function showImportSourcesDialog(review: ProjectSourceImportReview): Promise<Imp
   });
 }
 
-function selectedPdfIntakeProfileId(): PdfIntakeProfileId {
-  const selected = document.querySelector<HTMLInputElement>('input[name="pdf-intake-profile"]:checked');
-  if (selected?.value === "layout" || selected?.value === "force-ocr") {
-    return selected.value;
-  }
-  return "standard";
-}
-
-function setPdfIntakeProfileId(profileId: PdfIntakeProfileId): void {
-  const input = document.querySelector<HTMLInputElement>(`input[name="pdf-intake-profile"][value="${profileId}"]`);
-  if (!input) {
-    return;
-  }
-  settingPdfIntakeProfile = true;
-  input.checked = true;
-  settingPdfIntakeProfile = false;
-}
-
 function pdfProfileToIntakeProfileId(profile: ProjectSourcePdfProfile): PdfIntakeProfileId {
   switch (profile) {
     case "layout_heavy":
@@ -697,16 +562,6 @@ function selectedProjectPdfSources(paths: string[]): ProjectSource[] {
   );
 }
 
-function strongestIntakeProfileId(profiles: ProjectSourcePdfProfile[]): PdfIntakeProfileId {
-  if (profiles.includes("force_ocr") || profiles.includes("ocr_rescue")) {
-    return "force-ocr";
-  }
-  if (profiles.includes("layout_heavy")) {
-    return "layout";
-  }
-  return "standard";
-}
-
 function storedHandlingStatusLabel(paths: string[]): string {
   const sources = selectedProjectPdfSources(paths);
   const profiles = sources.map(storedProfileForSource);
@@ -725,13 +580,7 @@ function selectedProjectSourcesUseForceOcr(paths: string[]): boolean {
     .some(source => storedProfileForSource(source) === "force_ocr");
 }
 
-function setPdfIntakeHandlingChoicesVisible(visible: boolean): void {
-  dom.pdfIntakeProfiles.classList.toggle("hidden", !visible);
-  const shouldShowChangeBtn = !visible && pdfIntakeMode !== "prepare-sources";
-  dom.pdfIntakeChangeHandlingBtn.classList.toggle("hidden", !shouldShowChangeBtn);
-}
-
-function renderStoredPdfHandlingSummary(paths: string[], selectedProfileId: PdfIntakeProfileId): void {
+function renderStoredPdfHandlingSummary(paths: string[]): void {
   const sources = selectedProjectPdfSources(paths);
   const counts = new Map<ProjectSourcePdfProfile, number>();
   for (const source of sources) {
@@ -743,15 +592,6 @@ function renderStoredPdfHandlingSummary(paths: string[], selectedProfileId: PdfI
   dom.pdfIntakeStoredHandlingSummary.textContent =
     `${selectedCount.toLocaleString()} selected ${selectedCount === 1 ? "PDF" : "PDFs"}.`;
   dom.pdfIntakeStoredHandlingList.replaceChildren();
-
-  if (pdfIntakeManualProfileOverride) {
-    const item = document.createElement("li");
-    item.textContent =
-      `Apply ${profileDisplayNames[selectedProfileId]} to all ` +
-      `${selectedCount.toLocaleString()} selected ${selectedCount === 1 ? "PDF" : "PDFs"}.`;
-    dom.pdfIntakeStoredHandlingList.appendChild(item);
-    return;
-  }
 
   if (counts.size === 0) {
     const item = document.createElement("li");
@@ -786,19 +626,13 @@ function renderStoredPdfHandlingSummary(paths: string[], selectedProfileId: PdfI
  */
 function resetPdfIntakeSession(): void {
   pdfIntakeSelectedPaths = [];
-  pdfIntakeManualProfileOverride = false;
   pdfIntakeCancelRequested = false;
   pdfIntakeIsForceOcr = false;
   lastPdfIntakeProgressRenderAt = 0;
   lastPdfIntakeRenderedFileIndex = 0;
-  dom.pdfIntakeTitle.textContent = "Open scanned or complex PDFs";
-  dom.pdfIntakeDescription.textContent = "Choose PDF handling for inspection-oriented processing. Preview before export: OCR may contain errors, layout reconstruction is imperfect and source files are never modified.";
   dom.pdfIntakeModal.classList.remove("pdf-intake-processing");
-  dom.pdfIntakeStoredHandling.classList.add("hidden");
   dom.pdfIntakeStoredHandlingSummary.textContent = "";
   dom.pdfIntakeStoredHandlingList.replaceChildren();
-  setPdfIntakeHandlingChoicesVisible(true);
-  setPdfIntakeProfileId("standard");
   dom.pdfIntakeStatus.textContent = "";
   dom.pdfIntakeAuditSummary.textContent = "";
   dom.pdfIntakeAuditResults.replaceChildren();
@@ -806,9 +640,6 @@ function resetPdfIntakeSession(): void {
   resetPdfIntakeMaterializationProgress();
   dom.loadPdfIntakeFilesBtn.classList.add("hidden");
   dom.loadPdfIntakeFilesBtn.disabled = true;
-  dom.choosePdfIntakeFilesBtn.classList.remove("hidden");
-  dom.choosePdfIntakeFilesBtn.disabled = false;
-  dom.choosePdfIntakeFilesBtn.textContent = "Choose PDFs…";
   dom.cancelPdfIntakeBtn.textContent = "Cancel";
   dom.cancelPdfIntakeBtn.disabled = false;
   dom.btnClosePdfIntakeModalTop.disabled = false;
@@ -926,29 +757,10 @@ function stopListeningForPdfIntakeProgress(): void {
   }
 }
 
-export function openPdfIntakeModal(): void {
-  pdfIntakeMode = "legacy";
-  resetPdfIntakeSession();
-  dom.pdfIntakeModal.classList.remove("hidden");
-  dom.loadPdfIntakeFilesBtn.textContent = "Load PDFs";
-}
-
 export async function openPdfIntakeModalForSources(paths: string[], extractAfterDiagnostics = false): Promise<void> {
-  pdfIntakeMode = "prepare-sources";
   resetPdfIntakeSession();
   dom.pdfIntakeModal.classList.remove("hidden");
-  dom.pdfIntakeTitle.textContent = "Extract/OCR selected PDFs";
-  const selectedSources = selectedProjectPdfSources(paths);
-  const storedProfiles = selectedSources.map(storedProfileForSource);
-  const storedProfileId = strongestIntakeProfileId(storedProfiles);
-  setPdfIntakeProfileId(storedProfileId);
-  dom.pdfIntakeStoredHandling.classList.remove("hidden");
-  setPdfIntakeHandlingChoicesVisible(false);
-  renderStoredPdfHandlingSummary(paths, storedProfileId);
-  dom.pdfIntakeDescription.textContent =
-    "Using stored PDF handling. Diagnostics check embedded text availability, OCR resources, page counts and extraction risk before text extraction.";
-  dom.loadPdfIntakeFilesBtn.textContent = "Extract text now";
-  dom.choosePdfIntakeFilesBtn.classList.add("hidden");
+  renderStoredPdfHandlingSummary(paths);
 
   pdfIntakeSelectedPaths = paths;
   dom.pdfIntakeStatus.textContent = extractAfterDiagnostics
@@ -957,7 +769,6 @@ export async function openPdfIntakeModalForSources(paths: string[], extractAfter
   dom.statusBar.textContent = extractAfterDiagnostics
     ? "Checking selected PDFs before text extraction…"
     : "Checking selected PDFs…";
-  dom.choosePdfIntakeFilesBtn.disabled = true;
   dom.loadPdfIntakeFilesBtn.disabled = true;
   renderPdfAuditLoading(paths.length);
 
@@ -965,7 +776,7 @@ export async function openPdfIntakeModalForSources(paths: string[], extractAfter
     const auditResults = await invoke<PdfAuditResult[]>("audit_pdf_files_command", { paths });
     const suggestedProfile = batchSuggestedProfile(auditResults);
 
-    renderPdfAuditResults(auditResults, suggestedProfile, false);
+    renderPdfAuditResults(auditResults, suggestedProfile);
 
     dom.pdfIntakeStatus.textContent = "Diagnostics ready.";
     dom.statusBar.textContent =
@@ -980,8 +791,6 @@ export async function openPdfIntakeModalForSources(paths: string[], extractAfter
     dom.pdfIntakeStatus.textContent = `Audit error: ${error}`;
     dom.statusBar.textContent = `Audit error: ${error}`;
     console.error(error);
-  } finally {
-    dom.choosePdfIntakeFilesBtn.disabled = false;
   }
 }
 
@@ -993,18 +802,13 @@ async function handleCancelPdfIntake(): Promise<void> {
 
   pdfIntakeCancelRequested = true;
   dom.cancelPdfIntakeBtn.disabled = true;
-  const isProjectExtraction = pdfIntakeMode === "prepare-sources";
   // Use accurate wording depending on whether force OCR is running
   if (pdfIntakeIsForceOcr) {
     dom.pdfIntakeStatus.textContent = "Cancelling after the current OCR batch…";
-    dom.statusBar.textContent = isProjectExtraction
-      ? "Cancelling PDF text extraction after the current OCR batch…"
-      : "Cancelling PDF intake after the current OCR batch…";
+    dom.statusBar.textContent = "Cancelling PDF text extraction after the current OCR batch…";
   } else {
     dom.pdfIntakeStatus.textContent = "Cancelling after the current PDF extraction step…";
-    dom.statusBar.textContent = isProjectExtraction
-      ? "Cancelling PDF text extraction after the current extraction step…"
-      : "Cancelling PDF intake after the current extraction step…";
+    dom.statusBar.textContent = "Cancelling PDF text extraction after the current extraction step…";
   }
   try {
     await invoke("cancel_pdf_intake_materialization_command");
@@ -1014,94 +818,12 @@ async function handleCancelPdfIntake(): Promise<void> {
   }
 }
 
-function isPdfPath(path: string): boolean {
-  return path.toLowerCase().endsWith(".pdf");
-}
-
-async function handleChoosePdfIntakeFiles(): Promise<void> {
-  if (pdfIntakeMode !== "legacy") {
-    return;
-  }
-
-  const selected = await open({
-    multiple: true,
-    filters: [{ name: "PDF Documents", extensions: ["pdf"] }],
-  });
-
-  if (selected === null || !Array.isArray(selected) || selected.length === 0) {
-    dom.pdfIntakeStatus.textContent = "No PDFs selected.";
-    dom.statusBar.textContent = "PDF intake cancelled.";
-    return;
-  }
-
-  if (!selected.every(isPdfPath)) {
-    dom.pdfIntakeStatus.textContent = "Choose PDF files only.";
-    dom.statusBar.textContent = "PDF intake accepts PDF files only.";
-    return;
-  }
-
-  try {
-    pdfIntakeSelectedPaths = selected;
-    dom.pdfIntakeStatus.textContent = "Auditing PDFs…";
-    dom.statusBar.textContent = "Auditing selected PDFs…";
-    dom.choosePdfIntakeFilesBtn.disabled = true;
-    dom.loadPdfIntakeFilesBtn.disabled = true;
-    renderPdfAuditLoading(selected.length);
-
-    const auditResults = await invoke<PdfAuditResult[]>("audit_pdf_files_command", { paths: selected });
-    const suggestedProfile = batchSuggestedProfile(auditResults);
-    const shouldApplySuggestion = !pdfIntakeManualProfileOverride;
-
-    if (shouldApplySuggestion) {
-      setPdfIntakeProfileId(suggestedProfile);
-    }
-
-    renderPdfAuditResults(auditResults, suggestedProfile, shouldApplySuggestion);
-    dom.pdfIntakeStatus.textContent = "Diagnostics ready.";
-    dom.statusBar.textContent = `PDF diagnostics ready. Suggested handling: ${profileDisplayNames[suggestedProfile]}.`;
-    dom.loadPdfIntakeFilesBtn.classList.remove("hidden");
-    dom.loadPdfIntakeFilesBtn.disabled = false;
-    dom.choosePdfIntakeFilesBtn.textContent = "Choose different PDFs…";
-  } catch (error) {
-    dom.pdfIntakeStatus.textContent = `Audit error: ${error}`;
-    dom.statusBar.textContent = `Audit error: ${error}`;
-    console.error(error);
-  } finally {
-    dom.choosePdfIntakeFilesBtn.disabled = false;
-  }
-}
-
-function mapToPdfProfile(id: PdfIntakeProfileId): ProjectSourcePdfProfile {
-  switch (id) {
-    case "standard": return "standard";
-    case "layout": return "layout_heavy";
-    case "force-ocr": return "force_ocr";
-  }
-}
-
 async function handleLoadPdfIntakeFiles(): Promise<void> {
-  if (pdfIntakeSelectedPaths.length === 0) {
-    dom.pdfIntakeStatus.textContent = "Choose PDFs first.";
-    return;
-  }
+  const project = state.activeProject;
+  if (!project || pdfIntakeSelectedPaths.length === 0) return;
 
-  const selectedProfileId = selectedPdfIntakeProfileId();
   const selectedPdfCount = pdfIntakeSelectedPaths.length;
-  const isProjectPreparation = pdfIntakeMode === "prepare-sources" && state.activeProject !== null;
-  const profile = pdfIntakeProfiles[selectedProfileId];
-  const materializationConfig: CleaningConfig = { ...state.activeCleaningConfig };
-  const selectedProfileConfig: CleaningConfig = { ...state.activeCleaningConfig };
-  profile.apply(selectedProfileConfig);
-  if (!isProjectPreparation) {
-    Object.assign(materializationConfig, selectedProfileConfig);
-  }
-
-  const profileOverride = isProjectPreparation && pdfIntakeManualProfileOverride
-    ? mapToPdfProfile(selectedProfileId)
-    : null;
-  pdfIntakeIsForceOcr = isProjectPreparation
-    ? profileOverride === "force_ocr" || (profileOverride === null && selectedProjectSourcesUseForceOcr(pdfIntakeSelectedPaths))
-    : selectedProfileId === "force-ocr";
+  pdfIntakeIsForceOcr = selectedProjectSourcesUseForceOcr(pdfIntakeSelectedPaths);
 
   // Increment session ID to invalidate any stale progress listeners
   pdfIntakeSessionId += 1;
@@ -1113,67 +835,31 @@ async function handleLoadPdfIntakeFiles(): Promise<void> {
     dom.pdfIntakeModal.classList.add("pdf-intake-processing");
     resetPdfIntakeMaterializationProgress();
     await listenForPdfIntakeProgress();
-    dom.pdfIntakeStatus.textContent = isProjectPreparation
-      ? "Starting text extraction…"
-      : "Preparing PDF materialisation…";
-    dom.statusBar.textContent = isProjectPreparation
-      ? "Starting PDF text extraction…"
-      : "Preparing PDF materialisation…";
-    dom.choosePdfIntakeFilesBtn.disabled = true;
+    dom.pdfIntakeStatus.textContent = "Starting text extraction…";
+    dom.statusBar.textContent = "Starting PDF text extraction…";
     dom.loadPdfIntakeFilesBtn.disabled = true;
-    dom.cancelPdfIntakeBtn.textContent = isProjectPreparation ? "Cancel extraction" : "Cancel materialisation";
+    dom.cancelPdfIntakeBtn.textContent = "Cancel extraction";
     dom.cancelPdfIntakeBtn.disabled = false;
     dom.btnClosePdfIntakeModalTop.disabled = true;
     clearStateForLoad();
 
-    const result = isProjectPreparation
-      ? await invoke<CorpusLoadResult>("prepare_project_pdf_sources_command", {
-        rootPath: state.activeProject!.rootPath,
-        paths: pdfIntakeSelectedPaths,
-        cleaningConfig: materializationConfig,
-        profileOverride,
-        ocrQuality: selectedProfileConfig.pdf_ocr_quality,
-      })
-      : await invoke<CorpusLoadResult>("load_pdf_intake_files_command", {
-        paths: pdfIntakeSelectedPaths,
-        cleaningConfig: materializationConfig,
-        profile: profile.statusLabel,
-      });
-
-    if (!isProjectPreparation) {
-      Object.assign(state.activeCleaningConfig, materializationConfig);
-    }
-
-    if (isProjectPreparation) {
-      await loadProjectSourcesForActiveProject();
-      await loadCorpusFromProjectSources();
-    } else {
-      state.currentCorpusVersion = result.corpusVersion;
-      state.currentCorpusRoot = result.report.root;
-      state.allFiles = result.report.files;
-      state.visibleFiles = state.allFiles.map((record, i) => ({ corpusIndex: i, record }));
-      renderSummary(result.report.summary);
-      updateFileList();
-    }
-
+    await invoke("prepare_project_pdf_sources_command", {
+      rootPath: project.rootPath,
+      paths: pdfIntakeSelectedPaths,
+      cleaningConfig: { ...state.activeCleaningConfig },
+      profileOverride: null,
+      ocrQuality: pdfIntakeIsForceOcr ? "HighQuality" : "Balanced",
+    });
+    await loadProjectSourcesForActiveProject();
+    await loadCorpusFromProjectSources();
 
     pdfIntakeMaterializing = false;
-    const projectCompletionHandlingLabel = isProjectPreparation
-      ? (profileOverride === null
-        ? storedHandlingStatusLabel(pdfIntakeSelectedPaths)
-        : `${profileDisplayNames[selectedProfileId]} handling`)
-      : "";
+    const handling = storedHandlingStatusLabel(pdfIntakeSelectedPaths);
     closePdfIntakeModal();
-
-    if (isProjectPreparation) {
-      const fileLabel = selectedPdfCount === 1 ? "selected PDF" : "selected PDFs";
-      dom.statusBar.textContent =
-        `Extracted text from ${selectedPdfCount.toLocaleString()} ${fileLabel} with ${projectCompletionHandlingLabel}.`;
-    } else {
-      const fileLabel = state.allFiles.length === 1 ? "PDF file" : "PDF files";
-      dom.statusBar.textContent = `Loaded ${state.allFiles.length} ${fileLabel} with materialised ${profile.statusLabel}.`;
-    }
-    callbacks.updateWordCount();
+    dom.statusBar.textContent =
+      `Extracted text from ${selectedPdfCount.toLocaleString()} ` +
+      `${selectedPdfCount === 1 ? "selected PDF" : "selected PDFs"} with ${handling}.`;
+    refreshAnalyseWorkbench();
   } catch (error) {
     // Only act if this is still the active session
     if (pdfIntakeSessionId !== currentSessionId) {
@@ -1182,16 +868,14 @@ async function handleLoadPdfIntakeFiles(): Promise<void> {
 
     const cancelled = pdfIntakeCancelRequested;
     const message = cancelled
-      ? (isProjectPreparation
-        ? "PDF text extraction cancelled. No half-extracted source text was kept."
-        : "PDF intake cancelled. No half-materialised corpus was loaded.")
+      ? "PDF text extraction cancelled. No half-extracted source text was kept."
       : `Error: ${error}`;
     dom.pdfIntakeStatus.textContent = message;
     dom.statusBar.textContent = message;
     console.error(error);
 
     // Restore project sources after clearStateForLoad() if project extraction is cancelled.
-    if (cancelled && pdfIntakeMode === "prepare-sources" && state.activeProject) {
+    if (cancelled && state.activeProject) {
       try {
         await loadProjectSourcesForActiveProject();
         await loadCorpusFromProjectSources();
@@ -1201,7 +885,7 @@ async function handleLoadPdfIntakeFiles(): Promise<void> {
       }
     }
 
-    // Close the modal after cancellation — do NOT leave it open with profile choices visible
+    // Close the modal after cancellation — do NOT leave it open
     closePdfIntakeModal();
   } finally {
     stopListeningForPdfIntakeProgress();
@@ -1212,7 +896,6 @@ async function handleLoadPdfIntakeFiles(): Promise<void> {
     // closePdfIntakeModal() was already called in catch or success path; if neither ran,
     // we need to close here. Calling closePdfIntakeModal() again is idempotent.
     closePdfIntakeModal();
-    dom.choosePdfIntakeFilesBtn.disabled = false;
     dom.loadPdfIntakeFilesBtn.disabled = true;
     dom.cancelPdfIntakeBtn.textContent = "Cancel";
     dom.cancelPdfIntakeBtn.disabled = false;
@@ -1244,24 +927,13 @@ function batchSuggestedProfile(results: PdfAuditResult[]): PdfIntakeProfileId {
 function renderPdfAuditResults(
   results: PdfAuditResult[],
   suggestedProfile: PdfIntakeProfileId,
-  suggestionApplied: boolean,
 ): void {
   dom.pdfIntakeAuditPanel.classList.remove("hidden");
   dom.pdfIntakeAuditResults.replaceChildren();
 
-  const currentProfile = selectedPdfIntakeProfileId();
-  let profileMessage: string;
-  if (pdfIntakeMode === "prepare-sources" && !pdfIntakeManualProfileOverride) {
-    profileMessage = `Using stored PDF handling. The strongest diagnostics suggestion is ${profileDisplayNames[suggestedProfile]}.`;
-  } else if (pdfIntakeMode === "prepare-sources" && pdfIntakeManualProfileOverride) {
-    profileMessage = `The selected override will apply ${profileDisplayNames[currentProfile]} to every selected PDF.`;
-  } else {
-    profileMessage = suggestionApplied
-      ? `The suggested handling was applied: ${profileDisplayNames[suggestedProfile]}.`
-      : `The suggested handling is ${profileDisplayNames[suggestedProfile]}; your selected ${profileDisplayNames[currentProfile]} handling was kept.`;
-  }
   dom.pdfIntakeAuditSummary.textContent =
-    `${profileMessage} Diagnostics check embedded text availability, OCR resources, page counts and extraction risk before text extraction.`;
+    `Using stored PDF handling. The strongest diagnostics suggestion is ${profileDisplayNames[suggestedProfile]}. ` +
+    "Diagnostics check embedded text availability, OCR resources, page counts and extraction risk before text extraction.";
 
   for (const result of results) {
     dom.pdfIntakeAuditResults.appendChild(renderPdfAuditCard(result));
@@ -1344,74 +1016,6 @@ function formatAuditQuality(quality: PdfAuditResult["quality"]): string {
     case "unknown":
       return "unknown";
   }
-}
-
-export async function loadDirectoryPath(selected: string, registerProjectSources = true): Promise<void> {
-  if (registerProjectSources && state.activeProject) {
-    await registerFolderForActiveProject(selected);
-    return;
-  }
-
-  try {
-    dom.statusBar.textContent = "Scanning…";
-    clearStateForLoad();
-
-    const result = await invoke<CorpusLoadResult>("scan_directory_command", { path: selected });
-
-    state.currentCorpusVersion = result.corpusVersion;
-    state.currentCorpusRoot = result.report.root;
-    state.allFiles = result.report.files;
-    state.visibleFiles = state.allFiles.map((record, i) => ({ corpusIndex: i, record }));
-
-    renderSummary(result.report.summary);
-    updateFileList();
-    if (state.allFiles.length === 0) {
-      renderProjectEmptyState();
-    }
-
-    dom.statusBar.textContent = `Loaded ${state.allFiles.length} files.`;
-    callbacks.updateWordCount();
-  } catch (error) {
-    dom.statusBar.textContent = `Error: ${error}`;
-    renderProjectEmptyState();
-    console.error(error);
-  }
-}
-
-export async function loadFilesIntoCorpus(selected: string[]): Promise<void> {
-  try {
-    dom.statusBar.textContent = "Loading files…";
-    clearStateForLoad();
-
-    const result = await invoke<CorpusLoadResult>("load_files_command", { paths: selected });
-
-    state.currentCorpusVersion = result.corpusVersion;
-    state.currentCorpusRoot = result.report.root;
-    state.allFiles = result.report.files;
-    state.visibleFiles = state.allFiles.map((record, i) => ({ corpusIndex: i, record }));
-
-    renderSummary(result.report.summary);
-    updateFileList();
-    if (state.allFiles.length === 0) {
-      renderProjectEmptyState();
-    }
-
-    dom.statusBar.textContent = `Loaded ${state.allFiles.length} files.`;
-    callbacks.updateWordCount();
-  } catch (error) {
-    dom.statusBar.textContent = `Error: ${error}`;
-    renderProjectEmptyState();
-    console.error(error);
-  }
-}
-
-export async function loadFilesPaths(selected: string[], registerProjectSources = true): Promise<void> {
-  if (registerProjectSources && state.activeProject) {
-    await registerFilesForActiveProject(selected);
-    return;
-  }
-
-  await loadFilesIntoCorpus(selected);
 }
 
 function importCompletionMessage(review: ProjectSourceImportReview, update: ProjectSourceImportResult): string {
@@ -1499,7 +1103,7 @@ export async function loadCorpusFromProjectSources(): Promise<void> {
   const sourceSummary = state.projectSourceSummary;
   if (!sourceSummary || sourceSummary.loadable_count === 0) {
     clearStateForLoad();
-    renderProjectEmptyState();
+    window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
     dom.statusBar.textContent = (sourceSummary?.total_count ?? 0) === 0
       ? "This project has no source files yet."
       : "This project has no processable source files.";
@@ -1517,25 +1121,17 @@ export async function loadCorpusFromProjectSources(): Promise<void> {
     state.currentCorpusVersion = result.corpusVersion;
     state.currentCorpusRoot = result.summary.root;
     state.projectCorpusFileCount = result.recordCount;
-    state.allFiles = [];
-    state.visibleFiles = [];
-
-    renderSummary(result.summary);
-    updateFileList();
+    window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
     dom.statusBar.textContent = `Loaded ${result.recordCount.toLocaleString()} project sources.`;
-    callbacks.updateWordCount();
+    refreshAnalyseWorkbench();
   } catch (error) {
     dom.statusBar.textContent = `Error loading project sources: ${error}`;
-    renderProjectEmptyState();
     console.error(error);
   }
 }
 
 export async function registerFilesForActiveProject(selected: string[]): Promise<void> {
-  if (!state.activeProject) {
-    await loadFilesIntoCorpus(selected);
-    return;
-  }
+  if (!state.activeProject) return;
 
   try {
     dom.statusBar.textContent = "Inspecting selected source files…";
@@ -1589,10 +1185,7 @@ export async function registerFilesForActiveProject(selected: string[]): Promise
 }
 
 export async function registerFolderForActiveProject(selected: string): Promise<void> {
-  if (!state.activeProject) {
-    await loadDirectoryPath(selected, false);
-    return;
-  }
+  if (!state.activeProject) return;
 
   try {
     dom.statusBar.textContent = "Inspecting source folder…";
@@ -1655,7 +1248,7 @@ export async function openDirectoryFromPicker(): Promise<void> {
     return;
   }
 
-  await loadDirectoryPath(selected);
+  await registerFolderForActiveProject(selected);
 }
 
 export async function openFilesFromPicker(): Promise<void> {
@@ -1668,147 +1261,15 @@ export async function openFilesFromPicker(): Promise<void> {
     return;
   }
 
-  await loadFilesPaths(selected);
-}
-
-function renderSummary(summary: CorpusSummary): void {
-  const totalFiles = summary.files_supported;
-  const sizeMB = summary.total_size_bytes / (1024 * 1024);
-  const avgSizeBytes = totalFiles > 0 ? summary.total_size_bytes / totalFiles : 0;
-
-  let avgSizeStr = "0 MB";
-  if (avgSizeBytes > 0) {
-    if (avgSizeBytes < 1024 * 1024) {
-      avgSizeStr = (avgSizeBytes / 1024).toFixed(2) + " KB";
-    } else {
-      avgSizeStr = (avgSizeBytes / (1024 * 1024)).toFixed(2) + " MB";
-    }
-  }
-
-  dom.corpusSummary.innerHTML = `
-    <div class="summary-header">Corpus Summary</div>
-    <div class="summary-grid">
-      <div class="summary-metric">
-        <div class="summary-value">${totalFiles}</div>
-        <div class="summary-label">Total Files</div>
-      </div>
-      <div class="summary-metric">
-        <div class="summary-value">${sizeMB.toFixed(2)} MB</div>
-        <div class="summary-label">Total Size</div>
-      </div>
-      <div class="summary-metric">
-        <div class="summary-value">${avgSizeStr}</div>
-        <div class="summary-label">Average File</div>
-      </div>
-      <div class="summary-metric">
-        <div class="summary-value" id="summary-total-words">Calculating…</div>
-        <div class="summary-label" id="summary-word-label">Cleaned Token Count</div>
-      </div>
-      <div class="summary-metric full-width">
-        <div class="summary-value" id="summary-avg-words">Calculating…</div>
-        <div class="summary-label">Avg Words / File</div>
-      </div>
-    </div>
-    <div class="summary-diagnostics">
-      Types: TXT ${summary.document_type_counts.text}, HTML ${summary.document_type_counts.html}, DOCX ${summary.document_type_counts.docx}, PDF ${summary.document_type_counts.pdf}
-    </div>
-  `;
-}
-
-async function handleRemoveSelectedSources(): Promise<void> {
-  if (!state.activeProject || !hasProjectSourceSelection()) {
-    return;
-  }
-
-  const selectedCount = projectSourceSelectionCount();
-
-  const confirmed = window.confirm(
-    `Remove ${selectedCount.toLocaleString()} selected source${selectedCount === 1 ? "" : "s"} from the project inventory?\n\nSource files on disk will not be deleted.`,
-  );
-  if (!confirmed) {
-    return;
-  }
-
-  try {
-    dom.statusBar.textContent = "Removing selected sources…";
-    const result = await removeSelectedProjectSources();
-    state.selectedCorpusIndices.clear();
-    clearProjectSourceSelection();
-    await loadProjectSourcesForActiveProject(0);
-    await loadCorpusFromProjectSources();
-    const removedCount = result?.removedCount ?? 0;
-    dom.statusBar.textContent = `Removed ${removedCount.toLocaleString()} source${removedCount === 1 ? "" : "s"} from project inventory.`;
-  } catch (error) {
-    dom.statusBar.textContent = `Error removing sources: ${error}`;
-    console.error(error);
-  }
-}
-
-function initSourceActionDropdowns(): void {
-  // Add sources dropdown toggle
-  dom.sourceAddTrigger.addEventListener("click", (e) => {
-    e.stopPropagation();
-    dom.sourceAddDropdown.classList.toggle("open");
-    // Close the other dropdown
-    dom.sourceSelectedDropdown.classList.remove("open");
-  });
-  dom.sourceActionAddFiles.addEventListener("click", () => {
-    dom.sourceAddDropdown.classList.remove("open");
-    openFilesFromPicker();
-  });
-  dom.sourceActionAddFolder.addEventListener("click", () => {
-    dom.sourceAddDropdown.classList.remove("open");
-    openDirectoryFromPicker();
-  });
-
-  // Selected actions dropdown toggle
-  dom.sourceSelectedTrigger.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (dom.sourceSelectedTrigger.disabled) return;
-    dom.sourceSelectedDropdown.classList.toggle("open");
-    // Close the other dropdown
-    dom.sourceAddDropdown.classList.remove("open");
-  });
-
-  // Clicking an action item closes the dropdown
-  const selectedItems = [
-    dom.sourceActionExtract,
-    dom.sourceActionReExtract,
-    dom.sourceActionRetry,
-    dom.sourceActionChangeHandling,
-    dom.sourceActionRemove,
-  ];
-  for (const item of selectedItems) {
-    item.addEventListener("click", () => {
-      dom.sourceSelectedDropdown.classList.remove("open");
-    });
-  }
-
-  dom.sourceActionExtract.addEventListener("click", () => openSourcePdfHandlingDialog("re-extract"));
-  dom.sourceActionReExtract.addEventListener("click", () => openSourcePdfHandlingDialog("re-extract"));
-  dom.sourceActionRetry.addEventListener("click", () => openSourcePdfHandlingDialog("re-extract"));
-  dom.sourceActionChangeHandling.addEventListener("click", () => openSourcePdfHandlingDialog("change-handling"));
-  dom.sourceActionRemove.addEventListener("click", handleRemoveSelectedSources);
-
-  // Close dropdowns on outside click
-  document.addEventListener("click", (e) => {
-    if (!dom.sourceAddDropdown.contains(e.target as Node)) {
-      dom.sourceAddDropdown.classList.remove("open");
-    }
-    if (!dom.sourceSelectedDropdown.contains(e.target as Node)) {
-      dom.sourceSelectedDropdown.classList.remove("open");
-    }
-  });
+  await registerFilesForActiveProject(selected);
 }
 
 export async function openSourcePdfHandlingDialog(mode: "re-extract" | "change-handling"): Promise<void> {
   if (mode === "re-extract") {
     try {
-      const paths = state.allMatchingProjectSourcesSelected
-        ? await resolveSelectedProjectPdfPaths()
-        : selectedProjectSources()
-          .filter((source) => source.kind === "pdf")
-          .map((source) => source.path);
+      const paths = selectedProjectSources()
+        .filter((source) => source.kind === "pdf")
+        .map((source) => source.path);
       if (paths.length > 0) {
         await openPdfIntakeModalForSources(paths, true);
       }
@@ -1816,11 +1277,6 @@ export async function openSourcePdfHandlingDialog(mode: "re-extract" | "change-h
       dom.statusBar.textContent = `PDF extraction error: ${error}`;
       console.error(error);
     }
-    return;
-  }
-
-  if (state.allMatchingProjectSourcesSelected) {
-    dom.statusBar.textContent = "Select visible PDFs explicitly before changing PDF handling.";
     return;
   }
 
@@ -1865,12 +1321,7 @@ export async function openSourcePdfHandlingDialog(mode: "re-extract" | "change-h
   }
 }
 
-export function initCorpusHandlers(nextCallbacks: CorpusCallbacks): void {
-  callbacks = nextCallbacks;
-  dom.sourceAddFilesBtn.addEventListener("click", openFilesFromPicker);
-  dom.sourceAddFolderBtn.addEventListener("click", openDirectoryFromPicker);
-  dom.sourceRemoveBtn.addEventListener("click", handleRemoveSelectedSources);
-  initSourceActionDropdowns();
+export function initCorpusHandlers(): void {
   dom.cancelSourceImportBtn.addEventListener("click", () => {
     closeImportSourcesDialog(null);
   });
@@ -1889,18 +1340,7 @@ export function initCorpusHandlers(nextCallbacks: CorpusCallbacks): void {
   dom.btnClosePdfIntakeModalTop.addEventListener("click", () => {
     handleCancelPdfIntake();
   });
-  dom.choosePdfIntakeFilesBtn.addEventListener("click", handleChoosePdfIntakeFiles);
   dom.loadPdfIntakeFilesBtn.addEventListener("click", handleLoadPdfIntakeFiles);
-  dom.pdfIntakeChangeHandlingBtn.addEventListener("click", () => {
-    setPdfIntakeHandlingChoicesVisible(true);
-    pdfIntakeManualProfileOverride = true;
-    renderStoredPdfHandlingSummary(pdfIntakeSelectedPaths, selectedPdfIntakeProfileId());
-    dom.pdfIntakeStatus.textContent = "Choose one PDF handling profile to apply to every selected PDF.";
-  });
-
-  dom.sourcePreparePdfsBtn.addEventListener("click", () => {
-    void openSourcePdfHandlingDialog("re-extract");
-  });
 
   dom.sourceImportResetPdfHandling.addEventListener("click", () => {
     if (importDialogMode === "import") {
@@ -1914,16 +1354,5 @@ export function initCorpusHandlers(nextCallbacks: CorpusCallbacks): void {
     }
     renderImportSourcesPdfHandling();
     renderImportSourcesList(activeImportCandidates);
-  });
-
-  document.querySelectorAll<HTMLInputElement>('input[name="pdf-intake-profile"]').forEach((input) => {
-    input.addEventListener("change", () => {
-      if (!settingPdfIntakeProfile) {
-        pdfIntakeManualProfileOverride = true;
-        if (pdfIntakeMode === "prepare-sources") {
-          renderStoredPdfHandlingSummary(pdfIntakeSelectedPaths, selectedPdfIntakeProfileId());
-        }
-      }
-    });
   });
 }
