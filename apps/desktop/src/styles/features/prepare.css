@@ -24,7 +24,7 @@
   pointer-events: none;
 }
 
-#file-list {
+#source-viewport {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -35,7 +35,7 @@
   will-change: transform;
 }
 
-#file-list li {
+#source-viewport li {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -62,11 +62,11 @@
   flex: 1;
 }
 
-#file-list li:hover {
+#source-viewport li:hover {
   background-color: var(--cw-interaction-bg-hover);
 }
 
-#file-list li.focused {
+#source-viewport li.focused {
   box-shadow: inset 3px 0 0 var(--accent-color);
 }
 
@@ -78,17 +78,17 @@
   display: block;
 }
 
-.file-list-container.source-explorer-mode #file-list {
+.file-list-container.source-explorer-mode #source-viewport {
   position: absolute;
   will-change: transform;
 }
 
-.file-list-container.source-explorer-mode #file-list li {
+.file-list-container.source-explorer-mode #source-viewport li {
   height: 76px;
   white-space: normal;
 }
 
-#file-list li.source-group-header {
+#source-viewport li.source-group-header {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -102,7 +102,7 @@
   text-transform: uppercase;
 }
 
-#file-list li.source-row {
+#source-viewport li.source-row {
   align-items: flex-start;
   gap: 7px;
   padding: 7px 8px;
@@ -110,7 +110,7 @@
   outline-offset: -1px;
 }
 
-#file-list li.source-row:hover {
+#source-viewport li.source-row:hover {
   outline-color: var(--cw-interaction-border-hover);
 }
 

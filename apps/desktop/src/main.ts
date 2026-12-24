@@ -5,6 +5,7 @@
  * register their callbacks. Feature modules own subsequent interaction lifecycles.
  */
 import "./app/state";
+import { initPreparation } from "./features/prepare/screen/controller";
 import "./app/dom";
 
 import { initAboutModal } from "./app/about-modal";
@@ -40,6 +41,7 @@ function init(): void {
   });
 
   initProjectEntry();
+  initPreparation();
 
   initExport();
 

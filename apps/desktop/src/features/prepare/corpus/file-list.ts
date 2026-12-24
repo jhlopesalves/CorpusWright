@@ -404,26 +404,7 @@ function handleFileSelect(event: MouseEvent, visibleIndex: number, isCheckboxCli
 
 /** Select one source and show its processed text, as if it had been chosen in the list. */
 export function openProjectSource(source: ProjectSource): void {
-  clearProjectSourceSelection();
-  rememberSelectedProjectSource(source);
-  state.lastSelectedProjectSourceId = source.id;
-  state.focusedProjectSourceId = source.id;
-  // The place in the preview, which has this source alone.
-  state.focusedProjectSourceOffset = 0;
-  syncCorpusSelectionFromProjectSources();
-
-  const index = state.projectSources.findIndex(({ id }) => id === source.id);
-  const container = getFileListContainer();
-  if (index >= 0 && container) {
-    container.scrollTop = (state.projectSourcePageOffset + index) * SOURCE_ITEM_HEIGHT;
-  }
-  const processed = Array.from(dom.previewTabs).find((tab) => tab.dataset.target === "processed-text");
-  processed?.click();
-  processed?.focus();
-  callbacks.invalidatePreviewSession();
-  renderVisibleItems();
-  updateStatusLine();
-  callbacks.updatePreview();
+  window.dispatchEvent(new CustomEvent("corpuswright:prepare-open", { detail: source }));
 }
 
 function handleSourceSelect(

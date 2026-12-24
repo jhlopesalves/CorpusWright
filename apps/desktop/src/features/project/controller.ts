@@ -559,6 +559,7 @@ async function handleCloseProject(): Promise<void> {
   if (generation !== projectActivationGeneration) return;
   clearDecisions();
   state.activeProject = null;
+  window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
   state.analysisCorpus = null;
   state.activeCleaningConfig = createDefaultCleaningConfig();
   syncDraftCustomRemovalsFromConfig(state.activeCleaningConfig);

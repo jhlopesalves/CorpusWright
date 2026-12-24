@@ -1,0 +1,484 @@
+import { state } from "../../../app/state";
+import type { CleaningConfig } from "../../../generated/CleaningConfig";
+import type { CleaningRuleEffect } from "../../../generated/CleaningRuleEffect";
+import type { PreparationRule } from "../../../generated/PreparationRule";
+import type { ProjectSource } from "../../../generated/ProjectSource";
+import type { RepeatedArtifactScanProgress } from "../../../generated/RepeatedArtifactScanProgress";
+import { analysisStatus, handleBuildAnalysisCorpus } from "../../analyse/workbench/build";
+import { saveProjectCleaningConfig } from "../cleaning/project-settings";
+import { effectiveCleaningConfig } from "../cleaning/effective-config";
+import { syncDecisionsWithActiveRules } from "../repeated-artifacts/controller";
+import { loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
+import { invoke, listen } from "../ipc";
+import { clearProjectSourceSelection, forgetSelectedProjectSource, loadProjectSourcesForActiveProject,
+  rememberSelectedProjectSource, removeSelectedProjectSources, restorableCount, restoreProjectSources } from "../sources";
+import { Inspection, inventory } from "./inspection";
+import { candidate, Passages, type Material } from "./passages";
+import { coverage, type Item } from "./ranges";
+import { originalLines, Reader } from "./reader";
+import { cleaning, loadSettings, rules, saveSettings } from "./rules";
+import { Texts } from "./texts";
+import { draw, number, plural } from "./view";
+
+export function initPreparation() {
+  const root = document.querySelector<HTMLElement>("#preparation")!;
+  const list = root.querySelector<HTMLElement>("#file-list")!;
+  const reader = new Reader(root.querySelector(".prep-reader")!);
+  const tools = root.querySelector<HTMLElement>(".prep-tabs .prep-tools")!;
+  const alert = root.querySelector<HTMLElement>('[role="alert"]')!;
+  const build = root.querySelector<HTMLButtonElement>('[data-action="build"]')!;
+  const undo = root.querySelector<HTMLButtonElement>('[data-action="undo"]')!;
+  let texts = new Texts([]);
+  let passages = new Passages();
+  let session: Inspection;
+  let tab = "texts";
+  let draft = "";
+  let selection = "";
+  let revision = 0;
+  let scanId = 0;
+  let countId = 0;
+  let queryId = 0;
+  let loadId = 0;
+  let progress = "";
+  let scanBusy = false;
+  let applying = 0;
+  let updating = false;
+  let expanded = false;
+  let literals: number[] = [];
+  const effects = new Map<PreparationRule, CleaningRuleEffect>();
+  const pending = new Set<string>();
+  const extracting = new Set<string>();
+  const positions = new Map<string, number>();
+
+  function fail(error: unknown) {
+    alert.textContent = String(error);
+  }
+
+  function header() {
+    if (!session?.current) return;
+    const status = analysisStatus();
+    const totals = [...texts.summaries.values()];
+    const after = totals.reduce((n, item) => n + item.after, 0);
+    const excluded = totals.reduce((n, item) => n + item.before - item.after, 0);
+    const groups = texts.groups.size;
+    const projected = session.projected;
+    const retained = passages.items.filter(item => candidate(item) && !coverage(item, passages.paths, projected).all).length;
+    const ocr = texts.sources.filter(source => source.status === "needs_ocr").length;
+    const removed = restorableCount();
+    root.querySelector("h1")!.textContent = session.project.name;
+    root.querySelector(".prep-top p")!.textContent = plural(session.paths.length, "text")
+      + (groups ? " in " + plural(groups, "subcorpus", "subcorpora") : "")
+      + ", " + plural(after, "token") + ". " + (excluded > 0 ? number(excluded) + " excluded." : "No exclusions.");
+    root.querySelector(".prep-top small")!.textContent = [
+      (updating || session.hasPending) && "Updating…", progress,
+      retained && plural(retained, "candidate for exclusion", "candidates for exclusion") + " retained.",
+      ocr && plural(ocr, "file") + " pending OCR.",
+      session.notApplied && `Exclusions not applied in ${plural(session.notApplied, "text")}: their extracted text has changed.`,
+      status === "ready" && "Analysis up to date.", status === "stale" && "Settings changed since the last build.",
+    ].filter(Boolean).join(" ");
+    undo.hidden = !removed;
+    undo.textContent = "Restore " + plural(removed, "removed text");
+    build.hidden = status === "ready";
+    build.disabled = updating || session.hasPending || applying > 0 || !session.paths.length || !!extracting.size;
+    build.textContent = status === "stale" ? "Rebuild analysis" : "Build analysis";
+    const config = state.activeCleaningConfig;
+    const counts = [texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
+      rules.filter(([key]) => config[key]).length + config.remove_patterns.length + config.removal_rules.length];
+    root.querySelectorAll<HTMLElement>('[role="tab"]').forEach((button, index) => {
+      const active = button.dataset.action === "tab:" + tab;
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+      if (active) list.setAttribute("aria-labelledby", button.id);
+      button.querySelector("small")!.textContent = counts[index] ? number(counts[index]) : "";
+    });
+  }
+
+  function render() {
+    if (!session?.current) return;
+    header();
+    draw(tools, tab === "texts" ? texts.tools() : tab === "repeated" ? passages.tools(texts.groups) : "");
+    const group = passages.group && texts.groups.get(passages.group === "." ? "" : passages.group);
+    const html = tab === "texts" ? texts.render(passages, reader.path, extracting)
+      : tab === "repeated" ? passages.render(session.projected, group ? new Set(group.paths) : undefined)
+      : cleaning(state.activeCleaningConfig, texts.sources, session.paths.length, effects, literals, draft, expanded);
+    draw(list, html);
+  }
+
+  async function countRules() {
+    const id = ++countId;
+    const owner = session;
+    if (!owner?.current || tab !== "cleaning" || state.activeView !== "prepare") return;
+    for (const [key] of rules) {
+      if (effects.has(key)) continue;
+      let effect;
+      try { effect = await owner.effect(key); }
+      catch (error) { if (id === countId && owner === session && owner.current) throw error; else return; }
+      if (id !== countId || owner !== session || !owner.current) return;
+      effects.set(key, effect);
+      render();
+    }
+  }
+
+  async function refresh(paths = session.paths, resetEffects = true) {
+    const id = ++revision;
+    const owner = session;
+    for (const path of paths) pending.add(path);
+    updating = true;
+    if (resetEffects) effects.clear();
+    render();
+    void countRules().catch(fail);
+    if (reader.path && (pending.has(reader.path) || !texts.summaries.has(reader.path)))
+      void reader.open(reader.path, owner, texts, passages).catch(error => { if (owner === session && owner.current) fail(error); });
+    if (state.activeCleaningConfig.remove_patterns.length) {
+      void owner.literalCounts().then(result => {
+        if (id === revision && owner === session && owner.current) { literals = result; render(); }
+      }).catch(error => { if (id === revision && owner === session && owner.current) fail(error); });
+    } else literals = [];
+    let result;
+    try { result = pending.size ? await owner.summaries([...pending]) : []; }
+    catch (error) {
+      if (id === revision && owner === session && owner.current) { updating = false; render(); throw error; }
+      return;
+    }
+    if (id !== revision || owner !== session || !owner.current) return;
+    pending.clear();
+    for (const summary of result) texts.summaries.set(summary.sourcePath, summary);
+    updating = false;
+    render();
+    const source = texts.sources[texts.index.get(reader.path)!];
+    if (source) reader.header(source, texts, extracting.has(source.path));
+  }
+
+  async function scan() {
+    const id = ++scanId;
+    const owner = session;
+    scanBusy = true;
+    progress = "Scanning repeated passages…";
+    header();
+    try {
+      const report = owner.paths.length ? await owner.scan(passages.minimum) : { texts: [], passages: [], lines: [] };
+      if (id !== scanId || owner !== session || !owner.current) return;
+      passages.load(report);
+      if (reader.path) reader.layout(session, passages);
+      await filterContent();
+    } catch (error) {
+      if (id === scanId && owner === session && owner.current) throw error;
+    } finally {
+      if (id === scanId && owner === session && owner.current) { scanBusy = false; progress = ""; render(); }
+    }
+  }
+
+  async function filterContent() {
+    const id = ++queryId;
+    const owner = session;
+    if (!passages.query.trim()) return;
+    const grouped = new Map<string, Material[]>();
+    for (const item of passages.items) {
+      if ("line" in item || passages.bodies.has(item)) continue;
+      const path = passages.paths[item.places[0].text];
+      if (!grouped.has(path)) grouped.set(path, []);
+      grouped.get(path)!.push(item);
+    }
+    for (const [path, items] of grouped) {
+      const lines = originalLines(await owner.blocks(path));
+      if (id !== queryId || owner !== session || !owner.current) return;
+      for (const item of items) {
+        const { start, end } = item.places[0];
+        passages.bodies.set(item, lines.slice(start, end + 1).join(" ").replace(/\s+/g, " "));
+      }
+    }
+    render();
+  }
+
+  async function load() {
+    const id = ++loadId;
+    revision++; scanId++; countId++; queryId++;
+    const project = state.activeProject;
+    const same = project && session?.project === project;
+    if (!same) {
+      tab = "texts"; draft = ""; expanded = false; positions.clear();
+      reader.close(); passages = new Passages(); texts = new Texts([]);
+      list.replaceChildren(); tools.replaceChildren(); literals = [];
+      root.querySelector("h1")!.textContent = project?.name ?? "";
+      root.querySelector(".prep-top p")!.textContent = "";
+      root.querySelector(".prep-top small")!.textContent = "";
+    }
+    alert.textContent = "";
+    pending.clear(); effects.clear(); extracting.clear();
+    scanBusy = false; progress = ""; applying = 0;
+    if (!project) return;
+    const sources = await inventory(project);
+    if (id !== loadId || state.activeProject !== project) return;
+    session = new Inspection(project, sources);
+    const previous = texts;
+    texts = new Texts(sources);
+    if (same) {
+      texts.filter = previous.filter; texts.candidates = previous.candidates;
+      texts.expanded = previous.expanded; texts.limits = previous.limits;
+      texts.summaries = new Map([...previous.summaries].filter(([path]) => texts.index.has(path)));
+    }
+    passages.load({ texts: [], passages: [], lines: [] });
+    updating = true;
+    render();
+    await session.read();
+    if (id !== loadId || !session.current) return;
+    if (reader.path && !texts.index.has(reader.path)) reader.close();
+    if (!reader.path && window.innerWidth >= 1000) reader.path = session.paths[0] ?? sources[0]?.path ?? "";
+    void scan().catch(fail);
+    await refresh();
+  }
+
+  async function decide(items: Item[], exclude: boolean, restore = false) {
+    const owner = session;
+    if (applying || extracting.size) return;
+    const operation = owner.change(restore ? [reader.path] : passages.paths, restore ? [] : passages.items, new Set(items), exclude);
+    updating = true; render();
+    if (reader.path) reader.layout(owner, passages);
+    try {
+      const changed = await operation;
+      if (owner === session && owner.current) await refresh(changed);
+    } catch (error) {
+      if (owner === session && owner.current) { updating = owner.hasPending; render(); reader.layout(owner, passages); }
+      throw error;
+    }
+  }
+
+  async function apply(config: CleaningConfig, extraction = false) {
+    const owner = session;
+    const previous = state.activeCleaningConfig;
+    applying++;
+    if (extraction) await owner.settle();
+    if (!owner.current) return;
+    state.activeCleaningConfig = config;
+    if (previous.remove_patterns !== config.remove_patterns) literals = [];
+    render();
+    try {
+      try { await saveProjectCleaningConfig(config); } catch (error) {
+        if (owner.current && state.activeCleaningConfig === config) { state.activeCleaningConfig = previous; render(); }
+        throw error;
+      }
+      if (!owner.current || state.activeCleaningConfig !== config) return;
+      await syncDecisionsWithActiveRules();
+      if (!owner.current || state.activeCleaningConfig !== config) return;
+      if (extraction) {
+        progress = "Extracting text"; header();
+        await owner.read();
+        if (!owner.current || state.activeCleaningConfig !== config) return;
+        void scan().catch(fail);
+      }
+      await refresh(owner.paths, extraction);
+    } finally {
+      if (owner === session && owner.current) { applying--; header(); }
+    }
+  }
+
+  async function reload() {
+    clearProjectSourceSelection();
+    await loadProjectSourcesForActiveProject(0);
+    await loadCorpusFromProjectSources();
+  }
+
+  async function extract(sources: ProjectSource[], ocr = false) {
+    const owner = session;
+    const paths = sources.filter(s => s.kind === "pdf").map(s => s.path);
+    if (!paths.length || extracting.size || applying) return;
+    await owner.settle();
+    if (!owner.current) return;
+    revision++; scanId++; countId++; queryId++; scanBusy = false;
+    paths.forEach(path => extracting.add(path));
+    render();
+    if (extracting.has(reader.path)) await reader.open(reader.path, session, texts, passages, undefined, true);
+    try {
+      await invoke("prepare_project_pdf_sources_command", {
+        rootPath: owner.project.rootPath, paths, cleaningConfig: effectiveCleaningConfig(),
+        profileOverride: ocr ? "force_ocr" : null, ocrQuality: ocr ? reader.quality : state.activeCleaningConfig.pdf_ocr_quality,
+      });
+    } finally {
+      if (session === owner && owner.current) await reload();
+    }
+  }
+
+  async function action(value: string, control?: HTMLElement) {
+    const [key, arg] = value.split(":");
+    if (extracting.size && !["cancel", "close"].includes(key)) return;
+    const i = Number(arg);
+    if (!session?.current) return;
+    const config = state.activeCleaningConfig;
+    const item = passages.items[i];
+    const group = [...texts.groups.keys()][i] ?? "";
+    const field = arg as PreparationRule;
+    const source = texts.sources[texts.index.get(reader.path)!];
+    switch (key) {
+      case "tab":
+        positions.set(tab, list.scrollTop); tab = arg; render(); list.scrollTop = positions.get(tab) ?? 0;
+        return countRules();
+      case "build":
+        if (build.disabled) return;
+        document.querySelector<HTMLButtonElement>('[data-view="corpus"]')!.click();
+        return handleBuildAnalysisCorpus();
+      case "load": {
+        const project = session;
+        const next = await loadSettings();
+        if (next && project.current) await apply(next, true);
+        return;
+      }
+      case "save": return saveSettings(config);
+      case "add": texts.add = !texts.add; break;
+      case "folder": texts.add = false; render(); return openDirectoryFromPicker();
+      case "files": texts.add = false; render(); return openFilesFromPicker();
+      case "clear": clearProjectSourceSelection(); break;
+      case "remove": if (await removeSelectedProjectSources()) await reload(); return;
+      case "undo": if (await restoreProjectSources()) await reload(); return;
+      case "handling": return openSourcePdfHandlingDialog("change-handling");
+      case "extract": return openSourcePdfHandlingDialog("re-extract");
+      case "ocr": return extract([source], source.status === "needs_ocr");
+      case "cancel": return invoke("cancel_pdf_intake_materialization_command");
+      case "fold": if (texts.expanded.has(group)) texts.expanded.delete(group); else texts.expanded.add(group); break;
+      case "next": texts.limits.set(group, (texts.limits.get(group) ?? 100) + 100); break;
+      case "text": {
+        const opening = reader.open(texts.sources[i].path, session, texts, passages);
+        render(); return opening;
+      }
+      case "close": reader.close(); break;
+      case "processed": case "original":
+        reader.processed = key === "processed";
+        reader.header(source, texts, false); reader.layout(session, passages); return;
+      case "expand": reader.expand(i); reader.layout(session, passages); return;
+      case "prev": case "forward": reader.step(key === "prev" ? -1 : 1); return;
+      case "kind": passages.open.set(arg, control?.getAttribute("aria-expanded") !== "true"); break;
+      case "more": passages.limits.set(arg, (passages.limits.get(arg) ?? 12) + 50); break;
+      case "bulk": {
+        const items = passages.visible.get(arg) ?? [];
+        if (scanBusy || !items.length) return;
+        const projected = session.projected;
+        return decide(items, items.some(entry => !coverage(entry, passages.paths, projected).all));
+      }
+      case "exclude": case "retain": case "go": {
+        if (!item || scanBusy) return;
+        passages.focus = i;
+        const place = item.places[0];
+        if (key === "go" || list.contains(control ?? null)) {
+          reader.processed = false;
+          void reader.open(passages.paths[place.text], session, texts, passages, place.start).catch(fail);
+        }
+        if (key !== "go") return decide([item], key === "exclude");
+        break;
+      }
+      case "restore": {
+        const range = session.saved.get(reader.path)?.[i];
+        if (range) return decide([{ places: [{ ...range, text: 0 }] }], false, true);
+        return;
+      }
+      case "example": {
+        const path = effects.get(field)?.example;
+        await apply({ ...config, [field]: true });
+        if (path && session.current) { reader.processed = false; await reader.open(path, session, texts, passages); render(); }
+        return;
+      }
+      case "disable": return apply({ ...config, [field]: false });
+      case "drop": return apply({ ...config, remove_patterns: config.remove_patterns.filter((_, n) => n !== i) });
+      case "forget": return apply({ ...config, removal_rules: config.removal_rules.filter((_, n) => n !== i) });
+      case "pick": case "literal": {
+        const literal = key === "pick" ? selection : draft;
+        if (!literal || config.remove_patterns.includes(literal)) return;
+        draft = ""; window.getSelection()?.removeAllRanges();
+        return apply({ ...config, remove_patterns: [...config.remove_patterns, literal] });
+      }
+    }
+    render();
+  }
+
+  async function input(control: HTMLInputElement) {
+    const [key, arg] = control.dataset.field!.split(":");
+    if (extracting.size) return;
+    const value = control.value;
+    const i = Number(arg);
+    switch (key) {
+      case "filter": texts.filter = value; break;
+      case "candidates": texts.candidates = control.checked; break;
+      case "tick": {
+        const source = texts.sources[i];
+        if (control.checked) rememberSelectedProjectSource(source); else forgetSelectedProjectSource(source.id);
+        break;
+      }
+      case "find": reader.query = value; reader.layout(session, passages); return;
+      case "quality": reader.quality = value; return;
+      case "literal": draft = value; return;
+      case "line": return action((control.checked ? "exclude:" : "retain:") + i, control);
+      case "query": passages.query = value; render(); return filterContent();
+      case "group": case "position": case "order": passages[key] = value; break;
+      case "minimum":
+        if (!control.validity.valid || !value) return;
+        passages.minimum = Number(value);
+        return scan();
+      case "rule": case "option": {
+        const next = key === "rule" ? control.checked : arg === "extract_html" ? value === "true" : value;
+        return apply({ ...state.activeCleaningConfig, [arg]: next }, key === "option" || !rules.some(([rule]) => rule === arg));
+      }
+    }
+    render();
+  }
+
+  root.onclick = event => {
+    const control = (event.target as Element).closest<HTMLElement>("[data-action]");
+    if (control) void action(control.dataset.action!, control).catch(fail);
+  };
+  root.oninput = event => {
+    const control = event.target as HTMLInputElement;
+    if (control.dataset.field) void input(control).catch(fail);
+  };
+  root.onsubmit = event => { event.preventDefault(); void action("literal").catch(fail); };
+  list.addEventListener("toggle", event => {
+    if (event.target instanceof HTMLDetailsElement) expanded = event.target.open;
+  }, true);
+  root.onkeydown = event => {
+    const target = event.target as HTMLElement;
+    if (target.getAttribute("role") === "tab") {
+      const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      const index = tabs.indexOf(target as HTMLButtonElement);
+      const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
+        : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+        : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+      if (next >= 0) { event.preventDefault(); tabs[next].click(); tabs[next].focus(); return; }
+    }
+    if (event.key === "Escape" && reader.path) {
+      const path = reader.path;
+      void action("close").then(() => root.querySelector<HTMLElement>(`[data-action="text:${texts.index.get(path)}"]`)?.focus());
+    }
+    if (event.key === "Enter" && (event.target as HTMLElement).dataset.field === "find") reader.step(event.shiftKey ? -1 : 1);
+  };
+  const pick = root.querySelector<HTMLButtonElement>('[data-action="pick"]')!;
+  pick.addEventListener("pointerdown", event => event.preventDefault());
+  document.addEventListener("selectionchange", () => {
+    const range = document.getSelection();
+    const line = range?.anchorNode?.parentElement?.closest("[data-line]");
+    pick.hidden = !line || !root.contains(line) || !range?.focusNode || !line.contains(range.focusNode) || range.isCollapsed;
+    if (!pick.hidden) selection = String(range);
+  });
+  window.addEventListener("corpuswright:prepare-loaded", () => void load().catch(fail));
+  window.addEventListener("corpuswright:prepare-open", event => {
+    const source = (event as CustomEvent<ProjectSource>).detail;
+    clearProjectSourceSelection(); rememberSelectedProjectSource(source);
+    tab = "texts"; texts.filter = ""; texts.candidates = false;
+    for (const [key, group] of texts.groups) if (group.paths.includes(source.path)) {
+      texts.expanded.add(key); texts.limits.set(key, Math.max(100, group.paths.indexOf(source.path) + 1));
+    }
+    reader.processed = true;
+    void reader.open(source.path, session, texts, passages).catch(fail);
+    render();
+    root.querySelector<HTMLElement>('[data-action="processed"]')?.focus();
+  });
+  new MutationObserver(() => {
+    if (state.activeView !== "prepare") countId++;
+    else if (session?.current) { header(); void countRules().catch(fail); }
+  }).observe(root.parentElement!, { attributes: true, attributeFilter: ["aria-hidden"] });
+  void listen<RepeatedArtifactScanProgress>("repeated-passage-scan-progress", ({ payload }) => {
+    if (session?.current && scanBusy) {
+      progress = `Scanning repeated passages: ${payload.files_completed} of ${payload.files_total}`;
+      header();
+    }
+  });
+  void listen<{status: string; currentFileIndex: number; totalFiles: number; currentPage: number; totalPages: number | null}>("pdf-intake-materialization-progress", ({ payload }) => {
+    if (extracting.size) { progress = `${payload.status} ${payload.currentFileIndex}/${payload.totalFiles}, ${payload.currentPage}/${payload.totalPages ?? "?"}`; header(); }
+  });
+}
