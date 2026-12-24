@@ -39,6 +39,7 @@ export interface ProjectSourceImportResult {
 
 export interface ProjectSourceRemovalResult {
   removedCount: number;
+  digest: string | null;
 }
 
 export interface ProjectSourceSelectionActionSummary {
@@ -484,10 +485,34 @@ export async function confirmFolderForActiveProjectSources(
   });
 }
 
+const sessions = new WeakMap<object, { id: string; removed: number }>();
+
+export function restorableCount(): number {
+  return state.activeProject ? sessions.get(state.activeProject)?.removed ?? 0 : 0;
+}
+
+async function updateMembership(command: string, args: Record<string, unknown>) {
+  const project = state.activeProject;
+  if (!project) return null;
+  const session = sessions.get(project) ?? { id: crypto.randomUUID(), removed: 0 };
+  sessions.set(project, session);
+  const result = await invoke<ProjectSourceRemovalResult>(command, {
+    ...args, rootPath: project.rootPath, session: session.id,
+  });
+  if (project !== state.activeProject) return null;
+  if (result.digest) project.prepareExclusionsDigest = result.digest;
+  else delete project.prepareExclusionsDigest;
+  session.removed = result.removedCount;
+  return result;
+}
+
+export function restoreProjectSources() {
+  return updateMembership("restore_project_sources_command", {});
+}
+
 export async function removeSelectedProjectSources(): Promise<ProjectSourceRemovalResult | null> {
-  if (!state.activeProject || !hasProjectSourceSelection()) return null;
-  return invoke<ProjectSourceRemovalResult>("remove_project_source_selection_command", {
-    rootPath: state.activeProject.rootPath,
+  if (!hasProjectSourceSelection()) return null;
+  return updateMembership("remove_project_source_selection_command", {
     allMatching: state.allMatchingProjectSourcesSelected,
     query: state.sourceSearchQuery,
     ids: Array.from(state.selectedProjectSourceIds),

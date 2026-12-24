@@ -123,6 +123,7 @@ pub(crate) fn load_project_source_records_command(
 
 #[tauri::command(async)]
 pub(crate) fn clear_corpus_command(
+    suspended: tauri::State<'_, project::suspension::Suspended>,
     corpus_state: tauri::State<'_, CorpusState>,
     cache: tauri::State<'_, ExtractionCache>,
     page_cache: tauri::State<'_, PdfPageRangeCache>,
@@ -130,6 +131,7 @@ pub(crate) fn clear_corpus_command(
     index_context: tauri::State<'_, ConcordanceIndexContextState>,
     analysis: tauri::State<'_, AnalysisState>,
 ) -> Result<(), String> {
+    suspended.clear();
     analysis.clear();
     cache.clear();
     page_cache.clear();
