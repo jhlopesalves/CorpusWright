@@ -1,5 +1,6 @@
-/** What the core returns for the eight texts of `known-texts.ts`, recorded without change. */
+/** What the core returns for the eight and the twelve texts of `known-texts.ts`, recorded without change. */
 import answers from "./known-answers.json" with { type: "json" };
+import answersForTwelve from "./known-answers-twelve.json" with { type: "json" };
 import type { AnalysisDocumentPage } from "../src/features/analyse/ipc.ts";
 import type { CorpusOverview } from "../src/generated/CorpusOverview.js";
 import type { CorpusProfile } from "../src/generated/CorpusProfile.js";
@@ -22,6 +23,8 @@ export interface KnownAnswers {
 
 // Token counts are numbers in the answers, where the generated types write bigint.
 export const knownAnswers = answers as unknown as KnownAnswers;
+/** Ten texts or more, so the curve of vocabulary growth is fitted. */
+export const twelveAnswers = answersForTwelve as unknown as KnownAnswers;
 
 /** The page of texts that a query asks for, taken from the recorded rows as the core would. */
 export function evidencePage(
