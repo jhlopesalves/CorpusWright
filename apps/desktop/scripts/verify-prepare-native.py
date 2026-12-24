@@ -184,6 +184,13 @@ class NativeWindow:
             f"Horizontal overflow at {width}"
         )
 
+    def reader_variant(self, variant: str):
+        """Select a text mode explicitly before naming its screenshot."""
+        selector = f'#preparation [data-action="{variant}"]'
+        self.click(selector)
+        wait_for(lambda: self.visible(f'{selector}[aria-pressed="true"]'),
+                 f"{variant} text mode")
+
     def theme(self, variant: str):
         if not self.script("return document.documentElement.dataset.theme").endswith(variant):
             self.click("#theme-toggle")
@@ -303,8 +310,9 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     window.open_project(directory, "Mixed format verification", 12)
     window.open_source("basic.docx")
     wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "Word text")
+    window.reader_variant("original")
     window.capture("01-word-original")
-    window.click('#preparation [data-action="processed"]')
+    window.reader_variant("processed")
     window.capture("02-word-processed")
     window.open_source("scanned.pdf")
     wait_for(lambda: "pending OCR" in window.text(".prep-reader header"), "image-only PDF awaiting OCR")
@@ -327,6 +335,9 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     wait_for(lambda: "Evaluating rules" not in window.text("#file-list"), "cleaning-rule counts")
     window.capture("07-cleaning")
     window.resize(760)
+    window.capture("08-reader-narrow")
+    window.click('#preparation [data-action="close"]')
+    assert not window.visible(".prep-reader"), "Narrow reader did not close"
     window.capture("08-cleaning-narrow")
     window.resize(1200)
     window.theme("dark")
@@ -357,10 +368,15 @@ def british_workflow(window: NativeWindow, directory: Path):
     first = sorted(directory.rglob("*.txt"))[0].name
     window.open_source(first)
     wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "real corpus reader")
+    window.reader_variant("original")
     window.capture("british-original")
-    window.click('#preparation [data-action="processed"]')
+    window.reader_variant("processed")
     window.capture("british-processed")
+    # The reader is a fixed overlay only below 1000 px; that is where Close exists.
+    window.resize(760)
     window.click('#preparation [data-action="close"]')
+    assert not window.visible(".prep-reader"), "Narrow reader did not close"
+    window.resize(1200)
     window.field('#preparation [data-field="filter"]', "")
     window.theme_family("high-contrast")
     for width in (760, 1920):
