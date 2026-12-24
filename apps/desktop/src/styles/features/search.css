@@ -522,7 +522,7 @@
   min-height: 0;
   padding: 20px 26px 30px;
   overflow: auto;
-  font-size: var(--cw-type-reading-size);
+  font-size: var(--cw-type-search-text-size);
   line-height: 1.62;
   outline-offset: -3px;
   overflow-wrap: anywhere;
@@ -855,6 +855,11 @@
   margin-top: 10px;
 }
 
+/* The names of the subcorpora are as large as those of a list. */
+.dispersion-figure .corpus-plot .corpus-word {
+  font-size: var(--cw-type-corpus-word-size);
+}
+
 .search-dots {
   fill: currentColor;
   fill-opacity: 0.34;
@@ -896,7 +901,7 @@
   min-height: 44px;
   overflow: hidden;
   font-family: var(--cw-font-reading);
-  font-size: var(--cw-type-reading-size);
+  font-size: var(--cw-type-search-text-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
