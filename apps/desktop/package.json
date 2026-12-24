@@ -21,8 +21,6 @@
     "check:visual-contracts": "node scripts/check-visual-contracts.mjs",
     "check:website": "node --test ../../website/build.test.mjs",
     "capture:local-dossier": "node scripts/capture-local-corpus-dossier.mjs",
-    "capture:public-product": "node scripts/capture-public-product.mjs",
-    "capture:walkthrough": "node scripts/capture-walkthrough.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "generate-types": "cd ../.. && cargo run -p corpuswright-core --example export_ts"

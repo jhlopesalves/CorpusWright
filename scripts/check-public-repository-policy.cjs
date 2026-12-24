@@ -245,7 +245,7 @@ function validateFontManifest(violations, trackedPaths) {
 
   const trackedFonts = [...trackedPaths].filter(
     (relativePath) =>
-      /^(?:apps\/desktop\/src\/assets\/fonts|docs\/assets\/fonts)\//.test(relativePath) &&
+      /^(?:apps\/desktop\/src\/assets\/fonts|website\/assets\/fonts)\//.test(relativePath) &&
       /\.(?:ttf|woff2)$/i.test(relativePath),
   );
   for (const relativePath of trackedFonts) {

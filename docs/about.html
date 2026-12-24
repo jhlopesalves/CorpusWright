@@ -1,144 +1,136 @@
-<!doctype html>
-<html lang="en-GB">
-
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="About CorpusWright, its current status and its maintainer.">
-  <title>About: CorpusWright</title>
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="CorpusWright">
-  <meta property="og:title" content="About: CorpusWright">
-  <meta property="og:description" content="About CorpusWright, its current status and its maintainer.">
-  <meta property="og:url" content="https://jhlopesalves.com/CorpusWright/about.html">
-  <meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="About: CorpusWright">
-  <meta name="twitter:description" content="About CorpusWright, its current status and its maintainer.">
-  <meta name="twitter:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta name="twitter:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <link rel="stylesheet" href="assets/site.css">
-  <link rel="icon" href="assets/icon-32.png">
-  <script>
-    (function () {
-      let savedTheme;
-      try { savedTheme = localStorage.getItem('theme'); } catch { /* Use the system theme when storage is unavailable. */ }
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', savedTheme || systemTheme);
-    })();
-  </script>
-  <script src="assets/theme.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About: CorpusWright</title>
+<meta name="description" content="Origin, author, contact, citation and licences.">
+<link rel="canonical" href="https://jhlopesalves.com/CorpusWright/about.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CorpusWright">
+<meta property="og:title" content="About: CorpusWright">
+<meta property="og:description" content="Origin, author, contact, citation and licences.">
+<meta property="og:url" content="https://jhlopesalves.com/CorpusWright/about.html">
+<meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
+<meta property="og:image:alt" content="CorpusWright, with the map of a corpus: each type by frequency and dispersion.">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+(function () {
+  var kept;
+  try { kept = localStorage.getItem('theme'); } catch (error) { /* The system's theme is used. */ }
+  document.documentElement.dataset.theme = kept || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+</script>
+<link rel="icon" href="assets/icon-32.png">
+<link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reading.css">
 </head>
-
 <body>
-  <a class="skip-link" href="#top">Skip to content</a>
-  <header class="site-header">
-    <div class="shell nav">
-      <a class="brand" href="index.html"><img class="mark" src="assets/icon-32.png" alt="" width="24" height="24">
-        CorpusWright</a>
-      <nav class="nav-links" aria-label="Primary">
-        <div class="nav-pages">
-          <a href="quick-start.html">Guide</a>
-          <a href="concepts/overview.html">Methods</a>
-          <a aria-current="page" href="about.html">About</a>
-        </div>
-        <div class="nav-actions">
-          <a href="https://github.com/jhlopesalves/CorpusWright">GitHub</a>
-          <a class="nav-cta" href="https://github.com/jhlopesalves/CorpusWright/releases">Download</a>
-          <button class="theme-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 2a10 10 0 0 1 0 20Z" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
-        </div>
-      </nav>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap bar">
+  <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="36" height="36">CorpusWright</a>
+  <nav aria-label="Main">
+    <a href="quick-start.html">Guide</a>
+    <a href="concepts/overview.html">Methods</a>
+    <a href="about.html" aria-current="page">About</a>
+  </nav>
+  <a class="quiet" href="index.html#download">Download</a>
+  <button class="theme" type="button" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+<header class="head axis"><h1>About</h1><p class="lede">Origin, author, contact, citation and licences.</p></header>
+<section class="matter axis" id="origin">
+  <h2><span id="what-it-is"></span>Origin</h2>
+  <div class="story">
+    <p>As an undergraduate on an <em lang="pt-BR">iniciação científica</em> project, I was given eight to twelve months to clean a corpus one file at a time. Automating the preparation in Python reduced the manual cleaning workload to days, but the resulting corpus still required systematic examination. I began CorpusWright to keep corpus preparation, descriptive statistics and inspection of the underlying text in the same research workflow.</p>
+    <p>Cleaning changes the text that is counted. Aggregate results therefore need to remain traceable to the texts and contexts from which they were calculated.</p>
+  </div>
+</section>
+<ol class="years">
+  <li class="axis"><b>February 2024</b><p>CorpuScript, a text-cleaning tool in Python.</p></li>
+  <li class="axis"><b>October 2024</b><p>CorpuScript presented at the <span lang="pt-BR">Encontro de Linguística de Corpus</span>, Universidade de Brasília, and at the <span lang="pt-BR">Semana do Conhecimento</span>, UFMG. <a href="https://www.elc-ebralc.net.br/_files/ugd/75f182_29b728735a1a48b99531566f48678cdc.pdf">Expanded abstract</a></p></li>
+  <li class="axis"><b>2025</b><p>New core in Rust, desktop interface in Tauri and TypeScript, and the name CorpusWright.</p></li>
+  <li class="axis"><b>2026</b><p>Frequency and dispersion, concordance and collocates. Packages for Windows, macOS and Ubuntu.</p></li>
+</ol>
+
+<section class="matter axis" id="author">
+  <h2><span id="maintainer"></span>Author</h2>
+  <div>
+    <p class="person">Jhonatan H. Lopes</p>
+    <p class="role">Data scientist and linguist, Belo Horizonte, Brazil</p>
+    <ul class="links"><li><a href="https://jhlopesalves.com/"><span>Personal site</span><small>jhlopesalves.com</small></a></li><li><a href="https://github.com/jhlopesalves"><span>GitHub</span><small>jhlopesalves</small></a></li><li><a href="https://www.linkedin.com/in/jhlopesalves/"><span>LinkedIn</span><small>jhlopesalves</small></a></li><li><a href="https://orcid.org/0009-0008-4914-0262"><span>ORCID</span><small>0009-0008-4914-0262</small></a></li></ul>
+  </div>
+</section>
+
+<section class="matter axis" id="contact">
+  <h2>Contact</h2>
+  <div>
+    <p>A report of a fault includes the version, the operating system and the steps that reproduce it.</p>
+    <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/issues"><span>Faults and requests</span><small>GitHub</small></a></li><li><a href="mailto:jhlopesalves@gmail.com"><span>Email</span><small>jhlopesalves@gmail.com</small></a></li></ul>
+  </div>
+</section>
+
+<section class="matter axis" id="citation">
+  <h2>Citation</h2>
+  <div>
+    <p>Publications that use CorpusWright should cite the software and the version used.</p>
+    <div class="cite">
+      <div class="cite-bar"><div role="group" aria-label="Format"><button type="button" aria-pressed="true" data-format="apa">APA</button><button type="button" aria-pressed="false" data-format="bibtex">BibTeX</button></div><button class="quiet" type="button" data-copy>Copy</button></div>
+      <p id="cite-apa">Lopes, J. H. (2026). <em>CorpusWright</em> (Version 0.1.0-alpha.10) [Computer software]. https://github.com/<wbr>jhlopesalves/<wbr>CorpusWright</p>
+      <pre id="cite-bibtex" tabindex="0" hidden>@software{lopes_corpuswright_2026,
+  author  = {Lopes, Jhonatan H.},
+  title   = {CorpusWright},
+  year    = {2026},
+  version = {0.1.0-alpha.10},
+  url     = {https://github.com/jhlopesalves/CorpusWright}
+}</pre>
     </div>
-  </header>
+    <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/CITATION.cff"><span>Machine-readable record</span><small>CITATION.cff</small></a></li></ul>
+  </div>
+</section>
 
-  <main id="top" tabindex="-1">
+<section class="matter axis" id="licences">
+  <h2><span id="status"></span>Licences</h2>
+  <div>
+    <p>CorpusWright is free software under the MIT licence. The components distributed with it keep their own licences.</p>
+    <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE"><span>MIT licence</span><small>GitHub</small></a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md"><span>Third-party notices</span><small>GitHub</small></a></li></ul>
+    <h3 id="corpus-credits">Corpus credits</h3>
+    <p>The measures and examples of this site come from British English, a corpus of 522 texts. The pictures of Prepare show fourteen public-domain books from Project Gutenberg. The MIT licence does not cover these texts.</p>
+    <table class="credits">
+      <thead><tr><th scope="col">Subcorpus</th><th scope="col">Texts</th><th scope="col">Source</th><th scope="col">Licence</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Government</th><td>217</td><td>Guidance published on GOV.UK. Contains public sector information licensed under the Open Government Licence&nbsp;v3.0.</td><td><a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">OGL v3.0</a></td></tr>
+        <tr><th scope="row">Parliament</th><td>114</td><td>House of Commons debates, through <a href="https://www.theyworkforyou.com/">TheyWorkForYou</a>. Contains Parliamentary information licensed under the Open Parliament Licence&nbsp;v3.0.</td><td><a href="https://www.parliament.uk/site-information/copyright-parliament/open-parliament-licence/">OPL v3.0</a></td></tr>
+        <tr><th scope="row">Science</th><td>82</td><td>Open-access articles from PubMed Central, excerpted and reformatted.</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td></tr>
+        <tr><th scope="row">Fiction</th><td>40</td><td>Excerpts from the transcriptions of Project Gutenberg.</td><td>Public domain</td></tr>
+        <tr><th scope="row">Non-fiction books</th><td>35</td><td>Excerpts from the transcriptions of Project Gutenberg.</td><td>Public domain</td></tr>
+        <tr><th scope="row">Meetings</th><td>34</td><td>AMI Meeting Corpus, AMI Consortium. Transcripts converted to plain text.</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td></tr>
+      </tbody>
+    </table>
+    <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/third-party/playground-corpora/british-english/texts.csv"><span>Credit of each text</span><small>GitHub</small></a></li></ul>
+  </div>
+</section>
+</main>
 
-    <section class="section page-intro">
-      <div class="shell">
-        <div class="section-lead learn-lead">
-          <h1>About CorpusWright</h1>
-          <p class="lede">An open-source corpus-linguistics workbench, created and maintained by <a href="https://jhlopesalves.com/">Jhonatan H. Lopes</a>.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section learn-content">
-      <div class="shell">
-        <div class="docs-content learn-prose">
-
-          <section class="learn-section">
-            <h2 id="what-it-is">Overview</h2>
-            <p>CorpusWright is desktop software for corpus preparation and descriptive corpus analysis. Prepare shows extracted text and the effect of cleaning rules; Analyse provides descriptive summaries and Concordance. Corpus files are processed on your computer.</p>
-            <p>The <a href="quick-start.html">Guide</a> covers installation and the basic workflow. <a href="concepts/overview.html">Methods &amp; measures</a> explains the definitions, diagnostic figures and limits on interpretation.</p>
-          </section>
-
-          <section class="learn-section">
-            <h2 id="origin">Origin</h2>
-            <p>As an undergraduate on an <em>iniciação científica</em> project, I was given eight to twelve months to clean a corpus one file at a time. Automating the preparation in Python reduced the manual cleaning workload to days, but the resulting corpus still required systematic examination. I began CorpusWright to keep corpus preparation, descriptive statistics and inspection of the underlying text in the same research workflow.</p>
-            <p>Cleaning changes the text that is counted. Aggregate results therefore need to remain traceable to the documents and contexts from which they were calculated.</p>
-          </section>
-
-          <section class="learn-section">
-            <h2 id="stance">Analysis approach</h2>
-            <p>CorpusWright reports descriptive diagnostics for the prepared corpus. These outputs describe the observed sample; they do not establish representativeness or justify broader inferential claims by themselves.</p>
-            <p>The application records cleaning settings and warnings, and includes preparation metadata with cleaned-corpus exports. <a href="concepts/overview.html#how-the-numbers-are-produced">Methods documents how the numbers are produced</a>.</p>
-          </section>
-
-          <section class="learn-section">
-            <h2 id="maintainer">Maintainer</h2>
-
-            <p>CorpusWright is created and maintained by Jhonatan H. Lopes.</p>
-            <p><a href="https://github.com/jhlopesalves">GitHub</a> and <a href="https://substack.com/@jhonatanhlopes">Substack</a></p>
-            <p>The processing and analysis core is written in Rust; the <a href="https://github.com/jhlopesalves/CorpusWright">repository</a> contains the source and development tooling.</p>
-          </section>
-
-          <section class="learn-section">
-            <h2 id="citation">Citation</h2>
-            <p>Publications that use CorpusWright should cite the software and the version used:</p>
-            <p>Lopes, J. H. (<var>release year</var>). <em>CorpusWright</em> (Version <var>version used</var>) [Computer software]. <a href="https://github.com/jhlopesalves/CorpusWright">https://github.com/jhlopesalves/CorpusWright</a></p>
-            <p>Replace the year and version with the details of your release. The repository's <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/CITATION.cff"><code>CITATION.cff</code></a> is the authoritative machine-readable record. <a href="citation.html">APA and BibTeX examples</a> follow its current metadata; check them against the version you used.</p>
-            <p>Report the relevant preparation and analysis settings alongside the software citation.</p>
-          </section>
-
-          <section class="learn-section">
-            <h2 id="status">Status and licence</h2>
-            <p>CorpusWright is currently in public alpha. Interfaces, project formats and behaviour may change between releases. Keep original sources and backups of project data, and consult the <a href="https://github.com/jhlopesalves/CorpusWright/releases">release notes</a> for the version you use.</p>
-            <p>The source is available under the <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a>. Bundled dependencies and resources have their own terms, recorded in the <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a>.</p>
-          </section>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <footer class="site-footer">
-    <div class="shell foot">
-      <a class="foot-brand" href="index.html">CorpusWright</a>
-      <nav class="foot-links" aria-label="Footer">
-        <a href="quick-start.html">Guide</a>
-        <a href="concepts/overview.html">Methods</a>
-        <a href="about.html#citation">Citation</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/releases">Release notes</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright">Source code</a>
-      </nav>
-      <p class="foot-credit">Created and maintained by <a class="maintainer-name" href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
-      <nav class="foot-legal" aria-label="Licences">
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
-      </nav>
+<footer class="foot">
+  <div class="wrap axis">
+    <div>
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="28" height="28">CorpusWright</a>
+      <p class="credit">Created and maintained by <a href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
     </div>
-  </footer>
+    <div class="parts">
+      <section><h2>Guide</h2><ul><li><a href="quick-start.html#new-project">Projects</a></li><li><a href="quick-start.html#texts">Preparation</a></li><li><a href="quick-start.html#corpus-profile">Corpus, Words and Search</a></li></ul></section>
+      <section><h2>Methods</h2><ul><li><a href="concepts/overview.html#frequency">Counts and distribution</a></li><li><a href="concepts/overview.html#lexical-diversity">Vocabulary</a></li><li><a href="concepts/overview.html#corpus-design">Design and interpretation</a></li><li><a href="concepts/overview.html#references">References</a></li></ul></section>
+      <section><h2>About</h2><ul><li><a href="#origin">Origin</a></li><li><a href="#contact">Contact</a></li><li><a href="#citation">Citation</a></li><li><a href="#corpus-credits">Corpus credits</a></li></ul></section>
+      <section><h2>Source</h2><ul><li><a href="https://github.com/jhlopesalves/CorpusWright">Repository</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li></ul></section>
+    </div>
+  </div>
+</footer>
 
-
+<dialog aria-label="Enlarged picture"><button class="quiet" type="button">Close</button><div></div></dialog>
+<script src="assets/site.js"></script>
 </body>
-
 </html>

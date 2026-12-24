@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { build } from "./build.mjs";
 
@@ -94,8 +95,15 @@ test("the download table has the packages of the published release", () => {
   assert.ok(links.every(([release]) => release === tag));
 });
 
-test("a release needs every picture", () => {
-  const pictures = new URL("assets/pictures/", import.meta.url);
-  const complete = existsSync(pictures) && readdirSync(pictures).length > 0 && build(output).length === 0;
-  if (!complete) assert.throws(() => build(join(output, "release"), { release: true }), /Pictures missing/);
+test("the published folder is what these pages build", () => {
+  const published = fileURLToPath(new URL("../docs", import.meta.url));
+  const expected = join(output, "published");
+  build(expected, { release: true });
+  const files = (folder) => readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile()).map((entry) => relative(folder, join(entry.parentPath, entry.name))).sort();
+  const advice = "Build the site again: node website/build.mjs docs --release";
+  assert.deepEqual(files(published), files(expected), advice);
+  for (const file of files(expected)) {
+    assert.ok(readFileSync(join(published, file)).equals(readFileSync(join(expected, file))), `docs/${file} is out of date. ${advice}`);
+  }
 });

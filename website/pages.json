@@ -98,13 +98,10 @@
     "roadmap.html": "index.html",
     "technical-docs.html": "quick-start.html#source-build"
   },
-  "downloads": {
-    "tag": "v0.1.0-alpha.10",
-    "packages": [
-      { "id": "windows-x64", "system": "windows", "label": "Windows, x64", "size": "76.6 MB" },
-      { "id": "macos-arm64", "system": "mac", "label": "macOS, Apple silicon", "size": "85.6 MB" },
-      { "id": "macos-x64", "system": "mac", "label": "macOS, Intel", "size": "86.9 MB" },
-      { "id": "linux-x64", "system": "linux", "label": "Ubuntu 22.04 or 24.04, x64", "size": "85.6 MB" }
-    ]
-  }
+  "packages": [
+    { "id": "windows-x64", "system": "windows", "label": "Windows, x64" },
+    { "id": "macos-arm64", "system": "mac", "label": "macOS, Apple silicon" },
+    { "id": "macos-x64", "system": "mac", "label": "macOS, Intel" },
+    { "id": "linux-x64", "system": "linux", "label": "Ubuntu 22.04 or 24.04, x64" }
+  ]
 }

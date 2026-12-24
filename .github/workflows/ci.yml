@@ -21,14 +21,8 @@ jobs:
           node-version: 22
       - name: Activate pinned Rust toolchain
         run: rustc --version && cargo --version
-      - name: Verify Chrome for public-site acceptance
-        run: google-chrome --version
-      - name: Run strict publication preflight
-        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+      - name: Run the preflight
         run: cargo xtask release-preflight
-      - name: Run development preflight
-        if: github.ref != 'refs/heads/main' && (github.event_name != 'pull_request' || github.base_ref != 'main')
-        run: cargo xtask development-preflight
 
   rust-core:
     name: Rust core (corpuswright-core)
