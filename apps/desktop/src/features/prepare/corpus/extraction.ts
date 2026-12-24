@@ -60,7 +60,7 @@ function show(job: Job, progress?: Progress) {
   const root = panel();
   root.hidden = false;
   root.querySelector<HTMLElement>(".pdf-run-title")!.textContent = job.cancelled ? "Cancelling extraction…" :
-    progress ? `Extracting text: file ${number(progress.currentFileIndex)} of ${number(progress.totalFiles)}, page ${number(progress.currentPage)} of ${progress.totalPages === null ? "?" : number(progress.totalPages)}` :
+    progress ? `Extracting text: file ${number(progress.currentFileIndex)} of ${number(progress.totalFiles)}, page ${number(Math.max(1, progress.currentPage))} of ${progress.totalPages === null ? "?" : number(progress.totalPages)}` :
     `Preparing ${plural(job.total, "file")}…`;
   const remaining = progress?.estimatedRemainingMs;
   root.querySelector<HTMLElement>(".pdf-run-detail")!.textContent = progress
@@ -173,7 +173,8 @@ export function startExtraction(project: ActiveProject, paths: string[], cleanin
         : error ? `Extraction stopped. ${number(job.completed)} of ${number(job.total)} files extracted. ${String(error)}`
         : `Text extracted from ${plural(job.total, "file")}.${job.warnings ? " " + number(job.warnings) + " with warnings." : ""}`;
       root.querySelector<HTMLElement>(".pdf-run-title")!.textContent = message;
-      root.querySelector<HTMLElement>(".pdf-run-detail")!.textContent = "";
+      // The summary counts the warnings, which stay with each text.
+      for (const line of [".pdf-run-detail", ".pdf-run-warning"]) root.querySelector<HTMLElement>(line)!.textContent = "";
       root.querySelector<HTMLProgressElement>("progress")!.hidden = true;
       const button = root.querySelector<HTMLButtonElement>("button")!;
       button.textContent = "Close";

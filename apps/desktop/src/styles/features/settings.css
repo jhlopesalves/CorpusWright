@@ -88,6 +88,15 @@ body.with-settings .frame-bar { grid-column: 1 / -1; }
   border-radius: 9px;
   color: var(--cw-corpus-soft);
 }
+#settings .settings-close svg, #settings-notices button svg {
+  display: block;
+  width: 20px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
 #settings .settings-close:hover, #settings-notices button:hover { background: var(--cw-corpus-wash); }
 #settings > [role=tablist] {
   display: flex;
