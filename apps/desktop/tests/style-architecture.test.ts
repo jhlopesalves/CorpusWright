@@ -33,6 +33,7 @@ const expectedModules = [
   "features/corpus-figures.css",
   "features/analysis-views.css",
   "features/text-choice.css",
+  "features/words.css",
   "features/frequency.css",
   "features/concordance.css",
   "features/sources-and-preview.css",
