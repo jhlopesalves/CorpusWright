@@ -348,6 +348,14 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
   await vi.waitFor(() => expect(saved()).toEqual([]));
   await vi.waitFor(() => expect(root.querySelector(".prep-top small")!.textContent).not.toContain("Updating"));
   expect(reads()).toBe(before);
+
+  // A failed PDF stays in the inventory but must not keep its old token summary.
+  await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("9 tokens. 6 excluded."));
+  sources[2].status = "failed";
+  state.currentCorpusVersion++;
+  window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
+  await vi.waitFor(() => expect(root.querySelector(".prep-top p")!.textContent).toContain("6 tokens. 4 excluded."));
+  expect(root.querySelector(".prep-top p")!.textContent).toContain("2 texts");
   state.activeProject = null;
   window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
 });

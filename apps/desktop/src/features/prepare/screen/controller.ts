@@ -267,7 +267,8 @@ export function initPreparation() {
     if (same) {
       texts.filter = previous.filter; texts.candidates = previous.candidates;
       texts.expanded = previous.expanded; texts.limits = previous.limits;
-      texts.summaries = new Map([...previous.summaries].filter(([path]) => texts.index.has(path)));
+      const eligible = new Set(session.paths);
+      texts.summaries = new Map([...previous.summaries].filter(([path]) => eligible.has(path)));
     }
     passages.load({ texts: [], passages: [], lines: [] });
     updating = true;

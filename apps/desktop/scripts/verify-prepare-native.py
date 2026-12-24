@@ -768,6 +768,7 @@ def pdf_dialog_workflow(window: NativeWindow, directory: Path):
     assert first_complete(), "Cancelling the second file removed the completed first file"
     window.capture("extraction-cancelled-dark")
     window.click("#prep-extraction button")
+    expected = window.text(".prep-top p")
 
     # A file can disappear after registration. The command must report the
     # failure without losing the first successfully extracted PDF.
@@ -795,6 +796,8 @@ def pdf_dialog_workflow(window: NativeWindow, directory: Path):
         assert first_complete(), "Failed PDF affected a committed text"
         sources = json.loads((directory / ".corpuswright" / "sources.json").read_text())["sources"]
         assert any(source["file_name"] == extra.name and source["status"] == "failed" for source in sources)
+        window.settled()
+        assert window.text(".prep-top p") == expected, "A failed source retained its old token count"
         window.capture("extraction-failed-dark")
     finally:
         extra.unlink(missing_ok=True)
