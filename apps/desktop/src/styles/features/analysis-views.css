@@ -1,0 +1,284 @@
+/* What the Words and Search screens share: the query at the top, the tabs and the controls on their line. */
+.words-view,
+.search-view {
+  container: analysis-view / inline-size;
+}
+
+.corpus-view :where(input, select) {
+  color: inherit;
+  font: inherit;
+}
+
+/* Words of the corpus and titles of texts, in the typeface that the person chooses for them. */
+.corpus-text {
+  --cw-font-reading: var(--cw-font-corpus, var(--cw-font-title));
+  font-family: var(--cw-font-reading);
+  font-weight: var(--cw-weight-regular);
+}
+
+.ask {
+  display: grid;
+  grid-template-columns: minmax(260px, 46%) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(20px, 4vw, 64px);
+  padding: clamp(14px, 2vw, 26px) var(--corpus-gutter) 14px;
+}
+
+.ask form {
+  position: relative;
+}
+
+.ask-field {
+  position: relative;
+  display: block;
+}
+
+.ask-query {
+  width: 100%;
+  min-height: 0;
+  padding: 0 62px 6px 0;
+  border: 0;
+  border-bottom: 2px solid var(--cw-corpus-line);
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  caret-color: var(--cw-corpus-ink);
+  color: var(--cw-corpus-accent);
+  font-size: var(--cw-type-query-title-size);
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+.corpus-view .ask-query:focus {
+  border-color: var(--cw-corpus-accent);
+  border-radius: 0;
+  outline: 0;
+}
+
+.ask-query::placeholder {
+  color: var(--cw-corpus-soft);
+  opacity: 0.55;
+}
+
+.is-off .ask-query {
+  border-color: transparent;
+}
+
+/* Without a filter to write, the field is the title of the list. */
+.is-off .ask-query::placeholder {
+  color: var(--cw-corpus-ink);
+  opacity: 1;
+}
+
+.corpus-view .ask-case {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  min-width: 44px;
+  height: 36px;
+  min-height: 0;
+  border-radius: 9px;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-frame-name-size);
+  font-weight: var(--cw-weight-semibold);
+  text-align: center;
+}
+
+.corpus-view .ask-case:hover {
+  background: var(--cw-corpus-wash);
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-view .ask-case[aria-pressed="true"] {
+  background: var(--cw-corpus-accent-wash);
+  color: var(--cw-corpus-accent);
+}
+
+.ask-answer {
+  max-width: 44em;
+  min-height: 1.36em;
+  padding-bottom: 9px;
+  font-family: var(--cw-font-reading);
+  font-size: var(--cw-type-query-answer-size);
+  font-weight: var(--cw-weight-regular);
+  line-height: 1.36;
+  overflow-wrap: anywhere;
+}
+
+.corpus-view .ask-answer {
+  padding-bottom: 9px;
+}
+
+.ask-answer small {
+  display: block;
+  margin-top: 3px;
+  color: var(--cw-corpus-soft);
+  font-family: var(--cw-font-chrome);
+  font-size: var(--cw-type-corpus-control-size);
+  font-weight: var(--cw-weight-medium);
+  line-height: 1.5;
+}
+
+.view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  margin-top: 4px;
+  padding: 0 var(--corpus-gutter);
+  border-bottom: 1px solid var(--cw-corpus-line);
+}
+
+.view-tabs [role="tablist"] {
+  display: flex;
+  gap: 26px;
+}
+
+.corpus-view .view-tab {
+  height: 46px;
+  color: var(--cw-corpus-soft);
+  font-weight: var(--cw-weight-semibold);
+  white-space: nowrap;
+}
+
+.corpus-view .view-tab:hover {
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-view .view-tab[aria-selected="true"] {
+  box-shadow: inset 0 -3px var(--cw-corpus-accent);
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-view .view-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 20px;
+  min-height: 46px;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-control-size);
+}
+
+/* A label and its value read as one phrase. The value alone looks like a control. */
+.field-choice,
+.field-number {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.field-value {
+  position: relative;
+  display: inline-flex;
+}
+
+.field-value::after {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 6px;
+  height: 6px;
+  margin-top: -5px;
+  border: solid var(--cw-corpus-soft);
+  border-width: 0 1.6px 1.6px 0;
+  content: "";
+  pointer-events: none;
+  transform: rotate(45deg);
+}
+
+.field-value select {
+  max-width: 17em;
+  height: 32px;
+  min-height: 0;
+  padding: 0 22px 0 7px;
+  border: 0;
+  border-radius: 8px;
+  appearance: none;
+  background: none;
+  color: var(--cw-corpus-ink);
+  cursor: pointer;
+  field-sizing: content;
+  font-weight: var(--cw-weight-semibold);
+  text-overflow: ellipsis;
+}
+
+.field-value select:hover {
+  background: var(--cw-corpus-wash);
+}
+
+.field-value option {
+  background: var(--cw-corpus-surface);
+  color: var(--cw-corpus-ink);
+  font-weight: var(--cw-weight-medium);
+}
+
+.field-number {
+  gap: 7px;
+}
+
+.field-number input {
+  width: 2.9em;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--cw-corpus-line);
+  border-radius: 8px;
+  appearance: textfield;
+  background: none;
+  color: var(--cw-corpus-ink);
+  font-weight: var(--cw-weight-semibold);
+  text-align: center;
+}
+
+.field-number input:hover {
+  border-color: var(--cw-corpus-soft);
+}
+
+.field-number input::-webkit-inner-spin-button {
+  display: none;
+}
+
+/* Rows of one height of which only those in view are in the document. */
+.rows-track {
+  position: relative;
+  height: var(--rows-height, 0);
+}
+
+.rows-track > * {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  transform: translateY(var(--row-y, 0));
+}
+
+@container analysis-view (max-width: 53.75rem) {
+  .ask {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .view-tools {
+    justify-content: flex-start;
+    padding: 4px 0;
+  }
+}
+
+@container analysis-view (max-width: 38.75rem) {
+  .view-tabs [role="tablist"] {
+    gap: 18px;
+  }
+
+  .ask-query {
+    padding-right: 50px;
+  }
+}

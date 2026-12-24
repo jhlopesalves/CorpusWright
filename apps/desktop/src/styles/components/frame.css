@@ -88,6 +88,12 @@
   color: var(--cw-frame-control-active);
 }
 
+/* The texts that Words and Search describe, when they are not the whole corpus. */
+.frame-bar .frame-scope.is-chosen {
+  background: var(--cw-frame-current-line);
+  color: var(--cw-frame-bar);
+}
+
 .frame-views {
   display: flex;
   flex: none;
@@ -205,6 +211,21 @@
   background: var(--cw-frame-menu-hover);
 }
 
+/* The choice of texts is given room to be read before the planned views. */
+@container frame-bar (max-width: 82rem) {
+  .frame-mark:has(~ .scope-anchor:not([hidden])) {
+    margin-right: 6px;
+  }
+
+  .scope-anchor:not([hidden]) ~ .frame-views .frame-view {
+    padding: 0 9px;
+  }
+
+  .scope-anchor:not([hidden]) ~ .frame-views .frame-divider {
+    margin: 0 2px;
+  }
+}
+
 /* Narrow windows: the spacing tightens, then the planned views and the dividers go, then the name. */
 @container frame-bar (max-width: 72rem) {
   .frame-mark {
@@ -217,6 +238,10 @@
 
   .frame-divider {
     margin: 0 2px;
+  }
+
+  .scope-anchor:not([hidden]) ~ .frame-views :is(.frame-view-planned, .frame-divider) {
+    display: none;
   }
 }
 
@@ -259,6 +284,10 @@
   }
 
   .app-menu-anchor {
-    min-width: 4rem;
+    min-width: 3.4rem;
+  }
+
+  .frame-bar .frame-project {
+    padding: 0 6px;
   }
 }

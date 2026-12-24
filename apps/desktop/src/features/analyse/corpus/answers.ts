@@ -82,7 +82,7 @@ export class BuiltCorpus {
         qqReference: "lognormal",
         maximumReturnedPointCount: 2000,
       }, this.#config),
-      sizes: () => this.#sizes(),
+      sizes: () => readTexts(this.overview.documentCount, this.#config, () => this.isCurrent),
     };
     const receive = <Name extends keyof CorpusAnswers>(name: Name): void => {
       questions[name]().then(
@@ -103,20 +103,25 @@ export class BuiltCorpus {
     page.catch(() => this.#pages.delete(key));
     return page;
   }
+}
 
-  async #sizes(): Promise<TextSize[]> {
-    const sizes: TextSize[] = [];
-    while (this.isCurrent) {
-      const page = await queryAnalysisDocuments(
-        defaultAnalysisDocumentSelection(), "", sizes.length, DOCUMENTS_PER_PAGE, this.#config,
-      );
-      sizes.push(...page.items.map((item) => ({
-        id: item.id, path: item.relativePath, sourcePath: item.sourcePath, tokens: Number(item.tokenCount),
-      })));
-      if (page.items.length === 0 || sizes.length >= this.overview.documentCount) break;
-    }
-    return sizes;
+/** Every text of a build with its size, for as long as they are wanted. */
+export async function readTexts(
+  documentCount: number,
+  config: CleaningConfig,
+  wanted: () => boolean = () => true,
+): Promise<TextSize[]> {
+  const sizes: TextSize[] = [];
+  while (wanted()) {
+    const page = await queryAnalysisDocuments(
+      defaultAnalysisDocumentSelection(), "", sizes.length, DOCUMENTS_PER_PAGE, config,
+    );
+    sizes.push(...page.items.map((item) => ({
+      id: item.id, path: item.relativePath, sourcePath: item.sourcePath, tokens: Number(item.tokenCount),
+    })));
+    if (page.items.length === 0 || sizes.length >= documentCount) break;
   }
+  return sizes;
 }
 
 /** Forget the build on screen, so that nothing still on its way is drawn. */
