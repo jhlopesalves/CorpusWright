@@ -29,10 +29,10 @@ function keys(title: string, rows: [string[], string][]) {
     `<div><dt>${keys.map(key => `<kbd>${key}</kbd>`).join(" ")}</dt><dd>${description}</dd></div>`).join("")}</dl>`;
 }
 
-export function keyboardPage() {
+export function keyboardPage(includePrepare = true) {
   return keys("All views", [[["/"], "Search field"], [["←", "→"], "Previous and next view, from the bar"], [["Esc"], "Close the panel or the menu"]])
     + keys("Concordance lines", [[["↑", "↓"], "Previous and next line, with its text"]])
-    + keys("Text in Prepare", [[["Enter"], "Next occurrence, from Find in text"], [["Shift", "Enter"], "Previous occurrence"]])
+    + (includePrepare ? keys("Text in Prepare", [[["Enter"], "Next occurrence, from Find in text"], [["Shift", "Enter"], "Previous occurrence"]]) : "")
     + keys("Figures", [[["←", "→"], "Previous and next point"], [["Enter"], "Fix the values of the point"], [["Esc"], "Release the point"]]);
 }
 

@@ -160,3 +160,7 @@ pdf_test.pdf
 
 # Local maintainer knowledge base
 /.maintainer/
+
+/apps/desktop/src/playground/engine/*.js
+/apps/desktop/src/playground/engine/*.wasm
+/apps/desktop/src/playground/engine/*_bg.wasm.d.ts

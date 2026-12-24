@@ -1,3 +1,4 @@
+import { createDefaultCleaningConfig } from "../../../app/cleaning-defaults.ts";
 /**
  * Defines the frontend defaults and migration boundary for Rust-owned cleaning configuration.
  *
@@ -76,51 +77,7 @@ export const ALLOWED_REMOVAL_RULE_SOURCES = [
 ] as const;
 export const ALLOWED_REMOVAL_SCOPES = ["anywhere", "whole_line", "page_top", "page_bottom", "page_top_or_bottom"] as const;
 
-export function createDefaultCleaningConfig(): CleaningConfig {
-  return {
-    normalize_whitespace_line_endings: false,
-    expand_ligatures: false,
-    remove_invisible_controls: false,
-    repair_wrapped_pdf_line_breaks: false,
-    remove_isolated_page_markers: false,
-    remove_url_only_lines: false,
-    remove_email_only_lines: false,
-    remove_doi_only_lines: false,
-    remove_figure_table_captions: false,
-    join_line_breaks: false,
-    normalize_irregular_line_breaks: false,
-    remove_standalone_page_numbers: false,
-    remove_standalone_roman_page_numbers: false,
-    remove_page_indicators: false,
-    remove_page_delimiters: false,
-    lowercase: false,
-    normalize_line_endings: false,
-    trim_lines: false,
-    collapse_blank_lines: false,
-    normalize_unicode: false,
-    replace_diacritics: false,
-    extract_html: false,
-    remove_obvious_extraction_noise: false,
-    table_extraction_strategy: "TabSeparated" as TableExtractionStrategy,
-    remove_headers: false,
-    remove_footers: false,
-    remove_footnotes: false,
-    remove_endnotes: false,
-    remove_comments: false,
-    remove_table_of_contents: false,
-    remove_patterns: [],
-    removal_rules: [],
-    replace_patterns: [],
-    pdf_text_source: "EmbeddedText",
-    pdf_ocr_quality: "Balanced",
-    pdf_embedded_text_strategy: "PdfiumFlat",
-    remove_repeated_pdf_headers_footers: false,
-    remove_pdf_page_labels: false,
-    remove_pdf_symbol_heavy_artifacts: false,
-    remove_pdf_code_like_blocks: false,
-    remove_pdf_formula_like_lines: false
-  };
-}
+export { createDefaultCleaningConfig } from "../../../app/cleaning-defaults.ts";
 
 export function isPdfTextSource(value: unknown): value is PdfTextSource {
   return (

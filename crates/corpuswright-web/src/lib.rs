@@ -132,6 +132,54 @@ impl Workspace {
         Ok(())
     }
 
+    pub fn add_bytes(&mut self, path: &str, bytes: &[u8]) -> Result<usize, String> {
+        let extension = std::path::Path::new(path)
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let config = CleaningConfig::default();
+        let text = match extension.as_str() {
+            "txt" => {
+                if bytes.contains(&0) {
+                    return Err("Invalid plain text file.".into());
+                }
+                corpuswright_core::sources::decode::decode_source_bytes(bytes).text
+            }
+            "html" | "htm" => corpuswright_core::sources::html::extract_html(
+                &corpuswright_core::sources::decode::decode_source_bytes(bytes).text,
+            ),
+            "docx" => {
+                corpuswright_core::sources::docx::extract_docx(bytes, &config)
+                    .map_err(|error| error.to_string())?
+                    .text
+            }
+            _ => return Err("File type not supported.".into()),
+        };
+        if text.trim().is_empty() {
+            return Err("Empty text.".into());
+        }
+        let size = text.len();
+        let total = self
+            .sources
+            .iter()
+            .map(|source| source.original.extracted_text.len())
+            .sum::<usize>();
+        if size.saturating_add(total) > 30_000_000 {
+            return Err("The texts exceed 30 MB.".into());
+        }
+        self.add_text(path, text)?;
+        Ok(size)
+    }
+
+    pub fn read_text(&self, path: &str) -> Result<String, String> {
+        self.documents
+            .iter()
+            .find(|document| document.source_path == path)
+            .map(|document| document.text.clone())
+            .ok_or("Text not found.".to_string())
+    }
+
     pub fn load_package(&mut self, bytes: &[u8], expected_sha: &str) -> Result<Value, String> {
         let package = corpuswright_core::playground::CorpusPackage::read(bytes)?;
         if package.sha256 != expected_sha {
@@ -457,6 +505,18 @@ impl BrowserWorkspace {
     pub fn add_text(&mut self, path: &str, text: String) -> Result<(), JsValue> {
         self.0
             .add_text(path, text)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn add_bytes(&mut self, path: &str, bytes: &[u8]) -> Result<usize, JsValue> {
+        self.0
+            .add_bytes(path, bytes)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn read_text(&self, path: &str) -> Result<String, JsValue> {
+        self.0
+            .read_text(path)
             .map_err(|error| JsValue::from_str(&error))
     }
 

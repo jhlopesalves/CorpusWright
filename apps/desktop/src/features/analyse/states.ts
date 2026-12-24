@@ -21,7 +21,7 @@ export interface AnalysisScreenState {
 export interface AnalysisStateActions {
   /** Start a build, or cancel the one that is running. */
   build(): void;
-  openPrepare(): void;
+  openPrepare?(): void;
 }
 
 const PHASES: Record<AnalysisBuildPhase, string> = {
@@ -85,11 +85,11 @@ export class AnalysisStates {
     this.replace(state, html("div", { class: "corpus-unbuilt" },
       html("h1", { tabindex: -1 }, "Analysis not built"),
       notice === null ? null : html("p", { class: "corpus-notice", role: "alert" }, notice),
-      html("p", { class: "corpus-lead" },
-        "The corpus profile, the frequency list and the concordance are computed from the processed text. Exclusions and cleaning rules are set in Prepare."),
+      this.#actions.openPrepare ? html("p", { class: "corpus-lead" },
+        "The corpus profile, the frequency list and the concordance are computed from the processed text. Exclusions and cleaning rules are set in Prepare.") : null,
       html("p", { class: "corpus-actions" },
-        button("corpus-do", "Build analysis", () => this.#actions.build()),
-        button("corpus-link", "Open Prepare", () => this.#actions.openPrepare()))));
+        this.#actions.openPrepare ? button("corpus-do", "Build analysis", () => this.#actions.build()) : null,
+        this.#actions.openPrepare ? button("corpus-link", "Open Prepare", () => this.#actions.openPrepare?.()) : null)));
   }
 }
 

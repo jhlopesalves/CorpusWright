@@ -1,0 +1,69 @@
+"""Create exclusively invented corpora for the browser checks."""
+import csv
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+root = Path(sys.argv[1])
+root.mkdir(parents=True, exist_ok=True)
+tool = Path(sys.argv[2]).resolve()
+models = Path("apps/desktop/src-tauri/resources/udpipe").resolve()
+corpora = []
+
+
+def resource(path):
+    return {
+        "file": path.relative_to(root).as_posix(),
+        "bytes": path.stat().st_size,
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
+for language, samples in {
+    "en": [
+        "The green tree is beside the little house. The fox went to the garden.",
+        "The garden has a tree. The bird sat in the tree and the fox slept.",
+    ],
+    "pt": [
+        "De manhã o café de Minas é bom. De tarde a casa fica quieta.",
+        "O café de manhã estava quente. De noite a chuva caiu de repente.",
+    ],
+}.items():
+    identifier = f"fixture-{language}"
+    package = root / f"{identifier}.zip"
+    output = root / identifier
+    output.mkdir(exist_ok=True)
+    metadata = {"format": 1, "id": identifier, "status": "ready", "language": language, "texts": len(samples)}
+    credit = io.StringIO()
+    writer = csv.writer(credit)
+    writer.writerow("file,subcorpus,title,author,date,source,licence,words,link,credit,processing".split(","))
+    with ZipFile(package, "w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("corpus.json", json.dumps(metadata))
+        archive.writestr("NOTICE.txt", "Invented texts for tests.")
+        for index, original in enumerate(samples):
+            sample = (original + " ") * 8
+            path = f"texts/group-{index}/text.txt"
+            archive.writestr(path, sample)
+            writer.writerow([path, f"Group {index}", f"Sample {index}", "", "", "", "CC0", len(sample.split()), "", "Invented text.", ""])
+        archive.writestr("texts.csv", credit.getvalue())
+    (output / "texts.csv").write_text(credit.getvalue(), encoding="utf-8")
+    (output / "NOTICE.txt").write_text("Invented texts for tests.", encoding="utf-8")
+    with tempfile.TemporaryDirectory() as temporary:
+        subprocess.run([str(tool), "annotate-playground", str(package.resolve()), temporary, str(models), "0" * 40], check=True)
+        analysis = json.loads((Path(temporary) / "analysis.json").read_text())
+        annotation = output / "annotation-layer.v2.json.gz"
+        annotation.write_bytes((Path(temporary) / annotation.name).read_bytes())
+    analysis["annotation"].update(resource(annotation), notice=f"{identifier}/NOTICE.txt")
+    analysis.update(notice=f"{identifier}/NOTICE.txt", credits=f"{identifier}/texts.csv")
+    corpora.append({
+        **metadata, "name": f"Fixture {language}", "version": "1", "description": "Invented texts.",
+        "changes": "None.", "source": {"name": "Invented", "address": None},
+        "licence": {"name": "CC0", "address": None}, "citation": "Invented texts.",
+        "package": resource(package), "analysis": analysis,
+    })
+(root / "catalogue.json").write_text(json.dumps({"format": 1, "corpora": corpora}), encoding="utf-8")

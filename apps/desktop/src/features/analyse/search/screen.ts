@@ -39,9 +39,10 @@ export interface SearchScreenActions extends AnalysisStateActions {
   chooseScope(scope: Scope): void;
   /** Stop the search that is running. */
   cancel(): void;
+  location?(query: string, tab: Tab): void;
 }
 
-type Tab = "lines" | "collocates" | "dispersion";
+export type Tab = "lines" | "collocates" | "dispersion";
 const TABS: ReadonlyArray<readonly [Tab, string]> = [
   ["lines", "Lines"], ["collocates", "Collocates"], ["dispersion", "Dispersion"],
 ];
@@ -69,7 +70,7 @@ export class SearchScreen {
   #page: SearchPage | null = null;
   #run: number | null = null;
   /** A query that came before there was a page for it. */
-  #waiting: Pick<SearchQuestion, "query" | "caseSensitive"> | null = null;
+  #waiting: (Pick<SearchQuestion, "query" | "caseSensitive"> & { tab?: Tab }) | null = null;
 
   constructor(root: HTMLElement, actions: SearchScreenActions) {
     this.#root = root;
@@ -111,8 +112,8 @@ export class SearchScreen {
   }
 
   /** Search a word or phrase and show its lines. */
-  search(query: string, caseSensitive: boolean): void {
-    this.#waiting = { query, caseSensitive };
+  search(query: string, caseSensitive: boolean, tab: Tab = "lines"): void {
+    this.#waiting = { query, caseSensitive, tab };
   }
 
   focusQuery(): void {
@@ -234,12 +235,12 @@ class SearchPage {
     this.#showResults(false);
   }
 
-  render(state: SearchScreenState, wanted: Pick<SearchQuestion, "query" | "caseSensitive"> | null): void {
+  render(state: SearchScreenState, wanted: (Pick<SearchQuestion, "query" | "caseSensitive"> & { tab?: Tab }) | null): void {
     const first = this.#sizes === null;
     this.#state = state;
     if (first) void this.#readTexts();
     if (wanted) {
-      this.#search(wanted.query, wanted.caseSensitive);
+      this.#search(wanted.query, wanted.caseSensitive, wanted.tab);
       return;
     }
     const present = this.#asking ?? this.#found?.question ?? null;
@@ -311,13 +312,14 @@ class SearchPage {
   }
 
   /** Search and show the lines, whichever tab was open. */
-  #search(query: string, caseSensitive: boolean): void {
+  #search(query: string, caseSensitive: boolean, tab: Tab = "lines"): void {
     this.#field.set(query, caseSensitive);
-    this.#settings.tab = "lines";
+    this.#settings.tab = tab;
     this.#ask({ query: query.trim(), caseSensitive, scope: this.#state.scope });
   }
 
   #ask(question: SearchQuestion): void {
+    this.#actions.location?.(question.query, this.#settings.tab);
     const request = this.#requests.next();
     window.clearTimeout(this.#patience);
     this.#closeReader();
@@ -463,6 +465,7 @@ class SearchPage {
   #open(tab: Tab): void {
     if (tab !== this.#settings.tab) this.#closeReader();
     this.#settings.tab = tab;
+    this.#actions.location?.(this.#found?.question.query ?? this.#asking?.query ?? "", tab);
     this.#resume();
   }
 

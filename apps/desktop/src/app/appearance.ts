@@ -99,7 +99,12 @@ export function normaliseAppearance(value: unknown): AppearancePreference {
 
 export function readAppearancePreference(): AppearancePreference {
   try {
-    return normaliseAppearance(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? "null"));
+    const preference = normaliseAppearance(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? "null"));
+    if (document.documentElement.dataset.surface === "playground") {
+      const theme = localStorage.getItem("theme");
+      if (theme === "light" || theme === "dark") preference.theme = theme;
+    }
+    return preference;
   } catch { return { ...DEFAULT_APPEARANCE }; }
 }
 
@@ -145,7 +150,12 @@ export function applyAppearancePreference(preference: AppearancePreference): voi
 
 export function setAppearance(change: Partial<AppearancePreference>): AppearancePreference {
   current = normaliseAppearance({ ...current, ...change });
-  try { localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(current)); } catch { /* This window retains the choice. */ }
+  try {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(current));
+    if (document.documentElement.dataset.surface === "playground") {
+      localStorage.setItem("theme", activeVariant(current));
+    }
+  } catch { /* This window retains the choice. */ }
   applyAppearancePreference(current);
   document.dispatchEvent(new Event("appearance-changed"));
   return currentAppearance();

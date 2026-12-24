@@ -18,6 +18,9 @@ export type AnnotationLayerTransientState =
 
 /** What the lists that need the annotation show in its place, or "ready" when they can be shown. */
 export type AnnotationScreenState =
+  | { kind: "download"; read: number; total: number }
+  | { kind: "downloadFailed" }
+  | { kind: "unavailable" }
   | { kind: "unknown" }
   | { kind: "ready" }
   | { kind: "missing" }

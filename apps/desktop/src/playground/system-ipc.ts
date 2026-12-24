@@ -1,0 +1,47 @@
+import { ipcRejection } from "../app/ipc-error";
+let worker: Worker | null = null;
+let next = 0;
+const requests = new Map<number, { resolve(value: unknown): void; reject(error: unknown): void }>();
+function connect(): Worker {
+  if (!worker) {
+    worker = new Worker(new URL("./worker.ts", import.meta.url), {type:"module"});
+    worker.onmessage = ({data}: MessageEvent<{id:number; answer?:unknown; error?:string}>) => {
+      const pending = requests.get(data.id);
+      if (!pending) return;
+      requests.delete(data.id);
+      if (data.error !== undefined) pending.reject(ipcRejection(data.error));
+      else pending.resolve(data.answer);
+    };
+    worker.onerror = () => { for (const pending of requests.values()) pending.reject(Error("The analysis worker stopped.")); requests.clear(); };
+  }
+  return worker;
+}
+export async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  if (command === "save_svg_file_command") {
+    // Same file-name and document content contract as the desktop SAVE command.
+    const { svg, suggestedName, contents, path } = args ?? {};
+    const url = URL.createObjectURL(new Blob([String(svg ?? contents ?? args?.content ?? "")], {type:"image/svg+xml"}));
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = String(suggestedName ?? path ?? "corpuswright.svg");
+    anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0);
+    return undefined as T;
+  }
+  if (command.startsWith("cancel_")) return undefined as T;
+  const id = ++next;
+  return new Promise<T>((resolve,reject) => {
+    requests.set(id,{resolve:value=>resolve(value as T),reject});
+    const bytes = args?.bytes;
+    const transfers: ArrayBuffer[] = bytes instanceof ArrayBuffer ? [bytes] : [];
+    if(command==="loadFiles") for(const file of args?.files as Array<{bytes:ArrayBuffer}>)transfers.push(file.bytes);
+    connect().postMessage({id,command,args:args??{}}, transfers);
+  });
+}
+export type UnlistenFn = () => void;
+export async function listen<T>(_event: string, _handler: (event: { payload: T }) => void): Promise<UnlistenFn> { return () => {}; }
+export async function getVersion(): Promise<string> { return "0.1.0"; }
+export async function open(): Promise<null> { return null; }
+export async function save(options?: { defaultPath?: string }): Promise<string> { return options?.defaultPath ?? "corpuswright.svg"; }
+export async function openUrl(address: string): Promise<void> {
+  const url = new URL(address, location.href);
+  if (url.protocol === "https:" || url.protocol === "http:") window.open(url.href,"_blank","noopener,noreferrer");
+}

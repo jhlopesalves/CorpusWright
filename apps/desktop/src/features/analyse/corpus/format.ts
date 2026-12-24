@@ -20,7 +20,14 @@ export const corpusSize = (
   [texts(documentCount), counted(totalTokens, "token", "tokens"), counted(totalTypes, "type", "types")].join(", ");
 
 /** The name of a file without its folders. */
-export const fileName = (path: string): string => path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+export interface TextAttribution { title: string; credit: string; link: string }
+let textAttributions = new Map<string, TextAttribution>();
+export function setTextAttributions(items: ReadonlyMap<string, TextAttribution>): void {
+  textAttributions = new Map(items);
+}
+export function textAttribution(path: string): TextAttribution | undefined { return textAttributions.get(path); }
+export const textTitle = (path: string, fallback = path): string => textAttribution(path)?.title || fallback;
+export const fileName = (path: string): string => textAttribution(path)?.title || path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
 
 /** A stable number between 0 and 1 for a string. It spreads marks that would otherwise coincide. */
 export function spread(value: string): number {

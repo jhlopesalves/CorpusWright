@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB" data-surface="playground" data-theme="wright-light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>CorpusWright Playground</title>
+</head>
+<body>
+  <div id="app">
+    <header class="frame-bar">
+      <div class="frame-bar-content">
+        <a class="frame-mark playground-mark" href="/CorpusWright/" target="_top" aria-label="CorpusWright Home"><img src="/icoico.png" alt="" width="26" height="26"><span class="frame-name">CorpusWright</span></a>
+        <button id="playground-close" class="frame-project" type="button" aria-label="Close Playground">Playground ×</button>
+        <div class="app-menu-anchor">
+          <button class="frame-project" id="app-menu-button" type="button" aria-expanded="false" aria-controls="app-menu"><span id="app-menu-project">Corpus</span></button>
+          <div id="app-menu" class="app-menu" hidden></div>
+        </div>
+        <div id="scope-anchor" class="app-menu-anchor scope-anchor" hidden>
+          <button id="scope-button" class="frame-project frame-scope" type="button" aria-expanded="false" aria-controls="scope-menu" aria-describedby="scope-note"><span>Whole corpus</span></button>
+          <span id="scope-note" hidden>Texts described in Words and Search</span><div id="scope-menu" class="app-menu" hidden></div>
+        </div>
+        <nav id="view-navigation" class="frame-views" aria-label="Views">
+          <button class="frame-view" type="button" data-view="corpus" aria-controls="corpus-view" disabled>Corpus</button>
+          <span class="frame-divider" aria-hidden="true"></span>
+          <button class="frame-view" type="button" data-view="words" aria-controls="words-view" disabled>Words</button>
+          <span class="frame-divider" aria-hidden="true"></span>
+          <button class="frame-view" type="button" data-view="search" aria-controls="search-view" disabled>Search</button>
+          <button class="frame-view frame-view-planned" type="button" disabled>N-grams <small>Planned</small></button>
+          <span class="frame-divider" aria-hidden="true"></span>
+          <button class="frame-view frame-view-planned" type="button" disabled>Export <small>Planned</small></button>
+        </nav>
+        <button id="settings-button" class="frame-settings" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 6h6.2M13.3 6h4.2M2.5 14h2.2M9.3 14h8.2"/><circle cx="11" cy="6" r="2.2"/><circle cx="7" cy="14" r="2.2"/></svg>
+        </button>
+        <button id="theme-toggle" class="frame-theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button>
+      </div>
+    </header>
+    <main id="project-workspace" class="project-workspace">
+      <section id="corpus-view" class="corpus-view" aria-label="Corpus"></section>
+      <section id="words-view" class="corpus-view words-view hidden" aria-label="Words"></section>
+      <section id="search-view" class="corpus-view search-view hidden" aria-label="Search"></section>
+    </main>
+    <footer id="status-bar" role="status">Loading</footer>
+    <aside id="settings" role="dialog" aria-labelledby="settings-title" hidden>
+      <header><h2 id="settings-title">Settings</h2><button type="button" class="settings-close" aria-label="Close settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button></header>
+      <div role="tablist" aria-label="Settings">
+        <button type="button" role="tab" id="settings-appearance" data-tab="appearance" aria-controls="settings-body" aria-selected="true">Appearance</button>
+        <button type="button" role="tab" id="settings-keyboard" data-tab="keyboard" aria-controls="settings-body" aria-selected="false" tabindex="-1">Keyboard</button>
+      </div>
+      <div id="settings-body" role="tabpanel" aria-labelledby="settings-appearance"></div>
+    </aside>
+    <dialog id="playground-text" aria-labelledby="playground-text-title"><header><h2 id="playground-text-title"></h2><button type="button" aria-label="Close text">Close</button></header><p id="playground-text-credit"></p><article class="corpus-text" tabindex="0"></article></dialog>
+  </div>
+  <script type="module" src="/src/playground/workbench.ts"></script>
+</body>
+</html>

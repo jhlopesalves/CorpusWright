@@ -1,0 +1,25 @@
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const output = resolve(process.argv[2] ?? join(ROOT,"target/site-playground"));
+function run(command, args, cwd=ROOT) {
+  const result = spawnSync(command, args, {cwd,stdio:"inherit"});
+  if (result.status !== 0) throw Error(`${command} failed`);
+}
+run("cargo",["build","--locked","--release","-p","corpuswright-web","--target","wasm32-unknown-unknown"]);
+const engine = join(ROOT,"target/playground-engine");
+mkdirSync(engine,{recursive:true});
+run("wasm-bindgen",["--target","web","--out-dir",engine,join(resolve(ROOT, process.env.CARGO_TARGET_DIR ?? "target"),"wasm32-unknown-unknown/release/corpuswright_web.wasm")]);
+run("npm",["exec","--","vite","build","--config","vite.playground.config.ts"],join(ROOT,"apps/desktop"));
+mkdirSync(output,{recursive:true});
+cpSync(join(ROOT,"docs"),output,{recursive:true});
+cpSync(join(ROOT,"target/playground-runtime"),join(output,"playground/runtime"),{recursive:true});
+// The site build commits only the landing HTML; the compiled WebAssembly and Vite output are staged here.
+const landing = join(output,"playground/index.html");
+const html=readFileSync(landing,"utf8");
+if(!html.includes("<!-- playground-runtime -->")) throw Error("Playground entry missing");
+writeFileSync(landing,html.replace("<!-- playground-runtime -->", '<script type="module" src="runtime/catalogue.js"></script>'));
+for (const path of ["catalogue.js","playground-workbench.html"]) readFileSync(join(output,"playground/runtime",path));
+console.log("Website and browser runtime staged.");
