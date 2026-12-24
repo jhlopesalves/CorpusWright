@@ -41,6 +41,8 @@
   --cw-type-query-answer-size: calc(clamp(18px, 1.5vw, 22px) * var(--cw-font-scale));
   --cw-type-list-word-size: calc(23px * var(--cw-font-scale));
   --cw-type-list-tag-size: calc(12px * var(--cw-font-scale));
+  --cw-type-reading-size: calc(19px * var(--cw-font-scale));
+  --cw-type-line-key-size: calc(10.5px * var(--cw-font-scale));
   --cw-type-icon-size: 1.3rem;
   --cw-type-subsection-heading-size: calc(var(--type-title-font-size) * var(--cw-font-scale));
   --cw-type-section-heading-size: calc(var(--type-heading-font-size) * var(--cw-font-scale));

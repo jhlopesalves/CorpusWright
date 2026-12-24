@@ -31,6 +31,8 @@ export interface PointSource {
   step(from: number, key: string): number | null;
   openWord(word: string): void;
   announce(text: string): void;
+  /** False when choosing a point does something else than keeping its information open. */
+  holds?: boolean;
   /** Called when the reader keeps a point open or releases it. */
   onChoose?(index: number | null): void;
 }
@@ -77,7 +79,7 @@ export class PointExplorer {
       this.#pointerDown = false;
       const index = this.#under(event);
       if (index !== null) this.choose(index);
-      else if (this.#pinned !== null) this.choose(null);
+      else if (this.#pinned !== null || source.holds === false) this.choose(null);
     });
     target.addEventListener("focus", () => {
       // A click also gives focus. Only the keyboard needs a first point.
@@ -98,6 +100,10 @@ export class PointExplorer {
 
   /** Keep a point open. Choosing the open one again, or nothing, releases it. */
   choose(index: number | null): void {
+    if (this.#source.holds === false) {
+      this.#source.onChoose?.(index);
+      return;
+    }
     const next = index === this.#pinned ? null : index;
     this.#pinned = next;
     this.#show(next ?? (document.activeElement === this.#source.target ? this.#shown : null), true);

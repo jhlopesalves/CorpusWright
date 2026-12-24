@@ -84,6 +84,11 @@ export class TextChoice {
     this.#set({ selection: selectionOf(ids), subcorpus: index, ids: new Set(ids), name });
   }
 
+  /** Go back to a former choice of the same build. */
+  restore(scope: Scope): void {
+    this.#set(scope);
+  }
+
   /** Choose texts one by one. All of them, or exactly one subcorpus, is the choice that the menu offers. */
   chooseTexts(ids: ReadonlySet<number>): void {
     if (ids.size === 0) return;
