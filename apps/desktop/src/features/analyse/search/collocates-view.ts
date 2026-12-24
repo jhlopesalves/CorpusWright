@@ -337,8 +337,8 @@ export class CollocatesView {
         ? `The first ${whole(received.length)} of ${whole(totalCandidates)} collocates are included.`
         : by === "association" && measure === "g2" ? "" : `${counted(totalCandidates, "collocate reaches", "collocates reach")} both minimums.`,
       by === "association" && measure === "g2" ? "G² is listed for words more frequent inside the window than outside." : "",
-      unplaced > 0 ? `${counted(unplaced, "collocate occurs", "collocates occur")} only inside the window, without a log ratio, and ${
-        unplaced === 1 ? "is" : "are"} not in the chart.` : "",
+      unplaced > 0 ? `${counted(unplaced, "collocate occurs", "collocates occur")} only inside the window. ${
+        unplaced === 1 ? "It has no log ratio and is" : "They have no log ratio and are"} not in the chart.` : "",
     ].filter((sentence) => sentence !== "").join(" "));
   }
 
@@ -387,6 +387,10 @@ export class CollocatesView {
       button("corpus-link", "All collocates", () => this.#choose(null)),
       html("h2", { class: "corpus-text" }, row.surface),
       html("dl", {}, ...facts.map(([name, value]) => html("div", {}, html("dt", {}, name), html("dd", {}, value)))),
+      // With the numbers above, these two give the whole table that the measures are computed from.
+      html("p", { class: "collocate-totals" }, `Of ${
+        counted(row.o11 + row.o12 + row.o21 + row.o22, "token", "tokens")} outside the query, ${
+        whole(row.o11 + row.o12)} are in the windows.`),
       html("i", { class: "collocate-positions", title: positionsText(row, settings) }, positionBars(row, settings, null, true)),
       html("p", { class: "collocate-ends" },
         html("span", {}, settings.side === "right" ? "" : `${reach} left`),
@@ -425,7 +429,7 @@ export class CollocatesView {
         title,
         caption: `${counted(this.#received!.answer.fNode, "occurrence", "occurrences")} of the query. Words within ${
           windowName(settings)}, with ${whole(settings.minimumNear)} or more co-occurrences and a frequency of ${
-          whole(settings.minimumFrequency)} or more. The words named come first by ${measureName(measure)}. Pale dots have G² below 10.83.`,
+          whole(settings.minimumFrequency)} or more. The words named have the highest ${measure === "logRatio" ? "" : `${measureName(measure)} or `}log ratio. Pale dots have G² below 10.83.`,
       }, this.#host.textScale());
     });
   }

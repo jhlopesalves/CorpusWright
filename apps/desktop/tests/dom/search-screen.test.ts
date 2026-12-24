@@ -560,7 +560,7 @@ describe("the collocates", () => {
     expect(rows()).toEqual(attracted.map(({ surface, o11, collocateFrequency, g2 }) =>
       [surface, String(o11), String(collocateFrequency), String(Math.round(g2!))]));
     expect(rows()[0]).toEqual(["road", "25", "25", "104"]);
-    expect(note()).toBe("G² is listed for words more frequent inside the window than outside. 1 collocate occurs only inside the window, without a log ratio, and is not in the chart.");
+    expect(note()).toBe("G² is listed for words more frequent inside the window than outside. 1 collocate occurs only inside the window. It has no log ratio and is not in the chart.");
     const asks = asked("query_concordance_collocations_command").length;
     await open("Lines");
     await open("Collocates");
@@ -689,6 +689,8 @@ describe("the collocates", () => {
       "G²": row.g2!.toFixed(1), "Log ratio": row.logRatio?.toFixed(2) ?? "none", MI: row.mi!.toFixed(2),
       "MI³": row.mi3!.toFixed(2), "z-score": row.zScore!.toFixed(2), "t-score": row.tScore!.toFixed(2),
     });
+    expect(one(".collocate-totals").textContent).toBe(
+      `Of ${(row.o11 + row.o12 + row.o21 + row.o22).toLocaleString("en-GB")} tokens outside the query, ${row.o11 + row.o12} are in the windows.`);
     expect(words(".collocate-ends span")).toEqual(["5 left", ""]);
     const lines = all(".collocate-line");
     expect(lines.length).toBeGreaterThan(0);

@@ -78,6 +78,9 @@ export class SearchScreen {
       this.#page?.leave();
       this.#page = null;
     });
+    // The text size and the corpus typeface change while the results are in view.
+    new MutationObserver(() => this.#page?.restyle())
+      .observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
   }
 
   /** Forget the settings, for a project that opens or closes. */
@@ -260,6 +263,14 @@ class SearchPage {
 
   focusQuery(): void {
     this.#field.focus();
+  }
+
+  /** Measure and draw the results again, in another text size or typeface. */
+  restyle(): void {
+    if (!this.#found || this.#found.first.totalHits === 0) return;
+    this.#lines.restyle();
+    this.#reader.centre();
+    this.#resume();
   }
 
   progress({ filesDone, filesTotal, currentPhase }: ConcordanceProgress): void {

@@ -30,7 +30,8 @@ function keys(title: string, rows: [string[], string][]) {
 }
 
 export function keyboardPage() {
-  return keys("All views", [[["←", "→"], "Previous and next view, from the bar"], [["Esc"], "Close the panel or the menu"]])
+  return keys("All views", [[["/"], "Search field"], [["←", "→"], "Previous and next view, from the bar"], [["Esc"], "Close the panel or the menu"]])
+    + keys("Concordance lines", [[["↑", "↓"], "Previous and next line, with its text"]])
     + keys("Text in Prepare", [[["Enter"], "Next occurrence, from Find in text"], [["Shift", "Enter"], "Previous occurrence"]])
     + keys("Figures", [[["←", "→"], "Previous and next point"], [["Enter"], "Fix the values of the point"], [["Esc"], "Release the point"]]);
 }

@@ -153,6 +153,20 @@ export class LinesView {
     this.#fitNeighbours();
   }
 
+  /** The text size or the typeface changed. The first line in view stays the first. */
+  restyle(): void {
+    const total = this.#pages?.total;
+    if (!total) return;
+    const { first } = this.#rows;
+    this.#node = 0;
+    this.#rows.show(total, this.#rowHeight, first * this.#rowHeight);
+    this.#arrived(Math.max(0, first - LINES_PER_PAGE), Math.min(total, first + LINES_PER_PAGE));
+  }
+
+  get #rowHeight(): number {
+    return Math.round(ROW * this.#host.textScale());
+  }
+
   focus(): void {
     this.#list.focus({ preventScroll: true });
   }
@@ -224,7 +238,7 @@ export class LinesView {
   #begin(total: number): void {
     this.#list.removeAttribute("aria-busy");
     this.#drawFilter(total);
-    this.#rows.show(total, Math.round(ROW * this.#host.textScale()), 0);
+    this.#rows.show(total, this.#rowHeight, 0);
     const wanted = this.#wanted;
     this.#wanted = null;
     if (wanted !== null) this.#pick(wanted);

@@ -290,13 +290,17 @@ export function refreshAnalyseWorkbench(): void {
 /** The keys of Search: "/" goes to its field from any view, and the lines are read with the arrows, J and K. */
 function handleSearchKeys(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (dom.projectWorkspace.classList.contains("hidden") || document.querySelector("dialog[open], [role='dialog']:not(.hidden, [hidden])")) return;
+  if (dom.projectWorkspace.classList.contains("hidden") || document.querySelector("dialog[open], [role='dialog']:not(.hidden, [hidden], #settings)")) return;
   if ((event.target as Element | null)?.closest("input, select, textarea, [role='menu']")) return;
   if (event.key === "/") {
     event.preventDefault();
     if (state.activeView !== "search") showView("search");
     searchScreen!.focusQuery();
-  } else if (state.activeView === "search" && searchScreen?.key(event)) event.preventDefault();
+    return;
+  }
+  // Settings stands beside the lines, and the keys pressed in it are its own.
+  if ((event.target as Element | null)?.closest("#settings")) return;
+  if (state.activeView === "search" && searchScreen?.key(event)) event.preventDefault();
 }
 
 export function initWorkbenches(): void {
