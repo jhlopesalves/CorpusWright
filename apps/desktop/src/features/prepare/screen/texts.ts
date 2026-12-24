@@ -72,7 +72,7 @@ export class Texts {
           const summary = this.summaries.get(path);
           return summary && (summary.spans.length || summary.before !== summary.after);
         }).length;
-        const name = `<b>${escape(group.name || "Ungrouped")}</b><small>${[
+        const name = `<b>${escape(group.name || "Other texts")}</b><small>${[
           (paths.length < group.paths.length ? number(paths.length) + " of " : "") + plural(group.paths.length, "text"),
           found && number(found) + " with candidates", cut && number(cut) + " with exclusions",
         ].filter(Boolean).join(", ")}</small>`;

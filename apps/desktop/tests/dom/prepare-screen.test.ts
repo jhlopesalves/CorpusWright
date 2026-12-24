@@ -119,6 +119,21 @@ it("separates the counts of a subcorpus and marks the whole row of the open text
   expect(box.querySelector(".prep-source.current input[type=checkbox]")).not.toBeNull();
 });
 
+it("states the threshold of the scan and names the texts without a subcorpus", () => {
+  const loose = { ...source(3), path: "/project/loose.txt", file_name: "loose.txt" };
+  const list = new Texts([source(0), source(1), loose], "/project");
+  const passages = new Passages();
+  const box = document.createElement("div");
+  box.innerHTML = list.render(passages, "", new Set());
+  expect([...box.querySelectorAll(".prep-group b")].map(name => name.textContent)).toContain("Other texts");
+  passages.load({ texts: [], passages: [], lines: [] } as Parameters<Passages["load"]>[0]);
+  box.innerHTML = passages.render(new Map());
+  expect(box.querySelector(".prep-lead")!.textContent!.replace(/\s+/g, " "))
+    .toBe("Lines recurring in at least texts, or at least five times, grouped by probable type. The classification is heuristic.");
+  box.innerHTML = passages.tools(list.groups);
+  expect(box.textContent).toContain("Other texts");
+});
+
 it("opens the new Prepare panel, applies and restores repeated material, and saves a rule immediately", async () => {
   const reference = new DOMParser().parseFromString(readFileSync("index.html", "utf8").replace(/<head>[\s\S]*?<\/head>/i, ""), "text/html");
   document.body.replaceChildren(reference.querySelector("#prepare-workbench")!);

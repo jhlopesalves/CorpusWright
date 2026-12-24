@@ -51,7 +51,7 @@ export class Passages {
   }
 
   tools(groups: Map<string, { name: string }>) {
-    const names = Object.fromEntries([...groups].map(([path, group]) => [path || ".", group.name || "Ungrouped"]));
+    const names = Object.fromEntries([...groups].map(([path, group]) => [path || ".", group.name || "Other texts"]));
     return search("query", "Filter by content", this.query)
       + select("position", "Position in the text", this.position, { "": "Any position", ...positions })
       + (groups.size ? select("group", "Subcorpus", this.group, { "": "Whole corpus", ...names }) : "")
@@ -66,7 +66,7 @@ export class Passages {
       && (!groupPaths || item.places.some(place => groupPaths.has(this.paths[place.text])))
       && (!query || (this.bodies.get(item) ?? ("line" in item ? item.line : item.first + " " + item.last)).toLowerCase().includes(query)));
     const score = (item: Material) => this.order === "texts" ? item.texts : this.order === "times" ? item.places.length : item.words;
-    let result = `<p class="prep-lead">Lines recurring in at least <input type="number" min="2" value="${this.minimum}" aria-label="Minimum number of texts" data-field="minimum"> texts, grouped by probable type. The classification is heuristic.</p>`;
+    let result = `<p class="prep-lead">Lines recurring in at least <input type="number" min="2" value="${this.minimum}" aria-label="Minimum number of texts" data-field="minimum"> texts, or at least five times, grouped by probable type. The classification is heuristic.</p>`;
     for (const primary of [true, false]) {
       let sections = "";
       for (const [kind, name] of Object.entries(kinds)) {
