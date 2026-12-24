@@ -311,7 +311,7 @@ class NativeWindow:
         # Select the exact fixture directory from Home. No nested navigation
         # or location-entry completion is needed.
         assert directory.resolve().parent == Path.home(), "Stage native fixtures directly in Home"
-        click_accessible("Home")
+        click_accessible("Home", role="label")
         click_accessible(directory.name, role="table cell")
         click_accessible("Open", role="push button", sensitive=True)
         wait_for(lambda: xdotool("getactivewindow") != dialog, "folder chooser closes", 30)
