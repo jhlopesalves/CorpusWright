@@ -171,6 +171,7 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
             query: "synthetic".to_string(),
             context_filter: None,
             context_filter_direction: ConcordanceContextFilterDirection::Both,
+            context_filter_window_tokens: None,
             case_sensitive: false,
             sort_keys: vec![ConcordanceSortKey::FilePosition],
             window_tokens: 5,
