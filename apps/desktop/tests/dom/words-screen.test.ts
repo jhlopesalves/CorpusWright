@@ -447,6 +447,17 @@ describe("the choice of texts", () => {
 });
 
 describe("answers", () => {
+  it("says how many rows there are as soon as they arrive, however long the counts by subcorpus take", async () => {
+    const release = hold("query_group_frequencies_command");
+    await set("Minimum frequency", "2");
+    const said = answer();
+    expect(said).toMatch(/types\.$/);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(answer()).toBe(said);
+    await release();
+    expect(answer()).toBe(said);
+  });
+
   it("that arrive late are thrown away", async () => {
     const release = hold("query_frequency_list_command");
     await write("gar");
