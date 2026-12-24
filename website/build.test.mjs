@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+import { after, before, test } from "node:test";
+
+import { build } from "./build.mjs";
+
+const output = mkdtempSync(join(tmpdir(), "corpuswright-website-"));
+const site = JSON.parse(readFileSync(new URL("pages.json", import.meta.url), "utf8"));
+const pages = new Map();
+const text = (html) => html.replace(/<(script|style|svg|math)\b[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
+const ids = (html) => [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+
+before(() => {
+  build(output);
+  for (const name of [...site.pages.map((page) => page.output), ...Object.keys(site.redirects)]) {
+    pages.set(name, readFileSync(join(output, name), "utf8"));
+  }
+});
+
+after(() => rmSync(output, { recursive: true, force: true }));
+
+test("every link and every file of a page exists", () => {
+  for (const [name, html] of pages) {
+    for (const [, address] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+      if (/^(?:https?:|mailto:)/.test(address)) continue;
+      const [path, section] = address.split("#");
+      const target = path ? relative(output, resolve(output, dirname(name), path)) : name;
+      assert.ok(existsSync(join(output, target)), `${name}: ${address} does not exist`);
+      if (section) assert.ok(ids(pages.get(target)).includes(section), `${name}: no section ${section} in ${target}`);
+    }
+  }
+});
+
+test("nothing is loaded from another site", () => {
+  for (const [name, html] of pages) {
+    assert.doesNotMatch(html, /<(?:script|img|source|iframe)\b[^>]*\bsrc="(?:https?:)?\/\//, name);
+    assert.doesNotMatch(html, /<link\b[^>]*rel="(?:stylesheet|preload|icon)"[^>]*href="(?:https?:)?\/\//, name);
+  }
+  for (const file of ["site.css", "reading.css"]) {
+    const css = readFileSync(join(output, "assets", file), "utf8");
+    for (const [, address] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+      assert.ok(existsSync(join(output, "assets", address)), `${file}: ${address} does not exist`);
+    }
+  }
+});
+
+test("each page has one heading of the first level, no skipped level and no repeated name", () => {
+  for (const { output: name } of site.pages) {
+    const html = pages.get(name);
+    const levels = [...html.slice(html.indexOf("<main"), html.indexOf("</main>")).matchAll(/<h([1-6])\b/g)].map((match) => Number(match[1]));
+    assert.equal(levels.filter((level) => level === 1).length, 1, name);
+    levels.reduce((above, level) => {
+      assert.ok(level <= above + 1, `${name}: a level is skipped`);
+      return level;
+    });
+    assert.equal(new Set(ids(html)).size, ids(html).length, `${name}: a name is repeated`);
+    for (const [image] of html.matchAll(/<img\b[^>]*>/g)) assert.match(image, /\balt="/, `${name}: a picture has no description`);
+  }
+});
+
+test("the text follows the rules of the site", () => {
+  for (const [name, html] of pages) {
+    assert.doesNotMatch(html.replace(/<annotation\b[\s\S]*?<\/annotation>/g, ""), /\{\{/, `${name}: a mark was not replaced`);
+    assert.doesNotMatch(text(html), /\u00b7|&middot;/, `${name}: middle dot`);
+    assert.doesNotMatch(text(html), /\b(?:Biber|Egbert|Sardinha)\b/i, `${name}: excluded source`);
+    assert.doesNotMatch(text(html), /\bregisters?\b/i, `${name}: "register"`);
+  }
+});
+
+test("the section names of the earlier site still arrive", () => {
+  const earlier = {
+    "quick-start.html": ["build-from-source"],
+    "about.html": ["what-it-is", "origin", "maintainer", "citation", "status"],
+    "concepts/overview.html": [
+      "how-to-read-this-section", "how-the-workbench-treats-your-text", "tokens-and-types-why-the-definition-comes-first",
+      "frequency-raw-and-normalised", "dispersion-how-evenly-a-word-is-spread", "document-size-concentration", "collocation",
+      "concordance-distribution", "lexical-diversity-past-the-type-token-ratio", "vocabulary-structure-hapax-legomena-and-dislegomena",
+      "the-frequency-distribution-zipfs-law", "vocabulary-growth-heaps-law", "entropy-shannon-and-normalised",
+      "corpus-design-representativeness-balance-dispersion", "reading-the-overview", "how-the-numbers-are-produced", "further-reading",
+    ],
+  };
+  for (const [name, sections] of Object.entries(earlier)) {
+    for (const section of sections) assert.ok(ids(pages.get(name)).includes(section), `${name}: ${section}`);
+  }
+});
+
+test("the download table has the packages of the published release", () => {
+  const metadata = JSON.parse(readFileSync(new URL("../release-metadata.json", import.meta.url), "utf8"));
+  const { tag, assets } = metadata.publishedDownloads;
+  const links = [...pages.get("index.html").matchAll(/releases\/download\/([^"/]+)\/([^"]+)"/g)].map((match) => [match[1], match[2]]);
+  assert.deepEqual(links.map(([, file]) => file).sort(), Object.values(assets).sort());
+  assert.ok(links.every(([release]) => release === tag));
+});
+
+test("a release needs every picture", () => {
+  const pictures = new URL("assets/pictures/", import.meta.url);
+  const complete = existsSync(pictures) && readdirSync(pictures).length > 0 && build(output).length === 0;
+  if (!complete) assert.throws(() => build(join(output, "release"), { release: true }), /Pictures missing/);
+});
