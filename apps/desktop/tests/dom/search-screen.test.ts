@@ -689,6 +689,8 @@ describe("the collocates", () => {
       "G²": row.g2!.toFixed(1), "Log ratio": row.logRatio?.toFixed(2) ?? "none", MI: row.mi!.toFixed(2),
       "MI³": row.mi3!.toFixed(2), "z-score": row.zScore!.toFixed(2), "t-score": row.tScore!.toFixed(2),
     });
+    expect(one(".collocate-totals").textContent).toBe(
+      `Of ${(row.o11 + row.o12 + row.o21 + row.o22).toLocaleString("en-GB")} tokens outside the query, ${row.o11 + row.o12} are in the windows.`);
     expect(words(".collocate-ends span")).toEqual(["5 left", ""]);
     const lines = all(".collocate-line");
     expect(lines.length).toBeGreaterThan(0);

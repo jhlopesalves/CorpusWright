@@ -387,6 +387,10 @@ export class CollocatesView {
       button("corpus-link", "All collocates", () => this.#choose(null)),
       html("h2", { class: "corpus-text" }, row.surface),
       html("dl", {}, ...facts.map(([name, value]) => html("div", {}, html("dt", {}, name), html("dd", {}, value)))),
+      // With the numbers above, these two give the whole table that the measures are computed from.
+      html("p", { class: "collocate-totals" }, `Of ${
+        counted(row.o11 + row.o12 + row.o21 + row.o22, "token", "tokens")} outside the query, ${
+        whole(row.o11 + row.o12)} are in the windows.`),
       html("i", { class: "collocate-positions", title: positionsText(row, settings) }, positionBars(row, settings, null, true)),
       html("p", { class: "collocate-ends" },
         html("span", {}, settings.side === "right" ? "" : `${reach} left`),

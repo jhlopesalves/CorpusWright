@@ -770,6 +770,12 @@
   margin: 16px 0 18px;
 }
 
+.corpus-view .collocate-card .collocate-totals {
+  margin-bottom: 18px;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-label-size);
+}
+
 .collocate-card dt {
   color: var(--cw-corpus-soft);
   font-size: var(--cw-type-corpus-label-size);
