@@ -9,6 +9,7 @@ import { Texts } from "../../src/features/prepare/screen/texts";
 import { Reader } from "../../src/features/prepare/screen/reader";
 import { Inspection } from "../../src/features/prepare/screen/inspection";
 import { Passages } from "../../src/features/prepare/screen/passages";
+import { clearProjectSourceSelection, selectedProjectSources } from "../../src/features/prepare/sources";
 import type { ProjectSource } from "../../src/generated/ProjectSource";
 import type { PreparationExclusions } from "../../src/generated/PreparationExclusions";
 
@@ -57,6 +58,64 @@ it("limits a large list to opened groups and pages, and keeps unavailable source
   expect(html).toContain("Page images, pending OCR");
   list.limits.set(group, 200);
   expect(count(list.render(passages, "", new Set()))).toBe(200);
+});
+
+it("selects ranges, subcorpora and the whole list, also beyond what is drawn", () => {
+  clearProjectSourceSelection();
+  // Even numbers are in group0 and odd ones in group1: 5,000 texts in each, both closed at first.
+  const list = new Texts(Array.from({ length: 10_000 }, (_, i) => source(i)), "/project");
+  const passages = new Passages();
+  const box = document.createElement("div");
+  const state = (field: string) => {
+    box.innerHTML = list.render(passages, "", new Set());
+    const control = box.querySelector<HTMLInputElement>(`[data-field="${field}"]`)!;
+    return control.getAttribute("aria-checked") === "mixed" ? "some" : control.checked ? "all" : "none";
+  };
+  const selected = () => selectedProjectSources().map(item => Number(item.id)).sort((a, b) => a - b);
+
+  expect([state("all"), state("pack:0"), state("pack:1")]).toEqual(["none", "none", "none"]);
+  expect(box.querySelector('[data-field="all"]')!.getAttribute("aria-label")).toBe("Select all texts");
+  expect(box.querySelector('[data-field="pack:0"]')!.getAttribute("aria-label")).toBe("Select group0");
+  expect(box.querySelectorAll('[data-field^="tick:"]')).toHaveLength(0);
+  list.choose("pack:0", true, false, passages);
+  expect(selected()).toHaveLength(5_000);
+  expect([state("all"), state("pack:0"), state("pack:1")]).toEqual(["some", "all", "none"]);
+  list.choose("all", true, false, passages);
+  expect(selected()).toHaveLength(10_000);
+  expect([state("all"), state("pack:1")]).toEqual(["all", "all"]);
+  list.choose("all", false, false, passages);
+  expect(selected()).toEqual([]);
+
+  // A range runs either way, joins two subcorpora and always selects.
+  const [first, second] = [...list.groups.values()].map(group => group.paths.map(path => list.index.get(path)!));
+  list.choose(`tick:${first[7]}`, true, false, passages);
+  list.choose(`tick:${first[4]}`, false, true, passages);
+  expect(selected()).toEqual(first.slice(4, 8).sort((a, b) => a - b));
+  expect(state("pack:0")).toBe("some");
+  clearProjectSourceSelection();
+  list.choose(`tick:${first[4_998]}`, true, false, passages);
+  list.choose(`tick:${second[1]}`, true, true, passages);
+  expect(selected()).toEqual([first[4_998], first[4_999], second[0], second[1]].sort((a, b) => a - b));
+
+  // The boxes for many texts act on what the filter lets through; the others keep their state.
+  clearProjectSourceSelection();
+  list.choose("tick:1", true, false, passages);
+  list.filter = "text999";
+  expect(state("all")).toBe("none");
+  list.choose("all", true, false, passages);
+  expect(selected()).toEqual([1, 999, ...Array.from({ length: 10 }, (_, i) => 9_990 + i)]);
+  expect([state("all"), state("pack:0")]).toEqual(["all", "all"]);
+  list.choose("pack:0", false, false, passages);
+  expect(selected()).toEqual([1, 999, 9_991, 9_993, 9_995, 9_997, 9_999]);
+  list.filter = "";
+  expect(state("all")).toBe("some");
+  // A range cannot begin at a text that the filter hides.
+  clearProjectSourceSelection();
+  list.choose("tick:1", true, false, passages);
+  list.filter = "text999";
+  list.choose("tick:9995", true, true, passages);
+  expect(selected()).toEqual([1, 9_995]);
+  clearProjectSourceSelection();
 });
 
 it("draws one bar for a block, names its material and strikes no empty line", async () => {

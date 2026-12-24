@@ -10,7 +10,7 @@ import { effectiveCleaningConfig } from "../cleaning/effective-config";
 import { syncDecisionsWithActiveRules } from "../repeated-artifacts/controller";
 import { loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
 import { invoke, listen } from "../ipc";
-import { clearProjectSourceSelection, forgetSelectedProjectSource, loadProjectSourcesForActiveProject,
+import { clearProjectSourceSelection, loadProjectSourcesForActiveProject,
   rememberSelectedProjectSource, removeSelectedProjectSources, restorableCount, restoreProjectSources } from "../sources";
 import { Inspection, inventory } from "./inspection";
 import { candidate, Passages, type Material } from "./passages";
@@ -46,6 +46,7 @@ export function initPreparation() {
   let applying = 0;
   let updating = false;
   let expanded = false;
+  let shift = false;
   let literals: number[] = [];
   const effects = new Map<PreparationRule, CleaningRuleEffect>();
   const pending = new Set<string>();
@@ -357,7 +358,7 @@ export function initPreparation() {
       case "add": texts.add = !texts.add; break;
       case "folder": texts.add = false; render(); return openDirectoryFromPicker();
       case "files": texts.add = false; render(); return openFilesFromPicker();
-      case "clear": clearProjectSourceSelection(); break;
+      case "clear": clearProjectSourceSelection(); texts.last = ""; break;
       case "remove": if (await removeSelectedProjectSources()) await reload(); return;
       case "undo": if (await restoreProjectSources()) await reload(); return;
       case "handling": return openSourcePdfHandlingDialog("change-handling");
@@ -435,11 +436,7 @@ export function initPreparation() {
     switch (key) {
       case "filter": texts.filter = value; break;
       case "candidates": texts.candidates = control.checked; break;
-      case "tick": {
-        const source = texts.sources[i];
-        if (control.checked) rememberSelectedProjectSource(source); else forgetSelectedProjectSource(source.id);
-        break;
-      }
+      case "tick": case "pack": case "all": texts.choose(control.dataset.field!, control.checked, shift, passages); break;
       case "find": reader.query = value; reader.layout(session, passages); return;
       case "literal": draft = value; return;
       case "line": return action((control.checked ? "exclude:" : "retain:") + i, control);
@@ -454,6 +451,16 @@ export function initPreparation() {
     render();
   }
 
+  // The input event of a box follows its click and does not say which keys were held.
+  // From the keyboard the click comes when Space goes up, perhaps after Shift.
+  let held = false;
+  list.addEventListener("keydown", event => { if (event.key === " ") held = event.shiftKey; }, true);
+  root.addEventListener("click", event => { shift = event.shiftKey || (held && !event.detail); held = false; }, true);
+  // A click with Shift would also select the words between the two places.
+  list.onmousedown = event => {
+    const box = (event.target as Element).closest<HTMLInputElement>('input[type="checkbox"]');
+    if (box && event.shiftKey) { event.preventDefault(); box.focus(); }
+  };
   root.onclick = event => {
     const control = (event.target as Element).closest<HTMLElement>("[data-action]");
     if (control) run(() => action(control.dataset.action!, control));

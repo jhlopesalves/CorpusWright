@@ -4,13 +4,16 @@ import { folderInside, subcorpora, sourceLabels } from "./folders";
 import { hasText } from "./inspection";
 import { candidate, type Passages } from "./passages";
 import { escape, number, plural, search } from "./view";
-import { isProjectSourceSelected, selectedProjectSources } from "../sources";
+import { forgetSelectedProjectSource, isProjectSourceSelected, rememberSelectedProjectSource, selectedProjectSources } from "../sources";
 
 export function unavailable(source: ProjectSource) {
   if (source.status === "failed") return "Extraction failed";
   if (source.status === "needs_ocr") return "Page images, pending OCR";
   return "Text not extracted";
 }
+
+const hasCandidate = (passages: Passages, path: string) =>
+  passages.byPath.get(path)?.some(({ item }) => "first" in item || candidate(item));
 
 export class Texts {
   sources: ProjectSource[];
@@ -23,6 +26,8 @@ export class Texts {
   filter = "";
   candidates = false;
   add = false;
+  /** The box used last, where a range begins. */
+  last = "";
   private root: string;
 
   constructor(sources: ProjectSource[], root = "") {
@@ -52,34 +57,73 @@ export class Texts {
       + (this.add ? '<button class="prep-plain" data-action="files">Add files</button><button class="prep-plain" data-action="folder">Add folder</button>' : "");
   }
 
-  render(passages: Passages, current: string, extracting: Set<string>) {
-    const groups: [string, {name:string; paths:string[]}][] = this.groups.size ? [...this.groups] : [["", { name: "", paths: [...this.index.keys()] }]];
-    const folded = this.sources.length > 60 && this.groups.size > 1;
-    const hasCandidate = (path: string) => passages.byPath.get(path)?.some(({ item }) => "first" in item || candidate(item));
+  /** The texts that the filters let through, by subcorpus, in the order of the screen. */
+  private shown(passages: Passages) {
+    const groups: [string, { name: string; paths: string[] }][] = this.groups.size ? [...this.groups] : [["", { name: "", paths: [...this.index.keys()] }]];
     const query = this.filter.toLowerCase();
-    let html = '<div class="prep-head"><span></span><div><span>Name</span><span class="prep-key"><i class="found"></i> candidate <i class="cut"></i> excluded</span><span>Tokens</span></div></div>';
-    let displayed = 0;
-    groups.forEach(([key, group], id) => {
-      const paths = group.paths.filter(path => path.toLowerCase().includes(query) && (!this.candidates || hasCandidate(path)));
-      if (!paths.length) return;
-      displayed += paths.length;
+    return groups.map(([key, group], id) => ({ id, key, group,
+      paths: group.paths.filter(path => path.toLowerCase().includes(query) && (!this.candidates || hasCandidate(passages, path))) }));
+  }
+
+  /** Use the box of a text, of a subcorpus or of the whole list. With `extend`,
+   * every text from the box used last to this one is selected. */
+  choose(box: string, checked: boolean, extend: boolean, passages: Passages) {
+    const shown = this.shown(passages);
+    const covered = (name: string) => {
+      const [kind, id] = name.split(":");
+      return kind === "tick" ? [this.sources[Number(id)].path]
+        : shown.filter(entry => kind === "all" || entry.id === Number(id)).flatMap(entry => entry.paths);
+    };
+    let paths = covered(box);
+    if (extend && this.last) {
+      const order = shown.flatMap(entry => entry.paths);
+      const place = new Map(order.map((path, i) => [path, i]));
+      const from = covered(this.last).flatMap(path => place.get(path) ?? []);
+      const to = paths.flatMap(path => place.get(path) ?? []);
+      if (from.length && to.length) {
+        paths = order.slice(Math.min(from[0], to[0]), Math.max(from[from.length - 1], to[to.length - 1]) + 1);
+        checked = true;
+      }
+    }
+    this.last = box;
+    for (const path of paths) {
+      const source = this.sources[this.index.get(path)!];
+      if (checked) rememberSelectedProjectSource(source); else forgetSelectedProjectSource(source.id);
+    }
+  }
+
+  /** A box for many texts: empty, partly or wholly selected. */
+  private box(field: string, name: string, paths: string[]) {
+    const selected = paths.filter(path => isProjectSourceSelected(this.sources[this.index.get(path)!].id)).length;
+    return `<input type="checkbox" data-field="${field}" aria-label="Select ${name}" ${!selected ? "" : selected === paths.length ? "checked" : 'aria-checked="mixed"'}>`;
+  }
+
+  render(passages: Passages, current: string, extracting: Set<string>) {
+    const shown = this.shown(passages);
+    const folded = this.sources.length > 60 && this.groups.size > 1;
+    const all = shown.flatMap(entry => entry.paths);
+    let html = `<div class="prep-head">${all.length ? this.box("all", "all texts", all) : "<span></span>"}<div><span>Name</span><span class="prep-key"><i class="found"></i> candidate <i class="cut"></i> excluded</span><span>Tokens</span></div></div>`;
+    for (const { id, key, group, paths } of shown) {
+      if (!paths.length) continue;
       const open = !folded || this.expanded.has(key);
       const limit = this.limits.get(key) ?? 100;
       if (this.groups.size) {
         const tokens = group.paths.reduce((sum, path) => sum + (this.summaries.get(path)?.after ?? 0), 0);
-        const found = group.paths.filter(hasCandidate).length;
+        const found = group.paths.filter(path => hasCandidate(passages, path)).length;
         const cut = group.paths.filter(path => {
           const summary = this.summaries.get(path);
           return summary && (summary.spans.length || summary.before !== summary.after);
         }).length;
-        const name = `<b>${escape(group.name || "Other texts")}</b><small>${[
+        const title = escape(group.name || "Other texts");
+        const box = this.box("pack:" + id, title, paths);
+        const name = `<b>${title}</b><small>${[
           (paths.length < group.paths.length ? number(paths.length) + " of " : "") + plural(group.paths.length, "text"),
           found && number(found) + " with candidates", cut && number(cut) + " with exclusions",
         ].filter(Boolean).join(", ")}</small>`;
-        html += folded ? `<div class="prep-group"><button data-action="fold:${id}" aria-expanded="${open}"><i></i>${name}</button><span>${number(tokens)}</span></div>`
-          : `<h3 class="prep-group">${name}</h3>`;
+        html += folded ? `<div class="prep-group">${box}<button data-action="fold:${id}" aria-expanded="${open}"><i></i>${name}</button><span>${number(tokens)}</span></div>`
+          : `<div class="prep-group">${box}<h3>${name}</h3></div>`;
       }
-      if (!open) return;
+      if (!open) continue;
       for (const path of paths.slice(0, limit)) {
         const i = this.index.get(path)!;
         const source = this.sources[i];
@@ -99,7 +143,7 @@ export class Texts {
           ${extracting.has(path) ? "<em>Extracting text</em>" : hasText(source) ? strip || "<small>Updating…</small>" : `<em>${unavailable(source)}</em>`}</button></div>`;
       }
       if (paths.length > limit) html += `<button class="prep-plain" data-action="next:${id}">Show ${Math.min(100, paths.length - limit)} more</button>`;
-    });
-    return html + (displayed ? "" : `<p class="prep-empty">${!this.sources.length ? "This corpus project has no source files yet." : query ? `No text name contains “${escape(this.filter)}”.` : "No text contains a candidate for exclusion."}</p>`);
+    }
+    return html + (all.length ? "" : `<p class="prep-empty">${!this.sources.length ? "This corpus project has no source files yet." : this.filter ? `No text name contains “${escape(this.filter)}”.` : "No text contains a candidate for exclusion."}</p>`);
   }
 }

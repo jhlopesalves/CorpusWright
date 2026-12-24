@@ -195,7 +195,9 @@
 #preparation .prep-group b { font: var(--cw-weight-regular) var(--cw-type-prepare-group-size)/1.2 var(--cw-font-reading); overflow-wrap: anywhere; }
 #preparation .prep-group small { color: var(--muted); font-size: var(--cw-type-corpus-note-size); }
 #preparation .prep-group > span { min-width: 74px; padding-right: 6px; text-align: right; }
-#preparation h3.prep-group { align-items: baseline; margin: 20px 0 6px; border: 0; }
+#preparation .prep-group > input { margin-right: -6px; margin-left: 5px; }
+#preparation .prep-group:has(> h3) { margin: 20px 0 6px; border: 0; }
+#preparation .prep-group h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; font: inherit; }
 #preparation :is(.prep-group i,summary::before) { width: 8px; height: 8px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; transform: rotate(-45deg); }
 #preparation :is(.prep-group [aria-expanded=true] i,details[open] summary::before) { transform: rotate(45deg); }
 
@@ -221,7 +223,7 @@
 #preparation .prep-source { position: static; height: auto; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; }
 #preparation .prep-source:hover { background: var(--cw-corpus-wash); }
 #preparation .prep-source.current { background: var(--cw-corpus-accent-wash); }
-#preparation .prep-source input { margin-left: 5px; }
+#preparation :is(.prep-head,.prep-source) > input { margin-left: 5px; }
 #preparation .prep-source button { min-height: 44px; }
 #preparation .file-name { padding-right: 14px; overflow: hidden; font: inherit; font-weight: var(--cw-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
 #preparation .prep-source em { grid-column: 2/4; color: var(--exclusion); font-size: var(--cw-type-corpus-note-size); font-style: normal; }
