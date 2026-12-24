@@ -12,28 +12,31 @@ use crate::features::project;
 use crate::features::sources::{project_annotation_cache_dir, resolve_analysis_input_for_record};
 use crate::runtime::config::DesktopRuntimeConfig;
 use crate::runtime::sync::{read_checked, write_checked};
+use corpuswright_core::analysis::commands::AnalysisBuildEnvironment;
 use corpuswright_core::analysis::{
-    AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildProgress, AnalysisCorpus,
-    AnalysisDocumentPage, AnalysisDocumentSelection, AnnotatedFrequencyQuery,
-    AnnotatedFrequencyResult, AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult,
-    AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions, CorpusOverview,
-    CorpusOverviewContext, CorpusProfile, DocumentGroup, FrequencyGroupMode, FrequencyPage,
-    FrequencyQuery, FrequencyRowQuery, FrequencyTokenClass, GroupFrequencyQuery,
-    GroupFrequencyResult, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
-    OverviewDistributionQuery, OverviewDistributionResult, TermDistributionPage,
-    TermDistributionQuery, TermForms, TermTopDocuments, VocabularyMap,
-    annotation_cache_availability_for_corpus, build_analysis_corpus,
-    build_and_write_annotation_cache_with_reusable_surface_corpus, cleaning_config_signature,
+    AnalysisBuildError, AnalysisBuildProgress, AnalysisCorpus, AnalysisDocumentPage,
+    AnalysisDocumentSelection, AnnotatedFrequencyQuery, AnnotatedFrequencyResult,
+    AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult, AnnotatedTermDistributionQuery,
+    AnnotationLayerBuildOptions, CorpusOverview, CorpusOverviewContext, CorpusProfile,
+    DocumentGroup, FrequencyGroupMode, FrequencyPage, FrequencyQuery, FrequencyRowQuery,
+    FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult,
+    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery, OverviewDistributionQuery,
+    OverviewDistributionResult, TermDistributionPage, TermDistributionQuery, TermForms,
+    TermTopDocuments, VocabularyMap, annotation_cache_availability_for_corpus,
+    build_analysis_corpus, build_and_write_annotation_cache_with_reusable_surface_corpus,
     query_analysis_documents, query_annotated_frequency, query_annotated_group_frequencies,
     query_annotated_term_distribution, query_corpus_profile, query_document_groups,
     query_frequency_list, query_group_frequencies, query_overview_distribution,
     query_overview_distribution_evidence, query_term_distribution, query_term_forms,
     query_term_top_documents, query_vocabulary_map,
 };
+#[cfg(test)]
+use corpuswright_core::analysis::{AnalysisBuildOptions, cleaning_config_signature};
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::sources::cache::ExtractionCache;
 use corpuswright_core::text::language::resolve_effective_document_languages;
+#[cfg(test)]
 use corpuswright_core::text::tokenisation::TokenizationConfig;
 use std::collections::HashMap;
 use std::path::Path;
@@ -154,17 +157,14 @@ pub(crate) async fn build_annotation_cache_command(
 
     let udpipe_model_dir = udpipe_model_dir(&window, &runtime);
 
-    let analysis_options = AnalysisBuildOptions {
+    let analysis_options = AnalysisBuildEnvironment {
         built_at: jiff::Timestamp::now().to_string(),
-        build_signature: request.build_signature,
-        processing_config_signature: cleaning_config_signature(&request.cleaning_config),
         overview_context,
         udpipe_model_dir: udpipe_model_dir.clone(),
-        force_compute_hashes: false,
         language_overrides: language_overrides.clone(),
-        tokenization: TokenizationConfig::default(),
         annotation_cache_root: cache_dir,
-    };
+    }
+    .options(request.build_signature, &request.cleaning_config);
 
     let annotation_options = AnnotationLayerBuildOptions {
         udpipe_model_dir,
@@ -314,7 +314,6 @@ pub(crate) async fn build_analysis_corpus_command(
     let build_signature = request.build_signature;
     let cleaning_config = request.cleaning_config;
     let udpipe_model_dir = udpipe_model_dir(&window, &runtime);
-    let processing_config_signature = cleaning_config_signature(&cleaning_config);
     let task = tauri::async_runtime::spawn_blocking(move || {
         let mut last_emit = Instant::now()
             .checked_sub(Duration::from_secs(1))
@@ -322,17 +321,14 @@ pub(crate) async fn build_analysis_corpus_command(
         let mut last_phase = None;
         build_analysis_corpus(
             &records,
-            AnalysisBuildOptions {
+            AnalysisBuildEnvironment {
                 built_at,
-                build_signature,
-                processing_config_signature,
                 overview_context,
                 udpipe_model_dir,
-                force_compute_hashes: false,
                 language_overrides,
-                tokenization: TokenizationConfig::default(),
                 annotation_cache_root,
-            },
+            }
+            .options(build_signature, &cleaning_config),
             &cancel_for_task,
             |record| {
                 Ok(resolve_analysis_input_for_record(

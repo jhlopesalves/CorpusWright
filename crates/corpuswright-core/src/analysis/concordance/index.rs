@@ -1,5 +1,6 @@
 use crate::analysis::concordance_key;
 use crate::sources::decode::DECODE_POLICY_VERSION;
+use crate::support::Instant;
 use crate::text::tokenisation::{TokenizationConfig, TokenizationManifest, tokenize, visit_tokens};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -10,7 +11,6 @@ use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
-use std::time::Instant;
 
 /// Increment when the layout of the store or the rule of the keys changes: the store holds keys.
 pub const INDEX_SCHEMA_VERSION: u32 = 5;

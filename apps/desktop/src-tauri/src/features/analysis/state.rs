@@ -1,10 +1,11 @@
 use crate::runtime::cancellation::ActiveCancellation;
 use crate::runtime::identity::{AnalysisGeneration, AnalysisGenerationSequence};
 use crate::runtime::sync::{read_checked, reset_to};
+pub(crate) use corpuswright_core::analysis::commands::AnalysisBuildRequest;
 use corpuswright_core::analysis::{AnalysisCorpus, CorpusOverview};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::sources::cache::ExtractionCache;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::sync::{Arc, RwLock};
 
 pub(crate) const ANALYSIS_STATE_RESOURCE: &str = "analysis state";
@@ -38,15 +39,6 @@ pub(crate) struct AnalysisBuildStatus {
     pub(crate) progress: Option<AnalysisBuildProgressPayload>,
     pub(crate) error: Option<String>,
     pub(crate) overview: Option<CorpusOverview>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AnalysisBuildRequest {
-    pub(crate) indices: Option<Vec<usize>>,
-    pub(crate) corpus_version: u64,
-    pub(crate) build_signature: String,
-    pub(crate) cleaning_config: CleaningConfig,
 }
 
 pub(crate) struct AnalysisStateInner {
@@ -103,17 +95,15 @@ impl AnalysisState {
         if inner.state == AnalysisBuildStateKind::Stale {
             return Err("The analysis corpus is stale because processing settings changed. Rebuild it before querying.".into());
         }
-        let corpus = inner
+        corpuswright_core::analysis::commands::checked_corpus(
+            inner.corpus.as_deref(),
+            cleaning_config,
+        )?;
+        Ok(inner
             .corpus
-            .clone()
-            .ok_or_else(|| "Build the analysis corpus before querying it.".to_string())?;
-        if corpus.is_stale_for_cleaning_config(cleaning_config) {
-            return Err(
-                "The analysis corpus is stale because processing settings changed. Rebuild it before querying."
-                    .to_string(),
-            );
-        }
-        Ok(corpus)
+            .as_ref()
+            .expect("checked corpus exists")
+            .clone())
     }
 
     pub(crate) fn reusable_corpus_for_annotation(&self) -> Option<Arc<AnalysisCorpus>> {

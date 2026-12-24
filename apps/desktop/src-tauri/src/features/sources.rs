@@ -122,19 +122,6 @@ pub(crate) fn resolve_analysis_input_for_record(
     )
 }
 
-pub(crate) fn text_for_concordance_resolution(
-    resolution: corpuswright_core::analysis::AnalysisInputResolution,
-) -> Option<String> {
-    match resolution.provenance {
-        corpuswright_core::analysis::AnalysisInputProvenance::Processed
-        | corpuswright_core::analysis::AnalysisInputProvenance::SourceTextFallback => {
-            resolution.text
-        }
-        corpuswright_core::analysis::AnalysisInputProvenance::EmptyOrFailed => None,
-    }
-    .filter(|value| !value.trim().is_empty())
-}
-
 pub(crate) fn concordance_document_from_record(
     record: &DocumentRecord,
     document_index: usize,
@@ -144,19 +131,7 @@ pub(crate) fn concordance_document_from_record(
 ) -> Option<ConcordanceDocument> {
     let resolution =
         resolve_analysis_input_for_record(record, project_root, cleaning_config, cache);
-    let text = text_for_concordance_resolution(resolution)?;
-    let source_path = record.source_path.to_string_lossy().into_owned();
-    let relative_path = record.relative_path.to_string_lossy().into_owned();
-    Some(ConcordanceDocument {
-        document_index,
-        source_path: source_path.clone(),
-        display_name: if relative_path.is_empty() {
-            source_path
-        } else {
-            relative_path
-        },
-        text,
-    })
+    corpuswright_core::analysis::commands::concordance_document(record, document_index, resolution)
 }
 
 /// Bind all registered project sources to the exclusion resolver, including the

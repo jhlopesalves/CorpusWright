@@ -103,11 +103,13 @@ pub use sources::structured_document::{
 };
 pub use text::language::{
     DEFAULT_LOW_CONFIDENCE_THRESHOLD, DetectedLanguage, DocumentLanguage, LanguageResolution,
-    ProjectLanguage, detect_and_resolve, detect_language, resolve_effective_document_languages,
-    resolve_language,
+    ProjectLanguage, detect_and_resolve, resolve_effective_document_languages, resolve_language,
 };
 pub use text::profile::{CandidateTextProfile, CandidateTextSignalLabel};
 pub use text::tokenisation::{
     TOKENIZER_ID, TOKENIZER_VERSION, TYPE_KEY_VERSION, Token, TokenKind, TokenizationConfig,
     TokenizationManifest, UnicodeNormalizationForm, tokenize,
 };
+
+#[cfg(feature = "native-extraction")]
+pub use text::language::detect_language;

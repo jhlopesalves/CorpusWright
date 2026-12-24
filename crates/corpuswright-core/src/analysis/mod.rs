@@ -7,6 +7,7 @@
 mod annotation_build;
 mod build;
 mod collocation;
+pub mod commands;
 mod compare;
 pub mod concordance;
 mod corpus_profile;

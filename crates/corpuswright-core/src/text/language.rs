@@ -5,15 +5,18 @@
 //! if no override is set the document is flagged as low-confidence.
 
 use crate::corpus::DocumentRecord;
+#[cfg(feature = "native-extraction")]
 use lingua::{Language, LanguageDetector, LanguageDetectorBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+#[cfg(feature = "native-extraction")]
 use std::sync::LazyLock;
 use ts_rs::TS;
 
 /// Confidence threshold below which detection is considered low-confidence.
 /// This is tunable — change the constant to adjust sensitivity.
 pub const DEFAULT_LOW_CONFIDENCE_THRESHOLD: f64 = 0.5;
+#[cfg(feature = "native-extraction")]
 const CONFIDENCE_STABILITY_SCALE: f64 = 1_000_000_000_000.0;
 
 /// Project-level language supported by CorpusWright annotation resources.
@@ -92,6 +95,7 @@ pub struct DocumentLanguage {
     pub resolution: LanguageResolution,
 }
 
+#[cfg(feature = "native-extraction")]
 static DETECTOR: LazyLock<LanguageDetector> = LazyLock::new(|| {
     LanguageDetectorBuilder::from_languages(&[
         Language::English,
@@ -101,6 +105,7 @@ static DETECTOR: LazyLock<LanguageDetector> = LazyLock::new(|| {
     .build()
 });
 
+#[cfg(feature = "native-extraction")]
 fn stable_confidence(confidence: f64) -> f64 {
     if confidence.is_finite() {
         (confidence * CONFIDENCE_STABILITY_SCALE).round() / CONFIDENCE_STABILITY_SCALE
@@ -111,6 +116,7 @@ fn stable_confidence(confidence: f64) -> f64 {
 
 /// Runs language detection on arbitrary text, returning the best-matching
 /// language and its confidence (0.0–1.0).
+#[cfg(feature = "native-extraction")]
 pub fn detect_language(text: &str) -> DetectedLanguage {
     if text.trim().is_empty() {
         return DetectedLanguage {
@@ -189,7 +195,16 @@ pub fn detect_and_resolve(text: &str, override_language: Option<&str>) -> Docume
         };
     }
 
+    #[cfg(feature = "native-extraction")]
     let detected = detect_language(text);
+    #[cfg(not(feature = "native-extraction"))]
+    let detected = {
+        let _ = text;
+        DetectedLanguage {
+            iso639_1: "und".into(),
+            confidence: 0.0,
+        }
+    };
     let resolution = resolve_language(&detected, None, DEFAULT_LOW_CONFIDENCE_THRESHOLD);
     DocumentLanguage {
         detected: Some(detected),
@@ -202,6 +217,7 @@ pub fn detect_and_resolve(text: &str, override_language: Option<&str>) -> Docume
 mod tests {
     use super::*;
 
+    #[cfg(feature = "native-extraction")]
     #[test]
     fn language_detection_known_samples() {
         // Short but distinct samples for the three supported languages.
