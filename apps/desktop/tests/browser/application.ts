@@ -144,6 +144,6 @@ export async function buildAnalysis(upToDate = true, { answers }: KnownCorpus = 
 }
 
 /** The body of a function that answers a command inside the page. */
-function pageFunction(body: string): (...args: unknown[]) => unknown {
+export function pageFunction(body: string): (...args: unknown[]) => unknown {
   return new Function("args", body) as (...args: unknown[]) => unknown;
 }

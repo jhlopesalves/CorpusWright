@@ -156,8 +156,11 @@ assert(lines.includes("concordance-right cw-result-table-kwic"));
 const kwicRule = ruleBody(".cw-result-table-kwic");
 assert.match(kwicRule, /font-family:\s*var\(--cw-font-mono\)/);
 assert.match(kwicRule, /font-weight:\s*var\(--cw-weight-regular\)/);
+const concordanceStyles = readFileSync(new URL("../src/styles/features/concordance.css", import.meta.url), "utf8");
+const distributionStart = concordanceStyles.indexOf("\n.concordance-distribution-panel {");
+assert(distributionStart >= 0 && concordanceStyles.indexOf("\n.concordance-collocation-controls {") > distributionStart);
 assert.doesNotMatch(
-  styles.slice(styles.indexOf(".concordance-collocation-controls"), styles.indexOf(".frequency-table-wrap")),
+  concordanceStyles.slice(distributionStart),
   /font-family:\s*var\(--cw-font-mono\)/,
   "Collocates and Distribution must remain in the UI sans stack",
 );
