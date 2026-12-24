@@ -292,11 +292,10 @@ class NativeWindow:
                  f"{variant} theme")
 
     def theme_family(self, family: str):
-        self.click("#app-menu-button")
-        self.click("#menu-appearance")
-        self.click("#appearance-theme-select")
-        xdotool("key", "--clearmodifiers", "End" if family == "high-contrast" else "Home", "Return")
-        self.click("#appearance-save-button")
+        self.click("#settings-button")
+        self.click("#settings-appearance")
+        self.click(f'[data-setting="contrast"][data-value="{"high" if family == "high-contrast" else "standard"}"]')
+        self.click(".settings-close")
         wait_for(lambda: self.script("return document.documentElement.dataset.theme").startswith(family),
                  f"{family} theme")
 
@@ -312,7 +311,7 @@ class NativeWindow:
         # Select the exact fixture directory from Home. No nested navigation
         # or location-entry completion is needed.
         assert directory.resolve().parent == Path.home(), "Stage native fixtures directly in Home"
-        click_accessible("Home")
+        click_accessible("Home", role="label")
         click_accessible(directory.name, role="table cell")
         click_accessible("Open", role="push button", sensitive=True)
         wait_for(lambda: xdotool("getactivewindow") != dialog, "folder chooser closes", 30)
@@ -354,6 +353,13 @@ class NativeWindow:
 
         def imported():
             if self.visible("#confirm-source-import-btn"):
+                if "mixed" in directory.name:
+                    self.capture("files-to-add-light")
+                    self.script("document.querySelector('#theme-toggle').click()")
+                    wait_for(lambda: self.script("return document.documentElement.dataset.theme").endswith("dark"), "dark import dialogue")
+                    self.capture("files-to-add-dark")
+                    self.script("document.querySelector('#theme-toggle').click()")
+                    wait_for(lambda: self.script("return document.documentElement.dataset.theme").endswith("light"), "light import dialogue")
                 self.click("#confirm-source-import-btn")
             return (
                 self.visible("#preparation")
@@ -421,6 +427,145 @@ def add_mixed_fixtures(directory: Path):
     image.convert("RGB").save(directory / "scanned.pdf", "PDF", resolution=150)
 
 
+def settings_workflow(window: NativeWindow):
+    """Use the actual window and real project, including the packaged fonts."""
+    window.resize(1200)
+    window.theme("light")
+    window.click('[data-view="prepare"]')
+    window.open_source("basic.docx")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "Word text")
+    # Select a repeated letter from the open text and traverse the actual marks.
+    query = window.script("""
+        const text = document.querySelector(".prep-reader article").innerText.toLowerCase();
+        return [..."etaoin"].find(letter => text.split(letter).length > 3);
+    """)
+    assert query, "No repeated letters in the Word fixture"
+    window.field('[data-field="find"]', query)
+    wait_for(lambda: window.visible(".prep-reader mark.current"), "first occurrence")
+    occurrence = """const mark = document.querySelector(".prep-reader mark.current");
+        return mark && [mark.closest("[data-line]")?.dataset.line, mark.offsetLeft, mark.offsetTop];"""
+    first = window.script(occurrence)
+    xdotool("key", "Return")
+    wait_for(lambda: window.script(occurrence) != first, "next occurrence")
+    xdotool("key", "shift+Return")
+    wait_for(lambda: window.script(occurrence) == first, "previous occurrence")
+    window.click('[data-view="prepare"]')
+    xdotool("key", "Right")
+    wait_for(lambda: window.visible('[data-view="corpus"][aria-current="page"]'), "next view from bar")
+    xdotool("key", "Left")
+    wait_for(lambda: window.visible('[data-view="prepare"][aria-current="page"]'), "previous view from bar")
+    window.click("#app-menu-button")
+    xdotool("key", "Escape")
+    assert not window.visible("#app-menu"), "Escape did not close the menu"
+    window.click('[data-view="corpus"]')
+    plot = '[data-figure="coverage"] svg.corpus-plot'
+    window.script("document.querySelector(arguments[0]).focus()", plot)
+    xdotool("key", "Right")
+    tip = '[data-figure="coverage"] .corpus-tip'
+    wait_for(lambda: window.visible(tip), "figure point")
+    xdotool("key", "Left", "Return")
+    wait_for(lambda: window.visible(tip + ".is-open"), "fix figure point")
+    xdotool("key", "Escape")
+    wait_for(lambda: not window.visible(tip + ".is-open"), "release figure point")
+    # Open the panel with the actual keyboard, navigate its tabs and close it.
+    window.script("document.querySelector('#settings-button').focus()")
+    xdotool("key", "Return")
+    wait_for(lambda: window.visible("#settings") and
+             window.script("return document.activeElement.id") == "settings-appearance",
+             "settings open and Appearance focused")
+    xdotool("key", "Right")
+    wait_for(lambda: window.visible('#settings-keyboard[aria-selected="true"]') and
+             window.script("return document.activeElement.id") == "settings-keyboard",
+             "Keyboard tab selected and focused")
+    window.capture("settings-keyboard-light")
+    xdotool("key", "Right")
+    wait_for(lambda: window.visible('#settings-about[aria-selected="true"]') and
+             window.script("return document.activeElement.id") == "settings-about",
+             "About tab selected and focused")
+    assert "Version " in window.text(".settings-about")
+    window.capture("settings-about-light")
+    window.click("[data-notices]")
+    wait_for(lambda: window.visible("#settings-notices[open]"), "offline licences")
+    assert window.script("return document.querySelectorAll('#settings-notices details').length > 10")
+    window.click("#settings-notices button")
+    xdotool("key", "Escape")
+    assert not window.visible("#settings")
+    assert window.script("return document.activeElement.id") == "settings-button"
+
+    window.click("#settings-button")
+    window.click("#settings-appearance")
+    wait_for(lambda: window.visible("#settings-sample-text"), "sample from the open project")
+    fonts = window.script("""
+        return [...document.querySelectorAll('[name=settings-face]')].map(el => el.value);
+    """)
+    assert len(fonts) == 16, fonts
+    for face in fonts:
+        window.click(f'[name="settings-face"][value="{face}"]')
+        result = window.command("POST", "/execute/async", {
+            "script": """
+                const done = arguments[arguments.length - 1];
+                const label = document.querySelector('[name=settings-face]:checked').closest("label");
+                const family = getComputedStyle(label.querySelector("b")).fontFamily.split(",")[0];
+                const phonetic = document.querySelector(".settings-sample [lang=und-fonipa]");
+                const loaded = f => document.fonts.load("400 20px " + f).then(faces =>
+                    faces.length > 0 && faces.every(face => face.status === "loaded"));
+                Promise.all([family === "system-ui" ? true : loaded(family), loaded('"Charis SIL"')])
+                    .then(values => requestAnimationFrame(() => done({
+                        values, stack: getComputedStyle(phonetic).fontFamily, text: phonetic.textContent,
+                    })), error => done(String(error)));
+            """,
+            "args": [],
+        })
+        assert result["values"] == [True, True], (face, result)
+        assert "Charis SIL" in result["stack"] and "ɐ̃" in result["text"], (face, result)
+    print("All sixteen corpus choices, including the bundled fallback, loaded", flush=True)
+    window.click("[data-reset]")
+    for width in (760, 1024, 1200, 1920):
+        window.resize(width)
+        for size in (12, 16, 20):
+            window.script("""
+                const slider = document.querySelector("#settings-size");
+                slider.value = arguments[0]; slider.dispatchEvent(new Event("input", {bubbles: true}));
+            """, size)
+            for theme, contrast in (("light", "standard"), ("dark", "standard"), ("dark", "high")):
+                window.click(f'[data-setting="theme"][data-value="{theme}"]')
+                window.click(f'[data-setting="contrast"][data-value="{contrast}"]')
+                dimensions = window.script("""
+                    const panel = document.querySelector("#settings-body");
+                    return [document.documentElement.scrollWidth, innerWidth, panel.scrollWidth, panel.clientWidth];
+                """)
+                assert dimensions[0] <= dimensions[1] + 1 and dimensions[2] <= dimensions[3] + 1, (width, size, theme, contrast, dimensions)
+                if size == 16 and ((width == 1200) or (width == 760 and contrast == "high")):
+                    window.capture(f"settings-appearance-{width}-{theme}-{contrast}")
+    window.resize(1200)
+    window.click("[data-reset]")
+    for theme in ("light", "dark"):
+        window.click(f'[data-setting="theme"][data-value="{theme}"]')
+        for view in ("prepare", "corpus", "words", "search"):
+            window.click(f'[data-view="{view}"]')
+            wait_for(lambda: window.visible(f'[data-view="{view}"][aria-current="page"]'), f"{view} stays usable with settings")
+            if view == "prepare" and window.visible(".prep-reader.open"):
+                edges = window.script("""
+                    const reader = document.querySelector(".prep-reader.open");
+                    const panel = document.querySelector("#settings");
+                    const close = reader.querySelector('[data-action="close"]');
+                    return {reader: reader.getBoundingClientRect().right,
+                            panel: panel.getBoundingClientRect().left,
+                            close: close.getBoundingClientRect().right};
+                """)
+                assert edges["reader"] <= edges["panel"] + 1, edges
+                assert edges["close"] <= edges["panel"], edges
+            window.capture(f"settings-{view}-{theme}")
+        for tab in ("keyboard", "about"):
+            window.click(f"#settings-{tab}")
+            window.capture(f"settings-{tab}-{theme}")
+        window.click("#settings-appearance")
+    window.click("[data-reset]")
+    window.click(".settings-close")
+    window.theme("light")
+    print("Settings: keyboard, fonts, open-panel sizes and themes checked", flush=True)
+
+
 def mixed_workflow(window: NativeWindow, directory: Path):
     """Create, inspect, exclude, OCR and build an actual mixed-format project."""
     window.theme("light")
@@ -461,9 +606,18 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     wait_for(lambda: "pending OCR" in window.text(".prep-reader header"), "image-only PDF awaiting OCR")
     window.capture("03-scanned-pdf-pending")
     window.click('#preparation [data-action="ocr"]')
-    wait_for(lambda: "pending OCR" not in window.text(".prep-reader header")
-             and window.visible(".prep-reader article .file-card-body"), "actual scanned PDF extraction", 240)
+    wait_for(lambda: window.visible("#prep-extraction") and window.visible("#prep-extraction progress"), "nonmodal extraction strip")
+    window.capture("extraction-running-light")
+    window.click('[data-view="corpus"]')
+    wait_for(lambda: window.visible('[data-view="corpus"][aria-current="page"]'), "Corpus available during extraction")
+    window.click('[data-view="prepare"]')
+    window.open_source("basic.docx")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "Existing text available during extraction")
+    wait_for(lambda: window.text(".pdf-run-title").startswith("Text extracted from"), "actual scanned PDF extraction", 240)
+    window.open_source("scanned.pdf")
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "completed scanned text visible")
     window.capture("04-scanned-pdf-extracted")
+    window.click("#prep-extraction button")
     window.click("#prep-tab-repeated")
     window.settled()
     wait_for(lambda: window.visible('#file-list [data-action^="bulk:"]'), "repeated material")
@@ -511,6 +665,7 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     assert actual == expected, f"Prepare {expected} tokens, analysis {actual} tokens"
     print("Analysis:", window.text(".corpus-totals"), flush=True)
     window.capture("10-built-analysis")
+    settings_workflow(window)
     for variant in ("light", "dark"):
         window.theme(variant)
         for name in ("corpus", "words", "search"):
@@ -570,6 +725,120 @@ def panels_workflow(window: NativeWindow, directory: Path):
             window.capture(f"panel-{tab}-high-contrast-{width}")
 
 
+def pdf_dialog_workflow(window: NativeWindow, directory: Path):
+    """Read the first committed PDF while the next is still extracting, then cancel."""
+    window.resize(1200)
+    window.theme_family("wright")
+    window.theme("light")
+    window.click("#prep-tab-texts")
+    window.field('[data-field="filter"]', ".pdf")
+    window.click('[aria-label="Select born-digital.pdf"]')
+    window.click('[aria-label="Select scanned.pdf"]')
+    window.click('[data-action="handling"]')
+    wait_for(lambda: window.visible("#source-import-modal[open]"), "PDF handling dialogue")
+    window.capture("pdf-handling-light")
+    window.click('[data-group="embedded_text"]')
+    assert window.visible(".pdf-one"), "Expanded file controls"
+    window.click("#cancel-source-import-btn")
+    wait_for(lambda: not window.visible("#source-import-modal[open]"), "handling cancelled")
+    window.theme("dark")
+    window.click('[data-action="extract"]')
+    wait_for(lambda: window.visible("#source-import-modal[open]"), "PDF handling for extraction")
+    window.capture("pdf-handling-dark")
+    window.click("#confirm-source-import-extract-btn")
+    wait_for(lambda: window.visible("#prep-extraction progress") and "scanned.pdf" in window.text(".pdf-run-detail"),
+             "second PDF running", 240)
+    window.capture("extraction-running-dark")
+    def first_complete():
+        sources = json.loads((directory / ".corpuswright" / "sources.json").read_text())["sources"]
+        return any(source["file_name"] == "born-digital.pdf" and source["status"].startswith("text_extracted") for source in sources)
+    wait_for(first_complete, "first source committed before the second finished")
+    wait_for(lambda: window.script("""
+        const source = document.querySelector('[aria-label="Select born-digital.pdf"]');
+        return source && !source.closest(".prep-source").innerText.includes("Extracting text");
+    """), "first PDF no longer marked extracting")
+    # Selected texts use the bulk toolbar instead of the filter. Open the
+    # completed text directly without clearing the running batch's selection.
+    window.click('.prep-source:has([aria-label="Select born-digital.pdf"]) [data-action^="text:"]')
+    wait_for(lambda: "born-digital.pdf" in window.text(".prep-reader h2") and
+             window.visible(".prep-reader article .file-card-body"), "first completed PDF readable")
+    assert window.visible("#prep-extraction progress"), "Second extraction ended before progressive reading"
+    window.click("#prep-extraction button")
+    wait_for(lambda: window.text(".pdf-run-title").startswith("Extraction cancelled."), "cooperative cancellation", 240)
+    assert first_complete(), "Cancelling the second file removed the completed first file"
+    window.capture("extraction-cancelled-dark")
+    window.click("#prep-extraction button")
+    expected = window.text(".prep-top p")
+
+    # A file can disappear after registration. The command must report the
+    # failure without losing the first successfully extracted PDF.
+    extra = Path.home() / "cw-pdf-failure.pdf"
+    extra.write_bytes((directory / "born-digital.pdf").read_bytes())
+    try:
+        if window.visible('[data-action="clear"]'):
+            window.click('[data-action="clear"]')
+        window.click('[data-action="add"]')
+        window.folder_chooser('[data-action="files"]', extra)
+        wait_for(lambda: window.visible("#source-import-modal[open]"), "new PDF import")
+        window.click("#confirm-source-import-btn")
+        wait_for(lambda: window.text("#prep-tab-texts").strip().endswith("13"), "new PDF inventory loaded")
+        window.settled()
+        window.field('[data-field="filter"]', "")
+        window.field('[data-field="filter"]', extra.name)
+        selector = f'[aria-label="Select {extra.name}"]'
+        wait_for(lambda: window.visible(selector), "new PDF registered")
+        window.click(selector)
+        extra.unlink()
+        window.click('[data-action="extract"]')
+        wait_for(lambda: window.visible("#source-import-modal[open]"), "handling for missing PDF")
+        window.click("#confirm-source-import-extract-btn")
+        wait_for(lambda: window.text(".pdf-run-title").startswith("Extraction stopped."), "actual missing PDF failure", 120)
+        assert first_complete(), "Failed PDF affected a committed text"
+        sources = json.loads((directory / ".corpuswright" / "sources.json").read_text())["sources"]
+        assert any(source["file_name"] == extra.name and source["status"] == "failed" for source in sources)
+        window.settled()
+        assert window.text(".prep-top p") == expected, "A failed source retained its old token count"
+        window.capture("extraction-failed-dark")
+    finally:
+        extra.unlink(missing_ok=True)
+    window.close_project()
+
+
+def project_language_workflow(window: NativeWindow):
+    """Open an actual version-one project, cancel, then save its language."""
+    root = Path.home() / "cw-settings-legacy"
+    metadata = root / ".corpuswright"
+    metadata.mkdir(parents=True, exist_ok=True)
+    manifest = metadata / "project.json"
+    original = json.dumps({
+        "project_version": 1, "name": "Legacy Corpus", "root_path": str(root),
+        "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T00:00:00Z",
+        "source_roots": [], "notes": "Legacy fixture",
+    })
+    manifest.write_text(original)
+    for theme in ("light", "dark"):
+        window.theme(theme)
+        window.click("#app-menu-button")
+        window.folder_chooser("#menu-open-project", root)
+        wait_for(lambda: window.visible("#project-language-upgrade-modal[open]"), "language upgrade")
+        assert window.script("return document.querySelector('#confirm-project-language-upgrade-btn').disabled")
+        window.capture("project-language-" + theme)
+        if theme == "light":
+            window.click("#cancel-project-language-upgrade-btn")
+            wait_for(lambda: not window.visible("#project-language-upgrade-modal[open]"), "language upgrade cancelled")
+            assert manifest.read_text() == original, "Cancelling changed language metadata"
+        else:
+            window.click("#project-language-upgrade-select")
+            xdotool("key", "Home", "Down", "Down", "Return")
+            wait_for(lambda: window.script("return document.querySelector('#project-language-upgrade-select').value === 'fr'"), "French selected")
+            window.click("#confirm-project-language-upgrade-btn")
+            wait_for(lambda: window.text("#app-menu-project") == "Legacy Corpus", "legacy project opened")
+            assert json.loads(manifest.read_text())["language"] == "fr"
+            window.close_project()
+    window.theme("light")
+    print("PDF handling, progressive extraction, cancellation and language upgrade checked", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
@@ -588,6 +857,8 @@ def main():
         window.resize(1200)
         mixed_workflow(window, args.mixed)
         panels_workflow(window, args.mixed)
+        pdf_dialog_workflow(window, args.mixed)
+        project_language_workflow(window)
         print("Native Prepare workflow passed.", flush=True)
     except Exception:
         try:

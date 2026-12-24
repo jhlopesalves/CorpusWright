@@ -14,3 +14,5 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
 
 export { listen, type UnlistenFn } from "@tauri-apps/api/event";
 export { open, save } from "@tauri-apps/plugin-dialog";
+export { getVersion } from "@tauri-apps/api/app";
+export { openUrl } from "@tauri-apps/plugin-opener";

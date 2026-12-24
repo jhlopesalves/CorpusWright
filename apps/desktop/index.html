@@ -15,30 +15,27 @@
         const raw = localStorage.getItem("corpuswright.appearance.v1");
         if (!raw) return;
         const preference = JSON.parse(raw);
-        const family = preference.themeFamilyId === "high-contrast"
-          || (!preference.themeFamilyId && preference.themeId === "high-contrast")
+        const legacy = "themeFamilyId" in preference || "themeId" in preference || "fontSize" in preference;
+        const family = (legacy ? preference.themeFamilyId === "high-contrast" ||
+          preference.themeId === "high-contrast" : preference.contrast === "high")
           ? "high-contrast" : "wright";
         const legacyLightIds = [
           "light", "repository-light", "solar-paper", "graphite-day", "retro-paper",
           "sepia-reading", "moss-day", "clear-day", "spectrum-paper", "cloud-desk",
           "amber-paper", "mineral-chalk", "studio-light"
         ];
-        let savedVariant = preference.themeVariant;
-        if (savedVariant !== "light" && savedVariant !== "dark") {
-          savedVariant = !preference.themeFamilyId
-            ? (legacyLightIds.includes(preference.themeId) ? "light" : "dark")
-            : variant;
-        }
-        root.dataset.theme = `${family}-${savedVariant}`;
-
-        if (typeof preference.fontFamily === "string") {
-          root.style.setProperty("--cw-font-reading", preference.fontFamily);
-        }
-        if (typeof preference.monoFontFamily === "string") {
-          root.style.setProperty("--cw-font-mono", preference.monoFontFamily);
-        }
-        if (Number.isFinite(preference.fontSize)) {
-          const fontSize = Math.min(20, Math.max(12, Math.round(preference.fontSize)));
+        const legacyDarkIds = [
+          "dark", "repository-dark", "solar-night", "graphite-desk", "retro-console",
+          "high-contrast", "moss-desk", "clear-night", "spectrum-ink", "cloud-night",
+          "ink-amber", "mineral-slate", "studio-dark"
+        ];
+        const mode = legacy ? preference.themeVariant ??
+          (legacyLightIds.includes(preference.themeId) ? "light" :
+            legacyDarkIds.includes(preference.themeId) ? "dark" : "system") : preference.theme;
+        root.dataset.theme = `${family}-${mode === "light" || mode === "dark" ? mode : variant}`;
+        const size = legacy ? preference.fontSize : preference.size;
+        if (Number.isFinite(size)) {
+          const fontSize = Math.min(20, Math.max(12, Math.round(size)));
           root.style.setProperty("--cw-font-size-base", `${fontSize}px`);
           root.style.setProperty("--cw-font-scale", String(fontSize / 16));
         }
@@ -75,10 +72,6 @@
               <button class="app-menu-item hidden" id="menu-close-project" type="button">Close Project</button>
               <button class="app-menu-item" id="menu-save-corpus" type="button">Export cleaned corpus…</button>
             </div>
-            <div class="app-menu-group">
-              <button class="app-menu-item" id="menu-appearance" type="button">Appearance…</button>
-              <button class="app-menu-item" id="menu-about-corpuswright" type="button">About CorpusWright</button>
-            </div>
           </div>
         </div>
         <nav id="view-navigation" class="frame-views" aria-label="Views">
@@ -92,6 +85,11 @@
           <span class="frame-divider" aria-hidden="true"></span>
           <button class="frame-view frame-view-planned" type="button" disabled>Export <small>Planned</small></button>
         </nav>
+        <button id="settings-button" class="frame-settings" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M2.5 6h6.2M13.3 6h4.2M2.5 14h2.2M9.3 14h8.2"/><circle cx="11" cy="6" r="2.2"/><circle cx="7" cy="14" r="2.2"/>
+          </svg>
+        </button>
         <button id="theme-toggle" class="frame-theme" type="button">
           <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
             <circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -153,6 +151,11 @@
               <button role="tab" id="prep-tab-cleaning" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:cleaning">Cleaning rules <small></small></button>
             </div>
             <div class="prep-tools"></div>
+          </div>
+          <div id="prep-extraction" class="prep-extraction" hidden>
+            <div role="status"><b class="pdf-run-title"></b><small class="pdf-run-detail"></small><small class="pdf-run-warning"></small></div>
+            <progress max="1" aria-label="PDF extraction progress"></progress>
+            <button type="button" class="prep-plain">Cancel</button>
           </div>
           <div class="prep-alert" hidden><span role="alert"></span><button data-action="dismiss" aria-label="Close error">×</button></div>
           <div class="prep-stage">
@@ -589,60 +592,19 @@
 
     <footer id="status-bar">Ready</footer>
 
-    <div id="appearance-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="appearance-title" aria-describedby="appearance-description">
-      <div class="modal-content appearance-modal-content">
-        <button
-          id="appearance-close-button"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Appearance"
-        >
-          &times;
-        </button>
-        <h2 id="appearance-title">Appearance</h2>
-        <p id="appearance-description" class="modal-description">
-          Theme and type choices apply immediately to this window.
-        </p>
-
-        <div class="appearance-controls">
-          <label class="appearance-field" for="appearance-theme-select">
-            <span>Theme family</span>
-            <select id="appearance-theme-select" class="settings-select"></select>
-          </label>
-
-          <label class="appearance-field" for="appearance-font-select">
-            <span>Reading font</span>
-            <select id="appearance-font-select" class="settings-select"></select>
-          </label>
-
-          <label class="appearance-field" for="appearance-mono-font-select">
-            <span>Monospace font</span>
-            <select id="appearance-mono-font-select" class="settings-select"></select>
-          </label>
-
-          <label class="appearance-field" for="appearance-font-size-input">
-            <span>Font size</span>
-            <input
-              id="appearance-font-size-input"
-              class="settings-input"
-              type="number"
-              min="12"
-              max="20"
-              step="1"
-              inputmode="numeric"
-            />
-          </label>
-        </div>
-
-        <div class="modal-actions appearance-actions">
-          <button id="appearance-reset-button" class="secondary-btn" type="button">Reset to default</button>
-          <span class="appearance-action-spacer"></span>
-          <button id="appearance-cancel-button" class="secondary-btn" type="button">Cancel</button>
-          <button id="appearance-save-button" class="primary-btn" type="button">Save</button>
-        </div>
+    <aside id="settings" role="dialog" aria-labelledby="settings-title" hidden>
+      <header><h2 id="settings-title">Settings</h2><button type="button" class="settings-close" aria-label="Close settings">×</button></header>
+      <div role="tablist" aria-label="Settings">
+        <button type="button" role="tab" id="settings-appearance" data-tab="appearance" aria-controls="settings-body" aria-selected="true">Appearance</button>
+        <button type="button" role="tab" id="settings-keyboard" data-tab="keyboard" aria-controls="settings-body" aria-selected="false" tabindex="-1">Keyboard</button>
+        <button type="button" role="tab" id="settings-about" data-tab="about" aria-controls="settings-body" aria-selected="false" tabindex="-1">About</button>
       </div>
-    </div>
+      <div id="settings-body" role="tabpanel" aria-labelledby="settings-appearance"></div>
+    </aside>
+    <dialog id="settings-notices" aria-labelledby="settings-notices-title">
+      <header><h2 id="settings-notices-title">Full licence texts</h2><button type="button" aria-label="Close licence texts">×</button></header>
+      <div class="settings-notices-content"></div>
+    </dialog>
 
     <div id="frequency-files-modal" class="modal hidden" role="dialog" aria-modal="true"
       aria-labelledby="frequency-files-title" aria-describedby="frequency-files-description">
@@ -683,202 +645,28 @@
       </div>
     </div>
 
-    <!-- Project Language Upgrade Modal -->
-    <div id="project-language-upgrade-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="project-language-upgrade-title" aria-describedby="project-language-upgrade-description">
-      <div class="modal-content project-language-upgrade-modal-content">
-        <button
-          id="btn-close-project-language-upgrade-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Project Language Upgrade"
-        >
-          &times;
-        </button>
-        <h2 id="project-language-upgrade-title">Project language required</h2>
-        <p id="project-language-upgrade-description" class="modal-description">
-          Choose the language for this project before CorpusWright opens it.
-        </p>
-        <p id="project-language-upgrade-path" class="project-language-upgrade-path"></p>
-
-        <label class="project-language-upgrade-field" for="project-language-upgrade-select">
-          <span>Project language</span>
-          <select id="project-language-upgrade-select" class="settings-select">
+    <dialog id="project-language-upgrade-modal" class="pdf-dialog project-language-dialog" aria-labelledby="project-language-upgrade-title" aria-describedby="project-language-upgrade-description">
+      <form method="dialog">
+        <h2 id="project-language-upgrade-title">Project language</h2>
+        <p id="project-language-upgrade-description" class="pdf-lead">No language is recorded in this project. The language determines stopwords, stemming and annotation.</p>
+        <p id="project-language-upgrade-path" class="pdf-path"></p>
+        <label class="pdf-language-field">Language
+          <select id="project-language-upgrade-select" class="settings-select" required>
+            <option value="">Select</option>
             <option value="en">English</option>
             <option value="fr">French</option>
             <option value="pt">Portuguese</option>
           </select>
         </label>
+        <footer>
+          <p id="project-language-upgrade-status" role="status"></p>
+          <button id="cancel-project-language-upgrade-btn" class="pdf-plain" type="button">Cancel</button>
+          <button id="confirm-project-language-upgrade-btn" class="pdf-primary" type="button" disabled>Save and open</button>
+        </footer>
+      </form>
+    </dialog>
 
-        <div class="modal-actions">
-          <span id="project-language-upgrade-status" class="project-create-status"></span>
-          <button id="cancel-project-language-upgrade-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-project-language-upgrade-btn" class="primary-btn" type="button" disabled>Save Language</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- About Modal -->
-    <div id="about-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="about-title"
-      aria-describedby="about-description">
-      <div class="modal-content about-modal-content">
-        <button
-          id="btn-close-about-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close About CorpusWright"
-        >
-          &times;
-        </button>
-        <h2 id="about-title">CorpusWright</h2>
-        <p id="about-description" class="modal-description">
-          A free and open-source desktop workbench for preparing, cleaning, inspecting and exporting text corpora.
-        </p>
-
-        <div class="about-details">
-          <p><strong>Version:</strong> 0.1.0-alpha.10</p>
-          <p><strong>Created and maintained by:</strong> Jhonatan H. Lopes</p>
-          <p><strong>Repository:</strong> <span class="selectable-text">https://github.com/jhlopesalves/corpuswright</span></p>
-          <p>Released as free and open-source software under the MIT License.</p>
-        </div>
-
-        <p class="about-alpha-note">
-          CorpusWright is in public alpha. Please report issues through the GitHub repository.
-        </p>
-
-        <div class="modal-actions">
-          <button id="btn-close-about-modal" class="primary-btn" type="button">Close</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Source Import Modal -->
-    <div id="source-import-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="source-import-title" aria-describedby="source-import-description">
-      <div class="modal-content source-import-modal-content">
-        <button
-          id="btn-close-source-import-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Import sources"
-        >
-          &times;
-        </button>
-        <h2 id="source-import-title">Import sources</h2>
-        <p id="source-import-description" class="modal-description">
-          CorpusWright inspected the selected files. Importing registers them in the project and stores how PDFs should be handled. Text extraction/OCR and cleaning are separate steps.
-        </p>
-
-        <p id="source-import-summary" class="source-import-summary"></p>
-        <div id="source-import-groups" class="source-import-groups"></div>
-
-        <section id="source-import-pdf-handling" class="source-import-pdf-handling hidden" aria-label="PDF handling">
-          <div class="source-import-section-header">
-            <h3>PDF handling</h3>
-            <button id="source-import-reset-pdf-handling" class="secondary-btn" type="button">Reset all to recommended</button>
-          </div>
-          <p id="source-import-pdf-scope" class="source-import-help"></p>
-          <div id="source-import-pdf-recommendations" class="source-import-recommendations"></div>
-          <div id="source-import-pdf-group-controls" class="source-import-pdf-group-controls"></div>
-          <label id="source-import-ocr-quality-row" class="source-import-ocr-quality-row" for="source-import-ocr-quality">
-            <span>OCR quality for OCR-based PDF handling</span>
-            <select id="source-import-ocr-quality" class="settings-select">
-              <option value="Fast">Fast</option>
-              <option value="Balanced">Balanced</option>
-              <option value="HighQuality">High quality</option>
-            </select>
-            <span id="source-import-ocr-quality-help" class="source-import-help"></span>
-          </label>
-        </section>
-
-        <div id="source-import-list" class="source-import-list"></div>
-
-        <div class="modal-actions">
-          <span id="source-import-status" class="source-import-status"></span>
-          <button id="cancel-source-import-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-source-import-btn" class="secondary-btn" type="button">Import only</button>
-          <button id="confirm-source-import-extract-btn" class="primary-btn" type="button">Import and Extract Text</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- PDF Intake Modal -->
-    <div id="pdf-intake-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="pdf-intake-title" aria-describedby="pdf-intake-description">
-      <div class="modal-content pdf-intake-modal-content">
-        <button
-          id="btn-close-pdf-intake-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close PDF Intake"
-        >
-          &times;
-        </button>
-        <h2 id="pdf-intake-title">Extract/OCR selected PDFs</h2>
-        <p id="pdf-intake-description" class="modal-description">
-          Using stored PDF handling. Diagnostics check embedded text availability, OCR resources, page counts and
-          extraction risk before text extraction.
-        </p>
-
-        <div id="pdf-intake-stored-handling" class="pdf-intake-stored-handling">
-          <div>
-            <h3>Using stored handling</h3>
-            <p id="pdf-intake-stored-handling-summary"></p>
-            <ul id="pdf-intake-stored-handling-list"></ul>
-          </div>
-        </div>
-
-        <div id="pdf-intake-audit-panel" class="pdf-intake-audit-panel hidden">
-          <h3>PDF diagnostics</h3>
-          <p id="pdf-intake-audit-summary" class="pdf-intake-audit-summary"></p>
-          <div id="pdf-intake-audit-results" class="pdf-intake-audit-results"></div>
-        </div>
-
-        <div id="pdf-intake-materialization-panel" class="pdf-intake-materialization-panel hidden" aria-live="polite">
-          <div class="pdf-intake-materialization-row">
-            <span>PDF handling</span>
-            <strong id="pdf-intake-materialization-profile"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Method</span>
-            <strong id="pdf-intake-materialization-method"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>File</span>
-            <strong id="pdf-intake-materialization-file"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Page</span>
-            <strong id="pdf-intake-materialization-page"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Elapsed</span>
-            <strong id="pdf-intake-materialization-elapsed"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Estimated remaining</span>
-            <strong id="pdf-intake-materialization-remaining"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Speed</span>
-            <strong id="pdf-intake-materialization-speed"></strong>
-          </div>
-          <div class="pdf-intake-materialization-progress" aria-hidden="true">
-            <div id="pdf-intake-materialization-progress-fill"></div>
-          </div>
-          <div id="pdf-intake-materialization-warning-row" class="pdf-intake-materialization-row hidden">
-            <span>Latest warning</span>
-            <strong id="pdf-intake-materialization-warning"></strong>
-          </div>
-        </div>
-
-        <div class="modal-actions">
-          <span id="pdf-intake-status" class="pdf-intake-status"></span>
-          <button id="cancel-pdf-intake-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="load-pdf-intake-files-btn" class="primary-btn hidden" type="button">Extract text now</button>
-        </div>
-      </div>
-    </div>
+    <dialog id="source-import-modal" class="pdf-dialog" aria-labelledby="source-import-title"></dialog>
 
   </div>
   <script type="module" src="/src/main.ts"></script>

@@ -1,6 +1,7 @@
 /* The Prepare screen: choices on the left, the text on the right. */
 #preparation {
   --cw-font-reading: var(--cw-font-title);
+  container: preparation / inline-size;
   --gutter: clamp(16px, 3.2vw, 48px);
   --rule: 1px solid var(--cw-corpus-line);
   --field-rule: 1.5px solid var(--cw-corpus-line);
@@ -19,8 +20,8 @@
 #preparation * { box-sizing: border-box; min-width: 0; }
 #preparation [hidden] { display: none; }
 #preparation :is(h1,h2,h3,h4,p,q) { margin: 0; text-transform: none; letter-spacing: normal; }
-#preparation :is(h1,h2,q) { font-family: var(--cw-font-reading); font-weight: var(--cw-weight-regular); }
-#preparation q { display: block; quotes: none; }
+#preparation :is(h1,h2) { font-family: var(--cw-font-reading); font-weight: var(--cw-weight-regular); }
+#preparation q { font-family: var(--cw-font-corpus); font-weight: var(--cw-weight-regular); display: block; quotes: none; }
 #preparation button { min-height: 0; font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; }
 #preparation button:disabled { cursor: default; }
 #preparation :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -225,7 +226,7 @@
 #preparation .prep-source.current { background: var(--cw-corpus-accent-wash); }
 #preparation :is(.prep-head,.prep-source) > input { margin-left: 5px; }
 #preparation .prep-source button { min-height: 44px; }
-#preparation .file-name { padding-right: 14px; overflow: hidden; font: inherit; font-weight: var(--cw-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+#preparation .file-name { padding-right: 14px; overflow: hidden; font: inherit; font-family: var(--cw-font-corpus); font-weight: var(--cw-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
 #preparation .prep-source em { grid-column: 2/4; color: var(--exclusion); font-size: var(--cw-type-corpus-note-size); font-style: normal; }
 #preparation .prep-source svg { display: block; width: 100%; height: 16px; overflow: visible; }
 #preparation rect.track { fill: var(--cw-corpus-hold); }
@@ -297,7 +298,7 @@
 #preparation .prep-scan p:first-child { color: var(--cw-corpus-ink); font: var(--cw-weight-regular) var(--cw-type-prepare-group-size)/1.3 var(--cw-font-reading); }
 #preparation .prep-scan .prep-option { padding: 0; border: 0; }
 #preparation .prep-pick { position: fixed; top: var(--pick-top, 0); left: var(--pick-left, 0); z-index: 12; min-height: 40px; padding: 0 16px; box-shadow: 0 10px 30px var(--cw-corpus-chosen-shadow); font-size: var(--cw-type-corpus-control-size); }
-#preparation article { flex: 1; overflow: auto; overflow-anchor: none; padding: 16px var(--gutter) 40px 0; outline-offset: -3px; font: var(--cw-weight-regular) var(--cw-type-prepare-reading-size)/1.5 var(--cw-font-reading); }
+#preparation article { flex: 1; overflow: auto; overflow-anchor: none; padding: 16px var(--gutter) 40px 0; outline-offset: -3px; font: var(--cw-weight-regular) var(--cw-type-prepare-reading-size)/1.5 var(--cw-font-corpus); }
 #preparation article svg { display: block; }
 #preparation article p { position: relative; max-width: none; min-height: 1.5em; padding: 0 0 0 78px; font: inherit; overflow-wrap: anywhere; white-space: pre-wrap; }
 #preparation article p::before { position: absolute; left: 0; width: 56px; color: var(--muted); content: attr(data-line); font: var(--cw-weight-medium) var(--cw-type-prepare-number-size)/2.2 var(--cw-font-chrome); text-align: right; user-select: none; }
@@ -342,4 +343,55 @@
   #preparation .prep-pass { grid-template-columns: minmax(0, 1fr); }
   #preparation .prep-pass .prep-choice { justify-self: start; }
   #preparation .prep-items { padding-left: 0; }
+}
+
+#preparation .prep-title h2 { font-family: var(--cw-font-corpus); }
+
+@container preparation (max-width: 999px) {
+  #preparation .prep-stage { grid-template-columns: minmax(0, 1fr); }
+  #preparation #file-list { padding-right: var(--gutter); }
+  #preparation .prep-title .prep-icon { display: grid; }
+  #preparation .prep-reader { display: none; }
+  #preparation .prep-reader.open { position: fixed; z-index: 8; inset: 60px 0 0 auto; display: flex; width: min(640px, 100%); box-shadow: var(--cw-corpus-panel-shadow); }
+}
+@container preparation (max-width: 860px) {
+  #preparation .prep-top { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #preparation .prep-state { align-items: center; }
+}
+@container preparation (max-width: 620px) {
+  #preparation .prep-state { display: grid; gap: 12px; justify-items: start; }
+  #preparation .prep-pass { grid-template-columns: minmax(0, 1fr); }
+  #preparation .prep-pass .prep-choice { justify-self: start; }
+  #preparation .prep-items { padding-left: 0; }
+}
+
+/* Keep a narrow text reader inside the space left by the docked Settings panel. */
+@media (min-width: 1181px) {
+  body.with-settings #preparation { position: relative; }
+  @container preparation (max-width: 999px) {
+    body.with-settings #preparation .prep-reader.open {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: min(640px, 100%);
+    }
+  }
+}
+
+/* Extraction reports its progress under the tabs without blocking other views. */
+#preparation .prep-extraction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 280px) auto;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 8px var(--gutter);
+  background: var(--cw-corpus-accent-wash);
+  border-bottom: var(--rule);
+}
+#preparation .prep-extraction[hidden] { display: none; }
+#preparation .prep-extraction b { font-weight: var(--cw-weight-semibold); overflow-wrap: anywhere; }
+#preparation .prep-extraction small { display: block; color: var(--muted); font-size: var(--cw-type-settings-key-size); overflow-wrap: anywhere; }
+#preparation .prep-extraction progress { width: 100%; accent-color: var(--accent); }
+@container preparation (max-width: 700px) {
+  #preparation .prep-extraction { grid-template-columns: minmax(0, 1fr) auto; }
+  #preparation .prep-extraction progress { grid-column: 1/-1; grid-row: 2; }
 }

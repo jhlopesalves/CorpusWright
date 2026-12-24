@@ -65,6 +65,7 @@
 
 .cw-result-table td.cw-result-table-lexical,
 .cw-result-table-lexical {
+  font-family: var(--cw-font-corpus);
   font-weight: var(--cw-weight-semibold);
 }
 
@@ -83,7 +84,7 @@
 
 .cw-result-table td.cw-result-table-kwic,
 .cw-result-table-kwic {
-  font-family: var(--cw-font-mono);
+  font-family: var(--cw-font-corpus);
   font-weight: var(--cw-weight-regular);
   font-size: var(--cw-type-concordance-size);
   line-height: var(--type-concordance-line-height);

@@ -24,20 +24,6 @@
   }
 }
 
-@media (max-width: 720px) {
-  .source-import-section-header,
-  .source-import-group-select,
-  .source-import-ocr-quality-row,
-  .pdf-intake-stored-handling,
-  .source-import-list-row {
-    grid-template-columns: 1fr;
-  }
-
-  .source-import-section-header {
-    display: grid;
-  }
-}
-
 @media (max-width: 980px) {
   .concordance-controls > label:first-child {
     flex: 1 1 280px;

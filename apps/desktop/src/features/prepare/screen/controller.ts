@@ -6,10 +6,11 @@ import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { RepeatedArtifactScanProgress } from "../../../generated/RepeatedArtifactScanProgress";
 import { analysisStatus, handleBuildAnalysisCorpus } from "../../analyse/workbench/build";
 import { saveProjectCleaningConfig } from "../cleaning/project-settings";
-import { effectiveCleaningConfig } from "../cleaning/effective-config";
 import { syncDecisionsWithActiveRules } from "../cleaning/finder-decisions";
-import { loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
-import { invoke, listen } from "../ipc";
+import { extractProjectPdfSources, loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
+import { listen } from "../ipc";
+import { extractionActive, pendingExtractionPaths, cancelExtraction } from "../corpus/extraction";
+import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality";
 import { clearProjectSourceSelection, loadProjectSourcesForActiveProject,
   rememberSelectedProjectSource, removeSelectedProjectSources, restorableCount, restoreProjectSources } from "../sources";
 import { Inspection, inventory } from "./inspection";
@@ -53,6 +54,13 @@ export function initPreparation() {
   const effects = new Map<PreparationRule, CleaningRuleEffect>();
   const pending = new Set<string>();
   const extracting = new Set<string>();
+  const readActions = new Set(["tab", "text", "close", "dismiss", "processed", "original", "expand",
+    "prev", "forward", "fold", "next", "kind", "more", "go", "clear", "save", "cancel"]);
+  const readFields = new Set(["filter", "candidates", "tick", "pack", "all", "find", "query", "group", "position", "order"]);
+  function syncExtraction() {
+    extracting.clear();
+    for (const path of pendingExtractionPaths()) extracting.add(path);
+  }
   const positions = new Map<string, number>();
 
   function fail(error: unknown) {
@@ -98,7 +106,7 @@ export function initPreparation() {
     undo.hidden = !removed;
     undo.textContent = "Restore " + plural(removed, "removed text");
     build.hidden = status === "ready";
-    build.disabled = updating || session.hasPending || applying > 0 || !session.paths.length || !!extracting.size;
+    build.disabled = updating || session.hasPending || applying > 0 || !session.paths.length || extractionActive();
     build.textContent = status === "stale" ? "Rebuild analysis" : "Build analysis";
     const config = state.activeCleaningConfig;
     const counts = [texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
@@ -122,6 +130,13 @@ export function initPreparation() {
       : tab === "repeated" ? passages.render(session.projected, group ? new Set(group.paths) : undefined)
       : cleaning(state.activeCleaningConfig, texts.sources, session.paths.length, effects, occurrences ?? new Map(), markup, draft, expanded);
     draw(list, html);
+    if (extractionActive()) {
+      root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("button[data-action], input[data-field], select[data-field]").forEach(control => {
+        const action = control.dataset.action?.split(":")[0];
+        const field = control.dataset.field?.split(":")[0];
+        if ((action && !readActions.has(action)) || (field && !readFields.has(field))) control.disabled = true;
+      });
+    }
   }
 
   async function countRules() {
@@ -167,7 +182,7 @@ export function initPreparation() {
     if (!current()) return;
     void countRules().catch(error => { if (current()) fail(error); });
     const reading = reader.path && (pending.has(reader.path) || !texts.summaries.has(reader.path))
-      ? reader.open(reader.path, owner, texts, passages).then(() => null, error => ({ error }))
+      ? reader.open(reader.path, owner, texts, passages, undefined, extracting.has(reader.path)).then(() => null, error => ({ error }))
       : Promise.resolve(null);
     let result;
     try { result = pending.size ? await owner.summaries([...pending]) : []; }
@@ -241,7 +256,7 @@ export function initPreparation() {
       root.querySelector(".prep-top small span")!.textContent = "";
     }
     clearError();
-    pending.clear(); effects.clear(); extracting.clear(); occurrences = null;
+    pending.clear(); effects.clear(); syncExtraction(); occurrences = null;
     scanBusy = false; progress = ""; applying = 0;
     if (!project) return;
     const sources = await inventory(project);
@@ -252,7 +267,8 @@ export function initPreparation() {
     if (same) {
       texts.filter = previous.filter; texts.candidates = previous.candidates;
       texts.expanded = previous.expanded; texts.limits = previous.limits;
-      texts.summaries = new Map([...previous.summaries].filter(([path]) => texts.index.has(path)));
+      const eligible = new Set(session.paths);
+      texts.summaries = new Map([...previous.summaries].filter(([path]) => eligible.has(path)));
     }
     passages.load({ texts: [], passages: [], lines: [] });
     updating = true;
@@ -267,7 +283,7 @@ export function initPreparation() {
 
   async function decide(items: Item[], exclude: boolean, restore = false) {
     const owner = session;
-    if (applying || extracting.size) return;
+    if (applying || extractionActive()) return;
     const operation = owner.change(restore ? [reader.path] : passages.paths, restore ? [] : passages.items, new Set(items), exclude);
     updating = true; render();
     if (reader.path) reader.layout(owner, passages);
@@ -317,27 +333,18 @@ export function initPreparation() {
 
   async function extract(sources: ProjectSource[], ocr = false) {
     const owner = session;
-    const paths = sources.filter(s => s.kind === "pdf").map(s => s.path);
-    if (!paths.length || extracting.size || applying) return;
+    const paths = sources.filter(source => source.kind === "pdf").map(source => source.path);
+    if (!paths.length || extractionActive() || applying) return;
     await owner.settle();
     if (!owner.current) return;
     revision++; scanId++; countId++; queryId++; scanBusy = false;
-    paths.forEach(path => extracting.add(path));
-    render();
-    if (extracting.has(reader.path)) await reader.open(reader.path, session, texts, passages, undefined, true);
-    try {
-      await invoke("prepare_project_pdf_sources_command", {
-        rootPath: owner.project.rootPath, paths, cleaningConfig: effectiveCleaningConfig(),
-        profileOverride: ocr ? "force_ocr" : null, ocrQuality: ocr ? reader.quality : state.activeCleaningConfig.pdf_ocr_quality,
-      });
-    } finally {
-      if (session === owner && owner.current) await reload();
-    }
+    await extractProjectPdfSources(paths, ocr ? "force_ocr" : null,
+      ocr ? reader.quality as PdfOcrQuality : state.activeCleaningConfig.pdf_ocr_quality);
   }
 
   async function action(value: string, control?: HTMLElement) {
     const [key, arg] = value.split(":");
-    if (extracting.size && !["cancel", "close", "dismiss"].includes(key)) return;
+    if (extractionActive() && !readActions.has(key)) return;
     const i = Number(arg);
     if (key === "dismiss") { clearError(); return; }
     if (!session?.current) return;
@@ -367,20 +374,20 @@ export function initPreparation() {
       case "clear": clearProjectSourceSelection(); texts.last = ""; break;
       case "remove": if (await removeSelectedProjectSources()) await reload(); return;
       case "undo": if (await restoreProjectSources()) await reload(); return;
-      case "handling": return openSourcePdfHandlingDialog("change-handling");
-      case "extract": return openSourcePdfHandlingDialog("re-extract");
+      case "handling": await session.settle(); return openSourcePdfHandlingDialog("change-handling");
+      case "extract": await session.settle(); return openSourcePdfHandlingDialog("re-extract");
       case "ocr": return extract([source], source.status === "needs_ocr");
-      case "cancel": return invoke("cancel_pdf_intake_materialization_command");
+      case "cancel": return cancelExtraction();
       case "fold": if (texts.expanded.has(group)) texts.expanded.delete(group); else texts.expanded.add(group); break;
       case "next": texts.limits.set(group, (texts.limits.get(group) ?? 100) + 100); break;
       case "text": {
-        const opening = reader.open(texts.sources[i].path, session, texts, passages);
+        const opening = reader.open(texts.sources[i].path, session, texts, passages, undefined, extracting.has(texts.sources[i].path));
         render(); return opening;
       }
       case "close": reader.close(); break;
       case "processed": case "original":
         reader.processed = key === "processed";
-        reader.header(source, texts, false); reader.layout(session, passages); return;
+        reader.header(source, texts, extracting.has(source.path)); reader.layout(session, passages); return;
       case "expand": reader.expand(i); reader.layout(session, passages); return;
       case "prev": case "forward": reader.step(key === "prev" ? -1 : 1); return;
       case "kind": passages.open.set(arg, control?.getAttribute("aria-expanded") !== "true"); break;
@@ -436,7 +443,7 @@ export function initPreparation() {
 
   async function input(control: HTMLInputElement) {
     const [key, arg] = control.dataset.field!.split(":");
-    if (extracting.size) return;
+    if (extractionActive() && !readFields.has(key)) return;
     const value = control.value;
     const i = Number(arg);
     switch (key) {
@@ -533,7 +540,11 @@ export function initPreparation() {
       header();
     }
   });
-  void listen<{status: string; currentFileIndex: number; totalFiles: number; currentPage: number; totalPages: number | null}>("pdf-intake-materialization-progress", ({ payload }) => {
-    if (extracting.size) { progress = `${payload.status} ${payload.currentFileIndex}/${payload.totalFiles}, ${payload.currentPage}/${payload.totalPages ?? "?"}`; header(); }
+  window.addEventListener("corpuswright:extraction-changed", () => {
+    syncExtraction();
+    if (!session?.current) return;
+    const source = texts.sources[texts.index.get(reader.path)!];
+    if (source) reader.header(source, texts, extracting.has(source.path));
+    render();
   });
 }

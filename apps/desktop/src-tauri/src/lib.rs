@@ -72,6 +72,7 @@ pub fn run() {
         })
         .manage(PdfIntakeState {
             cancel: ActiveCancellation::new(),
+            extraction: std::sync::Mutex::new(()),
         })
         .manage(AnnotationBuildState::new())
         .manage(AnalysisState::new())

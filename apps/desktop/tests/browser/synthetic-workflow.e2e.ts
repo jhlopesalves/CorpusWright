@@ -31,13 +31,13 @@ describe("runtime-generated synthetic corpus workflow", () => {
     await browser.keys("Escape");
     await expect($("#app-menu")).not.toBeDisplayed();
 
-    await trigger.click();
-    await $("#menu-appearance").click();
-    for (const field of await $$(".appearance-controls :is(select, input)")) {
-      await expect(field).toBeDisplayed();
-      expect(await field.getSize("height")).toBe(36);
-    }
-    await $("#appearance-cancel-button").click();
+    await $("#settings-button").click();
+    await expect($("#settings")).toBeDisplayed();
+    await expect($("#settings-appearance")).toBeFocused();
+    await expect($("#settings-size")).toBeDisplayed();
+    await browser.keys("Escape");
+    await expect($("#settings")).not.toBeDisplayed();
+    await expect($("#settings-button")).toBeFocused();
   });
 
   it("completes project, preparation, analysis, recovery, export, and reopen", async () => {
