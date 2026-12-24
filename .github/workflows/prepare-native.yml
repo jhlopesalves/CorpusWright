@@ -1,8 +1,6 @@
 name: Prepare native-window validation
 
 on:
-  push:
-    branches: [interface-prepare-screen]
   workflow_dispatch:
 
 permissions:
