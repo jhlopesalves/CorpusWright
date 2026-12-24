@@ -54,6 +54,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Run canonical desktop checks
         run: cargo xtask check --scope desktop
+      - name: Compile native smoke entry point
+        working-directory: apps/desktop/src-tauri
+        run: cargo check --locked --features native-smoke
 
   frontend:
     name: Frontend (Vite + TypeScript)
@@ -109,3 +112,37 @@ jobs:
         run: |
           rustc --version
           cargo check --workspace --all-targets --locked
+
+  browser-core:
+    name: Native and WebAssembly command parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Activate pinned Rust toolchain
+        run: |
+          rustc --version
+          rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install pinned wasm-bindgen
+        run: |
+          curl --fail --location --silent --show-error \
+            https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.123/wasm-bindgen-0.2.123-x86_64-unknown-linux-musl.tar.gz \
+            --output "$RUNNER_TEMP/wasm-bindgen.tar.gz"
+          echo "80fc5c1d5c128fd67e99b14318eeabf79dfbadf459ece2d38ba93a82e55730c6  $RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum --check
+          tar -xf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-bindgen-0.2.123-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - name: Compile the browser core
+        run: |
+          cargo check --locked -p corpuswright-core --no-default-features --target wasm32-unknown-unknown
+          cargo build --locked --release -p corpuswright-web --target wasm32-unknown-unknown
+          wasm-bindgen --target web --out-dir "$RUNNER_TEMP/corpuswright-web" target/wasm32-unknown-unknown/release/corpuswright_web.wasm
+      - name: Compare native and WebAssembly full responses
+        run: |
+          cargo build --locked --release -p corpuswright-web --example command_fixture
+          node --experimental-strip-types crates/corpuswright-web/tests/parity.mjs \
+            "$PWD/target/release/examples/command_fixture" \
+            "$RUNNER_TEMP/corpuswright-web/corpuswright_web.js" \
+            "$RUNNER_TEMP/corpuswright-web/corpuswright_web_bg.wasm"
