@@ -21,7 +21,8 @@
           "Corpus, Words and Search",
           ["corpus-profile", "frequency-list", "concordance", "collocates", "dispersion-by-text"]
         ],
-        ["Files", ["cleaned-corpus", "source-build"]]
+        ["Files", ["cleaned-corpus"]],
+        ["Application", ["settings", "source-build"]]
       ],
       "labels": {
         "concordance": "Lines",

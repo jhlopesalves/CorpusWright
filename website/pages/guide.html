@@ -11,6 +11,7 @@
 <tr><th scope="row">Word <small>.docx</small></th><td>The body text. Headers, footers, notes, comments and tables of contents can be excluded.</td></tr>
 <tr><th scope="row">PDF <small>.pdf</small></th><td>The embedded text, or OCR for scanned pages. The result depends on the quality of the source and on the extraction chosen.</td></tr>
 </tbody></table>
+<p>When PDF files are added, they are grouped by what they contain, and each group has its extraction method: embedded text, embedded text ordered by layout, or OCR of all pages. The extraction runs in the background, and each text is available as soon as it is ready.</p>
 </section>
 <section id="texts"><h2>Texts</h2>
 <p>The list gives each text with its number of tokens and a strip that represents it from start to end. Outlined segments are candidates for exclusion, and filled segments are excluded.</p>
@@ -38,25 +39,31 @@
 </section>
 <section id="frequency-list"><h2>Words</h2>
 <p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and its rate in each subcorpus. It is grouped by word, lemma, part of speech or stem. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
-<p>The list is filtered by part of a word, by its beginning, by exact form or by regular expression, and by minimum frequency. Stopwords can be hidden.</p>
+<p>The list is filtered by part of a word, by its beginning, by exact form or by regular expression, and by minimum frequency. Stopwords can be hidden, and the rate is given per million, per 100,000 or per 10,000 tokens.</p>
+<p>A type in the list opens its search. A lemma or a stem opens under its row, with its forms and the five texts with most occurrences; a part of speech opens in the same way, with its lemmas.</p>
+<p>Words and Search describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to both.</p>
 {{picture words|The frequency list without stopwords.}}
 </section>
 <section id="concordance"><h2>Search: lines</h2>
-<p>A search takes a word or a phrase. Each line contains one occurrence, with the query aligned at the centre. The strip above the lines represents the corpus from start to end, with one mark per occurrence.</p>
-<p>Lines are sorted by left context, by right context or in corpus order. The most frequent words on each side of the query filter the lines, and each line opens its full text.</p>
+<p>A search takes a word or a phrase. Each line contains one occurrence, with the query aligned at the centre. The strip above the lines represents the corpus from start to end, with one mark per occurrence, or as density above 4,000 occurrences.</p>
+<p>Lines are sorted by left context, by right context or in corpus order, or by up to three positions chosen above them, from the third word on the left to the third on the right. The most frequent words on each side of the query filter the lines, and each line opens a longer passage of its text.</p>
 {{picture search|Concordance of sort of, sorted by left context.}}
 </section>
 <section id="collocates"><h2>Search: collocates</h2>
-<p>Collocates are the forms that occur near the query, by default within five tokens on each side. The plot gives their frequency near the query and their log ratio. The list adds the position of each form around the query and is ranked by association or by frequency.</p>
+<p>Collocates are the forms that occur near the query, by default within five tokens on each side. The window has from one to twenty tokens, on the left, on the right or on both sides. The plot gives the co-occurrences of each form and its log ratio. The list adds its position around the query and is ranked by one of six measures of association or by co-occurrences.</p>
+<p>Each collocate opens with its expected frequency, the six measures, the numbers from which they are calculated and its lines.</p>
 <p>The measures are defined in <a href="#collocation">Collocation</a>.</p>
 {{picture collocates|Collocates of sort of, by frequency and log ratio, with the list ranked by G².}}
 </section>
 <section id="dispersion-by-text"><h2>Search: dispersion</h2>
-<p>The figure gives the rate of the query in each text, by subcorpus. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus.</p>
+<p>The figure gives the rate of the query in each text, by subcorpus. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
 {{picture spread|Rate of sort of in each text, by subcorpus.}}
 </section>
 <section id="cleaned-corpus"><h2>Cleaned corpus</h2>
 <p>The processed texts can be exported as plain text files. A record accompanies them, with the settings, the exclusions, the warnings and the SHA-256 checksums of the source and processed files.</p>
+</section>
+<section id="settings"><h2>Settings</h2>
+<p>Settings open beside the current screen, and each change applies at once: theme, contrast, text size and the typeface of the corpus. Charis SIL supplies the phonetic symbols that the chosen typeface lacks. The panel also lists the keyboard shortcuts, the version, the citation and the licences.</p>
 </section>
 <section id="source-build"><h2>Build from source</h2>
 <p>A build from source requires Rust, Node.js 22.6 or later and the Tauri prerequisites for the system.</p>

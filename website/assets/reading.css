@@ -989,3 +989,7 @@ main:focus {
     padding-top: 6px;
   }
 }
+
+.text table.facts + p {
+  margin-top: 24px;
+}
