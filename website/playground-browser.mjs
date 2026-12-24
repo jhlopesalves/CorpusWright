@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { readFile, stat, mkdir, writeFile } from "node:fs/promises";
 import { resolve, extname, join, sep } from "node:path";
 import { performance } from "node:perf_hooks";
+import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const [stage, output] = process.argv.slice(2).map(v => resolve(v));
@@ -27,6 +28,20 @@ const address = origin + "/CorpusWright/playground/";
 const timings = [];
 const failures = [];
 const now = () => performance.now();
+// Linux runner: sum the RSS of the harness and its browser descendants.
+// RSS can double-count shared pages and is not the size of the Wasm heap.
+function processTreeRss() {
+  const ps=spawnSync("ps",["-eo","pid=,ppid=,rss="],{encoding:"utf8"});
+  if(ps.status!==0)return null;
+  const rows=ps.stdout.trim().split("\n").map(line=>line.trim().split(/\s+/).map(Number));
+  const descendants=new Set([process.pid]);
+  let changed=true;
+  while(changed){
+    changed=false;
+    for(const [pid,parent] of rows)if(descendants.has(parent)&&!descendants.has(pid)){descendants.add(pid);changed=true;}
+  }
+  return rows.filter(([pid])=>descendants.has(pid)).reduce((sum,row)=>sum+row[2]*1024,0);
+}
 const seconds = start => (now() - start) / 1000;
 const frame = page => page.frameLocator("#playground-frame");
 async function opened(page) {
@@ -73,20 +88,64 @@ try {
       const errors = [];
       const requests = [];
       page.on("pageerror", e => errors.push(e.message));
+      const diagnostics = [];
+      page.on("console", message => {
+        if (message.type() === "error") diagnostics.push(message.text());
+      });
+      page.on("requestfailed", request => diagnostics.push(`${request.url()}: ${request.failure()?.errorText}`));
       page.on("request", req => requests.push(req.url()));
       await landing(page);
       assert.equal(await page.locator("button[data-corpus]").count(),corpora.length);
       assert.ok(!requests.some(url => /\.wasm|\.zip|workbench\.html/.test(url)));
-      if(engine==="chromium") await shot(page,"catalogue-light-1440");
+      if(engine==="chromium") {
+        await shot(page,"catalogue-light-1440");
+        await page.locator(".theme").click();
+        await shot(page,"catalogue-dark-1440");
+        await page.setViewportSize({width:390,height:844});
+        await shot(page,"catalogue-dark-390");
+        await page.locator(".theme").click();
+        await shot(page,"catalogue-light-390");
+        await noOverflow(page);
+        await page.setViewportSize({width:1440,height:900});
+      }
       for(const corpus of corpora) {
+        const baselineRss=processTreeRss()??0;
+        let peakRss=baselineRss;
+        diagnostics.length=0;
+        const sample=setInterval(()=>{peakRss=Math.max(peakRss,processTreeRss()??0);},250);
         try {
         await landing(page);
         const begin = requests.length;
+        let transferFinished=null;
+        const transferListener=async response=>{
+          if(response.url().endsWith(corpus.package.file)){
+            await response.finished();transferFinished=now();
+          }
+        };
+        page.on("response",transferListener);
         const open = await enter(page,corpus,true);
+        page.off("response",transferListener);
+        assert.notEqual(transferFinished,null,"Corpus transfer did not finish");
+        const openAfterTransfer=seconds(transferFinished);
+        // Close and reopen before issuing a search, measuring cached opening separately.
+        await frame(page).locator("#playground-close").click();
+        await page.locator("#playground-frame").waitFor({state:"detached"});
+        const cachedStart=requests.length;
+        const reopen=await enter(page,corpus);
+        assert.ok(!requests.slice(cachedStart).some(url=>url.endsWith(corpus.package.file)));
         assert.ok(requests.slice(begin).some(url => url.endsWith(corpus.package.file)));
         const f=frame(page);
         const query=corpus.language==="pt"?"de":"the";
-        if(engine==="chromium"&&corpus.id==="british-english") await shot(page,"british-corpus-light-1440");
+        if(engine==="chromium"&&corpus.id==="british-english") {
+          await shot(page,"british-corpus-light-1440");
+          await f.locator("#theme-toggle").click();
+          await shot(page,"british-corpus-dark-1440");
+          await page.setViewportSize({width:390,height:844});
+          await shot(page,"british-corpus-dark-390");
+          await f.locator("#theme-toggle").click();
+          await shot(page,"british-corpus-light-390");
+          await page.setViewportSize({width:1440,height:900});
+        }
         const firstSearch=await search(page,query);
         if(engine==="chromium"&&["british-english","machado"].includes(corpus.id)) await shot(page,corpus.id+"-search-light-1440");
         await f.locator(".lines-list").focus();
@@ -110,6 +169,13 @@ try {
         if(engine==="chromium"&&corpus.id==="british-english") {
           await f.locator(".words-table tbody tr").first().waitFor();
           await shot(page,"british-words-light-1440");
+          await f.locator("#theme-toggle").click();
+          await shot(page,"british-words-dark-1440");
+          await page.setViewportSize({width:390,height:844});
+          await shot(page,"british-words-dark-390");
+          await f.locator("#theme-toggle").click();
+          await shot(page,"british-words-light-390");
+          await page.setViewportSize({width:1440,height:900});
         }
         const lemmaStart=now();
         await f.getByRole("tab",{name:"Lemmas",exact:true}).click();
@@ -123,10 +189,10 @@ try {
         await page.reload();
         await opened(page);
         await frame(page).locator(".lines-list .is-node").first().waitFor({timeout:120000});
-        const reopen=seconds(reloadStart);
+        const searchReload=seconds(reloadStart);
         assert.ok(!requests.slice(beforeReload).some(url=>url.endsWith(corpus.package.file)));
         const memory=engine==="chromium" ? await page.evaluate(()=>performance.memory?.usedJSHeapSize??null) : null;
-        timings.push({engine,corpus:corpus.id,openWithLocalDownload:open,reopenWithSearch:reopen,firstSearch,collocates,lemmas,jsHeapBytes:memory,texts:corpus.analysis.texts,tokens:corpus.analysis.tokens,types:corpus.analysis.types});
+        timings.push({engine,corpus:corpus.id,openWithLocalDownload:open,openAfterTransfer,reopen,searchReload,firstSearch,collocates,lemmas,jsHeapBytes:memory,baselineProcessTreeRssBytes:baselineRss,peakProcessTreeRssBytes:peakRss,peakProcessTreeRssIncreaseBytes:peakRss-baselineRss,texts:corpus.analysis.texts,tokens:corpus.analysis.tokens,types:corpus.analysis.types});
         await writeFile(join(output,"timings.json"),JSON.stringify(timings,null,2));
         for(const width of [390,760,1024,1440]) {
           await page.setViewportSize({width,height:900});
@@ -136,18 +202,21 @@ try {
         if(engine==="chromium"&&["british-english","machado"].includes(corpus.id)) {
           await frame(page).locator("#theme-toggle").click();
           await shot(page,corpus.id+"-search-dark-1440");
+          await page.setViewportSize({width:390,height:844});
+          await shot(page,corpus.id+"-search-dark-390");
           await frame(page).locator("#theme-toggle").click();
+          await page.setViewportSize({width:1440,height:900});
         }
         await frame(page).locator("#playground-close").click();
         await page.locator("#playground-frame").waitFor({state:"detached"});
         assert.equal(errors.join("\n"),"");
         console.log(engine,corpus.id,JSON.stringify(timings.at(-1)));
         } catch(error) {
-          failures.push({engine,corpus:corpus.id,error:String(error),pageErrors:[...errors]});
+          failures.push({engine,corpus:corpus.id,error:String(error),pageErrors:[...errors],diagnostics:[...diagnostics]});
           await shot(page,engine+"-"+corpus.id+"-failure").catch(()=>{});
-          console.error(engine,corpus.id,String(error),errors);
+          console.error(engine,corpus.id,String(error),errors,diagnostics);
           errors.length=0;
-        }
+        } finally {clearInterval(sample);}
       }
       await landing(page);
       await page.locator("#own-language").selectOption("en");
@@ -159,12 +228,16 @@ try {
         {name:"excluded.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4")},
       ]);
       await opened(page);
-      assert.ok((await frame(page).locator("#status-bar").innerText()).includes("excluded.pdf"));
+      await frame(page).locator("#status-bar").filter({hasText:"excluded.pdf"}).waitFor();
       await search(page,"the");
       assert.deepEqual(requests.slice(selected),[]);
       if(engine==="chromium") {
         await shot(page,"own-texts-light-1440");
+        await frame(page).locator("#theme-toggle").click();
+        await shot(page,"own-texts-dark-1440");
         await page.setViewportSize({width:390,height:844});
+        await shot(page,"own-texts-dark-390");
+        await frame(page).locator("#theme-toggle").click();
         await shot(page,"own-texts-light-390");
       }
       await page.reload();
@@ -182,8 +255,37 @@ try {
         await storagePage.locator(`button[data-corpus="${fixture.id}"]`).click();
         await storagePage.locator("#playground-status").filter({hasText:"The corpus could not be downloaded. Try again"}).waitFor();
         await storagePage.unroute("**/"+fixture.package.file);
+        await landing(storagePage);
+        await storagePage.route("**/"+fixture.package.file, route=>route.abort("failed"));
+        await storagePage.locator(`button[data-corpus="${fixture.id}"]`).click();
+        await storagePage.locator("#playground-status").filter({hasText:"The corpus could not be downloaded. Try again"}).waitFor();
+        await storagePage.unroute("**/"+fixture.package.file);
+        await landing(storagePage);
         await enter(storagePage,fixture);
         await noStorage.close();
+        const cached=await browser.newContext();
+        const first=await cached.newPage(), second=await cached.newPage();
+        await Promise.all([landing(first),landing(second)]);
+        await Promise.all([enter(first,fixture),enter(second,fixture)]);
+        await first.evaluate(async ({id,sha256,bytes})=>{
+          const db=await new Promise((resolve,reject)=>{
+            const request=indexedDB.open("corpuswright-playground-v1",1);
+            request.onsuccess=()=>resolve(request.result);
+            request.onerror=()=>reject(request.error);
+          });
+          await new Promise((resolve,reject)=>{
+            const transaction=db.transaction("downloads","readwrite");
+            transaction.objectStore("downloads").put({sha256,bytes:new ArrayBuffer(bytes)},id+":texts");
+            transaction.oncomplete=resolve; transaction.onerror=()=>reject(transaction.error);
+          });
+          db.close();
+        },{id:fixture.id,sha256:fixture.package.sha256,bytes:fixture.package.bytes});
+        await landing(first);
+        let repaired=false;
+        first.on("request",req=>{if(req.url().endsWith(fixture.package.file)) repaired=true;});
+        await enter(first,fixture);
+        assert.ok(repaired,"A corrupted cache was not replaced");
+        await cached.close();
       }
     } finally { await browser.close(); }
   }
