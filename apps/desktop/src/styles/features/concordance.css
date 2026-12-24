@@ -175,7 +175,8 @@
 }
 
 #concordance-collocation-measure {
-  width: 122px;
+  width: auto;
+  max-width: 100%;
   border-color: var(--border-color);
   background: var(--bg-color);
   color: var(--text-color);
@@ -1019,15 +1020,20 @@
   align-items: flex-start;
 }
 
+/* Every score takes the width of the longest, so that all the bars start together and have one length. */
+.concordance-collocation-score {
+  --score-width: max(54px, calc(var(--score-length, 0) * 1ch));
+}
+
 .concordance-collocation-score-value {
   display: inline-block;
-  min-width: 54px;
+  min-width: var(--score-width);
 }
 
 .concordance-collocation-score-track {
   position: relative;
   display: inline-block;
-  width: min(96px, calc(100% - 66px));
+  width: min(96px, calc(100% - var(--score-width) - 12px));
   height: 6px;
   margin-left: 8px;
   border-radius: 999px;

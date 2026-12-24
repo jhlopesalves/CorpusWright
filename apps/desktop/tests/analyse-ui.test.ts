@@ -981,7 +981,7 @@ assert(measureFieldCssMatch, "Collocation measure field CSS should exist");
 assert(measureSelectCssMatch, "Collocation measure select CSS should exist");
 assert(
   html.includes('class="concordance-collocation-measure-field" for="concordance-collocation-measure"')
-    && styles.includes("#concordance-collocation-measure {\n  width: 122px;")
+    && styles.includes("#concordance-collocation-measure {\n  width: auto;")
     && measureFieldCssMatch[1].includes("opacity: 1;")
     && !measureFieldCssMatch[1].includes("opacity: 0.86;")
     && measureSelectCssMatch[1].includes("border-color: var(--border-color);")
@@ -989,7 +989,7 @@ assert(
     && measureSelectCssMatch[1].includes("color: var(--text-color);")
     && !measureSelectCssMatch[1].includes("background: var(--cw-surface-subtle);")
     && !measureSelectCssMatch[1].includes("color: var(--text-muted);"),
-  "The retained collocation measure select should stay compact without disabled-looking muted styling",
+  "The retained collocation measure select should fit its options without disabled-looking muted styling",
 );
 assert(
   styles.includes(".concordance-collocation-score-track")

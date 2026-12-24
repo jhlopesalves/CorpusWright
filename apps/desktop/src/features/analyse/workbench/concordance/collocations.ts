@@ -20,6 +20,7 @@ import {
   concordanceCollocatesCardStatsText,
   concordanceCollocationCounts,
   concordanceCollocationExplanation,
+  concordanceCollocationMeasureIsSigned,
   concordanceCollocationMeasureLabel,
   concordanceCollocationScore,
   concordanceCollocationStrengthBar,
@@ -1034,6 +1035,9 @@ export function renderConcordanceCollocations(): void {
   );
   const shown = Math.min(concordanceCollocationDisplayCount, rows.length);
   const visibleRows = rows.slice(0, shown);
+  const signed = concordanceCollocationMeasureIsSigned(measure);
+  const scoreLength = Math.max(...loadedScores.map((score) => formatConcordanceCollocationScore(score, signed).length));
+  dom.concordanceCollocationsTableBody.style.setProperty("--score-length", `${scoreLength}`);
   dom.concordanceCollocationsTableBody.replaceChildren();
   for (const row of visibleRows) {
     const rowElement = createConcordanceCollocationRow(
