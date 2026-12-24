@@ -30,6 +30,7 @@
 @import "./styles/features/analysis-views.css";
 @import "./styles/features/text-choice.css";
 @import "./styles/features/words.css";
+@import "./styles/features/search.css";
 @import "./styles/features/frequency.css";
 @import "./styles/features/concordance.css";
 @import "./styles/features/sources-and-preview.css";

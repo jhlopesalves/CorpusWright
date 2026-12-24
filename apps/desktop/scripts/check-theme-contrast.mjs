@@ -36,6 +36,10 @@ const corpusChecks = [
   ...["ink", "soft", "accent"].map(role => ({
     label: `corpus ${role} on a chosen control`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-accent-wash", min: 4.5,
   })),
+  { label: "word that filters the lines", fg: "--cw-corpus-exclusion", bg: "--cw-corpus-exclusion-wash", min: 4.5 },
+  ...["ink", "soft"].map(role => ({
+    label: `corpus ${role} on a pressed heading`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-hold", min: 4.5,
+  })),
   { label: "corpus button text", fg: "--cw-corpus-surface", bg: "--cw-corpus-accent", min: 4.5 },
   ...Array.from({ length: 10 }, (_, step) => ({
     label: `corpus map colour ${step}`, fg: `--cw-corpus-map-${step}`, bg: "--cw-corpus-field", min: 3,

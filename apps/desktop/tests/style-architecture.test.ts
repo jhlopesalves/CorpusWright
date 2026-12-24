@@ -34,6 +34,7 @@ const expectedModules = [
   "features/analysis-views.css",
   "features/text-choice.css",
   "features/words.css",
+  "features/search.css",
   "features/frequency.css",
   "features/concordance.css",
   "features/sources-and-preview.css",

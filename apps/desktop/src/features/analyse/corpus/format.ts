@@ -36,3 +36,15 @@ export function rate(share: number, tokens: number): string {
   const value = share * tokens;
   return value >= 100 ? whole(value) : value.toFixed(value >= 10 ? 1 : 2);
 }
+
+/** A number with so many decimals, always written. Below zero it has a minus and not a hyphen, and nought has no sign. */
+export function decimal(value: number, digits: number): string {
+  const written = Math.abs(value).toLocaleString("en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return value < 0 && /[1-9]/.test(written) ? `−${written}` : written;
+}
+
+/** A share in whole per cent, without calling a part of the whole none or all of it. */
+export function roundPercent(share: number): string {
+  if (share >= 0.995) return share === 1 ? "100%" : "over 99%";
+  return share < 0.005 ? "under 1%" : percent(share, 0);
+}
