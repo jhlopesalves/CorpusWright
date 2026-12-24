@@ -8,4 +8,9 @@ maximumFrequency: number | null, typeCount: number,
 /**
  * Absent when no type falls in the band.
  */
-percentiles: DispersionPercentiles | null, };
+percentiles: DispersionPercentiles | null,
+/**
+ * Median, over the types of the band, of the mean DP when their occurrences are placed at
+ * random. Absent when no type falls in the band.
+ */
+medianRandomDispersion: number | null, };

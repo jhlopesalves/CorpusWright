@@ -10,6 +10,7 @@ mod collocation;
 mod compare;
 pub mod concordance;
 mod corpus_profile;
+mod dispersion_reference;
 mod distribution;
 mod document_groups;
 mod frequency;
@@ -74,6 +75,8 @@ pub use corpus_profile::{
     CorpusProfile, CoverageCurvePoint, DispersionBand, DispersionPercentiles, ProfileType,
     ProfileTypeList, query_corpus_profile,
 };
+
+pub use dispersion_reference::DispersionReference;
 
 pub use distribution::{
     AnalysisDocumentPage, AnalysisDocumentPageItem, AnnotatedTermDistributionQuery,

@@ -4,6 +4,7 @@
 //! surfaces under the corpus's own aggregation key. Totals therefore agree with the overview.
 
 use super::build::{AnalysisCorpus, AnalysisSurfaceTerm, compute_dispersion};
+use super::dispersion_reference::{DispersionReference, reference_for};
 use super::overview::compare_type_sample;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -29,6 +30,8 @@ pub struct VocabularyMap {
     pub frequencies: Vec<u64>,
     pub document_frequencies: Vec<usize>,
     pub dispersions: Vec<f64>,
+    /// One for each different value in `frequencies`, lowest frequency first.
+    pub dispersion_references: Vec<DispersionReference>,
 }
 
 /// One type of the whole corpus, before any file selection.
@@ -44,11 +47,16 @@ pub(super) struct CorpusType {
 pub fn query_vocabulary_map(corpus: &AnalysisCorpus, minimum_frequency: u64) -> VocabularyMap {
     vocabulary_map(
         ranked_corpus_types(corpus, minimum_frequency),
+        &corpus.dispersion_references,
         VOCABULARY_MAP_LIMIT,
     )
 }
 
-fn vocabulary_map(mut types: Vec<CorpusType>, limit: usize) -> VocabularyMap {
+fn vocabulary_map(
+    mut types: Vec<CorpusType>,
+    references: &[DispersionReference],
+    limit: usize,
+) -> VocabularyMap {
     let total_types = types.len();
     types.truncate(limit);
     let mut map = VocabularyMap {
@@ -58,6 +66,7 @@ fn vocabulary_map(mut types: Vec<CorpusType>, limit: usize) -> VocabularyMap {
         frequencies: Vec::with_capacity(types.len()),
         document_frequencies: Vec::with_capacity(types.len()),
         dispersions: Vec::with_capacity(types.len()),
+        dispersion_references: map_references(&types, references),
     };
     for corpus_type in types {
         map.tokens.push(corpus_type.token);
@@ -67,6 +76,24 @@ fn vocabulary_map(mut types: Vec<CorpusType>, limit: usize) -> VocabularyMap {
         map.dispersions.push(corpus_type.dispersion);
     }
     map
+}
+
+/// Returns the references of the frequencies that the types have. The types start with the highest
+/// frequency, and the references with the lowest.
+fn map_references(
+    types: &[CorpusType],
+    references: &[DispersionReference],
+) -> Vec<DispersionReference> {
+    let mut frequencies = types
+        .iter()
+        .rev()
+        .map(|corpus_type| corpus_type.frequency)
+        .collect::<Vec<_>>();
+    frequencies.dedup();
+    frequencies
+        .into_iter()
+        .filter_map(|frequency| reference_for(references, frequency).copied())
+        .collect()
 }
 
 /// Returns every type with at least `minimum_frequency` occurrences, highest frequency first and

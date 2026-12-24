@@ -4,6 +4,7 @@
 //! growth, follow stable document order so repeated builds of the same corpus remain reproducible.
 
 use super::build::{AnalysisBuildMetadata, AnalysisDocument, AnalysisTerm, document_name};
+use super::dispersion_reference::{DispersionReference, reference_for};
 use super::input::AnalysisInputSource;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -276,6 +277,8 @@ pub struct CorpusOverviewDispersion {
     pub frequent_types: usize,
     pub high_dp_frequent_types: usize,
     pub median_dp: Option<f64>,
+    /// Median, over the same types, of the mean DP when their occurrences are placed at random.
+    pub median_random_dp: Option<f64>,
     pub profile_buckets: Vec<DispersionProfileBucket>,
     pub plane: Option<CorpusOverviewDispersionPlane>,
     pub roster: Vec<DispersionRosterEntry>,
@@ -497,7 +500,7 @@ fn percentile(sorted_values: &[u64], percentile_value: f64) -> Option<f64> {
     Some(sorted_values[lower] as f64 * (1.0 - weight) + sorted_values[upper] as f64 * weight)
 }
 
-fn median_f64(values: &mut [f64]) -> Option<f64> {
+pub(super) fn median_f64(values: &mut [f64]) -> Option<f64> {
     if values.is_empty() {
         return None;
     }
@@ -1549,6 +1552,7 @@ fn analysis_input_label(processed_documents: usize, fallback_documents: usize) -
 pub(super) fn build_overview(
     documents: &[AnalysisDocument],
     terms: &[AnalysisTerm],
+    dispersion_references: &[DispersionReference],
     metadata: AnalysisBuildMetadata,
 ) -> CorpusOverview {
     let total_tokens = metadata.total_tokens;
@@ -1626,13 +1630,19 @@ pub(super) fn build_overview(
         .iter()
         .filter(|term| term.frequency >= FREQUENT_TERM_THRESHOLD)
         .collect::<Vec<_>>();
-    let mut frequent_dispersions = if documents.len() >= 2 {
-        frequent_terms
+    let (mut frequent_dispersions, mut frequent_random_dispersions) = if documents.len() >= 2 {
+        let dispersions = frequent_terms
             .iter()
             .map(|term| term.dispersion)
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        let random_dispersions = frequent_terms
+            .iter()
+            .filter_map(|term| reference_for(dispersion_references, term.frequency))
+            .map(|reference| reference.random_dispersion)
+            .collect::<Vec<_>>();
+        (dispersions, random_dispersions)
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     debug_assert_eq!(band_10plus_count, frequent_terms.len());
     let document_count = documents.len();
@@ -1711,6 +1721,7 @@ pub(super) fn build_overview(
     document_frequencies.sort_unstable();
     let median_documents_per_type = percentile(&document_frequencies, 0.5);
     let median_dp = median_f64(&mut frequent_dispersions);
+    let median_random_dp = median_f64(&mut frequent_random_dispersions);
     let high_dp_frequent_types = if document_count >= 2 {
         frequent_terms
             .iter()
@@ -2015,6 +2026,7 @@ pub(super) fn build_overview(
             frequent_types: frequent_terms.len(),
             high_dp_frequent_types,
             median_dp,
+            median_random_dp,
             profile_buckets,
             plane,
             roster,

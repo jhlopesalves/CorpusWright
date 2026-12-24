@@ -7,6 +7,7 @@ use super::annotation_build::{
     AnnotatedTermCount, attach_annotation_layer, build_expected_manifest,
 };
 use super::concordance::analysis_word_tokens;
+use super::dispersion_reference::{DispersionReference, dispersion_references};
 use super::input::{
     AnalysisInputProvenance, AnalysisInputResolution, AnalysisInputSource,
     cleaning_config_signature,
@@ -134,6 +135,8 @@ pub struct AnalysisCorpus {
     pub(super) surface_terms: Vec<AnalysisSurfaceTerm>,
     pub(super) lemma_table: LemmaTable,
     pub(super) overview: CorpusOverview,
+    /// One for each frequency that a type has, in ascending order.
+    pub(super) dispersion_references: Vec<DispersionReference>,
     pub tokenization: TokenizationConfig,
     documents_signature: String,
 }
@@ -551,6 +554,10 @@ where
             total_tokens,
         );
     }
+    let mut frequencies = terms.iter().map(|term| term.frequency).collect::<Vec<_>>();
+    frequencies.sort_unstable();
+    frequencies.dedup();
+    let dispersion_references = dispersion_references(frequencies, &documents, cancel)?;
 
     report_progress(AnalysisBuildProgress {
         files_done: records.len(),
@@ -562,6 +569,7 @@ where
     let overview = build_overview(
         &documents,
         &terms,
+        &dispersion_references,
         AnalysisBuildMetadata {
             source_count: records.len(),
             total_tokens,
@@ -588,6 +596,7 @@ where
         surface_terms,
         lemma_table,
         overview,
+        dispersion_references,
         tokenization,
         documents_signature,
     };

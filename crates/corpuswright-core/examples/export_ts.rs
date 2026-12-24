@@ -25,9 +25,9 @@ use corpuswright_core::analysis::{
     CorpusOverviewRankFrequency, CorpusOverviewReading, CorpusOverviewTotals,
     CorpusOverviewVocabularyGrowth, CorpusProfile, CoverageCurvePoint, CoverageTargetCrossing,
     CumulativeCoveragePoint, DispersionBand, DispersionPercentiles, DispersionProfileBucket,
-    DispersionRosterEntry, DispersionWitness, DispersionWitnessKind, DocumentGroup,
-    FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage,
-    FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
+    DispersionReference, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
+    DocumentGroup, FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind,
+    FrequencyPage, FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
     FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult, GroupFrequencyRow,
     LengthHistogramBin, LexFrequencyRow, MattrWitness, OverviewDistributionBin,
     OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
@@ -1098,6 +1098,7 @@ fn main() {
     );
     export_type::<CoverageCurvePoint>(&out_dir, &[], &[]);
     export_type::<DispersionPercentiles>(&out_dir, &[], &[]);
+    export_type::<DispersionReference>(&out_dir, &[], &[]);
     export_type::<DispersionBand>(
         &out_dir,
         &[TypeImport {
@@ -1137,7 +1138,14 @@ fn main() {
         ],
         &[],
     );
-    export_type::<VocabularyMap>(&out_dir, &[], &[]);
+    export_type::<VocabularyMap>(
+        &out_dir,
+        &[TypeImport {
+            name: "DispersionReference",
+            file: "DispersionReference",
+        }],
+        &[],
+    );
     export_type::<DocumentGroup>(&out_dir, &[], &[]);
     export_type::<GroupFrequencyQuery>(
         &out_dir,
