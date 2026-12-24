@@ -48,7 +48,7 @@ def accessible_nodes():
             continue
 
 
-def click_accessible(name: str, *, double: bool = False, role: str | None = None,
+def click_accessible(name: str, *, role: str | None = None,
                      sensitive: bool = False):
     """Click the named visible native control, not an assumed screen coordinate."""
     import pyatspi
@@ -83,7 +83,7 @@ def click_accessible(name: str, *, double: bool = False, role: str | None = None
                 continue
         raise
     xdotool("mousemove", "--sync", str(x), str(y))
-    xdotool("click", "--repeat", "2" if double else "1", "--delay", "100", "1")
+    xdotool("click", "1")
     print(f"Native chooser: {name}", flush=True)
 
 
@@ -208,13 +208,11 @@ class NativeWindow:
             "native folder chooser", 30,
         )
         xdotool("windowfocus", "--sync", dialog)
-        # Navigate the actual folder rows from Home. Return in GTK's location
-        # entry can accept an autocompleted child rather than the typed path.
-        parts = directory.resolve().relative_to(Path.home()).parts
+        # Select the exact fixture directory from Home. No nested navigation
+        # or location-entry completion is needed.
+        assert directory.resolve().parent == Path.home(), "Stage native fixtures directly in Home"
         click_accessible("Home")
-        for component in parts[:-1]:
-            click_accessible(component, double=True)
-        click_accessible(parts[-1])
+        click_accessible(directory.name, role="table cell")
         click_accessible("Open", role="push button", sensitive=True)
         wait_for(lambda: xdotool("getactivewindow") != dialog, "folder chooser closes", 30)
 

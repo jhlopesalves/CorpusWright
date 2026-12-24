@@ -20,6 +20,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Install native runtime and virtual display
         run: |
           sudo apt-get update
@@ -34,11 +36,11 @@ jobs:
           test -x target/debug/corpuswright-desktop
       - name: Prepare mixed file and British English corpora
         run: |
-          cargo xtask generate-fixtures --output "${RUNNER_TEMP}/prepare-mixed"
+          cargo xtask generate-fixtures --output "${HOME}/cw-prepare-mixed"
           git fetch --depth=1 origin 3e30f5a9a08aaed14a1802a6100f827476474cb7
-          mkdir -p "${RUNNER_TEMP}/prepare-british"
-          git archive FETCH_HEAD third-party/playground-corpora/british-english/texts | tar -x -C "${RUNNER_TEMP}/prepare-british" --strip-components=4
-          test "$(find "${RUNNER_TEMP}/prepare-british" -type f -name '*.txt' | wc -l)" -eq 522
+          mkdir -p "${HOME}/cw-prepare-british"
+          git archive FETCH_HEAD third-party/playground-corpora/british-english/texts | tar -x -C "${HOME}/cw-prepare-british" --strip-components=4
+          test "$(find "${HOME}/cw-prepare-british" -type f -name '*.txt' | wc -l)" -eq 522
       - name: Exercise native Prepare window using real IPC
         env:
           NO_AT_BRIDGE: "0"
@@ -47,7 +49,7 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/prepare-native-evidence"
           xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- /usr/bin/python3 apps/desktop/scripts/verify-prepare-native.py \
-            target/debug/corpuswright-desktop "${RUNNER_TEMP}/prepare-mixed" "${RUNNER_TEMP}/prepare-british" "${RUNNER_TEMP}/prepare-native-evidence"
+            target/debug/corpuswright-desktop "${HOME}/cw-prepare-mixed" "${HOME}/cw-prepare-british" "${RUNNER_TEMP}/prepare-native-evidence"
       - name: Retain native-window evidence
         if: always()
         uses: actions/upload-artifact@v4
