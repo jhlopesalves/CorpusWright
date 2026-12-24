@@ -314,10 +314,38 @@ describe("a search that takes long", () => {
     expect(one(".lines-list").hasAttribute("aria-busy")).toBe(false);
   });
 
+  it("counts the texts of each part of the work afresh", async () => {
+    const release = await long("garden");
+    screen.progress({ filesDone: 8, filesTotal: 8, currentPhase: "buildingIndex" });
+    expect(waiting()).toContain("8 of 8 texts read.");
+    screen.progress({ filesDone: 1, filesTotal: 8, currentPhase: "searching" });
+    expect(waiting()).toContain("1 of 8 texts read.");
+    await release();
+  });
+
   it("reports what went wrong", async () => {
     invoke.mockRejectedValueOnce("The index could not be read.");
     await search("garden");
     expect(answer()).toBe("The index could not be read.");
+  });
+
+  it("keeps the lines when the collocates or the text of a line cannot be read", async () => {
+    await search("garden");
+    const refuse = (refused: string): void => {
+      invoke.mockImplementation(async (command: keyof typeof core, args: never) => {
+        if (command === refused) throw new Error("Too many tokens.");
+        return core[command](args);
+      });
+    };
+    refuse("query_concordance_collocations_command");
+    await open("Collocates");
+    expect(one(".collocates-side").textContent).toContain("Too many tokens.");
+    refuse("expand_concordance_context_command");
+    await open("Lines");
+    expect(line(0).textContent).toContain("garden");
+    await click(line(0));
+    expect(one("[role='alert']", reader()).textContent).toContain("Too many tokens.");
+    expect(answer()).toContain("26 occurrences");
   });
 });
 
@@ -396,6 +424,23 @@ describe("the lines", () => {
     expect(orders()).toEqual(["3R1"]);
     await click(heading("3R"));
     expect(orders()).toEqual(["Text"]);
+  });
+
+  it("are the only thing asked for when their order or their filter changes", async () => {
+    const others = (): number => invoke.mock.calls.filter(([command]) =>
+      ["query_concordance_profile_command", "query_concordance_collocations_command"].includes(command as string)).length;
+    const before = others();
+    await click(named("Left context"));
+    await click(one("[data-word]", one(".lines-beside .is-right")));
+    await set("Context", "5");
+    expect(others()).toBe(before);
+  });
+
+  it("darken no word in the order of the corpus, and give the whole name of the text", async () => {
+    await click(named("Corpus order"));
+    expect(all("em", one(".lines-list"))).toHaveLength(0);
+    const title = one(".is-title", line(0));
+    expect(title.title.endsWith(title.textContent!)).toBe(true);
   });
 
   it("are the lines of the core in each of the ready orders", async () => {
@@ -557,6 +602,49 @@ describe("the collocates", () => {
     stopwords.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     expect(lastQuery()).toMatchObject({ hideStopwords: true });
+  });
+
+  it("take only a window and minimums that the core accepts", async () => {
+    await set("Window", "40");
+    expect(lastQuery()).toMatchObject({ span: 20 });
+    await set("Window", "0");
+    expect(lastQuery()).toMatchObject({ span: 1 });
+    await set("Window", "");
+    expect((control("Window") as HTMLInputElement).value).toBe("1");
+    await set("Minimum co-occurrences", "-3");
+    expect(lastQuery().minCooccurrence).toBeGreaterThanOrEqual(1);
+  });
+
+  it("begin with five tokens on both sides, both minimums at five and G², the highest first", () => {
+    expect(lastQuery()).toMatchObject({
+      span: 5, direction: "both", minCooccurrence: 5, minCollocateFrequency: 5, hideStopwords: false,
+      sortMeasure: "g2", sortKey: "association", sortDirection: "desc",
+    });
+    expect(all("option", control("Measure")).map((each) => (each as HTMLOptionElement).value))
+      .toEqual(["g2", "logRatio", "mi", "mi3", "zScore", "tScore"]);
+  });
+
+  it("have their positions on one scale, as shares or as counts, without asking again", async () => {
+    const asks = asked("query_concordance_collocations_command").length;
+    const { rows: known_ } = core.query_concordance_collocations_command({ query: lastQuery() as never });
+    const bars = (word: string): number[] => all<SVGRectElement>(`.collocates-rows [data-word='${word}'] rect:not(.is-query)`)
+      .map((bar) => Number(bar.getAttribute("height")));
+    const inOrder = (word: string): number[] => {
+      const { positionCounts: { left, right } } = known_.find(({ surface }) => surface === word)!;
+      return [...left, ...right];
+    };
+    await click(named("Counts"));
+    const most = Math.max(...known_.flatMap(({ positionCounts: { left, right } }) => [...left, ...right]));
+    for (const word of ["road", "dear"]) {
+      const expected = inOrder(word).map((count) => Math.max(1, count / most * 20));
+      bars(word).forEach((height, at) => expect(height).toBeCloseTo(expected[at], 1));
+      expect(one(`.collocates-rows [data-word='${word}'] i`).title).toContain(String(Math.max(...inOrder(word))));
+    }
+    await click(named("Shares"));
+    const shares = inOrder("dear").map((count) => count / inOrder("dear").reduce((sum, each) => sum + each, 0));
+    const highest = shares.indexOf(Math.max(...shares));
+    expect(bars("dear").indexOf(Math.max(...bars("dear")))).toBe(highest);
+    expect(asked("query_concordance_collocations_command")).toHaveLength(asks);
   });
 
   it("do not stand under a window that is not theirs", async () => {
@@ -737,6 +825,32 @@ describe("the text of a line", () => {
     expect(marked("left", { window: 1 })).toEqual([]);
     expect(marked("right")).toEqual([]);
     expect(marked("right", { side: "both" })).toEqual(["the"]);
+  });
+
+  it("takes the kinds of apostrophe and of accented letter as one, and capitals only when they are told apart", () => {
+    const marked = (token: string, word: string, caseSensitive: boolean): boolean => {
+      const own = { ...row, rightContext: [token], rightText: ` ${token}` };
+      return contextPieces("right", own, { ...style, caseSensitive, filter: { word, side: "right", window: 1, as: "neighbour" } })
+        .some(({ role, text }) => role === "filter" && text === token);
+    };
+    for (const token of ["Don't", "Don’t", "Don‘t", "Donʼt", "Don＇t"]) {
+      expect([marked(token, "don’t", false), marked(token, "Don't", true), marked(token, "don't", true)]).toEqual([true, true, false]);
+      expect(markOccurrences(`I ${token} go`, ["I", token, "go"], ["don't"], false).find((part) => part.marked)?.text).toBe(token);
+    }
+    expect(marked("Cafe\u0301", "Café", true)).toBe(true);
+  });
+
+  it("is written as text, whatever it holds", async () => {
+    const markup = "<img src=x onerror=alert(1)>";
+    invoke.mockImplementation(async (command: keyof typeof core, args: never) => {
+      const result = core[command](args);
+      if (command !== "search_concordance_command") return result;
+      const answered = result as ConcordanceResult;
+      return { ...answered, rows: answered.rows!.map((each) => ({ ...each, node: markup, nodeText: markup, rightContext: [markup], rightText: ` ${markup}` })) };
+    });
+    await search("garden");
+    expect(all("img")).toHaveLength(0);
+    expect(line(0).textContent).toContain(`${markup} ${markup}`);
   });
 
   it("finds the other occurrences of a phrase across what separates their words", () => {
