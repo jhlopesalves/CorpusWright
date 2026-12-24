@@ -71,7 +71,8 @@ pub struct TermDistributionPage {
 ///
 /// The options are those that change the frequency of a term, so they must equal the list's for
 /// the counts to add up to it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TermDistributionQuery {
     pub selection: AnalysisDocumentSelection,
     pub group_by: FrequencyGroupMode,

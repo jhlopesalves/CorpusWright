@@ -1,0 +1,411 @@
+//! In-memory runtime for the shared corpus analysis and concordance APIs.
+use corpuswright_core::analysis::commands::{
+    AnalysisBuildEnvironment, AnalysisBuildRequest, checked_corpus, concordance_document,
+};
+use corpuswright_core::analysis::*;
+use corpuswright_core::sources::cache::{
+    CacheEntry, DocumentTextMode, document_text_from_cache_entry,
+};
+use corpuswright_core::{
+    CancellationToken, CleaningConfig, DocumentRecord, DocumentType, ProjectLanguage,
+    TokenizationConfig, resolve_effective_document_languages,
+};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::{Component, PathBuf};
+
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::prelude::*;
+
+struct Source {
+    record: DocumentRecord,
+    original: CacheEntry,
+}
+impl Source {
+    fn resolve(&self, config: &CleaningConfig) -> AnalysisInputResolution {
+        resolve_analysis_input(
+            &self.record,
+            config,
+            |record, cleaning| {
+                document_text_from_cache_entry(
+                    record,
+                    cleaning,
+                    DocumentTextMode::Processed,
+                    self.original.clone(),
+                    None,
+                )
+                .map(|document| document.text)
+            },
+            |record, cleaning| {
+                document_text_from_cache_entry(
+                    record,
+                    cleaning,
+                    DocumentTextMode::Original,
+                    self.original.clone(),
+                    None,
+                )
+                .map(|document| document.text)
+            },
+        )
+    }
+}
+
+pub struct Workspace {
+    language: ProjectLanguage,
+    sources: Vec<Source>,
+    corpus: Option<AnalysisCorpus>,
+    documents: Vec<ConcordanceDocument>,
+    search: ConcordanceSearchContext,
+    corpus_version: Option<u64>,
+    collocations: Option<(
+        ConcordanceCollocationAggregationSignature,
+        ConcordanceCollocationAggregate,
+    )>,
+}
+
+fn argument<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T, String> {
+    serde_json::from_value(args.get(name).cloned().unwrap_or(Value::Null))
+        .map_err(|error| format!("{name}: {error}"))
+}
+fn value<T: Serialize>(v: T) -> Result<Value, String> {
+    serde_json::to_value(v).map_err(|error| error.to_string())
+}
+
+impl Workspace {
+    pub fn new(language: &str) -> Result<Self, String> {
+        let language = serde_json::from_value(Value::String(language.into()))
+            .map_err(|error| error.to_string())?;
+        Ok(Self {
+            language,
+            sources: Vec::new(),
+            corpus: None,
+            documents: Vec::new(),
+            search: ConcordanceSearchContext::default(),
+            corpus_version: None,
+            collocations: None,
+        })
+    }
+
+    pub fn add_text(&mut self, path: &str, text: String) -> Result<(), String> {
+        let path = PathBuf::from(path);
+        if path.as_os_str().is_empty()
+            || path
+                .components()
+                .any(|component| !matches!(component, Component::Normal(_)))
+            || path.to_string_lossy().contains('\\')
+        {
+            return Err("Invalid text path.".into());
+        }
+        if self
+            .sources
+            .iter()
+            .any(|source| source.record.source_path == path)
+        {
+            return Err("Duplicate text path.".into());
+        }
+        let record = DocumentRecord {
+            source_path: path.clone(),
+            relative_path: path,
+            document_type: DocumentType::Text,
+            size_bytes: text.len() as u64,
+            extraction_route: None,
+            pdf_profile: None,
+            ocr_quality: None,
+        };
+        self.sources.push(Source {
+            record,
+            original: CacheEntry {
+                extracted_text: text,
+                warnings: Vec::new(),
+                page_count: None,
+                page_texts: None,
+            },
+        });
+        self.corpus = None;
+        self.documents.clear();
+        self.search = ConcordanceSearchContext::default();
+        self.collocations = None;
+        Ok(())
+    }
+
+    fn build(&mut self, request: AnalysisBuildRequest, built_at: String) -> Result<Value, String> {
+        if request.cleaning_config.prepare_exclusions_digest.is_some() {
+            return Err("Prepared project exclusions are unavailable in this workspace.".into());
+        }
+        let records = match request.indices {
+            Some(indices) => indices
+                .into_iter()
+                .map(|index| {
+                    self.sources
+                        .get(index)
+                        .map(|s| s.record.clone())
+                        .ok_or_else(|| "Invalid source index.".to_string())
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            None => self
+                .sources
+                .iter()
+                .map(|source| source.record.clone())
+                .collect(),
+        };
+        if records.is_empty() {
+            return Err("No text is available for analysis.".into());
+        }
+        let by_path: HashMap<_, _> = self
+            .sources
+            .iter()
+            .map(|source| (&source.record.source_path, source))
+            .collect();
+        let options = AnalysisBuildEnvironment {
+            built_at,
+            overview_context: CorpusOverviewContext {
+                sources_in_project: Some(records.len()),
+                sources_with_warnings: None,
+                failed_sources: 0,
+                config_version: None,
+                metadata_attached: false,
+            },
+            udpipe_model_dir: None,
+            language_overrides: resolve_effective_document_languages(self.language, &records),
+            annotation_cache_root: None,
+        }
+        .options(request.build_signature, &request.cleaning_config);
+        let corpus = build_analysis_corpus(
+            &records,
+            options,
+            &CancellationToken::new(),
+            |record| {
+                Ok(by_path
+                    .get(&record.source_path)
+                    .ok_or("A text is missing from the corpus.")?
+                    .resolve(&request.cleaning_config))
+            },
+            |_| {},
+        )
+        .map_err(|error| error.to_string())?;
+        if corpus.document_count() == 0 {
+            return Err("No usable text is available for analysis.".into());
+        }
+        self.documents = corpus
+            .document_summaries()
+            .map(|summary| {
+                let source = by_path
+                    .get(&PathBuf::from(&summary.source_path))
+                    .ok_or("A text is missing from the corpus.")?;
+                concordance_document(
+                    &source.record,
+                    summary.id,
+                    source.resolve(&request.cleaning_config),
+                )
+                .ok_or("A text is missing from the corpus.")
+            })
+            .collect::<Result<_, _>>()?;
+        self.corpus_version = Some(request.corpus_version);
+        self.search = ConcordanceSearchContext::default();
+        self.collocations = None;
+        let overview = value(corpus.overview())?;
+        self.corpus = Some(corpus);
+        Ok(overview)
+    }
+
+    pub fn command(&mut self, name: &str, args: &Value, built_at: &str) -> Result<Value, String> {
+        if name == "build_analysis_corpus_command" {
+            return self.build(argument(args, "request")?, built_at.into());
+        }
+        if name == "cancel_analysis_build_command" || name == "cancel_concordance_command" {
+            return Ok(Value::Null);
+        }
+        if name == "get_analysis_build_status_command" {
+            let config: CleaningConfig = argument(args, "cleaningConfig")?;
+            let stale = self
+                .corpus
+                .as_ref()
+                .is_some_and(|corpus| corpus.is_stale_for_cleaning_config(&config));
+            return Ok(json!({
+                "state": if stale { "stale" } else if self.corpus.is_some() { "ready" } else { "notBuilt" },
+                "progress": null,
+                "error": null,
+                "overview": self.corpus.as_ref().filter(|_| !stale).map(AnalysisCorpus::overview)
+            }));
+        }
+        if let Some(version) = args.get("corpusVersion")
+            && version.as_u64() != self.corpus_version
+        {
+            return Err("The corpus has changed. Rebuild it before querying.".into());
+        }
+        let config: CleaningConfig = argument(args, "cleaningConfig")?;
+        let corpus = checked_corpus(self.corpus.as_ref(), &config)?;
+        let tokens = TokenizationConfig::default();
+        let cancellation = CancellationToken::new();
+        let documents = &self.documents;
+        let resolve = |index: usize| documents.get(index).cloned();
+        match name {
+            "compute_corpus_overview_command" => value(corpus.overview()),
+            "query_corpus_profile_command" => value(query_corpus_profile(corpus)),
+            "query_vocabulary_map_command" => value(query_vocabulary_map(
+                corpus,
+                argument(args, "minimumFrequency")?,
+            )),
+            "query_document_groups_command" => value(query_document_groups(corpus)),
+            "query_frequency_list_command" => {
+                value(query_frequency_list(corpus, &argument(args, "query")?))
+            }
+            "query_group_frequencies_command" => {
+                value(query_group_frequencies(corpus, &argument(args, "query")?)?)
+            }
+            "query_annotated_group_frequencies_command" => value(
+                query_annotated_group_frequencies(corpus, &argument(args, "query")?)?,
+            ),
+            "query_term_forms_command" => {
+                value(query_term_forms(corpus, &argument(args, "query")?)?)
+            }
+            "query_term_top_documents_command" => {
+                value(query_term_top_documents(corpus, &argument(args, "query")?))
+            }
+            "query_overview_distribution_command" => value(query_overview_distribution(
+                corpus,
+                &argument(args, "query")?,
+            )?),
+            "query_overview_distribution_evidence_command" => value(
+                query_overview_distribution_evidence(corpus, &argument(args, "query")?)?,
+            ),
+            "query_analysis_documents_command" => value(query_analysis_documents(
+                corpus,
+                &argument(args, "selection")?,
+                &argument::<String>(args, "query")?,
+                argument(args, "offset")?,
+                argument(args, "limit")?,
+            )),
+            "query_term_distribution_command" => value(query_term_distribution(
+                corpus,
+                &argument::<String>(args, "token")?,
+                &serde_json::from_value::<TermDistributionQuery>(args.clone())
+                    .map_err(|error| error.to_string())?,
+            )),
+            "query_annotated_term_distribution_command" => value(
+                query_annotated_term_distribution(corpus, &argument(args, "query")?),
+            ),
+            "query_annotated_frequency_command" => value(query_annotated_frequency(
+                corpus,
+                &argument(args, "query")?,
+                AnnotationCacheAvailability {
+                    state: AnnotationCacheState::Missing,
+                    detail: None,
+                },
+            )),
+            "search_concordance_command" => {
+                let routed = search_concordance_documents_routed_provider(
+                    documents.len(),
+                    &argument(args, "query")?,
+                    &tokens,
+                    &mut self.search,
+                    resolve,
+                    |_| {},
+                )
+                .map_err(|error| error.to_string())?;
+                value(routed.result)
+            }
+            "compare_expressions_command" => value(
+                compare_expressions(documents, &argument(args, "query")?, &tokens)
+                    .map_err(|error| error.to_string())?,
+            ),
+            "expand_concordance_context_command" => {
+                let query: ConcordanceExpansionQuery = argument(args, "query")?;
+                let document = documents
+                    .get(query.document_index)
+                    .ok_or("The concordance document no longer matches the result.")?;
+                value(
+                    expand_concordance_context(document, &query, &tokens)
+                        .map_err(|error| error.to_string())?,
+                )
+            }
+            "query_concordance_profile_command" => {
+                let (index, _) = self
+                    .search
+                    .index_for_provider(documents.len(), &tokens, &cancellation, resolve, |_| {})
+                    .map_err(|error| error.to_string())?;
+                value(
+                    query_concordance_profile(
+                        corpus,
+                        &index,
+                        &argument(args, "query")?,
+                        &tokens,
+                        &cancellation,
+                        |_| {},
+                    )
+                    .map_err(|error| error.to_string())?,
+                )
+            }
+            "query_concordance_collocations_command" => {
+                let query: ConcordanceCollocationQuery = argument(args, "query")?;
+                let signature = concordance_collocation_aggregation_signature(&query, &tokens)
+                    .map_err(|error| error.to_string())?;
+                if self
+                    .collocations
+                    .as_ref()
+                    .is_none_or(|(key, _)| *key != signature)
+                {
+                    let (index, _) = self
+                        .search
+                        .index_for_provider(
+                            documents.len(),
+                            &tokens,
+                            &cancellation,
+                            resolve,
+                            |_| {},
+                        )
+                        .map_err(|error| error.to_string())?;
+                    let (aggregate, _) = aggregate_concordance_collocations_index(
+                        index.store(),
+                        &query,
+                        &tokens,
+                        cancellation,
+                    )
+                    .map_err(|error| error.to_string())?;
+                    self.collocations = Some((signature, aggregate));
+                }
+                value(query_concordance_collocations_from_aggregate(
+                    &self.collocations.as_ref().expect("aggregate exists").1,
+                    &query,
+                ))
+            }
+            _ => Err(format!("Command unavailable: {name}")),
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub struct BrowserWorkspace(Workspace);
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+impl BrowserWorkspace {
+    #[wasm_bindgen(constructor)]
+    pub fn new(language: &str) -> Result<BrowserWorkspace, JsValue> {
+        Workspace::new(language)
+            .map(BrowserWorkspace)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn add_text(&mut self, path: &str, text: String) -> Result<(), JsValue> {
+        self.0
+            .add_text(path, text)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn command(
+        &mut self,
+        name: &str,
+        arguments: &str,
+        built_at: &str,
+    ) -> Result<String, JsValue> {
+        let args = serde_json::from_str(arguments)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        self.0
+            .command(name, &args, built_at)
+            .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
+            .map_err(|error| JsValue::from_str(&error))
+    }
+}

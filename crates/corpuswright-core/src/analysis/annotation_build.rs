@@ -10,6 +10,7 @@ use crate::annotation::{
     UniversalPos, default_model_dir, sentence_chunks,
 };
 use crate::corpus::DocumentRecord;
+use crate::support::Instant;
 use crate::text::language::detect_and_resolve;
 use crate::text::tokenisation::{Token, TokenizationConfig, tokenize};
 use rayon::prelude::*;
@@ -19,7 +20,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use ts_rs::TS;
 const ANNOTATION_TIMING_ENV: &str = "CORPUSWRIGHT_ANNOTATION_TIMING";
 const ANNOTATION_WAVE_CHUNKS_PER_WORKER: usize = 16;

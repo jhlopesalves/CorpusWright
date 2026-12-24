@@ -3,6 +3,7 @@
 //! methods and warnings as provenance for the extracted text.
 
 pub mod audit;
+#[cfg(feature = "native-extraction")]
 pub mod ocr;
 pub mod quality;
 
@@ -11,16 +12,23 @@ use crate::preparation::cleaning::{
     CleaningConfig, PdfEmbeddedTextStrategy, PdfOcrQuality, PdfTextSource,
 };
 use crate::project::sources::ProjectSourcePdfProfile;
+#[cfg(feature = "native-extraction")]
 use lopdf::Document;
+#[cfg(feature = "native-extraction")]
 use pdfium_render::prelude::*;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::sync::{LazyLock, Mutex};
+use std::sync::LazyLock;
+#[cfg(feature = "native-extraction")]
+use std::sync::Mutex;
 use ts_rs::TS;
 
+#[cfg(feature = "native-extraction")]
 pub static PDFIUM_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
+#[cfg(feature = "native-extraction")]
 const PDF_OCR_PREVIEW_CHAR_CAP: usize = 5_000;
+#[cfg(feature = "native-extraction")]
 const PDF_OCR_PREVIEW_PAGE_CAP: usize = 1;
 
 /// Named options for PDF extraction.
@@ -119,10 +127,12 @@ impl PdfExtractionOptions {
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn capped_ocr_chars_for_preview(max_chars: Option<usize>) -> Option<usize> {
     max_chars.map(|limit| limit.min(PDF_OCR_PREVIEW_CHAR_CAP))
 }
 
+#[cfg(feature = "native-extraction")]
 fn warn_about_ocr_preview_cap(warnings: &mut Vec<String>, max_chars: Option<usize>) {
     if let Some(cap) = capped_ocr_chars_for_preview(max_chars) {
         let page_unit = if PDF_OCR_PREVIEW_PAGE_CAP == 1 {
@@ -137,6 +147,7 @@ fn warn_about_ocr_preview_cap(warnings: &mut Vec<String>, max_chars: Option<usiz
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn run_pdf_ocr(
     bytes: &[u8],
     max_chars: Option<usize>,
@@ -447,6 +458,7 @@ impl std::fmt::Display for PdfExtractionError {
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn finalize_lopdf_fallback_text(
     mut text: String,
     page_count: usize,
@@ -496,6 +508,7 @@ fn finalize_lopdf_fallback_text(
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn extract_with_lopdf_fallback(
     doc: &Document,
     page_numbers: &[u32],
@@ -602,6 +615,7 @@ pub fn reconstruct_visual_single_column(mut char_infos: Vec<CharInfo>) -> String
     page_text
 }
 
+#[cfg(feature = "native-extraction")]
 fn page_range_method(text_source: PdfTextSource) -> PdfPageExtractionMethod {
     match text_source {
         PdfTextSource::EmbeddedText => PdfPageExtractionMethod::Embedded,
@@ -610,6 +624,7 @@ fn page_range_method(text_source: PdfTextSource) -> PdfPageExtractionMethod {
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn apply_page_char_cap(page: &mut PdfPageRangePage, max_chars_per_page: Option<usize>) {
     let original_char_count = page.text.chars().count();
     if let Some(limit) = max_chars_per_page
@@ -624,6 +639,7 @@ fn apply_page_char_cap(page: &mut PdfPageRangePage, max_chars_per_page: Option<u
     page.char_count = page.text.chars().count();
 }
 
+#[cfg(feature = "native-extraction")]
 fn validate_page_range(
     start_page_index: usize,
     requested_page_count: usize,
@@ -643,6 +659,7 @@ fn validate_page_range(
     Ok(start_page_index..end_page_index)
 }
 
+#[cfg(feature = "native-extraction")]
 fn extract_embedded_page_text(
     page: &PdfPage<'_>,
     strategy: PdfEmbeddedTextStrategy,
@@ -715,6 +732,7 @@ fn extract_embedded_page_text(
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn extract_pdf_embedded_page_range(
     bytes: &[u8],
     start_page_index: usize,
@@ -787,6 +805,7 @@ fn extract_pdf_embedded_page_range(
 /// the affected page. `PdfTextSource::Ocr` runs OCR directly for this
 /// inspection path; mixed embedded-text/OCR extraction remains part of the
 /// full-document extraction path.
+#[cfg(feature = "native-extraction")]
 pub fn extract_pdf_page_range(
     bytes: &[u8],
     start_page_index: usize,
@@ -866,6 +885,7 @@ pub fn extract_pdf_page_range(
     })
 }
 
+#[cfg(feature = "native-extraction")]
 pub fn pdf_page_count(bytes: &[u8]) -> Result<usize, PdfExtractionError> {
     let doc = Document::load_mem(bytes).map_err(|error| {
         PdfExtractionError::InvalidFormat(format!("Failed to load PDF: {error}"))
@@ -895,6 +915,7 @@ impl PdfCleanupOptions {
         }
     }
 
+    #[cfg(feature = "native-extraction")]
     fn from_extraction_options(options: PdfExtractionOptions) -> Self {
         Self {
             remove_repeated_headers_footers: options.remove_repeated_headers_footers,
@@ -1268,6 +1289,7 @@ fn clean_pdf_page_lines(
     (all_text, warnings, has_any_text, page_texts)
 }
 
+#[cfg(feature = "native-extraction")]
 pub fn extract_pdf(
     bytes: &[u8],
     max_chars: Option<usize>,
@@ -1882,7 +1904,7 @@ fn classify_pdf_line(line: &str) -> PdfLineKind {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "native-extraction"))]
 mod tests {
     use super::*;
     use crate::corpus::{DocumentRecord, DocumentType};
@@ -3092,4 +3114,35 @@ mod tests {
             .unwrap();
         assert!(warning.contains("Removed 4 PDF formula-like lines across 1 pages."));
     }
+}
+
+#[cfg(not(feature = "native-extraction"))]
+pub fn extract_pdf(
+    _bytes: &[u8],
+    _max_chars: Option<usize>,
+    _options: PdfExtractionOptions,
+) -> Result<ExtractedPdf, PdfExtractionError> {
+    Err(PdfExtractionError::InvalidFormat(
+        "PDF extraction is unavailable in this build.".into(),
+    ))
+}
+
+#[cfg(not(feature = "native-extraction"))]
+pub fn extract_pdf_page_range(
+    _bytes: &[u8],
+    _start_page_index: usize,
+    _requested_page_count: usize,
+    _options: PdfExtractionOptions,
+    _max_chars_per_page: Option<usize>,
+) -> Result<PdfPageRangeResult, PdfExtractionError> {
+    Err(PdfExtractionError::InvalidFormat(
+        "PDF extraction is unavailable in this build.".into(),
+    ))
+}
+
+#[cfg(not(feature = "native-extraction"))]
+pub fn pdf_page_count(_bytes: &[u8]) -> Result<usize, PdfExtractionError> {
+    Err(PdfExtractionError::InvalidFormat(
+        "PDF extraction is unavailable in this build.".into(),
+    ))
 }

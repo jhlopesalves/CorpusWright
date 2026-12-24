@@ -9,6 +9,7 @@
 
 pub mod cache;
 
+use crate::support::Instant;
 use crate::text::tokenisation::{Token, TokenKind};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -21,7 +22,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 #[cfg(feature = "native-annotation")]
 use std::ptr::NonNull;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use ts_rs::TS;
 
 pub const ANNOTATION_SENTENCE_CHUNK_WORD_CAP: usize = 512;

@@ -1,11 +1,18 @@
+#[cfg(feature = "native-extraction")]
 use crate::sources::pdf::PDFIUM_LOCK;
+#[cfg(feature = "native-extraction")]
 use crate::sources::pdf::quality::ExtractionQuality;
+#[cfg(feature = "native-extraction")]
 use lopdf::Document;
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+#[cfg(feature = "native-extraction")]
+use std::path::Path;
+use std::path::PathBuf;
 use ts_rs::TS;
 
+#[cfg(feature = "native-extraction")]
 const AUDIT_MAX_PAGES: usize = 3;
+#[cfg(feature = "native-extraction")]
 const AUDIT_MAX_CHARS: usize = 5_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -47,11 +54,13 @@ pub struct PdfAuditResult {
     pub warnings: Vec<String>,
 }
 
+#[cfg(feature = "native-extraction")]
 struct PdfAuditEnvironment {
     pdfium: Result<&'static pdfium_render::prelude::Pdfium, String>,
     ocr_model_resources_available: bool,
 }
 
+#[cfg(feature = "native-extraction")]
 struct PdfAuditSample {
     text: String,
     page_count: Option<usize>,
@@ -60,6 +69,7 @@ struct PdfAuditSample {
     warnings: Vec<String>,
 }
 
+#[cfg(feature = "native-extraction")]
 pub fn audit_pdf_files(paths: Vec<PathBuf>) -> Vec<PdfAuditResult> {
     let environment = PdfAuditEnvironment {
         pdfium: crate::sources::pdf::ocr::init_pdfium().map_err(|error| error.to_string()),
@@ -72,6 +82,7 @@ pub fn audit_pdf_files(paths: Vec<PathBuf>) -> Vec<PdfAuditResult> {
         .collect()
 }
 
+#[cfg(feature = "native-extraction")]
 fn audit_pdf_file(path: &Path, environment: &PdfAuditEnvironment) -> PdfAuditResult {
     let path_display = path.display().to_string();
     let file_name = path
@@ -161,6 +172,7 @@ fn audit_pdf_file(path: &Path, environment: &PdfAuditEnvironment) -> PdfAuditRes
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn audit_pdf_bytes(
     bytes: &[u8],
     doc: &Document,
@@ -196,6 +208,7 @@ fn audit_pdf_bytes(
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn sample_with_pdfium(
     pdfium: &'static pdfium_render::prelude::Pdfium,
     bytes: &[u8],
@@ -238,6 +251,7 @@ fn sample_with_pdfium(
     })
 }
 
+#[cfg(feature = "native-extraction")]
 fn sample_with_lopdf_fallback(doc: &Document, warnings: Vec<String>) -> PdfAuditSample {
     let page_numbers: Vec<u32> = doc
         .get_pages()
@@ -266,6 +280,7 @@ fn sample_with_lopdf_fallback(doc: &Document, warnings: Vec<String>) -> PdfAudit
     }
 }
 
+#[cfg(feature = "native-extraction")]
 fn append_sample_text(sample: &mut String, page_text: &str) {
     if page_text.trim().is_empty() {
         return;
@@ -279,10 +294,12 @@ fn append_sample_text(sample: &mut String, page_text: &str) {
     sample.extend(page_text.chars().take(remaining));
 }
 
+#[cfg(feature = "native-extraction")]
 fn cap_chars(text: String, max_chars: usize) -> String {
     text.chars().take(max_chars).collect()
 }
 
+#[cfg(feature = "native-extraction")]
 fn classify_sample_text(text: &str) -> (PdfAuditQuality, usize, bool) {
     let embedded_text_chars = text.chars().count();
     let embedded_text_detected = text.chars().any(|c| !c.is_whitespace());
@@ -303,6 +320,7 @@ fn classify_sample_text(text: &str) -> (PdfAuditQuality, usize, bool) {
     )
 }
 
+#[cfg(feature = "native-extraction")]
 fn suggested_profile_for_quality(
     quality: &PdfAuditQuality,
     embedded_text_chars: usize,
@@ -346,7 +364,7 @@ fn failed_result(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "native-extraction"))]
 mod tests {
     use super::*;
     use lopdf::content::{Content, Operation};
@@ -508,4 +526,25 @@ mod tests {
         doc.save_to(&mut bytes).unwrap();
         bytes
     }
+}
+
+#[cfg(not(feature = "native-extraction"))]
+pub fn audit_pdf_files(paths: Vec<PathBuf>) -> Vec<PdfAuditResult> {
+    paths
+        .into_iter()
+        .map(|path| {
+            let file_name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            failed_result(
+                path.to_string_lossy().into_owned(),
+                file_name,
+                false,
+                false,
+                "PDF audit is unavailable in this build.".into(),
+            )
+        })
+        .collect()
 }

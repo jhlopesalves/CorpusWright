@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/corpuswright-core",
+    "crates/corpuswright-web",
     "crates/corpuswright-test-support",
     "crates/corpuswright-xtask",
     "apps/desktop/src-tauri",

@@ -4,6 +4,7 @@ use crate::analysis::{
 use crate::annotation::{ANNOTATION_PIPELINE_VERSION, LemmaTable};
 use crate::corpus::{DocumentRecord, DocumentType};
 use crate::sources::decode::DECODE_POLICY_VERSION;
+use crate::support::Instant;
 use crate::support::hash::sha256_hex;
 use crate::text::tokenisation::TokenizationManifest;
 use serde::{Deserialize, Serialize};
@@ -12,7 +13,6 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::sync::OnceLock;
-use std::time::Instant;
 
 pub const ANNOTATION_LAYER_SCHEMA_VERSION: u32 = 1;
 pub const ANNOTATION_LAYER_CACHE_FILE_VERSION: u32 = 2;
