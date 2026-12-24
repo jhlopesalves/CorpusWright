@@ -1,12 +1,7 @@
-import type { ScanReport } from "../../../generated/ScanReport.js";
-
-export interface CorpusLoadResult {
-  report: ScanReport;
-  corpusVersion: number;
-}
+import type { CorpusSummary } from "../../../generated/CorpusSummary.js";
 
 export interface ProjectCorpusLoadResult {
-  summary: ScanReport["summary"];
+  summary: CorpusSummary;
   corpusVersion: number;
   recordCount: number;
 }

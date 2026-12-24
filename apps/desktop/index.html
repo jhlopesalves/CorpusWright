@@ -814,45 +814,18 @@
         >
           &times;
         </button>
-        <h2 id="pdf-intake-title">Open scanned or complex PDFs</h2>
+        <h2 id="pdf-intake-title">Extract/OCR selected PDFs</h2>
         <p id="pdf-intake-description" class="modal-description">
-          Choose PDF handling for inspection-oriented processing. Preview before export: OCR may contain errors, layout
-          reconstruction is imperfect and source files are never modified.
+          Using stored PDF handling. Diagnostics check embedded text availability, OCR resources, page counts and
+          extraction risk before text extraction.
         </p>
 
-        <div id="pdf-intake-stored-handling" class="pdf-intake-stored-handling hidden">
+        <div id="pdf-intake-stored-handling" class="pdf-intake-stored-handling">
           <div>
             <h3>Using stored handling</h3>
             <p id="pdf-intake-stored-handling-summary"></p>
             <ul id="pdf-intake-stored-handling-list"></ul>
           </div>
-          <button id="pdf-intake-change-handling-btn" class="secondary-btn" type="button">Change handling</button>
-        </div>
-
-        <div class="pdf-intake-profiles" role="radiogroup" aria-label="PDF handling">
-          <label class="pdf-intake-profile" for="pdf-intake-standard">
-            <input type="radio" id="pdf-intake-standard" name="pdf-intake-profile" value="standard" checked />
-            <span>
-              <span class="pdf-intake-profile-title">Standard embedded text</span>
-              <span class="pdf-intake-profile-help">Fastest. Use when the PDF already contains selectable text.</span>
-            </span>
-          </label>
-
-          <label class="pdf-intake-profile" for="pdf-intake-layout">
-            <input type="radio" id="pdf-intake-layout" name="pdf-intake-profile" value="layout" />
-            <span>
-              <span class="pdf-intake-profile-title">Layout-aware embedded text</span>
-              <span class="pdf-intake-profile-help">Experimental visual line ordering for awkward embedded text. Inspect preview before export.</span>
-            </span>
-          </label>
-
-          <label class="pdf-intake-profile" for="pdf-intake-force-ocr">
-            <input type="radio" id="pdf-intake-force-ocr" name="pdf-intake-profile" value="force-ocr" />
-            <span>
-              <span class="pdf-intake-profile-title">Full OCR all pages</span>
-              <span class="pdf-intake-profile-help">High-quality OCR. This may take a long time. Preview is capped. Inspect before export.</span>
-            </span>
-          </label>
         </div>
 
         <div id="pdf-intake-audit-panel" class="pdf-intake-audit-panel hidden">
@@ -902,8 +875,7 @@
         <div class="modal-actions">
           <span id="pdf-intake-status" class="pdf-intake-status"></span>
           <button id="cancel-pdf-intake-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="load-pdf-intake-files-btn" class="primary-btn hidden" type="button">Load PDFs</button>
-          <button id="choose-pdf-intake-files-btn" class="primary-btn" type="button">Choose PDFs…</button>
+          <button id="load-pdf-intake-files-btn" class="primary-btn hidden" type="button">Extract text now</button>
         </div>
       </div>
     </div>
