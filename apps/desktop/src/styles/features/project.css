@@ -17,7 +17,7 @@
   margin: 0 auto;
   padding: clamp(28px, 5vw, 72px) clamp(16px, 3.2vw, 48px);
 }
-.welcome-screen [hidden] { display: none !important; }
+.welcome-screen [hidden] { display: none; }
 .welcome-content h1 {
   margin: 0;
   font: var(--cw-weight-regular) var(--cw-type-start-title-size)/1 var(--cw-font-title);
@@ -72,6 +72,7 @@
 }
 .welcome-screen .project-create-form label,
 .project-folder > span {
+  display: block;
   color: var(--cw-corpus-soft);
   font-size: var(--cw-type-body-compact-size);
   font-weight: var(--cw-weight-semibold);
@@ -82,6 +83,9 @@
   width: 100%;
   box-sizing: border-box;
   min-height: 46px;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: var(--cw-type-control-size);
   border: 0;
   border-bottom: 2px solid var(--cw-corpus-line);
   background: var(--cw-corpus-surface);
@@ -92,6 +96,7 @@
 .welcome-screen .project-create-form :is(input,select):focus { border-color: var(--cw-corpus-accent); }
 .project-wide { grid-column: 1/-1; }
 .project-create-form .primary-btn { justify-self: start; }
+.project-create-sources-list { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .project-folder > div { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 #project-create-root { overflow-wrap: anywhere; min-width: 0; }
 .welcome-status { margin-top: 14px; color: var(--cw-corpus-soft); overflow-wrap: anywhere; }

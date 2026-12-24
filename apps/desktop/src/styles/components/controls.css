@@ -320,26 +320,6 @@
   overflow-wrap: anywhere;
 }
 
-.project-create-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: var(--cw-type-control-size);
-}
-
-.project-create-form input,
-.project-create-form textarea {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--cw-field-border);
-  border-radius: var(--radius-control);
-  background: var(--bg-color);
-  color: var(--text-color);
-  font: inherit;
-  font-size: var(--cw-type-control-size);
-  padding: 7px 9px;
-}
-
 /* UI Refinements */
 
 .icon-btn {

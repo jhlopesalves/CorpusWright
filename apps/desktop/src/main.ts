@@ -11,7 +11,6 @@ import "./app/dom";
 import { initAboutModal } from "./app/about-modal";
 import { initAppearanceDialog } from "./app/appearance";
 import { initCorpusHandlers } from "./features/prepare/corpus/controller";
-import { initCustomRemovals, renderCustomRemovals } from "./features/prepare/cleaning/custom-removals";
 import { initExport } from "./features/prepare/export";
 import {
   configureFileListCallbacks,
@@ -26,9 +25,8 @@ import {
   updatePreview,
 } from "./features/prepare/preview/controller";
 import { initProjectEntry } from "./features/project/controller";
-import { initRepeatedArtifactFinder } from "./features/prepare/repeated-artifacts/controller";
 import { handlePreviewTabChanged, initSearch } from "./features/prepare/search";
-import { initSettingsModal, syncInitialSettingsControls } from "./app/settings-modal";
+import { syncInitialSettingsControls } from "./app/settings-modal";
 import { initAppChrome, initThemeToggle } from "./app/theme";
 import { initWorkbenches } from "./features/analyse/workbench";
 import { updateWordCount } from "./features/prepare/corpus/word-count";
@@ -58,8 +56,6 @@ function init(): void {
 
   initWorkbenches();
 
-  initCustomRemovals();
-
   initAboutModal();
 
   initSearch({
@@ -72,20 +68,10 @@ function init(): void {
     onPreviewTabChanged: handlePreviewTabChanged,
   });
 
-  initSettingsModal({
-    updateWordCount,
-    schedulePreviewUpdate,
-  });
-
   initSelectionControls();
 
   initAppChrome();
 
-  initRepeatedArtifactFinder({
-    renderCustomRemovals,
-    schedulePreviewUpdate,
-    updateWordCount,
-  });
 }
 
 document.addEventListener("DOMContentLoaded", init);
