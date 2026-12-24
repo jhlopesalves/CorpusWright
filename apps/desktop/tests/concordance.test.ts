@@ -25,6 +25,7 @@ import {
   concordanceCollocatesCardStatsText,
   concordanceCollocateEvidenceDomId,
   concordanceCollocationDirectionLabel,
+  concordanceCollocationCounts,
   concordanceCollocationExplanation,
   concordanceCollocationMeasureLabel,
   concordanceCollocationScore,
@@ -145,6 +146,12 @@ assert(
     && !concordanceCollocationExplanation("movie", 5, "both", "mi").includes("Corpus frequency =")
     && !concordanceCollocationExplanation("movie", 5, "both", "mi").includes("Association:"),
   "Collocation explanation should not include persistent definition copy or Association prefix",
+);
+assert(
+  concordanceCollocationCounts({ fNode: 120, r1: 1140, n: 309880 })
+    === `120 occurrences, ${(1140).toLocaleString()} tokens in the windows, ${(309880).toLocaleString()} tokens outside the query`
+    && concordanceCollocationCounts({ fNode: 1, r1: 1, n: 12 }) === "1 occurrence, 1 token in the windows, 12 tokens outside the query",
+  "The counts above the collocates should be named by what they count",
 );
 assert(concordanceRowText(["not", "very", "good"]) === "not very good", "KWIC token text should use token spacing");
 for (const node of ["movie", "this movie", "not very good"]) {

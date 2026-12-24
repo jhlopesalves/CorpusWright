@@ -39,6 +39,7 @@ import {
   renderAnalyseWorkbench,
   renderCorpusView,
 } from "./shell";
+import { buildAmount, corpusSize } from "../corpus/format";
 import { renderFrequencyList, resetFrequencyCorpusState } from "./frequency";
 
 let analysisBuildInProgress = false;
@@ -629,7 +630,7 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
   state.analysisCorpus = null;
   resetFrequencyCorpusState();
   renderAnalyseWorkbench();
-  dom.statusBar.textContent = "Building surface analysis…";
+  dom.statusBar.textContent = "Building the analysis";
 
   try {
     const builtOverview = await buildAnalysisCorpus(
@@ -661,7 +662,7 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
       ? { kind: "warning", message: `${sourceMessage}${skipped}${skippedPdfs}`.trim() }
       : null;
     dom.statusBar.textContent =
-      `Analysis corpus built from ${inputTextSourceLabel(overview.inputTextSource)}. ${formatNumber(overview.documentCount)} documents · ${formatNumber(overview.totalTokens)} tokens · ${formatNumber(overview.totalTypes)} types.`;
+      `Analysis built from ${inputTextSourceLabel(overview.inputTextSource)}: ${corpusSize(overview)}.`;
   } catch (error) {
     if (!analysisBuildGeneration.isCurrent(buildGeneration)) {
       return;
@@ -732,8 +733,7 @@ export async function initialiseAnalysisBuildState(): Promise<void> {
       return;
     }
     analysisBuildProgress = event.payload;
-    const progressText = analysisBuildProgressText(event.payload);
-    dom.statusBar.textContent = `Building surface analysis… ${progressText}`;
+    dom.statusBar.textContent = `Building the analysis: ${buildAmount(event.payload)}`;
     if (state.activeView === "corpus") {
       renderCorpusView();
     } else if (state.activeView !== "prepare") {

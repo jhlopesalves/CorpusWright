@@ -4,6 +4,7 @@
 //! type lists are bounded, so the response does not grow with the vocabulary.
 
 use super::build::AnalysisCorpus;
+use super::dispersion_reference::{DispersionReference, reference_for};
 use super::overview::{
     FrequencySpectrumPoint, HIGH_DISPERSION_THRESHOLD, PLANE_LOUD_MIN_FREQUENCY,
     document_frequency_threshold, numeric_only,
@@ -69,6 +70,9 @@ pub struct DispersionBand {
     pub type_count: usize,
     /// Absent when no type falls in the band.
     pub percentiles: Option<DispersionPercentiles>,
+    /// Median, over the types of the band, of the mean DP when their occurrences are placed at
+    /// random. Absent when no type falls in the band.
+    pub median_random_dispersion: Option<f64>,
 }
 
 /// DP percentiles, interpolated linearly between neighbouring types.
@@ -130,7 +134,7 @@ pub fn query_corpus_profile(corpus: &AnalysisCorpus) -> CorpusProfile {
         document_lengths,
         frequency_spectrum: complete_frequency_spectrum(&types),
         coverage_curve: coverage_curve(&types, corpus.overview.total_tokens),
-        dispersion_bands: dispersion_bands(&types),
+        dispersion_bands: dispersion_bands(&types, &corpus.dispersion_references),
         numeric_only_types: type_list(
             types
                 .iter()
@@ -204,26 +208,39 @@ fn curve_ranks(type_count: usize) -> Vec<usize> {
     ranks
 }
 
-fn dispersion_bands(types: &[CorpusType]) -> Vec<DispersionBand> {
+fn dispersion_bands(
+    types: &[CorpusType],
+    references: &[DispersionReference],
+) -> Vec<DispersionBand> {
     DISPERSION_BAND_MINIMA
         .iter()
         .enumerate()
         .map(|(index, &minimum_frequency)| {
             let maximum_frequency = DISPERSION_BAND_MINIMA.get(index + 1).map(|next| next - 1);
-            let mut dispersions = types
+            let band_types = types
                 .iter()
                 .filter(|corpus_type| {
                     corpus_type.frequency >= minimum_frequency
                         && maximum_frequency.is_none_or(|maximum| corpus_type.frequency <= maximum)
                 })
+                .collect::<Vec<_>>();
+            let mut dispersions = band_types
+                .iter()
                 .map(|corpus_type| corpus_type.dispersion)
                 .collect::<Vec<_>>();
             dispersions.sort_unstable_by(f64::total_cmp);
+            let mut random_dispersions = band_types
+                .iter()
+                .filter_map(|corpus_type| reference_for(references, corpus_type.frequency))
+                .map(|reference| reference.random_dispersion)
+                .collect::<Vec<_>>();
+            random_dispersions.sort_unstable_by(f64::total_cmp);
             DispersionBand {
                 minimum_frequency,
                 maximum_frequency,
                 type_count: dispersions.len(),
                 percentiles: dispersion_percentiles(&dispersions),
+                median_random_dispersion: quantile(&random_dispersions, 0.5),
             }
         })
         .collect()

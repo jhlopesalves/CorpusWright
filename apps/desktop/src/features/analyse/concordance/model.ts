@@ -595,6 +595,12 @@ export function concordanceCollocationExplanation(
   return `Collocates near "${query}" · ${span.toLocaleString()}-token window · ${directionText} · ranked by ${concordanceCollocationMeasureLabel(measure)}`;
 }
 
+/** The occurrences of the query, the tokens near them, and all the tokens that they are compared with. */
+export function concordanceCollocationCounts({ fNode, r1, n }: { fNode: number; r1: number; n: number }): string {
+  const counted = (value: number, noun: string): string => `${value.toLocaleString()} ${noun}${value === 1 ? "" : "s"}`;
+  return `${counted(fNode, "occurrence")}, ${counted(r1, "token")} in the windows, ${counted(n, "token")} outside the query`;
+}
+
 export function clampConcordanceCollocationSpan(value: number): number {
   if (!Number.isFinite(value) || value <= 0) {
     return CONCORDANCE_COLLOCATION_DEFAULT_SPAN;

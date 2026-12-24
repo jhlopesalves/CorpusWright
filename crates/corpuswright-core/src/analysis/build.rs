@@ -7,6 +7,7 @@ use super::annotation_build::{
     AnnotatedTermCount, attach_annotation_layer, build_expected_manifest,
 };
 use super::concordance::analysis_word_tokens;
+use super::dispersion_reference::{DispersionReference, dispersion_references};
 use super::input::{
     AnalysisInputProvenance, AnalysisInputResolution, AnalysisInputSource,
     cleaning_config_signature,
@@ -134,6 +135,8 @@ pub struct AnalysisCorpus {
     pub(super) surface_terms: Vec<AnalysisSurfaceTerm>,
     pub(super) lemma_table: LemmaTable,
     pub(super) overview: CorpusOverview,
+    /// One for each frequency that a type has, in ascending order.
+    pub(super) dispersion_references: Vec<DispersionReference>,
     pub tokenization: TokenizationConfig,
     documents_signature: String,
 }
@@ -203,7 +206,9 @@ pub(super) struct AnalysisBuildMetadata {
     pub(super) processing_config_signature: String,
     pub(super) skipped_documents: usize,
     pub(super) skipped_pdf_documents: usize,
-    pub(super) vocabulary_growth: Vec<VocabularyGrowthPoint>,
+    pub(super) growth_checkpoints: Vec<VocabularyGrowthPoint>,
+    /// Tokens and types at the end of each document that has tokens.
+    pub(super) document_ends: Vec<VocabularyGrowthPoint>,
     pub(super) overview_context: CorpusOverviewContext,
 }
 
@@ -431,7 +436,8 @@ where
     let mut total_tokens = 0u64;
     let mut growth_tokens = 0u64;
     let mut next_growth_checkpoint = 1u64;
-    let mut vocabulary_growth = Vec::<VocabularyGrowthPoint>::new();
+    let mut growth_checkpoints = Vec::<VocabularyGrowthPoint>::new();
+    let mut document_ends = Vec::<VocabularyGrowthPoint>::new();
     let mut documents_hasher = Sha256::new();
     documents_hasher.update(b"corpuswright-analysis-documents-v1\0");
 
@@ -459,7 +465,7 @@ where
                 &mut terms,
                 &mut growth_tokens,
                 &mut next_growth_checkpoint,
-                &mut vocabulary_growth,
+                &mut growth_checkpoints,
             )?;
             let mut surface_sparse_counts = Vec::with_capacity(mapped_document.surface_terms.len());
             for local_term in &mapped_document.surface_terms {
@@ -481,6 +487,12 @@ where
                 term.document_counts.push((document_id as usize, count));
             }
             total_tokens += mapped_document.token_count;
+            if mapped_document.token_count > 0 {
+                document_ends.push(VocabularyGrowthPoint {
+                    tokens: total_tokens,
+                    types: terms.len(),
+                });
+            }
             let source_path = mapped_document.record.source_path.to_string_lossy();
             let relative_path = mapped_document.record.relative_path.to_string_lossy();
             documents_hasher.update((document_id as u64).to_le_bytes());
@@ -522,17 +534,6 @@ where
         });
     }
 
-    if total_tokens > 0
-        && vocabulary_growth
-            .last()
-            .is_none_or(|point| point.tokens != total_tokens)
-    {
-        vocabulary_growth.push(VocabularyGrowthPoint {
-            tokens: total_tokens,
-            types: terms.len(),
-        });
-    }
-
     report_progress(AnalysisBuildProgress {
         files_done: records.len(),
         files_total: records.len(),
@@ -551,6 +552,10 @@ where
             total_tokens,
         );
     }
+    let mut frequencies = terms.iter().map(|term| term.frequency).collect::<Vec<_>>();
+    frequencies.sort_unstable();
+    frequencies.dedup();
+    let dispersion_references = dispersion_references(frequencies, &documents, cancel)?;
 
     report_progress(AnalysisBuildProgress {
         files_done: records.len(),
@@ -562,6 +567,7 @@ where
     let overview = build_overview(
         &documents,
         &terms,
+        &dispersion_references,
         AnalysisBuildMetadata {
             source_count: records.len(),
             total_tokens,
@@ -577,7 +583,8 @@ where
             processing_config_signature,
             skipped_documents,
             skipped_pdf_documents,
-            vocabulary_growth,
+            growth_checkpoints,
+            document_ends,
             overview_context,
         },
     );
@@ -588,6 +595,7 @@ where
         surface_terms,
         lemma_table,
         overview,
+        dispersion_references,
         tokenization,
         documents_signature,
     };
@@ -736,7 +744,7 @@ fn assign_prepared_term_ids(
     terms: &mut Vec<AnalysisTerm>,
     growth_tokens: &mut u64,
     next_growth_checkpoint: &mut u64,
-    vocabulary_growth: &mut Vec<VocabularyGrowthPoint>,
+    growth_checkpoints: &mut Vec<VocabularyGrowthPoint>,
 ) -> Result<Vec<(u32, u64)>, AnalysisBuildError> {
     let document_start_tokens = *growth_tokens;
     let mut document_term_counts = Vec::with_capacity(document.prepared_terms.len());
@@ -750,7 +758,7 @@ fn assign_prepared_term_ids(
             })?;
         while *next_growth_checkpoint < first_absolute_position {
             if !record_vocabulary_growth_checkpoint(
-                vocabulary_growth,
+                growth_checkpoints,
                 next_growth_checkpoint,
                 terms.len(),
             ) {
@@ -760,7 +768,7 @@ fn assign_prepared_term_ids(
         let term_id = prepared_term_id(&local_term.token, term_index, terms)?;
         while *next_growth_checkpoint <= first_absolute_position {
             if !record_vocabulary_growth_checkpoint(
-                vocabulary_growth,
+                growth_checkpoints,
                 next_growth_checkpoint,
                 terms.len(),
             ) {
@@ -776,7 +784,7 @@ fn assign_prepared_term_ids(
         })?;
     while *next_growth_checkpoint <= *growth_tokens {
         if !record_vocabulary_growth_checkpoint(
-            vocabulary_growth,
+            growth_checkpoints,
             next_growth_checkpoint,
             terms.len(),
         ) {
@@ -787,11 +795,11 @@ fn assign_prepared_term_ids(
 }
 
 fn record_vocabulary_growth_checkpoint(
-    vocabulary_growth: &mut Vec<VocabularyGrowthPoint>,
+    growth_checkpoints: &mut Vec<VocabularyGrowthPoint>,
     next_growth_checkpoint: &mut u64,
     types: usize,
 ) -> bool {
-    vocabulary_growth.push(VocabularyGrowthPoint {
+    growth_checkpoints.push(VocabularyGrowthPoint {
         tokens: *next_growth_checkpoint,
         types,
     });
