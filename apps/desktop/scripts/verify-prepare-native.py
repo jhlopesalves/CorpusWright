@@ -375,6 +375,7 @@ class NativeWindow:
             "real preparation totals and scan", 240,
         )
         assert not self.text("#preparation [role=alert]").strip()
+        assert not self.visible("#preparation .prep-alert"), "An empty alert must not occupy space"
 
     def open_source(self, name: str):
         self.click("#prep-tab-texts")

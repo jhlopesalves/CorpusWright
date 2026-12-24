@@ -65,7 +65,7 @@
   color: inherit; border-bottom: 3px solid transparent; border-radius: 0;
 }
 #preparation button[role=tab][aria-selected=true]:not(.primary-btn) { border-bottom-color: var(--accent); }
-#preparation .prep-alert {
+#preparation .prep-alert:not([hidden]) {
   display: flex; justify-content: space-between; align-items: center;
   gap: 12px; margin: 8px var(--gutter); padding: 6px 10px;
   border: var(--rule); overflow-wrap: anywhere;
