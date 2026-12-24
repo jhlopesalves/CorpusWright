@@ -1445,7 +1445,7 @@ fn benchmark_concordance_scale() {
         min_cooccurrence: 1,
         min_collocate_frequency: 1,
         hide_stopwords: false,
-        sort_measure: crate::analysis::collocation::ConcordanceCollocationMeasure::LogDice,
+        sort_measure: crate::analysis::collocation::ConcordanceCollocationMeasure::G2,
         sort_key: crate::analysis::collocation::ConcordanceCollocationSortKey::Association,
         sort_direction: crate::analysis::frequency::SortDirection::Desc,
         limit: 100,

@@ -1110,7 +1110,8 @@ mod tests {
                     |_| {},
                 )
                 .unwrap();
-                assert_eq!(b_colloc.n, b_freq.scoped_total_tokens);
+                // One token for each occurrence of the query is left out.
+                assert_eq!(b_colloc.n + b_colloc.f_node, b_freq.scoped_total_tokens);
                 assert_eq!(b_colloc.f_node, 1);
                 assert!(b_colloc.rows.iter().any(|row| row.surface == "apple"));
                 assert!(b_colloc.rows.iter().all(|row| row.surface != "plum"));
@@ -1173,7 +1174,8 @@ mod tests {
                     |_| {},
                 )
                 .unwrap();
-                assert_eq!(c_colloc.n, c_freq.scoped_total_tokens);
+                // One token for each occurrence of the query is left out.
+                assert_eq!(c_colloc.n + c_colloc.f_node, c_freq.scoped_total_tokens);
                 assert_eq!(c_colloc.f_node, 2);
                 assert!(c_colloc.rows.iter().any(|row| row.surface == "plum"));
                 assert!(c_colloc.rows.iter().all(|row| row.surface != "apple"));
@@ -1401,7 +1403,8 @@ mod tests {
                     |_| {},
                 )
                 .unwrap();
-                assert_eq!(colloc.n, freq.scoped_total_tokens);
+                // One token for each occurrence of the query is left out.
+                assert_eq!(colloc.n + colloc.f_node, freq.scoped_total_tokens);
                 assert_eq!(colloc.f_node, 2);
                 assert!(colloc.rows.iter().any(|row| row.surface == "apple"));
                 assert!(colloc.rows.iter().any(|row| row.surface == "quince"));
@@ -1505,7 +1508,8 @@ mod tests {
             |_| {},
         )
         .unwrap();
-        assert_eq!(colloc_one.n, 8);
+        // Eight tokens, three of them occurrences of the query.
+        assert_eq!(colloc_one.n, 5);
         assert_eq!(colloc_one.f_node, 3);
 
         // Populate a.txt and rebuild analysis under the same corpus_version and cleaning_config.
@@ -1553,7 +1557,7 @@ mod tests {
             |_| {},
         )
         .unwrap();
-        assert_eq!(colloc_two.n, 11);
+        assert_eq!(colloc_two.n, 7);
         assert_eq!(colloc_two.f_node, 4);
         assert!(colloc_two.rows.iter().any(|row| row.surface == "mango"));
 

@@ -78,7 +78,7 @@ assert(clampConcordanceCollocationFloor(3.8) === 3, "Collocation floors should u
 assertDeepEqual(DEFAULT_CONCORDANCE_SORT_KEYS, ["right1", "right2", "right3"], "Default sort should be 1R / 2R / 3R");
 assert(CONCORDANCE_DEFAULT_WINDOW === 10, "Default KWIC context should be ten tokens per side");
 assert(CONCORDANCE_DEFAULT_PAGE_SIZE === 24, "Default KWIC page size should be 24 rows");
-assert(DEFAULT_CONCORDANCE_COLLOCATION_MEASURE === "mi", "Default collocation measure should be MI");
+assert(DEFAULT_CONCORDANCE_COLLOCATION_MEASURE === "g2", "Default collocation measure should be G²");
 assert(DEFAULT_CONCORDANCE_COLLOCATION_SORT_KEY === "association", "Default collocation sort should be association");
 assert(DEFAULT_CONCORDANCE_COLLOCATION_SORT_DIRECTION === "desc", "Default collocation sort should descend");
 
@@ -204,7 +204,7 @@ assert(
   "Association sort header should include the active measure",
 );
 assert(
-  concordanceCollocationSortHeaderLabel("nearQuery", "logDice") === "Near query",
+  concordanceCollocationSortHeaderLabel("nearQuery", "g2") === "Near query",
   "Near-query sort header should use human-readable wording",
 );
 assert(
@@ -329,12 +329,12 @@ assert(
 );
 
 const collocates = [
-  { surface: "beta", o11: 5, o12: 10, o21: 2, o22: 40, collocateFrequency: 7, mi: 2, mi3: 4, tScore: 1, zScore: 1, g2: 9, logDice: 10, logRatio: 2 },
-  { surface: "alpha", o11: 5, o12: 10, o21: 1, o22: 41, collocateFrequency: 6, mi: 3, mi3: 5, tScore: 2, zScore: 2, g2: 8, logDice: 10, logRatio: 3 },
-  { surface: "gamma", o11: 4, o12: 11, o21: 1, o22: 41, collocateFrequency: 5, mi: null, mi3: null, tScore: null, zScore: null, g2: null, logDice: null, logRatio: null },
+  { surface: "beta", o11: 5, o12: 10, o21: 2, o22: 40, collocateFrequency: 7, mi: 2, mi3: 4, tScore: 1, zScore: 1, g2: 9, logRatio: 2 },
+  { surface: "alpha", o11: 5, o12: 10, o21: 1, o22: 41, collocateFrequency: 6, mi: 3, mi3: 5, tScore: 2, zScore: 2, g2: 8, logRatio: 3 },
+  { surface: "gamma", o11: 4, o12: 11, o21: 1, o22: 41, collocateFrequency: 5, mi: null, mi3: null, tScore: null, zScore: null, g2: null, logRatio: null },
 ];
 assert(concordanceCollocationScore(collocates[0], "mi") === 2, "Score lookup should use selected measure");
-assertDeepEqual(concordanceCollocationStrengthBar(5, "logDice", [1, 5, 10]), {
+assertDeepEqual(concordanceCollocationStrengthBar(5, "g2", [1, 5, 10]), {
   signed: false,
   direction: "nonNegative",
   magnitudePercent: 50,
@@ -453,5 +453,11 @@ assertDeepEqual(concordanceContextGaps([], ".\n"), [".\n"], "Punctuation remains
 
 assertDeepEqual(concordanceContextGaps(["old", "response"], null), ["", " ", ""], "Unavailable source slices retain the token-only display fallback");
 
-assert(!CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.some(option => option.value === "logDice"), "The inactive slot score must not be a selectable standard measure");
-assert(concordanceCollocationMeasureLabel("logDice") === "Inactive window-slot score", "Compatibility fields must not be presented as standard logDice");
+assert(
+  CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.map((option) => option.value).join("|") === "mi|mi3|tScore|zScore|g2|logRatio",
+  "The selector should offer every measure of the core and no other",
+);
+assert(
+  CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.every((option) => concordanceCollocationMeasureLabel(option.value) === option.label),
+  "Every measure should have a label",
+);
