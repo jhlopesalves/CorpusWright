@@ -1,5 +1,6 @@
 pub(crate) mod exclusions;
 pub(crate) mod settings;
+pub(crate) mod suspension;
 use crate::runtime::sync::write_recover;
 use corpuswright_core::corpus::{ScanReport, load_files, scan_directory};
 use corpuswright_core::preparation::cleaning::PdfOcrQuality;
@@ -193,6 +194,7 @@ pub(crate) struct ProjectSourceImportResult {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProjectSourceRemovalResult {
     removed_count: usize,
+    digest: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -565,36 +567,6 @@ pub(crate) fn fast_import_project_source_folder_command(
     };
     inventory.replace(&root, update.manifest);
     Ok(result)
-}
-
-#[tauri::command(async)]
-pub(crate) fn remove_project_source_selection_command(
-    root_path: String,
-    all_matching: bool,
-    query: String,
-    ids: Vec<String>,
-    excluded_ids: Vec<String>,
-    inventory: tauri::State<'_, ProjectSourceInventoryState>,
-) -> Result<ProjectSourceRemovalResult, String> {
-    let root = validated_project_root(&root_path)?;
-    let mut manifest = load_project_source_manifest(&root)?;
-    let original_count = manifest.sources.len();
-    if all_matching {
-        let query = query.trim().to_lowercase();
-        let excluded_ids = excluded_ids
-            .into_iter()
-            .collect::<std::collections::HashSet<_>>();
-        manifest.sources.retain(|source| {
-            excluded_ids.contains(&source.id) || !project_source_matches_query(source, &query)
-        });
-    } else {
-        let ids = ids.into_iter().collect::<std::collections::HashSet<_>>();
-        manifest.sources.retain(|source| !ids.contains(&source.id));
-    }
-    let removed_count = original_count - manifest.sources.len();
-    save_project_source_manifest(&root, &manifest)?;
-    inventory.replace(&root, manifest);
-    Ok(ProjectSourceRemovalResult { removed_count })
 }
 
 #[tauri::command(async)]
@@ -1125,6 +1097,89 @@ mod tests {
 
     fn create_project(root: &Path) -> ActiveProject {
         create_corpus_project_command(create_request(root)).unwrap()
+    }
+
+    #[test]
+    fn removal_suspends_decisions_instead_of_recovering_by_checksum() {
+        use corpuswright_core::preparation::exclusions::{
+            PreparationExclusionSet, load_exclusions, resolve_exclusions,
+        };
+        use corpuswright_core::preparation::inspection::PreparationLineRange;
+        use corpuswright_core::project::sources::{
+            add_project_source_paths, stable_project_source_id,
+        };
+        let root = unique_temp_dir("suspended-texts");
+        create_project(&root);
+        let a = root.join("a.txt");
+        let b = root.join("b.txt");
+        let pdf = root.join("image.pdf");
+        let original = "NOTICE\nBody";
+        fs::write(&a, original).unwrap();
+        fs::write(&b, original).unwrap();
+        fs::write(
+            &pdf,
+            corpuswright_test_support::image_only_pdf_bytes().unwrap(),
+        )
+        .unwrap();
+        add_project_source_paths(&root, vec![a.clone(), b.clone(), pdf.clone()]).unwrap();
+        let initial = load_project_source_manifest(&root).unwrap();
+        let mut set = PreparationExclusionSet::default();
+        set.replace(
+            stable_project_source_id(&root, &a),
+            original,
+            vec![PreparationLineRange { start: 0, end: 0 }],
+        )
+        .unwrap();
+        save_project_exclusion_set(&root, &set).unwrap();
+        let inventory = ProjectSourceInventoryState::new();
+        let suspended = suspension::Suspended::default();
+        let remove = |s: &ProjectSource| s.path != b;
+        for changed in [false, true] {
+            let result = suspended
+                .update(&root, "session".into(), &inventory, Some(&remove))
+                .unwrap();
+            assert_eq!(result.removed_count, 2);
+            assert!(result.digest.is_none());
+            assert!(load_exclusions(&root, true).unwrap().entries.is_empty());
+            assert_eq!(
+                load_project_source_manifest(&root).unwrap().sources.len(),
+                1
+            );
+            if changed {
+                fs::write(&a, "New text").unwrap();
+            }
+            suspended
+                .update(&root, "session".into(), &inventory, None)
+                .unwrap();
+            let restored = load_project_source_manifest(&root).unwrap();
+            assert_eq!(restored.sources.len(), 3);
+            assert!(initial.sources.iter().all(|s| restored.sources.contains(s)));
+            let saved = load_exclusions(&root, true).unwrap();
+            assert_eq!(saved, set);
+            let ids = restored.sources.iter().map(|s| s.id.clone()).collect();
+            let records = load_project_source_records(path_to_string(&root))
+                .unwrap()
+                .files;
+            let resolved = resolve_exclusions(&root, &records, &ids, &saved, |r| {
+                fs::read_to_string(&r.source_path).map_err(|e| e.to_string())
+            })
+            .unwrap();
+            assert_eq!(resolved.report.texts_not_applied, usize::from(changed));
+            assert!(
+                resolved
+                    .report
+                    .applied
+                    .iter()
+                    .all(|entry| entry.source_path == a)
+            );
+        }
+        suspended.clear();
+        assert!(
+            suspended
+                .update(&root, "session".into(), &inventory, None)
+                .is_err()
+        );
+        cleanup(&root);
     }
 
     #[test]
