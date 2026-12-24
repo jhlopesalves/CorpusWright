@@ -146,6 +146,7 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
     setTextAttributions(new Map(packageData.credits.map(credit=>[credit.file,credit])));
     corpus=await invoke<CorpusOverview>("build_analysis_corpus_command",{request:{indices:null,corpusVersion:1,buildSignature:item.package.sha256,cleaningConfig:config}});
     if(corpus.documentCount!==item.analysis.texts||corpus.totalTokens!==item.analysis.tokens||corpus.totalTypes!==item.analysis.types) throw Error("Corpus counts differ from its catalogue.");
+    await invoke("prepare_concordance_index",{corpusVersion:1,cleaningConfig:config});
     run++; building=false;ready=true;annot={kind:"missing"};allTexts=null;choice.reset();
     const groups=await queryDocumentGroups(config);
     choice.receive(groups.map(group=>({...group,name:item!.analysis.subcorpora.find(g=>g.folder===group.name)?.name??group.name})),corpus.documentCount);
