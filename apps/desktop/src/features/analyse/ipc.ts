@@ -10,6 +10,8 @@ export { listen, type UnlistenFn } from "../../app/system-ipc";
 import type { AnnotatedFrequencyMode as GeneratedAnnotatedFrequencyMode } from "../../generated/AnnotatedFrequencyMode.js";
 import type { AnnotatedFrequencyQuery as GeneratedAnnotatedFrequencyQuery } from "../../generated/AnnotatedFrequencyQuery.js";
 import type { AnnotatedFrequencyResult as GeneratedAnnotatedFrequencyResult } from "../../generated/AnnotatedFrequencyResult.js";
+import type { AnnotatedGroupFrequencyQuery as GeneratedAnnotatedGroupFrequencyQuery } from "../../generated/AnnotatedGroupFrequencyQuery.js";
+import type { AnnotatedGroupFrequencyResult as GeneratedAnnotatedGroupFrequencyResult } from "../../generated/AnnotatedGroupFrequencyResult.js";
 import type { AnnotatedTermDistributionQuery as GeneratedAnnotatedTermDistributionQuery } from "../../generated/AnnotatedTermDistributionQuery.js";
 import type { AnnotatedTermSelector as GeneratedAnnotatedTermSelector } from "../../generated/AnnotatedTermSelector.js";
 import type { AnnotationCacheAvailability as GeneratedAnnotationCacheAvailability } from "../../generated/AnnotationCacheAvailability.js";
@@ -59,6 +61,10 @@ import type { ConcordanceContextFilterDirection as GeneratedConcordanceContextFi
 import type { ConcordanceQuery as GeneratedConcordanceQuery } from "../../generated/ConcordanceQuery.js";
 import type { ConcordanceExpansionQuery as GeneratedConcordanceExpansionQuery } from "../../generated/ConcordanceExpansionQuery.js";
 import type { ConcordanceExpansionResult as GeneratedConcordanceExpansionResult } from "../../generated/ConcordanceExpansionResult.js";
+import type { ConcordanceProfile as GeneratedConcordanceProfile } from "../../generated/ConcordanceProfile.js";
+import type { ConcordanceProfileQuery as GeneratedConcordanceProfileQuery } from "../../generated/ConcordanceProfileQuery.js";
+import type { ConcordanceGroupProfile as GeneratedConcordanceGroupProfile } from "../../generated/ConcordanceGroupProfile.js";
+import type { ConcordanceNeighbour as GeneratedConcordanceNeighbour } from "../../generated/ConcordanceNeighbour.js";
 import type { ConcordancePhase as GeneratedConcordancePhase } from "../../generated/ConcordancePhase.js";
 import type { ConcordanceProgress as GeneratedConcordanceProgress } from "../../generated/ConcordanceProgress.js";
 import type { ConcordanceCollocateRow as GeneratedConcordanceCollocateRow } from "../../generated/ConcordanceCollocateRow.js";
@@ -75,6 +81,8 @@ import type { DocumentGroup as GeneratedDocumentGroup } from "../../generated/Do
 import type { FrequencyGroupMode as GeneratedFrequencyGroupMode } from "../../generated/FrequencyGroupMode.js";
 import type { FrequencyMatchMode as GeneratedFrequencyMatchMode } from "../../generated/FrequencyMatchMode.js";
 import type { FrequencyPage as GeneratedFrequencyPage } from "../../generated/FrequencyPage.js";
+import type { FrequencyRowQuery as GeneratedFrequencyRowQuery } from "../../generated/FrequencyRowQuery.js";
+import type { FrequencyRowSelector as GeneratedFrequencyRowSelector } from "../../generated/FrequencyRowSelector.js";
 import type { FrequencyQuery as GeneratedFrequencyQuery } from "../../generated/FrequencyQuery.js";
 import type { FrequencySortKey as GeneratedFrequencySortKey } from "../../generated/FrequencySortKey.js";
 import type { FrequencyTermItem as GeneratedFrequencyTermItem } from "../../generated/FrequencyTermItem.js";
@@ -89,6 +97,8 @@ import type { OverviewDistributionQuery as GeneratedOverviewDistributionQuery } 
 import type { OverviewDistributionResult as GeneratedOverviewDistributionResult } from "../../generated/OverviewDistributionResult.js";
 import type { TermDistributionItem as GeneratedTermDistributionItem } from "../../generated/TermDistributionItem.js";
 import type { TermDistributionPage as GeneratedTermDistributionPage } from "../../generated/TermDistributionPage.js";
+import type { TermForms as GeneratedTermForms } from "../../generated/TermForms.js";
+import type { TermTopDocuments as GeneratedTermTopDocuments } from "../../generated/TermTopDocuments.js";
 import type { VocabularyMap as GeneratedVocabularyMap } from "../../generated/VocabularyMap.js";
 
 export type AnalysisInputSource = GeneratedAnalysisInputSource;
@@ -107,6 +117,8 @@ export type SortDirection = GeneratedSortDirection;
 export type AnnotatedFrequencyMode = GeneratedAnnotatedFrequencyMode;
 export type AnnotatedFrequencyQuery = GeneratedAnnotatedFrequencyQuery;
 export type AnnotatedFrequencyResult = GeneratedAnnotatedFrequencyResult;
+export type AnnotatedGroupFrequencyQuery = GeneratedAnnotatedGroupFrequencyQuery;
+export type AnnotatedGroupFrequencyResult = GeneratedAnnotatedGroupFrequencyResult;
 export type AnnotatedTermSelector = GeneratedAnnotatedTermSelector;
 export type AnnotatedTermDistributionQuery = GeneratedAnnotatedTermDistributionQuery;
 export type AnnotationCacheAvailability = GeneratedAnnotationCacheAvailability;
@@ -116,6 +128,8 @@ export type AnnotationCacheBuildProgress = GeneratedAnnotationCacheBuildProgress
 export type AnnotationCacheState = GeneratedAnnotationCacheState;
 export type TermDistributionItem = GeneratedTermDistributionItem;
 export type TermDistributionPage = GeneratedTermDistributionPage;
+export type TermForms = GeneratedTermForms;
+export type TermTopDocuments = GeneratedTermTopDocuments;
 export type CoverageTargetCrossing = GeneratedCoverageTargetCrossing;
 export type OverviewDistributionMetric = GeneratedOverviewDistributionMetric;
 export type OverviewDistributionQuery = GeneratedOverviewDistributionQuery;
@@ -185,10 +199,16 @@ export type AnalysisDocumentSelection = GeneratedAnalysisDocumentSelection;
 export type FrequencyQuery = GeneratedFrequencyQuery;
 export type FrequencyTermItem = GeneratedFrequencyTermItem;
 export type FrequencyPage = GeneratedFrequencyPage;
+export type FrequencyRowQuery = GeneratedFrequencyRowQuery;
+export type FrequencyRowSelector = GeneratedFrequencyRowSelector;
 export type ConcordanceContextFilterDirection = GeneratedConcordanceContextFilterDirection;
 export type ConcordanceQuery = GeneratedConcordanceQuery;
 export type ConcordanceExpansionQuery = GeneratedConcordanceExpansionQuery;
 export type ConcordanceExpansionResult = GeneratedConcordanceExpansionResult;
+export type ConcordanceProfile = GeneratedConcordanceProfile;
+export type ConcordanceProfileQuery = GeneratedConcordanceProfileQuery;
+export type ConcordanceGroupProfile = GeneratedConcordanceGroupProfile;
+export type ConcordanceNeighbour = GeneratedConcordanceNeighbour;
 export type ConcordancePhase = GeneratedConcordancePhase;
 export type ConcordanceProgress = GeneratedConcordanceProgress;
 export type ConcordanceCollocateRow = GeneratedConcordanceCollocateRow;
@@ -291,6 +311,30 @@ export function queryGroupFrequencies(
   return invoke<GroupFrequencyResult>("query_group_frequencies_command", { query, cleaningConfig });
 }
 
+export function queryAnnotatedGroupFrequencies(
+  query: AnnotatedGroupFrequencyQuery,
+  cleaningConfig: CleaningConfig,
+): Promise<AnnotatedGroupFrequencyResult> {
+  return invoke<AnnotatedGroupFrequencyResult>("query_annotated_group_frequencies_command", {
+    query,
+    cleaningConfig,
+  });
+}
+
+export function queryTermForms(
+  query: FrequencyRowQuery,
+  cleaningConfig: CleaningConfig,
+): Promise<TermForms> {
+  return invoke<TermForms>("query_term_forms_command", { query, cleaningConfig });
+}
+
+export function queryTermTopDocuments(
+  query: FrequencyRowQuery,
+  cleaningConfig: CleaningConfig,
+): Promise<TermTopDocuments> {
+  return invoke<TermTopDocuments>("query_term_top_documents_command", { query, cleaningConfig });
+}
+
 export function queryOverviewDistribution(
   query: OverviewDistributionQuery,
   cleaningConfig: CleaningConfig,
@@ -336,6 +380,18 @@ export function searchConcordance(
   cleaningConfig: CleaningConfig,
 ): Promise<ConcordanceResult> {
   return invoke<ConcordanceResult>("search_concordance_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
+}
+
+export function queryConcordanceProfile(
+  query: ConcordanceProfileQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<ConcordanceProfile> {
+  return invoke<ConcordanceProfile>("query_concordance_profile_command", {
     query,
     corpusVersion,
     cleaningConfig,

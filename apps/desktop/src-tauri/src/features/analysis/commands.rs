@@ -3,6 +3,9 @@
 //! Commands own state extraction, build generations, cancellation, progress events, and response
 //! serialisation. Corpus construction and analytical definitions remain core responsibilities.
 
+use crate::features::concordance::state::{
+    ConcordanceCollocationCache, ConcordanceIndexContextState,
+};
 use crate::features::corpus::state::CorpusState;
 use crate::features::pdf::service::duration_ms;
 use crate::features::project;
@@ -12,17 +15,20 @@ use crate::runtime::sync::{read_checked, write_checked};
 use corpuswright_core::analysis::{
     AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildProgress, AnalysisCorpus,
     AnalysisDocumentPage, AnalysisDocumentSelection, AnnotatedFrequencyQuery,
-    AnnotatedFrequencyResult, AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions,
-    CorpusOverview, CorpusOverviewContext, CorpusProfile, DocumentGroup, FrequencyGroupMode,
-    FrequencyPage, FrequencyQuery, FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult,
-    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery, OverviewDistributionQuery,
-    OverviewDistributionResult, TermDistributionPage, TermDistributionQuery, VocabularyMap,
+    AnnotatedFrequencyResult, AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult,
+    AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions, CorpusOverview,
+    CorpusOverviewContext, CorpusProfile, DocumentGroup, FrequencyGroupMode, FrequencyPage,
+    FrequencyQuery, FrequencyRowQuery, FrequencyTokenClass, GroupFrequencyQuery,
+    GroupFrequencyResult, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    OverviewDistributionQuery, OverviewDistributionResult, TermDistributionPage,
+    TermDistributionQuery, TermForms, TermTopDocuments, VocabularyMap,
     annotation_cache_availability_for_corpus, build_analysis_corpus,
     build_and_write_annotation_cache_with_reusable_surface_corpus, cleaning_config_signature,
-    query_analysis_documents, query_annotated_frequency, query_annotated_term_distribution,
-    query_corpus_profile, query_document_groups, query_frequency_list, query_group_frequencies,
-    query_overview_distribution, query_overview_distribution_evidence, query_term_distribution,
-    query_vocabulary_map,
+    query_analysis_documents, query_annotated_frequency, query_annotated_group_frequencies,
+    query_annotated_term_distribution, query_corpus_profile, query_document_groups,
+    query_frequency_list, query_group_frequencies, query_overview_distribution,
+    query_overview_distribution_evidence, query_term_distribution, query_term_forms,
+    query_term_top_documents, query_vocabulary_map,
 };
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
@@ -231,6 +237,7 @@ fn compute_corpus_overview(
     Ok(analysis.corpus(cleaning_config)?.overview().clone())
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub(crate) async fn build_analysis_corpus_command(
     request: AnalysisBuildRequest,
@@ -238,6 +245,8 @@ pub(crate) async fn build_analysis_corpus_command(
     cache: tauri::State<'_, ExtractionCache>,
     analysis: tauri::State<'_, AnalysisState>,
     inventory: tauri::State<'_, project::ProjectSourceInventoryState>,
+    collocation_cache: tauri::State<'_, ConcordanceCollocationCache>,
+    index_context: tauri::State<'_, ConcordanceIndexContextState>,
     runtime: tauri::State<'_, DesktopRuntimeConfig>,
     window: Window,
 ) -> Result<CorpusOverview, String> {
@@ -249,6 +258,9 @@ pub(crate) async fn build_analysis_corpus_command(
         return Err("No text is available for analysis.".to_string());
     }
     ensure_analysis_not_building(&analysis)?;
+    // The former analysis and what was kept for its queries go together.
+    index_context.clear();
+    collocation_cache.clear();
 
     let overview_context = if let Some(root) = project_root.as_deref() {
         let summary = inventory.summary(root)?;
@@ -560,6 +572,42 @@ pub(crate) async fn query_group_frequencies_command(
     tauri::async_runtime::spawn_blocking(move || request.run())
         .await
         .map_err(|error| format!("Group frequency query task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_annotated_group_frequencies_command(
+    query: AnnotatedGroupFrequencyQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<AnnotatedGroupFrequencyResult, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_annotated_group_frequencies(&corpus, &query))
+        .await
+        .map_err(|error| format!("Annotated group frequency query task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_term_forms_command(
+    query: FrequencyRowQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<TermForms, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_term_forms(&corpus, &query))
+        .await
+        .map_err(|error| format!("Term form query task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_term_top_documents_command(
+    query: FrequencyRowQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<TermTopDocuments, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_term_top_documents(&corpus, &query))
+        .await
+        .map_err(|error| format!("Term document query task failed: {error}"))
 }
 
 #[tauri::command]

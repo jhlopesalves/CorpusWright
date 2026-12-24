@@ -8,16 +8,18 @@ use ts_rs::TS;
 
 use corpuswright_core::analysis::{
     AnalysisDocumentSelection, AnalysisInputSource, AnnotatedFrequencyMode,
-    AnnotatedFrequencyQuery, AnnotatedFrequencyResult, AnnotatedTermDistributionQuery,
-    AnnotatedTermSelector, AnnotationCacheAvailability, AnnotationCacheBuildError,
-    AnnotationCacheBuildPhase, AnnotationCacheBuildProgress, AnnotationCacheBuildReport,
-    AnnotationCacheState, CompareDocumentCell, CompareDocumentRow, CompareExpressionSummary,
-    CompareExpressionsQuery, CompareExpressionsResult, ConcordanceCollocatePositionCounts,
-    ConcordanceCollocateRow, ConcordanceCollocationDirection, ConcordanceCollocationMeasure,
-    ConcordanceCollocationQuery, ConcordanceCollocationResult, ConcordanceCollocationSortKey,
-    ConcordanceContextFilterDirection, ConcordanceDistributionItem, ConcordanceDistributionPage,
-    ConcordanceExpansionQuery, ConcordanceExpansionResult, ConcordanceQuery, ConcordanceResult,
-    ConcordanceRow, ConcordanceSortKey, CorpusOverview, CorpusOverviewBalance, CorpusOverviewBuild,
+    AnnotatedFrequencyQuery, AnnotatedFrequencyResult, AnnotatedGroupFrequencyQuery,
+    AnnotatedGroupFrequencyResult, AnnotatedTermDistributionQuery, AnnotatedTermSelector,
+    AnnotationCacheAvailability, AnnotationCacheBuildError, AnnotationCacheBuildPhase,
+    AnnotationCacheBuildProgress, AnnotationCacheBuildReport, AnnotationCacheState,
+    CompareDocumentCell, CompareDocumentRow, CompareExpressionSummary, CompareExpressionsQuery,
+    CompareExpressionsResult, ConcordanceCollocatePositionCounts, ConcordanceCollocateRow,
+    ConcordanceCollocationDirection, ConcordanceCollocationMeasure, ConcordanceCollocationQuery,
+    ConcordanceCollocationResult, ConcordanceCollocationSortKey, ConcordanceContextFilterDirection,
+    ConcordanceDistributionItem, ConcordanceDistributionPage, ConcordanceExpansionQuery,
+    ConcordanceExpansionResult, ConcordanceGroupProfile, ConcordanceNeighbour, ConcordanceProfile,
+    ConcordanceProfileQuery, ConcordanceQuery, ConcordanceResult, ConcordanceRow,
+    ConcordanceSortKey, CorpusOverview, CorpusOverviewBalance, CorpusOverviewBuild,
     CorpusOverviewDispersion, CorpusOverviewDispersionPlane, CorpusOverviewDocument,
     CorpusOverviewExtractionQuality, CorpusOverviewFinding, CorpusOverviewFindingKind,
     CorpusOverviewFindingSeverity, CorpusOverviewFrequencyConcentration,
@@ -27,16 +29,16 @@ use corpuswright_core::analysis::{
     CumulativeCoveragePoint, DispersionBand, DispersionPercentiles, DispersionProfileBucket,
     DispersionReference, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
     DocumentGroup, FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind,
-    FrequencyPage, FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
-    FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult, GroupFrequencyRow,
-    LengthHistogramBin, LexFrequencyRow, MattrWitness, MeanVocabularyGrowthPoint,
-    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
-    OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
-    OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
-    OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
-    PosFrequencyRow, ProfileType, ProfileTypeList, RankFrequencyPoint, SortDirection,
-    TermDistributionItem, TermDistributionPage, UniversalType, VocabularyGrowthPoint,
-    VocabularyMap,
+    FrequencyPage, FrequencyQuery, FrequencyRowQuery, FrequencyRowSelector, FrequencySortKey,
+    FrequencySpectrumPoint, FrequencyTermItem, FrequencyTokenClass, GroupFrequencyQuery,
+    GroupFrequencyResult, GroupFrequencyRow, LengthHistogramBin, LexFrequencyRow, MattrWitness,
+    MeanVocabularyGrowthPoint, OverviewDistributionBin, OverviewDistributionEvidencePage,
+    OverviewDistributionEvidenceQuery, OverviewDistributionEvidenceRow, OverviewDistributionMetric,
+    OverviewDistributionQuery, OverviewDistributionResult, OverviewDistributionScale,
+    OverviewDistributionWitness, OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint,
+    OverviewQqReference, PosFrequencyRow, ProfileType, ProfileTypeList, RankFrequencyPoint,
+    SortDirection, TermDistributionItem, TermDistributionPage, TermForm, TermForms,
+    TermTopDocuments, UniversalType, VocabularyGrowthPoint, VocabularyMap,
 };
 use corpuswright_core::corpus::preview::{
     CombinedPreview, FilePreview, PreviewWarning, PreviewWarningKind,
@@ -1187,6 +1189,54 @@ fn main() {
         ],
         &[],
     );
+    export_type::<AnnotatedGroupFrequencyQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnnotatedTermSelector",
+            file: "AnnotatedTermSelector",
+        }],
+        &[],
+    );
+    export_type::<AnnotatedGroupFrequencyResult>(&out_dir, &[], &[]);
+    export_type::<FrequencyRowSelector>(
+        &out_dir,
+        &[TypeImport {
+            name: "FrequencyTokenClass",
+            file: "FrequencyTokenClass",
+        }],
+        &[],
+    );
+    export_type::<FrequencyRowQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "AnalysisDocumentSelection",
+                file: "AnalysisDocumentSelection",
+            },
+            TypeImport {
+                name: "FrequencyRowSelector",
+                file: "FrequencyRowSelector",
+            },
+        ],
+        &[],
+    );
+    export_type::<TermForm>(&out_dir, &[], &[]);
+    export_type::<TermForms>(
+        &out_dir,
+        &[TypeImport {
+            name: "TermForm",
+            file: "TermForm",
+        }],
+        &[],
+    );
+    export_type::<TermTopDocuments>(
+        &out_dir,
+        &[TypeImport {
+            name: "TermDistributionItem",
+            file: "TermDistributionItem",
+        }],
+        &[],
+    );
     export_type::<corpuswright_core::analysis::ConcordancePhase>(&out_dir, &[], &[]);
     export_type::<corpuswright_core::analysis::ConcordanceProgress>(
         &out_dir,
@@ -1274,6 +1324,30 @@ fn main() {
             TypeImport {
                 name: "CompareDocumentRow",
                 file: "CompareDocumentRow",
+            },
+        ],
+        &[],
+    );
+    export_type::<ConcordanceProfileQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<ConcordanceGroupProfile>(&out_dir, &[], &[]);
+    export_type::<ConcordanceNeighbour>(&out_dir, &[], &[]);
+    export_type::<ConcordanceProfile>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ConcordanceGroupProfile",
+                file: "ConcordanceGroupProfile",
+            },
+            TypeImport {
+                name: "ConcordanceNeighbour",
+                file: "ConcordanceNeighbour",
             },
         ],
         &[],
