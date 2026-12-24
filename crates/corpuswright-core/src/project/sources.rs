@@ -1978,7 +1978,10 @@ mod tests {
             final_manifest.sources[0].status,
             ProjectSourceStatus::TextExtracted
         );
-        assert_eq!(final_manifest.sources[1].status, ProjectSourceStatus::Failed);
+        assert_eq!(
+            final_manifest.sources[1].status,
+            ProjectSourceStatus::Failed
+        );
         assert_eq!(
             final_manifest.sources[2].status,
             ProjectSourceStatus::ReadyToProcess
