@@ -106,8 +106,8 @@ pub use overview::{
     CorpusOverviewRankFrequency, CorpusOverviewReading, CorpusOverviewTotals,
     CorpusOverviewVocabularyGrowth, CoverageTargetCrossing, CumulativeCoveragePoint,
     DispersionProfileBucket, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
-    FrequencySpectrumPoint, LengthHistogramBin, MattrWitness, RankFrequencyPoint, UniversalType,
-    VocabularyGrowthPoint,
+    FrequencySpectrumPoint, LengthHistogramBin, MattrWitness, MeanVocabularyGrowthPoint,
+    RankFrequencyPoint, UniversalType, VocabularyGrowthPoint,
 };
 
 pub use overview_distribution::{

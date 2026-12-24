@@ -29,8 +29,8 @@ use corpuswright_core::analysis::{
     DocumentGroup, FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind,
     FrequencyPage, FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
     FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult, GroupFrequencyRow,
-    LengthHistogramBin, LexFrequencyRow, MattrWitness, OverviewDistributionBin,
-    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    LengthHistogramBin, LexFrequencyRow, MattrWitness, MeanVocabularyGrowthPoint,
+    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
     OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
     OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
@@ -750,13 +750,20 @@ fn main() {
         }],
         &[],
     );
+    export_type::<MeanVocabularyGrowthPoint>(&out_dir, &[], &[]);
     export_type::<VocabularyGrowthPoint>(&out_dir, &[], &[]);
     export_type::<CorpusOverviewVocabularyGrowth>(
         &out_dir,
-        &[TypeImport {
-            name: "VocabularyGrowthPoint",
-            file: "VocabularyGrowthPoint",
-        }],
+        &[
+            TypeImport {
+                name: "MeanVocabularyGrowthPoint",
+                file: "MeanVocabularyGrowthPoint",
+            },
+            TypeImport {
+                name: "VocabularyGrowthPoint",
+                file: "VocabularyGrowthPoint",
+            },
+        ],
         &[],
     );
     export_type::<DispersionProfileBucket>(&out_dir, &[], &[]);
@@ -890,6 +897,10 @@ fn main() {
         TypeImport {
             name: "CorpusOverviewRankFrequency",
             file: "CorpusOverviewRankFrequency",
+        },
+        TypeImport {
+            name: "MeanVocabularyGrowthPoint",
+            file: "MeanVocabularyGrowthPoint",
         },
         TypeImport {
             name: "VocabularyGrowthPoint",
