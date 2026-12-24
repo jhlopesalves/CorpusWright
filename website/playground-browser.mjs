@@ -57,6 +57,8 @@ async function enter(page, corpus, keyboard=false) {
   if (keyboard) { await trigger.focus(); await trigger.press("Enter"); }
   else await trigger.click();
   await opened(page);
+  assert.equal(await frame(page).locator("#playground-close").getAttribute("aria-pressed"),"true");
+  assert.equal(await frame(page).locator("#playground-close").innerText(),"Playground");
   await frame(page).locator("#status-bar").filter({hasText:corpus.analysis.tokens.toLocaleString("en-GB")}).waitFor({timeout:120000});
   return seconds(start);
 }
