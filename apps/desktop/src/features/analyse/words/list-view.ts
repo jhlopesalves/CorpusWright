@@ -153,6 +153,9 @@ export class ListView {
     try {
       const page = await askList(question, 0, this.#build);
       if (!this.#requests.isCurrent(request)) return;
+      // The list is here. The counts by subcorpus may still take a while.
+      window.clearTimeout(patience);
+      this.element.removeAttribute("aria-busy");
       this.#documents = page.documents;
       this.#replaceRows(page.invalid ? [] : page.rows);
       this.#more.hidden = this.#rows.length >= page.totalRows;
