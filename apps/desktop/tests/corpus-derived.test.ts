@@ -11,7 +11,8 @@ import {
   textsHoldingHalf,
 } from "../src/features/analyse/corpus/derived.ts";
 import { evenTicks, decadeTicks } from "../src/features/analyse/corpus/axes.ts";
-import { fileName } from "../src/features/analyse/corpus/format.ts";
+import { readFileSync } from "node:fs";
+import { buildAmount, corpusSize, fileName } from "../src/features/analyse/corpus/format.ts";
 import { layOutMap, nearestInDirection, nearestMark, wordAt } from "../src/features/analyse/corpus/map-layout.ts";
 import { knownAnswers } from "./known-corpus.ts";
 import { knownTexts } from "./known-texts.ts";
@@ -60,6 +61,15 @@ assert.deepEqual(decadeTicks(600, 11000, true), [1000, 2000, 5000, 10000]);
 assert.deepEqual(decadeTicks(3, 7), [3, 7], "an axis inside one decade is marked at its ends");
 assert.equal(fileName("Letters/first.txt"), "first.txt");
 assert.equal(fileName("Letters\\first.txt"), "first.txt");
+
+// The line at the foot of the window, while the analysis is built and afterwards.
+assert.equal(buildAmount({ filesDone: 12, filesTotal: 40, tokensSeen: 90000 }), "12 of 40 files, 90,000 tokens");
+assert.equal(buildAmount({ filesDone: 0, filesTotal: 1, tokensSeen: 1 }), "0 of 1 file, 1 token");
+assert.equal(corpusSize({ documentCount: 40, totalTokens: 310000, totalTypes: 12150 }), "40 texts, 310,000 tokens, 12,150 types");
+assert.equal(corpusSize({ documentCount: 1, totalTokens: 1, totalTypes: 1 }), "1 text, 1 token, 1 type");
+const build = readFileSync(new URL("../src/features/analyse/workbench/build.ts", import.meta.url), "utf8");
+assert(build.includes("`Building the analysis: ${buildAmount(event.payload)}`"));
+assert(build.includes("`Analysis built from ${inputTextSourceLabel(overview.inputTextSource)}: ${corpusSize(overview)}.`"));
 
 // The map: frequency grows to the right, even dispersion is at the top.
 const layout = layOutMap({
