@@ -4,7 +4,7 @@ import type { OverviewDistributionEvidenceQuery } from "../../src/features/analy
 import { CorpusScreen, type CorpusScreenState } from "../../src/features/analyse/corpus/screen";
 import { TextsTable } from "../../src/features/analyse/corpus/texts-table";
 import { createDefaultCleaningConfig } from "../../src/features/prepare/cleaning/config";
-import { evidencePage, knownAnswers } from "../known-corpus";
+import { evidencePage, knownAnswers, twelveAnswers } from "../known-corpus";
 import { knownTexts } from "../known-texts";
 
 // The formulas are refused in a page without a doctype, which is looked at once, on import.
@@ -153,7 +153,14 @@ describe("the numbers on the screen", () => {
     expect(words(".corpus-say", figure("lorenz"))).toEqual(["2 longest texts: half of the tokens", "Equal lengths"]);
     expect(words(".corpus-say", figure("spectrum"))[0]).toBe("Once: 24 types");
     expect(all("circle", figure("spectrum"))).toHaveLength(profile.frequencySpectrum.length);
-    expect(all("circle", figure("growth"))).toHaveLength(overview.vocabularyGrowth.points.length);
+    // The order of the files is thin and the mean of all orders is thick. Eight texts have no fitted curve.
+    const { points, meanPoints } = overview.vocabularyGrowth;
+    const steps = all(".corpus-curve", figure("growth")).map((curve) =>
+      [curve.classList.contains("is-thin"), curve.getAttribute("d")!.match(/[ML]/g)!.length]);
+    expect(steps).toEqual([[true, points.length], [false, meanPoints.length]]);
+    expect(all("input, .corpus-fit", figure("growth"))).toEqual([]);
+    expect(one("figcaption", figure("growth")).textContent)
+      .toBe("Types found as the texts are read. Thick line: mean of all orders of the texts. Thin line: order of the files.");
     expect(words(".corpus-say", figure("mattr"))).toEqual([`Median ${overview.lexicalSpectrum.mattrMedian!.toFixed(2)}`]);
     expect(words(".corpus-word", figure("zipf"))).toEqual(["the", profile.coverageCurve.find(({ rank }) => rank === 10)!.token]);
     expect(words(".corpus-say", figure("coverage"))).toEqual(
@@ -236,6 +243,81 @@ describe("the numbers on the screen", () => {
   });
 });
 
+describe("a corpus of ten texts or more", () => {
+  const { vocabularyGrowth: growth, totalTypes } = twelveAnswers.overview;
+  const caption = "Types found as the texts are read. Thick line: mean of all orders of the texts. Thin line: order of the files.";
+
+  beforeEach(async () => {
+    ipc.queryVocabularyMap.mockResolvedValue(twelveAnswers.map);
+    ipc.queryCorpusProfile.mockResolvedValue(twelveAnswers.profile);
+    ipc.queryDocumentGroups.mockResolvedValue(twelveAnswers.groups);
+    ipc.queryAnalysisDocuments.mockResolvedValue(twelveAnswers.documents);
+    ipc.queryOverviewDistribution.mockResolvedValue(twelveAnswers.lengths);
+    screen.render({ ...built, overview: twelveAnswers.overview });
+    await settle();
+  });
+
+  it("has a fitted curve, off at first, in both views", () => {
+    const growthFigure = figure("growth");
+    const input = one<HTMLInputElement>("input", growthFigure);
+    expect(one("label", growthFigure).textContent).toBe("Fitted curve");
+    expect(input.checked).toBe(false);
+    expect(all(".corpus-fit, .corpus-say", growthFigure)).toEqual([]);
+    expect(one("figcaption", growthFigure).textContent).toBe(caption);
+
+    input.click();
+    const atEnd = Math.round(growth.heapsK! * 3040 ** growth.heapsBeta!);
+    const name = `β = ${growth.heapsBeta!.toFixed(2)}, R² ${growth.rSquared!.toFixed(3)}`;
+    for (const view of ["Linear", "Logarithmic"]) {
+      named(view, growthFigure).click();
+      expect(words(".corpus-say", growthFigure)).toEqual([name]);
+      // It starts where the mean of all orders does, at the mean length of a text, and ends with the corpus.
+      const ends = (path: Element): string[] => {
+        const places = path.getAttribute("d")!.split(/[ML]/).slice(1).map((place) => place.split(" ")[0]!);
+        return [places[0]!, places.at(-1)!];
+      };
+      expect(ends(one(".corpus-fit", growthFigure))).toEqual(ends(one(".corpus-curve:not(.is-thin)", growthFigure)));
+      expect(one("figcaption", growthFigure).textContent).toBe(
+        `${caption} Dashed line: fitted curve, with ${atEnd} types at the end of the corpus, against ${totalTypes} observed.`);
+    }
+
+    input.click();
+    expect(all(".corpus-fit, .corpus-say", growthFigure)).toEqual([]);
+    expect(one("figcaption", growthFigure).textContent).toBe(caption);
+  });
+
+  it("gives its numbers in the method of vocabulary growth", () => {
+    named("Method", figure("growth")).click();
+    expect(one(".is-own annotation").textContent).toBe(
+      `V\\approx ${growth.heapsK!.toFixed(2)}\\,N^{${growth.heapsBeta!.toFixed(3)}},\\quad R^2=${growth.rSquared!.toFixed(3)}`);
+  });
+});
+
+describe("the lists of types", () => {
+  const notes = (): string[] => all(".corpus-list > p:not(.corpus-words)").map((note) => note.textContent!);
+
+  it("say how many are listed when there are more", async () => {
+    const { profile } = knownAnswers;
+    const cut = <List extends { totalCount: number }>(list: List): List => ({ ...list, totalCount: 1200 });
+    ipc.queryCorpusProfile.mockResolvedValueOnce({
+      ...profile, numericOnlyTypes: cut(profile.numericOnlyTypes), widespreadTypes: cut(profile.widespreadTypes),
+    });
+    screen.render(built);
+    await settle();
+    const [numeric, single, , widespread] = notes();
+    expect(numeric).toBe("In descending order of frequency. Possible sources: page numbers, table cells, references and numerals in running text. The first 8 are listed.");
+    expect(single).toBe("None in this corpus.");
+    expect(widespread).toBe(`1,200 types, with DP. The first ${profile.widespreadTypes.items.length} are listed.`);
+  });
+
+  it("say nothing of it when all of them are listed", async () => {
+    screen.render(built);
+    await settle();
+    expect(notes()).toHaveLength(4);
+    expect(notes().filter((note) => note.includes("listed"))).toEqual([]);
+  });
+});
+
 describe("words", () => {
   it("open Search from the lists, the map and the search field", async () => {
     screen.render(built);
@@ -267,11 +349,53 @@ describe("points", () => {
     await settle();
   });
 
+  it("are read on both curves of vocabulary growth", () => {
+    const plot = one<SVGSVGElement>("svg.corpus-plot", figure("growth"));
+    const { points, meanPoints } = overview.vocabularyGrowth;
+    const mean = (at: number): string => {
+      const { documents, tokens, types } = meanPoints[at]!;
+      return `Mean of all orders, ${Math.round(types)} types in ${documents} ${documents === 1 ? "text" : "texts"}, ${tokens.toLocaleString("en-GB")} tokens`;
+    };
+    plot.focus();
+    expect(announced()).toBe(mean(0));
+    press(plot, "ArrowRight");
+    expect(announced()).toBe(mean(1));
+    press(plot, "End");
+    expect(announced()).toBe(mean(7));
+    press(plot, "ArrowRight");
+    expect(announced()).toBe(mean(7));
+    // Up and down pass from one curve to the other, at the nearest number of tokens.
+    press(plot, "ArrowUp");
+    expect(announced()).toBe("Order of the files, 64 types in the first 2,000 tokens");
+    press(plot, "ArrowLeft");
+    expect(announced()).toBe(`Order of the files, ${points.at(-2)!.types} types in the first ${points.at(-2)!.tokens.toLocaleString("en-GB")} tokens`);
+    press(plot, "ArrowDown");
+    expect(announced()).toMatch(/^Mean of all orders/);
+    press(plot, "ArrowDown");
+    press(plot, "Home");
+    expect(announced()).toBe("Order of the files, 1 type in the first 1 token");
+
+    // The pointer finds the points of either curve where they are drawn.
+    const drawn = (selector: string, at: number): [number, number] =>
+      one(selector, plot).getAttribute("d")!.split(/[ML]/)[at + 1]!.split(" ").map(Number) as [number, number];
+    const tip = one(".corpus-tip", figure("growth"));
+    const point = ([clientX, clientY]: [number, number]): string => {
+      plot.dispatchEvent(new MouseEvent("pointermove", { clientX, clientY, bubbles: true }));
+      return tip.textContent!;
+    };
+    plot.blur();
+    expect(point(drawn(".corpus-curve:not(.is-thin)", 2))).toBe("Mean of all orders46 types in 3 texts750 tokens");
+    const middle = points.findIndex(({ tokens }) => tokens === 1024);
+    expect(point(drawn(".corpus-curve.is-thin", middle))).toBe(`Order of the files${points[middle]!.types} types in the first1,024 tokens`);
+  });
+
   it("are announced, and move with the arrows, Home and End", () => {
-    const plot = one("svg.corpus-plot", figure("growth"));
-    const points = overview.vocabularyGrowth.points;
-    const spoken = (at: number): string =>
-      `${points[at]!.types} ${points[at]!.types === 1 ? "type" : "types"} in the first ${points[at]!.tokens.toLocaleString("en-GB")} ${points[at]!.tokens === 1 ? "token" : "tokens"}`;
+    const plot = one("svg.corpus-plot", figure("spectrum"));
+    const points = knownAnswers.profile.frequencySpectrum;
+    const spoken = (at: number): string => {
+      const { frequency, typeCount } = points[at]!;
+      return `${typeCount} ${typeCount === 1 ? "type occurs" : "types occur"} ${frequency === 1 ? "once" : `${frequency} times`}`;
+    };
     plot.focus();
     expect(announced()).toBe(spoken(0));
     press(plot, "ArrowRight");

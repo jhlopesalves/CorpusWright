@@ -1,7 +1,7 @@
 /** One figure of the profile, with its controls, its points and the table of its texts. */
-import { nearestPoint, type Drawing, type DrawSize, type Interval } from "./figures";
+import { nearestPoint, stepPoint, type Drawing, type DrawSize, type Interval } from "./figures";
 import { button, html, svg } from "./markup";
-import { PointExplorer, stepAlong } from "./points";
+import { PointExplorer } from "./points";
 import { figureFile, saveFigure } from "./save-figure";
 import type { TextsTable } from "./texts-table";
 
@@ -22,7 +22,7 @@ export interface FigureOptions {
   term: string;
   caption: () => string;
   /** Controls between the title and the buttons. */
-  tools?: HTMLElement;
+  tools?: HTMLElement[];
   table?: TextsTable;
   /** Draw at a size, or return null while the answer is on its way. */
   draw(size: DrawSize, chosen: Interval | null): Drawing | null;
@@ -48,7 +48,7 @@ export class FigureView {
     });
     this.#plot.append(this.#svg);
     this.element = html("figure", { class: "corpus-figure", "data-figure": options.id },
-      html("header", {}, html("h4", {}, options.title), options.tools, this.#buttons()),
+      html("header", {}, html("h4", {}, options.title), ...options.tools ?? [], this.#buttons()),
       this.#plot,
       this.#caption,
       options.table?.element,
@@ -59,7 +59,7 @@ export class FigureView {
       count: () => this.#drawing?.points.length ?? 0,
       point: (index) => this.#drawing!.points[index],
       nearest: (x, y) => nearestPoint(this.#drawing?.points ?? [], x, y),
-      step: (from, key) => stepAlong(from, key, this.#drawing?.points.length ?? 0),
+      step: (from, key) => stepPoint(this.#drawing!.points, from, key),
       openWord: (word) => host.openWord(word),
       announce: (text) => host.announce(text),
       onChoose: (index) => this.#choose(index),

@@ -63,6 +63,7 @@ export class ProfileView {
   #lengthView: LengthView = "histogram";
   #growthLogarithmic = false;
   #rankFit = false;
+  #growthFit = false;
 
   constructor(corpus: BuiltCorpus, host: FigureHost) {
     this.#corpus = corpus;
@@ -178,9 +179,9 @@ export class ProfileView {
           title: "Distribution of text length",
           term: "distributionDiagnostics",
           caption: () => LENGTH_CAPTIONS[this.#lengthView],
-          tools: this.#choice("lengths",
+          tools: [this.#choice("lengths",
             [["histogram", "Histogram"], ["cumulative", "Cumulative"], ["qq", "Q–Q"]], this.#lengthView,
-            (view) => { this.#lengthView = view; }),
+            (view) => { this.#lengthView = view; })],
           table: this.#table("documentLength", "lengths", "Distribution of text length"),
           draw: (size, chosen) => this.#lengths && drawLengths(this.#lengths, this.#lengthView, size, chosen),
         }),
@@ -198,9 +199,8 @@ export class ProfileView {
   #vocabulary(): HTMLElement {
     const { lexicalSpectrum: lexical, totalTokens, totalTypes, vocabularyGrowth: growth } = this.#overview;
     const predicted = predictedTypes(growth, totalTokens);
-    const growthCaption = predicted === null
-      ? "Cumulative types in source-file order."
-      : `Cumulative types in source-file order. Fitted line: least-squares regression on the logarithms. At the end of the corpus it predicts ${counted(predicted, "type", "types")}, against ${whole(totalTypes)} observed.`;
+    const growthCaption = "Types found as the texts are read. Thick line: mean of all orders of the texts. Thin line: order of the files.";
+    const fitCaption = predicted === null ? "" : ` Dashed line: fitted curve, with ${counted(Math.round(predicted), "type", "types")} at the end of the corpus, against ${whole(totalTypes)} observed.`;
     const diversity = lexical.mattrDistribution;
     const excluded = lexical.mattrDocsExcluded > 0
       ? `; ${counted(lexical.mattrDocsExcluded, "shorter text is", "shorter texts are")} excluded` : "";
@@ -223,10 +223,13 @@ export class ProfileView {
           id: "growth",
           title: "Vocabulary growth",
           term: "heapsFit",
-          caption: () => growthCaption,
-          tools: this.#choice("growth", [["linear", "Linear"], ["log", "Logarithmic"]], "linear",
-            (view) => { this.#growthLogarithmic = view === "log"; }),
-          draw: (size) => drawGrowth(growth, this.#growthLogarithmic, size),
+          caption: () => this.#growthFit ? growthCaption + fitCaption : growthCaption,
+          tools: [
+            this.#choice("growth", [["linear", "Linear"], ["log", "Logarithmic"]], "linear",
+              (view) => { this.#growthLogarithmic = view === "log"; }),
+            ...(predicted === null ? [] : [this.#fitSwitch("growth", "Fitted curve", (on) => { this.#growthFit = on; })]),
+          ],
+          draw: (size) => drawGrowth(growth, this.#growthLogarithmic, this.#growthFit, size),
         }),
         ...(diversity ? [
           this.#figure({
@@ -264,7 +267,7 @@ export class ProfileView {
           title: "Rank and frequency",
           term: "zipfFit",
           caption: () => "All types in descending order of frequency. The steps in the tail correspond to types of equal frequency.",
-          tools: this.#fitSwitch(),
+          tools: [this.#fitSwitch("zipf", "Fitted line", (on) => { this.#rankFit = on; })],
           draw: (size) => this.#profile
             && drawRanks(this.#profile.coverageCurve, rankFrequency, this.#rankFit, size),
         }),
@@ -366,13 +369,13 @@ export class ProfileView {
     return group;
   }
 
-  #fitSwitch(): HTMLElement {
+  #fitSwitch(figure: string, label: string, choose: (on: boolean) => void): HTMLElement {
     const input = html("input", { type: "checkbox" });
     input.addEventListener("change", () => {
-      this.#rankFit = input.checked;
-      this.#figures.get("zipf")?.draw(true);
+      choose(input.checked);
+      this.#figures.get(figure)?.draw(true);
     });
-    return html("label", { class: "corpus-check" }, input, "Fitted line");
+    return html("label", { class: "corpus-check" }, input, label);
   }
 
   #list(name: keyof CorpusProfile, title: string): HTMLElement {
