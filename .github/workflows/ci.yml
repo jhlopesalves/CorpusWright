@@ -146,3 +146,12 @@ jobs:
             "$PWD/target/release/examples/command_fixture" \
             "$RUNNER_TEMP/corpuswright-web/corpuswright_web.js" \
             "$RUNNER_TEMP/corpuswright-web/corpuswright_web_bg.wasm"
+      - name: Validate a portable annotation
+        run: |
+          python3 crates/corpuswright-web/tests/package_fixture.py "$RUNNER_TEMP/fixture.zip"
+          cargo build --locked --release -p corpuswright-xtask
+          target/release/corpuswright-xtask annotate-playground "$RUNNER_TEMP/fixture.zip" "$RUNNER_TEMP/fixture" apps/desktop/src-tauri/resources/udpipe "$(git rev-parse HEAD)"
+          node --experimental-strip-types crates/corpuswright-web/tests/package.mjs \
+            "$RUNNER_TEMP/corpuswright-web/corpuswright_web.js" \
+            "$RUNNER_TEMP/corpuswright-web/corpuswright_web_bg.wasm" \
+            "$RUNNER_TEMP/fixture.zip" "$RUNNER_TEMP/fixture/annotation-layer.v2.json.gz"
