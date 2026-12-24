@@ -52,7 +52,7 @@ Corpus files are processed on the computer and are not uploaded.
 
 ## Install
 
-CorpusWright is in public alpha. Interfaces, project formats and behaviour may change between releases, so keep your original sources and back up your project data.
+CorpusWright is in public beta. Interfaces, project formats and behaviour may change between releases, so keep your original sources and back up your project data.
 
 [GitHub Releases](https://github.com/jhlopesalves/CorpusWright/releases) provides installers for these platforms:
 
