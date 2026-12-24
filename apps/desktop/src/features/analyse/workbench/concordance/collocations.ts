@@ -18,6 +18,7 @@ import {
   clampConcordanceCollocationFloor,
   clampConcordanceCollocationSpan,
   concordanceCollocatesCardStatsText,
+  concordanceCollocationCounts,
   concordanceCollocationExplanation,
   concordanceCollocationMeasureLabel,
   concordanceCollocationScore,
@@ -1013,7 +1014,7 @@ export function renderConcordanceCollocations(): void {
   }
 
   dom.concordanceCollocationsSummary.textContent =
-    `${explanation} · ${formatNumber(result.fNode)} nodes · ${formatNumber(result.r1)} slots · ${formatNumber(result.n)} tokens`;
+    `${explanation} · ${concordanceCollocationCounts(result)}`;
   renderConcordanceCollocationStatus(null);
   setConcordanceCollocationTableVisible(true);
   renderConcordanceCollocationTableHead(measure, span, direction);
