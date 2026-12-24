@@ -46,8 +46,26 @@ export async function saveSettings(config: CleaningConfig) {
   if (path) await invoke("save_config_file_command", { path, content: JSON.stringify(config, null, 2) });
 }
 
+/** Markup left inside a line, with the text it stands for and its occurrences. */
+export interface InlineMarkup {
+  pattern: string;
+  replacement: string;
+  count: number;
+}
+
+const converts = (config: CleaningConfig, { pattern, replacement }: InlineMarkup) =>
+  config.replace_patterns.some(rule => rule.pattern === pattern && rule.replacement === replacement);
+
+/** The settings with the conversion of inline markup on or off. Other replacements stay. */
+export function convertMarkup(config: CleaningConfig, markup: InlineMarkup[], on: boolean): CleaningConfig {
+  const others = config.replace_patterns.filter(rule =>
+    !markup.some(({ pattern, replacement }) => rule.pattern === pattern && rule.replacement === replacement));
+  return { ...config, replace_patterns: on
+    ? [...others, ...markup.map(({ pattern, replacement }) => ({ pattern, replacement }))] : others };
+}
+
 export function cleaning(config: CleaningConfig, sources: ProjectSource[], count: number,
-  effects: Map<PreparationRule, CleaningRuleEffect>, occurrences: Map<string, number>, markup: string[], draft: string, expanded: boolean) {
+  effects: Map<PreparationRule, CleaningRuleEffect>, occurrences: Map<string, number>, markup: InlineMarkup[], draft: string, expanded: boolean) {
   const kinds = new Set(sources.map(source => source.kind));
   const idle = (key: PreparationRule) => {
     const effect = effects.get(key);
@@ -64,9 +82,15 @@ export function cleaning(config: CleaningConfig, sources: ProjectSource[], count
   };
   let html = '<p class="prep-lead">Rules apply to the processed text; source files are not modified. Each figure gives the lines affected by a rule applied independently.</p>';
   if (effects.size < rules.length) html += `<p class="prep-empty" role="status">Evaluating rules on ${plural(count, "text")}: ${effects.size} of ${rules.length}</p>`;
+  const found = markup.reduce((sum, { count }) => sum + count, 0);
+  const converted = markup.length > 0 && markup.every(entry => converts(config, entry));
+  // Shown only in a corpus that has such markup, like the settings for PDF and Word files.
+  const conversion = found || converted ? `<div class="prep-rule"><label><input type="checkbox" data-field="markup" ${converted ? "checked" : ""}><b>Convert HTML entities and line breaks</b>
+    <small>&amp;nbsp;, &amp;amp;, &amp;lt;, &amp;gt;, &amp;quot; and &amp;apos; become their characters, and &lt;br&gt; a space.</small></label>
+    <span class="prep-effect">${plural(found, "occurrence")}</span></div>` : "";
   for (const [name, group] of groups) {
-    const visible = group.filter(([key]) => !idle(key));
-    if (visible.length) html += `<h3 class="prep-sub">${name}</h3>` + visible.map(line).join("");
+    const lines = group.filter(([key]) => !idle(key)).map(line).join("") + (group === groups[0][1] ? conversion : "");
+    if (lines) html += `<h3 class="prep-sub">${name}</h3>` + lines;
   }
   const quiet = rules.filter(([key]) => idle(key));
   if (quiet.length) html += `<details ${expanded ? "open" : ""}><summary>${plural(quiet.length, "rule")} with no effect on this corpus</summary>${quiet.map(line).join("")}</details>`;
@@ -75,14 +99,13 @@ export function cleaning(config: CleaningConfig, sources: ProjectSource[], count
     `<div class="prep-rule"><span>${hidden[key]}</span><button class="prep-plain" data-action="disable:${key}">Remove</button></div>`).join("");
   html += `<h3 class="prep-sub">Custom exclusions</h3><p class="prep-lead">Literal strings excluded from all texts.</p>
     <form><input aria-label="String to exclude" data-field="literal" value="${escape(draft)}"><button class="prep-plain">Add</button></form>`;
-  const literal = (value: string, action: string, label: string) => {
+  const literal = (value: string, i: number) => {
     const count = occurrences.get(value);
     return `<div class="prep-rule"><q>${escape(value)}</q><div><span class="prep-effect">${count == null ? "Counting" : plural(count, "occurrence")}</span>
-      <button class="prep-plain" data-action="${action}" aria-label="${label} ${escape(value)}">${label}</button></div></div>`;
+      <button class="prep-plain" data-action="drop:${i}" aria-label="Remove ${escape(value)}">Remove</button></div></div>`;
   };
-  html += config.remove_patterns.map((value, i) => literal(value, "drop:" + i, "Remove")).join("");
+  html += config.remove_patterns.map(literal).join("");
   html += config.removal_rules.map((rule, i) => `<div class="prep-rule"><span>${escape(rule.label)}</span><button class="prep-plain" data-action="forget:${i}">Remove</button></div>`).join("");
-  html += markup.map((value, i) => config.remove_patterns.includes(value) ? "" : literal(value, "markup:" + i, "Exclude")).join("");
   const heading = (name: string) => `<h3 class="prep-sub">${name}</h3>`;
   const option = (key: keyof CleaningConfig, name: string, values: Record<string, string>) =>
     `<div class="prep-option"><span>${name}</span>${choice(name, `option:${key}=${config[key]}`,

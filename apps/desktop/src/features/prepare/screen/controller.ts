@@ -16,7 +16,7 @@ import { Inspection, inventory } from "./inspection";
 import { candidate, Passages, type Material } from "./passages";
 import { coverage, type Item } from "./ranges";
 import { originalLines, Reader } from "./reader";
-import { cleaning, loadSettings, rules, saveSettings } from "./rules";
+import { cleaning, convertMarkup, loadSettings, rules, saveSettings, type InlineMarkup } from "./rules";
 import { Texts } from "./texts";
 import { draw, number, plural } from "./view";
 
@@ -49,7 +49,7 @@ export function initPreparation() {
   let shift = false;
   /** Occurrences in the original texts: only another extraction changes them. */
   let occurrences: Map<string, number> | null = null;
-  let markup: string[] = [];
+  let markup: InlineMarkup[] = [];
   const effects = new Map<PreparationRule, CleaningRuleEffect>();
   const pending = new Set<string>();
   const extracting = new Set<string>();
@@ -136,8 +136,8 @@ export function initPreparation() {
     if (!occurrences || patterns.some(value => !occurrences!.has(value))) {
       void owner.literalCounts().then(result => {
         if (!current()) return;
-        occurrences = new Map([...patterns.map((value, i): [string, number] => [value, result.custom[i]]), ...result.markup]);
-        markup = result.markup.map(([value]) => value);
+        occurrences = new Map([...patterns.map((value, i): [string, number] => [value, result.custom[i]])]);
+        markup = result.markup;
         render();
       }).catch(error => { if (current()) fail(error); });
     }
@@ -423,13 +423,6 @@ export function initPreparation() {
       case "quality": reader.quality = arg; reader.header(source, texts, false); return;
       case "disable": return apply({ ...config, [field]: false });
       case "drop": return apply({ ...config, remove_patterns: config.remove_patterns.filter((_, n) => n !== i) });
-      case "markup": {
-        if (config.remove_patterns.includes(markup[i])) return;
-        const applied = apply({ ...config, remove_patterns: [...config.remove_patterns, markup[i]] });
-        // The row is now among the exclusions, and so is its button.
-        root.querySelector<HTMLElement>(`[data-action="drop:${config.remove_patterns.length}"]`)?.focus();
-        return applied;
-      }
       case "forget": return apply({ ...config, removal_rules: config.removal_rules.filter((_, n) => n !== i) });
       case "pick": case "literal": {
         const literal = key === "pick" ? selection : draft;
@@ -459,6 +452,7 @@ export function initPreparation() {
         if (!control.validity.valid || !value) return;
         passages.minimum = Number(value);
         return scan();
+      case "markup": return apply(convertMarkup(state.activeCleaningConfig, markup, control.checked));
       case "rule": return apply({ ...state.activeCleaningConfig, [arg]: control.checked }, !rules.some(([rule]) => rule === arg));
     }
     render();

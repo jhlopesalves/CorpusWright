@@ -12,6 +12,7 @@ import { effectiveCleaningConfig } from "../cleaning/effective-config";
 import { invoke } from "../ipc";
 import { normalizeProjectSource, sourceHasExtractedText } from "../sources";
 import { replacements, type Decisions, type Item } from "./ranges";
+import type { InlineMarkup } from "./rules";
 
 /** Analysis can read native text directly, even before materialisation. */
 export function hasText(source: ProjectSource) {
@@ -142,8 +143,8 @@ export class Inspection {
   }
 
   /** Occurrences in the original texts: of each custom exclusion, and of the
-   * known markup that the texts contain. */
+   * known inline markup, in the order in which it can be replaced. */
   literalCounts() {
-    return invoke<{ custom: number[]; markup: [string, number][] }>("preparation_literal_counts_command", this.request());
+    return invoke<{ custom: number[]; markup: InlineMarkup[] }>("preparation_literal_counts_command", this.request());
   }
 }

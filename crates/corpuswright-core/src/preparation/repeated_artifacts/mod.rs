@@ -3106,6 +3106,50 @@ mod tests {
     }
 
     #[test]
+    fn promoted_blocks_remove_the_lines_that_the_scan_reported() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let text = |n| {
+            format!(
+                "Body {n}a\n  Shared notice one\nShared notice two\nShared notice three\nBody {n}b\n"
+            )
+        };
+        let records = ["first", "second", "third"]
+            .map(|name| make_text_record(&format!("{name}.txt"), &text(name), temp_dir.path()));
+        let scan_config = RepeatedArtifactScanConfig {
+            include_three_line_blocks: true,
+            ..RepeatedArtifactScanConfig::default()
+        };
+        let report =
+            scan_repeated_artifacts_report(&records, &scan_config, &CleaningConfig::default())
+                .unwrap();
+
+        for (block, expected) in [
+            (
+                "Shared notice one\nShared notice two",
+                "Body firsta\nShared notice three\nBody firstb\n",
+            ),
+            (
+                "Shared notice one\nShared notice two\nShared notice three",
+                "Body firsta\nBody firstb\n",
+            ),
+        ] {
+            let promotion = report
+                .promotions
+                .iter()
+                .find(|promotion| promotion.rule_text == block)
+                .unwrap();
+            let config = CleaningConfig {
+                removal_rules: vec![promotion.rule.clone().unwrap()],
+                ..CleaningConfig::default()
+            };
+            assert_eq!(
+                crate::preparation::cleaning::clean_text(&text("first"), &config),
+                expected
+            );
+        }
+    }
+
+    #[test]
     fn unbounded_scan_returns_candidates_past_old_cap() {
         let temp_dir = tempfile::tempdir().unwrap();
         let content = repeated_distinct_exact_lines(150, 3);
