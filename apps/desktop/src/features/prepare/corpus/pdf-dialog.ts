@@ -1,5 +1,6 @@
 import type { PdfAuditResult } from "../../../generated/PdfAuditResult";
 import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality";
+import type { ProjectLanguage } from "../../../generated/ProjectLanguage";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { ProjectSourceImportReview } from "../../../generated/ProjectSourceImportReview";
 import type { ProjectSourcePdfProfile } from "../../../generated/ProjectSourcePdfProfile";
@@ -29,10 +30,13 @@ const groups: [Group, string][] = [
 ];
 const methods: [Profile, string][] = [
   ["standard", "Embedded text"],
-  ["layout_heavy", "Embedded text, ordered by layout (experimental)"],
+  // Joins the lines of neighbouring columns: named for the files that have it, no longer offered.
+  ["layout_heavy", "Embedded text, ordered by layout (withdrawn)"],
   ["force_ocr", "OCR of all pages"],
   ["no_automatic_ocr", "Embedded text only (no automatic OCR)"],
 ];
+/** Languages whose words the recognition model cannot write: it knows no letter with a diacritic. */
+const accented: ProjectLanguage[] = ["pt", "fr"];
 const qualities: [PdfOcrQuality, string][] = [["Fast", "Fast"], ["Balanced", "Balanced"], ["HighQuality", "High"]];
 const canonical = (profile: ProjectSourcePdfProfile): Profile => profile === "ocr_rescue" ? "force_ocr" : profile;
 
@@ -62,12 +66,12 @@ function methodPicker(items: Item[], id: string, label: string, stored: boolean)
   const recommended = new Set(items.map(item => item.baseline));
   return `<span class="pdf-select"><select class="settings-select" data-method="${id}" aria-label="${escape(label)}">
     ${chosen.size > 1 ? '<option value="" selected disabled>Different for each file</option>' : ""}
-    ${methods.map(([profile, name]) => `<option value="${profile}"${chosen.size === 1 && chosen.has(profile) ? " selected" : ""}>${name}${recommended.size === 1 && recommended.has(profile) ? stored ? ", stored" : ", recommended" : ""}</option>`).join("")}
+    ${methods.filter(([profile]) => profile !== "layout_heavy" || items.some(item => item.baseline === profile)).map(([profile, name]) => `<option value="${profile}"${chosen.size === 1 && chosen.has(profile) ? " selected" : ""}>${name}${recommended.size === 1 && recommended.has(profile) ? stored ? ", stored" : ", recommended" : ""}</option>`).join("")}
   </select></span>`;
 }
 
 export function showPdfDialogue(review: ProjectSourceImportReview, stored: boolean, defaultQuality: PdfOcrQuality,
-  audits: PdfAuditResult[] = []): Promise<ImportSourcesChoice | null> {
+  language: ProjectLanguage | null, audits: PdfAuditResult[] = []): Promise<ImportSourcesChoice | null> {
   const dialog = document.querySelector<HTMLDialogElement>("#source-import-modal")!;
   const items: Item[] = review.candidates.filter(source => source.kind === "pdf").map(source => {
     const audit = audits.find(result => result.path === source.path);
@@ -88,6 +92,7 @@ export function showPdfDialogue(review: ProjectSourceImportReview, stored: boole
       [...Object.entries(focus.dataset)].map(([key, value]) => `[data-${key}="${value}"]`)[0] : undefined;
     const scroll = dialog.querySelector(".pdf-file-list")?.scrollTop ?? 0;
     const ocr = items.filter(item => item.selected === "force_ocr");
+    const unreadable = ocr.length > 0 && language !== null && accented.includes(language);
     const effectiveQuality = new Set(ocr.map(item => quality ?? item.quality));
     const changed = items.some(item => item.selected !== item.baseline || (quality !== null && quality !== item.quality));
     dialog.innerHTML = `<form method="dialog">
@@ -102,7 +107,8 @@ export function showPdfDialogue(review: ProjectSourceImportReview, stored: boole
           ${open ? members.map(item => `<div class="pdf-file-row pdf-one"><span><b>${escape(item.source.file_name)}</b>${stored && item.audit ? `<small>${item.audit.page_count === null ? "Page count unknown." : plural(item.audit.page_count, "page") + "."} ${item.audit.embedded_text_detected ? "Embedded text." : item.audit.page_count === null ? "Contents not determined." : "No embedded text."}</small>` : ""}</span>${methodPicker([item], "file-" + items.indexOf(item), "Method for " + item.source.file_name, stored)}</div>`).join("") : ""}`;
       }).join("")}</div>
       <div class="pdf-ocr"${ocr.length ? "" : " hidden"}><span id="pdf-quality-label">OCR quality<small>For ${plural(ocr.length, "file")}. Higher quality takes longer.</small></span><div class="pdf-segment" role="group" aria-labelledby="pdf-quality-label">${qualities.map(([key, label]) => `<button type="button" data-quality="${key}" aria-pressed="${effectiveQuality.size === 1 && effectiveQuality.has(key)}">${label}</button>`).join("")}</div></div>
-      <footer><p>Source files are not modified.</p><button id="cancel-source-import-btn" class="pdf-plain" type="button">Cancel</button><button id="confirm-source-import-btn" class="pdf-plain" type="button">${stored ? "Save" : "Add only"}</button><button id="confirm-source-import-extract-btn" class="pdf-primary" type="button">${stored ? "Save and extract again" : "Add and extract text"}</button></footer></form>`;
+      ${unreadable ? '<p id="pdf-warning" class="pdf-warning">OCR does not recognise accented letters. Words with accents are extracted incorrectly.</p>' : ""}
+      <footer><p>Source files are not modified.</p><button id="cancel-source-import-btn" class="pdf-plain" type="button">Cancel</button><button id="confirm-source-import-btn" class="pdf-plain" type="button">${stored ? "Save" : "Add only"}</button><button id="confirm-source-import-extract-btn" class="pdf-primary" type="button"${unreadable ? ' aria-describedby="pdf-warning"' : ""}>${stored ? "Save and extract again" : "Add and extract text"}</button></footer></form>`;
     dialog.querySelector<HTMLElement>(".pdf-file-list")!.scrollTop = scroll;
     if (selector) dialog.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   }
