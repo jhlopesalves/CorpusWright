@@ -757,8 +757,11 @@ def pdf_dialog_workflow(window: NativeWindow, directory: Path):
         const source = document.querySelector('[aria-label="Select born-digital.pdf"]');
         return source && !source.closest(".prep-source").innerText.includes("Extracting text");
     """), "first PDF no longer marked extracting")
-    window.open_source("born-digital.pdf")
-    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "first completed PDF readable")
+    # Selected texts use the bulk toolbar instead of the filter. Open the
+    # completed text directly without clearing the running batch's selection.
+    window.click('.prep-source:has([aria-label="Select born-digital.pdf"]) [data-action^="text:"]')
+    wait_for(lambda: "born-digital.pdf" in window.text(".prep-reader h2") and
+             window.visible(".prep-reader article .file-card-body"), "first completed PDF readable")
     assert window.visible("#prep-extraction progress"), "Second extraction ended before progressive reading"
     window.click("#prep-extraction button")
     wait_for(lambda: window.text(".pdf-run-title").startswith("Extraction cancelled."), "cooperative cancellation", 240)
