@@ -161,8 +161,16 @@ class NativeWindow:
         wait_for(lambda: self.visible(selector), f"visible {selector}")
         element = self.command("POST", "/element", {"using": "css selector", "value": selector})
         path = f"/element/{element['element-6066-11e4-a52e-4f735466cecf']}"
-        self.command("POST", path + "/clear", {})
-        self.command("POST", path + "/value", {"text": value, "value": list(value)})
+        if value:
+            self.command("POST", path + "/clear", {})
+            self.command("POST", path + "/value", {"text": value, "value": list(value)})
+        else:
+            # WebKitWebDriver rejects an empty send-keys payload. Use the
+            # actual input's keyboard clearing action so its input event fires.
+            self.click(selector)
+            xdotool("key", "--clearmodifiers", "ctrl+a", "BackSpace")
+        wait_for(lambda: self.script("return document.querySelector(arguments[0]).value === arguments[1];",
+                                     selector, value), f"field value: {selector}")
 
     def capture(self, name: str):
         """Save both the actual webview image and the complete active native window."""
@@ -378,6 +386,8 @@ def british_workflow(window: NativeWindow, directory: Path):
     assert not window.visible(".prep-reader"), "Narrow reader did not close"
     window.resize(1200)
     window.field('#preparation [data-field="filter"]', "")
+    wait_for(lambda: window.script("return document.querySelectorAll('#file-list .prep-group').length === 6"),
+             "all six subcorpora restored after clearing the filter")
     window.theme_family("high-contrast")
     for width in (760, 1920):
         window.resize(width)
