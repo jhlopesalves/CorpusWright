@@ -81,6 +81,11 @@
             </div>
           </div>
         </div>
+        <div id="scope-anchor" class="app-menu-anchor scope-anchor" hidden>
+          <button id="scope-button" class="frame-project frame-scope" type="button" aria-expanded="false" aria-controls="scope-menu" aria-describedby="scope-note"><span>Whole corpus</span></button>
+          <span id="scope-note" hidden>Texts described in Words and Search</span>
+          <div id="scope-menu" class="app-menu" hidden></div>
+        </div>
         <nav id="view-navigation" class="frame-views" aria-label="Views">
           <button class="frame-view" type="button" data-view="prepare" aria-controls="prepare-workbench" disabled>Prepare</button>
           <span class="frame-divider" aria-hidden="true"></span>
@@ -166,6 +171,7 @@
         </section>
       </div>
       <section id="corpus-view" class="corpus-view hidden" aria-label="Corpus"></section>
+      <section id="words-view" class="corpus-view words-view hidden" aria-label="Words"></section>
       <section id="analyse-workbench" class="analyse-workbench hidden" role="region" aria-labelledby="analyse-title">
         <div class="analyse-content">
           <header class="analyse-header">
@@ -360,7 +366,7 @@
                       <span id="concordance-case-state">Insensitive</span>
                     </span>
                   </label>
-                  <div class="frequency-file-scope-control">
+                  <div class="frequency-file-scope-control hidden">
                     <span>File scope</span>
                     <button id="concordance-files-button" type="button" class="secondary-btn">Files: 0 of 0</button>
                   </div>

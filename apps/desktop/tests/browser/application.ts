@@ -3,13 +3,14 @@ import { expect } from "@wdio/globals";
 import type { ProjectSource } from "../../src/generated/ProjectSource.js";
 import { corpusSize } from "../../src/features/analyse/corpus/format.js";
 import { evidencePage, knownAnswers, twelveAnswers, type KnownAnswers } from "../known-corpus.js";
-import { knownTexts, twelveTexts, type KnownText } from "../known-texts.js";
-import { frequencyPage } from "./frequency-page.js";
+import { knownTexts, numbered, twelveTexts, type KnownText } from "../known-texts.js";
+import { ANNOTATION, STEMS, STOPWORDS } from "../known-words.js";
+import { plainCore, type PlainCore } from "../plain-core.js";
 
 export const panes = {
   prepare: "#prepare-workbench",
   corpus: "#corpus-view",
-  words: "#frequency-list-pane",
+  words: "#words-view",
   search: "#concordance-pane",
 };
 export type View = keyof typeof panes;
@@ -101,7 +102,6 @@ export async function openProject(name = project.name, { texts, answers }: Known
       totalWords: overview.totalTokens, skippedOcrMode: false, processedCount: count, totalCount: count,
     },
     get_annotation_cache_availability_command: { state: "missing", detail: null },
-    query_frequency_list_command: frequencyPage,
     clear_corpus_command: null,
     query_vocabulary_map_command: answers.map,
     query_corpus_profile_command: answers.profile,
@@ -115,6 +115,7 @@ export async function openProject(name = project.name, { texts, answers }: Known
     const mock = await browser.tauri.mock(command);
     await mock.mockResolvedValue(reply);
   }
+  await answerPlainly(texts);
   const blocks = await browser.tauri.mock("preparation_blocks_command");
   await blocks.mockImplementation(pageFunction(`
     const name = args.sourcePath.split("/").at(-1);
@@ -140,6 +141,22 @@ export async function openProject(name = project.name, { texts, answers }: Known
   await expect(view("prepare")).toBeEnabled();
   await expect($("#preparation h1")).toHaveText(name);
   await expect($("#preparation [data-field=filter]")).toBeDisplayed();
+}
+
+const LISTS: Array<keyof PlainCore> = [
+  "query_frequency_list_command", "query_group_frequencies_command", "query_annotated_frequency_command",
+  "query_annotated_group_frequencies_command", "query_term_forms_command", "query_term_top_documents_command",
+];
+
+/** Answer the questions of Words with the plain core, with or without an annotation. */
+export async function answerPlainly(texts: KnownText[], annotated = true): Promise<void> {
+  const options = { stems: STEMS, stopwords: STOPWORDS, annotation: annotated ? ANNOTATION : undefined };
+  for (const command of LISTS) {
+    const mock = await browser.tauri.mock(command);
+    await mock.mockImplementation(pageFunction(
+      `return (${plainCore.toString()})(${JSON.stringify(numbered(texts))}, ${JSON.stringify(options)}).${command}(args);`,
+    ));
+  }
 }
 
 /** Build the analysis. The build is up to date when it carries the signature it was asked for. */

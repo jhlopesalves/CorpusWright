@@ -9,7 +9,7 @@ describe("the menus of Words and Search", () => {
       await startApplication(fontSize);
       await openProject();
       await buildAnalysis();
-      for (const [name, menus] of [["words", 4], ["search", 5]] as const) {
+      for (const [name, menus] of [["words", 3], ["search", 5]] as const) {
         await view(name).click();
         for (const theme of themes) {
           for (const width of [760, 1024, 1200, 1920]) {
@@ -42,10 +42,12 @@ describe("the menus of Words and Search", () => {
                 const contrast = (Math.max(ground, ink) + 0.05) / (Math.min(ground, ink) + 0.05);
                 context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
                 const room = menu.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+                const arrow = style.backgroundImage.includes("gradient")
+                  || parseFloat(getComputedStyle(menu.parentElement!, "::after").borderBottomWidth) > 0;
                 const cut = [...menu.options].filter(({ text }) => whole && context.measureText(text).width > room);
                 return [
                   ...(style.appearance === "none" ? [] : [`${menu.id}: drawn by the system`]),
-                  ...(style.backgroundImage.includes("gradient") ? [] : [`${menu.id}: no arrow`]),
+                  ...(arrow ? [] : [`${menu.id}: no arrow`]),
                   ...(contrast >= 4.5 ? [] : [`${menu.id}: contrast ${contrast.toFixed(1)}, ${style.color} on ${style.backgroundColor}`]),
                   ...cut.map(({ text }) => `${menu.id}: “${text}” is cut`),
                 ];

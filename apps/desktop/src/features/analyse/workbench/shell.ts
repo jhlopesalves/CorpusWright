@@ -16,10 +16,18 @@ import { findProjectSource, sourceHasExtractedText } from "../../prepare/sources
 import { state, type ViewId } from "../../../app/state";
 import { initViewNavigation, renderViewNavigation } from "../../../app/view-navigation";
 import { CorpusScreen } from "../corpus/screen";
+import type { AnalysisScreenState } from "../states";
+import { WordsScreen } from "../words/screen";
 import {
+  analysedLanguages,
   analysisBuildState,
   analysisIsStale,
+  analysisReplaced,
+  askAnalysis,
   currentAnalysisNotice,
+  currentAnalysisRun,
+  currentAnnotationState,
+  ensureAnnotationCacheAvailability,
   handleAnnotationLayerAction,
   handleBuildAnalysisCorpus,
   initialiseAnalysisBuildState,
@@ -40,8 +48,6 @@ import {
   handleFrequencyTableKeydown,
   openFrequencyFilesModal,
   refreshFrequencyPage,
-  renderFrequencyList,
-  resetFrequencyCorpusState,
   scheduleFrequencyDocumentsRefresh,
   scheduleFrequencyRefresh,
   selectAllFrequencyFiles,
@@ -60,8 +66,10 @@ import {
   handleConcordanceCollocationSortClick,
   handleConcordanceCollocationsShowMore,
   handleConcordancePositionProfileModeClick,
+  markConcordanceCollocationsForAggregationChange,
   syncConcordanceCollocationStopwordsToggle,
 } from "./concordance/collocations";
+import { initTextChoice, textChoice } from "./scope";
 import {
   handleConcordanceExpansionEscape,
   handleConcordancePageSizeChange,
@@ -75,20 +83,23 @@ import {
   handleClearConcordanceLinesContextFilter,
   handleConcordanceQueryInput,
   initialiseConcordanceState,
+  refreshConcordance,
+  resetConcordanceForFrequencyScopeChange,
   renderConcordance,
   runConcordanceSearch,
 } from "./concordance/shared";
 
-/** The elements that scroll in each view. Words and Search share the scroll of Analyse. */
+/** The elements that scroll in each view. */
 const VIEW_SCROLLERS: Record<ViewId, HTMLElement[]> = {
   prepare: [],
   corpus: [dom.corpusView],
-  words: [dom.analyseWorkbench, dom.frequencyTableWrap],
+  words: [dom.wordsView],
   search: [dom.analyseWorkbench],
 };
 
 const viewScrollPositions = new Map<ViewId, number[]>();
 let corpusScreen: CorpusScreen | null = null;
+let wordsScreen: WordsScreen | null = null;
 
 export function pluralise(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
@@ -206,8 +217,9 @@ function renderProjectSummary(): void {
 }
 
 /** Open Search with a word or phrase already searched. */
-function searchFor(query: string): void {
+function searchFor(query: string, caseSensitive = false): void {
   dom.concordanceQueryInput.value = query;
+  dom.concordanceCaseSensitiveInput.checked = caseSensitive;
   showView("search");
   runConcordanceSearch();
   dom.concordanceQueryInput.focus();
@@ -230,18 +242,69 @@ export function renderCorpusView(): void {
   corpusScreen ??= new CorpusScreen(dom.corpusView, {
     build: () => void handleBuildAnalysisCorpus(),
     openPrepare: () => showView("prepare"),
-    search: searchFor,
+    search: (query) => searchFor(query),
     openText,
+    chooseSubcorpus: (index) => {
+      if (textChoice.scope.subcorpus === index) textChoice.chooseWhole();
+      else textChoice.chooseSubcorpus(index);
+    },
   });
   corpusScreen.render({
     name: state.activeProject?.name ?? "",
     description: state.activeProject?.description ?? null,
+    subcorpus: textChoice.scope.subcorpus,
+    whole: textChoice.scope.ids === null,
+    ...analysisScreenState(),
+  });
+}
+
+function analysisScreenState(): AnalysisScreenState {
+  return {
     overview: state.analysisCorpus,
     config: state.analysisConfig,
     stale: analysisIsStale(),
     notice: currentAnalysisNotice()?.message ?? null,
     ...analysisBuildState(),
+  };
+}
+
+/** Bring Words up to date if it is open. It is drawn when it is opened otherwise. */
+export function renderWordsView(): void {
+  if (state.activeView !== "words") return;
+  ensureAnnotationCacheAvailability(state.analysisCorpus);
+  wordsScreen ??= new WordsScreen(dom.wordsView, {
+    build: () => void handleBuildAnalysisCorpus(),
+    openPrepare: () => showView("prepare"),
+    search: searchFor,
+    annotate: () => void handleAnnotationLayerAction(),
   });
+  wordsScreen.render({
+    ...analysisScreenState(),
+    run: currentAnalysisRun(),
+    build: {
+      config: state.analysisConfig!,
+      corpusVersion: state.currentCorpusVersion,
+      language: activeProjectLanguageCode(),
+      ask: askAnalysis,
+    },
+    scope: textChoice.scope,
+    subcorpora: textChoice.subcorpora,
+    annotation: currentAnnotationState(),
+    languages: analysedLanguages(),
+  });
+}
+
+let askedScope = textChoice.scope;
+
+/** Both screens ask their questions again about the texts that are now chosen. */
+function handleTextChoice(): void {
+  if (state.activeView === "corpus") renderCorpusView();
+  renderWordsView();
+  if (!state.analysisCorpus || askedScope === textChoice.scope) return;
+  askedScope = textChoice.scope;
+  resetConcordanceForFrequencyScopeChange();
+  markConcordanceCollocationsForAggregationChange();
+  if (dom.concordanceQueryInput.value.trim() !== "") void refreshConcordance();
 }
 
 /** Render the view that is open. The others render when opened. */
@@ -251,32 +314,36 @@ export function renderAnalyseWorkbench(): void {
     renderCorpusView();
     return;
   }
+  if (state.activeView === "words") {
+    renderWordsView();
+    return;
+  }
   renderAnalyseStatus();
   renderAnalysisNotice();
   renderProjectSummary();
-  switch (state.activeView) {
-    case "words": return renderFrequencyList();
-    case "search": return renderConcordance();
-  }
+  renderConcordance();
 }
 
 function showView(view: ViewId): void {
   viewScrollPositions.set(state.activeView, VIEW_SCROLLERS[state.activeView].map((element) => element.scrollTop));
   state.activeView = view;
 
-  const analyseIsActive = view === "words" || view === "search";
+  const analyseIsActive = view === "search";
   dom.prepareWorkbench.classList.toggle("hidden", view !== "prepare");
   dom.corpusView.classList.toggle("hidden", view !== "corpus");
+  dom.wordsView.classList.toggle("hidden", view !== "words");
   dom.analyseWorkbench.classList.toggle("hidden", !analyseIsActive);
   dom.prepareWorkbench.setAttribute("aria-hidden", String(view !== "prepare"));
   dom.corpusView.setAttribute("aria-hidden", String(view !== "corpus"));
+  dom.wordsView.setAttribute("aria-hidden", String(view !== "words"));
   dom.analyseWorkbench.setAttribute("aria-hidden", String(!analyseIsActive));
-  dom.frequencySection.classList.toggle("hidden", view !== "words");
+  dom.frequencySection.classList.add("hidden");
   dom.concordanceSection.classList.toggle("hidden", view !== "search");
 
   const projectOpen = !dom.projectWorkspace.classList.contains("hidden");
   renderViewNavigation(projectOpen ? view : null);
   refreshPrepareCockpit();
+  if (view === "words") wordsScreen?.opened();
   if (view !== "prepare") renderAnalyseWorkbench();
 
   const positions = viewScrollPositions.get(view) ?? [];
@@ -288,7 +355,8 @@ function showView(view: ViewId): void {
 /** Return to Prepare with nothing remembered, for a project that has just opened or closed. */
 export function resetWorkbench(): void {
   resetAnalysisBuildStateForWorkbench();
-  resetFrequencyCorpusState();
+  analysisReplaced();
+  wordsScreen?.reset();
   showView("prepare");
   viewScrollPositions.clear();
 }
@@ -397,6 +465,8 @@ export function initWorkbenches(): void {
   dom.frequencyFilesCloseButton.addEventListener("click", closeFrequencyFilesModal);
   document.addEventListener("keydown", handleFrequencyModalKeydown);
 
+  initTextChoice();
+  textChoice.onChange(handleTextChoice);
   void initialiseAnalysisBuildState();
   void initialiseConcordanceState();
 }
