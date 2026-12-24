@@ -1,4 +1,5 @@
 pub(crate) mod exclusions;
+pub(crate) mod settings;
 use crate::runtime::sync::write_recover;
 use corpuswright_core::corpus::{ScanReport, load_files, scan_directory};
 use corpuswright_core::preparation::cleaning::PdfOcrQuality;
@@ -1073,6 +1074,7 @@ fn active_project_from_manifest(
         })
         .collect();
 
+    settings::load_prepare_settings(&actual_root)?;
     let set = corpuswright_core::preparation::exclusions::load_exclusions(
         &actual_root,
         manifest.project_version >= 3,
@@ -1123,6 +1125,107 @@ mod tests {
 
     fn create_project(root: &Path) -> ActiveProject {
         create_corpus_project_command(create_request(root)).unwrap()
+    }
+
+    #[test]
+    fn preparation_settings_round_trip_without_changing_project_version() {
+        use corpuswright_core::preparation::cleaning::CleaningConfig;
+        use corpuswright_core::preparation::exclusions::{
+            PreparationExclusionSet, save_exclusions,
+        };
+
+        for version in [1, 2, 3] {
+            let root = unique_temp_dir("preparation-settings");
+            create_project(&root);
+            let manifest_path = manifest_path_for_root(&root);
+            let mut manifest = read_manifest(&manifest_path).unwrap();
+            manifest.project_version = version;
+            write_manifest(&manifest_path, &manifest).unwrap();
+            if version == 3 {
+                save_exclusions(&root, &PreparationExclusionSet::default()).unwrap();
+            }
+            let before = fs::read(&manifest_path).unwrap();
+            let root_path = path_to_string(&root);
+            let settings_path = root.join(PROJECT_DIR).join("prepare-settings.json");
+            assert!(
+                settings::read_prepare_settings_command(root_path.clone())
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(!settings_path.exists());
+
+            let mut config = CleaningConfig {
+                lowercase: true,
+                remove_patterns: vec!["notice".into()],
+                prepare_exclusions_digest: Some("separately persisted".into()),
+                ..CleaningConfig::default()
+            };
+            settings::save_prepare_settings_command(root_path.clone(), config.clone()).unwrap();
+            config.prepare_exclusions_digest = None;
+            assert_eq!(
+                settings::read_prepare_settings_command(root_path.clone()).unwrap(),
+                Some(config.clone())
+            );
+            let opened = open_corpus_project_command(root_path.clone()).unwrap();
+            assert_eq!(opened.project_version, version);
+            assert_eq!(fs::read(&manifest_path).unwrap(), before);
+            let json: serde_json::Value =
+                serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
+            assert_eq!(json["version"], 1);
+            assert!(
+                json["cleaning_config"]
+                    .get("prepare_exclusions_digest")
+                    .is_none()
+            );
+
+            config.lowercase = false;
+            settings::save_prepare_settings_command(root_path.clone(), config.clone()).unwrap();
+            assert_eq!(
+                settings::read_prepare_settings_command(root_path).unwrap(),
+                Some(config)
+            );
+            cleanup(&root);
+        }
+    }
+
+    #[test]
+    fn damaged_and_newer_preparation_settings_cannot_be_opened_or_replaced() {
+        use corpuswright_core::preparation::cleaning::CleaningConfig;
+
+        let root = unique_temp_dir("invalid-preparation-settings");
+        create_project(&root);
+        let root_path = path_to_string(&root);
+        let path = root.join(PROJECT_DIR).join("prepare-settings.json");
+        for (contents, message) in [
+            (r#"{damaged"#, "damaged"),
+            (r#"{"version":1,"cleaning_config":null}"#, "damaged"),
+            (
+                r#"{"version":2}"#,
+                "Unsupported preparation settings version: 2",
+            ),
+        ] {
+            fs::write(&path, contents).unwrap();
+            assert!(
+                open_corpus_project_command(root_path.clone())
+                    .unwrap_err()
+                    .contains(message)
+            );
+            assert!(
+                settings::read_prepare_settings_command(root_path.clone())
+                    .unwrap_err()
+                    .contains(message)
+            );
+            assert!(
+                settings::save_prepare_settings_command(
+                    root_path.clone(),
+                    CleaningConfig::default()
+                )
+                .unwrap_err()
+                .contains(message)
+            );
+            assert_eq!(fs::read_to_string(&path).unwrap(), contents);
+        }
+        cleanup(&root);
     }
 
     #[test]
