@@ -165,6 +165,10 @@ try {
         await save.click();
         const saved=await downloadPromise;
         assert.ok(saved.suggestedFilename().endsWith(".svg"));
+        assert.equal(await saved.failure(), null);
+        const exported = await readFile(await saved.path(), "utf8");
+        assert.match(exported, /<svg[\s>]/);
+        assert.ok(exported.includes("</svg>"));
         await f.locator('[data-view="words"]').click();
         if(engine==="chromium"&&corpus.id==="british-english") {
           await f.locator(".words-table tbody tr").first().waitFor();

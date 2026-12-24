@@ -20,10 +20,22 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
   if (command === "save_svg_file_command") {
     // Same file-name and document content contract as the desktop SAVE command.
     const { svg, suggestedName, contents, path } = args ?? {};
-    const url = URL.createObjectURL(new Blob([String(svg ?? contents ?? args?.content ?? "")], {type:"image/svg+xml"}));
-    const anchor = document.createElement("a");
-    anchor.href = url; anchor.download = String(suggestedName ?? path ?? "corpuswright.svg");
-    anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0);
+    // The workbench is embedded in a same-origin frame. Firefox and WebKit
+    // treat a blob navigation inside the frame as a frame-src violation.
+    // Download from the containing document instead, without changing CSP.
+    const target = window.parent as Window & typeof globalThis;
+    const url = target.URL.createObjectURL(new target.Blob(
+      [String(svg ?? contents ?? args?.content ?? "")], {type:"image/svg+xml"},
+    ));
+    const anchor = target.document.createElement("a");
+    anchor.href = url;
+    anchor.download = String(suggestedName ?? path ?? "corpuswright.svg");
+    target.document.body.append(anchor);
+    anchor.click();
+    target.setTimeout(() => {
+      anchor.remove();
+      target.URL.revokeObjectURL(url);
+    }, 1000);
     return undefined as T;
   }
   if (command.startsWith("cancel_")) return undefined as T;
