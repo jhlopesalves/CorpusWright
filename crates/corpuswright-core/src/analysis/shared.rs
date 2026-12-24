@@ -11,7 +11,7 @@ pub(super) const ANNOTATED_DP_BROADLY_DISPERSED_MAX: f64 = 0.30;
 /// Upper fixed DP reference used for literal interval labels.
 pub(super) const ANNOTATED_DP_HIGHLY_CONCENTRATED_MIN: f64 = 0.70;
 
-use crate::analysis::frequency::case_fold_surface;
+use crate::text::tokenisation::type_key;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StopwordLanguage {
@@ -39,7 +39,7 @@ fn load_stopword_set(raw: &str) -> HashSet<String> {
     raw.lines()
         .map(|line| line.trim())
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(case_fold_surface)
+        .map(|line| type_key(line, true))
         .collect()
 }
 
@@ -53,7 +53,7 @@ pub(super) static STOPWORDS_PT: LazyLock<HashSet<String>> =
     LazyLock::new(|| load_stopword_set(include_str!("../../resources/stopwords/pt.txt")));
 
 pub(super) fn stopword_matches(value: &str, language: StopwordLanguage) -> bool {
-    let folded = case_fold_surface(value);
+    let folded = type_key(value, true);
     match language {
         StopwordLanguage::English => STOPWORDS_EN.contains(&folded),
         StopwordLanguage::French => STOPWORDS_FR.contains(&folded),
@@ -116,5 +116,9 @@ mod tests {
         // Case folding works
         assert!(stopword_matches("THE", StopwordLanguage::English));
         assert!(stopword_matches("Le", StopwordLanguage::French));
+
+        // Either apostrophe works
+        assert!(stopword_matches("don't", StopwordLanguage::English));
+        assert!(stopword_matches("Don’t", StopwordLanguage::English));
     }
 }

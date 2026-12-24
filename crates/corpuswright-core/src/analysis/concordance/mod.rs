@@ -7,7 +7,7 @@
 pub mod index;
 
 use super::build::AnalysisDocumentSelection;
-use super::frequency::{annotated_dispersion_label, case_fold_surface};
+use super::frequency::annotated_dispersion_label;
 use super::shared::MAX_QUERY_WINDOW;
 use crate::analysis::concordance::index::{
     InMemoryIndexStore, IndexStore, SurfaceIndexBuilder, SurfaceIndexCacheLoad,
@@ -16,7 +16,7 @@ use crate::analysis::concordance::index::{
     materialize_surface_index_kwic_row, write_surface_index_cache,
 };
 use crate::text::tokenisation::{
-    Token, TokenizationConfig, TokenizationManifest, tokenize, visit_tokens,
+    Token, TokenizationConfig, TokenizationManifest, tokenize, type_key, visit_tokens,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -613,20 +613,16 @@ fn concordance_distribution_limit(limit: usize) -> usize {
 }
 
 pub(crate) fn concordance_key(value: &str, case_sensitive: bool) -> String {
-    if case_sensitive {
-        value.to_string()
-    } else {
-        case_fold_surface(value)
-    }
+    type_key(value, !case_sensitive)
 }
 
 fn concordance_surface_matches_key(surface: &str, key: &str, case_sensitive: bool) -> bool {
-    if case_sensitive {
+    if !surface.is_ascii() {
+        concordance_key(surface, case_sensitive) == key
+    } else if case_sensitive {
         surface == key
-    } else if surface.is_ascii() && key.is_ascii() {
-        surface.eq_ignore_ascii_case(key)
     } else {
-        case_fold_surface(surface) == key
+        surface.eq_ignore_ascii_case(key)
     }
 }
 
@@ -1639,7 +1635,7 @@ fn search_concordance_documents_index_from_store(
                 records[candidate.token_ordinal_in_document..node_end]
                     .iter()
                     .map(|record| {
-                        store.surface_for_record(record).ok_or({
+                        store.concordance_key_for_record(record, true).ok_or({
                             ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
                                 document_id: candidate.document_id,
                                 token_ordinal_in_document: candidate.token_ordinal_in_document,
@@ -2290,7 +2286,7 @@ fn process_streaming_scan_candidate(
         Some(
             (token_index..node_end)
                 .filter_map(|index| streaming_scan_token(buffer, buffer_start, index))
-                .map(|token| token.surface)
+                .map(|token| concordance_key(token.surface, true))
                 .collect::<Vec<_>>()
                 .join(" "),
         )

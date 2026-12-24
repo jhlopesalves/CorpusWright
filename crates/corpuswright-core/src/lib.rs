@@ -108,6 +108,6 @@ pub use text::language::{
 };
 pub use text::profile::{CandidateTextProfile, CandidateTextSignalLabel};
 pub use text::tokenisation::{
-    TOKENIZER_ID, TOKENIZER_VERSION, Token, TokenKind, TokenizationConfig, TokenizationManifest,
-    UnicodeNormalizationForm, tokenize,
+    TOKENIZER_ID, TOKENIZER_VERSION, TYPE_KEY_VERSION, Token, TokenKind, TokenizationConfig,
+    TokenizationManifest, UnicodeNormalizationForm, tokenize,
 };

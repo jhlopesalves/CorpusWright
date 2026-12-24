@@ -173,3 +173,6 @@ pub(crate) fn aggregate_concordance_collocations_documents_routed(
 
 #[cfg(test)]
 mod test_support;
+
+#[cfg(test)]
+mod type_key_tests;

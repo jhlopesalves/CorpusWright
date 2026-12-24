@@ -382,6 +382,7 @@ pub fn export_corpus(
             }),
         decode_policy_version: DECODE_POLICY_VERSION,
         tokenization: crate::text::tokenisation::TokenizationManifest::default(),
+        type_key_version: Some(crate::text::tokenisation::TYPE_KEY_VERSION),
         files: exported_files.clone(),
     };
 
@@ -1143,6 +1144,13 @@ mod tests {
             manifest.tokenization.config,
             crate::text::tokenisation::TokenizationConfig::default()
         );
+        assert_eq!(manifest.type_key_version, Some(2));
+
+        let mut older = serde_json::to_value(&manifest).unwrap();
+        older.as_object_mut().unwrap().remove("type_key_version");
+        let older: ExportManifest = serde_json::from_value(older).unwrap();
+        assert_eq!(older.type_key_version, None);
+        assert_eq!(older.tokenization, manifest.tokenization);
     }
 
     #[test]

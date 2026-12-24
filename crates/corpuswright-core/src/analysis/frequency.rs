@@ -14,13 +14,13 @@ use super::shared::{
     StopwordLanguage, stopword_matches,
 };
 use crate::annotation::UniversalPos;
+use crate::text::tokenisation::type_key;
 use regex::{Regex, RegexBuilder};
 use rust_stemmers::{Algorithm, Stemmer};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use ts_rs::TS;
-use unicode_normalization::UnicodeNormalization;
 
 pub(super) const ANNOTATED_FREQUENCY_UNAVAILABLE_MESSAGE: &str =
     "Build the annotation cache to enable lemma and POS frequency.";
@@ -306,10 +306,6 @@ fn token_matches_class(token: &str, filter: FrequencyTokenClass) -> bool {
     }
 }
 
-pub(super) fn case_fold_surface(value: &str) -> String {
-    value.nfc().collect::<String>().to_lowercase()
-}
-
 fn stemming_algorithm(language: Option<&str>) -> Option<Algorithm> {
     match language.map(str::trim).filter(|value| !value.is_empty()) {
         Some(value) => match value.to_ascii_lowercase().as_str() {
@@ -417,14 +413,10 @@ fn selected_documents_have_annotation(corpus: &AnalysisCorpus, selected: &[bool]
 fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> String {
     match grouping.group_by {
         FrequencyGroupMode::Surface | FrequencyGroupMode::Lemma => {
-            if grouping.case_fold {
-                case_fold_surface(surface)
-            } else {
-                surface.to_string()
-            }
+            type_key(surface, grouping.case_fold)
         }
         FrequencyGroupMode::Stem => {
-            let folded = case_fold_surface(surface);
+            let folded = type_key(surface, true);
             grouping
                 .stemmer
                 .as_ref()
@@ -440,13 +432,7 @@ fn annotated_frequency_group_key(
     grouping: &ResolvedFrequencyGrouping,
 ) -> String {
     match grouping.group_by {
-        FrequencyGroupMode::Lemma => {
-            if grouping.case_fold {
-                case_fold_surface(lemma)
-            } else {
-                lemma.to_string()
-            }
-        }
+        FrequencyGroupMode::Lemma => type_key(lemma, grouping.case_fold),
         _ => frequency_group_key(surface, grouping),
     }
 }
@@ -540,11 +526,14 @@ impl<'query> FrequencyTermRules<'query> {
         }
     }
 
-    /// Returns the token under which the term is shown, or `None` when its surface is outside the
-    /// token class.
+    /// Returns the token under which the term is shown, or `None` when its form is outside the
+    /// token class. The class is read from the key, so that all the forms of a type share it.
     pub(super) fn group_key(&self, corpus: &AnalysisCorpus, term: FrequencyTerm) -> Option<String> {
         let surface = &corpus.surface_terms[term.surface_term_id as usize].token;
-        if !token_matches_class(surface, self.token_class) {
+        if !token_matches_class(
+            &type_key(surface, self.grouping.case_fold),
+            self.token_class,
+        ) {
             return None;
         }
         Some(match term.lemma_id {
@@ -638,18 +627,14 @@ impl AnnotatedTextMatch {
             return Ok(Self::Empty);
         }
         if match_mode == FrequencyMatchMode::Regex {
-            return RegexBuilder::new(query)
+            return RegexBuilder::new(&type_key(query, false))
                 .case_insensitive(case_fold)
                 .build()
                 .map(Self::Regex)
                 .map_err(|_| "Invalid regex pattern.".to_string());
         }
         Ok(Self::Literal {
-            needle: if case_fold {
-                case_fold_surface(query)
-            } else {
-                query.to_string()
-            },
+            needle: type_key(query, case_fold),
             match_mode,
             case_fold,
         })
@@ -663,11 +648,7 @@ impl AnnotatedTextMatch {
                 match_mode,
                 case_fold,
             } => {
-                let value = if *case_fold {
-                    case_fold_surface(value)
-                } else {
-                    value.to_string()
-                };
+                let value = type_key(value, *case_fold);
                 match match_mode {
                     FrequencyMatchMode::Contains => value.contains(needle),
                     FrequencyMatchMode::Exact => value == *needle,
@@ -677,7 +658,7 @@ impl AnnotatedTextMatch {
                     }
                 }
             }
-            Self::Regex(regex) => regex.is_match(value),
+            Self::Regex(regex) => regex.is_match(&type_key(value, false)),
         }
     }
 }
@@ -828,15 +809,25 @@ fn lemma_pos_frequency_rows(
     selected_document_count: usize,
     total_tokens: u64,
 ) -> Vec<LexFrequencyRow> {
-    let mut groups = HashMap::<(u32, UniversalPos), AnnotatedFrequencyAccumulator>::new();
+    // Lemmas are compared by their key with case, so two apostrophes do not make two rows.
+    let lemma_keys = corpus
+        .lemma_table
+        .entries()
+        .iter()
+        .map(|lemma| type_key(lemma, false))
+        .collect::<Vec<_>>();
+    let mut groups = HashMap::<(&str, UniversalPos), AnnotatedFrequencyAccumulator>::new();
     for document in corpus
         .documents
         .iter()
         .filter(|document| selected[document.summary.id])
     {
         for count in &document.annotated_term_counts {
+            let Some(lemma) = lemma_keys.get(count.lemma_id as usize) else {
+                continue;
+            };
             groups
-                .entry((count.lemma_id, count.upos))
+                .entry((lemma, count.upos))
                 .or_default()
                 .add(document.summary.id, count.count);
         }
@@ -844,11 +835,10 @@ fn lemma_pos_frequency_rows(
 
     groups
         .into_iter()
-        .filter_map(|((lemma_id, upos), group)| {
+        .filter_map(|((lemma, upos), group)| {
             if group.raw == 0 {
                 return None;
             }
-            let lemma = corpus.lemma_table.lookup(lemma_id)?.to_string();
             let raw = group.raw;
             let document_counts = group.sorted_document_counts();
             let stats = frequency_distribution_stats(
@@ -858,7 +848,7 @@ fn lemma_pos_frequency_rows(
                 total_tokens,
             );
             Some(LexFrequencyRow {
-                lemma,
+                lemma: lemma.to_string(),
                 upos: upos.as_upos_str().to_string(),
                 raw: stats.raw,
                 per_10k: stats.per_10k,

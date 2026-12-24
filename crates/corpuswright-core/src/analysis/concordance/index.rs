@@ -12,7 +12,8 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use std::time::Instant;
 
-pub const INDEX_SCHEMA_VERSION: u32 = 4;
+/// Increment when the layout of the store or the rule of the keys changes: the store holds keys.
+pub const INDEX_SCHEMA_VERSION: u32 = 5;
 pub const SURFACE_INDEX_CACHE_FILE_VERSION: u32 = 2;
 
 const SURFACE_INDEX_CACHE_MAGIC: &[u8; 8] = b"CWIIDX02";
@@ -157,6 +158,7 @@ impl SurfaceIndexResourceEstimate {
 pub struct SurfaceIndexBuildStats {
     pub total_documents: u64,
     pub total_tokens: u64,
+    /// Surfaces as written, with any key with case that no token is written as.
     pub distinct_surfaces: u64,
     pub distinct_normalised_keys: u64,
     pub maximum_staged_prepared_text_bytes: u64,
@@ -392,6 +394,9 @@ pub struct InMemoryIndexStore {
     surface_symbols: Vec<String>,
     normalised_symbols: Vec<String>,
     surface_to_normalised: Vec<u32>,
+    /// For each surface, the ID of its key with case, which is itself a surface symbol. Most
+    /// surfaces are their own key.
+    surface_to_exact: Vec<u32>,
     token_surface_ids: Vec<u32>,
     postings_offsets: Vec<u64>,
     postings_positions: Vec<u32>,
@@ -630,6 +635,11 @@ impl InMemoryIndexStore {
 
         let normalised = concordance_key(symbol, false);
         let normalised_id = self.intern_normalised(&normalised)?;
+        // The key of a key is itself, so this goes no further than one level.
+        let exact = concordance_key(symbol, true);
+        let exact_id = (exact != symbol)
+            .then(|| self.intern_surface(&exact))
+            .transpose()?;
         let id = u32::try_from(self.surface_symbols.len()).map_err(|_| {
             SurfaceIndexError::Allocation("surface symbol table exceeds u32 capacity".to_string())
         })?;
@@ -639,9 +649,11 @@ impl InMemoryIndexStore {
             1,
             "surface normalisation map",
         )?;
+        try_reserve(&mut self.surface_to_exact, 1, "surface key map")?;
         self.surface_symbols
             .push(fallible_string_clone(symbol, "interned symbol")?);
         self.surface_to_normalised.push(normalised_id);
+        self.surface_to_exact.push(exact_id.unwrap_or(id));
 
         if !self.surface_ids_by_hash.contains_key(&hash) {
             self.surface_ids_by_hash
@@ -776,6 +788,7 @@ impl InMemoryIndexStore {
     /// maps as well as the two corpus-sized `u32` arrays.
     pub fn fixed_array_bytes(&self) -> u64 {
         (self.surface_to_normalised.len() * std::mem::size_of::<u32>()
+            + self.surface_to_exact.len() * std::mem::size_of::<u32>()
             + self.token_surface_ids.len() * std::mem::size_of::<u32>()
             + self.postings_offsets.len() * std::mem::size_of::<u64>()
             + self.postings_positions.len() * std::mem::size_of::<u32>()) as u64
@@ -851,6 +864,7 @@ impl InMemoryIndexStore {
 
     fn has_valid_internal_references(&self) -> bool {
         if self.surface_to_normalised.len() != self.surface_symbols.len()
+            || self.surface_to_exact.len() != self.surface_symbols.len()
             || self.postings_offsets.len() != self.normalised_symbols.len().saturating_add(1)
             || self.postings_positions.len() != self.token_surface_ids.len()
             || self
@@ -875,6 +889,10 @@ impl InMemoryIndexStore {
                 .surface_to_normalised
                 .iter()
                 .any(|id| *id as usize >= self.normalised_symbols.len())
+            || self
+                .surface_to_exact
+                .iter()
+                .any(|id| self.surface_to_exact.get(*id as usize) != Some(id))
             || self
                 .token_surface_ids
                 .iter()
@@ -957,7 +975,14 @@ impl IndexStore for InMemoryIndexStore {
     }
 
     fn indexed_exact_terms<'store>(&'store self) -> Box<dyn Iterator<Item = &'store str> + 'store> {
-        Box::new(self.surface_symbols.iter().map(String::as_str))
+        Box::new(
+            self.surface_symbols
+                .iter()
+                .zip(self.surface_to_exact.iter().enumerate())
+                .filter_map(|(symbol, (index, &exact_id))| {
+                    (exact_id as usize == index).then_some(symbol.as_str())
+                }),
+        )
     }
 
     fn indexed_documents<'store>(
@@ -980,14 +1005,8 @@ impl IndexStore for InMemoryIndexStore {
         record: &SurfaceIndexTokenRecord,
         case_sensitive: bool,
     ) -> Option<&'store str> {
-        if case_sensitive {
-            self.surface_for_record(record)
-        } else {
-            let normalised_id = *self.surface_to_normalised.get(*record as usize)?;
-            self.normalised_symbols
-                .get(normalised_id as usize)
-                .map(String::as_str)
-        }
+        let symbol_id = self.concordance_symbol_id_for_record(record, case_sensitive)?;
+        self.concordance_symbol_for_id(symbol_id, case_sensitive)
     }
 
     fn concordance_symbol_id_for_record(
@@ -995,11 +1014,12 @@ impl IndexStore for InMemoryIndexStore {
         record: &SurfaceIndexTokenRecord,
         case_sensitive: bool,
     ) -> Option<u32> {
-        if case_sensitive {
-            self.surface_symbols.get(*record as usize).map(|_| *record)
+        let symbol_ids = if case_sensitive {
+            &self.surface_to_exact
         } else {
-            self.surface_to_normalised.get(*record as usize).copied()
-        }
+            &self.surface_to_normalised
+        };
+        symbol_ids.get(*record as usize).copied()
     }
 
     fn concordance_symbol_id(&self, key: &str, case_sensitive: bool) -> Option<u32> {
@@ -1027,7 +1047,7 @@ impl IndexStore for InMemoryIndexStore {
         case_sensitive: bool,
     ) -> Box<dyn Iterator<Item = &'store str> + 'store> {
         if case_sensitive {
-            Box::new(self.surface_symbols.iter().map(String::as_str))
+            self.indexed_exact_terms()
         } else {
             Box::new(self.normalised_symbols.iter().map(String::as_str))
         }
@@ -1475,7 +1495,11 @@ pub fn write_surface_index_cache(
     for symbol in &store.normalised_symbols {
         write_cache_string(&mut writer, symbol)?;
     }
-    for &value in &store.surface_to_normalised {
+    for &value in store
+        .surface_to_normalised
+        .iter()
+        .chain(&store.surface_to_exact)
+    {
         write_cache_u32(&mut writer, value)?;
     }
     for &value in &store.token_surface_ids {
@@ -1583,7 +1607,7 @@ fn read_surface_index_cache(
         return Err(CacheReadFailure::Invalid);
     }
     let fixed_bytes = surface_map_count
-        .checked_mul(4)
+        .checked_mul(8)
         .and_then(|value| value.checked_add(token_count.checked_mul(4)?))
         .and_then(|value| value.checked_add(offset_count.checked_mul(8)?))
         .and_then(|value| value.checked_add(position_count.checked_mul(4)?))
@@ -1660,6 +1684,7 @@ fn read_surface_index_cache(
         &mut store.surface_to_normalised,
         surface_map_count,
     )?;
+    read_cache_u32_vec(&mut reader, &mut store.surface_to_exact, surface_map_count)?;
     read_cache_u32_vec(&mut reader, &mut store.token_surface_ids, token_count)?;
     read_cache_u64_vec(&mut reader, &mut store.postings_offsets, offset_count)?;
     read_cache_u32_vec(&mut reader, &mut store.postings_positions, position_count)?;

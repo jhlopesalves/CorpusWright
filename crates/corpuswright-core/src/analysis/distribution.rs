@@ -9,6 +9,7 @@ use super::frequency::{
     FrequencyTermRules, FrequencyTokenClass, SortDirection,
 };
 use super::shared::MAX_QUERY_WINDOW;
+use crate::text::tokenisation::type_key;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use ts_rs::TS;
@@ -286,6 +287,18 @@ pub fn query_annotated_term_distribution(
 ) -> TermDistributionPage {
     let (selected, selected_count) = selected_document_mask(corpus, &query.selection);
     let mut counts = HashMap::<usize, u64>::new();
+    let lemma_matches = match &query.selector {
+        AnnotatedTermSelector::Pos { .. } => Vec::new(),
+        AnnotatedTermSelector::LemmaPos { lemma, .. } => {
+            let key = type_key(lemma, false);
+            corpus
+                .lemma_table
+                .entries()
+                .iter()
+                .map(|candidate| type_key(candidate, false) == key)
+                .collect::<Vec<_>>()
+        }
+    };
 
     for document in corpus
         .documents
@@ -295,12 +308,12 @@ pub fn query_annotated_term_distribution(
         for annotated_count in &document.annotated_term_counts {
             let matches = match &query.selector {
                 AnnotatedTermSelector::Pos { upos } => annotated_count.upos.matches_filter(upos),
-                AnnotatedTermSelector::LemmaPos { lemma, upos } => {
+                AnnotatedTermSelector::LemmaPos { upos, .. } => {
                     annotated_count.upos.matches_filter(upos)
-                        && corpus
-                            .lemma_table
-                            .lookup(annotated_count.lemma_id)
-                            .is_some_and(|candidate| candidate == lemma)
+                        && lemma_matches
+                            .get(annotated_count.lemma_id as usize)
+                            .copied()
+                            .unwrap_or_default()
                 }
             };
             if matches {
