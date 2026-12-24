@@ -19,6 +19,7 @@ mod input;
 mod overview;
 mod overview_distribution;
 mod shared;
+mod term_forms;
 mod vocabulary;
 
 pub(crate) use build::compare_document_records;
@@ -94,7 +95,9 @@ pub use frequency::{
 };
 
 pub use group_frequency::{
-    GroupFrequencyQuery, GroupFrequencyResult, GroupFrequencyRow, query_group_frequencies,
+    AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult, GroupFrequencyQuery,
+    GroupFrequencyResult, GroupFrequencyRow, query_annotated_group_frequencies,
+    query_group_frequencies,
 };
 
 pub use overview::{
@@ -116,6 +119,11 @@ pub use overview_distribution::{
     OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
     query_overview_distribution, query_overview_distribution_evidence,
+};
+
+pub use term_forms::{
+    FrequencyRowQuery, FrequencyRowSelector, TermForm, TermForms, TermTopDocuments,
+    query_term_forms, query_term_top_documents,
 };
 
 pub use vocabulary::{VocabularyMap, query_vocabulary_map};

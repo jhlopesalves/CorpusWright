@@ -1,12 +1,15 @@
 //! Counts the terms of the frequency list in each document group.
 
 use super::build::{AnalysisCorpus, AnalysisDocumentSelection};
+use super::distribution::AnnotatedTermSelector;
 use super::document_groups::query_document_groups;
 use super::frequency::{
     FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyQuery, FrequencySortKey,
     FrequencyTerm, FrequencyTermRules, FrequencyTokenClass, SortDirection,
 };
 use super::shared::MAX_QUERY_WINDOW;
+use crate::annotation::UniversalPos;
+use crate::text::tokenisation::type_key;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use ts_rs::TS;
@@ -124,6 +127,94 @@ pub fn query_group_frequencies(
             .collect(),
         notices: rules.grouping.notices,
     })
+}
+
+/// Rows of the lists of lemmas and of parts of speech to count in each document group.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AnnotatedGroupFrequencyQuery {
+    /// Rows as the lists show them, at most 500.
+    pub rows: Vec<AnnotatedTermSelector>,
+}
+
+/// Counts by group for the requested rows, in the order of the request.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AnnotatedGroupFrequencyResult {
+    /// For each row, one count per group in the order of [`query_document_groups`]. They add up to
+    /// the frequency that the list shows without a document selection.
+    #[ts(type = "Array<Array<number>>")]
+    pub counts: Vec<Vec<u64>>,
+}
+
+/// Counts lemmas and parts of speech in each document group. A row that the list does not show has
+/// zeros, and a corpus without groups gives rows without counts.
+///
+/// # Errors
+///
+/// Returns an error when the query asks for more than 500 rows.
+pub fn query_annotated_group_frequencies(
+    corpus: &AnalysisCorpus,
+    query: &AnnotatedGroupFrequencyQuery,
+) -> Result<AnnotatedGroupFrequencyResult, String> {
+    if query.rows.len() > MAX_QUERY_WINDOW {
+        return Err(format!(
+            "Counts by group are limited to {MAX_QUERY_WINDOW} rows at a time."
+        ));
+    }
+    let groups = query_document_groups(corpus);
+    let mut counts = vec![vec![0; groups.len()]; query.rows.len()];
+    let mut rows_by_pos = HashMap::<UniversalPos, Vec<usize>>::new();
+    let mut rows_by_lemma = HashMap::<(String, UniversalPos), Vec<usize>>::new();
+    for (index, row) in query.rows.iter().enumerate() {
+        let (lemma, upos) = match row {
+            AnnotatedTermSelector::Pos { upos } => (None, upos),
+            AnnotatedTermSelector::LemmaPos { lemma, upos } => (Some(lemma), upos),
+        };
+        let Some(upos) = UniversalPos::from_known_upos(upos) else {
+            continue;
+        };
+        match lemma {
+            Some(lemma) => rows_by_lemma
+                .entry((type_key(lemma, false), upos))
+                .or_default(),
+            None => rows_by_pos.entry(upos).or_default(),
+        }
+        .push(index);
+    }
+    let lemma_keys = corpus
+        .lemma_table
+        .entries()
+        .iter()
+        .map(|lemma| type_key(lemma, false))
+        .collect::<Vec<_>>();
+    let mut rows_by_term = HashMap::<(u32, UniversalPos), Vec<usize>>::new();
+    for (group_index, group) in groups.iter().enumerate() {
+        for &document_id in &group.document_ids {
+            for term in &corpus.documents[document_id].annotated_term_counts {
+                let rows = rows_by_term
+                    .entry((term.lemma_id, term.upos))
+                    .or_insert_with(|| {
+                        let lemma = lemma_keys.get(term.lemma_id as usize);
+                        let by_lemma =
+                            lemma.and_then(|lemma| rows_by_lemma.get(&(lemma.clone(), term.upos)));
+                        rows_by_pos
+                            .get(&term.upos)
+                            .into_iter()
+                            .chain(by_lemma)
+                            .flatten()
+                            .copied()
+                            .collect()
+                    });
+                for &row in rows.iter() {
+                    counts[row][group_index] += term.count;
+                }
+            }
+        }
+    }
+    Ok(AnnotatedGroupFrequencyResult { counts })
 }
 
 #[cfg(test)]

@@ -83,6 +83,13 @@ impl UniversalPos {
         }
     }
 
+    /// Parses a label that a list shows. An unknown label is no part of speech, not the class of
+    /// the others.
+    pub fn from_known_upos(label: &str) -> Option<Self> {
+        let upos = Self::from_upos_str(label);
+        upos.matches_filter(label).then_some(upos)
+    }
+
     /// Returns true if this UPOS matches a filter string (case-insensitive).
     pub fn matches_filter(self, filter: &str) -> bool {
         self.as_upos_str().eq_ignore_ascii_case(filter.trim())
