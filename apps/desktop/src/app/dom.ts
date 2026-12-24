@@ -14,6 +14,7 @@ export const dom = {
   prepareWorkbench: getElement<HTMLElement>("prepare-workbench"),
   corpusView: getElement<HTMLElement>("corpus-view"),
   wordsView: getElement<HTMLElement>("words-view"),
+  searchView: getElement<HTMLElement>("search-view"),
   scopeAnchor: getElement<HTMLDivElement>("scope-anchor"),
   scopeButton: getElement<HTMLButtonElement>("scope-button"),
   scopeMenu: getElement<HTMLDivElement>("scope-menu"),

@@ -1,6 +1,6 @@
 import { expect } from "@wdio/globals";
 import { knownAnswers, twelveAnswers } from "../known-corpus.js";
-import { buildAnalysis, openProject, project, startApplication, twelve, view } from "./application.js";
+import { buildAnalysis, openProject, panes, project, startApplication, twelve, view } from "./application.js";
 
 const figure = (id: string) => $(`.corpus-figure[data-figure="${id}"]`);
 const tip = (id: string) => figure(id).$(".corpus-tip");
@@ -56,19 +56,19 @@ describe("the Corpus screen", () => {
     await view("corpus").click();
     await $(".corpus-query").setValue("the garden");
     await browser.keys("Enter");
-    await expect($("#concordance-pane")).toBeDisplayed();
-    await expect($("#concordance-query-input")).toHaveValue("the garden");
+    await expect($(panes.search)).toBeDisplayed();
+    await expect($(".search-view .ask-query")).toHaveValue("the garden");
 
     await view("corpus").click();
     await $(".corpus-words .corpus-word").click();
-    await expect($("#concordance-query-input")).toHaveValue("1950");
+    await expect($(".search-view .ask-query")).toHaveValue("1950");
 
     // The word written on the map is a place on a drawing, not an element.
     await view("corpus").click();
     await focus(".corpus-map-canvas");
     await browser.keys("Enter");
     await $(".corpus-map .corpus-tip button").click();
-    await expect($("#concordance-query-input")).toHaveValue("the");
+    await expect($(".search-view .ask-query")).toHaveValue("the");
     await expect(view("search")).toHaveAttribute("aria-current", "page");
   });
 

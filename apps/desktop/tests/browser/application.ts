@@ -11,7 +11,7 @@ export const panes = {
   prepare: "#prepare-workbench",
   corpus: "#corpus-view",
   words: "#words-view",
-  search: "#concordance-pane",
+  search: "#search-view",
 };
 export type View = keyof typeof panes;
 
@@ -143,15 +143,17 @@ export async function openProject(name = project.name, { texts, answers }: Known
   await expect($("#preparation [data-field=filter]")).toBeDisplayed();
 }
 
-const LISTS: Array<keyof PlainCore> = [
+const QUESTIONS: Array<keyof PlainCore> = [
   "query_frequency_list_command", "query_group_frequencies_command", "query_annotated_frequency_command",
   "query_annotated_group_frequencies_command", "query_term_forms_command", "query_term_top_documents_command",
+  "search_concordance_command", "query_concordance_profile_command", "query_concordance_collocations_command",
+  "expand_concordance_context_command",
 ];
 
-/** Answer the questions of Words with the plain core, with or without an annotation. */
+/** Answer the questions of Words and Search with the plain core, with or without an annotation. */
 export async function answerPlainly(texts: KnownText[], annotated = true): Promise<void> {
   const options = { stems: STEMS, stopwords: STOPWORDS, annotation: annotated ? ANNOTATION : undefined };
-  for (const command of LISTS) {
+  for (const command of QUESTIONS) {
     const mock = await browser.tauri.mock(command);
     await mock.mockImplementation(pageFunction(
       `return (${plainCore.toString()})(${JSON.stringify(numbered(texts))}, ${JSON.stringify(options)}).${command}(args);`,
