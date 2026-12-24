@@ -120,9 +120,10 @@ export const dom = {
   menuOpenFolderProject: getElement<HTMLButtonElement>("menu-open-folder-project"),
   menuCloseProject: getElement<HTMLButtonElement>("menu-close-project"),
   menuAppearance: getElement<HTMLButtonElement>("menu-appearance"),
-  prepareCockpitSourceCount: getElement<HTMLSpanElement>("prepare-cockpit-source-count"),
-  prepareCockpitCleaningSummary: getElement<HTMLSpanElement>("prepare-cockpit-cleaning-summary"),
-  prepareProcessingStatus: getElement<HTMLSpanElement>("prepare-processing-status"),
+  // The analysis still writes these three summaries, which have no place on the page.
+  prepareCockpitSourceCount: document.createElement("span"),
+  prepareCockpitCleaningSummary: document.createElement("span"),
+  prepareProcessingStatus: document.createElement("span"),
   btnOpenProject: getElement<HTMLButtonElement>("btn-open-project"),
   welcomeStatus: getElement<HTMLDivElement>("welcome-status"),
   recentProjectsList: getElement<HTMLDivElement>("recent-projects-list"),
@@ -147,34 +148,7 @@ export const dom = {
   projectLanguageUpgradeCancel: getElement<HTMLButtonElement>("cancel-project-language-upgrade-btn"),
   projectLanguageUpgradeConfirm: getElement<HTMLButtonElement>("confirm-project-language-upgrade-btn"),
 
-  // Sources
-  sourceAddFilesBtn: getElement<HTMLButtonElement>("source-add-files-btn"),
-  sourceAddFolderBtn: getElement<HTMLButtonElement>("source-add-folder-btn"),
-  sourcePreparePdfsBtn: getElement<HTMLButtonElement>("source-prepare-pdfs-btn"),
-  sourceRemoveBtn: getElement<HTMLButtonElement>("source-remove-btn"),
-  sourceAddDropdown: getElement<HTMLDivElement>("source-add-dropdown"),
-  sourceAddTrigger: getElement<HTMLButtonElement>("source-add-trigger"),
-  sourceSelectedDropdown: getElement<HTMLDivElement>("source-selected-dropdown"),
-  sourceSelectedTrigger: getElement<HTMLButtonElement>("source-selected-trigger"),
-  sourceActionAddFiles: getElement<HTMLDivElement>("source-action-add-files"),
-  sourceActionAddFolder: getElement<HTMLDivElement>("source-action-add-folder"),
-  sourceActionExtract: getElement<HTMLDivElement>("source-action-extract"),
-  sourceActionReExtract: getElement<HTMLDivElement>("source-action-re-extract"),
-  sourceActionRetry: getElement<HTMLDivElement>("source-action-retry"),
-  sourceActionChangeHandling: getElement<HTMLDivElement>("source-action-change-handling"),
-  sourceActionRemove: getElement<HTMLDivElement>("source-action-remove"),
-  fileList: getElement<HTMLUListElement>("source-viewport"),
-  searchInput: getElement<HTMLInputElement>("search-input"),
-  selectAllCheckbox: getElement<HTMLInputElement>("select-all-checkbox"),
-  filesStatus: getElement<HTMLDivElement>("files-status"),
-  corpusSummary: getElement<HTMLDivElement>("corpus-summary"),
-  previewContent: getElement<HTMLDivElement>("preview-content"),
-  processedPreviewContent: getElement<HTMLDivElement>("processed-preview-content"),
-  previewLoadingOverlay: getElement<HTMLDivElement>("preview-loading-overlay"),
-  previewLoadingText: getElement<HTMLSpanElement>("preview-loading-text"),
   statusBar: getElement<HTMLElement>("status-bar"),
-  previewTabs: document.querySelectorAll<HTMLElement>(".right-panel .tab"),
-  previewTabContents: document.querySelectorAll<HTMLElement>(".right-panel .tab-content"),
   menuSaveCorpus: getElement<HTMLButtonElement>("menu-save-corpus"),
   menuAboutCorpusWright: getElement<HTMLButtonElement>("menu-about-corpuswright"),
   aboutModal: getElement<HTMLDivElement>("about-modal"),
@@ -236,37 +210,4 @@ export const dom = {
   appearanceCancelButton: getElement<HTMLButtonElement>("appearance-cancel-button"),
   appearanceSaveButton: getElement<HTMLButtonElement>("appearance-save-button"),
   themeToggle: getElement<HTMLButtonElement>("theme-toggle"),
-  previewSearchInput: getElement<HTMLInputElement>("preview-search-input"),
-  previewMatchCount: getElement<HTMLSpanElement>("preview-match-count"),
-  searchPrev: getElement<HTMLButtonElement>("search-prev"),
-  searchNext: getElement<HTMLButtonElement>("search-next"),
-  sidebarSplitter: getElement<HTMLDivElement>("sidebar-splitter"),
 };
-
-export function getFileListContainer(): HTMLElement | null {
-  return document.querySelector(".file-list-container") as HTMLElement | null;
-}
-
-export function getSummaryTotalWords(): HTMLElement | null {
-  return document.getElementById("summary-total-words");
-}
-
-export function getSummaryAvgWords(): HTMLElement | null {
-  return document.getElementById("summary-avg-words");
-}
-
-export function getSummaryWordLabel(): HTMLElement | null {
-  return document.getElementById("summary-word-label");
-}
-
-export function getActivePreviewCardsContainer(): HTMLDivElement | null {
-  return document.querySelector(".right-panel .tab-content.active .preview-cards-container") as HTMLDivElement | null;
-}
-
-export function getActivePreviewTab(): HTMLElement | null {
-  return document.querySelector(".right-panel .tab.active") as HTMLElement | null;
-}
-
-export function getLeftPanel(): HTMLElement | null {
-  return document.querySelector(".left-panel") as HTMLElement | null;
-}

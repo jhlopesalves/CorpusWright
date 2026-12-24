@@ -11,7 +11,6 @@ import {
   loadCorpusFromProjectSources,
   registerFilesForActiveProject,
   registerFolderForActiveProject,
-  renderProjectEmptyState,
 } from "../prepare/corpus/controller";
 import { dom } from "../../app/dom";
 import { closeAppMenu } from "../../app/theme";
@@ -32,8 +31,6 @@ import { createDefaultCleaningConfig } from "../prepare/cleaning/config";
 import { readProjectCleaningConfig } from "../prepare/cleaning/project-settings";
 import { formatRemovalRuleMigrationSummary } from "../prepare/cleaning/removal-rule-migration.ts";
 import { resetWorkbench, refreshAnalyseWorkbench } from "../analyse/workbench";
-import { updateWordCount } from "../prepare/corpus/word-count";
-import { schedulePreviewUpdate } from "../prepare/preview/controller";
 
 interface RecentProject {
   name: string;
@@ -174,12 +171,8 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
 
   state.projectSources = [];
   state.projectSourceSummary = null;
-  state.projectSourceQuerySummary = null;
   state.projectSourceQueryPending = true;
-  state.sourceSearchQuery = "";
-  dom.searchInput.value = "";
   clearStateForLoad();
-  renderProjectEmptyState();
   resetWorkbench();
   closeAppMenu();
 
@@ -510,12 +503,8 @@ async function handleCloseProject(): Promise<void> {
   state.activeCleaningConfig = createDefaultCleaningConfig();
   state.projectSources = [];
   state.projectSourceSummary = null;
-  state.projectSourceQuerySummary = null;
   state.projectSourceQueryPending = false;
-  state.sourceSearchQuery = "";
-  dom.searchInput.value = "";
   clearStateForLoad();
-  dom.corpusSummary.replaceChildren();
   dom.statusBar.textContent = "Ready";
   showWelcome("Project closed.");
 }
@@ -576,8 +565,6 @@ export function initProjectEntry(): void {
     project.projectVersion = payload.projectVersion;
     if (payload.digest) project.prepareExclusionsDigest = payload.digest;
     else delete project.prepareExclusionsDigest;
-    void updateWordCount();
-    schedulePreviewUpdate(150);
     refreshAnalyseWorkbench();
   });
   dom.btnOpenProject.addEventListener("click", () => { void handleOpenProject(); });

@@ -12,8 +12,6 @@ import type { ProjectSourceExtractionRoute } from "../../generated/ProjectSource
 import type { ProjectSourceImportReview } from "../../generated/ProjectSourceImportReview.js";
 import type { ProjectSourcePage } from "../../generated/ProjectSourcePage.js";
 import type { ProjectSourcePdfProfile } from "../../generated/ProjectSourcePdfProfile.js";
-import type { ProjectSourceStatus } from "../../generated/ProjectSourceStatus.js";
-import type { ProjectSourceSelectionDescriptor } from "../../generated/ProjectSourceSelectionDescriptor.js";
 import { state } from "../../app/state";
 
 const PROJECT_SOURCES_UPDATED_EVENT = "corpuswright:project-sources-updated";
@@ -42,38 +40,8 @@ export interface ProjectSourceRemovalResult {
   digest: string | null;
 }
 
-export interface ProjectSourceSelectionActionSummary {
-  totalSelected: number;
-  allSelectedArePdfs: boolean;
-  usablePdfCount: number;
-  extractablePdfCount: number;
-  reextractablePdfCount: number;
-  failedPdfCount: number;
-}
-
 export function pathKey(path: string): string {
   return path.replace(/\\/g, "/").toLowerCase();
-}
-
-export function sourceForPath(path: string): ProjectSource | null {
-  const key = pathKey(path);
-  return state.projectSources.find((source) => pathKey(source.path) === key)
-    ?? Array.from(state.selectedProjectSourcesById.values())
-      .find((source) => pathKey(source.path) === key)
-    ?? null;
-}
-
-export function sourceStatusLabel(status: ProjectSourceStatus): string {
-  switch (status) {
-    case "unprocessed": return "Unprocessed";
-    case "ready_to_process": return "Ready to Process";
-    case "needs_ocr": return "Needs OCR";
-    case "text_extracted": return "Text Extracted";
-    case "text_extracted_with_warnings": return "Text Extracted with Warnings";
-    case "processed": return "Processed";
-    case "processed_with_warnings": return "Processed with Warnings";
-    case "failed": return "Failed";
-  }
 }
 
 export function sourceHasExtractedText(source: ProjectSource): boolean {
@@ -81,21 +49,6 @@ export function sourceHasExtractedText(source: ProjectSource): boolean {
     || source.status === "text_extracted_with_warnings"
     || source.status === "processed"
     || source.status === "processed_with_warnings";
-}
-
-export function sourceNeedsTextExtraction(source: ProjectSource): boolean {
-  return source.kind === "pdf" && !sourceHasExtractedText(source) && source.status !== "failed";
-}
-
-export function isSelectableSource(_source: ProjectSource): boolean {
-  return true;
-}
-
-export function isPreviewableSource(source: ProjectSource): boolean {
-  if (source.kind === "unknown" || source.status === "failed") {
-    return false;
-  }
-  return source.kind !== "pdf" || sourceHasExtractedText(source);
 }
 
 export function sourceKindLabel(source: ProjectSource): string {
@@ -139,64 +92,6 @@ export function pdfProfileShortLabel(profile: ProjectSourcePdfProfile): string {
     case "ocr_rescue": return "full OCR all pages";
     case "force_ocr": return "full OCR all pages";
     case "no_automatic_ocr": return "embedded text only";
-  }
-}
-
-export function pdfHandlingLabel(source: ProjectSource): string | null {
-  if (source.kind !== "pdf") {
-    return usefulRouteLabel(source);
-  }
-  if (source.pdf_profile) {
-    return pdfProfileShortLabel(source.pdf_profile);
-  }
-  return usefulRouteLabel(source);
-}
-
-export function usefulRouteLabel(source: ProjectSource): string | null {
-  switch (source.extraction_route) {
-    case "embedded_text":
-    case "ocr_if_needed":
-    case "force_ocr":
-    case "ocr_required":
-    case "undecided":
-      return extractionRouteLabel(source.extraction_route);
-    default:
-      return null;
-  }
-}
-
-export function reasonLabel(code: string): string {
-  switch (code) {
-    case "missing_file": return "missing file";
-    case "permission_denied": return "permission denied";
-    case "unsupported_file_type": return "unsupported";
-    case "pdf_encrypted": return "encrypted";
-    case "pdf_open_failed": return "PDF open failed";
-    case "pdf_no_text_layer": return "no text layer";
-    case "ocr_required": return "OCR required";
-    case "ocr_failed": return "OCR failed";
-    case "native_text_available": return "native text";
-    case "pdf_route_undecided": return "route undecided";
-    case "ocr_planned": return "OCR planned";
-    case "force_ocr_planned": return "full OCR all pages planned";
-    case "text_extracted": return "text extracted";
-    case "text_extracted_with_warnings": return "text extracted with warnings";
-    case "review_recommended": return "text extracted with warnings";
-    case "text_extraction_failed": return "text extraction failed";
-    case "extraction_cancelled": return "Extraction cancelled";
-    case "processing_warning": return "processing warning";
-    case "processed_ok": return "processed";
-    case "processed_with_warnings": return "processed with warnings";
-    case "low_text_density": return "low text density";
-    case "layout_warning": return "layout warning";
-    case "many_repeated_artifacts": return "repeated artefacts";
-    case "ocr_generated": return "OCR generated";
-    case "ocr_review_recommended": return "OCR generated";
-    case "layout_heavy_profile": return "layout-aware extraction";
-    case "render_size_clamped": return "render size clamped";
-    case "output_write_failed": return "write failed";
-    case "parse_failed": return "parse failed";
-    default: return code.replace(/_/g, " ");
   }
 }
 
@@ -245,29 +140,8 @@ export function sourceReasonDescriptions(source: ProjectSource): string[] {
   return descriptions;
 }
 
-export function primaryReasonLabel(source: ProjectSource): string | null {
-  const code = source.reason_codes[0];
-  return code ? reasonLabel(code) : null;
-}
-
 export function selectedProjectSources(): ProjectSource[] {
   return Array.from(state.selectedProjectSourcesById.values());
-}
-
-export function sourceDisplayStatusLabel(source: ProjectSource): string {
-  if (source.status !== "ready_to_process") {
-    return sourceStatusLabel(source.status);
-  }
-  return source.kind === "pdf" ? "Ready to Extract" : "Text Available";
-}
-
-export function projectSourceSelectionCount(): number {
-  return state.allMatchingProjectSourcesSelected
-    ? Math.max(
-      0,
-      (state.projectSourceQuerySummary?.total_count ?? 0) - state.deselectedProjectSourceIds.size,
-    )
-    : state.selectedProjectSourceIds.size;
 }
 
 export function projectSourceTotalCount(): number {
@@ -275,52 +149,16 @@ export function projectSourceTotalCount(): number {
 }
 
 export function hasProjectSourceSelection(): boolean {
-  return projectSourceSelectionCount() > 0;
+  return state.selectedProjectSourceIds.size > 0;
 }
 
 export function isProjectSourceSelected(sourceId: string): boolean {
-  return state.allMatchingProjectSourcesSelected
-    ? !state.deselectedProjectSourceIds.has(sourceId)
-    : state.selectedProjectSourceIds.has(sourceId);
+  return state.selectedProjectSourceIds.has(sourceId);
 }
 
 export function clearProjectSourceSelection(): void {
   state.selectedProjectSourceIds.clear();
   state.selectedProjectSourcesById.clear();
-  state.allMatchingProjectSourcesSelected = false;
-  state.deselectedProjectSourceIds.clear();
-}
-
-export function selectAllMatchingProjectSources(): void {
-  state.selectedProjectSourceIds.clear();
-  state.selectedProjectSourcesById.clear();
-  state.deselectedProjectSourceIds.clear();
-  state.allMatchingProjectSourcesSelected = (state.projectSourceQuerySummary?.total_count ?? 0) > 0;
-}
-
-export function projectSourceSelectionDescriptor(): ProjectSourceSelectionDescriptor {
-  return {
-    all_matching: state.allMatchingProjectSourcesSelected,
-    query: state.sourceSearchQuery,
-    ids: Array.from(state.selectedProjectSourceIds),
-    excluded_ids: Array.from(state.deselectedProjectSourceIds),
-  };
-}
-
-export async function queryProjectSourceSelectionActionSummary(): Promise<ProjectSourceSelectionActionSummary | null> {
-  if (!state.activeProject || !hasProjectSourceSelection()) return null;
-  return invoke<ProjectSourceSelectionActionSummary>("query_project_source_selection_action_summary_command", {
-    rootPath: state.activeProject.rootPath,
-    selection: projectSourceSelectionDescriptor(),
-  });
-}
-
-export async function resolveSelectedProjectPdfPaths(): Promise<string[]> {
-  if (!state.activeProject || !hasProjectSourceSelection()) return [];
-  return invoke<string[]>("resolve_project_source_selection_pdf_paths_command", {
-    rootPath: state.activeProject.rootPath,
-    selection: projectSourceSelectionDescriptor(),
-  });
 }
 
 export function rememberSelectedProjectSource(source: ProjectSource): void {
@@ -362,8 +200,6 @@ export async function loadProjectSourcesForActiveProject(offset = 0): Promise<Pr
   if (!state.activeProject) {
     state.projectSources = [];
     state.projectSourceSummary = null;
-    state.projectSourceQuerySummary = null;
-    state.projectSourcePageOffset = 0;
     return null;
   }
   const generation = ++state.projectSourceQueryGeneration;
@@ -372,7 +208,7 @@ export async function loadProjectSourcesForActiveProject(offset = 0): Promise<Pr
   try {
     const page = await invoke<ProjectSourcePage>("query_project_sources_command", {
       rootPath: state.activeProject.rootPath,
-      query: state.sourceSearchQuery,
+      query: "",
       statusFilter: null,
       kindFilter: null,
       offset,
@@ -383,8 +219,6 @@ export async function loadProjectSourcesForActiveProject(offset = 0): Promise<Pr
     }
     state.projectSources = page.items.map(normalizeProjectSource);
     state.projectSourceSummary = page.inventory_summary;
-    state.projectSourceQuerySummary = page.summary;
-    state.projectSourcePageOffset = page.offset;
     return page;
   } finally {
     if (generation === state.projectSourceQueryGeneration) {
@@ -513,9 +347,9 @@ export function restoreProjectSources() {
 export async function removeSelectedProjectSources(): Promise<ProjectSourceRemovalResult | null> {
   if (!hasProjectSourceSelection()) return null;
   return updateMembership("remove_project_source_selection_command", {
-    allMatching: state.allMatchingProjectSourcesSelected,
-    query: state.sourceSearchQuery,
+    allMatching: false,
+    query: "",
     ids: Array.from(state.selectedProjectSourceIds),
-    excludedIds: Array.from(state.deselectedProjectSourceIds),
+    excludedIds: [],
   });
 }

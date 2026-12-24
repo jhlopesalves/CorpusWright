@@ -9,12 +9,8 @@ import { createDefaultCleaningConfig } from "../features/prepare/cleaning/config
 import type { DocumentRecord } from "../generated/DocumentRecord.js";
 import type { ProjectSource } from "../generated/ProjectSource.js";
 import type { ProjectSourceSummary } from "../generated/ProjectSourceSummary.js";
-import type { SearchResult } from "../generated/SearchResult.js";
 import type { CorpusOverview } from "../features/analyse/ipc";
 import type { ActiveProject } from "../generated/ActiveProject.js";
-import type {
-  VisibleFile,
-} from "../features/prepare/corpus/types";
 
 export type { ActiveProject };
 
@@ -30,44 +26,16 @@ export const state = {
   sourceManifestVersion: 1,
   projectSources: [] as ProjectSource[],
   projectSourceSummary: null as ProjectSourceSummary | null,
-  projectSourceQuerySummary: null as ProjectSourceSummary | null,
-  projectSourcePageOffset: 0,
   projectSourcePageLimit: 200,
   projectSourceQueryGeneration: 0,
   projectSourceQueryPending: false,
-  sourceSearchQuery: "",
   projectCorpusFileCount: 0,
   currentCorpusVersion: 0,
+  // The analysis still reads these two; a project fills neither.
   allFiles: [] as DocumentRecord[],
   cleanedTokenCountText: null as string | null,
-  visibleFiles: [] as VisibleFile[],
-  selectedCorpusIndices: new Set<number>(),
   selectedProjectSourceIds: new Set<string>(),
   selectedProjectSourcesById: new Map<string, ProjectSource>(),
-  allMatchingProjectSourcesSelected: false,
-  deselectedProjectSourceIds: new Set<string>(),
-  focusedProjectSourceId: null as string | null,
-  focusedProjectSourceOffset: null as number | null,
-  debounceTimer: null as number | null,
   currentCorpusRoot: null as string | null,
-  lastSelectedCorpusIndex: null as number | null,
-  lastSelectedProjectSourceId: null as string | null,
-  previewGeneration: 0,
-  activePreviewGeneration: 0,
-  projectSourcePreviewScrollTop: 0,
-  wordCountGeneration: 0,
-  vsScrollTop: 0,
-  vsContainerHeight: 0,
-  currentPreviewOffset: 0,
-  isFetchingPreview: false,
   activeCleaningConfig: createDefaultCleaningConfig() as CleaningConfig,
-  currentMatchIndex: -1,
-  currentSearchQuery: "",
-  lastSearchedQuery: "",
-  isSearching: false,
-  searchGeneration: 0,
-  pendingSearchAfterCurrent: false,
-  pendingSearchNavigation: 0 as -1 | 0 | 1,
-  searchDebounceTimer: undefined as number | undefined,
-  lastSearchResult: null as SearchResult | null,
 };

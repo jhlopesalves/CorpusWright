@@ -7,7 +7,7 @@
 import { invoke, listen, open, type UnlistenFn } from "../ipc";
 
 import { dom } from "../../../app/dom";
-import { updateFileList } from "./file-list";
+import { refreshAnalyseWorkbench } from "../../analyse/workbench";
 import { state } from "../../../app/state";
 import {
   confirmFilesForActiveProjectSources,
@@ -19,10 +19,6 @@ import {
   loadProjectSourcesForActiveProject,
   pdfProfileLabel,
   pdfProfileShortLabel,
-  hasProjectSourceSelection,
-  projectSourceSelectionCount,
-  removeSelectedProjectSources,
-  resolveSelectedProjectPdfPaths,
   selectedProjectSources,
   type ProjectSourceFastImportResult,
   type ProjectSourceImportResult,
@@ -34,7 +30,6 @@ import {
 } from "../sources";
 import type { CleaningConfig } from "../../../generated/CleaningConfig.js";
 import { saveProjectCleaningConfig } from "../cleaning/project-settings";
-import type { CorpusSummary } from "../../../generated/CorpusSummary.js";
 import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality.js";
 import type { PdfAuditResult } from "../../../generated/PdfAuditResult.js";
 import type { PdfAuditSuggestedProfile } from "../../../generated/PdfAuditSuggestedProfile.js";
@@ -42,14 +37,6 @@ import type { ProjectSourceImportReview } from "../../../generated/ProjectSource
 import type { ProjectSourcePdfProfile } from "../../../generated/ProjectSourcePdfProfile.js";
 import type { ProjectSource } from "../../../generated/ProjectSource.js";
 import type { CorpusLoadResult, ProjectCorpusLoadResult } from "./types";
-
-interface CorpusCallbacks {
-  updateWordCount: () => void;
-}
-
-let callbacks: CorpusCallbacks = {
-  updateWordCount: () => {},
-};
 
 type PdfIntakeProfileId = "standard" | "layout" | "force-ocr";
 
@@ -172,60 +159,9 @@ interface PdfIntakeMaterializationProgress {
 
 export function clearStateForLoad(): void {
   state.currentCorpusVersion = 0;
-  state.allFiles = [];
   state.projectCorpusFileCount = 0;
-  state.cleanedTokenCountText = null;
-  state.visibleFiles = [];
-  state.selectedCorpusIndices.clear();
   clearProjectSourceSelection();
   state.currentCorpusRoot = null;
-  state.lastSelectedCorpusIndex = null;
-  state.lastSelectedProjectSourceId = null;
-  state.focusedProjectSourceId = null;
-  state.focusedProjectSourceOffset = null;
-  state.projectSourcePreviewScrollTop = 0;
-  dom.previewContent.textContent = "Select files from the left panel to preview their contents.";
-  dom.processedPreviewContent.textContent = "Select files from the left panel to preview processed text.";
-  dom.corpusSummary.replaceChildren();
-  updateFileList();
-}
-
-function createProjectEmptyState(): HTMLElement {
-  const wrapper = document.createElement("div");
-  wrapper.className = "project-empty-state";
-
-  const title = document.createElement("h2");
-  title.textContent = "This corpus project has no source files yet.";
-
-  const body = document.createElement("p");
-  body.textContent = "Add PDFs, DOCX, TXT, HTML or plain text files to begin preparing your corpus.";
-
-  const actions = document.createElement("div");
-  actions.className = "project-empty-actions";
-
-  const addFiles = document.createElement("button");
-  addFiles.type = "button";
-  addFiles.className = "primary-btn";
-  addFiles.textContent = "Add Files";
-  addFiles.addEventListener("click", () => {
-    openFilesFromPicker();
-  });
-
-  const addFolder = document.createElement("button");
-  addFolder.type = "button";
-  addFolder.textContent = "Add Folder";
-  addFolder.addEventListener("click", () => {
-    openDirectoryFromPicker();
-  });
-
-  actions.append(addFiles, addFolder);
-  wrapper.append(title, body, actions);
-  return wrapper;
-}
-
-export function renderProjectEmptyState(): void {
-  dom.previewContent.replaceChildren(createProjectEmptyState());
-  dom.processedPreviewContent.textContent = "Add source files to preview processed text.";
 }
 
 function sourceImportSummaryLine(review: ProjectSourceImportReview): string {
@@ -1152,9 +1088,6 @@ async function handleLoadPdfIntakeFiles(): Promise<void> {
       state.currentCorpusVersion = result.corpusVersion;
       state.currentCorpusRoot = result.report.root;
       state.allFiles = result.report.files;
-      state.visibleFiles = state.allFiles.map((record, i) => ({ corpusIndex: i, record }));
-      renderSummary(result.report.summary);
-      updateFileList();
     }
 
 
@@ -1174,7 +1107,7 @@ async function handleLoadPdfIntakeFiles(): Promise<void> {
       const fileLabel = state.allFiles.length === 1 ? "PDF file" : "PDF files";
       dom.statusBar.textContent = `Loaded ${state.allFiles.length} ${fileLabel} with materialised ${profile.statusLabel}.`;
     }
-    callbacks.updateWordCount();
+    refreshAnalyseWorkbench();
   } catch (error) {
     // Only act if this is still the active session
     if (pdfIntakeSessionId !== currentSessionId) {
@@ -1347,74 +1280,6 @@ function formatAuditQuality(quality: PdfAuditResult["quality"]): string {
   }
 }
 
-export async function loadDirectoryPath(selected: string, registerProjectSources = true): Promise<void> {
-  if (registerProjectSources && state.activeProject) {
-    await registerFolderForActiveProject(selected);
-    return;
-  }
-
-  try {
-    dom.statusBar.textContent = "Scanning…";
-    clearStateForLoad();
-
-    const result = await invoke<CorpusLoadResult>("scan_directory_command", { path: selected });
-
-    state.currentCorpusVersion = result.corpusVersion;
-    state.currentCorpusRoot = result.report.root;
-    state.allFiles = result.report.files;
-    state.visibleFiles = state.allFiles.map((record, i) => ({ corpusIndex: i, record }));
-
-    renderSummary(result.report.summary);
-    updateFileList();
-    if (state.allFiles.length === 0) {
-      renderProjectEmptyState();
-    }
-
-    dom.statusBar.textContent = `Loaded ${state.allFiles.length} files.`;
-    callbacks.updateWordCount();
-  } catch (error) {
-    dom.statusBar.textContent = `Error: ${error}`;
-    renderProjectEmptyState();
-    console.error(error);
-  }
-}
-
-export async function loadFilesIntoCorpus(selected: string[]): Promise<void> {
-  try {
-    dom.statusBar.textContent = "Loading files…";
-    clearStateForLoad();
-
-    const result = await invoke<CorpusLoadResult>("load_files_command", { paths: selected });
-
-    state.currentCorpusVersion = result.corpusVersion;
-    state.currentCorpusRoot = result.report.root;
-    state.allFiles = result.report.files;
-    state.visibleFiles = state.allFiles.map((record, i) => ({ corpusIndex: i, record }));
-
-    renderSummary(result.report.summary);
-    updateFileList();
-    if (state.allFiles.length === 0) {
-      renderProjectEmptyState();
-    }
-
-    dom.statusBar.textContent = `Loaded ${state.allFiles.length} files.`;
-    callbacks.updateWordCount();
-  } catch (error) {
-    dom.statusBar.textContent = `Error: ${error}`;
-    renderProjectEmptyState();
-    console.error(error);
-  }
-}
-
-export async function loadFilesPaths(selected: string[], registerProjectSources = true): Promise<void> {
-  if (registerProjectSources && state.activeProject) {
-    await registerFilesForActiveProject(selected);
-    return;
-  }
-
-  await loadFilesIntoCorpus(selected);
-}
-
 function importCompletionMessage(review: ProjectSourceImportReview, update: ProjectSourceImportResult): string {
   const importedSources = review.candidates;
   const readyCount = importedSources.filter((source) => source.status === "ready_to_process").length;
@@ -1500,7 +1365,6 @@ export async function loadCorpusFromProjectSources(): Promise<void> {
   const sourceSummary = state.projectSourceSummary;
   if (!sourceSummary || sourceSummary.loadable_count === 0) {
     clearStateForLoad();
-    renderProjectEmptyState();
     window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
     dom.statusBar.textContent = (sourceSummary?.total_count ?? 0) === 0
       ? "This project has no source files yet."
@@ -1520,25 +1384,16 @@ export async function loadCorpusFromProjectSources(): Promise<void> {
     state.currentCorpusRoot = result.summary.root;
     state.projectCorpusFileCount = result.recordCount;
     window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
-    state.allFiles = [];
-    state.visibleFiles = [];
-
-    renderSummary(result.summary);
-    updateFileList();
     dom.statusBar.textContent = `Loaded ${result.recordCount.toLocaleString()} project sources.`;
-    callbacks.updateWordCount();
+    refreshAnalyseWorkbench();
   } catch (error) {
     dom.statusBar.textContent = `Error loading project sources: ${error}`;
-    renderProjectEmptyState();
     console.error(error);
   }
 }
 
 export async function registerFilesForActiveProject(selected: string[]): Promise<void> {
-  if (!state.activeProject) {
-    await loadFilesIntoCorpus(selected);
-    return;
-  }
+  if (!state.activeProject) return;
 
   try {
     dom.statusBar.textContent = "Inspecting selected source files…";
@@ -1592,10 +1447,7 @@ export async function registerFilesForActiveProject(selected: string[]): Promise
 }
 
 export async function registerFolderForActiveProject(selected: string): Promise<void> {
-  if (!state.activeProject) {
-    await loadDirectoryPath(selected, false);
-    return;
-  }
+  if (!state.activeProject) return;
 
   try {
     dom.statusBar.textContent = "Inspecting source folder…";
@@ -1658,7 +1510,7 @@ export async function openDirectoryFromPicker(): Promise<void> {
     return;
   }
 
-  await loadDirectoryPath(selected);
+  await registerFolderForActiveProject(selected);
 }
 
 export async function openFilesFromPicker(): Promise<void> {
@@ -1671,147 +1523,15 @@ export async function openFilesFromPicker(): Promise<void> {
     return;
   }
 
-  await loadFilesPaths(selected);
-}
-
-function renderSummary(summary: CorpusSummary): void {
-  const totalFiles = summary.files_supported;
-  const sizeMB = summary.total_size_bytes / (1024 * 1024);
-  const avgSizeBytes = totalFiles > 0 ? summary.total_size_bytes / totalFiles : 0;
-
-  let avgSizeStr = "0 MB";
-  if (avgSizeBytes > 0) {
-    if (avgSizeBytes < 1024 * 1024) {
-      avgSizeStr = (avgSizeBytes / 1024).toFixed(2) + " KB";
-    } else {
-      avgSizeStr = (avgSizeBytes / (1024 * 1024)).toFixed(2) + " MB";
-    }
-  }
-
-  dom.corpusSummary.innerHTML = `
-    <div class="summary-header">Corpus Summary</div>
-    <div class="summary-grid">
-      <div class="summary-metric">
-        <div class="summary-value">${totalFiles}</div>
-        <div class="summary-label">Total Files</div>
-      </div>
-      <div class="summary-metric">
-        <div class="summary-value">${sizeMB.toFixed(2)} MB</div>
-        <div class="summary-label">Total Size</div>
-      </div>
-      <div class="summary-metric">
-        <div class="summary-value">${avgSizeStr}</div>
-        <div class="summary-label">Average File</div>
-      </div>
-      <div class="summary-metric">
-        <div class="summary-value" id="summary-total-words">Calculating…</div>
-        <div class="summary-label" id="summary-word-label">Cleaned Token Count</div>
-      </div>
-      <div class="summary-metric full-width">
-        <div class="summary-value" id="summary-avg-words">Calculating…</div>
-        <div class="summary-label">Avg Words / File</div>
-      </div>
-    </div>
-    <div class="summary-diagnostics">
-      Types: TXT ${summary.document_type_counts.text}, HTML ${summary.document_type_counts.html}, DOCX ${summary.document_type_counts.docx}, PDF ${summary.document_type_counts.pdf}
-    </div>
-  `;
-}
-
-async function handleRemoveSelectedSources(): Promise<void> {
-  if (!state.activeProject || !hasProjectSourceSelection()) {
-    return;
-  }
-
-  const selectedCount = projectSourceSelectionCount();
-
-  const confirmed = window.confirm(
-    `Remove ${selectedCount.toLocaleString()} selected source${selectedCount === 1 ? "" : "s"} from the project inventory?\n\nSource files on disk will not be deleted.`,
-  );
-  if (!confirmed) {
-    return;
-  }
-
-  try {
-    dom.statusBar.textContent = "Removing selected sources…";
-    const result = await removeSelectedProjectSources();
-    state.selectedCorpusIndices.clear();
-    clearProjectSourceSelection();
-    await loadProjectSourcesForActiveProject(0);
-    await loadCorpusFromProjectSources();
-    const removedCount = result?.removedCount ?? 0;
-    dom.statusBar.textContent = `Removed ${removedCount.toLocaleString()} source${removedCount === 1 ? "" : "s"} from project inventory.`;
-  } catch (error) {
-    dom.statusBar.textContent = `Error removing sources: ${error}`;
-    console.error(error);
-  }
-}
-
-function initSourceActionDropdowns(): void {
-  // Add sources dropdown toggle
-  dom.sourceAddTrigger.addEventListener("click", (e) => {
-    e.stopPropagation();
-    dom.sourceAddDropdown.classList.toggle("open");
-    // Close the other dropdown
-    dom.sourceSelectedDropdown.classList.remove("open");
-  });
-  dom.sourceActionAddFiles.addEventListener("click", () => {
-    dom.sourceAddDropdown.classList.remove("open");
-    openFilesFromPicker();
-  });
-  dom.sourceActionAddFolder.addEventListener("click", () => {
-    dom.sourceAddDropdown.classList.remove("open");
-    openDirectoryFromPicker();
-  });
-
-  // Selected actions dropdown toggle
-  dom.sourceSelectedTrigger.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (dom.sourceSelectedTrigger.disabled) return;
-    dom.sourceSelectedDropdown.classList.toggle("open");
-    // Close the other dropdown
-    dom.sourceAddDropdown.classList.remove("open");
-  });
-
-  // Clicking an action item closes the dropdown
-  const selectedItems = [
-    dom.sourceActionExtract,
-    dom.sourceActionReExtract,
-    dom.sourceActionRetry,
-    dom.sourceActionChangeHandling,
-    dom.sourceActionRemove,
-  ];
-  for (const item of selectedItems) {
-    item.addEventListener("click", () => {
-      dom.sourceSelectedDropdown.classList.remove("open");
-    });
-  }
-
-  dom.sourceActionExtract.addEventListener("click", () => openSourcePdfHandlingDialog("re-extract"));
-  dom.sourceActionReExtract.addEventListener("click", () => openSourcePdfHandlingDialog("re-extract"));
-  dom.sourceActionRetry.addEventListener("click", () => openSourcePdfHandlingDialog("re-extract"));
-  dom.sourceActionChangeHandling.addEventListener("click", () => openSourcePdfHandlingDialog("change-handling"));
-  dom.sourceActionRemove.addEventListener("click", handleRemoveSelectedSources);
-
-  // Close dropdowns on outside click
-  document.addEventListener("click", (e) => {
-    if (!dom.sourceAddDropdown.contains(e.target as Node)) {
-      dom.sourceAddDropdown.classList.remove("open");
-    }
-    if (!dom.sourceSelectedDropdown.contains(e.target as Node)) {
-      dom.sourceSelectedDropdown.classList.remove("open");
-    }
-  });
+  await registerFilesForActiveProject(selected);
 }
 
 export async function openSourcePdfHandlingDialog(mode: "re-extract" | "change-handling"): Promise<void> {
   if (mode === "re-extract") {
     try {
-      const paths = state.allMatchingProjectSourcesSelected
-        ? await resolveSelectedProjectPdfPaths()
-        : selectedProjectSources()
-          .filter((source) => source.kind === "pdf")
-          .map((source) => source.path);
+      const paths = selectedProjectSources()
+        .filter((source) => source.kind === "pdf")
+        .map((source) => source.path);
       if (paths.length > 0) {
         await openPdfIntakeModalForSources(paths, true);
       }
@@ -1819,11 +1539,6 @@ export async function openSourcePdfHandlingDialog(mode: "re-extract" | "change-h
       dom.statusBar.textContent = `PDF extraction error: ${error}`;
       console.error(error);
     }
-    return;
-  }
-
-  if (state.allMatchingProjectSourcesSelected) {
-    dom.statusBar.textContent = "Select visible PDFs explicitly before changing PDF handling.";
     return;
   }
 
@@ -1868,12 +1583,7 @@ export async function openSourcePdfHandlingDialog(mode: "re-extract" | "change-h
   }
 }
 
-export function initCorpusHandlers(nextCallbacks: CorpusCallbacks): void {
-  callbacks = nextCallbacks;
-  dom.sourceAddFilesBtn.addEventListener("click", openFilesFromPicker);
-  dom.sourceAddFolderBtn.addEventListener("click", openDirectoryFromPicker);
-  dom.sourceRemoveBtn.addEventListener("click", handleRemoveSelectedSources);
-  initSourceActionDropdowns();
+export function initCorpusHandlers(): void {
   dom.cancelSourceImportBtn.addEventListener("click", () => {
     closeImportSourcesDialog(null);
   });
@@ -1899,10 +1609,6 @@ export function initCorpusHandlers(nextCallbacks: CorpusCallbacks): void {
     pdfIntakeManualProfileOverride = true;
     renderStoredPdfHandlingSummary(pdfIntakeSelectedPaths, selectedPdfIntakeProfileId());
     dom.pdfIntakeStatus.textContent = "Choose one PDF handling profile to apply to every selected PDF.";
-  });
-
-  dom.sourcePreparePdfsBtn.addEventListener("click", () => {
-    void openSourcePdfHandlingDialog("re-extract");
   });
 
   dom.sourceImportResetPdfHandling.addEventListener("click", () => {
