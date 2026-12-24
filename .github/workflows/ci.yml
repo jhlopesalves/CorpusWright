@@ -72,6 +72,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install dependencies and run canonical frontend checks
         run: cargo xtask check --scope frontend --fresh-node
+      - name: Run frontend browser checks
+        working-directory: apps/desktop
+        env:
+          CW_PREPARE_SCREENSHOTS: /tmp/corpuswright-prepare-screens
+        run: npm run test:browser
+      - name: Retain Prepare browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepare-browser-screenshots
+          path: /tmp/corpuswright-prepare-screens
+          if-no-files-found: ignore
 
   msrv:
     name: MSRV check
