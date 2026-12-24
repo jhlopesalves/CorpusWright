@@ -2,8 +2,11 @@
     <div class="what">
       <h1>Open-source desktop software for corpus preparation, descriptive statistics and concordancing.</h1>
       <div class="axis">
-        <p class="version">Version {{version}}, public {{stage}}<br><a href="{{release address}}">Release notes</a></p>
-        <a class="get" id="get" href="#download"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg><b>Download</b><span>macOS, Windows and Ubuntu</span></a>
+        <p class="version">Version {{version}}, public {{stage}}<br>Free, on the desktop and in the browser<br><a href="{{release address}}">Release notes</a></p>
+        <div class="gets">
+          <a class="get" id="get" href="#download"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg><b>Download</b><span>macOS, Windows and Ubuntu</span></a>
+          <a class="get green" href="#playground"><b>Open Playground</b><span>In the browser</span></a>
+        </div>
       </div>
     </div>
     {{picture map|The Corpus screen for a corpus of British English with 522 texts, {{N}} tokens and {{V}} types. A map places each type by frequency and by DP: the, of and to at the top right, frequent and evenly dispersed; vat and palliative lower down, concentrated in few texts.|Types with ten or more occurrences in 522 British English texts, by frequency and dispersion (DP).}}
@@ -46,7 +49,14 @@
       {{picture search|Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings.}}
     </section>
 
-    <section class="function axis"><div><h2>Playground</h2><p>Built-in corpora in English and Portuguese, ready to search in the browser.</p><p><a href="#playground">Open Playground</a></p></div></section>
+    <section class="function axis">
+      <div>
+        <h2>Playground</h2>
+        <p>Built-in corpora, open in the browser without an account or an installation. Corpus, Words and Search are those of the desktop application.</p>
+        <ul class="links"><li><a href="#playground"><span>Open Playground</span></a></li></ul>
+      </div>
+      {{picture playground|The Playground with the works of Machado de Assis. Concordance of olhos: 3,965 occurrences in 210 of 246 texts.}}
+    </section>
 
     <div class="planned">
       <section class="axis"><h2>N-grams<small>Planned</small></h2><p>Recurrent sequences of words, by frequency and dispersion.</p></section>
