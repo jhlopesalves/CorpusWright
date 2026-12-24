@@ -25,6 +25,7 @@ import {
   concordanceCollocatesCardStatsText,
   concordanceCollocateEvidenceDomId,
   concordanceCollocationDirectionLabel,
+  concordanceCollocationCounts,
   concordanceCollocationExplanation,
   concordanceCollocationMeasureLabel,
   concordanceCollocationScore,
@@ -78,7 +79,7 @@ assert(clampConcordanceCollocationFloor(3.8) === 3, "Collocation floors should u
 assertDeepEqual(DEFAULT_CONCORDANCE_SORT_KEYS, ["right1", "right2", "right3"], "Default sort should be 1R / 2R / 3R");
 assert(CONCORDANCE_DEFAULT_WINDOW === 10, "Default KWIC context should be ten tokens per side");
 assert(CONCORDANCE_DEFAULT_PAGE_SIZE === 24, "Default KWIC page size should be 24 rows");
-assert(DEFAULT_CONCORDANCE_COLLOCATION_MEASURE === "mi", "Default collocation measure should be MI");
+assert(DEFAULT_CONCORDANCE_COLLOCATION_MEASURE === "g2", "Default collocation measure should be G²");
 assert(DEFAULT_CONCORDANCE_COLLOCATION_SORT_KEY === "association", "Default collocation sort should be association");
 assert(DEFAULT_CONCORDANCE_COLLOCATION_SORT_DIRECTION === "desc", "Default collocation sort should descend");
 
@@ -146,6 +147,12 @@ assert(
     && !concordanceCollocationExplanation("movie", 5, "both", "mi").includes("Association:"),
   "Collocation explanation should not include persistent definition copy or Association prefix",
 );
+assert(
+  concordanceCollocationCounts({ fNode: 120, r1: 1140, n: 309880 })
+    === `120 occurrences, ${(1140).toLocaleString()} tokens in the windows, ${(309880).toLocaleString()} tokens outside the query`
+    && concordanceCollocationCounts({ fNode: 1, r1: 1, n: 12 }) === "1 occurrence, 1 token in the windows, 12 tokens outside the query",
+  "The counts above the collocates should be named by what they count",
+);
 assert(concordanceRowText(["not", "very", "good"]) === "not very good", "KWIC token text should use token spacing");
 for (const node of ["movie", "this movie", "not very good"]) {
   assert(concordanceRowText(node.split(" ")) === node, `${node} node text should render in full`);
@@ -165,6 +172,19 @@ const sensitiveSegments = concordanceContextTokenSegments(["Movie", "movie"], "m
 assert(
   !sensitiveSegments[0].collocate && sensitiveSegments[1].collocate,
   "Case-sensitive collocate filters should only highlight exact token matches",
+);
+for (const token of ["Don't", "Don’t", "Don‘t", "Donʼt", "Don＇t"]) {
+  assert(
+    concordanceContextTokenSegments([token], "don’t", false)[0].collocate
+      && concordanceContextTokenSegments([token], "Don't", true)[0].collocate
+      && !concordanceContextTokenSegments([token], "don't", true)[0].collocate
+      && concordanceContextTokenSegments([token], "don't", false)[0].text === token,
+    `${token} should match either apostrophe and stay as written`,
+  );
+}
+assert(
+  concordanceContextTokenSegments(["Cafe\u0301"], "Café", true)[0].collocate,
+  "A composed and a decomposed letter should match with case",
 );
 const unsafeSegments = concordanceContextTokenSegments(["<img src=x onerror=alert(1)>"], "<img src=x onerror=alert(1)>", true);
 assert(
@@ -191,7 +211,7 @@ assert(
   "Association sort header should include the active measure",
 );
 assert(
-  concordanceCollocationSortHeaderLabel("nearQuery", "logDice") === "Near query",
+  concordanceCollocationSortHeaderLabel("nearQuery", "g2") === "Near query",
   "Near-query sort header should use human-readable wording",
 );
 assert(
@@ -316,12 +336,12 @@ assert(
 );
 
 const collocates = [
-  { surface: "beta", o11: 5, o12: 10, o21: 2, o22: 40, collocateFrequency: 7, mi: 2, mi3: 4, tScore: 1, zScore: 1, g2: 9, logDice: 10, logRatio: 2 },
-  { surface: "alpha", o11: 5, o12: 10, o21: 1, o22: 41, collocateFrequency: 6, mi: 3, mi3: 5, tScore: 2, zScore: 2, g2: 8, logDice: 10, logRatio: 3 },
-  { surface: "gamma", o11: 4, o12: 11, o21: 1, o22: 41, collocateFrequency: 5, mi: null, mi3: null, tScore: null, zScore: null, g2: null, logDice: null, logRatio: null },
+  { surface: "beta", o11: 5, o12: 10, o21: 2, o22: 40, collocateFrequency: 7, mi: 2, mi3: 4, tScore: 1, zScore: 1, g2: 9, logRatio: 2 },
+  { surface: "alpha", o11: 5, o12: 10, o21: 1, o22: 41, collocateFrequency: 6, mi: 3, mi3: 5, tScore: 2, zScore: 2, g2: 8, logRatio: 3 },
+  { surface: "gamma", o11: 4, o12: 11, o21: 1, o22: 41, collocateFrequency: 5, mi: null, mi3: null, tScore: null, zScore: null, g2: null, logRatio: null },
 ];
 assert(concordanceCollocationScore(collocates[0], "mi") === 2, "Score lookup should use selected measure");
-assertDeepEqual(concordanceCollocationStrengthBar(5, "logDice", [1, 5, 10]), {
+assertDeepEqual(concordanceCollocationStrengthBar(5, "g2", [1, 5, 10]), {
   signed: false,
   direction: "nonNegative",
   magnitudePercent: 50,
@@ -440,5 +460,11 @@ assertDeepEqual(concordanceContextGaps([], ".\n"), [".\n"], "Punctuation remains
 
 assertDeepEqual(concordanceContextGaps(["old", "response"], null), ["", " ", ""], "Unavailable source slices retain the token-only display fallback");
 
-assert(!CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.some(option => option.value === "logDice"), "The inactive slot score must not be a selectable standard measure");
-assert(concordanceCollocationMeasureLabel("logDice") === "Inactive window-slot score", "Compatibility fields must not be presented as standard logDice");
+assert(
+  CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.map((option) => option.value).join("|") === "mi|mi3|tScore|zScore|g2|logRatio",
+  "The selector should offer every measure of the core and no other",
+);
+assert(
+  CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.every((option) => concordanceCollocationMeasureLabel(option.value) === option.label),
+  "Every measure should have a label",
+);

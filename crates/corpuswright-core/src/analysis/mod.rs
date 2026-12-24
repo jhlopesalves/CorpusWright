@@ -10,6 +10,7 @@ mod collocation;
 mod compare;
 pub mod concordance;
 mod corpus_profile;
+mod dispersion_reference;
 mod distribution;
 mod document_groups;
 mod frequency;
@@ -75,6 +76,8 @@ pub use corpus_profile::{
     ProfileTypeList, query_corpus_profile,
 };
 
+pub use dispersion_reference::DispersionReference;
+
 pub use distribution::{
     AnalysisDocumentPage, AnalysisDocumentPageItem, AnnotatedTermDistributionQuery,
     AnnotatedTermSelector, TermDistributionItem, TermDistributionPage, TermDistributionQuery,
@@ -103,8 +106,8 @@ pub use overview::{
     CorpusOverviewRankFrequency, CorpusOverviewReading, CorpusOverviewTotals,
     CorpusOverviewVocabularyGrowth, CoverageTargetCrossing, CumulativeCoveragePoint,
     DispersionProfileBucket, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
-    FrequencySpectrumPoint, LengthHistogramBin, MattrWitness, RankFrequencyPoint, UniversalType,
-    VocabularyGrowthPoint,
+    FrequencySpectrumPoint, LengthHistogramBin, MattrWitness, MeanVocabularyGrowthPoint,
+    RankFrequencyPoint, UniversalType, VocabularyGrowthPoint,
 };
 
 pub use overview_distribution::{
@@ -173,3 +176,6 @@ pub(crate) fn aggregate_concordance_collocations_documents_routed(
 
 #[cfg(test)]
 mod test_support;
+
+#[cfg(test)]
+mod type_key_tests;

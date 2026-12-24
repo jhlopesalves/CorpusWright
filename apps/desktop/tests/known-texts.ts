@@ -1,5 +1,6 @@
 /**
- * Eight texts in two subcorpora, made by rule, so that their counts are known before any analysis.
+ * Two small corpora made by rule, so that their counts are known before any analysis: eight texts in two
+ * subcorpora, and twelve, which are those eight with four more. A curve is fitted from ten texts on.
  *
  * Every tenth word is "the". Every sixth word of ten is "dear" in the letters, "council" in the longest
  * report and "report" in the others. Each text has one numeral and two words found nowhere else. The
@@ -16,6 +17,7 @@ const COMMON = [
 const ONCE = [
   "almanac", "bramble", "cistern", "dovecote", "ember", "furlong", "gosling", "hassock",
   "icehouse", "juniper", "kestrel", "lantern", "milestone", "nettle", "orchard", "parapet",
+  "quarry", "rookery", "sundial", "thicket", "upland", "viaduct", "weir", "yeoman",
 ];
 
 const TEXTS: Array<[path: string, tokens: number]> = [
@@ -29,12 +31,19 @@ const TEXTS: Array<[path: string, tokens: number]> = [
   ["Reports/year.txt", 640],
 ];
 
+const MORE_TEXTS: typeof TEXTS = [
+  ["Letters/fifth.txt", 180],
+  ["Letters/sixth.txt", 220],
+  ["Reports/bridges.txt", 300],
+  ["Reports/rents.txt", 340],
+];
+
 export interface KnownText {
   path: string;
   words: string[];
 }
 
-export const knownTexts: KnownText[] = TEXTS.map(([path, tokens], text) => {
+const written = ([path, tokens]: (typeof TEXTS)[number], text: number): KnownText => {
   const letter = path.startsWith("Letters/");
   const words = Array.from({ length: tokens }, (_, position) => {
     if (position % 10 === 0) return "the";
@@ -45,4 +54,7 @@ export const knownTexts: KnownText[] = TEXTS.map(([path, tokens], text) => {
   words[7] = ONCE[text * 2]!;
   words[17] = ONCE[text * 2 + 1]!;
   return { path, words };
-});
+};
+
+export const knownTexts: KnownText[] = TEXTS.map(written);
+export const twelveTexts: KnownText[] = [...TEXTS, ...MORE_TEXTS].map(written);

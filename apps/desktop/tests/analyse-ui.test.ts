@@ -227,7 +227,7 @@ assert(
     && html.includes('id="concordance-collocation-hide-stopwords"'),
   "Concordance should expose collocation controls",
 );
-for (const label of ["Collocate", "Near query", "O11", "Corpus frequency", "f_c", "Association: MI"]) {
+for (const label of ["Collocate", "Near query", "O11", "Corpus frequency", "f_c", "Association: G² (window table)"]) {
   assert(html.includes(label), `Collocation table should render ${label}`);
 }
 assert(
@@ -981,15 +981,15 @@ assert(measureFieldCssMatch, "Collocation measure field CSS should exist");
 assert(measureSelectCssMatch, "Collocation measure select CSS should exist");
 assert(
   html.includes('class="concordance-collocation-measure-field" for="concordance-collocation-measure"')
-    && styles.includes("#concordance-collocation-measure {\n  width: 122px;")
+    && styles.includes("#concordance-collocation-measure {\n  width: auto;")
     && measureFieldCssMatch[1].includes("opacity: 1;")
     && !measureFieldCssMatch[1].includes("opacity: 0.86;")
     && measureSelectCssMatch[1].includes("border-color: var(--border-color);")
-    && measureSelectCssMatch[1].includes("background: var(--bg-color);")
+    && measureSelectCssMatch[1].includes("background-color: var(--bg-color);")
     && measureSelectCssMatch[1].includes("color: var(--text-color);")
-    && !measureSelectCssMatch[1].includes("background: var(--cw-surface-subtle);")
+    && !measureSelectCssMatch[1].includes("var(--cw-surface-subtle)")
     && !measureSelectCssMatch[1].includes("color: var(--text-muted);"),
-  "The retained collocation measure select should stay compact without disabled-looking muted styling",
+  "The retained collocation measure select should fit its options without disabled-looking muted styling",
 );
 assert(
   styles.includes(".concordance-collocation-score-track")
@@ -1037,8 +1037,8 @@ assert(
   "Concordance should fit at ordinary widths and reserve horizontal scrolling for the narrow fallback while retaining visible non-colour cues",
 );
 
-assert(!html.includes('<option value="logDice"'), "The inactive slot score must not remain in the association selector");
-assert(html.includes('<option value="mi" selected>MI</option>'), "The static selector and model must share the MI default");
+assert(!html.includes('<option value="logDice"'), "A measure the core does not have must not be in the association selector");
+assert(html.includes('<option value="g2" selected>G² (window table)</option>'), "The static selector and model must share the G² default");
 
 assert(
   !styles.includes(".analysis-reading-status-dot")

@@ -18,7 +18,9 @@ import {
   clampConcordanceCollocationFloor,
   clampConcordanceCollocationSpan,
   concordanceCollocatesCardStatsText,
+  concordanceCollocationCounts,
   concordanceCollocationExplanation,
+  concordanceCollocationMeasureIsSigned,
   concordanceCollocationMeasureLabel,
   concordanceCollocationScore,
   concordanceCollocationStrengthBar,
@@ -1013,7 +1015,7 @@ export function renderConcordanceCollocations(): void {
   }
 
   dom.concordanceCollocationsSummary.textContent =
-    `${explanation} · ${formatNumber(result.fNode)} nodes · ${formatNumber(result.r1)} slots · ${formatNumber(result.n)} tokens`;
+    `${explanation} · ${concordanceCollocationCounts(result)}`;
   renderConcordanceCollocationStatus(null);
   setConcordanceCollocationTableVisible(true);
   renderConcordanceCollocationTableHead(measure, span, direction);
@@ -1033,6 +1035,9 @@ export function renderConcordanceCollocations(): void {
   );
   const shown = Math.min(concordanceCollocationDisplayCount, rows.length);
   const visibleRows = rows.slice(0, shown);
+  const signed = concordanceCollocationMeasureIsSigned(measure);
+  const scoreLength = Math.max(...loadedScores.map((score) => formatConcordanceCollocationScore(score, signed).length));
+  dom.concordanceCollocationsTableBody.style.setProperty("--score-length", `${scoreLength}`);
   dom.concordanceCollocationsTableBody.replaceChildren();
   for (const row of visibleRows) {
     const rowElement = createConcordanceCollocationRow(

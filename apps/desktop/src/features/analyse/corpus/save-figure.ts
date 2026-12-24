@@ -29,11 +29,11 @@ export function withFileColours<Result>(owner: HTMLElement, use: (mount: HTMLEle
   }
 }
 
-export function measureWith(font: string): (text: string, size?: number) => number {
+export function measureWith(font: string, weight = 400): (text: string, size?: number) => number {
   const context = document.createElement("canvas").getContext("2d");
   return (text, size = 13) => {
     if (!context) return text.length * size * 0.55;
-    context.font = `400 ${size}px ${font}`;
+    context.font = `${weight} ${size}px ${font}`;
     return context.measureText(text).width;
   };
 }

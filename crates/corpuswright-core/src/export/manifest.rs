@@ -54,5 +54,10 @@ pub struct ExportManifest {
     pub decode_policy_version: u32,
     #[serde(default)]
     pub tokenization: TokenizationManifest,
+    /// Version of the rule that makes two forms one type. Absent from older manifests.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub type_key_version: Option<u32>,
     pub files: Vec<ManifestFileRecord>,
 }

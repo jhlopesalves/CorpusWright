@@ -41,7 +41,7 @@ export const CONCORDANCE_COLLOCATION_NOT_COMPUTED_MESSAGE =
   "The collocate profile has not been computed yet.";
 export const CONCORDANCE_COLLOCATION_STALE_MESSAGE =
   "Update the collocate profile for the current query.";
-export const DEFAULT_CONCORDANCE_COLLOCATION_MEASURE: ConcordanceCollocationMeasure = "mi";
+export const DEFAULT_CONCORDANCE_COLLOCATION_MEASURE: ConcordanceCollocationMeasure = "g2";
 export const DEFAULT_CONCORDANCE_COLLOCATION_SORT_KEY: ConcordanceCollocationSortKey = "association";
 export const DEFAULT_CONCORDANCE_COLLOCATION_SORT_DIRECTION: SortDirection = "desc";
 
@@ -141,6 +141,13 @@ export function concordanceCollocateEvidenceDomId(surface: string): string {
   return `concordance-collocate-evidence-${codePoints.join("-") || "empty"}`;
 }
 
+/** Mirrors the rule of the core, `type_key`: NFC, one kind of apostrophe and, without case, lower case. */
+export function typeKey(form: string, caseSensitive: boolean): string {
+  const composed = form.normalize("NFC");
+  return (caseSensitive ? composed : composed.toLowerCase().normalize("NFC"))
+    .replace(/[\u2018\u2019\u02BC\uFF07]/g, "'");
+}
+
 export interface ConcordanceContextTokenSegment {
   text: string;
   collocate: boolean;
@@ -151,16 +158,11 @@ export function concordanceContextTokenSegments(
   activeFilter: string | null,
   caseSensitive: boolean,
 ): ConcordanceContextTokenSegment[] {
-  const comparisonFilter = caseSensitive || activeFilter === null
-    ? activeFilter
-    : activeFilter.toLowerCase();
-  return tokens.map((token) => {
-    const comparisonToken = caseSensitive ? token : token.toLowerCase();
-    return {
-      text: token,
-      collocate: comparisonFilter !== null && comparisonToken === comparisonFilter,
-    };
-  });
+  const filterKey = activeFilter === null ? null : typeKey(activeFilter, caseSensitive);
+  return tokens.map((token) => ({
+    text: token,
+    collocate: filterKey !== null && typeKey(token, caseSensitive) === filterKey,
+  }));
 }
 
 export function clampConcordanceWindow(value: number): number {
@@ -301,7 +303,7 @@ export function concordanceMiddleEllipsis(value: string, maximumLength = 28): st
 export function concordanceCollocationMeasureLabel(
   measure: ConcordanceCollocationMeasure,
 ): string {
-  return CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.find((option) => option.value === measure)?.label ?? "Inactive window-slot score";
+  return CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.find((option) => option.value === measure)?.label ?? measure;
 }
 
 export type ConcordanceStrengthDirection = "negative" | "zero" | "positive" | "nonNegative";
@@ -593,6 +595,12 @@ export function concordanceCollocationExplanation(
   return `Collocates near "${query}" · ${span.toLocaleString()}-token window · ${directionText} · ranked by ${concordanceCollocationMeasureLabel(measure)}`;
 }
 
+/** The occurrences of the query, the tokens near them, and all the tokens that they are compared with. */
+export function concordanceCollocationCounts({ fNode, r1, n }: { fNode: number; r1: number; n: number }): string {
+  const counted = (value: number, noun: string): string => `${value.toLocaleString()} ${noun}${value === 1 ? "" : "s"}`;
+  return `${counted(fNode, "occurrence")}, ${counted(r1, "token")} in the windows, ${counted(n, "token")} outside the query`;
+}
+
 export function clampConcordanceCollocationSpan(value: number): number {
   if (!Number.isFinite(value) || value <= 0) {
     return CONCORDANCE_COLLOCATION_DEFAULT_SPAN;
@@ -666,8 +674,6 @@ export function concordanceCollocationScore(
       return row.zScore;
     case "g2":
       return row.g2;
-    case "logDice":
-      return row.logDice;
     case "logRatio":
       return row.logRatio;
   }

@@ -227,8 +227,16 @@ fn golden_fixture_pins_document_and_term_ordering() {
                 types: 2,
             },
             VocabularyGrowthPoint {
+                tokens: 3,
+                types: 2,
+            },
+            VocabularyGrowthPoint {
                 tokens: 4,
                 types: 2,
+            },
+            VocabularyGrowthPoint {
+                tokens: 5,
+                types: 3,
             },
             VocabularyGrowthPoint {
                 tokens: 8,

@@ -120,7 +120,7 @@
   }
 
   .concordance-lines-controls {
-    grid-template-columns: repeat(5, minmax(64px, 1fr));
+    grid-template-columns: minmax(64px, 1fr) repeat(3, minmax(64px, 1.5fr)) minmax(64px, 1fr);
   }
 
   .concordance-collocations-table > thead > tr > th,

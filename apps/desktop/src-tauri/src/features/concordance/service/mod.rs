@@ -945,7 +945,7 @@ mod tests {
             min_collocate_frequency: 1,
             hide_stopwords: false,
             language: None,
-            sort_measure: corpuswright_core::analysis::ConcordanceCollocationMeasure::LogDice,
+            sort_measure: corpuswright_core::analysis::ConcordanceCollocationMeasure::G2,
             sort_key: corpuswright_core::analysis::ConcordanceCollocationSortKey::Association,
             sort_direction: corpuswright_core::analysis::SortDirection::Desc,
             limit: 100,

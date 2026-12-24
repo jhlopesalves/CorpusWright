@@ -606,6 +606,10 @@
   margin-top: 5px;
 }
 
+.corpus-method article > p + p {
+  margin-top: 8px;
+}
+
 .corpus-method article > p:last-child {
   margin-top: 20px;
 }

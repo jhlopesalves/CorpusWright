@@ -9,6 +9,16 @@ export const counted = (value: number, one: string, many: string): string =>
 
 export const texts = (value: number): string => counted(value, "text", "texts");
 
+/** How much of the corpus a build has read. */
+export const buildAmount = (
+  { filesDone, filesTotal, tokensSeen }: Record<"filesDone" | "filesTotal" | "tokensSeen", number>,
+): string => `${whole(filesDone)} of ${counted(filesTotal, "file", "files")}, ${counted(tokensSeen, "token", "tokens")}`;
+
+export const corpusSize = (
+  { documentCount, totalTokens, totalTypes }: Record<"documentCount" | "totalTokens" | "totalTypes", number>,
+): string =>
+  [texts(documentCount), counted(totalTokens, "token", "tokens"), counted(totalTypes, "type", "types")].join(", ");
+
 /** The name of a file without its folders. */
 export const fileName = (path: string): string => path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
 

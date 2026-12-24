@@ -428,20 +428,14 @@ fn constant_rank_and_growth_responses_serialize_r_squared_as_null() {
         serde_json::to_value(&rank).unwrap()["rSquared"],
         serde_json::Value::Null
     );
-    let growth = vocabulary_growth_summary(&[
-        VocabularyGrowthPoint {
-            tokens: 4,
-            types: 2,
-        },
-        VocabularyGrowthPoint {
-            tokens: 8,
-            types: 2,
-        },
-        VocabularyGrowthPoint {
-            tokens: 16,
-            types: 2,
-        },
-    ]);
+    let same_types = (1..=10)
+        .map(|documents| MeanVocabularyGrowthPoint {
+            documents,
+            tokens: 4.0 * documents as f64,
+            types: 2.0,
+        })
+        .collect::<Vec<_>>();
+    let growth = vocabulary_growth_summary(&same_types, &[], &[]);
     assert_eq!(growth.heaps_beta, Some(0.0));
     assert_eq!(
         serde_json::to_value(&growth).unwrap()["rSquared"],
@@ -646,28 +640,210 @@ fn dispersion_roster_is_capped_ordered_and_bounded() {
 
 #[test]
 fn heaps_fit_recovers_known_synthetic_shape() {
-    let points = vec![
-        VocabularyGrowthPoint {
-            tokens: 100,
-            types: 100,
-        },
-        VocabularyGrowthPoint {
-            tokens: 400,
-            types: 200,
-        },
-        VocabularyGrowthPoint {
-            tokens: 900,
-            types: 300,
-        },
-        VocabularyGrowthPoint {
-            tokens: 1_600,
-            types: 400,
-        },
-    ];
-    let summary = vocabulary_growth_summary(&points);
+    let points = (1..=20)
+        .map(|documents| {
+            let tokens = 100.0 * documents as f64;
+            MeanVocabularyGrowthPoint {
+                documents,
+                tokens,
+                types: 10.0 * tokens.sqrt(),
+            }
+        })
+        .collect::<Vec<_>>();
+    let summary = vocabulary_growth_summary(&points, &[], &[]);
     assert!((summary.heaps_k.unwrap() - 10.0).abs() < 1e-10);
     assert!((summary.heaps_beta.unwrap() - 0.5).abs() < 1e-12);
     assert!((summary.r_squared.unwrap() - 1.0).abs() < 1e-12);
+}
+
+/// The growth of a corpus made of these texts.
+fn growth_of(texts: &[&str]) -> CorpusOverviewVocabularyGrowth {
+    let names = (0..texts.len())
+        .map(|index| format!("{index:05}.txt"))
+        .collect::<Vec<_>>();
+    let documents = names
+        .iter()
+        .map(String::as_str)
+        .zip(texts.iter().copied())
+        .collect::<Vec<_>>();
+    corpus_for(&documents).overview().vocabulary_growth.clone()
+}
+
+/// The mean number of types after each text, over every order of the texts.
+fn mean_of_every_order(texts: &[&str]) -> Vec<f64> {
+    fn read_rest<'text>(
+        order: &mut Vec<usize>,
+        texts: &[&'text str],
+        seen: &HashSet<&'text str>,
+        sums: &mut [f64],
+        orders: &mut f64,
+    ) {
+        if order.len() == texts.len() {
+            *orders += 1.0;
+        }
+        for index in 0..texts.len() {
+            if order.contains(&index) {
+                continue;
+            }
+            let mut types = seen.clone();
+            types.extend(texts[index].split_whitespace());
+            order.push(index);
+            // Every order that starts in this way adds the same number.
+            let same_start = (1..=texts.len() - order.len()).product::<usize>();
+            sums[order.len() - 1] += (types.len() * same_start) as f64;
+            read_rest(order, texts, &types, sums, orders);
+            order.pop();
+        }
+    }
+    let mut sums = vec![0.0; texts.len()];
+    let mut orders = 0.0;
+    read_rest(
+        &mut Vec::new(),
+        texts,
+        &HashSet::new(),
+        &mut sums,
+        &mut orders,
+    );
+    sums.into_iter().map(|sum| sum / orders).collect()
+}
+
+#[test]
+fn mean_growth_matches_the_worked_example_without_a_fit() {
+    let growth = growth_of(&["a b", "a c", "a"]);
+    assert_eq!(growth.mean_points.len(), 3);
+    for (index, (point, types)) in growth
+        .mean_points
+        .iter()
+        .zip([5.0 / 3.0, 7.0 / 3.0, 3.0])
+        .enumerate()
+    {
+        assert_eq!(point.documents, index + 1);
+        assert_close(point.tokens, 5.0 * (index + 1) as f64 / 3.0);
+        assert_close(point.types, types);
+    }
+    assert_eq!(growth.heaps_k, None);
+    assert_eq!(growth.heaps_beta, None);
+    assert_eq!(growth.r_squared, None);
+}
+
+#[test]
+fn the_curve_is_fitted_to_the_mean_of_ten_texts() {
+    let texts = (0..10)
+        .map(|index| format!("a t{index}"))
+        .collect::<Vec<_>>();
+    let texts = texts.iter().map(String::as_str).collect::<Vec<_>>();
+    let growth = growth_of(&texts);
+    for point in &growth.mean_points {
+        assert_close(point.types, point.documents as f64 + 1.0);
+        assert_close(point.tokens, 2.0 * point.documents as f64);
+    }
+    let (k, beta) = (growth.heaps_k.unwrap(), growth.heaps_beta.unwrap());
+    for (actual, expected) in [
+        (k, 1.093_001),
+        (beta, 0.753_908),
+        (growth.r_squared.unwrap(), 0.993_335),
+        (k * 20f64.powf(beta), 10.458_703),
+    ] {
+        assert!((actual - expected).abs() < 1e-6, "{actual} != {expected}");
+    }
+
+    assert_eq!(growth_of(&texts[..9]).heaps_k, None);
+    let mut with_empty = texts[..9].to_vec();
+    with_empty.push("");
+    assert_eq!(growth_of(&with_empty).heaps_k, None);
+}
+
+#[test]
+fn mean_growth_equals_the_mean_of_every_order() {
+    for texts in [
+        &["a"][..],
+        &["a b c", "a"],
+        &["a b", "c d e f", "a a a", "b g"],
+        &["x", "x", "x", "x y"],
+        &["a b c d", "a e", "f", "a b g h i", "j j j", "a k"],
+    ] {
+        let growth = growth_of(texts);
+        let expected = mean_of_every_order(texts);
+        assert_eq!(growth.mean_points.len(), expected.len());
+        for (point, expected) in growth.mean_points.iter().zip(expected) {
+            assert_close(point.types, expected);
+        }
+    }
+}
+
+#[test]
+fn growth_leaves_out_texts_without_tokens() {
+    let with_empty = growth_of(&["", "a b", "...", "a c", "a", ""]);
+    let without = growth_of(&["a b", "a c", "a"]);
+    assert_eq!(with_empty.mean_points, without.mean_points);
+    assert_eq!(with_empty.points, without.points);
+
+    let nothing = growth_of(&[]);
+    assert!(nothing.mean_points.is_empty());
+    assert!(nothing.points.is_empty());
+}
+
+#[test]
+fn growth_returns_a_bounded_number_of_points_and_fits_all() {
+    // A thousand texts of three tokens: one type that all have, and one of its own for each.
+    let term = |document_frequency| AnalysisTerm {
+        token: String::new(),
+        frequency: 0,
+        document_frequency,
+        document_counts: Vec::new(),
+        dispersion: 0.0,
+    };
+    let mut terms = vec![term(1); 1_000];
+    terms.push(term(1_000));
+    let point = |tokens: u64| VocabularyGrowthPoint {
+        tokens,
+        types: 1 + tokens.div_ceil(3) as usize,
+    };
+    let checkpoints = (0..12).map(|power| point(1 << power)).collect::<Vec<_>>();
+    let document_ends = (1..=1_000)
+        .map(|index| point(3 * index))
+        .collect::<Vec<_>>();
+    let growth = vocabulary_growth_summary(
+        &mean_vocabulary_growth(&terms, 1_000, 3_000),
+        &checkpoints,
+        &document_ends,
+    );
+
+    assert_eq!(growth.mean_points.len(), 400);
+    assert_eq!(growth.mean_points[0].documents, 1);
+    assert_eq!(growth.mean_points[399].documents, 1_000);
+    assert!(
+        growth
+            .mean_points
+            .windows(2)
+            .all(|pair| { (2..=3).contains(&(pair[1].documents - pair[0].documents)) })
+    );
+
+    assert!(growth.points.len() <= 400);
+    assert!(
+        growth
+            .points
+            .windows(2)
+            .all(|pair| pair[0].tokens < pair[1].tokens)
+    );
+    for tokens in [1, 2, 4, 1_024, 2_048, 3_000] {
+        assert!(growth.points.iter().any(|point| point.tokens == tokens));
+    }
+    assert!(
+        growth
+            .points
+            .iter()
+            .filter(|point| point.tokens % 3 == 0)
+            .count()
+            > 380
+    );
+
+    let every_point = (1..=1_000)
+        .map(|documents| ((3.0 * documents as f64).ln(), (documents as f64 + 1.0).ln()))
+        .collect::<Vec<_>>();
+    let (slope, intercept, _) = linear_regression(&every_point).unwrap();
+    assert_close(growth.heaps_beta.unwrap(), slope);
+    assert!((growth.heaps_k.unwrap() - intercept.exp()).abs() < 1e-9);
 }
 
 #[test]

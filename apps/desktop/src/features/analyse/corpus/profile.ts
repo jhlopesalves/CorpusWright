@@ -63,6 +63,7 @@ export class ProfileView {
   #lengthView: LengthView = "histogram";
   #growthLogarithmic = false;
   #rankFit = false;
+  #growthFit = false;
 
   constructor(corpus: BuiltCorpus, host: FigureHost) {
     this.#corpus = corpus;
@@ -88,22 +89,22 @@ export class ProfileView {
     this.#fillList("numericOnlyTypes", profile.numericOnlyTypes.items.map(byFrequency),
       profile.numericOnlyTypes.totalCount === 0
         ? "None in this corpus."
-        : "In descending order of frequency. Possible sources: page numbers, table cells, references and numerals in running text.");
+        : `In descending order of frequency. Possible sources: page numbers, table cells, references and numerals in running text.${listed(profile.numericOnlyTypes)}`);
     this.#fillList("singleCharacterTypes", profile.singleCharacterTypes.items.map(byFrequency),
       profile.singleCharacterTypes.totalCount === 0
         ? "None in this corpus."
-        : "In descending order of frequency, digits omitted. Unexpected letters may indicate words split during extraction.");
+        : `In descending order of frequency, digits omitted. Unexpected letters may indicate words split during extraction.${listed(profile.singleCharacterTypes)}`);
     const plane = this.#overview.dispersion.plane;
     const threshold = `${whole(plane?.loudButLocalMinFrequency ?? 1000)} or more occurrences and DP of ${plane?.highDispersionThreshold ?? 0.5} or higher`;
     const concentrated = profile.frequentConcentratedTypes;
     this.#fillList("frequentConcentratedTypes", concentrated.items.map(byDispersion),
       concentrated.totalCount === 0
         ? `No type has ${threshold}.`
-        : `${counted(concentrated.totalCount, "type", "types")} with ${threshold}. In descending order of DP.`);
+        : `${counted(concentrated.totalCount, "type", "types")} with ${threshold}. In descending order of DP.${listed(concentrated)}`);
     this.#fillList("widespreadTypes", profile.widespreadTypes.items.map(byDispersion),
       profile.widespreadTypes.totalCount === 0
         ? "None in this corpus."
-        : `${counted(profile.widespreadTypes.totalCount, "type", "types")}, with DP.`);
+        : `${counted(profile.widespreadTypes.totalCount, "type", "types")}, with DP.${listed(profile.widespreadTypes)}`);
     for (const id of ["lorenz", "spectrum", "zipf", "coverage", "bands"]) this.#figures.get(id)?.draw(true);
   }
 
@@ -178,9 +179,9 @@ export class ProfileView {
           title: "Distribution of text length",
           term: "distributionDiagnostics",
           caption: () => LENGTH_CAPTIONS[this.#lengthView],
-          tools: this.#choice("lengths",
+          tools: [this.#choice("lengths",
             [["histogram", "Histogram"], ["cumulative", "Cumulative"], ["qq", "Q–Q"]], this.#lengthView,
-            (view) => { this.#lengthView = view; }),
+            (view) => { this.#lengthView = view; })],
           table: this.#table("documentLength", "lengths", "Distribution of text length"),
           draw: (size, chosen) => this.#lengths && drawLengths(this.#lengths, this.#lengthView, size, chosen),
         }),
@@ -198,9 +199,8 @@ export class ProfileView {
   #vocabulary(): HTMLElement {
     const { lexicalSpectrum: lexical, totalTokens, totalTypes, vocabularyGrowth: growth } = this.#overview;
     const predicted = predictedTypes(growth, totalTokens);
-    const growthCaption = predicted === null
-      ? "Cumulative types in source-file order."
-      : `Cumulative types in source-file order. Fitted line: least-squares regression on the logarithms. At the end of the corpus it predicts ${counted(predicted, "type", "types")}, against ${whole(totalTypes)} observed.`;
+    const growthCaption = "Types found as the texts are read. Thick line: mean of all orders of the texts. Thin line: order of the files.";
+    const fitCaption = predicted === null ? "" : ` Dashed line: fitted curve, with ${counted(Math.round(predicted), "type", "types")} at the end of the corpus, against ${whole(totalTypes)} observed.`;
     const diversity = lexical.mattrDistribution;
     const excluded = lexical.mattrDocsExcluded > 0
       ? `; ${counted(lexical.mattrDocsExcluded, "shorter text is", "shorter texts are")} excluded` : "";
@@ -223,10 +223,13 @@ export class ProfileView {
           id: "growth",
           title: "Vocabulary growth",
           term: "heapsFit",
-          caption: () => growthCaption,
-          tools: this.#choice("growth", [["linear", "Linear"], ["log", "Logarithmic"]], "linear",
-            (view) => { this.#growthLogarithmic = view === "log"; }),
-          draw: (size) => drawGrowth(growth, this.#growthLogarithmic, size),
+          caption: () => this.#growthFit ? growthCaption + fitCaption : growthCaption,
+          tools: [
+            this.#choice("growth", [["linear", "Linear"], ["log", "Logarithmic"]], "linear",
+              (view) => { this.#growthLogarithmic = view === "log"; }),
+            ...(predicted === null ? [] : [this.#fitSwitch("growth", "Fitted curve", (on) => { this.#growthFit = on; })]),
+          ],
+          draw: (size) => drawGrowth(growth, this.#growthLogarithmic, this.#growthFit, size),
         }),
         ...(diversity ? [
           this.#figure({
@@ -264,7 +267,7 @@ export class ProfileView {
           title: "Rank and frequency",
           term: "zipfFit",
           caption: () => "All types in descending order of frequency. The steps in the tail correspond to types of equal frequency.",
-          tools: this.#fitSwitch(),
+          tools: [this.#fitSwitch("zipf", "Fitted line", (on) => { this.#rankFit = on; })],
           draw: (size) => this.#profile
             && drawRanks(this.#profile.coverageCurve, rankFrequency, this.#rankFit, size),
         }),
@@ -284,7 +287,7 @@ export class ProfileView {
     return this.#part("dispersion", "Dispersion",
       dispersion.medianDp === null
         ? "No type has ten or more occurrences."
-        : `Types with ten or more occurrences: median DP ${dispersion.medianDp.toFixed(2)}. DP is 0.5 or higher for ${whole(dispersion.highDpFrequentTypes)} of the ${whole(dispersion.frequentTypes)}.`, [
+        : `Types with ten or more occurrences: median DP ${dispersion.medianDp.toFixed(2)}, against ${orNone(dispersion.medianRandomDp, (value) => value.toFixed(2))} for random placement. DP is 0.5 or higher for ${whole(dispersion.highDpFrequentTypes)} of the ${whole(dispersion.frequentTypes)}.`, [
         this.#measure("Median DP", orNone(dispersion.medianDp, (value) => value.toFixed(2)), "griesDp"),
         this.#measure("In one text only", percent(dispersion.dfIn1Share ?? 0), "documentFrequencySpectrum"),
         this.#measure("In at least half of the texts", whole(dispersion.dfAtLeast50pctCount), "documentFrequencySpectrum"),
@@ -294,7 +297,7 @@ export class ProfileView {
           id: "bands",
           title: "DP by frequency",
           term: "griesDp",
-          caption: () => "Ring: median. Thick bar: interquartile range. Thin line: 5th to 95th percentile.",
+          caption: () => "Ring: median. Thick bar: interquartile range. Thin line: 5th to 95th percentile. Vertical mark: median for random placement.",
           draw: (size) => this.#profile && drawBands(this.#profile.dispersionBands, size),
         })]),
         this.#figure({
@@ -366,13 +369,13 @@ export class ProfileView {
     return group;
   }
 
-  #fitSwitch(): HTMLElement {
+  #fitSwitch(figure: string, label: string, choose: (on: boolean) => void): HTMLElement {
     const input = html("input", { type: "checkbox" });
     input.addEventListener("change", () => {
-      this.#rankFit = input.checked;
-      this.#figures.get("zipf")?.draw(true);
+      choose(input.checked);
+      this.#figures.get(figure)?.draw(true);
     });
-    return html("label", { class: "corpus-check" }, input, "Fitted line");
+    return html("label", { class: "corpus-check" }, input, label);
   }
 
   #list(name: keyof CorpusProfile, title: string): HTMLElement {
@@ -390,6 +393,10 @@ export class ProfileView {
     );
   }
 }
+
+/** What the note of a list adds when it has more types than it shows. */
+const listed = ({ items, totalCount }: CorpusProfile["widespreadTypes"]): string =>
+  totalCount > items.length ? ` The first ${whole(items.length)} are listed.` : "";
 
 const byFrequency = (type: ProfileType): ListedType => ({ token: type.token, value: whole(type.frequency) });
 const byDispersion = (type: ProfileType): ListedType => ({ token: type.token, value: type.dispersion.toFixed(2) });

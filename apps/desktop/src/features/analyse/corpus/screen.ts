@@ -11,7 +11,7 @@ import type { OverviewGlossaryId } from "../overview/glossary";
 import { BuiltCorpus, forgetBuild, type TextSize } from "./answers";
 import type { DocumentGroup } from "../ipc";
 import type { FigureHost } from "./figure-view";
-import { counted, texts, whole } from "./format";
+import { buildAmount, corpusSize } from "./format";
 import { MapView } from "./map-view";
 import { button, html } from "./markup";
 import { MethodPanel } from "./method";
@@ -170,9 +170,7 @@ class BuildingPanel {
     const phase = progress ? PHASES[progress.currentPhase] : PHASES.loadingSources;
     // The same words written again would be announced again.
     if (this.#phase.textContent !== phase) this.#phase.textContent = phase;
-    this.#amount.textContent = progress
-      ? `${whole(progress.filesDone)} of ${whole(progress.filesTotal)} files, ${whole(progress.tokensSeen)} tokens`
-      : "";
+    this.#amount.textContent = progress ? buildAmount(progress) : "";
     if (progress && progress.filesTotal > 0) this.#bar.value = progress.filesDone / progress.filesTotal;
     else this.#bar.removeAttribute("value");
   }
@@ -246,12 +244,7 @@ class CorpusPage {
       html("div", { class: "corpus-hero" },
         html("div", { class: "corpus-hero-text" },
           this.#name, this.#description, this.#search(host.openWord),
-          html("p", { class: "corpus-totals" },
-            [
-              texts(overview.documentCount),
-              counted(overview.totalTokens, "token", "tokens"),
-              counted(overview.totalTypes, "type", "types"),
-            ].join(", "))),
+          html("p", { class: "corpus-totals" }, corpusSize(overview))),
         this.#map.element),
       html("div", { class: "corpus-below" },
         this.#subcorpora,

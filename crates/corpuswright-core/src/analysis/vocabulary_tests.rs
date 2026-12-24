@@ -53,6 +53,7 @@ fn vocabulary_map_of_an_empty_corpus_is_empty() {
     assert!(map.frequencies.is_empty());
     assert!(map.document_frequencies.is_empty());
     assert!(map.dispersions.is_empty());
+    assert!(map.dispersion_references.is_empty());
 }
 
 #[test]
@@ -85,15 +86,22 @@ fn vocabulary_map_reports_the_types_that_it_leaves_out() {
     let corpus = corpus_for(&[("a.txt", "c c c b b a a d")]);
     let types = ranked_corpus_types(&corpus, 1);
 
-    let cut = vocabulary_map(types.clone(), 3);
+    let cut = vocabulary_map(types.clone(), &corpus.dispersion_references, 3);
     assert_eq!(cut.tokens, ["c", "a", "b"]);
     assert_eq!(cut.frequencies.len(), 3);
     assert_eq!(cut.document_frequencies.len(), 3);
     assert_eq!(cut.dispersions.len(), 3);
+    assert_eq!(
+        cut.dispersion_references
+            .iter()
+            .map(|reference| reference.frequency)
+            .collect::<Vec<_>>(),
+        [2, 3]
+    );
     assert_eq!(cut.total_types, 4);
     assert!(cut.truncated);
 
-    let complete = vocabulary_map(types, 4);
+    let complete = vocabulary_map(types, &corpus.dispersion_references, 4);
     assert_eq!(complete.total_types, 4);
     assert!(!complete.truncated);
 }

@@ -1,8 +1,9 @@
-/** The application in a browser: one recent project with the eight known texts, answered as the core would. */
+/** The application in a browser: one recent project with known texts, answered as the core would. */
 import { expect } from "@wdio/globals";
 import type { ProjectSource } from "../../src/generated/ProjectSource.js";
-import { evidencePage, knownAnswers } from "../known-corpus.js";
-import { knownTexts } from "../known-texts.js";
+import { corpusSize } from "../../src/features/analyse/corpus/format.js";
+import { evidencePage, knownAnswers, twelveAnswers, type KnownAnswers } from "../known-corpus.js";
+import { knownTexts, twelveTexts, type KnownText } from "../known-texts.js";
 import { frequencyPage } from "./frequency-page.js";
 
 export const panes = {
@@ -14,6 +15,13 @@ export const panes = {
 export type View = keyof typeof panes;
 
 export const view = (name: View) => $(`[data-view="${name}"]`);
+
+export interface KnownCorpus {
+  texts: KnownText[];
+  answers: KnownAnswers;
+}
+export const eight: KnownCorpus = { texts: knownTexts, answers: knownAnswers };
+export const twelve: KnownCorpus = { texts: twelveTexts, answers: twelveAnswers };
 
 export const project = {
   name: "Garden texts",
@@ -41,9 +49,9 @@ export async function startApplication(fontSize = 16): Promise<void> {
   await browser.url("/?browser-workflow=1");
 }
 
-export async function openProject(name = project.name): Promise<void> {
-  const { overview } = knownAnswers;
-  const sources: ProjectSource[] = knownTexts.map(({ path }) => path).map((path, index) => ({
+export async function openProject(name = project.name, { texts, answers }: KnownCorpus = eight): Promise<void> {
+  const { overview } = answers;
+  const sources: ProjectSource[] = texts.map(({ path }) => path).map((path, index) => ({
     id: `source-${index}`,
     path: `${project.rootPath}/${path}`,
     file_name: path.split("/")[1]!,
@@ -86,12 +94,12 @@ export async function openProject(name = project.name): Promise<void> {
     get_annotation_cache_availability_command: { state: "missing", detail: null },
     query_frequency_list_command: frequencyPage,
     clear_corpus_command: null,
-    query_vocabulary_map_command: knownAnswers.map,
-    query_corpus_profile_command: knownAnswers.profile,
-    query_document_groups_command: knownAnswers.groups,
+    query_vocabulary_map_command: answers.map,
+    query_corpus_profile_command: answers.profile,
+    query_document_groups_command: answers.groups,
     query_analysis_documents_command: {
-      ...knownAnswers.documents,
-      items: knownAnswers.documents.items.map((item) => ({ ...item, sourcePath: `${project.rootPath}/${item.relativePath}` })),
+      ...answers.documents,
+      items: answers.documents.items.map((item) => ({ ...item, sourcePath: `${project.rootPath}/${item.relativePath}` })),
     },
   };
   for (const [command, reply] of Object.entries(replies)) {
@@ -117,25 +125,25 @@ export async function openProject(name = project.name): Promise<void> {
 }
 
 /** Build the analysis. The build is up to date when it carries the signature it was asked for. */
-export async function buildAnalysis(upToDate = true): Promise<void> {
+export async function buildAnalysis(upToDate = true, { answers }: KnownCorpus = eight): Promise<void> {
   const build = await browser.tauri.mock("build_analysis_corpus_command");
   const signature = upToDate ? "args.request.buildSignature" : '"an earlier build"';
   await build.mockImplementation(pageFunction(
-    `return { ...${JSON.stringify(knownAnswers.overview)}, buildSignature: ${signature} };`,
+    `return { ...${JSON.stringify(answers.overview)}, buildSignature: ${signature} };`,
   ));
   const lengths = await browser.tauri.mock("query_overview_distribution_command");
-  await lengths.mockResolvedValue(knownAnswers.lengths);
-  const { byLength, byMattr } = knownAnswers;
+  await lengths.mockResolvedValue(answers.lengths);
+  const { byLength, byMattr } = answers;
   const evidence = await browser.tauri.mock("query_overview_distribution_evidence_command");
   await evidence.mockImplementation(pageFunction(
     `return (${evidencePage.toString()})(${JSON.stringify({ byLength, byMattr })}, args.query);`,
   ));
   await view("corpus").click();
   await $("button=Build analysis").click();
-  await expect($(".corpus-totals")).toHaveText("8 texts, 2,000 tokens, 64 types");
+  await expect($(".corpus-totals")).toHaveText(corpusSize(answers.overview));
 }
 
 /** The body of a function that answers a command inside the page. */
-function pageFunction(body: string): (...args: unknown[]) => unknown {
+export function pageFunction(body: string): (...args: unknown[]) => unknown {
   return new Function("args", body) as (...args: unknown[]) => unknown;
 }
