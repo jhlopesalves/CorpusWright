@@ -84,8 +84,8 @@ export async function openProject(name = project.name, { texts, answers }: Known
     read_prepare_settings_command: null,
     read_prepare_exclusions_command: { set: { version: 1, entries: [] }, digest: null, applied: [], textsNotApplied: 0 },
     preparation_text_summaries_command: sources.map((source, index) => ({
-      sourcePath: source.path, lines: 1, before: knownTexts[index].words.length,
-      after: knownTexts[index].words.length, spans: [],
+      sourcePath: source.path, lines: 1, before: texts[index]!.words.length,
+      after: texts[index]!.words.length, spans: [],
     })),
     scan_repeated_passages_command: { texts: sources.map(source => source.path), passages: [], lines: [] },
     preparation_literal_counts_command: { custom: [1], markup: [] },
