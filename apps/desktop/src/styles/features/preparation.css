@@ -364,3 +364,15 @@
   #preparation .prep-pass .prep-choice { justify-self: start; }
   #preparation .prep-items { padding-left: 0; }
 }
+
+/* Keep a narrow text reader inside the space left by the docked Settings panel. */
+@media (min-width: 1181px) {
+  body.with-settings #preparation { position: relative; }
+  @container preparation (max-width: 999px) {
+    body.with-settings #preparation .prep-reader.open {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: min(640px, 100%);
+    }
+  }
+}

@@ -531,6 +531,17 @@ def settings_workflow(window: NativeWindow):
         for view in ("prepare", "corpus", "words", "search"):
             window.click(f'[data-view="{view}"]')
             wait_for(lambda: window.visible(f'[data-view="{view}"][aria-current="page"]'), f"{view} stays usable with settings")
+            if view == "prepare" and window.visible(".prep-reader.open"):
+                edges = window.script("""
+                    const reader = document.querySelector(".prep-reader.open");
+                    const panel = document.querySelector("#settings");
+                    const close = reader.querySelector('[data-action="close"]');
+                    return {reader: reader.getBoundingClientRect().right,
+                            panel: panel.getBoundingClientRect().left,
+                            close: close.getBoundingClientRect().right};
+                """)
+                assert edges["reader"] <= edges["panel"] + 1, edges
+                assert edges["close"] <= edges["panel"], edges
             window.capture(f"settings-{view}-{theme}")
         for tab in ("keyboard", "about"):
             window.click(f"#settings-{tab}")
