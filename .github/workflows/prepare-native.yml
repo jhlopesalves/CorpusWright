@@ -1,0 +1,56 @@
+name: Prepare native-window validation
+
+on:
+  push:
+    branches: [interface-prepare-screen]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+      - name: Install native runtime and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libayatana-appindicator3-dev libgtk-3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf webkit2gtk-driver xvfb xauth xdotool openbox scrot python3-pil fonts-dejavu-core dbus-x11
+          command -v WebKitWebDriver
+          cargo install tauri-driver --version 2.2.0 --locked
+      - name: Build actual desktop executable
+        run: |
+          npm --prefix apps/desktop ci
+          node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr
+          npm --prefix apps/desktop run tauri build -- --debug --no-bundle
+          test -x target/debug/corpuswright-desktop
+      - name: Prepare mixed file and British English corpora
+        run: |
+          cargo xtask generate-fixtures --output "${RUNNER_TEMP}/prepare-mixed"
+          git fetch --depth=1 origin 3e30f5a9a08aaed14a1802a6100f827476474cb7
+          mkdir -p "${RUNNER_TEMP}/prepare-british"
+          git archive FETCH_HEAD third-party/playground-corpora/british-english/texts | tar -x -C "${RUNNER_TEMP}/prepare-british" --strip-components=4
+          test "$(find "${RUNNER_TEMP}/prepare-british" -type f -name '*.txt' | wc -l)" -eq 522
+      - name: Exercise native Prepare window using real IPC
+        env:
+          CORPUSWRIGHT_OCR_DIR: ${{ github.workspace }}/apps/desktop/src-tauri/resources/ocr
+          CORPUSWRIGHT_UDPIPE_MODEL_DIR: ${{ github.workspace }}/apps/desktop/src-tauri/resources/udpipe
+        run: |
+          mkdir -p "${RUNNER_TEMP}/prepare-native-evidence"
+          xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- /usr/bin/python3 apps/desktop/scripts/verify-prepare-native.py \
+            target/debug/corpuswright-desktop "${RUNNER_TEMP}/prepare-mixed" "${RUNNER_TEMP}/prepare-british" "${RUNNER_TEMP}/prepare-native-evidence"
+      - name: Retain native-window evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepare-native-evidence
+          path: ${{ runner.temp }}/prepare-native-evidence
+          if-no-files-found: warn
