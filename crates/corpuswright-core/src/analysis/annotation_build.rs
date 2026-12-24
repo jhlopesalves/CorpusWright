@@ -1558,21 +1558,11 @@ pub(super) fn build_expected_manifest(
     crate::annotation::cache::AnnotationManifest,
     crate::annotation::cache::AnnotationLayerCacheError,
 > {
-    let tokenization = crate::text::tokenisation::TokenizationManifest {
-        id: crate::text::tokenisation::TOKENIZER_ID.to_string(),
-        version: crate::text::tokenisation::TOKENIZER_VERSION.to_string(),
-        unicode_segmentation_version: crate::text::tokenisation::UNICODE_SEGMENTATION_VERSION
-            .to_string(),
-        config: corpus.tokenization,
-    };
-
-    let document_languages: Vec<String> = corpus
+    let languages_set: BTreeSet<String> = corpus
         .documents
         .iter()
         .map(|doc| doc.summary.language.clone().unwrap_or_default())
         .collect();
-
-    let languages_set: BTreeSet<String> = document_languages.iter().cloned().collect();
     let default_dir;
     let resolved_model_dir = match model_dir {
         Some(dir) => dir,
@@ -1596,21 +1586,7 @@ pub(super) fn build_expected_manifest(
         });
     }
 
-    let document_hashes: Vec<String> = corpus
-        .documents
-        .iter()
-        .map(|doc| doc.processed_hash_sha256.clone())
-        .collect();
-
-    crate::annotation::cache::build_annotation_manifest(
-        corpus,
-        records,
-        tokenization,
-        language_overrides,
-        models,
-        &document_hashes,
-        &document_languages,
-    )
+    packaged_annotation_manifest(corpus, records, language_overrides, models)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -3435,6 +3411,48 @@ pub fn annotation_cache_availability_for_corpus(
             }
         }
     }
+}
+
+/// Constructs the expected manifest without loading native model files.
+pub(crate) fn packaged_annotation_manifest(
+    corpus: &AnalysisCorpus,
+    records: &[DocumentRecord],
+    language_overrides: &HashMap<usize, String>,
+    models: Vec<crate::annotation::cache::AnnotationModelIdentity>,
+) -> Result<
+    crate::annotation::cache::AnnotationManifest,
+    crate::annotation::cache::AnnotationLayerCacheError,
+> {
+    let tokenization = crate::text::tokenisation::TokenizationManifest {
+        config: corpus.tokenization,
+        ..Default::default()
+    };
+    let document_languages: Vec<_> = corpus
+        .documents
+        .iter()
+        .map(|doc| doc.summary.language.clone().unwrap_or_default())
+        .collect();
+    let document_hashes: Vec<_> = corpus
+        .documents
+        .iter()
+        .map(|doc| doc.processed_hash_sha256.clone())
+        .collect();
+    crate::annotation::cache::build_annotation_manifest(
+        corpus,
+        records,
+        tokenization,
+        language_overrides,
+        models,
+        &document_hashes,
+        &document_languages,
+    )
+}
+
+pub(crate) fn attach_packaged_layer(
+    corpus: &mut AnalysisCorpus,
+    layer: AnnotationLayer,
+) -> Result<(), AnnotationAttachError> {
+    attach_annotation_layer(corpus, layer)
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@
 //! fixtures, dossier capture, security orchestration, and packaging commands that must never enter
 //! release binaries.
 
+mod playground;
 use anyhow::{Context, Result, anyhow, bail};
 use corpuswright_core::analysis::{
     AnalysisBuildOptions, CorpusOverviewContext, OverviewDistributionMetric,
@@ -46,6 +47,7 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         "security" => security(),
         "browser-test" => run_named("frontend browser tests", npm(&["run", "test:browser"])),
         "package-linux" => package_linux(&args[1..]),
+        "annotate-playground" => annotate_playground(&args[1..]),
         "website-check" => run_named("website", npm(&["run", "check:website"])),
         "release-preflight" => preflight(),
         "help" | "--help" | "-h" => {
@@ -54,6 +56,18 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         }
         unknown => bail!("unknown xtask command `{unknown}`; run `cargo xtask help`"),
     }
+}
+
+fn annotate_playground(args: &[String]) -> Result<()> {
+    if args.len() != 4 {
+        bail!("Usage: cargo xtask annotate-playground PACKAGE OUTPUT MODEL_DIR CORE_REVISION");
+    }
+    playground::annotate(
+        Path::new(&args[0]),
+        Path::new(&args[1]),
+        Path::new(&args[2]),
+        &args[3],
+    )
 }
 
 fn print_help() {
@@ -66,6 +80,7 @@ fn print_help() {
          cargo xtask security\n\
          cargo xtask browser-test\n\
          cargo xtask package-linux [--install-smoke]\n\
+         cargo xtask annotate-playground PACKAGE OUTPUT MODEL_DIR CORE_REVISION\n\
          cargo xtask website-check\n\
          cargo xtask release-preflight"
     );

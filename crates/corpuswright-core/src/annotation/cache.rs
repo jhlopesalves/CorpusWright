@@ -601,6 +601,33 @@ pub fn load_annotation_layer_cache(
     AnnotationLayerCacheLoad::Ready(layer)
 }
 
+/// Attaches a downloaded annotation only after validating its complete corpus identity.
+pub fn attach_packaged_annotation(
+    corpus: &mut AnalysisCorpus,
+    records: &[DocumentRecord],
+    language_overrides: &HashMap<usize, String>,
+    bytes: &[u8],
+) -> Result<(), String> {
+    let envelope: AnnotationLayerCacheEnvelope = serde_json::from_slice(bytes)
+        .map_err(|error| format!("Failed to parse annotation: {error}"))?;
+    let expected = crate::analysis::packaged_annotation_manifest(
+        corpus,
+        records,
+        language_overrides,
+        envelope.manifest.models.clone(),
+    )
+    .map_err(|error| format!("{error:?}"))?;
+    validate_annotation_cache_envelope(&envelope, Some(&expected))
+        .map_err(|error| format!("Annotation does not match corpus: {error:?}"))?;
+    let layer = AnnotationLayer {
+        documents: envelope.layer.documents,
+        lemma_table: LemmaTable::try_from(envelope.layer.lemma_table)?,
+        languages_used: envelope.layer.languages_used,
+    };
+    crate::analysis::attach_packaged_layer(corpus, layer)
+        .map_err(|error| format!("Annotation could not be attached: {error:?}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

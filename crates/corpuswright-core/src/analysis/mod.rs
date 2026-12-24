@@ -29,7 +29,6 @@ pub use build::{
     AnalysisCorpus, AnalysisDocumentSelection, AnalysisDocumentSummary, build_analysis_corpus,
 };
 
-pub(crate) use annotation_build::AnnotationBuildTimingCounters;
 pub use annotation_build::{
     AnnotatedTermCount, AnnotationAttachError, AnnotationCacheAvailability,
     AnnotationCacheBuildError, AnnotationCacheBuildPhase, AnnotationCacheBuildProgress,
@@ -37,6 +36,9 @@ pub use annotation_build::{
     AnnotationLayerBuildOptions, AnnotationLayerDocument, annotation_cache_availability_for_corpus,
     build_and_write_annotation_cache,
     build_and_write_annotation_cache_with_reusable_surface_corpus, build_annotation_layer,
+};
+pub(crate) use annotation_build::{
+    AnnotationBuildTimingCounters, attach_packaged_layer, packaged_annotation_manifest,
 };
 
 pub use input::{
