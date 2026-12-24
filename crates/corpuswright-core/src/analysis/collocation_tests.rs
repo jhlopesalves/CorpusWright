@@ -1965,3 +1965,18 @@ fn surface_collocation_cancellation_interrupts_streaming_fallback() {
         ConcordanceError::Index(crate::analysis::concordance::index::SurfaceIndexError::Cancelled)
     ));
 }
+
+#[test]
+fn at_most_two_thousand_collocates_are_returned() {
+    let text = (0..2_300)
+        .map(|index| format!("node w{index}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let documents = [concordance_document(0, "a.txt", &text)];
+    let mut query = collocation_query("node");
+    for (limit, rows) in [(500, 500), (2_000, 2_000), (5_000, 2_000)] {
+        query.limit = limit;
+        let result = collocations_for(&documents, query.clone()).unwrap();
+        assert_eq!(result.rows.len(), rows);
+    }
+}
