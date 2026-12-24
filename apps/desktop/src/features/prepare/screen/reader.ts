@@ -2,11 +2,10 @@ import type { PreparationBlock } from "../../../generated/PreparationBlock";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import { sourceReasonDescriptions } from "../sources";
 import { hasText, type Inspection } from "./inspection";
-import { candidate, criterion, type Material, type Passages } from "./passages";
+import { candidate, type Material, type Passages } from "./passages";
 import { unavailable, type Texts } from "./texts";
-import { draw, escape, number, plural, search, select } from "./view";
+import { choice, draw, escape, icon, number, plural, search } from "./view";
 import { RowHeights } from "./row-heights";
-import { coverage } from "./ranges";
 
 interface Row {
   at: number;
@@ -14,9 +13,14 @@ interface Row {
   kind: string;
   label?: string;
   action?: string;
+  excluded?: boolean;
   replacement?: string;
-  extra?: { label: string; action?: string }[];
+  extra?: Note[];
+  first?: boolean;
+  last?: boolean;
 }
+
+interface Note { label: string; action?: string; excluded?: boolean }
 
 export function originalLines(blocks: PreparationBlock[]) {
   return blocks.flatMap(block => block.kind === "changed" ? block.was : block.lines);
@@ -107,26 +111,43 @@ export class Reader {
 
   header(source: ProjectSource, texts: Texts, extracting: boolean) {
     const summary = texts.summaries.get(source.path);
-    const warning = source.status.endsWith("with_warnings") ? "<p>Extracted with warnings</p>" + escape(sourceReasonDescriptions(source).join(" ")) : "";
-    let html = `<button data-action="close" aria-label="Close text">×</button><h2>${escape(source.file_name)}</h2>${warning}<p>${escape(source.path)}
-      ${summary ? ", " + plural(summary.lines, "line") + ", " + plural(summary.before, "token") + (summary.before !== summary.after ? ", " + number(summary.after) + " retained" : "") : ""}</p>`;
-    if (extracting) html += '<p>Extracting text</p><button data-action="cancel">Cancel</button>';
+    const facts = [escape(texts.place(source.path))];
+    if (summary) facts.push(plural(summary.lines, "line"), plural(summary.before, "token"),
+      summary.before === summary.after ? "" : number(summary.after) + " retained");
+    let html = `<div class="prep-title"><h2>${escape(source.file_name)}</h2><p title="${escape(source.path)}">${facts.filter(Boolean).join(", ")}</p>${
+      source.status.endsWith("with_warnings") ? `<p>Extracted with warnings. ${escape(sourceReasonDescriptions(source).join(" "))}</p>` : ""}${icon("close", "Close text")}</div>`;
+    if (extracting) html += '<div class="prep-scan"><p>Extracting text</p><button class="prep-plain" data-action="cancel">Cancel</button></div>';
     else if (!hasText(source)) {
-      html += `<p>${unavailable(source)}</p>`;
-      if (source.kind === "pdf") html += select("quality", "OCR quality", this.quality, { Fast: "Fast", Balanced: "Balanced", HighQuality: "High quality" })
-        + `<button data-action="ocr">${source.status === "needs_ocr" ? "Run OCR" : "Extract text"}</button>`;
-    } else html += `<div class="prep-tools"><button data-action="original" aria-pressed="${!this.processed}">Original text</button>
-      <button data-action="processed" data-target="processed-text" aria-pressed="${this.processed}">Processed text</button>
-      ${search("find", "Find in text", this.query)}<small role="status">${this.query ? number(this.hits.length) : ""}</small>
-      <button data-action="prev" aria-label="Previous">↑</button><button data-action="forward" aria-label="Next">↓</button></div>`;
+      const quality = { "quality:Fast": "Fast", "quality:Balanced": "Balanced", "quality:HighQuality": "High quality" };
+      html += `<div class="prep-scan"><p>${unavailable(source)}</p>${source.kind === "pdf"
+        ? `<div class="prep-option"><span>OCR quality</span>${choice("OCR quality", "quality:" + this.quality, quality)}</div>
+          <button class="primary-btn" data-action="ocr">${source.status === "needs_ocr" ? "Run OCR" : "Extract text"}</button>` : ""}</div>`;
+    } else html += `<div class="prep-bar">${choice("View", this.processed ? "processed" : "original", { original: "Original text", processed: "Processed text" })}
+      <span class="prep-find">${search("find", "Find in text", this.query)}<small role="status">${this.found()}</small></span>
+      ${icon("prev", "Previous")}${icon("forward", "Next")}</div>`;
     draw(this.controls, html);
+    this.steps();
+  }
+
+  private found() {
+    return this.query ? this.hits.length ? number(this.hits.length) : "None" : "";
+  }
+
+  /** The count of the search, and arrows that can be used only when there is somewhere to go. */
+  private steps() {
+    const count = this.controls.querySelector("small");
+    if (count) count.textContent = this.found();
+    this.controls.querySelectorAll<HTMLButtonElement>(".prep-bar .prep-icon").forEach(button => {
+      button.disabled = !this.hits.length;
+      button.title = button.getAttribute("aria-label") + (this.query ? " occurrence" : " change");
+    });
   }
 
   layout(inspection: Inspection, passages: Passages) {
     const prior = this.rows[this.heights.rowAt(this.article.scrollTop)]?.at;
     const rows: Row[] = [];
     const ranges = inspection.saved.get(this.path) ?? [];
-    const projected = inspection.projected;
+    const here = inspection.projected.get(this.path) ?? [];
     const places = new Map<number, { item: Material; end: number }[]>();
     for (const place of passages.byPath.get(this.path) ?? []) {
       if ("first" in place.item || candidate(place.item) || passages.items[passages.focus] === place.item)
@@ -153,13 +174,16 @@ export class Reader {
           row.kind = block.kind === "cut" ? "cut" : changed ? "changed" : active ? "found" : "kept";
           if (changed) row.replacement = block.lines[i] ?? (i === 0 ? block.lines.join(" ") : "");
           if (place) {
-            const id = passages.items.indexOf(place.item);
-            row.label = plural(place.end - at + 1, "line") + ", " + criterion(place.item);
-            row.action = (coverage(place.item, passages.paths, projected).all ? "retain:" : "exclude:") + id;
-            row.extra = starts.slice(1).map(entry => ({
-              label: plural(entry.end - at + 1, "line") + ", " + criterion(entry.item),
-              action: (coverage(entry.item, passages.paths, projected).all ? "retain:" : "exclude:") + passages.items.indexOf(entry.item),
-            }));
+            // The line and the button speak of this place; the choice applies to every text.
+            const note = ({ item, end }: typeof place): Note => {
+              const id = passages.items.indexOf(item);
+              const excluded = here.some(cut => cut.start <= at && cut.end >= end);
+              const label = "line" in item ? `Line with ${plural(item.occurrences, "occurrence")} in ${plural(item.texts, "text")}`
+                : `${plural(this.printed(at, end), "line")} repeated in ${number(item.texts)} of ${plural(passages.paths.length, "text")}`;
+              return { label, excluded, action: (excluded ? "retain:" : "exclude:") + id };
+            };
+            Object.assign(row, note(place));
+            row.extra = starts.slice(1).map(note);
             if (explicit && at === range.start && !starts.some(entry => entry.end === range.end))
               row.extra.push({ label: plural(range.end - at + 1, "line") + ", excluded", action: "restore:" + rangeIndex });
           } else if (explicit && (at === range.start || !active && at === until + 1)) {
@@ -172,6 +196,12 @@ export class Reader {
         rows.push(row);
       }
     }
+    // A block goes on until its kind changes or another reason begins.
+    rows.forEach((row, i) => {
+      if (row.kind === "kept") return;
+      row.first = rows[i - 1]?.kind !== row.kind || Boolean(row.label);
+      row.last = rows[i + 1]?.kind !== row.kind || Boolean(rows[i + 1].label);
+    });
     this.rows = rows;
     this.hits = [];
     const query = this.query.toLowerCase();
@@ -188,7 +218,7 @@ export class Reader {
         if (end - i > 14) {
           const shown = Math.min(end - i, 7 + (this.expanded.get(row.at) ?? 0));
           if (shown + 3 < end - i) {
-            visible.push(...rows.slice(i, i + shown), { kind: "fold", at: row.at, text: "Show " + plural(Math.min(40, end - i - shown - 3), "more line") });
+            visible.push(...rows.slice(i, i + shown), { kind: "fold " + row.kind, at: row.at, text: "Show " + plural(Math.min(40, end - i - shown - 3), "more line") });
             i = end - 4;
             continue;
           }
@@ -200,13 +230,23 @@ export class Reader {
     this.heights = new RowHeights(visible.length, this.lineHeight);
     this.from = -1; this.lastEnd = -1;
     this.article.id = this.processed ? "processed-text" : "prep-original";
-    const count = this.controls.querySelector("small");
-    if (count) count.textContent = query ? number(this.hits.length) : "";
+    this.steps();
     this.cursor = -1;
     const anchor = prior === undefined ? -1 : visible.findIndex(row => row.at >= prior);
     this.article.scrollTop = anchor >= 0 ? this.heights.offset(anchor) : this.scroll;
     this.paint(true);
     if (query && this.hits.length) this.step(1);
+  }
+
+  /** Lines of the original text with something on them. */
+  private printed(start: number, end: number) {
+    let count = 0;
+    for (const block of this.blocks) {
+      if (block.start > end) break;
+      const lines = block.kind === "changed" ? block.was : block.lines;
+      for (let i = Math.max(0, start - block.start); i < lines.length && block.start + i <= end; i++) if (lines[i].trim()) count++;
+    }
+    return count;
   }
 
   expand(at: number) {
@@ -249,9 +289,9 @@ export class Reader {
     this.from = from; this.lastEnd = end;
     const spacer = (height: number, key: string) => `<svg aria-hidden="true" data-spacer="${key}" height="${Math.max(0, height)}" width="1"></svg>`;
     const body = this.rows.slice(from, end).map((row, i) => {
-      if (row.kind === "fold") return `<section data-row="${from + i}"><button data-action="expand:${row.at}">${row.text}</button></section>`;
-      const note = ({ label, action }: { label?: string; action?: string }) => label
-        ? `<div class="prep-reason">${escape(label)}${action ? `<button data-action="${action}">${action.startsWith("restore") ? "Restore" : action.startsWith("retain") ? "Retain" : "Exclude"}</button>` : ""}</div>` : "";
+      if (row.kind.startsWith("fold")) return `<section class="${row.kind}" data-row="${from + i}"><button class="prep-rest" data-action="expand:${row.at}">${row.text}</button></section>`;
+      const note = ({ label, action, excluded }: Partial<Note>) => label
+        ? `<div class="prep-reason"><span>${excluded ? "<b>Excluded.</b> " : ""}${escape(label)}</span>${action ? `<button data-action="${action}">${action.startsWith("restore") ? "Restore" : action.startsWith("retain") ? "Retain" : "Exclude"}</button>` : ""}</div>` : "";
       const heading = note(row) + (row.extra ?? []).map(note).join("");
       let text = escape(row.text);
       if (this.query) {
@@ -265,7 +305,7 @@ export class Reader {
         }
         text += escape(row.text.slice(start));
       }
-      return `<section class="${row.kind}" data-row="${from + i}">${heading}<p class="file-card-body" data-line="${row.at + 1}" title="${escape(row.replacement ?? "")}">${text}</p></section>`;
+      return `<section class="${row.kind}${row.first ? " first" : ""}${row.last ? " last" : ""}" data-row="${from + i}">${heading}<p class="file-card-body${row.text.trim() ? "" : " blank"}" data-line="${row.at + 1}" title="${escape(row.replacement ?? "")}">${text}</p></section>`;
     }).join("");
     draw(el, spacer(this.heights.offset(from), "before") + body
       + spacer(this.heights.offset(this.rows.length) - this.heights.offset(end), "after"));

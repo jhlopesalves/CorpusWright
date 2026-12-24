@@ -234,7 +234,7 @@ async function walkthrough(url, theme, family) {
     await page.evaluate(nodeClick("#btn-apply-artifact-decisions"));
     await waitFor(page, "document.querySelector('#repeated-artifact-modal').classList.contains('hidden')");
     await page.evaluate("Array.from(document.querySelectorAll('#file-list li')).find(row => row.innerText.includes('97.txt')).querySelector('input').click()");
-    await page.evaluate(nodeClick('[data-target="processed-text"]'));
+    await page.evaluate(nodeClick('[data-action="processed"]'));
     await waitFor(page, "document.querySelector('#processed-preview-content').innerText.includes('Flatland') && !document.querySelector('#processed-preview-content').innerText.includes('This eBook is for the use of anyone')");
     await capture(page, "03-cleaning", theme, family);
     await page.evaluate(nodeClick('[data-view="corpus"]'));

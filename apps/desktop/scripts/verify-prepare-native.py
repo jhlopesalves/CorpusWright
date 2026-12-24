@@ -213,11 +213,7 @@ class NativeWindow:
             const tabs = [...document.querySelectorAll("#preparation [role=tab]")];
             return {
                 colours: tabs.map(tab => getComputedStyle(tab).color),
-                underlines: tabs.map(tab => {
-                    const style = getComputedStyle(tab);
-                    return parseFloat(style.borderBottomWidth) > 0
-                        && style.borderBottomColor !== "rgba(0, 0, 0, 0)";
-                }),
+                underlines: tabs.map(tab => getComputedStyle(tab).boxShadow !== "none"),
                 selected: tabs.map(tab => tab.getAttribute("aria-selected") === "true"),
                 filters: [...document.querySelectorAll("#preparation .prep-tabs select")]
                     .map(select => {
@@ -229,7 +225,8 @@ class NativeWindow:
                     }),
             };
         """)
-        assert len(set(result["colours"])) == 1, result
+        others = {colour for colour, chosen in zip(result["colours"], result["selected"]) if not chosen}
+        assert len(others) == 1 and len(set(result["colours"])) == 2, result
         assert result["underlines"] == result["selected"], result
         if filters is not None:
             assert len(result["filters"]) == filters, result

@@ -27,10 +27,10 @@ const corpusChecks = [
   { label: "corpus map label", fg: "--cw-corpus-map-label", bg: "--cw-corpus-field", min: 4.5 },
   { label: "corpus map word", fg: "--cw-corpus-map-word", bg: "--cw-corpus-field", min: 4.5 },
   { label: "corpus point information", fg: "--cw-corpus-tip-ink", bg: "--cw-corpus-tip", min: 4.5 },
-  ...["ink", "soft", "accent", "quality", "length", "vocabulary", "frequency", "dispersion"].map(role => ({
+  ...["ink", "soft", "accent", "quality", "length", "vocabulary", "frequency", "dispersion", "exclusion"].map(role => ({
     label: `corpus ${role} on the page`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-surface", min: 4.5,
   })),
-  ...["ink", "soft"].map(role => ({
+  ...["ink", "soft", "exclusion"].map(role => ({
     label: `corpus ${role} on a hovered row`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-wash", min: 4.5,
   })),
   { label: "corpus button text", fg: "--cw-corpus-surface", bg: "--cw-corpus-accent", min: 4.5 },

@@ -37,6 +37,13 @@ export function subcorpora(paths: string[]) {
   return groups;
 }
 
+/** The folder of a text inside its project; empty beside the project file or outside it. */
+export function folderInside(root: string, path: string) {
+  const folder = path.replace(/[/\\][^/\\]*$/, "");
+  const base = root.replace(/[/\\]$/, "");
+  return base && folder.startsWith(base) && /^[/\\]/.test(folder.slice(base.length)) ? folder.slice(base.length + 1) : "";
+}
+
 /** The shortest common suffix length that distinguishes files with the same name. */
 export function sourceLabels(paths: string[]): Map<string, string> {
   const groups = new Map<string, { path: string; parts: string[] }[]>();
