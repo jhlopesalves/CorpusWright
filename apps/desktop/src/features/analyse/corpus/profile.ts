@@ -88,22 +88,22 @@ export class ProfileView {
     this.#fillList("numericOnlyTypes", profile.numericOnlyTypes.items.map(byFrequency),
       profile.numericOnlyTypes.totalCount === 0
         ? "None in this corpus."
-        : "In descending order of frequency. Possible sources: page numbers, table cells, references and numerals in running text.");
+        : `In descending order of frequency. Possible sources: page numbers, table cells, references and numerals in running text.${listed(profile.numericOnlyTypes)}`);
     this.#fillList("singleCharacterTypes", profile.singleCharacterTypes.items.map(byFrequency),
       profile.singleCharacterTypes.totalCount === 0
         ? "None in this corpus."
-        : "In descending order of frequency, digits omitted. Unexpected letters may indicate words split during extraction.");
+        : `In descending order of frequency, digits omitted. Unexpected letters may indicate words split during extraction.${listed(profile.singleCharacterTypes)}`);
     const plane = this.#overview.dispersion.plane;
     const threshold = `${whole(plane?.loudButLocalMinFrequency ?? 1000)} or more occurrences and DP of ${plane?.highDispersionThreshold ?? 0.5} or higher`;
     const concentrated = profile.frequentConcentratedTypes;
     this.#fillList("frequentConcentratedTypes", concentrated.items.map(byDispersion),
       concentrated.totalCount === 0
         ? `No type has ${threshold}.`
-        : `${counted(concentrated.totalCount, "type", "types")} with ${threshold}. In descending order of DP.`);
+        : `${counted(concentrated.totalCount, "type", "types")} with ${threshold}. In descending order of DP.${listed(concentrated)}`);
     this.#fillList("widespreadTypes", profile.widespreadTypes.items.map(byDispersion),
       profile.widespreadTypes.totalCount === 0
         ? "None in this corpus."
-        : `${counted(profile.widespreadTypes.totalCount, "type", "types")}, with DP.`);
+        : `${counted(profile.widespreadTypes.totalCount, "type", "types")}, with DP.${listed(profile.widespreadTypes)}`);
     for (const id of ["lorenz", "spectrum", "zipf", "coverage", "bands"]) this.#figures.get(id)?.draw(true);
   }
 
@@ -390,6 +390,10 @@ export class ProfileView {
     );
   }
 }
+
+/** What the note of a list adds when it has more types than it shows. */
+const listed = ({ items, totalCount }: CorpusProfile["widespreadTypes"]): string =>
+  totalCount > items.length ? ` The first ${whole(items.length)} are listed.` : "";
 
 const byFrequency = (type: ProfileType): ListedType => ({ token: type.token, value: whole(type.frequency) });
 const byDispersion = (type: ProfileType): ListedType => ({ token: type.token, value: type.dispersion.toFixed(2) });
