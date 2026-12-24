@@ -24,6 +24,7 @@ use backend::{concordance_backend_used_label, concordance_fallback_label};
 pub(crate) use indexed::{
     aggregate_concordance_collocations_with_warm_index_provider,
     search_concordance_documents_with_warm_index, search_concordance_with_warm_index_provider,
+    warm_concordance_index,
 };
 use parity::{
     ConcordanceAuditDifference, compare_concordance_collocation_aggregates,

@@ -6,6 +6,12 @@
 
 pub mod index;
 mod order;
+mod profile;
+
+pub use profile::{
+    ConcordanceGroupProfile, ConcordanceNeighbour, ConcordanceProfile, ConcordanceProfileQuery,
+    query_concordance_profile,
+};
 
 use self::order::{
     ContextFilter, OccurrenceQuestion, RetainedOrder, RetainedOrders, admit_order, allocation,
