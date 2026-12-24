@@ -1,7 +1,4 @@
-import {
-  dom,
-  getLeftPanel,
-} from "./dom";
+import { dom } from "./dom";
 import { toggleLightDarkTheme } from "./appearance";
 
 export function initThemeToggle(): void {
@@ -40,42 +37,5 @@ export function initAppChrome(): void {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     closeAppMenu(true);
-    if (!dom.settingsModal.classList.contains("hidden")) {
-      dom.settingsModal.classList.add("hidden");
-    }
   });
-
-  const splitter = dom.sidebarSplitter;
-  const leftPanel = getLeftPanel();
-  let isResizing = false;
-
-  if (splitter && leftPanel) {
-    splitter.addEventListener("mousedown", (e) => {
-      isResizing = true;
-      splitter.classList.add("active");
-      document.body.classList.add("is-resizing-sidebar");
-      e.preventDefault();
-    });
-
-    document.addEventListener("mousemove", (e) => {
-      if (!isResizing) return;
-      e.preventDefault();
-
-      let newWidth = e.clientX;
-      const maxW = Math.min(640, window.innerWidth * 0.55);
-
-      if (newWidth < 240) newWidth = 240;
-      if (newWidth > maxW) newWidth = maxW;
-
-      leftPanel.style.setProperty("--cw-sidebar-width", `${newWidth}px`);
-    });
-
-    document.addEventListener("mouseup", () => {
-      if (isResizing) {
-        isResizing = false;
-        splitter.classList.remove("active");
-        document.body.classList.remove("is-resizing-sidebar");
-      }
-    });
-  }
 }

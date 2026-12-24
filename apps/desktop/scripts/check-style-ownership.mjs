@@ -25,26 +25,10 @@ const importantAllowList = [
 ];
 const dynamicStyleAllowList = [
   { file: "src/features/prepare/corpus/controller.ts", property: "width", reason: "PDF materialisation progress is data-sized." },
-  { file: "src/features/prepare/corpus/file-list.ts", property: "height", reason: "The virtual-scroll extent is data-sized." },
-  { file: "src/features/prepare/corpus/file-list.ts", property: "transform", reason: "The virtual-scroll offset is data-sized." },
-  { file: "src/features/prepare/preview/controller.ts", property: "height", reason: "Preview virtualization spacers are data-sized." },
   { file: "src/features/analyse/workbench/build.ts", property: "width", reason: "Analysis build progress is data-sized." },
   { file: "src/features/analyse/workbench/concordance/collocations.ts", property: "gridTemplateColumns", reason: "Position-bin columns follow the selected evidence shape." },
 ];
-const featurePanelAllowList = [
-  {
-    file: "src/styles/features/sources-and-preview.css",
-    selector: ".file-card",
-    property: "panel surface/border/radius",
-    reason: "Repeated file cards are domain records with internal status and expansion layout.",
-  },
-  {
-    file: "src/styles/features/sources-and-preview.css",
-    selector: ".full-ocr-page-card",
-    property: "panel surface/border/radius",
-    reason: "OCR page cards are repeated document evidence containers, not workspace panels.",
-  },
-];
+const featurePanelAllowList = [];
 
 async function collectTypeScript(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

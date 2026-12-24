@@ -78,9 +78,6 @@ assert.match(ownershipCheck, /feature selector reimplements the shared panel con
 assert.match(ownershipCheck, /feature control must use shared control typography/);
 assert.match(ownershipCheck, /feature control must use the shared focus outline/);
 assert.match(ownershipCheck, /static export typography must remain in plots\/figures\.css/);
-for (const entry of [".file-card", ".full-ocr-page-card"]) {
-  assert.match(ownershipCheck, new RegExp(`selector: "${entry.replace(".", "\\.")}"[\\s\\S]*?property:[\\s\\S]*?reason:`));
-}
 
 for (const match of featureCss.matchAll(/([^{}]*(?:ready|building|build-complete|result-state)[^{}]*)\{([^{}]*)\}/gi)) {
   assert.doesNotMatch(match[2], /font-(?:family|weight|size|stretch)|letter-spacing/, `state wrapper must preserve inherited typography: ${match[1].trim()}`);

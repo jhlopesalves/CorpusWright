@@ -16,7 +16,7 @@ import type { PreparationExclusions } from "../../src/generated/PreparationExclu
 
 vi.mock("../../src/features/prepare/ipc", () => ({ invoke: vi.fn(), listen: vi.fn(async () => () => undefined) }));
 vi.mock("../../src/features/analyse/workbench/build", () => ({ analysisStatus: () => "not-built", handleBuildAnalysisCorpus: vi.fn() }));
-vi.mock("../../src/features/prepare/repeated-artifacts/controller", () => ({ syncDecisionsWithActiveRules: vi.fn(async () => undefined) }));
+vi.mock("../../src/features/prepare/cleaning/finder-decisions", () => ({ syncDecisionsWithActiveRules: vi.fn(async () => undefined) }));
 vi.mock("../../src/features/prepare/corpus/controller", () => ({
   loadCorpusFromProjectSources: vi.fn(), openDirectoryFromPicker: vi.fn(), openFilesFromPicker: vi.fn(), openSourcePdfHandlingDialog: vi.fn(),
 }));

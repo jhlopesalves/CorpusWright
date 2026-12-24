@@ -17,7 +17,6 @@ const allCss = graph.modules.map(module => module.contents).join("\n");
 const themes = parseCompleteThemes(moduleSource("foundations/themes.css"));
 const marks = moduleSource("plots/marks.css");
 const interactions = moduleSource("plots/interactions.css");
-const feedback = moduleSource("components/feedback.css");
 const analyse = moduleSource("features/analyse.css");
 const concordance = moduleSource("features/concordance.css");
 
@@ -60,10 +59,8 @@ const indefiniteAnimations = [...allCss.matchAll(/animation:\s*([\w-]+)[^;{}]*\b
 assert.deepEqual(indefiniteAnimations, [
   "annotation-progress-indeterminate",
   "concordance-collocation-progress",
-  "spin",
 ]);
 for (const [source, selector] of [
-  [feedback, "\\.spinner"],
   [analyse, "\\.annotation-layer-progress-bar\\.is-indeterminate \\.annotation-layer-progress-fill"],
   [concordance, "\\.concordance-collocation-progress-indicator"],
 ] as const) {

@@ -11,7 +11,6 @@ import {
   loadCorpusFromProjectSources,
   registerFilesForActiveProject,
   registerFolderForActiveProject,
-  renderProjectEmptyState,
 } from "../prepare/corpus/controller";
 import { dom } from "../../app/dom";
 import { closeAppMenu } from "../../app/theme";
@@ -27,15 +26,11 @@ import {
   projectLanguageLabel,
 } from "./creation-dialog";
 import { IntakeDraft, intakeSummary, type ProjectIntake } from "./intake";
-import { clearDecisions, loadDecisionsForProject } from "../prepare/repeated-artifacts/controller";
+import { clearDecisions, loadDecisionsForProject } from "../prepare/cleaning/finder-decisions";
 import { createDefaultCleaningConfig } from "../prepare/cleaning/config";
 import { readProjectCleaningConfig } from "../prepare/cleaning/project-settings";
-import { syncDraftCustomRemovalsFromConfig } from "../prepare/cleaning/custom-removals";
-import { syncInitialSettingsControls } from "../../app/settings-modal";
 import { formatRemovalRuleMigrationSummary } from "../prepare/cleaning/removal-rule-migration.ts";
 import { resetWorkbench, refreshAnalyseWorkbench } from "../analyse/workbench";
-import { updateWordCount } from "../prepare/corpus/word-count";
-import { schedulePreviewUpdate } from "../prepare/preview/controller";
 
 interface RecentProject {
   name: string;
@@ -162,10 +157,6 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   state.activeProject = project;
   state.analysisCorpus = null;
   state.activeCleaningConfig = config;
-  syncDraftCustomRemovalsFromConfig(config);
-  syncInitialSettingsControls();
-  dom.settingsModal.classList.add("hidden");
-  dom.customRemovalInput.value = "";
   const decisionMigration = await loadDecisionsForProject(project.rootPath);
   if (generation !== projectActivationGeneration || state.activeProject !== project) return;
   hideProjectStart();
@@ -180,12 +171,8 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
 
   state.projectSources = [];
   state.projectSourceSummary = null;
-  state.projectSourceQuerySummary = null;
   state.projectSourceQueryPending = true;
-  state.sourceSearchQuery = "";
-  dom.searchInput.value = "";
   clearStateForLoad();
-  renderProjectEmptyState();
   resetWorkbench();
   closeAppMenu();
 
@@ -514,18 +501,10 @@ async function handleCloseProject(): Promise<void> {
   window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
   state.analysisCorpus = null;
   state.activeCleaningConfig = createDefaultCleaningConfig();
-  syncDraftCustomRemovalsFromConfig(state.activeCleaningConfig);
-  syncInitialSettingsControls();
-  dom.settingsModal.classList.add("hidden");
-  dom.customRemovalInput.value = "";
   state.projectSources = [];
   state.projectSourceSummary = null;
-  state.projectSourceQuerySummary = null;
   state.projectSourceQueryPending = false;
-  state.sourceSearchQuery = "";
-  dom.searchInput.value = "";
   clearStateForLoad();
-  dom.corpusSummary.replaceChildren();
   dom.statusBar.textContent = "Ready";
   showWelcome("Project closed.");
 }
@@ -586,8 +565,6 @@ export function initProjectEntry(): void {
     project.projectVersion = payload.projectVersion;
     if (payload.digest) project.prepareExclusionsDigest = payload.digest;
     else delete project.prepareExclusionsDigest;
-    void updateWordCount();
-    schedulePreviewUpdate(150);
     refreshAnalyseWorkbench();
   });
   dom.btnOpenProject.addEventListener("click", () => { void handleOpenProject(); });

@@ -13,7 +13,7 @@ import { sanitizeFolderName } from "../project/folder-name";
 import type { ExportReport } from "../../generated/ExportReport.js";
 
 export async function exportProcessedCorpus(): Promise<void> {
-  const fileCount = state.activeProject ? state.projectCorpusFileCount : state.allFiles.length;
+  const fileCount = state.projectCorpusFileCount;
   if (fileCount === 0) {
     dom.statusBar.textContent = "No files loaded. Open a corpus before saving.";
     return;
@@ -59,12 +59,8 @@ export async function exportProcessedCorpus(): Promise<void> {
     });
 
     const myVersion = state.currentCorpusVersion;
-    const indices = state.activeProject
-      ? null
-      : Array.from({ length: state.allFiles.length }, (_, corpusIndex) => corpusIndex);
-
     const report: ExportReport = await invoke("export_corpus_command", {
-      indices,
+      indices: null,
       corpusVersion: myVersion,
       outputDir: targetDir,
       cleaningConfig: effectiveCleaningConfig()

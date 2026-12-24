@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   appearanceThemeIds,
-  findTopLevelCssBlocks,
   parseCompleteThemes,
 } from "../scripts/css-contracts.mjs";
 import { loadStyleGraph } from "../scripts/style-graph.mjs";
@@ -14,11 +13,8 @@ const graph = await loadStyleGraph(new URL("../src/styles.css", import.meta.url)
 const themesPath = path.join(desktopRoot, "src/styles/foundations/themes.css");
 const frameColoursPath = path.join(desktopRoot, "src/styles/foundations/frame-colours.css");
 const corpusColoursPath = path.join(desktopRoot, "src/styles/foundations/corpus-colours.css");
-const overridesPath = path.join(desktopRoot, "src/styles/foundations/theme-overrides.css");
 const themesModule = graph.modules.find(module => module.path === themesPath);
-const overridesModule = graph.modules.find(module => module.path === overridesPath);
 assert(themesModule, "style graph must contain the complete theme contract module");
-assert(overridesModule, "style graph must contain the explicit theme-exception module");
 
 const themes = parseCompleteThemes(themesModule.contents, "foundations/themes.css");
 assert.equal(themes.length, 4, "exactly four complete theme variants must exist");
@@ -67,11 +63,6 @@ for (const [area, modulePath] of [["frame", frameColoursPath], ["corpus", corpus
   for (const token of contract) {
     assert(token.startsWith(`--cw-${area}-`), `${token} must be named as a ${area} colour`);
   }
-}
-
-for (const block of findTopLevelCssBlocks(overridesModule.contents)) {
-  assert.match(block.selector, /\[data-theme=/, "theme overrides must be explicit theme selectors");
-  assert.doesNotMatch(block.selector, /^\[data-theme=["'][^"']+["']\]$/, "theme overrides must not look like complete contracts");
 }
 
 assert.doesNotMatch(appearanceSource, /#[0-9a-f]{3,8}\b/i, "appearance.ts must not duplicate the title-bar palette");
