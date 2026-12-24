@@ -141,7 +141,9 @@ export class Inspection {
     return invoke<CleaningRuleEffect>("cleaning_rule_effect_command", { ...this.request(), rule });
   }
 
+  /** Occurrences in the original texts: of each custom exclusion, and of the
+   * known markup that the texts contain. */
   literalCounts() {
-    return invoke<number[]>("preparation_literal_counts_command", this.request());
+    return invoke<{ custom: number[]; markup: [string, number][] }>("preparation_literal_counts_command", this.request());
   }
 }

@@ -80,7 +80,7 @@ export async function openProject(name = project.name): Promise<void> {
       after: knownTexts[index].words.length, spans: [],
     })),
     scan_repeated_passages_command: { texts: sources.map(source => source.path), passages: [], lines: [] },
-    preparation_literal_counts_command: [1],
+    preparation_literal_counts_command: { custom: [1], markup: [] },
     save_prepare_settings_command: null,
     load_repeated_artifact_decisions_command: '{"version":1,"decisions":{}}',
     query_project_sources_command: {

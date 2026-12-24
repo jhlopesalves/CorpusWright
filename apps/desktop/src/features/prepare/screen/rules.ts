@@ -47,7 +47,7 @@ export async function saveSettings(config: CleaningConfig) {
 }
 
 export function cleaning(config: CleaningConfig, sources: ProjectSource[], count: number,
-  effects: Map<PreparationRule, CleaningRuleEffect>, literals: number[], draft: string, expanded: boolean) {
+  effects: Map<PreparationRule, CleaningRuleEffect>, occurrences: Map<string, number>, markup: string[], draft: string, expanded: boolean) {
   const kinds = new Set(sources.map(source => source.kind));
   const idle = (key: PreparationRule) => {
     const effect = effects.get(key);
@@ -75,9 +75,14 @@ export function cleaning(config: CleaningConfig, sources: ProjectSource[], count
     `<div class="prep-rule"><span>${hidden[key]}</span><button class="prep-plain" data-action="disable:${key}">Remove</button></div>`).join("");
   html += `<h3 class="prep-sub">Custom exclusions</h3><p class="prep-lead">Literal strings excluded from all texts.</p>
     <form><input aria-label="String to exclude" data-field="literal" value="${escape(draft)}"><button class="prep-plain">Add</button></form>`;
-  html += config.remove_patterns.map((value, i) => `<div class="prep-rule"><q>${escape(value)}</q>
-    <div><span class="prep-effect">${literals[i] == null ? "Counting" : plural(literals[i], "occurrence")}</span><button class="prep-plain" data-action="drop:${i}">Remove</button></div></div>`).join("");
+  const literal = (value: string, action: string, label: string) => {
+    const count = occurrences.get(value);
+    return `<div class="prep-rule"><q>${escape(value)}</q><div><span class="prep-effect">${count == null ? "Counting" : plural(count, "occurrence")}</span>
+      <button class="prep-plain" data-action="${action}" aria-label="${label} ${escape(value)}">${label}</button></div></div>`;
+  };
+  html += config.remove_patterns.map((value, i) => literal(value, "drop:" + i, "Remove")).join("");
   html += config.removal_rules.map((rule, i) => `<div class="prep-rule"><span>${escape(rule.label)}</span><button class="prep-plain" data-action="forget:${i}">Remove</button></div>`).join("");
+  html += markup.map((value, i) => config.remove_patterns.includes(value) ? "" : literal(value, "markup:" + i, "Exclude")).join("");
   const heading = (name: string) => `<h3 class="prep-sub">${name}</h3>`;
   const option = (key: keyof CleaningConfig, name: string, values: Record<string, string>) =>
     `<div class="prep-option"><span>${name}</span>${choice(name, `option:${key}=${config[key]}`,
