@@ -166,6 +166,19 @@ assert(
   !sensitiveSegments[0].collocate && sensitiveSegments[1].collocate,
   "Case-sensitive collocate filters should only highlight exact token matches",
 );
+for (const token of ["Don't", "Don’t", "Don‘t", "Donʼt", "Don＇t"]) {
+  assert(
+    concordanceContextTokenSegments([token], "don’t", false)[0].collocate
+      && concordanceContextTokenSegments([token], "Don't", true)[0].collocate
+      && !concordanceContextTokenSegments([token], "don't", true)[0].collocate
+      && concordanceContextTokenSegments([token], "don't", false)[0].text === token,
+    `${token} should match either apostrophe and stay as written`,
+  );
+}
+assert(
+  concordanceContextTokenSegments(["Cafe\u0301"], "Café", true)[0].collocate,
+  "A composed and a decomposed letter should match with case",
+);
 const unsafeSegments = concordanceContextTokenSegments(["<img src=x onerror=alert(1)>"], "<img src=x onerror=alert(1)>", true);
 assert(
   unsafeSegments[0].text === "<img src=x onerror=alert(1)>" && unsafeSegments[0].collocate,

@@ -141,6 +141,13 @@ export function concordanceCollocateEvidenceDomId(surface: string): string {
   return `concordance-collocate-evidence-${codePoints.join("-") || "empty"}`;
 }
 
+/** Mirrors the rule of the core, `type_key`: NFC, one kind of apostrophe and, without case, lower case. */
+export function typeKey(form: string, caseSensitive: boolean): string {
+  const composed = form.normalize("NFC");
+  return (caseSensitive ? composed : composed.toLowerCase().normalize("NFC"))
+    .replace(/[\u2018\u2019\u02BC\uFF07]/g, "'");
+}
+
 export interface ConcordanceContextTokenSegment {
   text: string;
   collocate: boolean;
@@ -151,16 +158,11 @@ export function concordanceContextTokenSegments(
   activeFilter: string | null,
   caseSensitive: boolean,
 ): ConcordanceContextTokenSegment[] {
-  const comparisonFilter = caseSensitive || activeFilter === null
-    ? activeFilter
-    : activeFilter.toLowerCase();
-  return tokens.map((token) => {
-    const comparisonToken = caseSensitive ? token : token.toLowerCase();
-    return {
-      text: token,
-      collocate: comparisonFilter !== null && comparisonToken === comparisonFilter,
-    };
-  });
+  const filterKey = activeFilter === null ? null : typeKey(activeFilter, caseSensitive);
+  return tokens.map((token) => ({
+    text: token,
+    collocate: filterKey !== null && typeKey(token, caseSensitive) === filterKey,
+  }));
 }
 
 export function clampConcordanceWindow(value: number): number {

@@ -2062,7 +2062,8 @@ pub(super) fn build_overview(
                     .to_string(),
             ),
             case_handling: Some(
-                "Surface case preserved; NFC Unicode lowercase aggregation keys".to_string(),
+                "Types compared in NFC, in lower case and with the straight apostrophe (U+0027)"
+                    .to_string(),
             ),
             lemmatisation: Some(
                 "Surface-only build; lemma/POS annotation is not built yet.".to_string(),
