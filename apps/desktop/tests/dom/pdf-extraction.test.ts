@@ -106,13 +106,13 @@ it("does not start an extraction when the dialogue is cancelled", async () => {
 it("saves only changed handling without starting an extraction", async () => {
   const { done, sent } = await extract([pdf("plain.pdf", "standard", "embedded_text")], async () => undefined);
   const select = el<HTMLSelectElement>('[data-method="group-embedded_text"]');
-  select.value = "layout_heavy";
+  select.value = "no_automatic_ocr";
   select.dispatchEvent(new Event("change", { bubbles: true }));
   button("#confirm-source-import-btn").click();
   await done;
   expect(invoke).toHaveBeenCalledWith("update_project_source_pdf_handling_command", {
     rootPath: "/project",
-    overrides: [{ path: "/project/plain.pdf", pdfProfile: "layout_heavy", ocrQuality: "Balanced" }],
+    overrides: [{ path: "/project/plain.pdf", pdfProfile: "no_automatic_ocr", ocrQuality: "Balanced" }],
   });
   expect(sent()).toBeUndefined();
 });
@@ -134,7 +134,7 @@ it("groups 500 PDFs, changes a group and a file, restores recommendations, and s
   const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
   const sources = Array.from({ length: 500 }, (_, index) =>
     pdf(`text-${index}.pdf`, index < 250 ? "standard" : "force_ocr", index < 250 ? "embedded_text" : "ocr_required"));
-  const done = showPdfDialogue({ candidates: sources, duplicate_count: 2, ignored_count: 1 }, false, "Balanced");
+  const done = showPdfDialogue({ candidates: sources, duplicate_count: 2, ignored_count: 1 }, false, "Balanced", "en");
   expect(el("#source-import-modal .pdf-lead").textContent).toBe("500 files: 500 PDF. Skipped: 2 already in the project, 1 in an unsupported format.");
   expect(document.querySelectorAll(".pdf-file-row")).toHaveLength(2);
   const change = (selector: string, value: string) => {
@@ -156,7 +156,33 @@ it("groups 500 PDFs, changes a group and a file, restores recommendations, and s
   expect(result?.pdfHandlingOverrides.filter(item => item.pdfProfile === "force_ocr")).toHaveLength(250);
   expect(result?.extractTextNow).toBe(false);
   const textOnly = { ...pdf("text.txt", null), kind: "txt" as const };
-  expect(await showPdfDialogue({ candidates: [textOnly], duplicate_count: 0, ignored_count: 0 }, false, "Balanced"))
+  expect(await showPdfDialogue({ candidates: [textOnly], duplicate_count: 0, ignored_count: 0 }, false, "Balanced", "en"))
     .toEqual({ pdfHandlingOverrides: [], extractTextNow: false });
   expect(el<HTMLDialogElement>("#source-import-modal").open).toBe(false);
+});
+
+it.each([["pt", true], ["fr", true], ["en", false], [null, false]] as const)(
+  "warns that OCR loses accents only while a file uses it (%s)", async (language, warned) => {
+    const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
+    const done = showPdfDialogue({ candidates: [pdf("scan.pdf", "force_ocr", "ocr_required")], duplicate_count: 0, ignored_count: 0 },
+      false, "Balanced", language);
+    expect(document.querySelector("#pdf-warning") !== null).toBe(warned);
+    expect(button("#confirm-source-import-extract-btn").getAttribute("aria-describedby")).toBe(warned ? "pdf-warning" : null);
+    const select = el<HTMLSelectElement>('[data-method="group-ocr_required"]');
+    select.value = "no_automatic_ocr";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(document.querySelector("#pdf-warning")).toBeNull();
+    button("#cancel-source-import-btn").click();
+    await done;
+  });
+
+it("offers the order by layout only to the files that already have it", async () => {
+  const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
+  const done = showPdfDialogue({ candidates: [pdf("old.pdf", "layout_heavy", "embedded_text"), pdf("scan.pdf", "force_ocr", "ocr_required")],
+    duplicate_count: 0, ignored_count: 0 }, true, "Balanced", "en");
+  const offered = (selector: string) => [...el<HTMLSelectElement>(selector).options].map(option => option.value);
+  expect(offered('[data-method="group-embedded_text"]')).toContain("layout_heavy");
+  expect(offered('[data-method="group-ocr_required"]')).not.toContain("layout_heavy");
+  button("#cancel-source-import-btn").click();
+  await done;
 });
