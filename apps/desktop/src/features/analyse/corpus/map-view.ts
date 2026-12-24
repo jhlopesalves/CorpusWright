@@ -1,7 +1,7 @@
 /**
  * The map of the vocabulary: every type with ten or more occurrences, by frequency and DP.
  *
- * The marks are drawn once on a canvas. Pointing at a type moves a ring over it and leaves the
+ * The marks and the two lines are drawn once on a canvas. Pointing at a type moves a ring over it and leaves the
  * canvas alone, which keeps the map fluid with many thousands of types.
  */
 import type { VocabularyMap } from "../ipc";
@@ -14,10 +14,14 @@ import type { FigureHost } from "./figure-view";
 
 const TITLE = "Types with ten or more occurrences, by frequency and DP";
 const NOTE = "Types with ten or more occurrences. Horizontal axis: frequency, logarithmic scale. "
-  + "Vertical axis: DP, with evenly dispersed types at the top.";
+  + "Vertical axis: DP, with evenly dispersed types at the top. "
+  + "Solid line: lowest DP possible at each frequency. "
+  + "Dashed line: mean DP when the occurrences are placed at random among the tokens.";
 const SHADES = 100;
 /** Closer than this to a mark, a click is meant for the mark and not for a word written over it. */
 const ON_MARK = 5;
+const CURVE_WIDTH = 1.6;
+const CURVE_DASHES = [6, 5];
 
 /** The colours between the ten steps of a ramp. */
 function shadesOf(ramp: string[]): string[] {
@@ -42,6 +46,8 @@ export class MapView {
   readonly #points: PointExplorer;
   #map: VocabularyMap | null = null;
   #layout: MapLayout | null = null;
+  /** Mean DP of random placement, by frequency. */
+  #random = new Map<number, number>();
   #drawnSize = "";
 
   constructor(documentCount: number, host: FigureHost) {
@@ -91,6 +97,7 @@ export class MapView {
       return;
     }
     this.#map = map;
+    this.#random = new Map(map.dispersionReferences.map(({ frequency, randomDispersion }) => [frequency, randomDispersion]));
     this.draw(true);
   }
 
@@ -101,8 +108,10 @@ export class MapView {
     this.#drawnSize = size;
     const style = getComputedStyle(this.element);
     const serif = style.getPropertyValue("--cw-font-reading");
-    const measure = measureWith(serif);
-    this.#layout = layOutMap({ map: this.#map, width, height, scale: this.#host.textScale(), measure });
+    this.#layout = layOutMap({
+      map: this.#map, width, height, scale: this.#host.textScale(),
+      measure: measureWith(serif), measureName: measureWith(style.getPropertyValue("--cw-font-chrome"), 600),
+    });
     this.#paint(style, serif);
     this.#points.refresh();
   }
@@ -127,7 +136,9 @@ export class MapView {
       const style = getComputedStyle(mount);
       const read = (name: string): string => style.getPropertyValue(name).trim();
       const [serif, sans] = [read("--cw-font-reading"), read("--cw-font-chrome")];
-      const layout = layOutMap({ map, width: shown.width, height: shown.height, scale, measure: measureWith(serif) });
+      const layout = layOutMap({
+        map, width: shown.width, height: shown.height, scale, measure: measureWith(serif), measureName: measureWith(sans, 600),
+      });
       const shades = shadesOf(rampOf(style, "dispersion"));
       const { area } = layout;
       const line = { stroke: read("--cw-corpus-line") };
@@ -149,11 +160,20 @@ export class MapView {
         }));
       }
       const halo = {
-        fill: read("--cw-corpus-ink"), "font-family": serif, stroke: read("--cw-corpus-surface"),
-        "stroke-width": 4, "stroke-linejoin": "round", "paint-order": "stroke",
+        stroke: read("--cw-corpus-surface"), "stroke-width": 4, "stroke-linejoin": "round", "paint-order": "stroke",
       };
-      marks.push(...layout.words.map((word) =>
-        svg("text", { ...halo, x: word.x, y: word.y, "font-size": word.size }, map.tokens[word.index])));
+      const soft = read("--cw-corpus-soft");
+      marks.push(...layout.curves.map(({ points, dashed }) => svg("path", {
+        d: points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(""),
+        fill: "none", stroke: soft, "stroke-width": CURVE_WIDTH, "stroke-linejoin": "round",
+        "stroke-dasharray": dashed ? CURVE_DASHES.join(" ") : null,
+      })));
+      marks.push(...layout.curves.map(({ name, x, y, size }) => svg("text", {
+        ...halo, fill: soft, "font-family": sans, "font-weight": 600, x, y, "font-size": size,
+      }, name)));
+      marks.push(...layout.words.map((word) => svg("text", {
+        ...halo, fill: read("--cw-corpus-ink"), "font-family": serif, x: word.x, y: word.y, "font-size": word.size,
+      }, map.tokens[word.index])));
       const file = drawFile(
         { width: layout.width, height: layout.height, marks },
         { title: TITLE, caption: NOTE.slice(NOTE.indexOf(".") + 2) }, scale, sans,
@@ -217,20 +237,39 @@ export class MapView {
     }
     context.globalAlpha = 1;
 
+    context.lineJoin = "round";
+    context.lineWidth = CURVE_WIDTH;
+    context.strokeStyle = colour("field-text");
+    for (const { points, dashed } of layout.curves) {
+      context.setLineDash(dashed ? CURVE_DASHES : []);
+      context.beginPath();
+      for (const [x, y] of points) context.lineTo(x, y);
+      context.stroke();
+    }
+    context.setLineDash([]);
+
     context.textAlign = "left";
     context.lineWidth = 4;
-    context.lineJoin = "round";
     context.strokeStyle = colour("field");
+    const write = (text: string, { x, y }: { x: number; y: number }): void => {
+      context.strokeText(text, x, y);
+      context.fillText(text, x, y);
+    };
+    context.fillStyle = colour("field-text");
+    for (const curve of layout.curves) {
+      context.font = `600 ${curve.size}px ${style.getPropertyValue("--cw-font-chrome")}`;
+      write(curve.name, curve);
+    }
     context.fillStyle = colour("map-word");
     for (const word of layout.words) {
       context.font = `400 ${word.size}px ${serif}`;
-      context.strokeText(map.tokens[word.index], word.x, word.y);
-      context.fillText(map.tokens[word.index], word.x, word.y);
+      write(map.tokens[word.index], word);
     }
   }
 
   #point(index: number) {
     const map = this.#map!;
+    const random = this.#random.get(map.frequencies[index]);
     return {
       x: this.#layout!.x[index],
       y: this.#layout!.y[index],
@@ -238,6 +277,7 @@ export class MapView {
       lines: [
         `${counted(map.frequencies[index], "occurrence", "occurrences")} in ${whole(map.documentFrequencies[index])} of ${whole(this.#documentCount)} texts`,
         `DP ${map.dispersions[index].toFixed(2)}`,
+        ...(random === undefined ? [] : [`Random placement: ${random.toFixed(2)}`]),
       ],
     };
   }

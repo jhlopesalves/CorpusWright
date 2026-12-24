@@ -19,7 +19,8 @@ const ipc = vi.hoisted(() => ({
   queryVocabularyMap: vi.fn(),
 }));
 vi.mock("../../src/features/analyse/ipc", () => ipc);
-vi.mock("../../src/plots/save-svg", () => ({ saveSvgFile: vi.fn() }));
+const saveSvgFile = vi.hoisted(() => vi.fn());
+vi.mock("../../src/plots/save-svg", () => ({ saveSvgFile }));
 
 const { overview } = knownAnswers;
 const config = createDefaultCleaningConfig();
@@ -291,9 +292,53 @@ describe("points", () => {
   it("are the types of the map", () => {
     const map = one(".corpus-map-canvas");
     map.focus();
-    expect(announced()).toBe("the, 200 occurrences in 8 of 8 texts, DP 0.00");
+    expect(announced()).toBe("the, 200 occurrences in 8 of 8 texts, DP 0.00, Random placement: 0.07");
     press(map, "ArrowLeft");
     expect(announced()).not.toContain("the, 200");
+  });
+});
+
+describe("the lines of the map", () => {
+  it("are drawn once, over the types and under the words, and not when the pointer moves", async () => {
+    const calls: string[] = [];
+    let dashes = 0;
+    const context = {
+      arc: () => calls.push("type"),
+      setLineDash: (pattern: number[]) => { dashes = pattern.length; },
+      stroke: () => calls.push(dashes ? "dashed" : "solid"),
+      fillText: (text: string) => calls.push(text),
+      measureText: (text: string) => ({ width: text.length * 8 }),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(new Proxy(context, {
+      get: (own, name) => own[name as keyof typeof own] ?? (() => undefined),
+      set: () => true,
+    }) as unknown as RenderingContext);
+    screen.render(built);
+    await settle();
+    const lastType = calls.lastIndexOf("type");
+    expect(calls.slice(lastType + 1, lastType + 5)).toEqual(["solid", "dashed", "Lowest possible DP", "Random placement"]);
+    expect(calls.slice(lastType + 5)).toContain("the");
+
+    const drawn = calls.length;
+    const map = one(".corpus-map-canvas");
+    for (let x = 60; x < 780; x += 40) map.dispatchEvent(new MouseEvent("pointermove", { clientX: x, clientY: 200, bubbles: true }));
+    expect(calls).toHaveLength(drawn);
+    expect(one(".corpus-map-note p").textContent).toMatch(
+      /top\. Solid line: lowest DP possible at each frequency\. Dashed line: mean DP when the occurrences are placed at random among the tokens\.$/);
+  });
+
+  it("are in the saved file, with their names", async () => {
+    screen.render(built);
+    await settle();
+    saveSvgFile.mockClear();
+    named("Save SVG", one(".corpus-map")).click();
+    const content = saveSvgFile.mock.calls[0]![1]() as string;
+    const file = new DOMParser().parseFromString(content, "image/svg+xml");
+    const lines = [...file.querySelectorAll("path")];
+    expect(lines.map((line) => line.getAttribute("stroke-dasharray"))).toEqual([null, "6 5"]);
+    const written = [...file.querySelectorAll("text")].map((text) => text.textContent);
+    expect(written).toEqual(expect.arrayContaining(["Lowest possible DP", "Random placement"]));
+    expect(written.join(" ")).toContain("Dashed line: mean DP when the occurrences are placed at random among the tokens.");
   });
 });
 
