@@ -1,0 +1,702 @@
+@font-face {
+  font-family: Newsreader;
+  src: url(fonts/Newsreader.woff2) format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url(fonts/Manrope.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --bg: light-dark(#fff, #141d27);
+  --ink: light-dark(#1a2532, #eef3f9);
+  --soft: light-dark(#566374, #a7b6c7);
+  --line: light-dark(#e2e8ee, #2b3949);
+  --wash: light-dark(#f2f5f8, #1b2733);
+  --rule: light-dark(#b9c5d1, #4a5c70);
+  --blue: light-dark(#0a5cbd, #8fc3ff);
+  --link: light-dark(#1b5596, #a3cbf8);
+  --link-rule: light-dark(#b9d0ea, #34506f);
+  --t1: light-dark(#14766b, #7fdccf);
+  --t2: light-dark(#1a62b8, #8cbcf8);
+  --t3: light-dark(#5a48b5, #aaa0f6);
+  --t4: light-dark(#8d3a80, #e2a3d6);
+  --t5: light-dark(#4d701a, #b5d57c);
+  --solid: light-dark(#14202e, #eef3f9);
+  --on-solid: light-dark(#fff, #14202e);
+  --on-solid-soft: light-dark(#b3c1d0, #4d5d6f);
+  --solid-rule: light-dark(#34465a, #c3cfdb);
+  --ui: Manrope, "Segoe UI", system-ui, sans-serif;
+  --text: Newsreader, "Noto Serif", Georgia, serif;
+  --gutter: clamp(20px, 3.6vw, 56px);
+  /* The vertical axis of the map stands at one third of its picture. Every section starts there. */
+  --axis: 33.3%;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 24px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.6 var(--ui);
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+/* A link in running text: ink over a fine rule, which turns blue from the left. */
+a {
+  color: inherit;
+  text-decoration: none;
+  background:
+    linear-gradient(var(--blue), var(--blue)) 0 100%/0 1px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) 0 100%/100% 1px no-repeat;
+  padding-bottom: 2px;
+  transition:
+    background-size 0.28s ease,
+    color 0.18s;
+}
+a:hover {
+  color: var(--blue);
+  background-size:
+    100% 1px,
+    100% 1px;
+}
+.brand,
+.skip,
+.get,
+.quiet,
+.links a,
+td a {
+  background: none;
+  padding-bottom: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--text);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+}
+p {
+  margin: 0;
+}
+
+.wrap {
+  width: min(1360px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+.axis {
+  display: grid;
+  grid-template-columns: var(--axis) minmax(0, 1fr);
+}
+.axis > :first-child {
+  padding-right: clamp(24px, 3.6vw, 56px);
+}
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+.skip:focus {
+  left: var(--gutter);
+  top: 12px;
+  z-index: 5;
+  background: var(--bg);
+  padding: 8px 14px;
+}
+
+/* Buttons: one solid, for the download, and one quiet. Colour is kept for data. */
+.get {
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 64px;
+  border-radius: 14px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 18px;
+  box-shadow:
+    0 1px 2px rgb(20 32 46/0.16),
+    0 10px 24px -14px rgb(20 32 46/0.5);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.get svg {
+  align-self: center;
+  margin-left: 22px;
+}
+.get b {
+  align-self: center;
+  padding: 0 24px 0 12px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.get span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  color: var(--on-solid-soft);
+  font-size: 15px;
+}
+.get span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 1px;
+  background: var(--solid-rule);
+}
+.get:hover {
+  color: var(--on-solid);
+  transform: translateY(-1px);
+  box-shadow:
+    0 2px 3px rgb(20 32 46/0.16),
+    0 16px 30px -14px rgb(20 32 46/0.55);
+}
+.get:active {
+  transform: none;
+}
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  color: var(--ink);
+  font: 600 16px var(--ui);
+  transition:
+    border-color 0.18s,
+    background-color 0.18s;
+}
+.quiet:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+  background-color: var(--wash);
+}
+.down {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.down path:first-child {
+  transition: transform 0.22s ease;
+}
+.get:hover .down path:first-child,
+tr:hover .down path:first-child,
+td a:focus-visible .down path:first-child {
+  transform: translateY(1.6px);
+}
+
+/* The bar */
+.bar {
+  display: flex;
+  align-items: center;
+  min-height: 84px;
+  gap: 0 clamp(18px, 2.6vw, 36px);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-right: auto;
+}
+.brand:hover {
+  color: var(--ink);
+}
+.brand img {
+  border-radius: 8px;
+}
+.bar nav {
+  display: flex;
+  gap: 0 clamp(18px, 2.6vw, 36px);
+}
+.bar nav a {
+  margin: 11px 0;
+  font-weight: 500;
+  background-size:
+    0 1px,
+    0 1px;
+}
+.bar nav a:hover {
+  background-size:
+    100% 1px,
+    0 1px;
+}
+.theme {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.theme:hover {
+  color: var(--blue);
+}
+
+/* What it is */
+.what {
+  padding: clamp(44px, 6vw, 88px) 0 clamp(44px, 5vw, 72px);
+}
+.what h1 {
+  font-size: clamp(33px, 4.05vw, 58px);
+  line-height: 1.13;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+.what .axis {
+  align-items: center;
+  margin-top: clamp(30px, 3.6vw, 52px);
+}
+.what .get {
+  justify-self: start;
+}
+.version {
+  color: var(--soft);
+  font-size: 16px;
+}
+
+/* Pictures of the application */
+.shot {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg);
+  cursor: zoom-in;
+}
+.shot img {
+  width: 100%;
+}
+.map {
+  margin: 0;
+}
+.map .shot {
+  border-color: light-dark(#14202e, var(--line));
+  background: #14202e;
+}
+.caption {
+  margin-top: 14px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.in-dark {
+  display: none;
+}
+[data-theme="dark"] .in-dark {
+  display: block;
+}
+[data-theme="dark"] .in-light {
+  display: none;
+}
+dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+dialog > div {
+  display: grid;
+  min-height: 100%;
+  place-items: center;
+  padding: 64px 20px 24px;
+}
+dialog img {
+  max-width: min(100%, 1600px);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+dialog button {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+/* What it does */
+.functions {
+  padding-top: clamp(72px, 9vw, 136px);
+}
+.function {
+  align-items: start;
+}
+.function + .function {
+  margin-top: clamp(64px, 8vw, 120px);
+}
+.function h2 {
+  font-size: clamp(34px, 3.4vw, 46px);
+  line-height: 1.08;
+}
+.function p {
+  margin-top: 16px;
+  max-width: 25em;
+}
+.links {
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--link-rule);
+}
+.links a {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0 12px;
+  border-bottom: 1px solid var(--link-rule);
+  color: var(--link);
+  font: 400 20px/1.3 var(--text);
+}
+.links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 100%;
+  height: 1px;
+  background: var(--blue);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.32s ease;
+}
+.links a:hover::after,
+.links a:focus-visible::after {
+  transform: none;
+}
+.links a:hover {
+  color: var(--blue);
+}
+.links small {
+  color: var(--soft);
+  font: 500 14px var(--ui);
+}
+.planned {
+  margin-top: clamp(64px, 8vw, 120px);
+  border-top: 1px solid var(--line);
+}
+.planned .axis {
+  align-items: baseline;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+.planned h2 {
+  font-size: 28px;
+  line-height: 1.2;
+  color: var(--soft);
+}
+.planned small {
+  margin-left: 10px;
+  color: var(--soft);
+  font: 500 14px var(--ui);
+  letter-spacing: 0;
+}
+.planned p {
+  max-width: 42em;
+}
+
+/* Download */
+.download {
+  margin-top: clamp(72px, 9vw, 136px);
+}
+.download h2 {
+  font-size: clamp(34px, 3.4vw, 46px);
+  line-height: 1.08;
+}
+.release {
+  margin-top: 16px;
+  color: var(--soft);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  padding: 0 16px 10px 0;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+thead td {
+  padding: 0;
+  border: 0;
+}
+tbody tr {
+  position: relative;
+}
+tbody td {
+  padding: 15px 16px 15px 0;
+  border-top: 1px solid var(--line);
+  transition: background-color 0.18s;
+}
+tbody tr:last-child td {
+  border-bottom: 1px solid var(--line);
+}
+tbody td:nth-child(n + 2) {
+  color: var(--soft);
+}
+td:nth-child(3) {
+  white-space: nowrap;
+}
+td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+td a {
+  color: var(--ink);
+  font: 400 21px/1.3 var(--text);
+}
+td a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+td a:focus-visible {
+  outline: 0;
+}
+td a:focus-visible::after {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.disc {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  color: var(--ink);
+  vertical-align: middle;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+tr.here .disc,
+tbody tr:hover .disc {
+  border-color: var(--solid);
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.notes {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+  color: var(--soft);
+  font-size: 15px;
+  max-width: 46em;
+}
+
+/* The other parts of the site */
+.foot {
+  margin-top: clamp(80px, 10vw, 150px);
+  border-top: 1px solid var(--line);
+  padding: clamp(36px, 4.4vw, 60px) 0;
+}
+.foot .brand {
+  font-size: 19px;
+}
+.foot .credit a {
+  white-space: nowrap;
+}
+.foot .credit {
+  margin-top: 14px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px 24px;
+}
+.parts h2 {
+  font: 600 15px/1.5 var(--ui);
+  letter-spacing: 0;
+}
+.parts ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+.parts li {
+  padding: 5px 0;
+}
+.parts li a {
+  color: var(--soft);
+  background-size:
+    0 1px,
+    0 1px;
+}
+.parts li a:hover {
+  color: var(--ink);
+  background-size:
+    100% 1px,
+    0 1px;
+}
+
+@media (max-width: 860px) {
+  .axis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .axis > :first-child {
+    padding-right: 0;
+  }
+  .axis > * + * {
+    margin-top: 26px;
+  }
+  .bar {
+    flex-wrap: wrap;
+    padding-top: 8px;
+  }
+  .bar nav {
+    order: 9;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 24px;
+    border-bottom: 1px solid var(--line);
+  }
+  .function p {
+    max-width: 34em;
+  }
+  .planned .axis > * + * {
+    margin-top: 6px;
+  }
+  .parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  body {
+    font-size: 16px;
+  }
+  .bar {
+    gap: 0 8px;
+  }
+  .get {
+    width: 100%;
+    font-size: 17px;
+  }
+  .get svg {
+    margin-left: 18px;
+  }
+  .get b {
+    padding: 0 16px 0 10px;
+  }
+  .get span {
+    flex: 1;
+    padding: 8px 14px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .brand img {
+    width: 32px;
+    height: 32px;
+  }
+  /* On a phone each picture shows the part that matters, large enough to read. */
+  .shot {
+    height: min(96vw, 400px);
+  }
+  .shot img {
+    width: auto;
+    max-width: none;
+    height: 520px;
+  }
+  .map img {
+    transform: translate(-29.5%, -3%);
+  }
+  .prepare img {
+    transform: translate(-46%, -14%);
+  }
+  .corpus img {
+    height: 460px;
+  }
+  .words img {
+    height: 500px;
+    transform: translateY(-15%);
+  }
+  .search img {
+    transform: translate(-27.5%, -27%);
+  }
+  dialog > div {
+    place-items: start;
+  }
+  dialog img {
+    max-width: none;
+    width: 1000px;
+  }
+  .download th:nth-child(2),
+  .download td:nth-child(2) {
+    display: none;
+  }
+  td,
+  th {
+    padding-right: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  a {
+    text-decoration: underline;
+  }
+  .get,
+  .quiet {
+    border: 1px solid ButtonText;
+  }
+}
