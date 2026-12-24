@@ -571,8 +571,7 @@ pub fn save_project_source_manifest(
     }
     let json = serde_json::to_string_pretty(manifest)
         .map_err(|error| format!("Could not serialise project source inventory: {error}"))?;
-    fs::write(&manifest_path, json)
-        .map_err(|error| format!("Could not write project source inventory: {error}"))
+    crate::preparation::exclusions::atomic_write(&manifest_path, json.as_bytes())
 }
 
 /// Preflights paths and returns source candidates without writing the manifest.
@@ -1925,6 +1924,68 @@ mod tests {
         );
         assert_eq!(manifest.sources[0].reason_codes, Vec::<String>::new());
         assert_eq!(manifest.sources[0].last_processed_at, None);
+    }
+
+    #[test]
+    fn successive_extraction_commits_preserve_completed_and_pending_sources() {
+        let dir = tempdir().unwrap();
+        let paths = ["first.pdf", "failed.pdf", "pending.pdf"].map(|name| dir.path().join(name));
+        let sources = paths
+            .iter()
+            .map(|path| {
+                let mut source = source_for_test(path.clone(), ProjectSourceKind::Pdf);
+                source.id = stable_project_source_id(dir.path(), path);
+                source.pdf_profile = Some(ProjectSourcePdfProfile::Standard);
+                source.extraction_route = ProjectSourcePdfProfile::Standard.extraction_route();
+                source.status = ProjectSourceStatus::ReadyToProcess;
+                source
+            })
+            .collect();
+        save_project_source_manifest(
+            dir.path(),
+            &ProjectSourceManifest {
+                version: SOURCE_MANIFEST_VERSION,
+                sources,
+            },
+        )
+        .unwrap();
+
+        update_project_source_extraction_results(
+            dir.path(),
+            vec![ProjectSourceExtractionResult {
+                path: paths[0].clone(),
+                failed: false,
+                warning_count: 0,
+                reason_codes: Vec::new(),
+            }],
+        )
+        .unwrap();
+        let first = load_project_source_manifest(dir.path()).unwrap();
+        assert_eq!(first.sources[0].status, ProjectSourceStatus::TextExtracted);
+        assert_eq!(first.sources[1].status, ProjectSourceStatus::ReadyToProcess);
+        update_project_source_extraction_results(
+            dir.path(),
+            vec![ProjectSourceExtractionResult {
+                path: paths[1].clone(),
+                failed: true,
+                warning_count: 1,
+                reason_codes: vec!["text_extraction_failed".to_string()],
+            }],
+        )
+        .unwrap();
+        let final_manifest = load_project_source_manifest(dir.path()).unwrap();
+        assert_eq!(
+            final_manifest.sources[0].status,
+            ProjectSourceStatus::TextExtracted
+        );
+        assert_eq!(
+            final_manifest.sources[1].status,
+            ProjectSourceStatus::Failed
+        );
+        assert_eq!(
+            final_manifest.sources[2].status,
+            ProjectSourceStatus::ReadyToProcess
+        );
     }
 
     #[test]

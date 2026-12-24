@@ -250,8 +250,7 @@ pub(crate) fn persist_project_source_text_cache(
     };
     let json = serde_json::to_string_pretty(&persisted)
         .map_err(|error| format!("Could not serialise extracted source text: {error}"))?;
-    std::fs::write(cache_path, json)
-        .map_err(|error| format!("Could not write extracted source text cache: {error}"))
+    corpuswright_core::preparation::exclusions::atomic_write(&cache_path, json.as_bytes())
 }
 
 pub(crate) fn hydrate_project_source_text_cache(
