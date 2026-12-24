@@ -5,6 +5,7 @@
   overflow: auto;
   background: var(--cw-corpus-surface);
   color: var(--cw-corpus-ink);
+  font-size: var(--cw-type-corpus-body-size);
 }
 .welcome-content {
   display: grid;
@@ -38,21 +39,29 @@
 .project-drop p:not(.project-drop-title) {
   margin: 10px 0 0;
   color: var(--cw-corpus-field-text);
+  font-size: var(--cw-type-corpus-body-size);
   line-height: 1.5;
 }
 .project-drop-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 10px 22px;
   margin-top: 28px;
+}
+.welcome-screen .primary-btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 9px;
+  font-size: var(--cw-type-corpus-body-size);
+  font-weight: var(--cw-weight-bold);
 }
 .welcome-screen :where(button:not(.primary-btn)) {
   appearance: none;
   background: transparent;
   border: 0;
+  padding: 0;
   cursor: pointer;
-  font-family: inherit;
-  font-size: var(--cw-type-control-size);
+  font: inherit;
   min-height: 44px;
   color: var(--cw-corpus-accent);
   font-weight: var(--cw-weight-semibold);
@@ -127,19 +136,20 @@
 }
 .recent-projects-list { display: flex; flex-direction: column; }
 .recent-projects-empty { color: var(--cw-corpus-soft); padding: 6px 0; }
-.recent-project-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border-top: 1px solid var(--cw-corpus-line); }
+.recent-project-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--cw-corpus-line); }
 .welcome-screen .recent-project-open {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
+  min-height: 32px;
   text-align: left;
-  padding: 10px 0;
   color: var(--cw-corpus-ink);
 }
-.welcome-screen .recent-project-open:hover { background: var(--cw-corpus-wash); text-decoration: none; }
-.recent-project-name { font: var(--cw-weight-regular) var(--cw-type-corpus-word-size)/1.25 var(--cw-font-title); overflow-wrap: anywhere; }
-.recent-project-path { color: var(--cw-corpus-soft); font-size: var(--cw-type-help-size); overflow-wrap: anywhere; }
-.welcome-screen .recent-project-remove { justify-self: end; font-size: var(--cw-type-help-size); color: var(--cw-corpus-soft); }
+/* The whole entry opens the project, except the button that takes it off the list. */
+.recent-project-open::after { position: absolute; inset: 0; content: ""; }
+.recent-project-row:hover { background: var(--cw-corpus-wash); }
+.welcome-screen .recent-project-open:hover { text-decoration: none; }
+.recent-project-name { font: var(--cw-weight-regular) var(--cw-type-corpus-group-size)/1.25 var(--cw-font-title); overflow-wrap: anywhere; }
+.recent-project-path { grid-column: 1/-1; color: var(--cw-corpus-soft); font-size: var(--cw-type-help-size); overflow-wrap: anywhere; }
+.welcome-screen .recent-project-remove { position: relative; z-index: 1; min-height: 32px; white-space: nowrap; font-size: var(--cw-type-help-size); color: var(--cw-corpus-soft); }
 @media (max-width: 1000px) {
   .welcome-content { grid-template-columns: minmax(0, 1fr); }
   .recent-projects { padding-top: 0; }

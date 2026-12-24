@@ -560,7 +560,9 @@ function renderRecentProjects(): void {
     path.className = "recent-project-path";
     path.textContent = project.rootPath;
 
-    openButton.append(name, path);
+    path.id = `recent-project-path-${dom.recentProjectsList.childElementCount}`;
+    openButton.append(name);
+    openButton.setAttribute("aria-describedby", path.id);
 
     const removeButton = document.createElement("button");
     removeButton.type = "button";
@@ -572,7 +574,7 @@ function renderRecentProjects(): void {
       if (!dom.recentProjectsList.querySelector("button")) dom.btnOpenProject.focus();
     });
 
-    row.append(openButton, removeButton);
+    row.append(openButton, removeButton, path);
     dom.recentProjectsList.appendChild(row);
   }
 }
