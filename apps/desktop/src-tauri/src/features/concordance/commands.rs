@@ -6,8 +6,8 @@ use crate::runtime::identity::{IndexIdentity, ProjectRootIdentity};
 use corpuswright_core::analysis::{
     CompareExpressionsQuery, CompareExpressionsResult, ConcordanceCollocationAggregate,
     ConcordanceCollocationQuery, ConcordanceCollocationResult, ConcordanceDocument,
-    ConcordanceExpansionQuery, ConcordanceExpansionResult, ConcordanceProgress, ConcordanceQuery,
-    ConcordanceResult, cleaning_config_signature, compare_expressions,
+    ConcordanceExpansionQuery, ConcordanceExpansionResult, ConcordancePhase, ConcordanceProgress,
+    ConcordanceQuery, ConcordanceResult, cleaning_config_signature, compare_expressions,
     concordance_collocation_aggregation_signature, expand_concordance_context,
     query_concordance_collocations_from_aggregate,
 };
@@ -17,7 +17,7 @@ use corpuswright_core::sources::cache::ExtractionCache;
 use corpuswright_core::text::tokenisation::TokenizationConfig;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::Emitter;
 
 use super::service::{
@@ -34,8 +34,10 @@ use super::service::{
 };
 use super::state::{
     ConcordanceCollocationCache, ConcordanceCollocationCacheKey, ConcordanceIndexContextHandle,
-    ConcordanceIndexContextKey, ConcordanceIndexContextState, lock_index_context,
+    ConcordanceIndexContextKey, ConcordanceIndexContextState, ConcordanceNode,
 };
+
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(50);
 
 fn resolve_analysis_concordance_document(
     analysis_records: &[Option<DocumentRecord>],
@@ -68,12 +70,18 @@ fn search_concordance_for_records<Progress>(
     cache: &ExtractionCache,
     index_context: &ConcordanceIndexContextHandle,
     mode: ConcordanceBackendMode,
-    report_progress: Progress,
+    mut report_progress: Progress,
 ) -> Result<ConcordanceResult, String>
 where
     Progress: FnMut(ConcordanceProgress),
 {
     let tokenization_config = TokenizationConfig::default();
+    let cancellation = index_context.jobs.begin(ConcordanceNode {
+        index: context_key.clone(),
+        query: query.query.clone(),
+        case_sensitive: query.case_sensitive,
+        selection: query.selection.clone(),
+    });
     let resolve = |document_index| {
         resolve_analysis_concordance_document(
             analysis_records,
@@ -93,7 +101,9 @@ where
                     analysis_records.len(),
                     query,
                     &tokenization_config,
+                    &cancellation,
                     resolve,
+                    report_progress,
                 )
                 .map_err(|error| error.to_string())?;
                 log_concordance_default_index_previous_error_recovery(
@@ -104,10 +114,6 @@ where
                 return Ok(scan.result);
             }
             let started = Instant::now();
-            let cancellation = {
-                let cache_guard = lock_index_context(index_context);
-                cache_guard.cancel.begin()
-            };
 
             let routed = search_concordance_with_warm_index_provider(
                 analysis_records.len(),
@@ -115,14 +121,11 @@ where
                 &tokenization_config,
                 index_context,
                 context_key.clone(),
+                &cancellation,
                 resolve,
-                report_progress,
+                &mut report_progress,
             );
 
-            {
-                let cache_guard = lock_index_context(index_context);
-                cache_guard.cancel.finish(&cancellation);
-            }
             match routed {
                 Ok(routed) => {
                     log_concordance_index_result(mode, query, &routed, started.elapsed());
@@ -143,7 +146,9 @@ where
                         analysis_records.len(),
                         query,
                         &tokenization_config,
+                        &cancellation,
                         resolve,
+                        report_progress,
                     );
                     let scan_elapsed = scan_started.elapsed();
                     match scan {
@@ -177,7 +182,9 @@ where
             analysis_records.len(),
             query,
             &tokenization_config,
+            &cancellation,
             resolve,
+            report_progress,
         )
         .map(|routed| routed.result)
         .map_err(|error| error.to_string()),
@@ -241,6 +248,12 @@ where
     Progress: FnMut(ConcordanceProgress) + Clone,
 {
     let tokenization_config = TokenizationConfig::default();
+    let cancellation = index_context.jobs.begin(ConcordanceNode {
+        index: context_key.clone(),
+        query: query.query.clone(),
+        case_sensitive: query.case_sensitive,
+        selection: query.selection.clone(),
+    });
     let resolve = |document_index| {
         resolve_analysis_concordance_document(
             analysis_records,
@@ -253,10 +266,6 @@ where
     match mode {
         ConcordanceBackendMode::DefaultIndex | ConcordanceBackendMode::StrictIndex => {
             let started = Instant::now();
-            let cancellation = {
-                let cache_guard = lock_index_context(index_context);
-                cache_guard.cancel.begin()
-            };
 
             let routed = aggregate_concordance_collocations_with_warm_index_provider(
                 analysis_records.len(),
@@ -268,11 +277,6 @@ where
                 resolve,
                 report_progress,
             );
-
-            {
-                let cache_guard = lock_index_context(index_context);
-                cache_guard.cancel.finish(&cancellation);
-            }
 
             match routed {
                 Ok(routed) => {
@@ -291,11 +295,7 @@ where
             }
         }
         ConcordanceBackendMode::Scan | ConcordanceBackendMode::Audit => {
-            let cancellation = {
-                let cache_guard = lock_index_context(index_context);
-                cache_guard.cancel.begin()
-            };
-            let res = if mode == ConcordanceBackendMode::Scan {
+            if mode == ConcordanceBackendMode::Scan {
                 aggregate_concordance_collocations_scan_provider(
                     analysis_records.len(),
                     query,
@@ -316,13 +316,7 @@ where
                     resolve,
                     report_progress,
                 )
-            };
-
-            {
-                let cache_guard = lock_index_context(index_context);
-                cache_guard.cancel.finish(&cancellation);
             }
-            res
         }
     }
 }
@@ -598,6 +592,21 @@ impl ConcordanceExpansionRequest {
     }
 }
 
+/// Sends progress to the window, at most once every 50 ms within a phase.
+fn concordance_progress(app: tauri::AppHandle) -> impl FnMut(ConcordanceProgress) + Clone {
+    let mut last = None::<(Instant, ConcordancePhase)>;
+    move |progress| {
+        let is_due = progress.files_done == progress.files_total
+            || last.is_none_or(|(sent, phase)| {
+                phase != progress.current_phase || sent.elapsed() >= PROGRESS_INTERVAL
+            });
+        if is_due {
+            last = Some((Instant::now(), progress.current_phase));
+            let _ = app.emit("concordance-progress", progress);
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub(crate) async fn search_concordance_command(
@@ -621,13 +630,9 @@ pub(crate) async fn search_concordance_command(
         &index_context.context_handle(),
         runtime.concordance_backend(),
     )?;
-    tauri::async_runtime::spawn_blocking(move || {
-        request.run(|progress| {
-            let _ = app.emit("concordance-progress", progress);
-        })
-    })
-    .await
-    .map_err(|error| format!("Concordance query task failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || request.run(concordance_progress(app)))
+        .await
+        .map_err(|error| format!("Concordance query task failed: {error}"))?
 }
 
 #[tauri::command]
@@ -682,9 +687,7 @@ pub(crate) async fn query_concordance_collocations_command(
         ConcordanceCollocationPlan::Pending(request) => request,
     };
     let (request, aggregate) = tauri::async_runtime::spawn_blocking(move || {
-        let aggregate = request.aggregate(|progress| {
-            let _ = app.emit("concordance-progress", progress);
-        })?;
+        let aggregate = request.aggregate(concordance_progress(app))?;
         Ok::<_, String>((request, aggregate))
     })
     .await
@@ -918,6 +921,7 @@ mod tests {
             query: query.to_string(),
             context_filter: None,
             context_filter_direction: ConcordanceContextFilterDirection::Both,
+            context_filter_window_tokens: None,
             case_sensitive: false,
             sort_keys: vec![ConcordanceSortKey::FilePosition],
             window_tokens: 5,
