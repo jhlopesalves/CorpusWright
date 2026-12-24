@@ -636,6 +636,36 @@ describe("the method", () => {
     expect(document.activeElement).toBe(named("Coefficient of variation"));
   });
 
+  it("gives the calculation, the limits and both references of the measures of DP and growth", async () => {
+    screen.render(built);
+    await settle();
+    const section = (title: string): string[] => {
+      const content: string[] = [];
+      let next = all(".corpus-method h3").find((heading) => heading.textContent === title)?.nextElementSibling;
+      for (; next && !next.matches("h3") && !next.querySelector("a"); next = next.nextElementSibling) {
+        content.push(...next.matches("ul") ? words("li", next) : [next.textContent!]);
+      }
+      return content;
+    };
+    named("Method", figure("bands")).click();
+    expect(section("Interpretation")[0]).toContain("It depends on frequency, because a rare word cannot occur in every text.");
+    expect(section("Limitations")).toHaveLength(2);
+    expect(section("References").map((reference) => reference.match(/\(\d{4}\)/)![0])).toEqual(["(2008)", "(2022)"]);
+
+    named("Method", figure("growth")).click();
+    expect(one(".corpus-method-first").textContent).toBe("Number of types found as more texts are read.");
+    // Eight texts have no fitted curve, so there are no numbers of the corpus to give.
+    expect(words(".corpus-method h3")).toEqual(["Symbols", "Calculation", "Interpretation", "Limitations", "References"]);
+    expect(section("Limitations")).toEqual([
+      "The curves do not estimate the number of types in a larger corpus.", "With fewer than ten texts, no curve is fitted.",
+    ]);
+    expect(section("References").map((reference) => reference.match(/\(\d{4}\)/)![0])).toEqual(["(1978)", "(2004)"]);
+
+    named("Types").click();
+    expect(section("Calculation")[0]).toContain("“The” and “the” are one type, as are “don't” and “don’t”.");
+    expect(one(".corpus-method").querySelector(".katex-error")).toBeNull();
+  });
+
   it("closes only after the point that is kept open", async () => {
     screen.render(built);
     await settle();
