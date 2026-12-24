@@ -9,6 +9,7 @@ pub mod analysis;
 pub mod annotation;
 pub mod corpus;
 pub mod export;
+pub mod playground;
 pub mod preparation;
 pub mod project;
 pub mod sources;

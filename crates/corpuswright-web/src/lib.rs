@@ -58,6 +58,7 @@ pub struct Workspace {
     documents: Vec<ConcordanceDocument>,
     search: ConcordanceSearchContext,
     corpus_version: Option<u64>,
+    package_sha: Option<String>,
     collocations: Option<(
         ConcordanceCollocationAggregationSignature,
         ConcordanceCollocationAggregate,
@@ -83,6 +84,7 @@ impl Workspace {
             documents: Vec::new(),
             search: ConcordanceSearchContext::default(),
             corpus_version: None,
+            package_sha: None,
             collocations: None,
         })
     }
@@ -113,6 +115,7 @@ impl Workspace {
             pdf_profile: None,
             ocr_quality: None,
         };
+        self.package_sha = None;
         self.sources.push(Source {
             record,
             original: CacheEntry {
@@ -127,6 +130,63 @@ impl Workspace {
         self.search = ConcordanceSearchContext::default();
         self.collocations = None;
         Ok(())
+    }
+
+    pub fn load_package(&mut self, bytes: &[u8], expected_sha: &str) -> Result<Value, String> {
+        let package = corpuswright_core::playground::CorpusPackage::read(bytes)?;
+        if package.sha256 != expected_sha {
+            return Err("Corpus package checksum does not match.".into());
+        }
+        let language = serde_json::from_value(package.metadata["language"].clone())
+            .map_err(|error| error.to_string())?;
+        let mut credits = Vec::new();
+        let sources = package
+            .texts
+            .into_iter()
+            .map(|text| {
+                credits.push(text.credit);
+                Source {
+                    record: text.record,
+                    original: CacheEntry {
+                        extracted_text: text.text,
+                        warnings: Vec::new(),
+                        page_count: None,
+                        page_texts: None,
+                    },
+                }
+            })
+            .collect();
+        *self = Self {
+            language,
+            sources,
+            corpus: None,
+            documents: Vec::new(),
+            search: ConcordanceSearchContext::default(),
+            corpus_version: None,
+            package_sha: Some(package.sha256),
+            collocations: None,
+        };
+        Ok(json!({"corpus": package.metadata, "credits": credits}))
+    }
+
+    pub fn attach_annotation(&mut self, bytes: &[u8]) -> Result<Value, String> {
+        if self.package_sha.is_none() {
+            return Err("Annotations are available only for built-in corpora.".into());
+        }
+        let corpus = self
+            .corpus
+            .as_mut()
+            .ok_or("Build the analysis corpus before querying it.")?;
+        let records: Vec<_> = self
+            .sources
+            .iter()
+            .map(|source| source.record.clone())
+            .collect();
+        let languages = resolve_effective_document_languages(self.language, &records);
+        corpuswright_core::annotation::cache::attach_packaged_annotation(
+            corpus, &records, &languages, bytes,
+        )?;
+        value(corpus.overview())
     }
 
     fn build(&mut self, request: AnalysisBuildRequest, built_at: String) -> Result<Value, String> {
@@ -157,7 +217,7 @@ impl Workspace {
             .iter()
             .map(|source| (&source.record.source_path, source))
             .collect();
-        let options = AnalysisBuildEnvironment {
+        let mut options = AnalysisBuildEnvironment {
             built_at,
             overview_context: CorpusOverviewContext {
                 sources_in_project: Some(records.len()),
@@ -171,6 +231,7 @@ impl Workspace {
             annotation_cache_root: None,
         }
         .options(request.build_signature, &request.cleaning_config);
+        options.force_compute_hashes = self.package_sha.is_some();
         let corpus = build_analysis_corpus(
             &records,
             options,
@@ -290,7 +351,11 @@ impl Workspace {
                 corpus,
                 &argument(args, "query")?,
                 AnnotationCacheAvailability {
-                    state: AnnotationCacheState::Missing,
+                    state: if corpus.overview().annotation_available {
+                        AnnotationCacheState::Ready
+                    } else {
+                        AnnotationCacheState::Missing
+                    },
                     detail: None,
                 },
             )),
@@ -392,6 +457,20 @@ impl BrowserWorkspace {
     pub fn add_text(&mut self, path: &str, text: String) -> Result<(), JsValue> {
         self.0
             .add_text(path, text)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn load_package(&mut self, bytes: &[u8], expected_sha: &str) -> Result<String, JsValue> {
+        self.0
+            .load_package(bytes, expected_sha)
+            .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn attach_annotation(&mut self, bytes: &[u8]) -> Result<String, JsValue> {
+        self.0
+            .attach_annotation(bytes)
+            .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
             .map_err(|error| JsValue::from_str(&error))
     }
 
