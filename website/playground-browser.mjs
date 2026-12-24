@@ -71,7 +71,7 @@ async function search(page, query) {
   return seconds(start);
 }
 async function shot(page, name) {
-  await page.screenshot({path:join(output,name+".png"),animations:"disabled"});
+  await page.screenshot({path:join(output,name+".png"),animations:"disabled",fullPage:name.startsWith("catalogue")});
 }
 async function noOverflow(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -149,11 +149,11 @@ try {
         const firstSearch=await search(page,query);
         if(engine==="chromium"&&["british-english","machado"].includes(corpus.id)) await shot(page,corpus.id+"-search-light-1440");
         await f.locator(".lines-list").focus();
-        await f.locator(".lines-list").press("ArrowDown");
-        // The first line is an option and the adjoining reader credits its source.
-        await f.locator(".lines-list .line").first().click();
+        // Keyboard selection opens the adjoining reader, which credits its source.
+        await f.locator(".lines-list").press("Enter");
         await f.locator(".search-reader:not([hidden]) article:not([aria-busy])").waitFor({timeout:60000});
-        await f.getByRole("button",{name:"Close the text"}).click();
+        await page.keyboard.press("Escape");
+        await f.locator(".search-reader").waitFor({state:"hidden"});
         const collStart=now();
         await f.getByRole("tab",{name:"Collocates"}).click();
         await f.getByRole("button",{name:"Save SVG: collocates"}).waitFor({timeout:120000});
@@ -289,6 +289,42 @@ try {
         await enter(first,fixture);
         assert.ok(repaired,"A corrupted cache was not replaced");
         await cached.close();
+
+        const keyboardContext=await browser.newContext();
+        const keyboardPage=await keyboardContext.newPage();
+        await landing(keyboardPage);
+        async function tabTo(test) {
+          for (let step=0;step<80;step++) {
+            if(await keyboardPage.evaluate(test))return;
+            await keyboardPage.keyboard.press("Tab");
+          }
+          throw Error("Control not reachable by keyboard");
+        }
+        await tabTo(()=>document.activeElement?.matches("button[data-corpus]"));
+        await keyboardPage.keyboard.press("Enter");
+        await opened(keyboardPage);
+        const kf=frame(keyboardPage);
+        await tabTo(()=>document.querySelector("iframe")?.contentDocument?.activeElement?.matches('[data-view="search"]'));
+        await keyboardPage.keyboard.press("Enter");
+        await tabTo(()=>document.querySelector("iframe")?.contentDocument?.activeElement?.matches('input[role="combobox"]'));
+        await keyboardPage.keyboard.type(fixture.language==="pt"?"de":"the");
+        await keyboardPage.keyboard.press("Enter");
+        await kf.locator(".lines-list .is-node").first().waitFor();
+        await keyboardPage.keyboard.press("ArrowDown");
+        await kf.locator(".search-reader:not([hidden]) article:not([aria-busy])").waitFor();
+        await keyboardPage.keyboard.press("Escape");
+        await kf.locator(".search-reader").waitFor({state:"hidden"});
+        await kf.locator("#settings-button").click();
+        await kf.locator('button[data-setting="contrast"][data-value="high"]').click();
+        assert.match(await kf.locator("html").getAttribute("data-theme"),/^high-contrast/);
+        assert.equal(await kf.locator('button[data-setting="contrast"][data-value="high"]').getAttribute("aria-pressed"),"true");
+        await shot(keyboardPage,engine+"-high-contrast");
+        await kf.locator(".settings-close").click();
+        await tabTo(()=>document.querySelector("iframe")?.contentDocument?.activeElement?.matches('#playground-close'));
+        await keyboardPage.keyboard.press("Enter");
+        await keyboardPage.locator("#playground-frame").waitFor({state:"detached"});
+        assert.ok(await keyboardPage.evaluate(()=>document.activeElement?.matches("button[data-corpus]")));
+        await keyboardContext.close();
       }
     } finally { await browser.close(); }
   }
