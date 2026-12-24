@@ -1,0 +1,32 @@
+{
+  "archive_sha256": "e1221ef8096182992a4a70a0478477f31d77454f7a9a69d7ee43b56adea5a7b9",
+  "extraction": "Original JPEG byte stream from one image covering each supplied PDF page, no resampling, PyMuPDF 1.26.6",
+  "pages": [
+    {
+      "name": "pt-00-machado-stories-clean",
+      "image": "pt-00-machado-stories-clean.jpg",
+      "reference": "pt-00-machado-stories.txt",
+      "language": "por",
+      "condition": "clean",
+      "source": "Machado de Assis (public domain), supplied OCR test page",
+      "source_pdf_sha256": "2a0506be4f1536a0b0a5322f81a3407fcb80149c5aec3521a2189d9786de6250",
+      "image_sha256": "82df8a23850cd1f788be6e70000ed036603cd590d969f0c511549009b0bc909b",
+      "reference_sha256": "ac80b91e38830e216ca79fb551092f627abc34090b5ba75c8483d8a85e4117b5",
+      "width": 2481,
+      "height": 3508
+    },
+    {
+      "name": "pt-01-machado-criticism-poor",
+      "image": "pt-01-machado-criticism-poor.jpg",
+      "reference": "pt-01-machado-criticism.txt",
+      "language": "por",
+      "condition": "poor",
+      "source": "Machado de Assis (public domain), supplied OCR test page",
+      "source_pdf_sha256": "b47412ee7eab99716984357ebbcb700408f656d5297347f36fa2b010385ca543",
+      "image_sha256": "293fa10a76accf01ded1b7519f92b71e47d983a48b3b0300df17217a1c60998d",
+      "reference_sha256": "856d686c2517c22291b97d36e9d41db5ed6fc58da4dc2df40e44041191ce5d38",
+      "width": 1654,
+      "height": 2339
+    }
+  ]
+}
