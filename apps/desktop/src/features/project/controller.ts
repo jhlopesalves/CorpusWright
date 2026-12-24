@@ -29,6 +29,10 @@ import {
   projectLanguageLabel,
 } from "./creation-dialog";
 import { clearDecisions, loadDecisionsForProject } from "../prepare/repeated-artifacts/controller";
+import { createDefaultCleaningConfig } from "../prepare/cleaning/config";
+import { readProjectCleaningConfig } from "../prepare/cleaning/project-settings";
+import { syncDraftCustomRemovalsFromConfig } from "../prepare/cleaning/custom-removals";
+import { syncInitialSettingsControls } from "../../app/settings-modal";
 import { formatRemovalRuleMigrationSummary } from "../prepare/cleaning/removal-rule-migration.ts";
 import { resetWorkbench, refreshAnalyseWorkbench } from "../analyse/workbench";
 import { updateWordCount } from "../prepare/corpus/word-count";
@@ -65,6 +69,7 @@ const MAX_RECENT_PROJECTS = 10;
 const MISSING_PROJECT_MANIFEST_ERROR = "does not contain a CorpusWright project";
 const PROJECT_LANGUAGE_UPGRADE_REQUIRED = "Project language upgrade required.";
 
+let projectActivationGeneration = 0;
 let projectCreationRootPath = "";
 let projectCreationAllowInitialSources = true;
 let pendingProjectCreationSources: ProjectCreationSource[] = [];
@@ -144,6 +149,7 @@ function isProjectLanguageUpgradeRequired(error: unknown): boolean {
 function setWelcomeStatus(message: string, isError = false): void {
   dom.welcomeStatus.textContent = message;
   dom.welcomeStatus.classList.toggle("is-error", isError);
+  if (isError && state.activeProject) dom.statusBar.textContent = message;
 }
 
 function showWelcome(message = ""): void {
@@ -163,9 +169,19 @@ function showWelcome(message = ""): void {
 }
 
 async function activateProject(project: ActiveProject, scanSourceRoot: boolean): Promise<void> {
+  const generation = ++projectActivationGeneration;
+  const config = await readProjectCleaningConfig(project.rootPath);
+  if (generation !== projectActivationGeneration) return;
+  clearDecisions();
   state.activeProject = project;
   state.analysisCorpus = null;
+  state.activeCleaningConfig = config;
+  syncDraftCustomRemovalsFromConfig(config);
+  syncInitialSettingsControls();
+  dom.settingsModal.classList.add("hidden");
+  dom.customRemovalInput.value = "";
   const decisionMigration = await loadDecisionsForProject(project.rootPath);
+  if (generation !== projectActivationGeneration || state.activeProject !== project) return;
   dom.welcomeScreen.classList.add("hidden");
   dom.projectWorkspace.classList.remove("hidden");
   dom.menuCloseProject.classList.remove("hidden");
@@ -534,14 +550,21 @@ async function handleRecentProjectOpen(project: RecentProject): Promise<void> {
 }
 
 async function handleCloseProject(): Promise<void> {
+  const generation = ++projectActivationGeneration;
   try {
     await invoke("clear_corpus_command");
   } catch (error) {
     dom.statusBar.textContent = `Close project warning: ${formatError(error)}`;
   }
+  if (generation !== projectActivationGeneration) return;
   clearDecisions();
   state.activeProject = null;
   state.analysisCorpus = null;
+  state.activeCleaningConfig = createDefaultCleaningConfig();
+  syncDraftCustomRemovalsFromConfig(state.activeCleaningConfig);
+  syncInitialSettingsControls();
+  dom.settingsModal.classList.add("hidden");
+  dom.customRemovalInput.value = "";
   state.projectSources = [];
   state.projectSourceSummary = null;
   state.projectSourceQuerySummary = null;

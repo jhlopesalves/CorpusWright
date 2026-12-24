@@ -38,6 +38,8 @@ mockIPC(async (command, rawArgs = {}) => {
         name: "Shared garden", rootPath: "Demonstration corpus", manifestPath: "Demonstration corpus/corpuswright.json",
         projectVersion: 1, sourceRoots: [], language: "en", description: null,
       };
+      case "read_prepare_settings_command":
+      case "save_prepare_settings_command": return null;
       case "load_repeated_artifact_decisions_command": return '{"version":1,"decisions":{}}';
       case "query_project_sources_command": return {
         total_count: count, offset: 0, limit: 200, items: sources, summary, inventory_summary: summary,

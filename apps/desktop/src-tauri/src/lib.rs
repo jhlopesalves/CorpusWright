@@ -147,6 +147,8 @@ pub fn run() {
             features::project::confirm_project_source_folder_import_command,
             features::project::update_project_source_pdf_handling_command,
             features::project::load_repeated_artifact_decisions_command,
+            features::project::settings::read_prepare_settings_command,
+            features::project::settings::save_prepare_settings_command,
             features::project::exclusions::read_prepare_exclusions_command,
             features::project::exclusions::replace_prepare_exclusions_command,
             features::project::exclusions::clear_prepare_exclusions_command,

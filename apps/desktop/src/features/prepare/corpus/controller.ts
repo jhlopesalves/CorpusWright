@@ -33,6 +33,7 @@ import {
   sourceKindLabel,
 } from "../sources";
 import type { CleaningConfig } from "../../../generated/CleaningConfig.js";
+import { saveProjectCleaningConfig } from "../cleaning/project-settings";
 import type { CorpusSummary } from "../../../generated/CorpusSummary.js";
 import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality.js";
 import type { PdfAuditResult } from "../../../generated/PdfAuditResult.js";
@@ -1141,6 +1142,7 @@ async function handleLoadPdfIntakeFiles(): Promise<void> {
       });
 
     if (!isProjectPreparation) {
+      await saveProjectCleaningConfig(materializationConfig);
       Object.assign(state.activeCleaningConfig, materializationConfig);
     }
 

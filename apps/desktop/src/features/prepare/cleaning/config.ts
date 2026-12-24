@@ -219,7 +219,7 @@ export function normaliseCleaningConfigWithMigration(raw: unknown): NormalisedCl
     obj.remove_standalone_roman_page_numbers === true ||
     obj.remove_page_indicators === true ||
     obj.remove_page_delimiters === true ||
-    obj.remove_pdf_page_labels === true
+    (obj.remove_pdf_page_labels === true && typeof obj.remove_isolated_page_markers !== "boolean")
   ) {
     config.remove_isolated_page_markers = true;
   }
@@ -236,7 +236,7 @@ export function normaliseCleaningConfigWithMigration(raw: unknown): NormalisedCl
     config.repair_wrapped_pdf_line_breaks = true;
   }
 
-  if (obj.remove_pdf_symbol_heavy_artifacts === true) {
+  if (obj.remove_pdf_symbol_heavy_artifacts === true && typeof obj.remove_obvious_extraction_noise !== "boolean") {
     config.remove_obvious_extraction_noise = true;
   }
 

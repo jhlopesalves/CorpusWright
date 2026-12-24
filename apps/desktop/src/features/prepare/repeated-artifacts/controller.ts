@@ -43,6 +43,7 @@ import {
   syncRepeatedArtifactRulesSummary,
 } from "../cleaning/custom-removals.js";
 import { effectiveCleaningConfig } from "../cleaning/effective-config";
+import { saveProjectCleaningConfig } from "../cleaning/project-settings";
 import { removalRuleDuplicateKey } from "../cleaning/removal-rule-utils.js";
 import {
   ARTIFACT_CATEGORIES,
@@ -447,21 +448,12 @@ async function saveProjectDecisions(rootPath: string, decisions: ProjectDecision
   }
 }
 
-function isRepeatedArtifactRule(rule: RemovalRule): boolean {
-  return rule.source === "promoted_repeated_artifact";
-}
-
 function effectiveDecisionScope(candidateId: string, entry: DecisionEntry): RemovalScope {
   return effectivePersistedDecisionScope(candidateId, entry);
 }
 
 function ruleIdForDecision(candidateId: string, entry: DecisionEntry, scope: RemovalScope): string {
   return persistedDecisionRuleId(candidateId, entry, scope);
-}
-
-function removeRepeatedArtifactRulesFromConfig(): void {
-  state.activeCleaningConfig.removal_rules = state.activeCleaningConfig.removal_rules.filter(rule => !isRepeatedArtifactRule(rule));
-  state.tempRemovalRules = state.tempRemovalRules.filter(rule => !isRepeatedArtifactRule(rule));
 }
 
 interface DecisionRuleResult {
@@ -478,7 +470,9 @@ function createRuleFromDecision(candidateId: string, entry: DecisionEntry): Deci
 }
 
 export async function loadDecisionsForProject(rootPath: string): Promise<RemovalRuleMigrationSummary> {
+  const project = state.activeProject;
   const loaded = await loadProjectDecisions(rootPath);
+  if (state.activeProject !== project) return emptyRemovalRuleMigrationSummary();
   projectDecisions = loaded.decisions;
   syncAcceptedRulesIntoConfig();
   return loaded.migrationSummary;
@@ -492,7 +486,6 @@ export function clearDecisions(): void {
 export function syncAcceptedRulesIntoConfig(): void {
   if (!state.activeProject) return;
 
-  removeRepeatedArtifactRulesFromConfig();
   const existingRuleIds = new Set(state.activeCleaningConfig.removal_rules.map(rule => rule.id));
   const existingRuleKeys = new Set(state.activeCleaningConfig.removal_rules.map(removalRuleDuplicateKey));
   let migratedDecision = false;
@@ -521,7 +514,7 @@ export function syncAcceptedRulesIntoConfig(): void {
   syncDraftCustomRemovalsFromConfig(state.activeCleaningConfig);
 }
 
-export function syncDecisionsWithActiveRules(): void {
+export async function syncDecisionsWithActiveRules(): Promise<void> {
   if (!state.activeProject) return;
 
   const activeRuleIds = new Set(state.activeCleaningConfig.removal_rules.map(rule => rule.id));
@@ -537,7 +530,7 @@ export function syncDecisionsWithActiveRules(): void {
   }
 
   if (changed) {
-    void saveProjectDecisions(state.activeProject.rootPath, projectDecisions);
+    await saveProjectDecisions(state.activeProject.rootPath, projectDecisions);
   }
 }
 
@@ -938,9 +931,20 @@ export function initRepeatedArtifactFinder(callbacks: RepeatedArtifactCallbacks)
     decisionSummary.textContent = `${markedCount} marked for removal · ${dismissedCount} dismissed${progress}`;
   }
 
-  async function persistDecisions(): Promise<void> {
-    if (state.activeProject) {
-      await saveProjectDecisions(state.activeProject.rootPath, projectDecisions);
+  async function persistDecisions(settingsChanged = false): Promise<boolean> {
+    const project = state.activeProject;
+    if (!project) return true;
+    try {
+      // Capture both snapshots before another review action can change them.
+      const saves = [saveProjectDecisions(project.rootPath, projectDecisions)];
+      if (settingsChanged) saves.push(saveProjectCleaningConfig());
+      await Promise.all(saves);
+      return state.activeProject === project;
+    } catch (error) {
+      if (state.activeProject === project) {
+        setTransientStatus(`Could not save preparation settings: ${error}`);
+      }
+      return false;
     }
   }
 
@@ -949,7 +953,7 @@ export function initRepeatedArtifactFinder(callbacks: RepeatedArtifactCallbacks)
   }
 
   async function refreshAfterDecision(message: string, refreshPreview: boolean): Promise<void> {
-    await persistDecisions();
+    if (!await persistDecisions(refreshPreview)) return;
     callbacks.renderCustomRemovals();
     syncRepeatedArtifactSettingsSection();
     if (refreshPreview) {
@@ -964,7 +968,7 @@ export function initRepeatedArtifactFinder(callbacks: RepeatedArtifactCallbacks)
   }
 
   async function finishAndClose(): Promise<void> {
-    await persistDecisions();
+    if (!await persistDecisions()) return;
     callbacks.renderCustomRemovals();
     syncRepeatedArtifactSettingsSection();
     if (state.selectedCorpusIndices.size > 0 || hasProjectSourceSelection()) {
