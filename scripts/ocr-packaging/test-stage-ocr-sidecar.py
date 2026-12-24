@@ -1,0 +1,85 @@
+"""Regression tests for strict portable OCR staging checks."""
+from importlib.util import spec_from_file_location, module_from_spec
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = spec_from_file_location("stage", Path(__file__).with_name("stage-ocr-sidecar.py"))
+stage = module_from_spec(spec)
+spec.loader.exec_module(stage)
+
+class StageTests(unittest.TestCase):
+    def test_bad_model_sha_and_length(self):
+        for data in (b"", b"\0" * stage.MODEL_FILES["por.traineddata"][0]):
+            with self.subTest(size=len(data)), self.assertRaisesRegex(ValueError, "expected"):
+                stage.validated_model(data, "por.traineddata")
+
+    def test_exact_package_versions_and_no_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp); (p / "vcpkg").mkdir()
+            records = [
+                ("tesseract", "5.5.6", "x64-linux"),
+                ("leptonica", "1.87.0#1", "x64-linux"),
+                ("curl", "1.0", "x64-windows"),
+            ]
+            status = p / "vcpkg" / "status"
+            status.write_text(
+                "\n\n".join(
+                    f"Package: {n}\nVersion: {v}\nArchitecture: {a}\nStatus: install ok installed"
+                    for n, v, a in records
+                ) + "\n", encoding="utf-8",
+            )
+            self.assertEqual(
+                stage.installed_packages(p, "x64-linux"),
+                {"leptonica": "1.87.0#1", "tesseract": "5.5.6"},
+            )
+            status.write_text(status.read_text().replace("x64-windows", "x64-linux"))
+            with self.assertRaisesRegex(ValueError, "Unexpected network"):
+                stage.installed_packages(p, "x64-linux")
+
+    def test_copyright_must_exist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "copyright"):
+                stage.bundled_licences(p, "x64-linux", p / "out", {"leptonica":"1.87.0"})
+
+    def test_windows_audit_system_only(self):
+        with patch.object(stage, "find_dumpbin", return_value=Path("dumpbin")), patch.object(
+            stage, "checked", side_effect=["  KERNEL32.dll\n  ADVAPI32.dll", "8664 machine (x64)"]
+        ):
+            result = stage.audit_dependencies(Path("tesseract.exe"), "x64-windows-static")
+            self.assertEqual(result["dependencies"], ["advapi32.dll", "kernel32.dll"])
+
+    def test_windows_reject_vc_redist(self):
+        with patch.object(stage, "find_dumpbin", return_value=Path("dumpbin")), patch.object(
+            stage, "checked", side_effect=[" KERNEL32.dll\n VCRUNTIME140.dll ", "8664 machine (x64)"]
+        ):
+            with self.assertRaisesRegex(ValueError, "vcruntime140.dll"):
+                stage.audit_dependencies(Path("tesseract.exe"), "x64-windows-static")
+
+    def test_mac_reject_homebrew_and_rpath(self):
+        for library in ("/opt/homebrew/lib/libleptonica.dylib", "@rpath/liblept.dylib"):
+            with self.subTest(library=library), patch.object(
+                stage, "checked", side_effect=[f"tesseract:\n\t{library} (compatibility version 1.0.0)", "arm64", "cmd LC_BUILD_VERSION\n minos 11.0"]
+            ):
+                with self.assertRaisesRegex(ValueError, "Unexpected shared library"):
+                    stage.audit_dependencies(Path("tesseract"), "arm64-osx")
+
+    def test_linux_reject_newer_glibc(self):
+        with patch.object(stage, "checked", side_effect=[
+            "linux-vdso.so.1 (0x0)\nlibc.so.6 => /lib/libc.so.6", "ELF 64-bit x86-64", "GLIBC_2.38",
+        ]):
+            with self.assertRaisesRegex(ValueError, "GLIBC"):
+                stage.audit_dependencies(Path("tesseract"), "x64-linux")
+
+    def test_linux_accept_allowed_runtime(self):
+        with patch.object(stage, "checked", side_effect=[
+            "linux-vdso.so.1 (0x0)\nlibc.so.6 => /lib/libc.so.6\nlibstdc++.so.6 => /lib/libstdc++.so.6",
+            "ELF 64-bit x86-64", "GLIBC_2.35 GLIBC_2.2.5",
+        ]):
+            result = stage.audit_dependencies(Path("tesseract"), "x64-linux")
+            self.assertEqual(result["maxGLIBCRequirement"], "2.35")
+
+if __name__ == "__main__":
+    unittest.main()

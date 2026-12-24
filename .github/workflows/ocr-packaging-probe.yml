@@ -1,0 +1,159 @@
+name: OCR packaging comparison
+
+on:
+  push:
+    branches: [ocr-accents]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/ocr-accents'
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Ubuntu x64
+            platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            pdfium: linux-x64
+            bundle: deb
+            static-triplet: x64-linux
+            sidecar-triplet: x64-linux
+          - label: Windows x64
+            platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            pdfium: windows-x64
+            bundle: nsis
+            static-triplet: x64-windows-static-md
+            sidecar-triplet: x64-windows-static
+          - label: macOS Intel
+            platform: macos-15-intel
+            target: x86_64-apple-darwin
+            pdfium: macos-x64
+            bundle: dmg
+            static-triplet: x64-osx
+            sidecar-triplet: x64-osx
+          - label: macOS Apple silicon
+            platform: macos-15
+            target: aarch64-apple-darwin
+            pdfium: macos-arm64
+            bundle: dmg
+            static-triplet: arm64-osx
+            sidecar-triplet: arm64-osx
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Activate pinned Rust toolchain
+        shell: bash
+        run: |
+          rustc --version
+          rustc --print host-tuple
+          test "$(rustc --print host-tuple)" = "${{ matrix.target }}"
+          rustup target add "${{ matrix.target }}"
+      - name: Install Linux package dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl file jq libayatana-appindicator3-dev libgtk-3-dev \
+            librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf \
+            pkg-config ninja-build autoconf automake libtool
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ocr-package-${{ matrix.target }}
+          workspaces: . -> target
+      - name: Install frontend dependencies
+        run: npm --prefix apps/desktop ci
+      - name: Fetch release PDFium
+        run: node scripts/fetch-pdfium.cjs "${{ matrix.pdfium }}" --output-dir apps/desktop/src-tauri/resources/ocr
+      - name: Check release provenance
+        run: node scripts/check-pdfium.cjs
+      - name: Test OCR packaging utilities
+        run: python scripts/ocr-packaging/test-stage-ocr-sidecar.py
+      - name: Build pinned static OCR libraries and CLI
+        shell: bash
+        id: native-ocr
+        continue-on-error: true
+        run: python scripts/ocr-packaging/prepare-dependencies.py "$RUNNER_TEMP/ocr-vcpkg" "${{ matrix.static-triplet }}" "${{ matrix.sidecar-triplet }}"
+      - name: Stage and verify the three pinned models
+        shell: bash
+        run: python scripts/ocr-packaging/stage-ocr-sidecar.py models --output "$RUNNER_TEMP/ocr-models"
+      - name: Stage and audit the standalone executable
+        shell: bash
+        id: sidecar
+        continue-on-error: true
+        run: |
+          python scripts/ocr-packaging/stage-ocr-sidecar.py sidecar \
+            --vcpkg-root "$RUNNER_TEMP/ocr-vcpkg" \
+            --installed "$RUNNER_TEMP/ocr-vcpkg/installed" \
+            --triplet "${{ matrix.sidecar-triplet }}" \
+            --model-cache "$RUNNER_TEMP/ocr-models" \
+            --output "$RUNNER_TEMP/ocr-sidecar"
+      - name: Build baseline, static-linked and sidecar packages; run both supplied pages
+        shell: bash
+        run: |
+          python scripts/ocr-packaging/package-trial.py \
+            --target "${{ matrix.target }}" \
+            --bundle "${{ matrix.bundle }}" \
+            --vcpkg "$RUNNER_TEMP/ocr-vcpkg" \
+            --static-triplet "${{ matrix.static-triplet }}" \
+            --sidecar-root "$RUNNER_TEMP/ocr-sidecar" \
+            --models-root "$RUNNER_TEMP/ocr-models" \
+            --output "$RUNNER_TEMP/ocr-results"
+      - name: Verify application sources were restored
+        if: always()
+        run: git diff --exit-code -- apps/desktop/src-tauri/src/main.rs apps/desktop/src-tauri/build.rs apps/desktop/src-tauri/tauri.conf.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ocr-packaging-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/ocr-results/
+            ${{ runner.temp }}/ocr-sidecar/sidecar-audit.json
+            ${{ runner.temp }}/ocr-sidecar/notices/
+          if-no-files-found: warn
+          retention-days: 14
+
+  canonical-checks:
+    if: github.ref == 'refs/heads/ocr-accents'
+    name: Canonical repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Activate pinned Rust toolchain
+        run: rustc --version && cargo --version
+      - name: Install Tauri build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev build-essential libayatana-appindicator3-dev patchelf
+      - uses: Swatinem/rust-cache@v2
+      - run: npm --prefix apps/desktop ci
+      - run: node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr
+      - run: cargo xtask check
+      - run: cargo check --locked --features native-smoke
+        working-directory: apps/desktop/src-tauri
+      - run: git diff --check
