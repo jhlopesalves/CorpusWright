@@ -77,6 +77,11 @@
   text-align: right;
 }
 
+.words-table .is-wide,
+.words-kind {
+  white-space: nowrap;
+}
+
 .words-kind {
   color: var(--cw-corpus-soft);
 }
@@ -351,9 +356,21 @@
 .words-annotation progress {
   display: block;
   width: min(620px, 100%);
-  height: 8px;
+  height: 4px;
   margin: 20px 0 14px;
-  accent-color: var(--cw-corpus-accent);
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: var(--cw-corpus-hold);
+}
+
+.words-annotation progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.words-annotation progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--cw-corpus-accent);
 }
 
 @container analysis-view (max-width: 73.75rem) {
