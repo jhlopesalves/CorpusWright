@@ -174,7 +174,10 @@ describe("the Corpus screen", () => {
       return {
         valid: file.querySelector("parsererror") === null,
         title: file.querySelector("title")?.textContent,
-        fonts: [...file.querySelectorAll("text[font-family]")].map(node => node.getAttribute("font-family")),
+        fonts: [...file.querySelectorAll<SVGTextElement>("text")].map(node => ({
+          lexical: node.classList.contains("corpus-word"),
+          family: (node.style.fontFamily || node.getAttribute("font-family") || "").replace(/["']/g, ""),
+        })),
         page: page?.style.fill || page?.getAttribute("fill"),
         text: [...file.querySelectorAll("text")].map((text) => text.textContent).join("\n"),
         marks: file.querySelectorAll("path, circle, rect, line").length,
@@ -182,12 +185,19 @@ describe("the Corpus screen", () => {
     }), files.map(({ content }) => content));
     files.forEach(({ path, content }, index) => {
       expect(path).toMatch(/^\/tmp\/[a-z0-9-]+\.svg$/);
-      // Corpus words on the map retain the chosen corpus face in its saved SVG.
+      // Corpus words retain the chosen face, but axes and other figure text stay portable.
       expect(content).not.toMatch(/var\(|Manrope|undefined|NaN/);
-      if (read[index]!.title === "Types with ten or more occurrences, by frequency and DP") {
-        expect(read[index]!.fonts).toContain('"Newsreader", "Charis SIL", Georgia, serif');
-      } else {
-        expect(content).not.toMatch(/Newsreader/);
+      const map = read[index]!.title === "Types with ten or more occurrences, by frequency and DP";
+      const lexicalFonts = read[index]!.fonts.filter(({ lexical, family }) =>
+        lexical || (map && family.includes("Newsreader")));
+      if (map || read[index]!.text.startsWith("Rank and frequency")) {
+        expect(lexicalFonts.length).toBeGreaterThan(0);
+      }
+      for (const { family } of lexicalFonts) {
+        expect(family).toBe("Newsreader, Charis SIL, Georgia, serif");
+      }
+      for (const font of read[index]!.fonts.filter(font => !lexicalFonts.includes(font))) {
+        expect(font.family).not.toMatch(/Newsreader/);
       }
       expect(content).toMatch(/Arial|Georgia/);
       const { valid, page, text, marks } = read[index]!;

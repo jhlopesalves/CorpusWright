@@ -463,12 +463,18 @@ def settings_workflow(window: NativeWindow):
     # Open the panel with the actual keyboard, navigate its tabs and close it.
     window.script("document.querySelector('#settings-button').focus()")
     xdotool("key", "Return")
-    wait_for(lambda: window.visible("#settings"), "settings open")
+    wait_for(lambda: window.visible("#settings") and
+             window.script("return document.activeElement.id") == "settings-appearance",
+             "settings open and Appearance focused")
     xdotool("key", "Right")
-    assert window.visible('#settings-keyboard[aria-selected="true"]')
+    wait_for(lambda: window.visible('#settings-keyboard[aria-selected="true"]') and
+             window.script("return document.activeElement.id") == "settings-keyboard",
+             "Keyboard tab selected and focused")
     window.capture("settings-keyboard-light")
     xdotool("key", "Right")
-    assert window.visible('#settings-about[aria-selected="true"]')
+    wait_for(lambda: window.visible('#settings-about[aria-selected="true"]') and
+             window.script("return document.activeElement.id") == "settings-about",
+             "About tab selected and focused")
     assert "Version " in window.text(".settings-about")
     window.capture("settings-about-light")
     window.click("[data-notices]")
