@@ -66,6 +66,29 @@ describe("the Prepare screen", () => {
     }
   });
 
+  it("selects a range, a subcorpus and all the texts with the keyboard", async () => {
+    await tab("texts").click();
+    const boxes = $$('#file-list [data-field^="tick:"]');
+    const chosen = () => browser.execute(() => [...document.querySelectorAll<HTMLInputElement>('#file-list input[type="checkbox"]')]
+      .map(box => box.indeterminate ? "some" : box.checked ? "all" : "none"));
+    const total = await boxes.length;
+    await browser.execute(() => document.querySelector<HTMLElement>('#file-list [data-field^="tick:"]')!.focus());
+    await browser.keys(" ");
+    // Between two boxes, Tab stops at the button that opens the text.
+    await browser.keys("Tab"); await browser.keys("Tab"); await browser.keys("Tab"); await browser.keys("Tab");
+    await browser.keys(["Shift", " "]);
+    expect((await chosen()).filter(state => state === "all")).toHaveLength(3);
+    expect((await chosen()).slice(0, 2)).toEqual(["some", "some"]);
+    await expect($("#preparation .prep-tools span")).toHaveText("3 texts selected");
+    await browser.execute(() => document.querySelector<HTMLElement>('#file-list [data-field="all"]')!.focus());
+    await browser.keys(" ");
+    expect(new Set(await chosen())).toEqual(new Set(["all"]));
+    await expect($("#preparation .prep-tools span")).toHaveText(`${total} texts selected`);
+    await expect($('#file-list [data-field="all"]')).toBeFocused();
+    await browser.keys(" ");
+    expect(new Set(await chosen())).toEqual(new Set(["none"]));
+  });
+
   it("keeps the chosen text and filters, supports keyboard tabs, and opens the reader on narrow windows", async () => {
     await field("filter").setValue("drains");
     await expect($$("#preparation .prep-source")).toBeElementsArrayOfSize(1);
