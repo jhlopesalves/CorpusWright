@@ -123,6 +123,18 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it("opens a row with the texts, the language and the kind of token of its list", async () => {
+  await choose(() => choice.chooseSubcorpus(1));
+  await open("Stems");
+  const list = asked("query_frequency_list_command").at(-1) as { query: Record<string, unknown> };
+  one("tr[data-word='garden'] button").click();
+  await settle();
+  const { selection, language, tokenClass } = list.query;
+  for (const command of ["query_term_forms_command", "query_term_top_documents_command"]) {
+    expect(asked(command).at(-1)).toMatchObject({ query: { selection, row: { unit: "stem", token: "garden", language, tokenClass } } });
+  }
+});
+
 describe("the list of types", () => {
   it("has the numbers that the texts were made with", () => {
     const tokens = knownTexts.flatMap((text) => text.words);

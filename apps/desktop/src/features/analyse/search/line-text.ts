@@ -1,11 +1,12 @@
 /** The text of a line: its two contexts cut and marked, and the occurrences of a query in a longer text. */
 import type { ConcordanceRow } from "../ipc";
+import { typeKey } from "../type-key";
 import type { LineFilter, LineKey } from "./asks";
 
 /** Line breaks and runs of spaces read as one space. */
 export const tidy = (text: string): string => text.replace(/\s+/g, " ");
 
-const same = (caseSensitive: boolean) => (word: string): string => caseSensitive ? word : word.toLowerCase();
+const same = (caseSensitive: boolean) => (word: string): string => typeKey(word, caseSensitive);
 
 /** `first` and `key` order the lines, the first key heavier. `filter` is the word that the lines were chosen by. */
 export type PieceRole = "plain" | "first" | "key" | "filter";
