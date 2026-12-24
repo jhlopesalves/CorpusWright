@@ -120,7 +120,7 @@ describe("the Words screen", () => {
     await annotate.mockImplementation(pageFunction(
       "return new Promise((resolve, reject) => { window.annotationOutcome = { resolve, reject }; });"));
     const cancelled = await browser.tauri.mock("cancel_annotation_cache_build_command");
-    await cancelled.mockImplementation(pageFunction('window.annotationOutcome.reject("Annotation cancelled");'));
+    await cancelled.mockImplementation(pageFunction('window.annotationOutcome.reject({ type: "cancelled" });'));
     await $("button=Annotate corpus").click();
     await expect($("h2=Annotating")).toBeDisplayed();
     await tab("Types").click();
@@ -138,6 +138,20 @@ describe("the Words screen", () => {
     }));
     await expect($(".ask-answer small")).toHaveText("Automatic annotation: UDPipe, English EWT model. Each lemma is counted by part of speech.");
     await expect(rows()).toBeElementsArrayOfSize({ gte: 20 });
+  });
+
+  it("says which language the annotator has no model for", async () => {
+    await startApplication();
+    await openProject();
+    await answerPlainly(eight.texts, false);
+    await buildAnalysis();
+    await view("words").click();
+    await tab("Lemmas").click();
+    const annotate = await browser.tauri.mock("build_annotation_cache_command");
+    await annotate.mockRejectedValue({ type: "unsupportedLanguages", languages: ["de"] });
+    await $("button=Annotate corpus").click();
+    await expect($("h2=No annotation model")).toBeDisplayed();
+    await expect($("p=The annotator has no model for German.")).toBeDisplayed();
   });
 
   for (const fontSize of [12, 16, 20]) {
