@@ -36,15 +36,15 @@ export const overviewGlossary = {
       "A distinct token form. Counting every occurrence gives tokens; counting each distinct form once gives types.",
     latex: String.raw`V=\bigl\lvert\{\mathrm{key}(t):t\in\text{corpus}\}\bigr\rvert`,
     detail:
-      "Two tokens belong to the same type when they share an aggregation key: the token's text, Unicode-normalised (NFC) and lowercased. “The” and “the” are one type; “run” and “running” remain two: types are surface forms, not lemmas. This page always computes over the full type universe of the corpus.",
+      "Two tokens belong to the same type when they have the same key: the text of the token in NFC, in lower case and with one kind of apostrophe. “The” and “the” are one type, as are “don't” and “don’t”. “Run” and “running” are two, because types are forms and not lemmas.",
     symbols: [
       { sym: String.raw`V`, def: "Vocabulary size: the number of distinct types." },
-      { sym: String.raw`\mathrm{key}(t)`, def: "Token t's aggregation key: NFC-normalised, lowercased text." },
+      { sym: String.raw`\mathrm{key}(t)`, def: "Key of token t: its text in NFC, in lower case, with the straight apostrophe." },
     ],
     interpretation:
       "Types measure vocabulary breadth. The word list applies its own view filters (alphabetic words only, hidden stopwords), so its displayed type count may differ from this total.",
     limitations: [
-      "Types are NFC-normalised, lowercased surface forms, not lemmas: inflected variants count separately.",
+      "Types are forms, not lemmas. The inflected forms of a lemma are different types.",
       "OCR errors and spelling variants can create additional observed types.",
     ],
   },
@@ -273,22 +273,25 @@ export const overviewGlossary = {
   },
   heapsFit: {
     id: "heaps-fit",
-    label: "Observed-order vocabulary growth",
-    explanation:
-      "Describes how the number of distinct types grows as more tokens are read.",
-    latex: String.raw`V(N)\approx K\,N^{\beta}\;\Longleftrightarrow\;\ln V\approx\ln K+\beta\ln N`,
-    detail: "Texts accumulate in stable source-path order, preserving within-text token order. Distinct types are recorded at power-of-two token checkpoints plus the final total. Unweighted natural-log OLS uses checkpoints with N > 1 and V > 1; beta is unconstrained.",
+    label: "Vocabulary growth",
+    explanation: "Number of types found as more texts are read.",
+    latex: String.raw`\begin{gathered}\bar V(k)=\sum_{w}\left[1-\binom{D-d_w}{k}\Big/\binom{D}{k}\right]\\ V\approx K\,N^{\beta}\end{gathered}`,
+    detail:
+      "The mean number of types in k texts is exact. It is the sum, over all types, of the probability that k texts chosen at random contain the type. The curve V = K N^β is fitted to these means by least squares on the logarithms, with one point for each number of texts, placed at k times the mean length.",
     symbols: [
-      { sym: String.raw`N`, def: "Tokens read so far." },
-      { sym: String.raw`V(N)`, def: "Distinct types observed after N tokens." },
-      { sym: String.raw`K`, def: "Fitted coefficient: the scale of the growth curve." },
-      { sym: String.raw`\beta`, def: "Log-log slope along this accumulation path." },
-      { sym: String.raw`R^2`, def: "Descriptive regression summary of the nested log-log checkpoints." },
+      { sym: String.raw`D`, def: "Number of texts." },
+      { sym: String.raw`k`, def: "Number of texts read." },
+      { sym: String.raw`d_w`, def: "Number of texts that contain type w." },
+      { sym: String.raw`N`, def: "Number of tokens." },
+      { sym: String.raw`K`, def: "Coefficient of the curve." },
+      { sym: String.raw`\beta`, def: "Exponent of the curve." },
+      { sym: String.raw`R^2`, def: "Fit on the logarithmic scale." },
     ],
-    interpretation: "A smaller beta describes slower fitted growth over the observed range in this order. Different text orders can produce different trajectories. Neither beta nor R-squared establishes saturation, representativeness or a vocabulary ceiling.",
+    interpretation:
+      "The curve of the files depends on their order. It rises where a group of texts brings new vocabulary. The mean of all orders does not depend on it.",
     limitations: [
-      "The nested checkpoints describe one observed accumulation path, not an order-invariant corpus property.",
-      "No text-order permutations, uncertainty bands or extrapolated vocabulary ceiling are computed.",
+      "The curves do not estimate the number of types in a larger corpus.",
+      "With fewer than ten texts, no curve is fitted.",
     ],
   },
   topNCoverage: {
@@ -370,10 +373,11 @@ export const overviewGlossary = {
         def: "Half the summed deviations, which bounds DP to [0, 1].",
       },
     ],
-    interpretation: "DP = 0 matches the size-proportional reference; larger DP means greater departure. DP does not identify a cause such as topic, text type or sampling composition. This page reports a median for types with at least 10 occurrences; that reporting selection is not an adequacy threshold.",
+    interpretation:
+      "DP is 0 when the occurrences are distributed in proportion to the length of the texts, and rises as they are concentrated in fewer texts. It depends on frequency, because a rare word cannot occur in every text. For each frequency, the map gives the lowest DP possible and the mean DP of occurrences placed at random among the tokens.",
     limitations: [
-      "Reports Gries's original, unnormalised DP. Its maximum is 1 minus the smallest positive text token share; CorpusWright does not report DPnorm.",
-      "Raw DP values under different text partitions can have different maxima. Low-frequency occurrence allocations are coarse; read DP with count and text range. A size-proportional reference is not a fitted sampling model.",
+      "DP is given as defined by Gries (2008), without dividing by its maximum, which is 1 minus the share of the shortest text.",
+      "Values are comparable between words of similar frequency in the same corpus. The measure does not identify the cause of a high value, such as topic, author or text type.",
     ],
   },
   documentFrequencySpectrum: {

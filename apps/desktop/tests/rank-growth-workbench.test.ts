@@ -202,8 +202,8 @@ const method = readFileSync(new URL("../src/features/analyse/corpus/method.ts", 
 const corpusStyles = readFileSync(new URL("../src/styles/features/corpus-figures.css", import.meta.url), "utf8");
 const marks = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
 assert.match(profile, /title: "Vocabulary growth"/);
-assert.match(profile, /Cumulative types in source-file order\./);
-assert.match(corpusFigures, /name: "Tokens, in source-file order"/);
+assert.match(profile, /Types found as the texts are read\. Thick line: mean of all orders of the texts\. Thin line: order of the files\./);
+assert.doesNotMatch(corpusFigures, /source-file order/);
 assert.match(method, /V\\\\approx \$\{growth\.heapsK\.toFixed\(2\)\}\\\\,N\^\{\$\{growth\.heapsBeta\.toFixed\(3\)\}\}/);
 assert.doesNotMatch(profile, /(?:alpha|beta)[\s\S]{0,80}type\s*[=:]\s*["'](?:range|number)["']/i);
 assert.match(corpusStyles, /stroke-dasharray/);

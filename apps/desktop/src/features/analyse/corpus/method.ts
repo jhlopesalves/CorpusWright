@@ -25,12 +25,18 @@ const TITLES: Partial<Record<OverviewGlossaryId, string>> = {
 
 const SHANNON = "Shannon, C. E. (1948). A mathematical theory of communication. Bell System Technical Journal, 27.";
 
-const REFERENCES: Partial<Record<OverviewGlossaryId, string>> = {
-  griesDp: "Gries, S. Th. (2008). Dispersions and adjusted frequencies in corpora. International Journal of Corpus Linguistics, 13(4), 403–437.",
+const REFERENCES: Partial<Record<OverviewGlossaryId, string | string[]>> = {
+  griesDp: [
+    "Gries, S. Th. (2008). Dispersions and adjusted frequencies in corpora. International Journal of Corpus Linguistics, 13(4), 403–437.",
+    "Gries, S. Th. (2022). What do (most of) our dispersion measures measure (most)? Dispersion? Journal of Second Language Studies, 5(2), 171–205.",
+  ],
   mattr: "Covington, M. A., and McFall, J. D. (2010). Cutting the Gordian knot: the moving-average type-token ratio (MATTR). Journal of Quantitative Linguistics, 17(2), 94–100.",
   mtld: "McCarthy, P. M., and Jarvis, S. (2010). MTLD, vocd-D, and HD-D: a validation study of sophisticated approaches to lexical diversity assessment. Behavior Research Methods, 42(2), 381–392.",
   zipfFit: "Zipf, G. K. (1949). Human Behavior and the Principle of Least Effort. Addison-Wesley.",
-  heapsFit: "Heaps, H. S. (1978). Information Retrieval: Computational and Theoretical Aspects. Academic Press.",
+  heapsFit: [
+    "Heaps, H. S. (1978). Information Retrieval: Computational and Theoretical Aspects. Academic Press.",
+    "Colwell, R. K., Mao, C. X., & Chang, J. (2004). Interpolating, extrapolating, and comparing incidence-based species accumulation curves. Ecology, 85(10), 2717–2727.",
+  ],
   shannonEntropy: SHANNON,
   normalisedEntropy: SHANNON,
   effectiveVocabulary: "Hill, M. O. (1973). Diversity and evenness: a unifying notation and its consequences. Ecology, 54(2), 427–432.",
@@ -149,7 +155,7 @@ export class MethodPanel {
     this.#term = term;
     const entry: OverviewGlossaryEntry = overviewGlossary[term];
     const own = ownFormulas(term, overview, ascendingLengths);
-    const reference = REFERENCES[term];
+    const references = [REFERENCES[term] ?? []].flat();
     const article = html("article", { tabindex: 0, "aria-label": "Method" },
       html("p", { class: "corpus-method-first" }, entry.explanation),
       html("div", { class: "corpus-formula" }, formula(entry.latex, true)),
@@ -165,7 +171,9 @@ export class MethodPanel {
       ...(entry.limitations
         ? section("Limitations", html("ul", {}, ...entry.limitations.map((limit) => html("li", {}, limit))))
         : []),
-      ...(reference ? section("Reference", html("p", {}, reference)) : []),
+      ...(references.length > 0
+        ? section(references.length > 1 ? "References" : "Reference", ...references.map((reference) => html("p", {}, reference)))
+        : []),
       html("p", {}, html("a", {
         class: "corpus-link", href: `${DOCUMENTATION}#${documentationPart(term)}`, target: "_blank", rel: "noopener",
       }, "Documentation")),

@@ -13,7 +13,7 @@ import { dot, drawFrame, decadeTicks, evenTicks, path, text, type Frame } from "
 import { predictedTypes, textsHoldingHalf, type LorenzPoint } from "./derived";
 import { counted, percent, texts, whole } from "./format";
 import { svg } from "./markup";
-import type { PlotPoint } from "./points";
+import { stepAlong, type PlotPoint } from "./points";
 
 /** The values between two edges of a histogram, as its bar and its table both name them. */
 export interface Interval {
@@ -30,6 +30,8 @@ export interface Interval {
 
 export interface FigurePoint extends PlotPoint {
   interval?: Interval;
+  /** The curve that the point belongs to, in a figure with more than one. */
+  curve?: string;
 }
 
 export interface Drawing {
@@ -273,9 +275,11 @@ export function drawSpectrum(spectrum: CorpusProfile["frequencySpectrum"], size:
   ], points);
 }
 
+/** The mean of all orders of the texts and the order of the files, which end at the same point. */
 export function drawGrowth(
   growth: CorpusOverview["vocabularyGrowth"],
   logarithmic: boolean,
+  showFit: boolean,
   size: DrawSize,
 ): Drawing {
   const last = growth.points[growth.points.length - 1];
@@ -287,37 +291,62 @@ export function drawGrowth(
       name: "Tokens, logarithmic scale",
     }, {
       logarithmic: true, minimum: 1, maximum: most * 1.5, ticks: decadeTicks(1, most),
-      name: "Types observed, logarithmic scale",
+      name: "Types, logarithmic scale",
     }, 64)
     : drawFrame(size.width, size.scale, {
-      minimum: 0, maximum: last.tokens * 1.03, ticks: evenTicks(last.tokens, 5).filter(Number.isInteger), name: "Tokens, in source-file order",
+      minimum: 0, maximum: last.tokens * 1.03, ticks: evenTicks(last.tokens, 5).filter(Number.isInteger), name: "Tokens",
     }, {
-      minimum: 0, maximum: most * 1.06, ticks: evenTicks(most, 5).filter(Number.isInteger), name: "Types observed",
+      minimum: 0, maximum: most * 1.06, ticks: evenTicks(most, 5).filter(Number.isInteger), name: "Types",
     }, 64);
-  const fitted = Array.from({ length: 90 }, (_, index) =>
-    logarithmic ? last.tokens ** (index / 89) : Math.max(1, last.tokens * index / 89))
-    .flatMap((tokens): Array<[number, number]> => {
-      const types = predicted(tokens);
-      return types === null || types < 1 ? [] : [[frame.x(tokens), frame.y(types)]];
-    });
-  const labelled = logarithmic ? last.tokens ** 0.62 : last.tokens * 0.6;
-  const labelHeight = predicted(labelled);
-  const points = growth.points.map((point): FigurePoint => ({
+  const mean = growth.meanPoints.map((point): FigurePoint => ({
     x: frame.x(point.tokens),
     y: frame.y(point.types),
-    lines: [`${counted(point.types, "type", "types")} in the first`, counted(point.tokens, "token", "tokens")],
-    spoken: `${counted(point.types, "type", "types")} in the first ${counted(point.tokens, "token", "tokens")}`,
+    curve: "mean",
+    lines: [
+      "Mean of all orders",
+      `${counted(Math.round(point.types), "type", "types")} in ${texts(point.documents)}`,
+      counted(Math.round(point.tokens), "token", "tokens"),
+    ],
   }));
+  const files = growth.points.map((point): FigurePoint => {
+    const types = `${counted(point.types, "type", "types")} in the first`;
+    const tokens = counted(point.tokens, "token", "tokens");
+    return {
+      x: frame.x(point.tokens),
+      y: frame.y(point.types),
+      curve: "files",
+      lines: ["Order of the files", types, tokens],
+      spoken: `Order of the files, ${types} ${tokens}`,
+    };
+  });
+  const along = (points: FigurePoint[]): Array<[number, number]> => points.map(({ x, y }) => [x, y]);
   return drawing(frame, [
     ...frame.marks,
-    ...(fitted.length > 1 ? [path(fitted, "fit")] : []),
-    path(points.map((point) => [point.x, point.y]), "curve is-thin"),
-    ...points.map((point) => dot(point.x, point.y, 3.6)),
-    ...(labelHeight !== null && growth.heapsBeta !== null
-      ? [text(frame.x(labelled), frame.y(labelHeight) - 14,
-        `Fitted line, β = ${growth.heapsBeta.toFixed(2)}`, "end", "say is-fitted has-halo")]
-      : []),
-  ], points);
+    path(along(files), "curve is-thin"),
+    // One text has one order, and its curve is a point.
+    mean.length > 1 ? path(along(mean), "curve") : dot(mean[0].x, mean[0].y, 4),
+    ...(showFit ? drawGrowthFit(frame, growth, logarithmic) : []),
+  ], [...mean, ...files]);
+}
+
+/** The fitted curve, from the mean length of a text to the end of the corpus. */
+function drawGrowthFit(frame: Frame, growth: CorpusOverview["vocabularyGrowth"], logarithmic: boolean): SVGElement[] {
+  const { heapsBeta, rSquared, meanPoints } = growth;
+  if (heapsBeta === null || rSquared === null) return [];
+  const from = meanPoints[0].tokens;
+  const to = meanPoints[meanPoints.length - 1].tokens;
+  const at = (part: number): [number, number] => {
+    const tokens = logarithmic ? from * (to / from) ** part : from + (to - from) * part;
+    return [frame.x(tokens), frame.y(predictedTypes(growth, tokens)!)];
+  };
+  // The name goes under the curve, a little past its middle, where it stays inside the figure.
+  const [start, end] = [frame.x(from), frame.x(to)];
+  const x = Math.min(start + (end - start) * 0.6 + 8, frame.right - 145 * frame.scale);
+  const [, y] = at(Math.max(0, (x - start) / (end - start)));
+  return [
+    path(Array.from({ length: 90 }, (_, index) => at(index / 89)), "fit"),
+    text(x, y + 26 * frame.scale, `β = ${heapsBeta.toFixed(2)}, R² ${rSquared.toFixed(3)}`, "start", "say is-fitted has-halo"),
+  ];
 }
 
 export function drawDiversity(
@@ -469,6 +498,7 @@ export function drawBands(bands: CorpusProfile["dispersionBands"], size: DrawSiz
   const points = shown.map((band, index): FigurePoint => {
     const y = top + row * (index + 0.5);
     const { p5, p25, p50, p75, p95 } = band.percentiles;
+    const random = band.medianRandomDispersion;
     const name = band.maximumFrequency === null
       ? `${whole(band.minimumFrequency)} or more`
       : `${whole(band.minimumFrequency)} to ${whole(band.maximumFrequency)}`;
@@ -478,6 +508,9 @@ export function drawBands(bands: CorpusProfile["dispersionBands"], size: DrawSiz
       text(0, y + 15 * scale, counted(band.typeCount, "type", "types")),
       svg("line", { class: `corpus-band-range ${colour}`, x1: at(p5), x2: at(p95), y1: y, y2: y }),
       svg("line", { class: `corpus-band-middle ${colour}`, x1: at(p25), x2: at(p75), y1: y, y2: y }),
+      ...(random === null ? [] : [
+        svg("line", { class: "corpus-band-random", x1: at(random), x2: at(random), y1: y - 11, y2: y + 11 }),
+      ]),
       svg("circle", { class: `corpus-band-median ${colour}`, cx: at(p50), cy: y, r: 5.5 }),
     );
     return {
@@ -487,6 +520,7 @@ export function drawBands(bands: CorpusProfile["dispersionBands"], size: DrawSiz
       lines: [
         `${name} occurrences`,
         `Median DP ${p50.toFixed(2)}`,
+        ...(random === null ? [] : [`Median of random placement: ${random.toFixed(2)}`]),
         `Interquartile range: ${p25.toFixed(2)} to ${p75.toFixed(2)}`,
         `5th to 95th percentile: ${p5.toFixed(2)} to ${p95.toFixed(2)}`,
       ],
@@ -531,6 +565,22 @@ export function drawRange(
     };
   });
   return { width, height, marks, points };
+}
+
+/**
+ * The point that a key leads to. In a figure with more than one curve, left and right follow a curve,
+ * and up and down pass to the nearest point of the other.
+ */
+export function stepPoint(points: FigurePoint[], from: number, key: string): number | null {
+  const { curve, x } = points[from];
+  if (curve === undefined) return stepAlong(from, key, points.length);
+  const across = key === "ArrowUp" || key === "ArrowDown";
+  const reached = points.flatMap((point, index) => (point.curve === curve) === across ? [] : [index]);
+  if (across) {
+    return reached.reduce((best, index) => Math.abs(points[index].x - x) < Math.abs(points[best].x - x) ? index : best);
+  }
+  const next = stepAlong(reached.indexOf(from), key, reached.length);
+  return next === null ? null : reached[next];
 }
 
 /** The point that answers a position: the row under it, or the nearest along the horizontal axis. */

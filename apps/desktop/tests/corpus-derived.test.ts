@@ -14,8 +14,8 @@ import { evenTicks, decadeTicks } from "../src/features/analyse/corpus/axes.ts";
 import { readFileSync } from "node:fs";
 import { buildAmount, corpusSize, fileName } from "../src/features/analyse/corpus/format.ts";
 import { layOutMap, nearestInDirection, nearestMark, wordAt } from "../src/features/analyse/corpus/map-layout.ts";
-import { knownAnswers } from "./known-corpus.ts";
-import { knownTexts } from "./known-texts.ts";
+import { knownAnswers, twelveAnswers } from "./known-corpus.ts";
+import { knownTexts, twelveTexts } from "./known-texts.ts";
 
 const near = (actual: number | null, expected: number): void =>
   assert(actual !== null && Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`);
@@ -72,9 +72,8 @@ assert(build.includes("`Building the analysis: ${buildAmount(event.payload)}`"))
 assert(build.includes("`Analysis built from ${inputTextSourceLabel(overview.inputTextSource)}: ${corpusSize(overview)}.`"));
 
 // The map: frequency grows to the right, even dispersion is at the top.
-const layout = layOutMap({
-  map: knownAnswers.map, width: 800, height: 600, scale: 1, measure: (word, size = 13) => word.length * size / 2,
-});
+const measure = (word: string, size: number): number => word.length * size / 2;
+const layout = layOutMap({ map: knownAnswers.map, width: 800, height: 600, scale: 1, measure, measureName: measure });
 const index = (token: string): number => knownAnswers.map.tokens.indexOf(token);
 assert.equal(layout.x.length, knownAnswers.map.tokens.length);
 for (const token of ["report", "council", "dear", "church"]) {
@@ -84,6 +83,59 @@ for (const token of ["report", "council", "dear", "church"]) {
 for (const { box } of layout.words) {
   assert(box.x >= 0 && box.x + box.width <= 800 && box.y >= 0 && box.y + box.height <= 600, "written words stay inside");
 }
+
+// The lines of the lowest possible DP and of random placement, one point for each frequency of the map.
+for (const { map } of [knownAnswers, twelveAnswers]) {
+  for (const [width, height, scale] of [[800, 600, 1], [420, 380, 0.75], [700, 420, 1.25]] as const) {
+    const drawn = layOutMap({ map, width, height, scale, measure, measureName: measure });
+    const [lowest, random] = drawn.curves;
+    assert.deepEqual(drawn.curves.map(({ name, dashed }) => [name, dashed]),
+      [["Lowest possible DP", false], ["Random placement", true]]);
+    for (const { points } of drawn.curves) {
+      assert.equal(points.length, new Set(map.frequencies).size);
+      assert(points.every(([x, y]) => x >= drawn.area.left && x <= drawn.area.right
+        && y >= drawn.area.top - 1e-9 && y <= drawn.area.bottom + 1e-9), "the lines stay inside the axes");
+    }
+    lowest!.points.forEach(([, y], at) => assert(y <= random!.points[at]![1], "random placement is never below the lowest DP"));
+    map.dispersionReferences.forEach(({ frequency }, at) => map.frequencies.forEach((own, type) => {
+      if (own === frequency) assert(drawn.y[type]! >= lowest!.points[at]![1] - 1e-9, "no type lies above the lowest possible DP");
+    }));
+    for (const { box, name } of drawn.curves) {
+      assert(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height, `${name} stays inside`);
+    }
+    const under = (x: number): boolean => x > lowest!.box.x && x < lowest!.box.x + lowest!.box.width;
+    assert(lowest!.points.every(([x, y]) => !under(x) || y > lowest!.box.y + lowest!.box.height), "its name is above the first line");
+    const boxes = [...drawn.curves, ...drawn.words].map(({ box }) => box);
+    boxes.forEach((one, first) => boxes.slice(first + 1).forEach((other) => assert(
+      one.x >= other.x + other.width || other.x >= one.x + one.width
+        || one.y >= other.y + other.height || other.y >= one.y + one.height, "words and names keep clear of each other")));
+  }
+}
+// One frequency is a point, not a line.
+assert.deepEqual(layOutMap({
+  map: { ...knownAnswers.map, dispersionReferences: knownAnswers.map.dispersionReferences.slice(0, 1) },
+  width: 800, height: 600, scale: 1, measure, measureName: measure,
+}).curves, []);
+
+// The mean of all orders over the texts themselves: a type in d of D texts is in k of them unless all k miss it.
+const choose = (from: number, some: number): number =>
+  Array.from({ length: some }, (_, step) => (from - step) / (step + 1)).reduce((product, factor) => product * factor, 1);
+for (const [texts, { overview }] of [[knownTexts, knownAnswers], [twelveTexts, twelveAnswers]] as const) {
+  const { meanPoints, points, heapsK } = overview.vocabularyGrowth;
+  const forms = [...new Set(texts.flatMap(({ words }) => words))];
+  const tokens = texts.flatMap(({ words }) => words).length;
+  assert.deepEqual(meanPoints.map(({ documents }) => documents), texts.map((_, step) => step + 1));
+  for (const { documents, tokens: read, types } of meanPoints) {
+    near(read, documents * tokens / texts.length);
+    near(types, forms.reduce((total, form) => {
+      const without = texts.filter(({ words }) => !words.includes(form)).length;
+      return total + 1 - choose(without, documents) / choose(texts.length, documents);
+    }, 0));
+  }
+  assert.deepEqual(points.at(-1), { tokens, types: forms.length });
+  assert.equal(heapsK === null, texts.length < 10, "a curve is fitted from ten texts on");
+}
+
 assert.equal(nearestMark(layout, layout.x[index("dear")] + 2, layout.y[index("dear")]), index("dear"));
 assert.equal(nearestMark(layout, -200, -200), null);
 const written = layout.words[0]!;

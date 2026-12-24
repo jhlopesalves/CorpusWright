@@ -288,7 +288,7 @@
 }
 
 .corpus-curve.is-thin {
-  stroke-width: 1.6;
+  stroke-width: 1.2;
 }
 
 .corpus-area {
@@ -352,6 +352,11 @@
 
 .corpus-band-middle {
   stroke-width: 9;
+}
+
+.corpus-band-random {
+  stroke: var(--cw-corpus-ink);
+  stroke-width: 2.4;
 }
 
 .corpus-band-median {

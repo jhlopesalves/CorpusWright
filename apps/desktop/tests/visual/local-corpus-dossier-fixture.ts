@@ -194,10 +194,10 @@ function buildGrowthFigure(selectedView: string, corpus: CorpusOverview): HTMLEl
   const growth = corpus.vocabularyGrowth;
   return createOverviewFigure({
     id,
-    title: "Observed-order vocabulary growth",
+    title: "Vocabulary growth in the order of the files",
     subtitle: "How quickly does the accepted corpus encounter new types as tokens accumulate?",
     captionStats: `K ${formatNumber(growth.heapsK, 3)} · beta ${formatNumber(growth.heapsBeta, 3)} · R² ${formatNumber(growth.rSquared, 3)}`,
-    captionReading: "Stable source-path order; power-of-two token checkpoints plus final total. The log–log trend describes this path, not saturation or representativeness.",
+    captionReading: "Stable source-path order, at powers of two and at the ends of texts. The log–log trend is fitted to the mean of all orders of the texts.",
     renderSvg: () => renderVocabularyGrowthSvg(id, buildVocabularyGrowthGeometry({
       points: growth.points,
       heapsK: growth.heapsK,
