@@ -374,7 +374,7 @@
   display: block;
   max-width: 960px;
   margin: 0;
-  font-family: var(--cw-font-mono);
+  font-family: var(--cw-font-corpus);
   font-size: var(--cw-type-body-compact-size);
   line-height: 1.55;
   overflow-wrap: anywhere;

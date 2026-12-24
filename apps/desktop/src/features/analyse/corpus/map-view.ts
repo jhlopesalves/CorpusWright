@@ -109,7 +109,7 @@ export class MapView {
     if (!this.#map || width === 0 || height === 0 || (!again && size === this.#drawnSize)) return;
     this.#drawnSize = size;
     const style = getComputedStyle(this.element);
-    const serif = style.getPropertyValue("--cw-font-reading");
+    const serif = style.getPropertyValue("--cw-font-corpus");
     this.#layout = layOutMap({
       map: this.#map, width, height, scale: this.#host.textScale(),
       measure: measureWith(serif), measureName: measureWith(style.getPropertyValue("--cw-font-chrome"), 600),
@@ -137,7 +137,7 @@ export class MapView {
     return withFileColours(this.element, (mount) => {
       const style = getComputedStyle(mount);
       const read = (name: string): string => style.getPropertyValue(name).trim();
-      const [serif, sans] = [read("--cw-font-reading"), read("--cw-font-chrome")];
+      const [serif, sans] = [read("--cw-font-corpus"), read("--cw-font-chrome")];
       const layout = layOutMap({
         map, width: shown.width, height: shown.height, scale, measure: measureWith(serif), measureName: measureWith(sans, 600),
       });
