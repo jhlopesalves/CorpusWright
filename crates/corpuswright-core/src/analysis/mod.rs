@@ -50,7 +50,7 @@ pub use collocation::{
     ConcordanceCollocationDirection, ConcordanceCollocationMeasure, ConcordanceCollocationQuery,
     ConcordanceCollocationResult, ConcordanceCollocationSortKey,
     RoutedConcordanceCollocationAggregate, aggregate_concordance_collocations_documents,
-    aggregate_concordance_collocations_routed_provider,
+    aggregate_concordance_collocations_index, aggregate_concordance_collocations_routed_provider,
     aggregate_concordance_collocations_scan_provider,
     concordance_collocation_aggregation_signature, query_concordance_collocations_documents,
     query_concordance_collocations_from_aggregate,
@@ -64,12 +64,12 @@ pub use concordance::{
     ConcordanceBackend, ConcordanceBackendUsed, ConcordanceContextFilterDirection,
     ConcordanceDistributionItem, ConcordanceDistributionPage, ConcordanceDocument,
     ConcordanceError, ConcordanceExecutionStats, ConcordanceExpansionQuery,
-    ConcordanceExpansionResult, ConcordanceFallbackReason, ConcordancePhase, ConcordanceProgress,
-    ConcordanceQuery, ConcordanceResult, ConcordanceRow, ConcordanceSearchContext,
-    ConcordanceSortKey, RoutedConcordanceResult, expand_concordance_context,
-    search_concordance_documents, search_concordance_documents_routed,
+    ConcordanceExpansionResult, ConcordanceFallbackReason, ConcordanceIndex, ConcordancePhase,
+    ConcordanceProgress, ConcordanceQuery, ConcordanceResult, ConcordanceRow,
+    ConcordanceSearchContext, ConcordanceSortKey, RoutedConcordanceResult,
+    expand_concordance_context, search_concordance_documents, search_concordance_documents_routed,
     search_concordance_documents_routed_provider,
-    search_concordance_documents_routed_scan_provider,
+    search_concordance_documents_routed_scan_provider, search_concordance_index,
 };
 
 pub use corpus_profile::{

@@ -44,14 +44,14 @@ use super::state::{
 };
 
 #[cfg(test)]
-use super::state::ConcordanceIndexContextCache;
+use super::state::ConcordanceIndexContext;
 #[cfg(test)]
 use corpuswright_core::analysis::{
     AnalysisDocumentSelection, aggregate_concordance_collocations_documents,
     query_concordance_collocations_from_aggregate,
 };
 #[cfg(test)]
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 #[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -977,6 +977,7 @@ mod tests {
             context_filter: None,
             context_filter_direction:
                 corpuswright_core::analysis::ConcordanceContextFilterDirection::Both,
+            context_filter_window_tokens: None,
             case_sensitive: false,
             sort_keys: vec![corpuswright_core::analysis::ConcordanceSortKey::FilePosition],
             window_tokens: 5,
@@ -1007,7 +1008,7 @@ mod tests {
     }
 
     fn concordance_test_context() -> ConcordanceIndexContextHandle {
-        Arc::new(Mutex::new(ConcordanceIndexContextCache::default()))
+        Arc::new(ConcordanceIndexContext::default())
     }
 
     fn concordance_test_index_error() -> corpuswright_core::analysis::ConcordanceError {
@@ -1153,7 +1154,7 @@ mod tests {
         )
         .unwrap();
         assert!(primed.index_rebuilt);
-        assert!(context.lock().unwrap().entry.is_some());
+        assert!(context.cache.lock().unwrap().entry.is_some());
 
         let index_error = concordance_test_index_error();
         let outcome = search_concordance_documents_default_index_mode_with(
@@ -1175,7 +1176,7 @@ mod tests {
         assert_eq!(outcome.index_rebuilt, None);
         assert_eq!(outcome.result, scan);
         {
-            let cache = context.lock().unwrap();
+            let cache = context.cache.lock().unwrap();
             assert!(cache.entry.is_none());
             assert_eq!(
                 cache
@@ -1198,7 +1199,14 @@ mod tests {
         assert_eq!(retry.backend_used, ConcordanceBackendUsed::Index);
         assert_eq!(retry.index_rebuilt, Some(true));
         assert_eq!(retry.recovery_reason, None);
-        assert!(context.lock().unwrap().default_index_failure.is_none());
+        assert!(
+            context
+                .cache
+                .lock()
+                .unwrap()
+                .default_index_failure
+                .is_none()
+        );
     }
 
     #[test]
@@ -1233,6 +1241,7 @@ mod tests {
             );
             assert_eq!(
                 context
+                    .cache
                     .lock()
                     .unwrap()
                     .default_index_failure
@@ -1359,6 +1368,7 @@ mod tests {
             &tokenization_config,
             &context,
             key.clone(),
+            &corpuswright_core::CancellationToken::new(),
             |document_index| Some(documents[document_index].clone()),
             |_| {},
         )
@@ -1432,7 +1442,14 @@ mod tests {
 
         assert_eq!(scan_calls.get(), 0);
         assert!(error.contains("Narrow the file scope"));
-        assert!(context.lock().unwrap().default_index_failure.is_none());
+        assert!(
+            context
+                .cache
+                .lock()
+                .unwrap()
+                .default_index_failure
+                .is_none()
+        );
     }
 
     #[test]

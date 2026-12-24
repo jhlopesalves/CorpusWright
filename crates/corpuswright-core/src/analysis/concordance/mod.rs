@@ -5,7 +5,12 @@
 //! routing without exposing the index representation.
 
 pub mod index;
+mod order;
 
+use self::order::{
+    ContextFilter, OccurrenceQuestion, RetainedOrder, RetainedOrders, admit_order, allocation,
+    check_cancelled, sort_positions,
+};
 use super::build::AnalysisDocumentSelection;
 use super::frequency::annotated_dispersion_label;
 use super::shared::MAX_QUERY_WINDOW;
@@ -15,6 +20,7 @@ use crate::analysis::concordance::index::{
     SurfaceIndexQuery, SurfaceIndexResourceLimits, load_surface_index_cache,
     materialize_surface_index_kwic_row, write_surface_index_cache,
 };
+use crate::support::cancellation::CancellationToken;
 use crate::text::tokenisation::{
     Token, TokenizationConfig, TokenizationManifest, tokenize, type_key, visit_tokens,
 };
@@ -23,6 +29,7 @@ use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+use std::sync::Arc;
 use ts_rs::TS;
 
 const CONCORDANCE_DEFAULT_WINDOW_TOKENS: usize = 5;
@@ -99,6 +106,11 @@ pub struct ConcordanceQuery {
     pub context_filter: Option<String>,
     #[serde(default)]
     pub context_filter_direction: ConcordanceContextFilterDirection,
+    /// Tokens on each side that the filter reads, from 1 to 20. Without it the filter reads the
+    /// context that is shown.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub context_filter_window_tokens: Option<usize>,
     #[serde(default)]
     pub case_sensitive: bool,
     #[serde(default = "default_concordance_sort_keys")]
@@ -272,6 +284,33 @@ pub struct ConcordanceSearchContext {
     cache_root: Option<PathBuf>,
 }
 
+/// The index of a corpus with the orders kept for it. A clone shares both, so a query runs without
+/// holding the context that built the index.
+#[derive(Debug, Clone)]
+pub struct ConcordanceIndex {
+    store: Arc<InMemoryIndexStore>,
+    orders: Arc<RetainedOrders>,
+}
+
+impl ConcordanceIndex {
+    fn new(store: InMemoryIndexStore) -> Self {
+        Self {
+            store: Arc::new(store),
+            orders: Arc::default(),
+        }
+    }
+
+    pub fn store(&self) -> &InMemoryIndexStore {
+        &self.store
+    }
+
+    /// Bytes held by the orders of the latest queries, which stay within
+    /// `max_retained_order_bytes`.
+    pub fn retained_order_bytes(&self) -> u64 {
+        self.orders.bytes()
+    }
+}
+
 impl ConcordanceSearchContext {
     pub fn with_cache_root(cache_root: PathBuf) -> Self {
         Self {
@@ -280,12 +319,11 @@ impl ConcordanceSearchContext {
         }
     }
 
-    pub(super) fn index_store_for(
+    pub(super) fn index_for(
         &mut self,
         documents: &[ConcordanceDocument],
-        _selected_document_ids: &HashSet<usize>,
         tokenization_config: &TokenizationConfig,
-    ) -> Result<(&InMemoryIndexStore, bool), ConcordanceError> {
+    ) -> Result<(ConcordanceIndex, bool), ConcordanceError> {
         let manifest = concordance_surface_index_manifest(documents, tokenization_config)?;
         let cache_valid = self
             .index_cache
@@ -331,39 +369,48 @@ impl ConcordanceSearchContext {
                 index_rebuilt = true;
                 store
             };
-            self.index_cache = Some(ConcordanceIndexCacheEntry { manifest, store });
+            self.index_cache = Some(ConcordanceIndexCacheEntry {
+                manifest,
+                index: ConcordanceIndex::new(store),
+            });
         }
 
         Ok((
-            &self
-                .index_cache
+            self.index_cache
                 .as_ref()
                 .expect("index cache exists after build")
-                .store,
+                .index
+                .clone(),
             index_rebuilt,
         ))
     }
 
     /// Prepares the full usable-corpus index by resolving one document at a
     /// time. A warm in-process store returns before invoking the provider.
-    #[allow(clippy::unnecessary_unwrap)]
-    pub fn index_store_for_provider<Resolve, Progress>(
+    ///
+    /// The texts are read twice, to name the stored index and to build one when it is missing.
+    /// Progress counts the reading that builds.
+    pub fn index_for_provider<Resolve, Progress>(
         &mut self,
         document_slots: usize,
         tokenization_config: &TokenizationConfig,
+        cancellation: &CancellationToken,
         mut resolve: Resolve,
         mut report_progress: Progress,
-    ) -> Result<(&InMemoryIndexStore, bool), ConcordanceError>
+    ) -> Result<(ConcordanceIndex, bool), ConcordanceError>
     where
         Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
         Progress: FnMut(ConcordanceProgress),
     {
-        if self.index_cache.is_some() {
-            return Ok((
-                &self.index_cache.as_ref().expect("checked above").store,
-                false,
-            ));
+        if let Some(entry) = &self.index_cache {
+            return Ok((entry.index.clone(), false));
         }
+        let progress = |files_done| ConcordanceProgress {
+            files_done,
+            files_total: document_slots,
+            current_phase: ConcordancePhase::BuildingIndex,
+        };
+        report_progress(progress(0));
 
         let mut hasher = Sha256::new();
         hasher.update(b"corpuswright-concordance-full-corpus-content-v3\0");
@@ -371,17 +418,9 @@ impl ConcordanceSearchContext {
         let mut metadata_inputs = Vec::new();
         metadata_inputs
             .try_reserve(document_slots)
-            .map_err(|error| {
-                ConcordanceError::Index(SurfaceIndexError::Allocation(format!(
-                    "streaming index metadata: {error}"
-                )))
-            })?;
+            .map_err(|error| allocation("streaming index metadata", error))?;
         for document_index in 0..document_slots {
-            report_progress(ConcordanceProgress {
-                files_done: document_index,
-                files_total: document_slots,
-                current_phase: ConcordancePhase::BuildingIndex,
-            });
+            check_cancelled(0, cancellation)?;
             hasher.update((document_index as u64).to_le_bytes());
             if let Some(document) = resolve(document_index) {
                 if document.document_index != document_index {
@@ -424,16 +463,12 @@ impl ConcordanceSearchContext {
             self.index_cache_load_count += 1;
             store
         } else {
-            let mut builder = SurfaceIndexBuilder::new(
+            let mut builder = SurfaceIndexBuilder::with_cancellation(
                 *tokenization_config,
                 SurfaceIndexResourceLimits::default(),
+                cancellation.clone(),
             );
             for document_index in 0..document_slots {
-                report_progress(ConcordanceProgress {
-                    files_done: document_index,
-                    files_total: document_slots,
-                    current_phase: ConcordancePhase::BuildingIndex,
-                });
                 if let Some(document) = resolve(document_index) {
                     if document.document_index != document_index {
                         return Err(ConcordanceError::InvalidDocumentIdentity);
@@ -447,6 +482,7 @@ impl ConcordanceSearchContext {
                         })
                         .map_err(ConcordanceError::Index)?;
                 }
+                report_progress(progress(document_index + 1));
             }
             let (store, _) = builder.finish().map_err(ConcordanceError::Index)?;
             if let Some(cache_root) = self.cache_root.as_deref() {
@@ -456,11 +492,12 @@ impl ConcordanceSearchContext {
             index_rebuilt = true;
             store
         };
-        self.index_cache = Some(ConcordanceIndexCacheEntry { manifest, store });
-        Ok((
-            &self.index_cache.as_ref().expect("inserted above").store,
-            index_rebuilt,
-        ))
+        let index = ConcordanceIndex::new(store);
+        self.index_cache = Some(ConcordanceIndexCacheEntry {
+            manifest,
+            index: index.clone(),
+        });
+        Ok((index, index_rebuilt))
     }
 
     #[cfg(test)]
@@ -477,7 +514,7 @@ impl ConcordanceSearchContext {
 #[derive(Debug)]
 struct ConcordanceIndexCacheEntry {
     manifest: SurfaceIndexManifest,
-    store: InMemoryIndexStore,
+    index: ConcordanceIndex,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -504,7 +541,7 @@ impl std::fmt::Display for ConcordanceError {
                 formatter.write_str("At least one concordance result view must be requested.")
             }
             Self::InvalidSortKeys => formatter.write_str(
-                "Choose one to three unique context keys or use File/position or Node on its own.",
+                "Choose one to three different keys among the node and the words beside it, or File/position on its own.",
             ),
             Self::InvalidDocumentIdentity => {
                 formatter.write_str("The concordance document no longer matches the result.")
@@ -588,6 +625,15 @@ fn concordance_window_tokens(window_tokens: usize) -> usize {
     }
 }
 
+/// Tokens on each side that the context filter reads.
+fn concordance_filter_window_tokens(query: &ConcordanceQuery) -> usize {
+    query
+        .context_filter_window_tokens
+        .map_or(concordance_window_tokens(query.window_tokens), |window| {
+            window.clamp(1, CONCORDANCE_MAX_WINDOW_TOKENS)
+        })
+}
+
 fn concordance_expansion_window_tokens(window_tokens: usize) -> usize {
     if window_tokens == 0 {
         CONCORDANCE_DEFAULT_EXPANSION_WINDOW_TOKENS
@@ -649,6 +695,24 @@ pub(super) fn selected_concordance_document_ids(
             .map(|document| document.document_index)
             .collect()
     }
+}
+
+/// Returns the texts of a selection that the index holds.
+pub(super) fn selected_indexed_document_ids(
+    store: &impl IndexStore,
+    selection: &AnalysisDocumentSelection,
+) -> HashSet<usize> {
+    let listed = if selection.all_documents {
+        &selection.excluded_ids
+    } else {
+        &selection.ids
+    };
+    let listed = listed.iter().copied().collect::<HashSet<_>>();
+    store
+        .indexed_documents()
+        .map(|document| document.document_id)
+        .filter(|document_id| listed.contains(document_id) != selection.all_documents)
+        .collect()
 }
 
 pub(super) fn resolve_concordance_query_tokens(
@@ -759,6 +823,7 @@ struct BoundedConcordanceCollector {
     offset: usize,
     limit: usize,
     retained_depth: usize,
+    max_retained_bytes: u64,
     heap: Vec<CompactConcordanceHit>,
     arena: SortSymbolArena,
     total_hits: usize,
@@ -779,21 +844,8 @@ impl BoundedConcordanceCollector {
         } else if sort_keys == [ConcordanceSortKey::FilePosition] {
             limit
         } else {
-            offset.checked_add(limit).ok_or({
-                ConcordanceError::Index(SurfaceIndexError::RetainedSortDepthExceedsQueryBudget {
-                    requested_records: u64::MAX,
-                    limit_records: limits.max_retained_query_sort_records,
-                })
-            })?
+            offset.saturating_add(limit)
         };
-        if retained_depth as u64 > limits.max_retained_query_sort_records {
-            return Err(ConcordanceError::Index(
-                SurfaceIndexError::RetainedSortDepthExceedsQueryBudget {
-                    requested_records: retained_depth as u64,
-                    limit_records: limits.max_retained_query_sort_records,
-                },
-            ));
-        }
         let mut heap = Vec::new();
         heap.try_reserve(retained_depth.min(4_096))
             .map_err(|error| {
@@ -807,6 +859,7 @@ impl BoundedConcordanceCollector {
             offset,
             limit,
             retained_depth,
+            max_retained_bytes: limits.max_retained_order_bytes.saturating_mul(2),
             heap,
             arena: SortSymbolArena::default(),
             total_hits: 0,
@@ -839,6 +892,11 @@ impl BoundedConcordanceCollector {
         }
 
         if self.heap.len() < self.retained_depth {
+            admit_order(
+                self.heap.len() + 1,
+                size_of::<CompactConcordanceHit>(),
+                self.max_retained_bytes,
+            )?;
             let compact = self.compact_candidate(candidate, true)?;
             self.heap.push(compact);
             self.sift_up(self.heap.len() - 1);
@@ -1278,47 +1336,22 @@ where
     Progress: FnMut(ConcordanceProgress),
 {
     validate_concordance_result_views(query)?;
-    let (store, index_rebuilt) = context.index_store_for_provider(
+    let cancellation = CancellationToken::new();
+    let (index, index_rebuilt) = context.index_for_provider(
         document_slots,
         tokenization_config,
+        &cancellation,
         &mut resolve,
         &mut report_progress,
     )?;
-    let documents = store
-        .indexed_documents()
-        .map(|document| ConcordanceDocument {
-            document_index: document.document_id,
-            source_path: document.source_path.clone(),
-            display_name: document.display_name.clone(),
-            text: String::new(),
-        })
-        .collect::<Vec<_>>();
-    let selected_document_ids = selected_concordance_document_ids(&documents, &query.selection);
-    report_progress(ConcordanceProgress {
-        current_phase: ConcordancePhase::Searching,
-        files_done: 0,
-        files_total: documents.len(),
-    });
-    let (mut result, _, execution_stats) = search_concordance_documents_index_from_store(
-        &documents,
+    let (result, execution_stats) = search_concordance_index(
+        &index,
         query,
         tokenization_config,
-        store,
-        &selected_document_ids,
-        index_rebuilt,
+        &cancellation,
+        resolve,
+        report_progress,
     )?;
-    if let Some(rows) = result.rows.as_mut() {
-        let mut ids = rows
-            .iter()
-            .map(|row| row.document_index)
-            .collect::<Vec<_>>();
-        ids.sort_unstable();
-        ids.dedup();
-        for id in ids {
-            let document = resolve(id).ok_or(ConcordanceError::InvalidDocumentIdentity)?;
-            attach_concordance_display(rows, &document, result.window_tokens, tokenization_config)?;
-        }
-    }
     Ok(RoutedConcordanceResult {
         result,
         backend_used: ConcordanceBackendUsed::Index,
@@ -1327,14 +1360,17 @@ where
     })
 }
 
-pub fn search_concordance_documents_routed_scan_provider<Resolve>(
+pub fn search_concordance_documents_routed_scan_provider<Resolve, Progress>(
     document_slots: usize,
     query: &ConcordanceQuery,
     tokenization_config: &TokenizationConfig,
+    cancellation: &CancellationToken,
     mut resolve: Resolve,
+    mut report_progress: Progress,
 ) -> Result<RoutedConcordanceResult, ConcordanceError>
 where
     Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
+    Progress: FnMut(ConcordanceProgress),
 {
     validate_concordance_result_views(query)?;
     let window_tokens = concordance_window_tokens(query.window_tokens);
@@ -1368,6 +1404,12 @@ where
     let mut selected_tokens_total = 0u64;
     let mut selected_documents_total = 0usize;
     for document_index in 0..document_slots {
+        check_cancelled(0, cancellation)?;
+        report_progress(ConcordanceProgress {
+            files_done: document_index,
+            files_total: document_slots,
+            current_phase: ConcordancePhase::Searching,
+        });
         if !selection_includes_document_id(&query.selection, document_index) {
             continue;
         }
@@ -1384,7 +1426,7 @@ where
             context_filter_keys.as_deref(),
             query.context_filter_direction,
             query.case_sensitive,
-            window_tokens,
+            concordance_filter_window_tokens(query),
             tokenization_config,
             &mut collector,
         )?;
@@ -1502,14 +1544,7 @@ fn validate_concordance_result_views(query: &ConcordanceQuery) -> Result<(), Con
     {
         return Err(ConcordanceError::InvalidSortKeys);
     }
-    if query.sort_keys.len() > 1
-        && query.sort_keys.iter().any(|key| {
-            matches!(
-                key,
-                ConcordanceSortKey::FilePosition | ConcordanceSortKey::Node
-            )
-        })
-    {
+    if query.sort_keys.len() > 1 && query.sort_keys.contains(&ConcordanceSortKey::FilePosition) {
         return Err(ConcordanceError::InvalidSortKeys);
     }
     Ok(())
@@ -1521,27 +1556,45 @@ fn search_concordance_documents_index(
     tokenization_config: &TokenizationConfig,
     context: &mut ConcordanceSearchContext,
 ) -> Result<(ConcordanceResult, bool, ConcordanceExecutionStats), ConcordanceError> {
-    let selected_document_ids = selected_concordance_document_ids(documents, &query.selection);
-    let (store, index_rebuilt) =
-        context.index_store_for(documents, &selected_document_ids, tokenization_config)?;
-    search_concordance_documents_index_from_store(
-        documents,
+    let (index, index_rebuilt) = context.index_for(documents, tokenization_config)?;
+    let documents_by_index = documents
+        .iter()
+        .map(|document| (document.document_index, document))
+        .collect::<HashMap<_, _>>();
+    let (result, execution_stats) = search_concordance_index(
+        &index,
         query,
         tokenization_config,
-        store,
-        &selected_document_ids,
-        index_rebuilt,
-    )
+        &CancellationToken::new(),
+        |document_index| {
+            documents_by_index
+                .get(&document_index)
+                .map(|&document| document.clone())
+        },
+        |_| {},
+    )?;
+    Ok((result, index_rebuilt, execution_stats))
 }
 
-fn search_concordance_documents_index_from_store(
-    documents: &[ConcordanceDocument],
+/// Answers a query from an index. The texts of the page are read for the punctuation of its lines,
+/// and nothing else.
+///
+/// The first page of a query puts its occurrences in order and keeps the order; the pages after it
+/// are read from there. A cancelled search keeps nothing and leaves the earlier orders as they are.
+pub fn search_concordance_index<Resolve, Progress>(
+    index: &ConcordanceIndex,
     query: &ConcordanceQuery,
     tokenization_config: &TokenizationConfig,
-    store: &InMemoryIndexStore,
-    selected_document_ids: &HashSet<usize>,
-    index_rebuilt: bool,
-) -> Result<(ConcordanceResult, bool, ConcordanceExecutionStats), ConcordanceError> {
+    cancellation: &CancellationToken,
+    mut resolve: Resolve,
+    mut report_progress: Progress,
+) -> Result<(ConcordanceResult, ConcordanceExecutionStats), ConcordanceError>
+where
+    Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
+    Progress: FnMut(ConcordanceProgress),
+{
+    validate_concordance_result_views(query)?;
+    let store = index.store();
     let window_tokens = concordance_window_tokens(query.window_tokens);
     let limit = concordance_limit(query.limit);
     let distribution_limit = concordance_distribution_limit(query.distribution_limit);
@@ -1561,207 +1614,109 @@ fn search_concordance_documents_index_from_store(
         query.context_filter.as_deref(),
         tokenization_config,
     )?;
-    let context_filter_keys = context_filter_tokens.as_ref().map(|tokens| {
-        tokens
+    let question = OccurrenceQuestion {
+        query_keys: index_query
+            .terms()
             .iter()
-            .map(|token| concordance_key(token, query.case_sensitive))
-            .collect::<Vec<_>>()
-    });
-    let resolved_context_filter = context_filter_tokens.map(|tokens| tokens.join(" "));
-    let mut collector = BoundedConcordanceCollector::new(
-        query.include_rows,
-        &query.sort_keys,
-        query.offset,
-        limit,
-        SurfaceIndexResourceLimits::default(),
-    )?;
-    let candidates_visited = visit_index_query_hits(store, &index_query, |candidate| {
-        if !selected_document_ids.contains(&candidate.document_id) {
-            return Ok(());
-        }
-        if let Some(keys) = context_filter_keys.as_deref()
-            && !index_context_filter_matches(
-                store,
-                &candidate,
-                window_tokens,
-                keys,
-                query.context_filter_direction,
-                query.case_sensitive,
-            )?
-        {
-            return Ok(());
-        }
-        let records = store.records_for_document(candidate.document_id).ok_or({
-            ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
-                document_id: candidate.document_id,
-                token_ordinal_in_document: candidate.token_ordinal_in_document,
-                node_token_length: candidate.node_token_length,
-            })
-        })?;
-        let node_end = candidate.token_ordinal_in_document + candidate.node_token_length;
-        let key_at = |index: Option<usize>| -> Result<Option<&str>, ConcordanceError> {
-            let Some(record) = index.and_then(|index| records.get(index)) else {
-                return Ok(None);
-            };
-            store
-                .concordance_key_for_record(record, query.case_sensitive)
-                .map(Some)
-                .ok_or({
-                    ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
-                        document_id: candidate.document_id,
-                        token_ordinal_in_document: candidate.token_ordinal_in_document,
-                        node_token_length: candidate.node_token_length,
-                    })
-                })
-        };
-        let (left_keys, right_keys) = if query.include_rows && has_context_sort(&query.sort_keys) {
-            (
-                [
-                    key_at(candidate.token_ordinal_in_document.checked_sub(1))?,
-                    key_at(candidate.token_ordinal_in_document.checked_sub(2))?,
-                    key_at(candidate.token_ordinal_in_document.checked_sub(3))?,
-                ],
-                [
-                    key_at(Some(node_end))?,
-                    key_at(node_end.checked_add(1))?,
-                    key_at(node_end.checked_add(2))?,
-                ],
-            )
-        } else {
-            ([None; 3], [None; 3])
-        };
-        let node_key = if query.include_rows && query.sort_keys == [ConcordanceSortKey::Node] {
-            Some(
-                records[candidate.token_ordinal_in_document..node_end]
-                    .iter()
-                    .map(|record| {
-                        store.concordance_key_for_record(record, true).ok_or({
-                            ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
-                                document_id: candidate.document_id,
-                                token_ordinal_in_document: candidate.token_ordinal_in_document,
-                                node_token_length: candidate.node_token_length,
-                            })
-                        })
-                    })
-                    .collect::<Result<Vec<_>, _>>()?
-                    .join(" "),
-            )
-        } else {
-            None
-        };
-        collector.record(CandidateConcordanceHit {
-            document_id: candidate.document_id,
-            token_index: candidate.token_ordinal_in_document,
-            node_token_length: candidate.node_token_length,
-            node_key: node_key.as_deref(),
-            left_keys,
-            right_keys,
-        })
-    })?;
-    let (page_hits, total_hits, filtered_document_hit_counts, mut execution_stats) =
-        collector.finish();
-    execution_stats.candidates_visited = candidates_visited;
-    let mut rows = Vec::new();
-    rows.try_reserve(page_hits.len()).map_err(|error| {
-        ConcordanceError::Index(SurfaceIndexError::Allocation(format!(
-            "concordance page rows: {error}"
-        )))
-    })?;
-    for hit in page_hits {
-        let row = materialize_surface_index_kwic_row(
-            store,
-            &SurfaceIndexHit {
-                document_id: hit.document_id,
-                token_ordinal_in_document: hit.token_index,
-                node_token_length: hit.node_token_length,
-            },
-            window_tokens,
-        )
-        .map_err(concordance_error_from_surface_index)?;
-        rows.push(ConcordanceRow {
-            document_index: row.document_id,
-            source_path: row.source_path,
-            display_name: row.display_name,
-            token_index: row.token_ordinal_in_document,
-            node_token_length: row.node_token_length,
-            left_context: row.left_context,
-            node: row.node,
-            right_context: row.right_context,
-            left_text: None,
-            node_text: None,
-            right_text: None,
-        });
-        execution_stats.rows_materialised += 1;
-    }
-    let page_documents = rows
-        .iter()
-        .map(|row| row.document_index)
-        .collect::<HashSet<_>>();
-    for document in documents {
-        if !document.text.is_empty() && page_documents.contains(&document.document_index) {
-            attach_concordance_display(&mut rows, document, window_tokens, tokenization_config)?;
-        }
-    }
-    let rows = query.include_rows.then_some(rows);
+            .map(|term| term.concordance_key(query.case_sensitive).to_string())
+            .collect(),
+        case_sensitive: query.case_sensitive,
+        selection: query.selection.clone(),
+        filter: context_filter_tokens.as_ref().map(|tokens| ContextFilter {
+            keys: tokens
+                .iter()
+                .map(|token| concordance_key(token, query.case_sensitive))
+                .collect(),
+            direction: query.context_filter_direction,
+            window_tokens: concordance_filter_window_tokens(query),
+        }),
+    };
+    let selected_document_ids = selected_indexed_document_ids(store, &query.selection);
 
+    let mut execution_stats = ConcordanceExecutionStats::default();
+    let order = concordance_order(
+        index,
+        &index_query,
+        question,
+        query.include_rows.then_some(query.sort_keys.as_slice()),
+        &selected_document_ids,
+        cancellation,
+        &mut execution_stats,
+        &mut report_progress,
+    )?;
+    let total_hits = order.positions.len();
+    execution_stats.valid_hits = total_hits as u64;
     let offset = query.offset.min(total_hits);
 
-    let mut document_counts = Vec::<(usize, u64)>::new();
+    let rows = if query.include_rows {
+        let page = &order.positions[offset..offset.saturating_add(limit).min(total_hits)];
+        let mut rows = Vec::new();
+        rows.try_reserve(page.len())
+            .map_err(|error| allocation("concordance page rows", error))?;
+        for &position in page {
+            rows.push(indexed_concordance_row(
+                store,
+                position,
+                index_query.terms().len(),
+                window_tokens,
+            )?);
+        }
+        execution_stats.rows_materialised = rows.len();
+        let mut page_documents = rows
+            .iter()
+            .map(|row| row.document_index)
+            .collect::<Vec<_>>();
+        page_documents.sort_unstable();
+        page_documents.dedup();
+        for document_index in page_documents {
+            check_cancelled(0, cancellation)?;
+            let document =
+                resolve(document_index).ok_or(ConcordanceError::InvalidDocumentIdentity)?;
+            attach_concordance_display(&mut rows, &document, window_tokens, tokenization_config)?;
+        }
+        Some(rows)
+    } else {
+        None
+    };
+
     let mut document_token_counts = HashMap::<usize, u64>::new();
-    let mut document_stats = query.include_distribution.then(Vec::new);
     let mut selected_tokens_total = 0u64;
-
-    for document in documents
-        .iter()
-        .filter(|document| selected_document_ids.contains(&document.document_index))
+    for document in store
+        .indexed_documents()
+        .filter(|document| selected_document_ids.contains(&document.document_id))
     {
-        let indexed_document = store.document(document.document_index).ok_or({
-            ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
-                document_id: document.document_index,
-                token_ordinal_in_document: 0,
-                node_token_length: 0,
-            })
-        })?;
-        let token_count = indexed_document.token_count as u64;
-        let hit_count = filtered_document_hit_counts
-            .get(&document.document_index)
-            .copied()
-            .unwrap_or_default();
+        let token_count = u64::from(document.token_count);
         selected_tokens_total += token_count;
-        document_token_counts.insert(document.document_index, token_count);
-        if hit_count > 0 {
-            document_counts.push((document.document_index, hit_count));
-        }
-        if let Some(document_stats) = document_stats.as_mut() {
-            document_stats.push(ConcordanceDocumentStats {
-                document_id: document.document_index,
-                source_path: document.source_path.clone(),
-                display_name: document.display_name.clone(),
-                token_count,
-                hit_count,
-            });
-        }
+        document_token_counts.insert(document.document_id, token_count);
     }
-
-    let total_hits_u64 = total_hits as u64;
     let dp = compute_dispersion_from_token_counts(
-        &document_counts,
-        total_hits_u64,
+        &order.document_counts,
+        total_hits as u64,
         &document_token_counts,
         selected_tokens_total,
     );
-    let top_document_share = if total_hits == 0 {
-        0.0
-    } else {
-        document_counts
-            .iter()
-            .map(|(_, count)| *count)
-            .max()
-            .unwrap_or(0) as f64
-            / total_hits as f64
-    };
-    let distribution = document_stats.map(|document_stats| {
+    let most_hits = order
+        .document_counts
+        .iter()
+        .map(|(_, count)| *count)
+        .max()
+        .unwrap_or(0);
+    let distribution = query.include_distribution.then(|| {
         execution_stats.distribution_pages_materialised += 1;
+        let document_stats = order
+            .document_counts
+            .iter()
+            .filter_map(|&(document_id, hit_count)| {
+                let document = store.document(document_id)?;
+                Some(ConcordanceDocumentStats {
+                    document_id,
+                    source_path: document.source_path.clone(),
+                    display_name: document.display_name.clone(),
+                    token_count: u64::from(document.token_count),
+                    hit_count,
+                })
+            })
+            .collect();
         concordance_distribution_page(
             document_stats,
             query.distribution_offset,
@@ -1772,25 +1727,238 @@ fn search_concordance_documents_index_from_store(
     Ok((
         ConcordanceResult {
             query: resolved_query,
-            context_filter: resolved_context_filter,
+            context_filter: context_filter_tokens.map(|tokens| tokens.join(" ")),
             case_sensitive: query.case_sensitive,
             sort_keys: query.sort_keys.clone(),
             window_tokens,
             total_hits,
-            documents_with_hits: document_counts.len(),
+            documents_with_hits: order.document_counts.len(),
             selected_documents_total: selected_document_ids.len(),
             selected_tokens_total,
             dp,
             dispersion_label: annotated_dispersion_label(dp).to_string(),
-            top_document_share,
+            top_document_share: if total_hits == 0 {
+                0.0
+            } else {
+                most_hits as f64 / total_hits as f64
+            },
             offset,
             limit,
             rows,
             distribution,
         },
-        index_rebuilt,
         execution_stats,
     ))
+}
+
+/// Returns the occurrences in the order of the keys, from those that are kept when they are there.
+/// Without keys any order will do.
+#[allow(clippy::too_many_arguments)]
+fn concordance_order(
+    index: &ConcordanceIndex,
+    index_query: &SurfaceIndexQuery,
+    question: OccurrenceQuestion,
+    sort_keys: Option<&[ConcordanceSortKey]>,
+    selected_document_ids: &HashSet<usize>,
+    cancellation: &CancellationToken,
+    execution_stats: &mut ConcordanceExecutionStats,
+    report_progress: &mut impl FnMut(ConcordanceProgress),
+) -> Result<Arc<RetainedOrder>, ConcordanceError> {
+    let kept = match sort_keys {
+        Some(sort_keys) => index.orders.get(&question, sort_keys),
+        None => index.orders.occurrences(&question),
+    };
+    if let Some(order) = kept {
+        return Ok(order);
+    }
+    let sort_keys = sort_keys.unwrap_or(&[ConcordanceSortKey::FilePosition]);
+    let limits = SurfaceIndexResourceLimits::default();
+    let (positions, document_counts) = match index.orders.occurrences(&question) {
+        // The same occurrences under other keys need no second reading of the index.
+        Some(order) => {
+            let mut positions = Vec::new();
+            positions
+                .try_reserve_exact(order.positions.len())
+                .map_err(|error| allocation("concordance order", error))?;
+            positions.extend_from_slice(&order.positions);
+            (positions, order.document_counts.clone())
+        }
+        None => {
+            execution_stats.candidate_traversals = 1;
+            read_occurrences(
+                index.store(),
+                index_query,
+                &question,
+                selected_document_ids,
+                limits,
+                cancellation,
+                execution_stats,
+                report_progress,
+            )?
+        }
+    };
+    let positions = sort_positions(
+        index.store(),
+        &index.orders,
+        &question,
+        positions,
+        sort_keys,
+        limits,
+        cancellation,
+    )?;
+    let order = Arc::new(RetainedOrder {
+        question,
+        sort_keys: sort_keys.to_vec(),
+        positions,
+        document_counts,
+    });
+    index.orders.insert(Arc::clone(&order), limits);
+    Ok(order)
+}
+
+/// Positions in corpus order, and the number of them in each text.
+type Occurrences = (Vec<u32>, Vec<(usize, u64)>);
+
+/// Reads the occurrences of a query in corpus order, with their number in each text.
+#[allow(clippy::too_many_arguments)]
+fn read_occurrences(
+    store: &InMemoryIndexStore,
+    index_query: &SurfaceIndexQuery,
+    question: &OccurrenceQuestion,
+    selected_document_ids: &HashSet<usize>,
+    limits: SurfaceIndexResourceLimits,
+    cancellation: &CancellationToken,
+    execution_stats: &mut ConcordanceExecutionStats,
+    report_progress: &mut impl FnMut(ConcordanceProgress),
+) -> Result<Occurrences, ConcordanceError> {
+    let mut texts = SearchedTexts::new(store, report_progress);
+    let mut positions = Vec::<u32>::new();
+    let mut document_counts = Vec::<(usize, u64)>::new();
+    let mut hits_seen = 0usize;
+    execution_stats.candidates_visited = visit_index_query_hits(store, index_query, |hit| {
+        check_cancelled(hits_seen, cancellation)?;
+        hits_seen += 1;
+        texts.reach(hit.document_id);
+        if !selected_document_ids.contains(&hit.document_id) {
+            return Ok(());
+        }
+        if let Some(filter) = &question.filter
+            && !index_context_filter_matches(
+                store,
+                &hit,
+                filter.window_tokens,
+                &filter.keys,
+                filter.direction,
+                question.case_sensitive,
+            )?
+        {
+            return Ok(());
+        }
+        let position = store
+            .global_position_for_document_token(hit.document_id, hit.token_ordinal_in_document)
+            .ok_or_else(|| inconsistent_hit(&hit))?;
+        if positions.len() == positions.capacity() {
+            admit_order(
+                positions.len() + 1,
+                size_of::<u32>(),
+                limits.max_retained_order_bytes,
+            )?;
+            positions
+                .try_reserve(1)
+                .map_err(|error| allocation("concordance occurrences", error))?;
+        }
+        positions.push(position);
+        match document_counts.last_mut() {
+            Some((document_id, count)) if *document_id == hit.document_id => *count += 1,
+            _ => document_counts.push((hit.document_id, 1)),
+        }
+        Ok(())
+    })?;
+    texts.finish();
+    positions.shrink_to_fit();
+    document_counts.shrink_to_fit();
+    Ok((positions, document_counts))
+}
+
+/// Reports how many texts of the index a search has passed.
+struct SearchedTexts<'search, Progress: FnMut(ConcordanceProgress)> {
+    store: &'search InMemoryIndexStore,
+    report_progress: &'search mut Progress,
+    current: Option<usize>,
+}
+
+impl<'search, Progress: FnMut(ConcordanceProgress)> SearchedTexts<'search, Progress> {
+    fn new(store: &'search InMemoryIndexStore, report_progress: &'search mut Progress) -> Self {
+        let mut texts = Self {
+            store,
+            report_progress,
+            current: None,
+        };
+        texts.report(0);
+        texts
+    }
+
+    /// Occurrences arrive in corpus order, so the texts before this one have been read.
+    fn reach(&mut self, document_id: usize) {
+        if self.current != Some(document_id) {
+            self.current = Some(document_id);
+            self.report(self.store.documents_before(document_id));
+        }
+    }
+
+    fn finish(&mut self) {
+        self.report(self.store.total_indexed_documents());
+    }
+
+    fn report(&mut self, files_done: usize) {
+        (self.report_progress)(ConcordanceProgress {
+            files_done,
+            files_total: self.store.total_indexed_documents(),
+            current_phase: ConcordancePhase::Searching,
+        });
+    }
+}
+
+fn indexed_concordance_row(
+    store: &InMemoryIndexStore,
+    position: u32,
+    node_token_length: usize,
+    window_tokens: usize,
+) -> Result<ConcordanceRow, ConcordanceError> {
+    let (document_id, token_ordinal_in_document) = store
+        .document_and_ordinal_for_position(position)
+        .ok_or(ConcordanceError::InvalidHitIdentity)?;
+    let row = materialize_surface_index_kwic_row(
+        store,
+        &SurfaceIndexHit {
+            document_id,
+            token_ordinal_in_document,
+            node_token_length,
+        },
+        window_tokens,
+    )
+    .map_err(concordance_error_from_surface_index)?;
+    Ok(ConcordanceRow {
+        document_index: row.document_id,
+        source_path: row.source_path,
+        display_name: row.display_name,
+        token_index: row.token_ordinal_in_document,
+        node_token_length: row.node_token_length,
+        left_context: row.left_context,
+        node: row.node,
+        right_context: row.right_context,
+        left_text: None,
+        node_text: None,
+        right_text: None,
+    })
+}
+
+fn inconsistent_hit(hit: &SurfaceIndexHit) -> ConcordanceError {
+    ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
+        document_id: hit.document_id,
+        token_ordinal_in_document: hit.token_ordinal_in_document,
+        node_token_length: hit.node_token_length,
+    })
 }
 
 pub(super) fn visit_index_query_hits(
@@ -2034,7 +2202,7 @@ fn search_concordance_documents_scan_with_stats(
             context_filter_keys.as_deref(),
             query.context_filter_direction,
             query.case_sensitive,
-            window_tokens,
+            concordance_filter_window_tokens(query),
             tokenization_config,
             &mut collector,
         )?;
@@ -2136,13 +2304,13 @@ fn scan_concordance_document_into_collector(
     context_filter_keys: Option<&[String]>,
     context_filter_direction: ConcordanceContextFilterDirection,
     case_sensitive: bool,
-    window_tokens: usize,
+    filter_window_tokens: usize,
     tokenization_config: &TokenizationConfig,
     collector: &mut BoundedConcordanceCollector,
 ) -> Result<u64, ConcordanceError> {
     let document_id = u32::try_from(document.document_index)
         .map_err(|_| ConcordanceError::InvalidDocumentIdentity)?;
-    let lookaround = window_tokens.max(3);
+    let lookaround = filter_window_tokens.max(3);
     let mut buffer = VecDeque::<Token<'_>>::new();
     let mut buffer_start = 0usize;
     let mut total_tokens = 0usize;
@@ -2168,7 +2336,7 @@ fn scan_concordance_document_into_collector(
                 context_filter_keys,
                 context_filter_direction,
                 case_sensitive,
-                window_tokens,
+                filter_window_tokens,
                 collector,
             )?;
             next_candidate += 1;
@@ -2194,7 +2362,7 @@ fn scan_concordance_document_into_collector(
             context_filter_keys,
             context_filter_direction,
             case_sensitive,
-            window_tokens,
+            filter_window_tokens,
             collector,
         )?;
         next_candidate += 1;
@@ -2218,7 +2386,7 @@ fn process_streaming_scan_candidate(
     context_filter_keys: Option<&[String]>,
     context_filter_direction: ConcordanceContextFilterDirection,
     case_sensitive: bool,
-    window_tokens: usize,
+    filter_window_tokens: usize,
     collector: &mut BoundedConcordanceCollector,
 ) -> Result<(), ConcordanceError> {
     collector.stats.candidates_visited += 1;
@@ -2230,8 +2398,10 @@ fn process_streaming_scan_candidate(
     }) {
         return Ok(());
     }
-    let left_start = token_index.saturating_sub(window_tokens);
-    let right_end = node_end.saturating_add(window_tokens).min(total_tokens);
+    let left_start = token_index.saturating_sub(filter_window_tokens);
+    let right_end = node_end
+        .saturating_add(filter_window_tokens)
+        .min(total_tokens);
     if let Some(keys) = context_filter_keys {
         let left_matches = matches!(
             context_filter_direction,
@@ -2282,17 +2452,18 @@ fn process_streaming_scan_candidate(
         } else {
             ([None, None, None], [None, None, None])
         };
-    let node_key = if collector.include_rows && collector.sort_keys == [ConcordanceSortKey::Node] {
-        Some(
-            (token_index..node_end)
-                .filter_map(|index| streaming_scan_token(buffer, buffer_start, index))
-                .map(|token| concordance_key(token.surface, true))
-                .collect::<Vec<_>>()
-                .join(" "),
-        )
-    } else {
-        None
-    };
+    let node_key =
+        if collector.include_rows && collector.sort_keys.contains(&ConcordanceSortKey::Node) {
+            Some(
+                (token_index..node_end)
+                    .filter_map(|index| streaming_scan_token(buffer, buffer_start, index))
+                    .map(|token| concordance_key(token.surface, true))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            )
+        } else {
+            None
+        };
     collector.record(CandidateConcordanceHit {
         document_id,
         token_index,

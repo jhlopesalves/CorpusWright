@@ -53,9 +53,9 @@ impl DesktopRuntimeConfig {
                 "CORPUSWRIGHT_SURFACE_INDEX_MAX_STAGED_TOKEN_RECORDS",
                 surface_defaults.max_staged_token_records,
             ),
-            max_retained_query_sort_records: positive_u64(
-                "CORPUSWRIGHT_SURFACE_INDEX_MAX_SORT_RECORDS",
-                surface_defaults.max_retained_query_sort_records,
+            max_retained_order_bytes: positive_u64(
+                "CORPUSWRIGHT_SURFACE_INDEX_MAX_ORDER_BYTES",
+                surface_defaults.max_retained_order_bytes,
             ),
         };
 

@@ -147,6 +147,7 @@ pub(super) fn concordance_query(query: &str) -> ConcordanceQuery {
         query: query.to_string(),
         context_filter: None,
         context_filter_direction: ConcordanceContextFilterDirection::Both,
+        context_filter_window_tokens: None,
         case_sensitive: false,
         sort_keys: vec![ConcordanceSortKey::FilePosition],
         window_tokens: 5,

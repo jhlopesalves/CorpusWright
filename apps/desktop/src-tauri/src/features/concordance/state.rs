@@ -1,6 +1,6 @@
-use crate::runtime::cancellation::ActiveCancellation;
 use crate::runtime::identity::{IndexIdentity, ProjectRootIdentity};
 use crate::runtime::sync::{lock_recover, lock_recover_with};
+use corpuswright_core::CancellationToken;
 use corpuswright_core::analysis::{
     AnalysisDocumentSelection, ConcordanceCollocationAggregate,
     ConcordanceCollocationAggregationSignature, ConcordanceSearchContext,
@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 const COLLOCATION_CACHE_RESOURCE: &str = "concordance collocation cache";
 const INDEX_CONTEXT_RESOURCE: &str = "concordance index context";
+const JOBS_RESOURCE: &str = "concordance jobs";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ConcordanceCollocationCacheKey {
@@ -87,15 +88,85 @@ pub(crate) struct ConcordanceIndexContextCache {
     pub(crate) entry: Option<ConcordanceIndexContextEntry>,
     pub(crate) default_index_failure: Option<ConcordanceDefaultIndexFailure>,
     pub(crate) cache_root: Option<PathBuf>,
-    pub(crate) cancel: ActiveCancellation,
 }
 
-pub(crate) type ConcordanceIndexContextHandle = Arc<Mutex<ConcordanceIndexContextCache>>;
+/// The words that a concordance request looks for, and the texts it looks in.
+///
+/// The lines, the collocates and the profile of one node run side by side. A request for another
+/// node replaces them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ConcordanceNode {
+    pub(crate) index: ConcordanceIndexContextKey,
+    pub(crate) query: String,
+    pub(crate) case_sensitive: bool,
+    pub(crate) selection: AnalysisDocumentSelection,
+}
+
+#[derive(Default)]
+struct RunningConcordanceJobs {
+    node: Option<ConcordanceNode>,
+    query: CancellationToken,
+    index: CancellationToken,
+}
+
+/// Cancellation of the running concordance requests.
+///
+/// It has a lock of its own, because the lock of the index is held while an index is built and a
+/// cancellation must reach the job that holds it.
+#[derive(Default)]
+pub(crate) struct ConcordanceJobs {
+    running: Mutex<RunningConcordanceJobs>,
+}
+
+impl ConcordanceJobs {
+    /// Returns the token of a node, and cancels the requests of any other node.
+    ///
+    /// An index that is being built serves every node of its corpus, so only a request for another
+    /// corpus stops it.
+    pub(crate) fn begin(&self, node: ConcordanceNode) -> CancellationToken {
+        let mut running = lock_recover(&self.running, JOBS_RESOURCE);
+        if running.node.as_ref() != Some(&node) || running.query.is_cancelled() {
+            running.query.cancel();
+            running.query = CancellationToken::new();
+        }
+        if running
+            .node
+            .as_ref()
+            .is_some_and(|former| former.index != node.index)
+        {
+            running.index.cancel();
+        }
+        if running.index.is_cancelled() {
+            running.index = CancellationToken::new();
+        }
+        running.node = Some(node);
+        running.query.clone()
+    }
+
+    /// The token of the index that the running requests wait for.
+    pub(crate) fn index_token(&self) -> CancellationToken {
+        lock_recover(&self.running, JOBS_RESOURCE).index.clone()
+    }
+
+    pub(crate) fn cancel(&self) {
+        let running = lock_recover(&self.running, JOBS_RESOURCE);
+        running.query.cancel();
+        running.index.cancel();
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ConcordanceIndexContext {
+    pub(crate) cache: Mutex<ConcordanceIndexContextCache>,
+    pub(crate) jobs: ConcordanceJobs,
+}
+
+pub(crate) type ConcordanceIndexContextHandle = Arc<ConcordanceIndexContext>;
 
 pub(crate) fn lock_index_context(
     handle: &ConcordanceIndexContextHandle,
 ) -> MutexGuard<'_, ConcordanceIndexContextCache> {
-    lock_recover_with(handle, INDEX_CONTEXT_RESOURCE, |cache| {
+    lock_recover_with(&handle.cache, INDEX_CONTEXT_RESOURCE, |cache| {
         // Discard any warm index context that may have been left half-mutated by a panic.
         cache.entry = None;
     })
@@ -108,12 +179,13 @@ pub(crate) struct ConcordanceIndexContextState {
 impl ConcordanceIndexContextState {
     pub(crate) fn new(cache_root: Option<PathBuf>) -> Self {
         Self {
-            inner: Arc::new(Mutex::new(ConcordanceIndexContextCache {
-                entry: None,
-                default_index_failure: None,
-                cache_root,
-                cancel: ActiveCancellation::new(),
-            })),
+            inner: Arc::new(ConcordanceIndexContext {
+                cache: Mutex::new(ConcordanceIndexContextCache {
+                    cache_root,
+                    ..ConcordanceIndexContextCache::default()
+                }),
+                jobs: ConcordanceJobs::default(),
+            }),
         }
     }
 
@@ -122,11 +194,13 @@ impl ConcordanceIndexContextState {
     }
 
     pub(crate) fn cancel(&self) {
-        let cache_guard = lock_index_context(&self.inner);
-        cache_guard.cancel.cancel();
+        self.inner.jobs.cancel();
     }
 
+    /// Drops the index with the orders kept for it, and stops the requests that use them.
     pub(crate) fn clear(&self) {
+        // A build that holds the lock ends as soon as it is cancelled.
+        self.cancel();
         let mut inner = lock_index_context(&self.inner);
         let cache_root = inner.cache_root.clone();
         *inner = ConcordanceIndexContextCache {
@@ -509,23 +583,62 @@ mod tests {
         let context_key = ConcordanceIndexContextKey {
             index: IndexIdentity::from_ipc(7, "cleaning-v1", "docs-v1"),
         };
-        let active_token = {
-            let mut guard = lock_index_context(&index_state.inner);
-            guard.entry = Some(ConcordanceIndexContextEntry {
-                key: context_key,
-                context: ConcordanceSearchContext::default(),
-            });
-            guard.cancel.begin()
-        };
+        lock_index_context(&index_state.inner).entry = Some(ConcordanceIndexContextEntry {
+            key: context_key,
+            context: ConcordanceSearchContext::default(),
+        });
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _guard = index_state.inner.lock().unwrap();
+            let _guard = index_state.inner.cache.lock().unwrap();
             panic!("simulated panic while holding concordance index context lock");
         }));
-        assert!(index_state.inner.is_poisoned());
+        assert!(index_state.inner.cache.is_poisoned());
 
-        index_state.cancel();
-        assert!(active_token.is_cancelled());
-        assert!(!index_state.inner.is_poisoned());
         assert!(lock_index_context(&index_state.inner).entry.is_none());
+        assert!(!index_state.inner.cache.is_poisoned());
+    }
+
+    fn node(corpus_version: u64, query: &str) -> ConcordanceNode {
+        ConcordanceNode {
+            index: ConcordanceIndexContextKey {
+                index: IndexIdentity::from_ipc(corpus_version, "cleaning-v1", "docs-v1"),
+            },
+            query: query.to_string(),
+            case_sensitive: false,
+            selection: AnalysisDocumentSelection::default(),
+        }
+    }
+
+    #[test]
+    fn requests_of_one_node_run_together_and_another_node_replaces_them() {
+        let jobs = ConcordanceJobs::default();
+        let lines = jobs.begin(node(1, "movie"));
+        let index = jobs.index_token();
+        let profile = jobs.begin(node(1, "movie"));
+        assert!(lines.same_job(&profile) && !lines.is_cancelled());
+
+        let other = jobs.begin(node(1, "film"));
+        assert!(lines.is_cancelled() && !other.is_cancelled());
+        assert!(!index.is_cancelled(), "the index serves the new node too");
+
+        let other_corpus = jobs.begin(node(2, "film"));
+        assert!(other.is_cancelled() && index.is_cancelled());
+        assert!(!other_corpus.is_cancelled() && !jobs.index_token().is_cancelled());
+    }
+
+    #[test]
+    fn a_cancellation_does_not_wait_for_the_index_and_the_next_request_starts_afresh() {
+        let state = ConcordanceIndexContextState::new(None);
+        let jobs = &state.inner.jobs;
+        let query = jobs.begin(node(1, "movie"));
+        let index = jobs.index_token();
+        {
+            // The lock is held as it is while an index is built.
+            let _building = lock_index_context(&state.inner);
+            state.cancel();
+        }
+        assert!(query.is_cancelled() && index.is_cancelled());
+
+        let again = jobs.begin(node(1, "movie"));
+        assert!(!again.is_cancelled() && !jobs.index_token().is_cancelled());
     }
 }
