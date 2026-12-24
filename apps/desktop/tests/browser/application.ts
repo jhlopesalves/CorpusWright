@@ -74,6 +74,13 @@ export async function openProject(name = project.name): Promise<void> {
   const replies: Record<string, unknown> = {
     open_corpus_project_command: { ...project, name },
     read_prepare_settings_command: null,
+    read_prepare_exclusions_command: { set: { version: 1, entries: [] }, digest: null, applied: [], textsNotApplied: 0 },
+    preparation_text_summaries_command: sources.map((source, index) => ({
+      sourcePath: source.path, lines: 1, before: knownTexts[index].words.length,
+      after: knownTexts[index].words.length, spans: [],
+    })),
+    scan_repeated_passages_command: { texts: sources.map(source => source.path), passages: [], lines: [] },
+    preparation_literal_counts_command: [1],
     save_prepare_settings_command: null,
     load_repeated_artifact_decisions_command: '{"version":1,"decisions":{}}',
     query_project_sources_command: {
@@ -100,6 +107,13 @@ export async function openProject(name = project.name): Promise<void> {
     const mock = await browser.tauri.mock(command);
     await mock.mockResolvedValue(reply);
   }
+  const blocks = await browser.tauri.mock("preparation_blocks_command");
+  await blocks.mockImplementation(pageFunction(`
+    const name = args.sourcePath.split("/").at(-1);
+    return [{ kind: "changed", start: 0, was: ["Source text of " + name], lines: ["Processed text of " + name] }];
+  `));
+  const effect = await browser.tauri.mock("cleaning_rule_effect_command");
+  await effect.mockImplementation(pageFunction(`return { rule: args.rule, removed: 0, changed: 1, texts: 1, example: ${JSON.stringify(sources[0].path)} };`));
   const preview = await browser.tauri.mock("query_selected_source_preview_viewport_command");
   await preview.mockImplementation(pageFunction(`
     const chosen = ${JSON.stringify(sources)}.filter(({ id }) => args.selection.ids.includes(id));
@@ -116,6 +130,8 @@ export async function openProject(name = project.name): Promise<void> {
     };`));
   await $(".recent-project-open").click();
   await expect(view("prepare")).toBeEnabled();
+  await expect($("#preparation h1")).toHaveText(name);
+  await expect($("#preparation [data-field=filter]")).toBeDisplayed();
 }
 
 /** Build the analysis. The build is up to date when it carries the signature it was asked for. */

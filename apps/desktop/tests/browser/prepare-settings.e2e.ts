@@ -4,13 +4,8 @@ import type { CleaningConfig } from "../../src/generated/CleaningConfig.js";
 import { openProject, project, startApplication } from "./application.js";
 
 async function openSettings(): Promise<void> {
-  await $("#prepare-cleaning-settings").click();
-  await expect($("#settings-modal")).toBeDisplayed();
-}
-
-async function applySettings(): Promise<void> {
-  await $("#apply-settings-btn").click();
-  await expect($("#settings-modal")).not.toBeDisplayed();
+  await $("#prep-tab-cleaning").click();
+  await expect($("#prep-tab-cleaning")).toHaveAttribute("aria-selected", "true");
 }
 
 async function closeProject(): Promise<void> {
@@ -22,6 +17,7 @@ async function closeProject(): Promise<void> {
 async function reopenProject(): Promise<void> {
   await $(".recent-project-open").click();
   await expect($("#app-menu-project")).toHaveText(project.name);
+  await expect($('[data-field="filter"]')).toBeDisplayed();
 }
 
 describe("project preparation settings", () => {
@@ -36,10 +32,10 @@ describe("project preparation settings", () => {
     const save = await browser.tauri.mock("save_prepare_settings_command");
     await save.mockResolvedValue(null);
     await openSettings();
-    await expect($("#chk-lowercase")).not.toBeChecked();
-    await $("#chk-lowercase").click();
-    await applySettings();
-    await save.update();
+    await expect($('[data-field="rule:lowercase"]')).not.toBeChecked();
+    await $('[data-field="rule:lowercase"]').click();
+
+    await browser.waitUntil(async () => { await save.update(); return save.mock.calls.length > 0; });
     expect(save).toHaveBeenCalledTimes(1);
     const saved = save.mock.calls[0]![0].cleaningConfig as CleaningConfig;
     expect(saved.lowercase).toBe(true);
@@ -51,8 +47,8 @@ describe("project preparation settings", () => {
     await read.mockResolvedValue(saved);
     await reopenProject();
     await openSettings();
-    await expect($("#chk-lowercase")).toBeChecked();
-    await applySettings();
+    await expect($('[data-field="rule:lowercase"]')).toBeChecked();
+
     await closeProject();
 
     const other = { ...project, name: "Another project", rootPath: "/tmp/corpuswright-browser/other" };
@@ -62,7 +58,7 @@ describe("project preparation settings", () => {
     await $(".recent-project-open").click();
     await expect($("#app-menu-project")).toHaveText(other.name);
     await openSettings();
-    await expect($("#chk-lowercase")).not.toBeChecked();
+    await expect($('[data-field="rule:lowercase"]')).not.toBeChecked();
   });
 
   it("loads and saves configuration files using the existing format", async () => {
@@ -84,15 +80,13 @@ describe("project preparation settings", () => {
     await saveProject.mockResolvedValue(null);
 
     await openSettings();
-    await $("#btn-load-config").click();
-    await expect($("#modal-config-status")).toHaveText("Loaded config. Click Apply to use it.");
-    await expect($("#chk-lowercase")).toBeChecked();
-    await $("#btn-save-config").click();
-    await expect($("#modal-config-status")).toHaveText("Saved cleaning config.");
-    await saveFile.update();
+    await $('[data-action="load"]').click();
+    await expect($('[data-field="rule:lowercase"]')).toBeChecked();
+    await $('[data-action="save"]').click();
+    await browser.waitUntil(async () => { await saveFile.update(); return saveFile.mock.calls.length > 0; });
     expect(JSON.parse(saveFile.mock.calls[0]![0].content)).toEqual(config);
-    await applySettings();
-    await saveProject.update();
+
+    await browser.waitUntil(async () => { await saveProject.update(); return saveProject.mock.calls.length > 0; });
     expect(saveProject.mock.calls[0]![0].cleaningConfig).toEqual(config);
   });
 
@@ -113,24 +107,20 @@ describe("project preparation settings", () => {
     await read.mockResolvedValue(null);
     await reopenProject();
     await openSettings();
-    await $('[data-target="tab-custom-removals"]').click();
-    await expect($("#custom-removals-count")).toHaveText("1 item");
-    await $('[data-target="tab-general"]').click();
-    await $("#chk-lowercase").click();
+    await expect($$('[data-action^="forget:"]')).toBeElementsArrayOfSize(1);
     const save = await browser.tauri.mock("save_prepare_settings_command");
     await save.mockResolvedValue(null);
-    await applySettings();
-    await save.update();
+    await $('[data-field="rule:lowercase"]').click();
+
+    await browser.waitUntil(async () => { await save.update(); return save.mock.calls.length > 0; });
     const saved = save.mock.calls[0]![0].cleaningConfig as CleaningConfig;
     expect(saved.removal_rules).toHaveLength(1);
     await closeProject();
     await read.mockResolvedValue(saved);
     await reopenProject();
     await openSettings();
-    await $('[data-target="tab-custom-removals"]').click();
-    await expect($("#custom-removals-count")).toHaveText("1 item");
-    await $('[data-target="tab-general"]').click();
-    await expect($("#chk-lowercase")).toBeChecked();
+    await expect($$('[data-action^="forget:"]')).toBeElementsArrayOfSize(1);
+    await expect($('[data-field="rule:lowercase"]')).toBeChecked();
   });
 
   it("stops opening a project if its preparation settings are damaged", async () => {

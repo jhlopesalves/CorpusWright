@@ -99,7 +99,7 @@ describe("views in the bar", () => {
     await $("#concordance-query-input").setValue("garden path");
     await scrollTo(60);
     await view("prepare").click();
-    await $("#search-input").setValue("a.txt");
+    await $('[data-field="filter"]').setValue("a.txt");
 
     await view("corpus").click();
     expect(await scrollTop(panes.corpus)).toBe(400);
@@ -112,7 +112,7 @@ describe("views in the bar", () => {
     expect(await scrollTop()).toBe(60);
     await expect($("#concordance-query-input")).toHaveValue("garden path");
     await view("prepare").click();
-    await expect($("#search-input")).toHaveValue("a.txt");
+    await expect($('[data-field="filter"]')).toHaveValue("a.txt");
   });
 
   it("is reached with Tab and moved through with the arrows", async () => {

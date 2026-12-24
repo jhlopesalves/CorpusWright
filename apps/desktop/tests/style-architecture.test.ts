@@ -29,6 +29,7 @@ const expectedModules = [
   "plots/interactions.css",
   "features/project.css",
   "features/prepare.css",
+  "features/preparation.css",
   "features/analyse.css",
   "features/corpus.css",
   "features/corpus-figures.css",

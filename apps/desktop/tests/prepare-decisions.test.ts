@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { subcorpora } from "../src/features/prepare/screen/folders.ts";
+import { subcorpora, sourceLabels } from "../src/features/prepare/screen/folders.ts";
 import { coverage, replacements, type Decisions } from "../src/features/prepare/screen/ranges.ts";
 
 test("shared folders, loose texts and duplicate names follow analysis grouping", () => {
@@ -31,7 +31,7 @@ test("coverage uses original paths and all places, including repeated places per
   saved.set("b", [{ start: 3, end: 6 }]);
   assert.deepEqual(coverage(item, paths, saved), { all: true, some: true, texts: 2 });
   item.places.push({ text: 1, start: 10, end: 12 });
-  assert.deepEqual(coverage(item, paths, saved), { all: false, some: true, texts: 2 });
+  assert.deepEqual(coverage(item, paths, saved), { all: false, some: true, texts: 1 });
 });
 
 test("retaining preserves overlapping decisions and unrelated saved intervals after a rescan", () => {
@@ -48,4 +48,8 @@ test("retaining preserves overlapping decisions and unrelated saved intervals af
   change(right, true);
   change(left, false);
   assert.deepEqual(saved.get("a"), [{ start: 0, end: 1 }, { start: 4, end: 7 }, { start: 15, end: 20 }]);
+});
+
+test("duplicate names keep their distinguishing folder suffix", () => {
+  assert.deepEqual([...sourceLabels(["/project/a/x.txt", "/project/b/x.txt", "/project/b/y.txt"]).values()], ["a/x.txt", "b/x.txt", "y.txt"]);
 });
