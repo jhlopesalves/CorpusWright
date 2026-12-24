@@ -104,6 +104,10 @@ const fixtures = [
   ], commands: commands("pt", "de", "De") },
 ];
 
+// Exercise a cold, prepared index in English; retain lazy indexing in
+// Portuguese so the same checks cover both paths.
+fixtures[0].commands.splice(1, 0, ["prepare_concordance_index", { corpusVersion: 1, cleaningConfig }]);
+
 for (const directory of directories) {
   const { readdir } = await import("node:fs/promises");
   const { basename, join } = await import("node:path");

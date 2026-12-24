@@ -350,6 +350,12 @@ impl Workspace {
         let documents = &self.documents;
         let resolve = |index: usize| documents.get(index).cloned();
         match name {
+            "prepare_concordance_index" => {
+                self.search
+                    .index_for_provider(documents.len(), &tokens, &cancellation, resolve, |_| {})
+                    .map_err(|error| error.to_string())?;
+                Ok(Value::Null)
+            }
             "compute_corpus_overview_command" => value(corpus.overview()),
             "query_corpus_profile_command" => value(query_corpus_profile(corpus)),
             "query_vocabulary_map_command" => value(query_vocabulary_map(
