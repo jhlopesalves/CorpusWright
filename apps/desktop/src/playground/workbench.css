@@ -24,6 +24,7 @@
 #playground-close { flex: 0 0 auto; }
 #playground-close::after { display: none; }
 .frame-bar #playground-close[aria-pressed="true"] {
+  border-radius: 5px;
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--cw-frame-bar) 70%, var(--cw-frame-current-line)),
     color-mix(in srgb, var(--cw-frame-bar) 82%, var(--cw-frame-current-line)));
@@ -31,6 +32,7 @@
   box-shadow: 0 2px 5px color-mix(in srgb, var(--cw-frame-bar) 70%, transparent);
 }
 [data-theme^="high-contrast"] .frame-bar #playground-close[aria-pressed="true"] {
+  border-radius: 5px;
   background: transparent;
   box-shadow: none;
   text-decoration: underline;
