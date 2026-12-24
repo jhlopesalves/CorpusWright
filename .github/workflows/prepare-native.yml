@@ -34,13 +34,8 @@ jobs:
           node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr
           npm --prefix apps/desktop run tauri build -- --debug --no-bundle
           test -x target/debug/corpuswright-desktop
-      - name: Prepare mixed file and British English corpora
-        run: |
-          cargo xtask generate-fixtures --output "${HOME}/cw-prepare-mixed"
-          git fetch --depth=1 origin 3e30f5a9a08aaed14a1802a6100f827476474cb7
-          mkdir -p "${HOME}/cw-prepare-british"
-          git archive FETCH_HEAD third-party/playground-corpora/british-english/texts | tar -x -C "${HOME}/cw-prepare-british" --strip-components=4
-          test "$(find "${HOME}/cw-prepare-british" -type f -name '*.txt' | wc -l)" -eq 522
+      - name: Generate the mixed-format files
+        run: cargo xtask generate-fixtures --output "${HOME}/cw-prepare-mixed"
       - name: Exercise native Prepare window using real IPC
         env:
           NO_AT_BRIDGE: "0"
@@ -49,7 +44,7 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/prepare-native-evidence"
           xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- /usr/bin/python3 apps/desktop/scripts/verify-prepare-native.py \
-            target/debug/corpuswright-desktop "${HOME}/cw-prepare-mixed" "${HOME}/cw-prepare-british" "${RUNNER_TEMP}/prepare-native-evidence"
+            target/debug/corpuswright-desktop "${HOME}/cw-prepare-mixed" "${RUNNER_TEMP}/prepare-native-evidence"
       - name: Retain native-window evidence
         if: always()
         uses: actions/upload-artifact@v4

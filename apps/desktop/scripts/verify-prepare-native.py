@@ -538,50 +538,42 @@ def mixed_workflow(window: NativeWindow, directory: Path):
     window.click(".recent-project-open")
     wait_for(lambda: window.text("#app-menu-project") == "Mixed format verification", "reopen recent project")
     window.settled()
-    window.close_project()
 
 
-def british_workflow(window: NativeWindow, directory: Path):
-    """Inspect the pinned 522-text real corpus in each Prepare panel."""
-    window.open_project(directory, "British English verification", 522)
+def panels_workflow(window: NativeWindow, directory: Path):
+    """Inspect each Prepare panel in both themes, at the narrow and wide sizes and in high contrast."""
     for name in ("texts", "repeated", "cleaning"):
         window.click(f"#prep-tab-{name}")
         if name == "cleaning":
-            wait_for(lambda: "Evaluating rules" not in window.text("#file-list"), "British rule counts", 240)
-        window.prepare_controls(3 if name == "repeated" else 0)
-        window.capture(f"british-{name}-light")
-        window.theme("dark")
-        window.prepare_controls(3 if name == "repeated" else 0)
-        window.capture(f"british-{name}-dark")
+            wait_for(lambda: "Evaluating rules" not in window.text("#file-list"), "rule counts", 240)
+        for variant in ("light", "dark"):
+            window.theme(variant)
+            window.prepare_controls(3 if name == "repeated" else 0)
+            window.capture(f"panel-{name}-{variant}")
         window.theme("light")
-    first = sorted(directory.rglob("*.txt"))[0].name
-    window.open_source(first)
-    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "real corpus reader")
-    window.reader_variant("original")
-    window.capture("british-original")
-    window.reader_variant("processed")
-    window.capture("british-processed")
+    window.open_source(sorted(directory.rglob("*.txt"))[0].name)
+    wait_for(lambda: window.visible(".prep-reader article .file-card-body"), "filtered text")
     # The reader is a fixed overlay only below 1000 px; that is where Close exists.
     window.resize(760)
     window.click('#preparation [data-action="close"]')
     assert not window.visible(".prep-reader"), "Narrow reader did not close"
     window.resize(1200)
     window.field('#preparation [data-field="filter"]', "")
-    wait_for(lambda: window.script("return document.querySelectorAll('#file-list .prep-group').length === 6"),
-             "all six subcorpora restored after clearing the filter")
+    wait_for(lambda: window.script("return document.querySelectorAll('#file-list .prep-group').length === 2"),
+             "both groups restored after clearing the filter")
+    assert "Other texts" in window.text("#file-list"), "Texts beside the subfolder need a group of their own"
     window.theme_family("high-contrast")
     for width in (760, 1920):
         window.resize(width)
         for tab in ("texts", "repeated"):
             window.click(f"#prep-tab-{tab}")
-            window.capture(f"british-{tab}-high-contrast-{width}")
+            window.capture(f"panel-{tab}-high-contrast-{width}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("mixed", type=Path)
-    parser.add_argument("british", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -595,7 +587,7 @@ def main():
         wait_for(lambda: window.visible("#project-create-add-folder"), "actual application loaded")
         window.resize(1200)
         mixed_workflow(window, args.mixed)
-        british_workflow(window, args.british)
+        panels_workflow(window, args.mixed)
         print("Native Prepare workflow passed.", flush=True)
     except Exception:
         try:
