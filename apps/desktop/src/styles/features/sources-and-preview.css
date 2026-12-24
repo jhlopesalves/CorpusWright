@@ -61,6 +61,7 @@
 }
 .pdf-ocr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 14px 0; font-weight: var(--cw-weight-semibold); }
 .pdf-ocr small { display: block; font-weight: var(--cw-weight-medium); }
+.pdf-dialog .pdf-warning { padding: 0 0 14px; color: var(--cw-corpus-exclusion); font-weight: var(--cw-weight-semibold); }
 .pdf-segment { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--cw-corpus-hold); }
 .pdf-segment button { min-height: 32px; padding: 0 9px; border-radius: 7px; color: var(--cw-corpus-soft); font-weight: var(--cw-weight-semibold); }
 .pdf-segment button[aria-pressed=true] { background: var(--cw-corpus-surface); color: var(--cw-corpus-ink); box-shadow: 0 1px 3px var(--cw-corpus-chosen-shadow); }
