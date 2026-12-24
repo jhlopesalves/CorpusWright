@@ -354,6 +354,57 @@
           "opsz": 20
         }
       }
+    },
+    {
+      "path": "website/assets/fonts/Newsreader.woff2",
+      "sha256": "136733b5573cfdc79a668b97b0c8e2deecf11eeaebfd6bfc2f17c9a5c4675ff1",
+      "source": "newsreader",
+      "upstreamPath": "ofl/newsreader/Newsreader[opsz,wght].ttf",
+      "upstreamSha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
+      "licenseFile": "website/assets/fonts/newsreader-OFL.txt",
+      "siteSubset": {
+        "cssFamily": "Newsreader",
+        "fontToolsVersion": "4.67.0",
+        "unicodes": "U+0020-007E,U+00A0-017F,U+02C9,U+03B2,U+2009,U+2010-2027,U+2070-2094,U+2150-215E,U+2212,U+2248,U+2264-2265,U+FB01-FB02",
+        "axes": {
+          "wght": [
+            400,
+            500
+          ]
+        }
+      }
+    },
+    {
+      "path": "website/assets/fonts/Newsreader-Italic.woff2",
+      "sha256": "4b348f46ea338e9a88be3c2630cfed54c34892c5a8c09e73f25b2cd4b46c389a",
+      "source": "newsreader",
+      "upstreamPath": "ofl/newsreader/Newsreader-Italic[opsz,wght].ttf",
+      "upstreamSha256": "796668611f80b64d5adf182fde3b6f29ed83b4e7cbec7b96937e84ac01364792",
+      "licenseFile": "website/assets/fonts/newsreader-OFL.txt",
+      "siteSubset": {
+        "cssFamily": "Newsreader",
+        "fontToolsVersion": "4.67.0",
+        "unicodes": "U+0020-007E,U+00A0-017F,U+02C9,U+03B2,U+2009,U+2010-2027,U+2070-2094,U+2150-215E,U+2212,U+2248,U+2264-2265,U+FB01-FB02",
+        "axes": {
+          "wght": [
+            400,
+            500
+          ]
+        }
+      }
+    },
+    {
+      "path": "website/assets/fonts/Manrope.woff2",
+      "sha256": "b293ee858ff82f68d18952c397aa35f75481d50f9f178fc79ab996d44d662805",
+      "source": "wrightGoogleFonts",
+      "upstreamPath": "ofl/manrope/Manrope[wght].ttf",
+      "upstreamSha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+      "licenseFile": "website/assets/fonts/manrope-OFL.txt",
+      "siteSubset": {
+        "cssFamily": "Manrope",
+        "fontToolsVersion": "4.67.0",
+        "unicodes": "U+0020-007E,U+00A0-017F,U+02C9,U+03B2,U+2009,U+2010-2027,U+2070-2094,U+2150-215E,U+2212,U+2248,U+2264-2265,U+FB01-FB02"
+      }
     }
   ]
 }

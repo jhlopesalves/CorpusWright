@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{address}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CorpusWright">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{address}}">
+<script>
+(function () {
+  var kept;
+  try { kept = localStorage.getItem('theme'); } catch (error) { /* The system's theme is used. */ }
+  document.documentElement.dataset.theme = kept || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+</script>
+<link rel="icon" href="assets/icon-32.png">
+<link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+{{styles}}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap bar">
+  <a class="brand" href="{{home}}"><img src="assets/icon.png" alt="" width="36" height="36">CorpusWright</a>
+  <nav aria-label="Main">
+{{navigation}}
+  </nav>
+  <a class="quiet" href="#download">Download</a>
+  <button class="theme" type="button" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button>
+</header>
+
+<main id="main" class="{{main class}}" tabindex="-1">
+{{main}}
+</main>
+
+<footer class="foot">
+  <div class="wrap axis">
+    <div>
+      <a class="brand" href="{{home}}"><img src="assets/icon.png" alt="" width="28" height="28">CorpusWright</a>
+      <p class="credit">Created and maintained by <a href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
+    </div>
+    <div class="parts">
+      <section><h2>Guide</h2><ul><li><a href="#new-project">Projects</a></li><li><a href="#texts">Preparation</a></li><li><a href="#corpus-profile">Corpus, Words and Search</a></li></ul></section>
+      <section><h2>Methods</h2><ul><li><a href="#frequency">Counts and distribution</a></li><li><a href="#lexical-diversity">Vocabulary</a></li><li><a href="#corpus-design">Design and interpretation</a></li><li><a href="#references">References</a></li></ul></section>
+      <section><h2>About</h2><ul><li><a href="#origin">Origin</a></li><li><a href="#contact">Contact</a></li><li><a href="#citation">Citation</a></li><li><a href="#corpus-credits">Corpus credits</a></li></ul></section>
+      <section><h2>Source</h2><ul><li><a href="https://github.com/jhlopesalves/CorpusWright">Repository</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li></ul></section>
+    </div>
+  </div>
+</footer>
+
+<dialog aria-label="Enlarged picture"><button class="quiet" type="button">Close</button><div></div></dialog>
+<script src="assets/site.js"></script>
+</body>
+</html>
