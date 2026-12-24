@@ -27,6 +27,8 @@
 @import "./styles/features/analyse.css";
 @import "./styles/features/corpus.css";
 @import "./styles/features/corpus-figures.css";
+@import "./styles/features/analysis-views.css";
+@import "./styles/features/text-choice.css";
 @import "./styles/features/frequency.css";
 @import "./styles/features/concordance.css";
 @import "./styles/features/sources-and-preview.css";

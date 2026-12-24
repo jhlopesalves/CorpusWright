@@ -30,3 +30,9 @@ export function spread(value: string): number {
   }
   return ((hash >>> 0) % 9973) / 9973;
 }
+
+/** A share as a rate per so many tokens. Large rates need no decimals. */
+export function rate(share: number, tokens: number): string {
+  const value = share * tokens;
+  return value >= 100 ? whole(value) : value.toFixed(value >= 10 ? 1 : 2);
+}

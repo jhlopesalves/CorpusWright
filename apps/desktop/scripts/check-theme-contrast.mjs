@@ -30,8 +30,11 @@ const corpusChecks = [
   ...["ink", "soft", "accent", "quality", "length", "vocabulary", "frequency", "dispersion", "exclusion"].map(role => ({
     label: `corpus ${role} on the page`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-surface", min: 4.5,
   })),
-  ...["ink", "soft", "exclusion"].map(role => ({
+  ...["ink", "soft", "accent", "exclusion"].map(role => ({
     label: `corpus ${role} on a hovered row`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-wash", min: 4.5,
+  })),
+  ...["ink", "soft", "accent"].map(role => ({
+    label: `corpus ${role} on a chosen control`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-accent-wash", min: 4.5,
   })),
   { label: "corpus button text", fg: "--cw-corpus-surface", bg: "--cw-corpus-accent", min: 4.5 },
   ...Array.from({ length: 10 }, (_, step) => ({
@@ -100,6 +103,8 @@ const frameChecks = [
     { label: `frame menu focus on ${ground}`, fg: "--cw-frame-menu-focus", bg: `--cw-frame-${ground}`, min: 3 },
   ]),
   { label: "frame menu secondary text", fg: "--cw-frame-menu-muted", bg: "--cw-frame-menu", min: 4.5 },
+  { label: "frame menu secondary text on menu-hover", fg: "--cw-frame-menu-muted", bg: "--cw-frame-menu-hover", min: 4.5 },
+  { label: "chosen texts on the bar", fg: "--cw-frame-bar", bg: "--cw-frame-current-line", min: 4.5 },
 ];
 
 const componentChecks = [
