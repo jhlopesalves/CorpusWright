@@ -41,7 +41,7 @@ export const CONCORDANCE_COLLOCATION_NOT_COMPUTED_MESSAGE =
   "The collocate profile has not been computed yet.";
 export const CONCORDANCE_COLLOCATION_STALE_MESSAGE =
   "Update the collocate profile for the current query.";
-export const DEFAULT_CONCORDANCE_COLLOCATION_MEASURE: ConcordanceCollocationMeasure = "mi";
+export const DEFAULT_CONCORDANCE_COLLOCATION_MEASURE: ConcordanceCollocationMeasure = "g2";
 export const DEFAULT_CONCORDANCE_COLLOCATION_SORT_KEY: ConcordanceCollocationSortKey = "association";
 export const DEFAULT_CONCORDANCE_COLLOCATION_SORT_DIRECTION: SortDirection = "desc";
 
@@ -303,7 +303,7 @@ export function concordanceMiddleEllipsis(value: string, maximumLength = 28): st
 export function concordanceCollocationMeasureLabel(
   measure: ConcordanceCollocationMeasure,
 ): string {
-  return CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.find((option) => option.value === measure)?.label ?? "Inactive window-slot score";
+  return CONCORDANCE_COLLOCATION_MEASURE_OPTIONS.find((option) => option.value === measure)?.label ?? measure;
 }
 
 export type ConcordanceStrengthDirection = "negative" | "zero" | "positive" | "nonNegative";
@@ -668,8 +668,6 @@ export function concordanceCollocationScore(
       return row.zScore;
     case "g2":
       return row.g2;
-    case "logDice":
-      return row.logDice;
     case "logRatio":
       return row.logRatio;
   }

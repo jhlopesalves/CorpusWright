@@ -227,7 +227,7 @@ assert(
     && html.includes('id="concordance-collocation-hide-stopwords"'),
   "Concordance should expose collocation controls",
 );
-for (const label of ["Collocate", "Near query", "O11", "Corpus frequency", "f_c", "Association: MI"]) {
+for (const label of ["Collocate", "Near query", "O11", "Corpus frequency", "f_c", "Association: G² (window table)"]) {
   assert(html.includes(label), `Collocation table should render ${label}`);
 }
 assert(
@@ -1037,8 +1037,8 @@ assert(
   "Concordance should fit at ordinary widths and reserve horizontal scrolling for the narrow fallback while retaining visible non-colour cues",
 );
 
-assert(!html.includes('<option value="logDice"'), "The inactive slot score must not remain in the association selector");
-assert(html.includes('<option value="mi" selected>MI</option>'), "The static selector and model must share the MI default");
+assert(!html.includes('<option value="logDice"'), "A measure the core does not have must not be in the association selector");
+assert(html.includes('<option value="g2" selected>G² (window table)</option>'), "The static selector and model must share the G² default");
 
 assert(
   !styles.includes(".analysis-reading-status-dot")

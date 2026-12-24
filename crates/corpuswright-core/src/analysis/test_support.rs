@@ -132,14 +132,6 @@ pub(super) fn assert_close(actual: f64, expected: f64) {
     );
 }
 
-pub(super) fn assert_close_4dp(actual: Option<f64>, expected: f64) {
-    let actual = actual.expect("score should be present");
-    assert!(
-        (actual - expected).abs() < 0.00005,
-        "expected {actual:.4} to be close to {expected:.4}"
-    );
-}
-
 pub(super) fn concordance_document(index: usize, name: &str, text: &str) -> ConcordanceDocument {
     ConcordanceDocument {
         document_index: index,
@@ -248,7 +240,7 @@ pub(super) fn collocation_query(query: &str) -> ConcordanceCollocationQuery {
         min_cooccurrence: 1,
         min_collocate_frequency: 1,
         hide_stopwords: false,
-        sort_measure: ConcordanceCollocationMeasure::LogDice,
+        sort_measure: ConcordanceCollocationMeasure::G2,
         sort_key: ConcordanceCollocationSortKey::Association,
         sort_direction: SortDirection::Desc,
         limit: 100,

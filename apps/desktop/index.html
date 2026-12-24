@@ -547,12 +547,12 @@
                     </label>
                     <label class="concordance-collocation-measure-field" for="concordance-collocation-measure">
                       <span>Measure</span>
-                      <select id="concordance-collocation-measure" title="Association ranking from window-event counts and selected-corpus frequencies; formulas and limits are defined in Methods.">
-                        <option value="mi" selected>MI</option>
+                      <select id="concordance-collocation-measure" title="Association ranking from the tokens in the windows and their frequencies in the selected files; formulas and limits are defined in Methods.">
+                        <option value="mi">MI</option>
                         <option value="mi3">MI³</option>
                         <option value="tScore">t-score</option>
                         <option value="zScore">z-score</option>
-                        <option value="g2">G² (window table)</option>
+                        <option value="g2" selected>G² (window table)</option>
                         <option value="logRatio">log ratio (window)</option>
                       </select>
                     </label>
@@ -591,7 +591,7 @@
                           <th>Collocate</th>
                           <th title="Co-occurrences within the selected span; O11">Near query <span class="concordance-collocation-heading-sublabel">O11</span></th>
                           <th title="Total frequency of the collocate in scope; f_c">Corpus frequency <span class="concordance-collocation-heading-sublabel">f_c</span></th>
-                          <th>Association: MI</th>
+                          <th>Association: G² (window table)</th>
                           <th>
                             <span class="concordance-position-heading">
                               <span>Position</span>
