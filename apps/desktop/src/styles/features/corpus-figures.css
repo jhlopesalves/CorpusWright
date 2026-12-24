@@ -1,0 +1,589 @@
+/* The five parts of the corpus profile: findings, measures, figures, tables of texts and lists of words. */
+.corpus-part,
+.corpus-fact {
+  color: var(--corpus-part-colour);
+}
+
+.corpus-view [data-part="quality"] {
+  --corpus-part-colour: var(--cw-corpus-quality);
+}
+
+.corpus-view [data-part="length"] {
+  --corpus-part-colour: var(--cw-corpus-length);
+}
+
+.corpus-view [data-part="vocabulary"] {
+  --corpus-part-colour: var(--cw-corpus-vocabulary);
+}
+
+.corpus-view [data-part="frequency"] {
+  --corpus-part-colour: var(--cw-corpus-frequency);
+}
+
+.corpus-view [data-part="dispersion"] {
+  --corpus-part-colour: var(--cw-corpus-dispersion);
+}
+
+.corpus-part {
+  container: corpus-part / inline-size;
+  padding: 22px 0 clamp(52px, 6vw, 88px);
+  border-top: 3px solid var(--corpus-part-colour);
+}
+
+.corpus-part > * {
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-part > h3 {
+  color: var(--corpus-part-colour);
+  font-size: var(--cw-type-corpus-chapter-size);
+  line-height: 1.1;
+}
+
+.corpus-finding {
+  max-width: 46em;
+  margin-top: 10px;
+  font-family: var(--cw-font-reading);
+  font-size: var(--cw-type-corpus-finding-size);
+  font-weight: var(--cw-weight-regular);
+  line-height: 1.42;
+}
+
+.corpus-part > dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px clamp(26px, 3.4vw, 54px);
+  margin-top: 24px;
+}
+
+.corpus-part dt {
+  min-height: 24px;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-note-size);
+  line-height: 24px;
+}
+
+.corpus-part dd {
+  font-family: var(--cw-font-reading);
+  font-size: var(--cw-type-corpus-figure-number-size);
+  font-weight: var(--cw-weight-regular);
+  line-height: 1.25;
+}
+
+.corpus-term {
+  min-height: 24px;
+  text-decoration: underline dotted 1.5px;
+  text-underline-offset: 4px;
+}
+
+.corpus-term:hover {
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-term[aria-expanded="true"] {
+  color: var(--cw-corpus-accent);
+  text-decoration-style: solid;
+}
+
+.corpus-figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  column-gap: clamp(32px, 4vw, 64px);
+  margin-top: 34px;
+  margin-bottom: calc(-1 * clamp(38px, 4vw, 56px));
+}
+
+/* The title, the drawing, the caption and the table of what stands side by side share four rows. */
+.corpus-figures > * {
+  grid-row: span 4;
+  margin-bottom: clamp(38px, 4vw, 56px);
+}
+
+@container corpus-part (min-width: 900px) {
+  .corpus-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.corpus-figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+}
+
+.corpus-figure > header {
+  container: corpus-figure / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  column-gap: 16px;
+  padding: 4px 0;
+  margin-bottom: 8px;
+}
+
+/* The first line is as high with a control in it as without one. */
+.corpus-figure > header > h4,
+.corpus-figure > header > .corpus-figure-buttons {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.corpus-figure h4,
+.corpus-list h4 {
+  font-family: var(--cw-font-chrome);
+  font-size: var(--cw-type-corpus-figure-title-size);
+  font-weight: var(--cw-weight-semibold);
+  line-height: 1.3;
+}
+
+.corpus-figure-buttons {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-left: auto;
+  font-size: var(--cw-type-corpus-control-size);
+}
+
+/* Three buttons leave no room for the views of a narrow figure, which go under its title. */
+@container corpus-figure (max-width: 660px) {
+  .corpus-figure:has(> .corpus-texts) > header > .corpus-choice {
+    order: 1;
+  }
+}
+
+.corpus-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--cw-corpus-soft);
+  cursor: pointer;
+  font-size: var(--cw-type-corpus-control-size);
+}
+
+.corpus-check input {
+  display: grid;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  border: 1.6px solid var(--cw-corpus-soft);
+  border-radius: 5px;
+  appearance: none;
+  cursor: pointer;
+  place-items: center;
+}
+
+.corpus-check input:checked {
+  border-color: var(--cw-corpus-accent);
+  background: var(--cw-corpus-accent);
+}
+
+.corpus-check input:checked::after {
+  width: 5px;
+  height: 10px;
+  border: solid var(--cw-corpus-surface);
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(43deg) translate(-1px, -1px);
+}
+
+.corpus-choice {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--cw-corpus-wash);
+  font-size: var(--cw-type-corpus-note-size);
+  font-weight: var(--cw-weight-semibold);
+}
+
+.corpus-choice-item {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  color: var(--cw-corpus-soft);
+  white-space: nowrap;
+}
+
+.corpus-choice-item:hover {
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-choice-item[aria-pressed="true"] {
+  background: var(--cw-corpus-surface);
+  box-shadow: 0 1px 3px var(--cw-corpus-chosen-shadow);
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-plot-area {
+  position: relative;
+}
+
+.corpus-figure.is-waiting .corpus-plot-area {
+  min-height: calc(320px * var(--cw-font-scale));
+}
+
+.corpus-plot {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  color: var(--corpus-part-colour);
+}
+
+.corpus-figure figcaption {
+  max-width: 62ch;
+  margin-top: 10px;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-note-size);
+  line-height: 1.5;
+}
+
+.corpus-error {
+  max-width: 62ch;
+  color: var(--cw-corpus-soft);
+  overflow-wrap: anywhere;
+}
+
+/* Marks. */
+.corpus-plot text {
+  fill: var(--cw-corpus-soft);
+  font-family: var(--cw-font-chrome);
+  font-size: var(--cw-type-corpus-tick-size);
+  font-variant-numeric: normal;
+  font-weight: var(--cw-weight-medium);
+}
+
+.corpus-gridline {
+  stroke: var(--cw-corpus-line);
+}
+
+.corpus-axis {
+  stroke: var(--cw-corpus-axis);
+}
+
+.corpus-ink {
+  fill: currentColor;
+  fill-opacity: 0.82;
+}
+
+.corpus-ink.is-soft {
+  fill-opacity: 0.5;
+}
+
+.corpus-ink.has-chosen {
+  fill-opacity: 0.35;
+}
+
+.corpus-ink .is-chosen {
+  fill-opacity: 1;
+}
+
+.corpus-curve {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.corpus-curve.is-thin {
+  stroke-width: 1.2;
+}
+
+.corpus-area {
+  fill: currentColor;
+  fill-opacity: 0.13;
+}
+
+.corpus-dot {
+  fill: currentColor;
+}
+
+.corpus-fit {
+  fill: none;
+  stroke: var(--cw-corpus-soft);
+  stroke-dasharray: 6 5;
+  stroke-width: 1.6;
+}
+
+.corpus-median {
+  stroke: var(--cw-corpus-ink);
+  stroke-width: 2;
+}
+
+.corpus-plot .corpus-say {
+  fill: var(--cw-corpus-ink);
+  font-size: var(--cw-type-corpus-label-size);
+  font-weight: var(--cw-weight-semibold);
+}
+
+.corpus-plot .corpus-say.is-fitted {
+  fill: var(--cw-corpus-soft);
+}
+
+.corpus-plot .corpus-word {
+  fill: var(--cw-corpus-ink);
+  font-family: var(--cw-font-corpus);
+  font-size: var(--cw-type-corpus-figure-word-size);
+  font-weight: var(--cw-weight-regular);
+}
+
+.corpus-plot .corpus-row {
+  fill: var(--cw-corpus-ink);
+  font-weight: var(--cw-weight-semibold);
+}
+
+.corpus-plot .has-halo {
+  paint-order: stroke;
+  stroke: var(--cw-corpus-surface);
+  stroke-linejoin: round;
+  stroke-width: 4px;
+}
+
+.corpus-band-range,
+.corpus-band-middle {
+  stroke: currentColor;
+}
+
+.corpus-band-range {
+  stroke-width: 2;
+}
+
+.corpus-band-middle {
+  stroke-width: 9;
+}
+
+.corpus-band-random {
+  stroke: var(--cw-corpus-ink);
+  stroke-width: 2.4;
+}
+
+.corpus-band-median {
+  fill: var(--cw-corpus-surface);
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+
+.corpus-dp-0 { color: var(--cw-corpus-dispersion-0); }
+.corpus-dp-1 { color: var(--cw-corpus-dispersion-1); }
+.corpus-dp-2 { color: var(--cw-corpus-dispersion-2); }
+.corpus-dp-3 { color: var(--cw-corpus-dispersion-3); }
+.corpus-dp-4 { color: var(--cw-corpus-dispersion-4); }
+.corpus-dp-5 { color: var(--cw-corpus-dispersion-5); }
+.corpus-dp-6 { color: var(--cw-corpus-dispersion-6); }
+.corpus-dp-7 { color: var(--cw-corpus-dispersion-7); }
+.corpus-dp-8 { color: var(--cw-corpus-dispersion-8); }
+.corpus-dp-9 { color: var(--cw-corpus-dispersion-9); }
+
+/* Texts behind a figure. */
+.corpus-texts {
+  margin-top: 18px;
+  font-size: var(--cw-type-corpus-control-size);
+}
+
+.corpus-texts table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.corpus-texts th,
+.corpus-texts td {
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--cw-corpus-line);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corpus-texts th {
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-label-size);
+  font-weight: var(--cw-weight-semibold);
+}
+
+.corpus-texts th:first-child {
+  width: 46%;
+}
+
+.corpus-texts .is-number {
+  padding-right: 0;
+  padding-left: 8px;
+  text-align: right;
+}
+
+.corpus-texts .corpus-text-name {
+  font-family: var(--cw-font-corpus);
+  font-size: var(--cw-type-corpus-entry-size);
+  font-weight: var(--cw-weight-regular);
+}
+
+.corpus-texts .corpus-open-text {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  min-height: 24px;
+  color: var(--cw-corpus-ink);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corpus-texts .corpus-open-text:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.corpus-open-text:focus-visible {
+  outline-offset: -2px;
+}
+
+.corpus-sort::after {
+  content: " ↓";
+}
+
+[aria-sort="ascending"] > .corpus-sort::after {
+  content: " ↑";
+}
+
+.corpus-sort:hover {
+  color: var(--cw-corpus-ink);
+}
+
+.corpus-sort:focus-visible {
+  outline-offset: -2px;
+}
+
+.corpus-texts-filter,
+.corpus-texts-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 32px;
+}
+
+.corpus-texts-pages {
+  margin-top: 8px;
+  color: var(--cw-corpus-soft);
+}
+
+/* Lists. */
+.corpus-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px clamp(20px, 2.6vw, 40px);
+}
+
+@container corpus-part (max-width: 460px) {
+  .corpus-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.corpus-list p {
+  max-width: 60ch;
+  margin-top: 6px;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-corpus-note-size);
+  line-height: 1.5;
+}
+
+.corpus-list .corpus-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  max-width: none;
+  margin: 12px 0 0 -9px;
+}
+
+.corpus-words .corpus-word {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--cw-corpus-ink);
+  font-family: var(--cw-font-corpus);
+  font-size: var(--cw-type-corpus-word-size);
+  font-variant-numeric: normal;
+  font-weight: var(--cw-weight-regular);
+  line-height: 36px;
+  overflow-wrap: anywhere;
+}
+
+.corpus-words .corpus-word:hover {
+  background: var(--cw-corpus-wash);
+}
+
+.corpus-words small {
+  color: var(--cw-corpus-soft);
+  font-family: var(--cw-font-chrome);
+  font-size: var(--cw-type-corpus-tick-size);
+  font-weight: var(--cw-weight-medium);
+}
+
+.corpus-list ol {
+  margin-top: 10px;
+  list-style: none;
+}
+
+.corpus-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--cw-corpus-line);
+  font-family: var(--cw-font-corpus);
+  font-size: var(--cw-type-corpus-entry-size);
+  font-weight: var(--cw-weight-regular);
+  line-height: 1.35;
+}
+
+.corpus-list li span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corpus-list li b {
+  flex: none;
+  font-variant-numeric: normal;
+  font-family: var(--cw-font-chrome);
+  font-size: var(--cw-type-corpus-control-size);
+  font-weight: var(--cw-weight-medium);
+  line-height: 1.65;
+}
+
+/* Out of sight, with the fonts that a file can count on in other programs. */
+.corpus-file {
+  --cw-font-chrome: Arial, Helvetica, sans-serif;
+  --cw-font-reading: Georgia, "Times New Roman", serif;
+  position: absolute;
+  inset: 0 auto auto -100000px;
+  visibility: hidden;
+  font-family: var(--cw-font-chrome);
+  pointer-events: none;
+}
+
+.corpus-file-page {
+  fill: var(--cw-corpus-surface);
+}
+
+.corpus-plot .corpus-file-title {
+  fill: var(--cw-corpus-ink);
+  font-size: var(--cw-type-corpus-figure-title-size);
+  font-weight: var(--cw-weight-semibold);
+}
+
+@media (max-width: 620px) {
+  .corpus-part > h3 {
+    font-size: var(--cw-type-corpus-heading-size);
+  }
+}

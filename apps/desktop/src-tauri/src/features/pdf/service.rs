@@ -66,16 +66,16 @@ pub(crate) struct MaterializedOcrPage {
 pub(crate) fn pdf_intake_method_label(options: PdfExtractionOptions) -> String {
     match options.text_source {
         PdfTextSource::EmbeddedText => match options.strategy {
-            PdfEmbeddedTextStrategy::PdfiumFlat => "embedded text".to_string(),
+            PdfEmbeddedTextStrategy::PdfiumFlat => "Embedded text".to_string(),
             PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn => {
-                "layout-aware embedded text".to_string()
+                "Embedded text, ordered by layout".to_string()
             }
             PdfEmbeddedTextStrategy::PdfiumVisualColumnsExperimental => {
-                "experimental visual columns".to_string()
+                "Embedded text, ordered by columns".to_string()
             }
         },
-        PdfTextSource::Ocr => "legacy mixed OCR route".to_string(),
-        PdfTextSource::ForceOcr => "full OCR all pages".to_string(),
+        PdfTextSource::Ocr => "Embedded text and OCR".to_string(),
+        PdfTextSource::ForceOcr => "OCR of all pages".to_string(),
     }
 }
 

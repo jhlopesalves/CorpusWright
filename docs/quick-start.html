@@ -1,148 +1,168 @@
-<!doctype html>
-<html lang="en-GB">
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Install CorpusWright and follow the preparation, analysis and concordance workflow.">
-  <title>Guide: CorpusWright</title>
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="CorpusWright">
-  <meta property="og:title" content="Guide: CorpusWright">
-  <meta property="og:description" content="Install CorpusWright and follow the preparation, analysis and concordance workflow.">
-  <meta property="og:url" content="https://jhlopesalves.com/CorpusWright/quick-start.html">
-  <meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Guide: CorpusWright">
-  <meta name="twitter:description" content="Install CorpusWright and follow the preparation, analysis and concordance workflow.">
-  <meta name="twitter:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta name="twitter:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <link rel="stylesheet" href="assets/site.css">
-  <link rel="icon" href="assets/icon-32.png">
-  <script>
-    (function() {
-      let savedTheme;
-      try { savedTheme = localStorage.getItem('theme'); } catch { /* Use the system theme when storage is unavailable. */ }
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', savedTheme || systemTheme);
-    })();
-  </script>
-  <script src="assets/theme.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide: CorpusWright</title>
+<meta name="description" content="Projects, corpus preparation, analysis and searches.">
+<link rel="canonical" href="https://jhlopesalves.com/CorpusWright/quick-start.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CorpusWright">
+<meta property="og:title" content="Guide: CorpusWright">
+<meta property="og:description" content="Projects, corpus preparation, analysis and searches.">
+<meta property="og:url" content="https://jhlopesalves.com/CorpusWright/quick-start.html">
+<meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
+<meta property="og:image:alt" content="CorpusWright, with the map of a corpus: each type by frequency and dispersion.">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+(function () {
+  var kept;
+  try { kept = localStorage.getItem('theme'); } catch (error) { /* The system's theme is used. */ }
+  document.documentElement.dataset.theme = kept || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+</script>
+<link rel="icon" href="assets/icon-32.png">
+<link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reading.css">
 </head>
 <body>
-  <a class="skip-link" href="#top">Skip to content</a>
-<header class="site-header">
-  <div class="shell nav">
-    <a class="brand" href="index.html"><img class="mark" src="assets/icon-32.png" alt="" width="24" height="24"> CorpusWright</a>
-    <nav class="nav-links" aria-label="Primary">
-      <div class="nav-pages">
-        <a aria-current="page" href="quick-start.html">Guide</a>
-        <a href="concepts/overview.html">Methods</a>
-        <a href="about.html">About</a>
-      </div>
-      <div class="nav-actions">
-        <a href="https://github.com/jhlopesalves/CorpusWright">GitHub</a>
-        <a class="nav-cta" href="https://github.com/jhlopesalves/CorpusWright/releases">Download</a>
-        <button class="theme-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 2a10 10 0 0 1 0 20Z" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
-      </div>
-    </nav>
-  </div>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap bar">
+  <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="36" height="36">CorpusWright</a>
+  <nav aria-label="Main">
+    <a href="quick-start.html" aria-current="page">Guide</a>
+    <a href="concepts/overview.html">Methods</a>
+    <a href="about.html">About</a>
+  </nav>
+  <a class="quiet" href="index.html#download">Download</a>
+  <button class="theme" type="button" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button>
 </header>
 
-<main id="top" tabindex="-1">
-  <section class="section page-intro">
-    <div class="shell">
-      <div class="section-lead">
-        <h1>Getting started with CorpusWright</h1>
-        <p class="lede">Installation, corpus preparation, analysis and concordancing.</p>
-      </div>
-    </div>
-  </section>
-  <section class="section">
-    <div class="shell narrow">
-      <h2>Install a release build</h2>
-      <p>Open GitHub Releases and choose a package for your computer. The public prerelease includes separate packages for Apple silicon, Intel macOS, Windows x64 and Linux x86_64 (<code>.deb</code> for Ubuntu 22.04 or 24.04, installed with <code>sudo apt install ./file.deb</code>). The macOS builds are signed ad hoc, and the Windows and Linux packages are unsigned, so your system may show a warning before the first launch.</p>
-      <div class="actions">
-        <a class="btn primary" href="https://github.com/jhlopesalves/CorpusWright/releases">Download latest alpha</a>
-      </div>
-      <p class="text-link muted">CorpusWright is a public alpha. Interfaces, project formats and behaviour may change. Keep original sources and backups of project data.</p>
-    </div>
-  </section>
-  <section class="section">
-    <div class="shell narrow">
-      <h2>Basic workflow</h2>
-      <h3>Prepare the text</h3>
-      <ol class="workflow-steps">
-        <li><strong>Create or open a project.</strong> Choose a project folder for its source inventory and saved settings.</li>
-        <li><strong>Add sources in Prepare.</strong> Select Prepare in the left rail. In the Sources pane, use Add sources → Add files or Add folder, then review the Import sources dialog. For PDFs that need extraction, select them and use Selected actions → Extract text / OCR.</li>
-        <li><strong>Review the text and cleaning.</strong> Select a source to compare Original Text with Processed Text. Review warnings and use Cleaning settings, the Repeated Artefact Finder or the Custom removals tab where needed. Check the processed preview after changing rules.</li>
-      </ol>
-      <figure class="guide-figure">
-        <a href="assets/screenshots/corpuswright-prepare.png"><img src="assets/screenshots/corpuswright-prepare.png" alt="Prepare with a synthetic source selected, Original Text visible and cleaning controls above the preview." width="1440" height="1000" loading="lazy"></a>
-        <figcaption>Prepare: select a source to inspect its text. GUI demonstration corpus; select the image to view it at full size.</figcaption>
-      </figure>
-      <h3>Inspect Corpus overview</h3>
-      <ol class="workflow-steps" start="4">
-        <li><strong>Open Analyse and build the counts.</strong> Select Build surface analysis. Surface analysis uses word-form tokens rather than lemma- or POS-based annotation. Standard analysis keys are NFC-normalised and lowercased. The application uses processed text where available and reports any source-text fallback; check that input before interpreting a result.</li>
-        <li><strong>Read Corpus overview.</strong> Select Corpus overview in the Analysis tools rail. Check the included documents and token counts, then inspect document lengths, dispersion and vocabulary structure. Frequency list sits in the same rail and shows forms, counts, rates, range and DP.</li>
-      </ol>
-      <figure class="guide-figure">
-        <a href="assets/screenshots/corpuswright-overview.png"><img src="assets/screenshots/corpuswright-overview.png" alt="Analyse with Corpus overview selected in the Analysis tools rail and its Lexical spectrum plot visible." width="1440" height="1000" loading="lazy"></a>
-        <figcaption>Analyse → Corpus overview: the Lexical spectrum describes the frequency classes of the GUI demonstration vocabulary.</figcaption>
-      </figure>
-      <h3>Use Concordance and export prepared text</h3>
-      <ol class="workflow-steps" start="6">
-        <li><strong>Select Concordance within Analyse.</strong> Enter a word or phrase under Surface word or phrase and select Search. The Concordance lines panel displays key-word-in-context (KWIC) rows. Collocates and Distribution appear below it. Select a line to open its document context.</li>
-        <li><strong>Export the prepared text.</strong> Use Menu → File → Export cleaned corpus… to retain cleaned text, preparation settings, checksums and warnings. The Export stage in the left rail is marked Coming later.</li>
-      </ol>
-      <p>Use Appearance at the foot of the rail to choose Wright or High contrast and set the reading font, monospace font and font size.</p>
-      <p>For definitions and interpretation, turn to <a href="concepts/overview.html">Methods &amp; measures</a>.</p>
-    </div>
-  </section>
-  <section class="section">
-    <div class="shell narrow">
-      <h2>Supported source formats</h2>
-      <p>CorpusWright imports plain text (TXT), HTML/HTM, DOCX and PDF. PDF extraction can use embedded text or OCR; the result depends on source quality and the selected extraction route. Review the extracted text before using its counts in research.</p>
-      <p>CorpusWright processes corpus files on your computer. It does not upload them to a hosted analysis service.</p>
-      <details class="build-details" id="build-from-source">
-        <summary>Building from source</summary>
-        <p>A development checkout needs Rust, Node.js and the platform dependencies for Tauri. The <a href="https://github.com/jhlopesalves/CorpusWright">repository</a> holds the implementation and build tooling.</p>
-        <pre class="code"><code>git clone https://github.com/jhlopesalves/CorpusWright.git
-cd CorpusWright/apps/desktop
+<main id="main" class="wrap" tabindex="-1">
+<header class="head axis"><h1>Guide</h1><p class="lede">Projects, corpus preparation, analysis and searches.</p></header>
+<div class="doc axis"><nav class="contents" aria-label="Contents"><details open><summary>Contents</summary><h2>Projects</h2><ul><li><a href="#new-project">New project</a></li><li><a href="#file-formats">File formats</a></li></ul>
+<h2>Prepare</h2><ul><li><a href="#texts">Texts</a></li><li><a href="#repeated-passages">Repeated passages</a></li><li><a href="#cleaning-rules">Cleaning rules</a></li><li><a href="#analysis">Analysis</a></li></ul>
+<h2>Corpus, Words and Search</h2><ul><li><a href="#corpus-profile">Corpus</a></li><li><a href="#frequency-list">Words</a></li><li><a href="#concordance">Lines</a></li><li><a href="#collocates">Collocates</a></li><li><a href="#dispersion-by-text">Dispersion by text</a></li></ul>
+<h2>Files</h2><ul><li><a href="#cleaned-corpus">Cleaned corpus</a></li></ul>
+<h2>Application</h2><ul><li><a href="#settings">Settings</a></li><li><a href="#source-build">Build from source</a></li></ul></details></nav><div class="text">
+<section id="new-project"><h2>New project</h2>
+<p>A project starts from a folder or from separate files. It has a name, a language and an optional description. The language determines the list of stopwords and the model for lemmas and parts of speech.</p>
+<p>When the files come from several folders, each folder becomes a subcorpus. A corpus in a single folder has none.</p>
+<p>The list of files, the exclusions and the cleaning rules are stored in the project folder. Source files stay in place and are never modified.</p>
+<button class="shot start" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/start-light.webp" width="2240" height="848" loading="lazy" alt="New project, with an area for files or a folder and the list of projects."><img class="in-dark" src="assets/pictures/start-dark.webp" width="2240" height="848" loading="lazy" alt="New project, with an area for files or a folder and the list of projects."></button>
+</section>
+<section id="file-formats"><h2>File formats</h2>
+<table class="facts"><thead><tr><th scope="col">Format</th><th scope="col">Text extracted</th></tr></thead><tbody>
+<tr><th scope="row">Plain text <small>.txt</small></th><td>The whole file, in UTF-8 or Windows-1252.</td></tr>
+<tr><th scope="row">HTML <small>.html, .htm</small></th><td>The text with its markup, which can be removed.</td></tr>
+<tr><th scope="row">Word <small>.docx</small></th><td>The body text. Headers, footers, notes, comments and tables of contents can be excluded.</td></tr>
+<tr><th scope="row">PDF <small>.pdf</small></th><td>The embedded text, or OCR for scanned pages. The result depends on the quality of the source and on the extraction chosen.</td></tr>
+</tbody></table>
+<p>When PDF files are added, they are grouped by what they contain, and each group has its extraction method: embedded text, embedded text ordered by layout, or OCR of all pages. The extraction runs in the background, and each text is available as soon as it is ready.</p>
+</section>
+<section id="texts"><h2>Texts</h2>
+<p>The list gives each text with its number of tokens and a strip that represents it from start to end. Outlined segments are candidates for exclusion, and filled segments are excluded.</p>
+<p>The selected text appears beside the list in two versions. The original text shows the exclusions struck through. The processed text is the one that the analysis reads.</p>
+<button class="shot texts" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/texts-light.webp" width="2680" height="1722" loading="lazy" alt="Prepare, with fourteen books in two subcorpora and the original text of the first."><img class="in-dark" src="assets/pictures/texts-dark.webp" width="2680" height="1722" loading="lazy" alt="Prepare, with fourteen books in two subcorpora and the original text of the first."></button>
+</section>
+<section id="repeated-passages"><h2>Repeated passages</h2>
+<p>Lines that recur in at least three texts, or at least five times, are listed and grouped by probable type, such as notices and imprints, web boilerplate, running headers and footers, and page numbers. The minimum number of texts can be changed.</p>
+<p>These four types are candidates for exclusion. The classification is heuristic, and nothing is excluded until it is chosen. An exclusion applies to the lines where the passage was found; the same words elsewhere are retained.</p>
+<button class="shot prepare" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/prepare-light.webp" width="2680" height="1722" loading="lazy" alt="Repeated passages, with a notice of twenty lines excluded from fourteen texts."><img class="in-dark" src="assets/pictures/prepare-dark.webp" width="2680" height="1722" loading="lazy" alt="Repeated passages, with a notice of twenty lines excluded from fourteen texts."></button>
+</section>
+<section id="cleaning-rules"><h2>Cleaning rules</h2>
+<p>Each rule shows the number of lines it affects in the project, as if it were applied alone. Rules change the processed text only.</p>
+<table class="rules"><caption>Character normalisation</caption><tbody>
+<tr><th scope="row">Normalise Unicode</th><td>Canonical composition (NFC). Accents and case are preserved.</td></tr>
+<tr><th scope="row">Expand typographic ligatures</th><td>The single characters ﬁ and ﬂ become the letters fi and fl.</td></tr>
+<tr><th scope="row">Remove invisible characters</th><td>Soft hyphens, zero-width spaces, byte-order marks and control characters.</td></tr>
+<tr><th scope="row">Remove diacritics</th><td>Conflates distinct forms: Portuguese avó and avô both become avo.</td></tr>
+<tr><th scope="row">Convert to lower case</th><td>Also affects the concordance. Type counts are case-insensitive by default.</td></tr>
+</tbody></table>
+<table class="rules"><caption>Whitespace and line breaks</caption><tbody>
+<tr><th scope="row">Normalise whitespace</th><td>Trims lines and collapses repeated spaces and blank lines.</td></tr>
+<tr><th scope="row">Rejoin wrapped lines</th><td>Reconstructs paragraphs broken by a fixed line width. Paragraph boundaries are inferred.</td></tr>
+</tbody></table>
+<table class="rules"><caption>Line exclusion</caption><tbody>
+<tr><th scope="row">Page numbers</th><td>Lines consisting solely of a page label: 23, - 23 -, Page 23, xiv.</td></tr>
+<tr><th scope="row">Figure and table captions</th><td>Lines beginning with a caption label: Figure 1, Table 1, Tabela 1, Quadro 1.</td></tr>
+<tr><th scope="row">URLs</th><td>Lines consisting solely of a URL.</td></tr>
+<tr><th scope="row">Email addresses</th><td>Lines consisting solely of an email address.</td></tr>
+<tr><th scope="row">DOIs</th><td>Lines consisting solely of a DOI.</td></tr>
+<tr><th scope="row">Extraction and OCR noise</th><td>Symbol sequences, markup fragments and illegible lines.</td></tr>
+<tr><th scope="row">Source code</th><td>Code blocks extracted from PDF.</td></tr>
+<tr><th scope="row">Formulae</th><td>Displayed formulae extracted from PDF.</td></tr>
+</tbody></table>
+<p>When a project has HTML entities or line-break tags inside its lines, one more rule converts them to the characters that they represent. Custom exclusions remove a given string from every text. The rules can be saved to a file and loaded in another project.</p>
+<button class="shot cleaning" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/cleaning-light.webp" width="2680" height="1722" loading="lazy" alt="Cleaning rules, each with the number of lines affected."><img class="in-dark" src="assets/pictures/cleaning-dark.webp" width="2680" height="1722" loading="lazy" alt="Cleaning rules, each with the number of lines affected."></button>
+</section>
+<section id="analysis"><h2>Analysis</h2>
+<p>The analysis is built from the processed text and supplies the corpus profile, the frequency list and the searches. After a change in the texts, the exclusions or the rules, the last analysis stays on screen, marked as out of date, until it is built again.</p>
+</section>
+<section id="corpus-profile"><h2>Corpus</h2>
+<p>The map places every type with ten or more occurrences by frequency and dispersion. Below it are the subcorpora, with one point per text, and the corpus profile in five parts: extraction quality, text length, vocabulary, frequency and dispersion.</p>
+<p>Each figure can be saved as SVG and has a panel with its formula, the same formula with the values of the corpus, its calculation, its limits and its reference. The definitions are in <a href="concepts/overview.html">Methods and measures</a>.</p>
+<button class="shot corpus" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/corpus-light.webp" width="2240" height="1412" loading="lazy" alt="The frequency spectrum beside its method."><img class="in-dark" src="assets/pictures/corpus-dark.webp" width="2240" height="1412" loading="lazy" alt="The frequency spectrum beside its method."></button>
+</section>
+<section id="frequency-list"><h2>Words</h2>
+<p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and its rate in each subcorpus. It is grouped by word, lemma, part of speech or stem. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
+<p>The list is filtered by part of a word, by its beginning, by exact form or by regular expression, and by minimum frequency. Stopwords can be hidden, and the rate is given per million, per 100,000 or per 10,000 tokens.</p>
+<p>A type in the list opens its search. A lemma or a stem opens under its row, with its forms and the five texts with most occurrences; a part of speech opens in the same way, with its lemmas.</p>
+<p>Words and Search describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to both.</p>
+<button class="shot words" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/words-light.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords."><img class="in-dark" src="assets/pictures/words-dark.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords."></button>
+</section>
+<section id="concordance"><h2>Search: lines</h2>
+<p>A search takes a word or a phrase. Each line contains one occurrence, with the query aligned at the centre. The strip above the lines represents the corpus from start to end, with one mark per occurrence, or as density above 4,000 occurrences.</p>
+<p>Lines are sorted by left context, by right context or in corpus order, or by up to three positions chosen above them, from the third word on the left to the third on the right. The most frequent words on each side of the query filter the lines, and each line opens a longer passage of its text.</p>
+<button class="shot search" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/search-light.webp" width="2240" height="1440" loading="lazy" alt="Concordance of sort of, sorted by left context."><img class="in-dark" src="assets/pictures/search-dark.webp" width="2240" height="1440" loading="lazy" alt="Concordance of sort of, sorted by left context."></button>
+</section>
+<section id="collocates"><h2>Search: collocates</h2>
+<p>Collocates are the forms that occur near the query, by default within five tokens on each side. The window has from one to twenty tokens, on the left, on the right or on both sides. The plot gives the co-occurrences of each form and its log ratio. The list adds its position around the query and is ranked by one of six measures of association or by co-occurrences.</p>
+<p>Each collocate opens with its expected frequency, the six measures, the numbers from which they are calculated and its lines.</p>
+<p>The measures are defined in <a href="concepts/overview.html#collocation">Collocation</a>.</p>
+<button class="shot collocates" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/collocates-light.webp" width="2240" height="1440" loading="lazy" alt="Collocates of sort of, by frequency and log ratio, with the list ranked by G²."><img class="in-dark" src="assets/pictures/collocates-dark.webp" width="2240" height="1440" loading="lazy" alt="Collocates of sort of, by frequency and log ratio, with the list ranked by G²."></button>
+</section>
+<section id="dispersion-by-text"><h2>Search: dispersion</h2>
+<p>The figure gives the rate of the query in each text, by subcorpus. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
+<button class="shot spread" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/spread-light.webp" width="2240" height="1440" loading="lazy" alt="Rate of sort of in each text, by subcorpus."><img class="in-dark" src="assets/pictures/spread-dark.webp" width="2240" height="1440" loading="lazy" alt="Rate of sort of in each text, by subcorpus."></button>
+</section>
+<section id="cleaned-corpus"><h2>Cleaned corpus</h2>
+<p>The processed texts can be exported as plain text files. A record accompanies them, with the settings, the exclusions, the warnings and the SHA-256 checksums of the source and processed files.</p>
+</section>
+<section id="settings"><h2>Settings</h2>
+<p>Settings open beside the current screen, and each change applies at once: theme, contrast, text size and the typeface of the corpus. Charis SIL supplies the phonetic symbols that the chosen typeface lacks. The panel also lists the keyboard shortcuts, the version, the citation and the licences.</p>
+</section>
+<section id="source-build"><h2><span id="build-from-source"></span>Build from source</h2>
+<p>A build from source requires Rust, Node.js 22.6 or later and the Tauri prerequisites for the system.</p>
+<pre tabindex="0"><code>git clone https://github.com/jhlopesalves/CorpusWright.git
+cd CorpusWright
+node scripts/fetch-pdfium.cjs macos-arm64 --output-dir apps/desktop/src-tauri/resources/ocr
+cd apps/desktop
 npm ci
 npm run tauri dev</code></pre>
-      </details>
-    </div>
-  </section>
+<p>The PDFium step applies to macOS and Linux, with <code>macos-arm64</code>, <code>macos-x64</code> or <code>linux-x64</code>. The Windows library is included in the repository.</p>
+</section>
+</div></div>
 </main>
 
-<footer class="site-footer">
-    <div class="shell foot">
-      <a class="foot-brand" href="index.html">CorpusWright</a>
-      <nav class="foot-links" aria-label="Footer">
-        <a href="quick-start.html">Guide</a>
-        <a href="concepts/overview.html">Methods</a>
-        <a href="about.html#citation">Citation</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/releases">Release notes</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright">Source code</a>
-      </nav>
-      <p class="foot-credit">Created and maintained by <a class="maintainer-name" href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
-      <nav class="foot-legal" aria-label="Licences">
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
-      </nav>
+<footer class="foot">
+  <div class="wrap axis">
+    <div>
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="28" height="28">CorpusWright</a>
+      <p class="credit">Created and maintained by <a href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
     </div>
-  </footer>
+    <div class="parts">
+      <section><h2>Guide</h2><ul><li><a href="#new-project">Projects</a></li><li><a href="#texts">Preparation</a></li><li><a href="#corpus-profile">Corpus, Words and Search</a></li></ul></section>
+      <section><h2>Methods</h2><ul><li><a href="concepts/overview.html#frequency">Counts and distribution</a></li><li><a href="concepts/overview.html#lexical-diversity">Vocabulary</a></li><li><a href="concepts/overview.html#corpus-design">Design and interpretation</a></li><li><a href="concepts/overview.html#references">References</a></li></ul></section>
+      <section><h2>About</h2><ul><li><a href="about.html#origin">Origin</a></li><li><a href="about.html#contact">Contact</a></li><li><a href="about.html#citation">Citation</a></li><li><a href="about.html#corpus-credits">Corpus credits</a></li></ul></section>
+      <section><h2>Source</h2><ul><li><a href="https://github.com/jhlopesalves/CorpusWright">Repository</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li></ul></section>
+    </div>
+  </div>
+</footer>
 
-
-
+<dialog aria-label="Enlarged picture"><button class="quiet" type="button">Close</button><div></div></dialog>
+<script src="assets/site.js"></script>
 </body>
 </html>

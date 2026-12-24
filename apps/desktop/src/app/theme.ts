@@ -1,12 +1,8 @@
-import {
-  dom,
-  getLeftPanel,
-} from "./dom";
+import { dom } from "./dom";
 import { toggleLightDarkTheme } from "./appearance";
 
 export function initThemeToggle(): void {
   dom.themeToggle.addEventListener("click", toggleLightDarkTheme);
-  dom.menuToggleTheme.addEventListener("click", toggleLightDarkTheme);
 }
 
 export function closeAppMenu(restoreFocus = false): void {
@@ -40,46 +36,6 @@ export function initAppChrome(): void {
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    closeAppMenu(dom.appMenu.contains(document.activeElement));
-    if (!dom.settingsModal.classList.contains("hidden")) {
-      dom.settingsModal.classList.add("hidden");
-    }
+    closeAppMenu(true);
   });
-
-  dom.railAppearance.addEventListener("click", () => dom.menuAppearance.click());
-  dom.railAbout.addEventListener("click", () => dom.menuAboutCorpusWright.click());
-
-  const splitter = dom.sidebarSplitter;
-  const leftPanel = getLeftPanel();
-  let isResizing = false;
-
-  if (splitter && leftPanel) {
-    splitter.addEventListener("mousedown", (e) => {
-      isResizing = true;
-      splitter.classList.add("active");
-      document.body.classList.add("is-resizing-sidebar");
-      e.preventDefault();
-    });
-
-    document.addEventListener("mousemove", (e) => {
-      if (!isResizing) return;
-      e.preventDefault();
-
-      let newWidth = e.clientX;
-      const maxW = Math.min(640, window.innerWidth * 0.55);
-
-      if (newWidth < 240) newWidth = 240;
-      if (newWidth > maxW) newWidth = maxW;
-
-      leftPanel.style.setProperty("--cw-sidebar-width", `${newWidth}px`);
-    });
-
-    document.addEventListener("mouseup", () => {
-      if (isResizing) {
-        isResizing = false;
-        splitter.classList.remove("active");
-        document.body.classList.remove("is-resizing-sidebar");
-      }
-    });
-  }
 }

@@ -1,25 +1,55 @@
 :root {
   --cw-font-scale: 1;
+  --cw-font-title: Newsreader, "Noto Serif", Georgia, serif;
   --cw-type-workspace-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
-  --cw-type-page-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
+  --cw-type-start-title-size: max(var(--cw-type-workspace-title-size), calc(clamp(44px, 5.4vw, 76px) * var(--cw-font-scale)));
+  --cw-type-start-drop-size: calc(clamp(26px, 2.6vw, 36px) * var(--cw-font-scale));
+  --cw-type-start-name-size: calc(28px * var(--cw-font-scale));
   --cw-type-dialog-title-size: calc(var(--type-display-font-size) * var(--cw-font-scale));
+  --cw-type-frame-size: calc(15px * var(--cw-font-scale));
+  --cw-type-frame-name-size: calc(16px * var(--cw-font-scale));
+  --cw-type-frame-note-size: calc(11.5px * var(--cw-font-scale));
+  --cw-type-frame-title-size: calc(21px * var(--cw-font-scale));
+  --cw-type-corpus-title-size: calc(clamp(40px, 4.6vw, 68px) * var(--cw-font-scale));
+  --cw-type-corpus-query-size: calc(34px * var(--cw-font-scale));
+  --cw-type-corpus-totals-size: calc(clamp(21px, 1.8vw, 27px) * var(--cw-font-scale));
+  --cw-type-corpus-chapter-size: calc(36px * var(--cw-font-scale));
+  --cw-type-corpus-heading-size: calc(30px * var(--cw-font-scale));
+  --cw-type-corpus-method-title-size: calc(27px * var(--cw-font-scale));
+  --cw-type-corpus-figure-number-size: calc(27px * var(--cw-font-scale));
+  --cw-type-corpus-subsection-size: calc(22px * var(--cw-font-scale));
+  --cw-type-corpus-group-size: calc(21px * var(--cw-font-scale));
+  --cw-type-corpus-finding-size: calc(21px * var(--cw-font-scale));
+  --cw-type-corpus-word-size: calc(20px * var(--cw-font-scale));
+  --cw-type-corpus-figure-word-size: calc(18px * var(--cw-font-scale));
+  --cw-type-corpus-entry-size: calc(17px * var(--cw-font-scale));
+  --cw-type-corpus-figure-title-size: calc(16px * var(--cw-font-scale));
+  --cw-type-corpus-body-size: calc(15px * var(--cw-font-scale));
+  --cw-type-corpus-method-body-size: calc(14.5px * var(--cw-font-scale));
+  --cw-type-corpus-control-size: calc(14px * var(--cw-font-scale));
+  --cw-type-corpus-note-size: calc(13.5px * var(--cw-font-scale));
+  --cw-type-corpus-label-size: calc(13px * var(--cw-font-scale));
+  --cw-type-corpus-tick-size: calc(12.5px * var(--cw-font-scale));
+  --cw-type-prepare-title-size: calc(clamp(40px, 5.2vw, 74px) * var(--cw-font-scale));
+  --cw-type-prepare-sentence-size: calc(clamp(18px, 1.5vw, 22px) * var(--cw-font-scale));
+  --cw-type-prepare-group-size: calc(24px * var(--cw-font-scale));
+  --cw-type-prepare-text-title-size: calc(23px * var(--cw-font-scale));
+  --cw-type-prepare-reading-size: calc(17.5px * var(--cw-font-scale));
+  --cw-type-prepare-number-size: calc(12px * var(--cw-font-scale));
+  --cw-type-query-title-size: calc(clamp(40px, 5.2vw, 74px) * var(--cw-font-scale));
+  --cw-type-query-answer-size: calc(clamp(18px, 1.5vw, 22px) * var(--cw-font-scale));
+  --cw-type-list-word-size: calc(23px * var(--cw-font-scale));
+  --cw-type-list-tag-size: calc(12px * var(--cw-font-scale));
+  --cw-type-search-text-size: calc(19px * var(--cw-font-scale));
+  --cw-type-line-key-size: calc(10.5px * var(--cw-font-scale));
   --cw-type-icon-size: 1.3rem;
-  --cw-type-subsection-heading-size: calc(var(--type-title-font-size) * var(--cw-font-scale));
-  --cw-type-section-heading-size: calc(var(--type-heading-font-size) * var(--cw-font-scale));
-  --cw-type-section-label-size: calc(var(--type-section-font-size) * var(--cw-font-scale));
   --cw-type-body-size: calc(var(--type-reading-body-font-size) * var(--cw-font-scale));
   --cw-type-body-compact-size: calc(var(--type-reading-small-font-size) * var(--cw-font-scale));
   --cw-type-ui-size: calc(var(--type-control-font-size) * var(--cw-font-scale));
   --cw-type-control-size: calc(var(--type-control-font-size) * var(--cw-font-scale));
   --cw-type-help-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
-  --cw-type-compact-size: 0.78rem;
   --cw-type-caption-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
-  --cw-type-micro-size: 0.7rem;
-  --cw-type-micrographic-size: 0.625rem;
   --cw-type-code-size: calc(var(--type-code-font-size) * var(--cw-font-scale));
-  --cw-type-status-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
-  --cw-type-table-header-size: calc(var(--type-section-font-size) * var(--cw-font-scale));
-  --cw-type-table-body-size: calc(var(--type-control-font-size) * var(--cw-font-scale));
   --cw-type-plot-title-size: calc(var(--type-title-font-size) * var(--cw-font-scale));
   --cw-type-plot-subtitle-size: calc(var(--type-meta-font-size) * var(--cw-font-scale));
   --cw-type-plot-label-size: 0.75rem;
@@ -28,7 +58,6 @@
   --cw-type-plot-micro-size: 0.625rem;
   --cw-type-metric-size: calc(var(--type-metric-font-size) * var(--cw-font-scale));
   --cw-type-reading-size: calc(var(--type-reading-body-font-size) * var(--cw-font-scale));
-  --cw-type-concordance-size: calc(var(--type-concordance-font-size) * var(--cw-font-scale));
   --cw-weight-regular: 400;
   --cw-weight-medium: 500;
   --cw-weight-semibold: 600;
@@ -89,7 +118,7 @@ pre {
   display: none !important;
 }
 
-:where(button:not(.concordance-node), input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select:not([multiple])) {
+:where(button, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select:not([multiple])) {
   box-sizing: border-box;
   min-block-size: var(--control-height);
 }
@@ -108,3 +137,34 @@ pre {
     --motion-state: 0ms;
   }
 }
+
+/* Corpus material has its own reading face, independent of headings and chrome. */
+:root {
+  --cw-font-corpus: "Newsreader", "Charis SIL", Georgia, serif;
+  --cw-type-settings-title-size: calc(28px * var(--cw-font-scale));
+  --cw-type-settings-heading-size: calc(22px * var(--cw-font-scale));
+  --cw-type-settings-note-size: max(11px, calc(14px * var(--cw-font-scale)));
+  --cw-type-settings-sample-size: calc(19px * var(--cw-font-scale));
+  --cw-type-settings-face-size: calc(18px * var(--cw-font-scale));
+  --cw-type-settings-key-size: max(11px, calc(13px * var(--cw-font-scale)));
+  --cw-type-settings-about-size: calc(30px * var(--cw-font-scale));
+  --cw-type-settings-body-size: max(11px, calc(14.5px * var(--cw-font-scale)));
+}
+
+/* Type samples use the same fallback order as corpus material. */
+#settings [data-face="newsreader"] b { font-family: "Newsreader", "Charis SIL", Georgia, serif; }
+#settings [data-face="charis-sil"] b { font-family: "Charis SIL", "Charis SIL", Georgia, serif; }
+#settings [data-face="gentium-plus"] b { font-family: "Gentium Plus", "Charis SIL", Georgia, serif; }
+#settings [data-face="literata"] b { font-family: "Literata", "Charis SIL", Georgia, serif; }
+#settings [data-face="noto-serif"] b { font-family: "Noto Serif", "Charis SIL", Georgia, serif; }
+#settings [data-face="source-serif-4"] b { font-family: "Source Serif 4", "Charis SIL", Georgia, serif; }
+#settings [data-face="atkinson-hyperlegible"] b { font-family: "Atkinson Hyperlegible", "Charis SIL", sans-serif; }
+#settings [data-face="fira-sans"] b { font-family: "Fira Sans", "Charis SIL", sans-serif; }
+#settings [data-face="ibm-plex-sans"] b { font-family: "IBM Plex Sans", "Charis SIL", sans-serif; }
+#settings [data-face="inter"] b { font-family: "Inter", "Charis SIL", sans-serif; }
+#settings [data-face="lexend"] b { font-family: "Lexend", "Charis SIL", sans-serif; }
+#settings [data-face="noto-sans"] b { font-family: "Noto Sans", "Charis SIL", sans-serif; }
+#settings [data-face="open-sans"] b { font-family: "Open Sans", "Charis SIL", sans-serif; }
+#settings [data-face="roboto"] b { font-family: "Roboto", "Charis SIL", sans-serif; }
+#settings [data-face="source-sans-3"] b { font-family: "Source Sans 3", "Charis SIL", sans-serif; }
+#settings [data-face="system-ui"] b { font-family: system-ui, "Charis SIL", sans-serif; }

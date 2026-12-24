@@ -4,16 +4,16 @@
  * Project activation resets corpus-owned feature state before source inventory and prepared text
  * are loaded for the new root.
  */
-import { invoke, open } from "./ipc";
+import { invoke, open, listen } from "./ipc";
 
 import {
   clearStateForLoad,
   loadCorpusFromProjectSources,
   registerFilesForActiveProject,
   registerFolderForActiveProject,
-  renderProjectEmptyState,
 } from "../prepare/corpus/controller";
 import { dom } from "../../app/dom";
+import { cancelAndWaitForExtraction } from "../prepare/corpus/extraction";
 import { closeAppMenu } from "../../app/theme";
 import { loadProjectSourcesForActiveProject, projectSourceTotalCount } from "../prepare/sources";
 import { state, type ActiveProject } from "../../app/state";
@@ -21,16 +21,17 @@ import type { CreateCorpusProjectRequest } from "../../generated/CreateCorpusPro
 import type { ProjectLanguage } from "../../generated/ProjectLanguage.js";
 import {
   PROJECT_LANGUAGE_OPTIONS,
-  bindProjectCreationMetadataControls,
-  defaultProjectNameFromPath,
   normaliseProjectDescription,
   projectCreationMetadataIsValid,
   projectLanguageFromValue,
   projectLanguageLabel,
 } from "./creation-dialog";
-import { clearDecisions, loadDecisionsForProject } from "../prepare/repeated-artifacts/controller";
+import { IntakeDraft, intakeSummary, type ProjectIntake } from "./intake";
+import { clearDecisions, loadDecisionsForProject } from "../prepare/cleaning/finder-decisions";
+import { createDefaultCleaningConfig } from "../prepare/cleaning/config";
+import { readProjectCleaningConfig } from "../prepare/cleaning/project-settings";
 import { formatRemovalRuleMigrationSummary } from "../prepare/cleaning/removal-rule-migration.ts";
-import { resetWorkbenchWithoutProject, resetWorkbenchForProject } from "../analyse/workbench";
+import { resetWorkbench, refreshAnalyseWorkbench } from "../analyse/workbench";
 
 interface RecentProject {
   name: string;
@@ -43,30 +44,18 @@ interface RecentProjectsStore {
   projects: RecentProject[];
 }
 
-interface ProjectCreationSource {
-  kind: "file" | "folder";
-  path: string;
-}
-
-interface ProjectCreationDialogChoice {
-  request: CreateCorpusProjectRequest;
-  files: string[];
-  folders: string[];
-}
-
-interface ProjectCreationDialogOptions {
-  allowInitialSources: boolean;
-}
-
 const RECENT_PROJECTS_KEY = "corpuswright.recentProjects.v1";
 const MAX_RECENT_PROJECTS = 10;
 const MISSING_PROJECT_MANIFEST_ERROR = "does not contain a CorpusWright project";
 const PROJECT_LANGUAGE_UPGRADE_REQUIRED = "Project language upgrade required.";
 
-let projectCreationRootPath = "";
-let projectCreationAllowInitialSources = true;
-let pendingProjectCreationSources: ProjectCreationSource[] = [];
-let projectCreationResolve: ((choice: ProjectCreationDialogChoice | null) => void) | null = null;
+let projectActivationGeneration = 0;
+let draft = new IntakeDraft();
+let intakeGeneration = 0;
+let busy = false;
+let choosing = false;
+let scanning = false;
+let pendingPaths: string[] = [];
 let projectLanguageUpgradeResolve: ((language: ProjectLanguage | null) => void) | null = null;
 
 function isRecentProject(value: unknown): value is RecentProject {
@@ -142,43 +131,50 @@ function isProjectLanguageUpgradeRequired(error: unknown): boolean {
 function setWelcomeStatus(message: string, isError = false): void {
   dom.welcomeStatus.textContent = message;
   dom.welcomeStatus.classList.toggle("is-error", isError);
+  if (isError && state.activeProject) dom.statusBar.textContent = message;
 }
 
 function showWelcome(message = ""): void {
-  dom.welcomeScreen.classList.remove("hidden");
+  showProjectStart();
   dom.projectWorkspace.classList.add("hidden");
   dom.menuCloseProject.classList.add("hidden");
   dom.projectContext.classList.add("hidden");
+  dom.appMenuProject.textContent = "No project";
+  dom.appMenuButton.title = "";
   dom.projectContextName.textContent = "";
   dom.projectContextLanguage.textContent = "";
   dom.projectContextPath.textContent = "";
-  resetWorkbenchWithoutProject();
+  resetWorkbench();
   setWelcomeStatus(message);
   renderRecentProjects();
   closeAppMenu();
 }
 
 async function activateProject(project: ActiveProject, scanSourceRoot: boolean): Promise<void> {
+  const generation = ++projectActivationGeneration;
+  const config = await readProjectCleaningConfig(project.rootPath);
+  if (generation !== projectActivationGeneration) return;
+  clearDecisions();
   state.activeProject = project;
   state.analysisCorpus = null;
+  state.activeCleaningConfig = config;
   const decisionMigration = await loadDecisionsForProject(project.rootPath);
-  dom.welcomeScreen.classList.add("hidden");
+  if (generation !== projectActivationGeneration || state.activeProject !== project) return;
+  hideProjectStart();
   dom.projectWorkspace.classList.remove("hidden");
   dom.menuCloseProject.classList.remove("hidden");
   dom.projectContext.classList.remove("hidden");
-  dom.projectContextName.textContent = `Project: ${project.name}`;
+  dom.appMenuProject.textContent = project.name;
+  dom.appMenuButton.title = project.name;
+  dom.projectContextName.textContent = project.name;
   dom.projectContextLanguage.textContent = `Language: ${projectLanguageLabel(project.language)}`;
   dom.projectContextPath.textContent = project.rootPath;
 
   state.projectSources = [];
   state.projectSourceSummary = null;
-  state.projectSourceQuerySummary = null;
   state.projectSourceQueryPending = true;
-  state.sourceSearchQuery = "";
-  dom.searchInput.value = "";
   clearStateForLoad();
-  renderProjectEmptyState();
-  resetWorkbenchForProject();
+  resetWorkbench();
   closeAppMenu();
 
   await loadProjectSourcesForActiveProject();
@@ -219,167 +215,172 @@ function renderLanguageOptions(select: HTMLSelectElement): void {
   );
 }
 
-function renderProjectLanguageOptions(): void {
-  renderLanguageOptions(dom.projectCreateLanguage);
-  dom.projectCreateLanguage.selectedIndex = -1;
-}
-
 function updateProjectCreationConfirmState(): void {
-  dom.projectCreateConfirm.disabled = !projectCreationMetadataIsValid({
-    name: dom.projectCreateName.value,
-    language: dom.projectCreateLanguage.value,
-  });
-}
-
-function renderProjectCreationSources(): void {
-  dom.projectCreateSourcesList.replaceChildren();
-  if (!projectCreationAllowInitialSources) {
-    dom.projectCreateSourceSummary.textContent = "";
-    return;
-  }
-
-  const count = pendingProjectCreationSources.length;
-  dom.projectCreateSourceSummary.textContent =
-    count === 0
-      ? "No initial sources selected."
-      : `${count.toLocaleString()} initial ${count === 1 ? "source" : "sources"} selected.`;
-
-  for (const source of pendingProjectCreationSources) {
-    const row = document.createElement("div");
-    row.className = "project-create-source-row";
-
-    const details = document.createElement("div");
-    details.className = "project-create-source-path";
-    details.title = source.path;
-    details.textContent = source.path;
-
-    const kind = document.createElement("span");
-    kind.className = "project-create-source-kind";
-    kind.textContent = source.kind === "file" ? "File" : "Folder";
-    details.appendChild(kind);
-
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "secondary-btn";
-    remove.textContent = "Remove";
-    remove.addEventListener("click", () => {
-      pendingProjectCreationSources = pendingProjectCreationSources.filter(
-        (candidate) => candidate.path !== source.path,
-      );
-      renderProjectCreationSources();
-    });
-
-    row.append(details, remove);
-    dom.projectCreateSourcesList.appendChild(row);
-  }
-}
-
-function addProjectCreationSources(kind: ProjectCreationSource["kind"], paths: string[]): void {
-  if (!projectCreationAllowInitialSources) {
-    return;
-  }
-
-  const existing = new Set(pendingProjectCreationSources.map((source) => source.path));
-  for (const path of paths) {
-    if (existing.has(path)) {
-      continue;
-    }
-    existing.add(path);
-    pendingProjectCreationSources.push({ kind, path });
-  }
-  renderProjectCreationSources();
-}
-
-async function chooseProjectCreationFiles(): Promise<void> {
-  const selected = await open({
-    directory: false,
-    multiple: true,
-  });
-  if (selected === null) {
-    return;
-  }
-  addProjectCreationSources("file", Array.isArray(selected) ? selected : [selected]);
-}
-
-async function chooseProjectCreationFolder(): Promise<void> {
-  const selected = await open({
-    directory: true,
-    multiple: false,
-  });
-  if (selected === null || Array.isArray(selected)) {
-    return;
-  }
-  addProjectCreationSources("folder", [selected]);
-}
-
-function resetProjectCreationDialog(rootPath: string, options: ProjectCreationDialogOptions): void {
-  projectCreationRootPath = rootPath;
-  projectCreationAllowInitialSources = options.allowInitialSources;
-  pendingProjectCreationSources = [];
-  dom.projectCreateSources.classList.toggle("hidden", !projectCreationAllowInitialSources);
-  dom.projectCreateName.value = defaultProjectNameFromPath(rootPath);
-  renderProjectLanguageOptions();
-  dom.projectCreateDescription.value = "";
-  dom.projectCreateStatus.textContent = "";
-  renderProjectCreationSources();
-  updateProjectCreationConfirmState();
-}
-
-function selectedProjectCreationChoice(): ProjectCreationDialogChoice | null {
-  const language = projectLanguageFromValue(dom.projectCreateLanguage.value);
-  if (
+  dom.projectCreateConfirm.disabled = busy || scanning || !draft.folder ||
     !projectCreationMetadataIsValid({
       name: dom.projectCreateName.value,
       language: dom.projectCreateLanguage.value,
-    }) ||
-    language === null
-  ) {
-    dom.projectCreateStatus.textContent = "Project name and language are required.";
-    updateProjectCreationConfirmState();
-    return null;
-  }
+      folder: draft.folder,
+    });
+}
 
-  const files = projectCreationAllowInitialSources
-    ? pendingProjectCreationSources
-        .filter((source) => source.kind === "file")
-        .map((source) => source.path)
-    : [];
-  const folders = projectCreationAllowInitialSources
-    ? pendingProjectCreationSources
-        .filter((source) => source.kind === "folder")
-        .map((source) => source.path)
-    : [];
+function renderDraft(): void {
+  dom.projectCreateForm.hidden = !draft.paths.length;
+  dom.projectCreateName.value = draft.name;
+  dom.projectCreateRoot.textContent = draft.folder || "No folder selected.";
+  dom.projectCreateRoot.title = draft.folder;
+  dom.projectCreateSourceSummary.textContent = draft.paths.length ? intakeSummary(draft.intake) : "";
+  dom.projectCreateSourcesList.replaceChildren();
+  if (draft.paths.length) {
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.textContent = "Clear selection";
+    clear.addEventListener("click", () => {
+      resetDraft();
+      dom.projectCreateAddFolder.focus();
+    });
+    dom.projectCreateSourcesList.append(clear);
+  }
+  dom.projectCreateCancel.hidden = !state.activeProject && !draft.paths.length;
+  updateProjectCreationConfirmState();
+}
+
+function resetDraft(): void {
+  ++intakeGeneration;
+  draft = new IntakeDraft();
+  pendingPaths = [];
+  scanning = false;
+  renderLanguageOptions(dom.projectCreateLanguage);
+  dom.projectCreateLanguage.prepend(new Option("Select", ""));
+  dom.projectCreateLanguage.value = "";
+  dom.projectCreateDescription.value = "";
+  renderDraft();
+}
+
+function showProjectStart(): void {
+  resetDraft();
+  dom.projectWorkspace.classList.add("hidden");
+  dom.welcomeScreen.classList.remove("hidden");
+  dom.viewNavigation.inert = true;
+  setWelcomeStatus("");
+  renderRecentProjects();
+  closeAppMenu();
+}
+
+function hideProjectStart(): void {
+  ++intakeGeneration;
+  scanning = false;
+  dom.welcomeScreen.classList.add("hidden");
+  dom.viewNavigation.inert = false;
+}
+
+function cancelProjectStart(): void {
+  if (busy) return;
+  resetDraft();
+  setWelcomeStatus("");
+  if (state.activeProject) {
+    hideProjectStart();
+    dom.projectWorkspace.classList.remove("hidden");
+    dom.appMenuButton.focus();
+  } else {
+    dom.projectCreateAddFolder.focus();
+  }
+}
+
+async function inspectPaths(paths: string[]): Promise<void> {
+  if (busy || !paths.length || dom.welcomeScreen.classList.contains("hidden")) return;
+  const next = [...new Set([...pendingPaths, ...paths])];
+  pendingPaths = next;
+  const generation = ++intakeGeneration;
+  scanning = true;
+  dom.projectCreateSourceSummary.textContent = "Inspecting files…";
+  dom.projectCreateCancel.hidden = false;
+  updateProjectCreationConfirmState();
+  try {
+    const intake = await invoke<ProjectIntake>("inspect_project_intake_command", { paths: next });
+    if (generation !== intakeGeneration) return;
+    draft.name = dom.projectCreateName.value;
+    draft.apply(next, intake);
+    renderDraft();
+    setWelcomeStatus("");
+  } catch (error) {
+    if (generation !== intakeGeneration) return;
+    pendingPaths = draft.paths;
+    renderDraft();
+    setWelcomeStatus(formatError(error), true);
+  } finally {
+    if (generation === intakeGeneration) {
+      scanning = false;
+      updateProjectCreationConfirmState();
+    }
+  }
+}
+
+async function chooseSources(directory: boolean): Promise<void> {
+  if (busy || choosing || scanning) return;
+  const generation = intakeGeneration;
+  choosing = true;
+  try {
+    const selected = await open({ directory, multiple: !directory });
+    if (generation === intakeGeneration && selected !== null) {
+      await inspectPaths(Array.isArray(selected) ? selected : [selected]);
+    }
+  } catch (error) {
+    setWelcomeStatus(formatError(error), true);
+  } finally {
+    choosing = false;
+  }
+}
+
+async function changeProjectFolder(): Promise<void> {
+  if (busy || choosing) return;
+  choosing = true;
+  const generation = intakeGeneration;
+  try {
+    const folder = await chooseProjectFolder("Project folder selection cancelled.");
+    if (generation !== intakeGeneration || !folder) return;
+    draft.name = dom.projectCreateName.value;
+    draft.chooseFolder(folder);
+    renderDraft();
+    setWelcomeStatus("");
+  } catch (error) {
+    setWelcomeStatus(formatError(error), true);
+  } finally {
+    choosing = false;
+  }
+}
+
+async function createProject(): Promise<void> {
+  if (busy || choosing || scanning || dom.projectCreateConfirm.disabled) return;
+  const language = projectLanguageFromValue(dom.projectCreateLanguage.value);
+  if (!language || !draft.folder) return;
   const request: CreateCorpusProjectRequest = {
-    rootPath: projectCreationRootPath,
+    rootPath: draft.folder,
     name: dom.projectCreateName.value.trim(),
     language,
     description: normaliseProjectDescription(dom.projectCreateDescription.value),
   };
-
-  return { request, files, folders };
-}
-
-function closeProjectCreationDialog(choice: ProjectCreationDialogChoice | null): void {
-  dom.projectCreateModal.classList.add("hidden");
-  const resolve = projectCreationResolve;
-  projectCreationResolve = null;
-  resolve?.(choice);
-}
-
-function showProjectCreationDialog(
-  rootPath: string,
-  options: ProjectCreationDialogOptions = { allowInitialSources: true },
-): Promise<ProjectCreationDialogChoice | null> {
-  if (projectCreationResolve) {
-    closeProjectCreationDialog(null);
+  // Capture the discovered paths, so inspection and import refer to the same files.
+  const files = [...draft.intake.files];
+  setBusy(true);
+  try {
+    await cancelAndWaitForExtraction();
+    setWelcomeStatus("Creating project…");
+    const project = await invoke<ActiveProject>("create_corpus_project_command", { request });
+    await activateProject(project, false);
+    recordRecentProject(project);
+    if (files.length) await registerFilesForActiveProject(files);
+  } catch (error) {
+    setWelcomeStatus(formatError(error), true);
+  } finally {
+    setBusy(false);
   }
-  resetProjectCreationDialog(rootPath, options);
-  dom.projectCreateModal.classList.remove("hidden");
-  dom.projectCreateName.focus();
+}
 
-  return new Promise((resolve) => {
-    projectCreationResolve = resolve;
-  });
+function setBusy(value: boolean): void {
+  busy = value;
+  dom.welcomeScreen.inert = value;
+  updateProjectCreationConfirmState();
 }
 
 function updateProjectLanguageUpgradeConfirmState(): void {
@@ -388,7 +389,7 @@ function updateProjectLanguageUpgradeConfirmState(): void {
 }
 
 function closeProjectLanguageUpgradeDialog(language: ProjectLanguage | null): void {
-  dom.projectLanguageUpgradeModal.classList.add("hidden");
+  if (dom.projectLanguageUpgradeModal.open) dom.projectLanguageUpgradeModal.close();
   const resolve = projectLanguageUpgradeResolve;
   projectLanguageUpgradeResolve = null;
   resolve?.(language);
@@ -399,11 +400,12 @@ function showProjectLanguageUpgradeDialog(projectPath: string): Promise<ProjectL
     closeProjectLanguageUpgradeDialog(null);
   }
   renderLanguageOptions(dom.projectLanguageUpgradeSelect);
-  dom.projectLanguageUpgradeSelect.selectedIndex = -1;
+  dom.projectLanguageUpgradeSelect.prepend(new Option("Select", ""));
+  dom.projectLanguageUpgradeSelect.value = "";
   dom.projectLanguageUpgradePath.textContent = projectPath;
   dom.projectLanguageUpgradeStatus.textContent = "";
   updateProjectLanguageUpgradeConfirmState();
-  dom.projectLanguageUpgradeModal.classList.remove("hidden");
+  dom.projectLanguageUpgradeModal.showModal();
   dom.projectLanguageUpgradeSelect.focus();
 
   return new Promise((resolve) => {
@@ -421,16 +423,8 @@ async function upgradeProjectLanguage(path: string): Promise<ActiveProject | nul
   return invoke<ActiveProject>("upgrade_project_language_command", { path, language });
 }
 
-async function importInitialProjectSources(choice: ProjectCreationDialogChoice): Promise<void> {
-  if (choice.files.length > 0) {
-    await registerFilesForActiveProject(choice.files);
-  }
-  for (const folder of choice.folders) {
-    await registerFolderForActiveProject(folder);
-  }
-}
-
 async function openProjectFromPath(path: string, scanSourceRoot: boolean): Promise<void> {
+  await cancelAndWaitForExtraction();
   let project: ActiveProject | null = null;
   try {
     project = await invoke<ActiveProject>("open_corpus_project_command", { path });
@@ -443,107 +437,81 @@ async function openProjectFromPath(path: string, scanSourceRoot: boolean): Promi
   if (project === null) {
     return;
   }
-  recordRecentProject(project);
   await activateProject(project, scanSourceRoot && project.sourceRoots.length > 0);
-}
-
-async function handleNewProject(): Promise<void> {
-  const selected = await chooseProjectFolder("New project cancelled.");
-  if (selected === null) {
-    return;
-  }
-  const choice = await showProjectCreationDialog(selected);
-  if (choice === null) {
-    setWelcomeStatus("New project cancelled.");
-    return;
-  }
-
-  try {
-    setWelcomeStatus("Creating project…");
-    const project = await invoke<ActiveProject>("create_corpus_project_command", { request: choice.request });
-    recordRecentProject(project);
-    await activateProject(project, false);
-    await importInitialProjectSources(choice);
-  } catch (error) {
-    setWelcomeStatus(formatError(error), true);
-  }
+  recordRecentProject(project);
 }
 
 async function handleOpenProject(): Promise<void> {
-  const selected = await chooseProjectFolder("Open project cancelled.");
-  if (selected === null) {
-    return;
-  }
-
+  if (busy || choosing) return;
+  choosing = true;
   try {
-    setWelcomeStatus("Opening project…");
-    await openProjectFromPath(selected, true);
+    const selected = await chooseProjectFolder("Open project cancelled.");
+    if (selected === null) return;
+    await openProjectAt(selected);
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
+  } finally {
+    choosing = false;
+  }
+}
+
+async function openProjectAt(path: string): Promise<void> {
+  if (busy) return;
+  setBusy(true);
+  try {
+    setWelcomeStatus("Opening project…");
+    await openProjectFromPath(path, true);
+  } catch (error) {
+    setWelcomeStatus(formatError(error), true);
+  } finally {
+    setBusy(false);
   }
 }
 
 async function handleOpenFolderAsProject(): Promise<void> {
-  const selected = await chooseProjectFolder("Open folder as project cancelled.");
-  if (selected === null) {
-    return;
-  }
-
+  if (busy || choosing) return;
+  choosing = true;
   try {
-    setWelcomeStatus("Opening project…");
-    await openProjectFromPath(selected, true);
-    return;
-  } catch (error) {
-    if (!isMissingProjectManifestError(error)) {
-      setWelcomeStatus(formatError(error), true);
+    const selected = await chooseProjectFolder("Open folder as project cancelled.");
+    if (selected === null) return;
+    setBusy(true);
+    try {
+      await openProjectFromPath(selected, true);
       return;
+    } catch (error) {
+      if (!isMissingProjectManifestError(error)) throw error;
+    } finally {
+      setBusy(false);
     }
-  }
-
-  const choice = await showProjectCreationDialog(selected, { allowInitialSources: false });
-  if (choice === null) {
-    setWelcomeStatus("Open folder as project cancelled.");
-    return;
-  }
-
-  try {
-    setWelcomeStatus("Creating project metadata…");
-    const project = await invoke<ActiveProject>("initialise_folder_as_corpus_project_command", {
-      request: choice.request,
-    });
-    recordRecentProject(project);
-    await activateProject(project, true);
+    showProjectStart();
+    await inspectPaths([selected]);
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
-  }
-}
-
-async function handleRecentProjectOpen(project: RecentProject): Promise<void> {
-  try {
-    setWelcomeStatus("Opening project…");
-    await openProjectFromPath(project.rootPath, true);
-  } catch (error) {
-    setWelcomeStatus(formatError(error), true);
+  } finally {
+    choosing = false;
   }
 }
 
 async function handleCloseProject(): Promise<void> {
+  const generation = ++projectActivationGeneration;
+  setBusy(true);
   try {
+    await cancelAndWaitForExtraction();
     await invoke("clear_corpus_command");
   } catch (error) {
     dom.statusBar.textContent = `Close project warning: ${formatError(error)}`;
   }
+  setBusy(false);
+  if (generation !== projectActivationGeneration) return;
   clearDecisions();
   state.activeProject = null;
+  window.dispatchEvent(new Event("corpuswright:prepare-loaded"));
   state.analysisCorpus = null;
+  state.activeCleaningConfig = createDefaultCleaningConfig();
   state.projectSources = [];
   state.projectSourceSummary = null;
-  state.projectSourceQuerySummary = null;
   state.projectSourceQueryPending = false;
-  state.sourceSearchQuery = "";
-  dom.searchInput.value = "";
   clearStateForLoad();
-  dom.corpusSummary.replaceChildren();
   dom.statusBar.textContent = "Ready";
   showWelcome("Project closed.");
 }
@@ -567,7 +535,7 @@ function renderRecentProjects(): void {
     openButton.type = "button";
     openButton.className = "recent-project-open";
     openButton.addEventListener("click", () => {
-      handleRecentProjectOpen(project);
+      void openProjectAt(project.rootPath);
     });
 
     const name = document.createElement("span");
@@ -578,74 +546,83 @@ function renderRecentProjects(): void {
     path.className = "recent-project-path";
     path.textContent = project.rootPath;
 
-    openButton.append(name, path);
+    path.id = `recent-project-path-${dom.recentProjectsList.childElementCount}`;
+    openButton.append(name);
+    openButton.setAttribute("aria-describedby", path.id);
 
     const removeButton = document.createElement("button");
     removeButton.type = "button";
     removeButton.className = "recent-project-remove";
-    removeButton.textContent = "Remove";
+    removeButton.textContent = "Remove from this list";
     removeButton.addEventListener("click", () => {
       removeRecentProject(project.rootPath);
+      dom.recentProjectsList.querySelector<HTMLButtonElement>("button")?.focus();
+      if (!dom.recentProjectsList.querySelector("button")) dom.btnOpenProject.focus();
     });
 
-    row.append(openButton, removeButton);
+    row.append(openButton, removeButton, path);
     dom.recentProjectsList.appendChild(row);
   }
 }
 
 export function initProjectEntry(): void {
-  dom.btnNewProject.addEventListener("click", () => {
-    handleNewProject();
+  void listen<{ rootPath: string; digest: string | null; projectVersion: number }>("prepare-exclusions-changed", ({ payload }) => {
+    const project = state.activeProject;
+    if (!project || project.rootPath !== payload.rootPath) return;
+    project.projectVersion = payload.projectVersion;
+    if (payload.digest) project.prepareExclusionsDigest = payload.digest;
+    else delete project.prepareExclusionsDigest;
+    refreshAnalyseWorkbench();
   });
-  dom.btnOpenProject.addEventListener("click", () => {
-    handleOpenProject();
-  });
-  dom.btnOpenFolderProject.addEventListener("click", () => {
-    handleOpenFolderAsProject();
-  });
+  dom.btnOpenProject.addEventListener("click", () => { void handleOpenProject(); });
   dom.menuNewProject.addEventListener("click", () => {
-    handleNewProject();
+    if (busy || choosing) return;
+    showProjectStart();
+    dom.projectCreateAddFolder.focus();
   });
-  dom.menuOpenProject.addEventListener("click", () => {
-    handleOpenProject();
-  });
-  dom.menuOpenFolderProject.addEventListener("click", () => {
-    handleOpenFolderAsProject();
-  });
+  dom.menuOpenProject.addEventListener("click", () => { void handleOpenProject(); });
+  dom.menuOpenFolderProject.addEventListener("click", () => { void handleOpenFolderAsProject(); });
   dom.menuCloseProject.addEventListener("click", () => {
-    handleCloseProject();
+    if (!busy) void handleCloseProject();
   });
-  bindProjectCreationMetadataControls(
-    {
-      name: dom.projectCreateName,
-      language: dom.projectCreateLanguage,
-      confirm: dom.projectCreateConfirm,
-      cancel: dom.projectCreateCancel,
-      status: dom.projectCreateStatus,
-    },
-    () => {
-      const choice = selectedProjectCreationChoice();
-      if (choice) closeProjectCreationDialog(choice);
-    },
-    () => closeProjectCreationDialog(null),
-  );
+  dom.projectCreateName.addEventListener("input", updateProjectCreationConfirmState);
+  dom.projectCreateLanguage.addEventListener("change", updateProjectCreationConfirmState);
+  dom.projectCreateForm.addEventListener("submit", event => {
+    event.preventDefault();
+    void createProject();
+  });
+  dom.projectCreateCancel.addEventListener("click", cancelProjectStart);
+  dom.projectCreateAddFiles.addEventListener("click", () => { void chooseSources(false); });
+  dom.projectCreateAddFolder.addEventListener("click", () => { void chooseSources(true); });
+  dom.projectCreateChangeRoot.addEventListener("click", () => { void changeProjectFolder(); });
+  const showDrop = (over: boolean) => {
+    if (!dom.welcomeScreen.classList.contains("hidden")) dom.projectCreateSources.classList.toggle("over", over);
+  };
+  void listen("tauri://drag-enter", () => showDrop(true)).catch(() => {});
+  void listen("tauri://drag-leave", () => showDrop(false)).catch(() => {});
+  void listen<{ paths: string[] }>("tauri://drag-drop", ({ payload }) => {
+    showDrop(false);
+    void inspectPaths(payload.paths);
+  }).catch(() => {});
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !dom.welcomeScreen.classList.contains("hidden")
+      && !dom.projectLanguageUpgradeModal.open
+      && !busy && !choosing) cancelProjectStart();
+  });
   dom.projectLanguageUpgradeSelect.addEventListener("change", () => {
     updateProjectLanguageUpgradeConfirmState();
-  });
-  dom.projectCreateAddFiles.addEventListener("click", () => {
-    chooseProjectCreationFiles();
-  });
-  dom.projectCreateAddFolder.addEventListener("click", () => {
-    chooseProjectCreationFolder();
-  });
-  dom.projectCreateCloseTop.addEventListener("click", () => {
-    closeProjectCreationDialog(null);
   });
   dom.projectLanguageUpgradeCancel.addEventListener("click", () => {
     closeProjectLanguageUpgradeDialog(null);
   });
-  dom.projectLanguageUpgradeCloseTop.addEventListener("click", () => {
+  dom.projectLanguageUpgradeModal.addEventListener("cancel", event => {
+    event.preventDefault();
     closeProjectLanguageUpgradeDialog(null);
+  });
+  dom.projectLanguageUpgradeModal.querySelector("form")!.addEventListener("submit", event => {
+    event.preventDefault();
+    const language = projectLanguageFromValue(dom.projectLanguageUpgradeSelect.value);
+    if (language !== null) closeProjectLanguageUpgradeDialog(language);
   });
   dom.projectLanguageUpgradeConfirm.addEventListener("click", () => {
     const language = projectLanguageFromValue(dom.projectLanguageUpgradeSelect.value);

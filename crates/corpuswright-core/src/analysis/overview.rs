@@ -1,9 +1,11 @@
 //! Computes the descriptive corpus Overview and its bounded evidence witnesses.
 //!
-//! Measures share one analysis-corpus snapshot. Order-sensitive outputs, including vocabulary
-//! growth, follow stable document order so repeated builds of the same corpus remain reproducible.
+//! Measures share one analysis-corpus snapshot. Order-sensitive outputs, including the vocabulary
+//! growth of the file order, follow stable document order so repeated builds of the same corpus
+//! remain reproducible.
 
 use super::build::{AnalysisBuildMetadata, AnalysisDocument, AnalysisTerm, document_name};
+use super::dispersion_reference::{DispersionReference, reference_for};
 use super::input::AnalysisInputSource;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -12,8 +14,8 @@ use ts_rs::TS;
 
 pub(super) const OVERVIEW_DOCUMENT_LIMIT: usize = 20;
 const FREQUENT_TERM_THRESHOLD: u64 = 10;
-const HIGH_DISPERSION_THRESHOLD: f64 = 0.5;
-const PLANE_LOUD_MIN_FREQUENCY: u64 = 1000;
+pub(super) const HIGH_DISPERSION_THRESHOLD: f64 = 0.5;
+pub(super) const PLANE_LOUD_MIN_FREQUENCY: u64 = 1000;
 const DISPERSION_SAMPLE_TYPE_LIMIT: usize = 20;
 const UNIVERSAL_TYPE_LIMIT: usize = 12;
 const DISPERSION_PLANE_X_BINS: usize = 48;
@@ -25,6 +27,9 @@ const MATTR_DISTRIBUTION_BINS: usize = 40;
 const MATTR_WITNESS_LIMIT: usize = 5;
 
 const MAX_DISTRIBUTION_POINTS: usize = 200;
+const GROWTH_POINT_LIMIT: usize = 400;
+/// Fewest documents for which a curve is fitted to vocabulary growth.
+const GROWTH_FIT_MIN_DOCUMENTS: usize = 10;
 
 // These lexical-diversity parameters are provisional and should remain visible in the UI.
 pub(super) const MATTR_WINDOW_TOKENS: usize = 100;
@@ -248,7 +253,7 @@ pub struct CorpusOverviewRankFrequency {
     pub reading: String,
 }
 
-/// One deterministic, bounded vocabulary-growth checkpoint.
+/// Types found after a number of tokens, reading the documents in file order.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct VocabularyGrowthPoint {
@@ -257,7 +262,17 @@ pub struct VocabularyGrowthPoint {
     pub types: usize,
 }
 
-/// Descriptive observed-order vocabulary growth and log-log trend.
+/// Mean number of types in a number of documents, over every choice of that many documents.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MeanVocabularyGrowthPoint {
+    pub documents: usize,
+    /// The number of documents times their mean length.
+    pub tokens: f64,
+    pub types: f64,
+}
+
+/// Vocabulary growth in file order and as the mean of all orders, with the curve fitted to it.
 /// Heaps-named fields are retained for serialised contract compatibility.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -265,6 +280,9 @@ pub struct CorpusOverviewVocabularyGrowth {
     pub heaps_k: Option<f64>,
     pub heaps_beta: Option<f64>,
     pub r_squared: Option<f64>,
+    /// At most 400 points of the mean of all orders, evenly spaced, with the first and the last.
+    pub mean_points: Vec<MeanVocabularyGrowthPoint>,
+    /// At most 400 points of the file order: powers of two and ends of documents.
     pub points: Vec<VocabularyGrowthPoint>,
     pub reading: String,
 }
@@ -276,6 +294,8 @@ pub struct CorpusOverviewDispersion {
     pub frequent_types: usize,
     pub high_dp_frequent_types: usize,
     pub median_dp: Option<f64>,
+    /// Median, over the same types, of the mean DP when their occurrences are placed at random.
+    pub median_random_dp: Option<f64>,
     pub profile_buckets: Vec<DispersionProfileBucket>,
     pub plane: Option<CorpusOverviewDispersionPlane>,
     pub roster: Vec<DispersionRosterEntry>,
@@ -497,7 +517,7 @@ fn percentile(sorted_values: &[u64], percentile_value: f64) -> Option<f64> {
     Some(sorted_values[lower] as f64 * (1.0 - weight) + sorted_values[upper] as f64 * weight)
 }
 
-fn median_f64(values: &mut [f64]) -> Option<f64> {
+pub(super) fn median_f64(values: &mut [f64]) -> Option<f64> {
     if values.is_empty() {
         return None;
     }
@@ -728,21 +748,93 @@ pub(super) fn rank_frequency_summary(
     }
 }
 
-pub(super) fn vocabulary_growth_summary(
-    points: &[VocabularyGrowthPoint],
-) -> CorpusOverviewVocabularyGrowth {
-    let fit_points = points
-        .iter()
-        .filter(|point| point.tokens > 1 && point.types > 1)
-        .map(|point| ((point.tokens as f64).ln(), (point.types as f64).ln()))
+/// Returns the mean number of types in every number of documents, from one to all.
+///
+/// This is the sample-based rarefaction of Colwell, Mao and Chang (2004): a type in `d` of `D`
+/// documents is absent from `k` of them with probability C(D - d, k) / C(D, k). `document_count`
+/// is the number of documents that have tokens.
+pub(super) fn mean_vocabulary_growth(
+    terms: &[AnalysisTerm],
+    document_count: usize,
+    total_tokens: u64,
+) -> Vec<MeanVocabularyGrowthPoint> {
+    let mut type_counts = BTreeMap::<usize, usize>::new();
+    for term in terms {
+        *type_counts.entry(term.document_frequency).or_default() += 1;
+    }
+    let mut absent_types = vec![0.0; document_count];
+    for (document_frequency, type_count) in type_counts {
+        let without_type = document_count - document_frequency;
+        // Each step multiplies by the chance that the next document lacks the type as well. After
+        // the last document without it the chance is zero.
+        let mut absent = type_count as f64;
+        for (read, sum) in absent_types.iter_mut().enumerate().take(without_type) {
+            absent *= (without_type - read) as f64 / (document_count - read) as f64;
+            *sum += absent;
+        }
+    }
+    absent_types
+        .into_iter()
+        .enumerate()
+        .map(|(index, absent)| {
+            let documents = index + 1;
+            MeanVocabularyGrowthPoint {
+                documents,
+                tokens: documents as f64 * total_tokens as f64 / document_count as f64,
+                types: terms.len() as f64 - absent,
+            }
+        })
+        .collect()
+}
+
+/// Fits V = K N^β by least squares on the logarithms. Returns β, ln K and R².
+fn vocabulary_growth_fit(
+    points: impl Iterator<Item = (f64, f64)>,
+) -> Option<(f64, f64, Option<f64>)> {
+    let points = points
+        .map(|(tokens, types)| (tokens.ln(), types.ln()))
         .collect::<Vec<_>>();
-    let fit = linear_regression(&fit_points);
+    linear_regression(&points)
+}
+
+/// Joins the checkpoints with the ends of the documents, evenly thinned to the limit.
+fn file_order_growth(
+    checkpoints: &[VocabularyGrowthPoint],
+    document_ends: &[VocabularyGrowthPoint],
+) -> Vec<VocabularyGrowthPoint> {
+    let mut points = checkpoints.to_vec();
+    points.extend(
+        sampled_indices(
+            document_ends.len(),
+            GROWTH_POINT_LIMIT.saturating_sub(checkpoints.len()),
+        )
+        .into_iter()
+        .map(|index| document_ends[index].clone()),
+    );
+    points.sort_unstable_by_key(|point| point.tokens);
+    points.dedup();
+    points
+}
+
+/// Summarises growth from the mean for every number of documents and from the file order.
+pub(super) fn vocabulary_growth_summary(
+    means: &[MeanVocabularyGrowthPoint],
+    checkpoints: &[VocabularyGrowthPoint],
+    document_ends: &[VocabularyGrowthPoint],
+) -> CorpusOverviewVocabularyGrowth {
+    let fit = (means.len() >= GROWTH_FIT_MIN_DOCUMENTS)
+        .then(|| vocabulary_growth_fit(means.iter().map(|point| (point.tokens, point.types))))
+        .flatten();
     CorpusOverviewVocabularyGrowth {
         heaps_k: fit.map(|(_, intercept, _)| intercept.exp()),
         heaps_beta: fit.map(|(slope, _, _)| slope),
         r_squared: fit.and_then(|(_, _, r_squared)| r_squared),
-        points: points.to_vec(),
-        reading: "Observed-order vocabulary growth follows stable source-path order at power-of-two checkpoints plus the final total. The unconstrained log-log trend describes this accumulation path; it does not establish saturation, representativeness or a vocabulary ceiling."
+        mean_points: sampled_indices(means.len(), GROWTH_POINT_LIMIT)
+            .into_iter()
+            .map(|index| means[index])
+            .collect(),
+        points: file_order_growth(checkpoints, document_ends),
+        reading: "The mean of all orders is the exact mean number of types in each number of documents. With ten documents or more, the curve V = K N^β is fitted to it by least squares on the logarithms. The points of the file order follow stable source-path order. The curves do not estimate the number of types in a larger corpus."
             .to_string(),
     }
 }
@@ -938,7 +1030,7 @@ pub(super) fn effective_document_count(values: &[u64], total_tokens: u64) -> Opt
     (squared_shares > 0.0).then(|| 1.0 / squared_shares)
 }
 
-fn numeric_only(token: &str) -> bool {
+pub(super) fn numeric_only(token: &str) -> bool {
     // Separators are accepted only when every other scalar is numeric; this avoids
     // classifying mixed alphanumeric identifiers as numeric extraction debris.
     let mut has_digit = false;
@@ -963,7 +1055,7 @@ fn type_share(count: usize, total: usize) -> Option<f64> {
     (total > 0).then(|| count as f64 / total as f64)
 }
 
-fn document_frequency_threshold(document_count: usize, proportion: f64) -> usize {
+pub(super) fn document_frequency_threshold(document_count: usize, proportion: f64) -> usize {
     if document_count == 0 {
         return 0;
     }
@@ -1035,7 +1127,7 @@ impl TypeSampleCollector {
     }
 }
 
-fn compare_type_sample(
+pub(super) fn compare_type_sample(
     left_frequency: u64,
     left_token: &str,
     right_frequency: u64,
@@ -1549,6 +1641,7 @@ fn analysis_input_label(processed_documents: usize, fallback_documents: usize) -
 pub(super) fn build_overview(
     documents: &[AnalysisDocument],
     terms: &[AnalysisTerm],
+    dispersion_references: &[DispersionReference],
     metadata: AnalysisBuildMetadata,
 ) -> CorpusOverview {
     let total_tokens = metadata.total_tokens;
@@ -1626,13 +1719,19 @@ pub(super) fn build_overview(
         .iter()
         .filter(|term| term.frequency >= FREQUENT_TERM_THRESHOLD)
         .collect::<Vec<_>>();
-    let mut frequent_dispersions = if documents.len() >= 2 {
-        frequent_terms
+    let (mut frequent_dispersions, mut frequent_random_dispersions) = if documents.len() >= 2 {
+        let dispersions = frequent_terms
             .iter()
             .map(|term| term.dispersion)
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        let random_dispersions = frequent_terms
+            .iter()
+            .filter_map(|term| reference_for(dispersion_references, term.frequency))
+            .map(|reference| reference.random_dispersion)
+            .collect::<Vec<_>>();
+        (dispersions, random_dispersions)
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     debug_assert_eq!(band_10plus_count, frequent_terms.len());
     let document_count = documents.len();
@@ -1711,6 +1810,7 @@ pub(super) fn build_overview(
     document_frequencies.sort_unstable();
     let median_documents_per_type = percentile(&document_frequencies, 0.5);
     let median_dp = median_f64(&mut frequent_dispersions);
+    let median_random_dp = median_f64(&mut frequent_random_dispersions);
     let high_dp_frequent_types = if document_count >= 2 {
         frequent_terms
             .iter()
@@ -1747,7 +1847,11 @@ pub(super) fn build_overview(
     let (frequency_spectrum, frequency_spectrum_truncated, frequency_spectrum_total) =
         frequency_spectrum(&frequencies);
     let rank_frequency = rank_frequency_summary(&frequencies, &rank_tokens, total_tokens);
-    let vocabulary_growth = vocabulary_growth_summary(&metadata.vocabulary_growth);
+    let vocabulary_growth = vocabulary_growth_summary(
+        &mean_vocabulary_growth(terms, metadata.document_ends.len(), total_tokens),
+        &metadata.growth_checkpoints,
+        &metadata.document_ends,
+    );
     let universal_types = universal_types(&ranked_terms, df_at_least_90pct_threshold);
     let profile_buckets = dispersion_profile_buckets(terms, document_count, total_types);
     let plane = dispersion_plane(terms, document_count);
@@ -2015,6 +2119,7 @@ pub(super) fn build_overview(
             frequent_types: frequent_terms.len(),
             high_dp_frequent_types,
             median_dp,
+            median_random_dp,
             profile_buckets,
             plane,
             roster,
@@ -2062,7 +2167,8 @@ pub(super) fn build_overview(
                     .to_string(),
             ),
             case_handling: Some(
-                "Surface case preserved; NFC Unicode lowercase aggregation keys".to_string(),
+                "Types compared in NFC, in lower case and with the straight apostrophe (U+0027)"
+                    .to_string(),
             ),
             lemmatisation: Some(
                 "Surface-only build; lemma/POS annotation is not built yet.".to_string(),

@@ -63,11 +63,9 @@ export interface PlotPointGeometry<TDatum = unknown> {
   className?: string;
   fillOpacity?: number;
   label?: string;
-  tooltipTitle?: string;
-  tooltipRows?: string[];
+  title?: string;
+  details?: string[];
   shape?: PlotPointShape;
-  key?: string;
-  pinned?: boolean;
   ariaLabel?: string;
 }
 
@@ -79,8 +77,6 @@ export interface PlotLabelGeometry {
   className?: string;
   lines?: string[];
   fontSize?: number;
-  key?: string;
-  pinned?: boolean;
   priority?: number;
   leader?: PlotLineGeometry;
 }
@@ -113,8 +109,6 @@ export interface LabelPlacementRequest {
   className?: string;
   lines?: string[];
   fontSize?: number;
-  key?: string;
-  pinned?: boolean;
   priority?: number;
 }
 
@@ -124,7 +118,7 @@ export interface CompositionStripDatum {
   count: number;
   rampIndex?: number;
   className?: string;
-  tooltipRows?: string[];
+  details?: string[];
   staticDetail?: string;
 }
 
@@ -137,10 +131,9 @@ export interface CompositionStripSegmentGeometry {
   share: number;
   label: string | null;
   labelBelow: boolean;
-  tooltipTitle: string;
-  tooltipRows: string[];
+  title: string;
+  details: string[];
   staticDetail: string;
-  pinned: boolean;
 }
 
 export interface CompositionStripGeometry {
@@ -184,12 +177,7 @@ export interface PlotBarGeometry<TDatum = unknown> {
   width: number;
   height: number;
   datum: TDatum;
-  tooltipTitle?: string;
-  tooltipRows?: string[];
-  key?: string;
-  pinned?: boolean;
-  className?: string;
-  ariaLabel?: string;
+  title?: string;
 }
 
 export interface PlotFittedRangeGeometry {
@@ -224,7 +212,6 @@ export type RankFitMembership =
   | {
       kind: "shown-not-fitted";
       reasonCode: RankFitReasonCode;
-      reason: string;
       fitted: number | null;
     };
 
@@ -398,8 +385,6 @@ export interface DispersionPlaneCellGeometry {
   t: number;
   opacity: number;
   fill: string;
-  tooltipTitle: string;
-  tooltipRows: string[];
 }
 
 export interface DispersionPlaneMarginalGeometry {
@@ -433,68 +418,6 @@ export interface DispersionPlaneGeometry {
   witnessObstacles: LabelObstacle[];
   densityLegend: DispersionDensityLegendGeometry;
   xAxisLabel: string;
-}
-
-export interface LengthHistogramBinDatum {
-  lowerTokens: number;
-  upperTokens: number | null;
-  count: number;
-}
-
-export interface LengthHistogramGeometry {
-  box: PlotBox;
-  xScale: PlotScale;
-  yScale: PlotScale;
-  xTicks: PlotTick[];
-  yTicks: PlotTick[];
-  bars: Array<PlotBarGeometry<LengthHistogramBinDatum>>;
-  medianLine: PlotLineGeometry | null;
-  labels: PlotLabelGeometry[];
-}
-
-export interface MattrWitnessDatum {
-  name: string;
-  mattr: number;
-  tokens: number;
-}
-
-export interface MattrDistributionPayload {
-  binWidth: number;
-  counts: number[];
-  usedDocuments: number;
-  excludedDocuments: number;
-  lowWitnesses: MattrWitnessDatum[];
-  highWitnesses: MattrWitnessDatum[];
-  reading: string;
-}
-
-export interface MattrDistributionBinDatum {
-  index: number;
-  lower: number;
-  upper: number;
-  count: number;
-}
-
-export interface MattrWitnessTickGeometry {
-  x: number;
-  y1: number;
-  y2: number;
-  datum: MattrWitnessDatum;
-  tooltipTitle: string;
-  tooltipRows: string[];
-}
-
-export interface MattrDistributionGeometry {
-  box: PlotBox;
-  xScale: PlotScale;
-  yScale: PlotScale;
-  xTicks: PlotTick[];
-  yTicks: PlotTick[];
-  bars: Array<PlotBarGeometry<MattrDistributionBinDatum>>;
-  medianLine: PlotLineGeometry | null;
-  labels: PlotLabelGeometry[];
-  witnessTicks: MattrWitnessTickGeometry[];
-  domain: [number, number];
 }
 
 export type DistributionDiagnosticView = "histogram" | "ecdf" | "qq";
@@ -546,7 +469,6 @@ export interface DistributionResultPayload {
 export interface DistributionDiagnosticGeometry {
   box: PlotBox;
   view: DistributionDiagnosticView;
-  crosshairEnabled: boolean;
   xScale: PlotScale;
   yScale: PlotScale;
   xTicks: PlotTick[];
@@ -576,7 +498,6 @@ export const DEFAULT_PLOT_MARGIN: PlotMargin = {
 };
 
 const LOG_MINIMUM = 1e-9;
-export const AXIS_TITLE_FONT_SIZE = 12;
 export const TICK_LABEL_FONT_SIZE = 11.5;
 export const ANNOTATION_LABEL_FONT_SIZE = 11.5;
 export const MONO_SMALL_LABEL_FONT_SIZE = ANNOTATION_LABEL_FONT_SIZE;
@@ -750,8 +671,7 @@ export function placeLabels(
   const activeObstacles = [...obstacles];
   const rankedLabels = labels
     .map((label, index) => ({ label, index }))
-    .sort((left, right) => Number(Boolean(right.label.pinned)) - Number(Boolean(left.label.pinned))
-      || (right.label.priority ?? 0) - (left.label.priority ?? 0)
+    .sort((left, right) => (right.label.priority ?? 0) - (left.label.priority ?? 0)
       || left.index - right.index)
     .slice(0, Math.max(0, maximumLabels));
   for (const { label } of rankedLabels) {
@@ -781,8 +701,6 @@ export function placeLabels(
     const displacement = Math.hypot(placedLabel.x - label.x, placedLabel.y - label.y);
     const withPolicy: PlotLabelGeometry = {
       ...placedLabel,
-      key: label.key,
-      pinned: label.pinned,
       priority: label.priority,
       leader: displacement >= 24
         ? {
@@ -808,7 +726,6 @@ export function buildCompositionStripGeometry(options: {
   width: number;
   height?: number;
   compact?: boolean;
-  pinnedKeys?: ReadonlySet<string>;
 }): CompositionStripGeometry {
   if (options.segments.length < 2 || options.segments.length > 12) {
     throw new RangeError("Composition strips require between two and twelve segments");
@@ -837,13 +754,12 @@ export function buildCompositionStripGeometry(options: {
       share,
       label: share > 0 ? `${Math.round(share * 100)}%` : null,
       labelBelow,
-      tooltipTitle: datum.label,
-      tooltipRows: datum.tooltipRows ?? [
+      title: datum.label,
+      details: datum.details ?? [
         `${formatInteger(datum.count)} of ${formatInteger(options.total)}`,
         formatPercent(share),
       ],
       staticDetail: datum.staticDetail ?? `${formatInteger(datum.count)} · ${formatPercent(share)}`,
-      pinned: options.pinnedKeys?.has(datum.key) ?? false,
     };
     cursor += width;
     return segment;
@@ -857,15 +773,6 @@ export function buildCompositionStripGeometry(options: {
     compact: Boolean(options.compact),
     segments,
   };
-}
-
-export function pointShapeArea(shape: PlotPointShape): number {
-  switch (shape) {
-    case "circle": return Math.PI * 4.3 ** 2;
-    case "square": return 7.6 ** 2;
-    case "diamond": return 10.8 * 10.8 / 2;
-    case "triangle": return 11.6 * 10 / 2;
-  }
 }
 
 export function placeAxisTickLabels(
@@ -1032,8 +939,7 @@ export function buildRankFrequencyGeometry(options: {
   fittedRankEnd: number | null;
   view?: "curve" | "residuals";
   fitVisible?: boolean;
-  labelsMode?: "examples" | "pinned" | "off";
-  pinnedKeys?: ReadonlySet<string>;
+  labelsMode?: "examples" | "off";
   box?: PlotBox;
 }): RankFrequencyGeometry {
   const box = options.box ?? createPlotBox();
@@ -1087,9 +993,7 @@ export function buildRankFrequencyGeometry(options: {
     const rawY = view === "residuals"
       ? membership.kind === "included-in-fit" ? membership.residual : 0
       : rankCurveValue(point, options.yMode);
-    const key = `rank:${point.rank}:${point.token ?? ""}`;
     const shownNotFitted = fitVisible && membership.kind === "shown-not-fitted";
-    const fitted = membership.fitted;
     return {
       x: scaleValue(xScale, point.rank),
       y: scaleValue(yScale, rawY),
@@ -1099,21 +1003,7 @@ export function buildRankFrequencyGeometry(options: {
       excluded: shownNotFitted,
       className: shownNotFitted ? "cw-plot-shown-not-fitted" : "cw-plot-included-in-fit",
       fitMembership: membership,
-      key,
-      pinned: options.pinnedKeys?.has(key) ?? false,
-      tooltipTitle: point.token ?? `rank ${formatInteger(point.rank)}`,
-      tooltipRows: [
-        `rank ${formatInteger(point.rank)}`,
-        `${formatInteger(point.frequency)} tokens`,
-        `${formatFixed(point.ratePerMillion, 2)} per million`,
-        ...(fitVisible || view === "residuals" ? [
-          membership.kind === "included-in-fit" ? "fit membership: included in fit" : "fit membership: shown, not fitted",
-          membership.kind === "shown-not-fitted" ? `reason: ${membership.reason}` : "",
-          fitted === null ? "" : `fitted raw ${formatFixed(fitted, 2)}`,
-          fitted === null || options.totalTokens <= 0 ? "" : `fitted ${formatFixed(fitted / options.totalTokens * 1_000_000, 2)} per million`,
-          membership.kind === "included-in-fit" ? `log residual ${formatFixed(membership.residual, 3)}` : "",
-        ] : []),
-      ].filter(Boolean),
+      title: point.token ?? `rank ${formatInteger(point.rank)}`,
     };
   });
   const fitPoints = view === "curve" && fitVisible ? fitPointsForRank({
@@ -1122,13 +1012,13 @@ export function buildRankFrequencyGeometry(options: {
   const fitPath = view === "curve" && fitVisible && fitPoints.length > 0
     ? { d: pointsToPath(fitPoints), className: "cw-plot-fit-line" }
     : null;
-  const automaticPoints = options.labelsMode === "off" || options.labelsMode === "pinned"
+  const automaticPoints = options.labelsMode === "off"
     ? []
     : view === "curve" ? [
         ...points.filter((point) => point.datum.token && point.datum.rank <= 3),
         ...points.filter((point) => point.datum.token).slice(-1),
       ] : [];
-  const headPoints = points.filter((point) => point.pinned || automaticPoints.includes(point));
+  const headPoints = points.filter((point) => automaticPoints.includes(point));
   const headLabels = placeLabels(
     headPoints.map((point) => ({
       x: point.x,
@@ -1144,9 +1034,7 @@ export function buildRankFrequencyGeometry(options: {
         { dx: -12, dy: -28, anchor: "end" },
         { dx: -12, dy: -42, anchor: "end" },
       ],
-      key: point.key,
-      pinned: point.pinned,
-      priority: point.pinned ? 100 : 10 - point.datum.rank,
+      priority: 10 - point.datum.rank,
     })),
     [
       ...pointLabelObstacles(points, 7),
@@ -1236,29 +1124,28 @@ export function classifyRankFitMembership(
   const fitted = fittedRankFrequency(point.rank, exponent, coefficient);
   const residual = rankResidual(point, exponent, coefficient);
   if (point.rank <= 3) {
-    return shownNotFitted("top-three", "top three ranks are shown but not used to estimate the descriptive log–log trend", fitted);
+    return shownNotFitted("top-three", fitted);
   }
   if (point.frequency === 1) {
-    return shownNotFitted("frequency-one-tail", "frequency-one tail observations are shown but not fitted", fitted);
+    return shownNotFitted("frequency-one-tail", fitted);
   }
   if (fittedStart === null || fittedEnd === null) {
-    return shownNotFitted("fit-unavailable-or-invalid", "fit is unavailable or invalid", fitted);
+    return shownNotFitted("fit-unavailable-or-invalid", fitted);
   }
   if (point.rank < fittedStart || point.rank > fittedEnd) {
-    return shownNotFitted("outside-fitted-interval", `rank is outside the supplied fitted interval ${formatInteger(fittedStart)}–${formatInteger(fittedEnd)}`, fitted);
+    return shownNotFitted("outside-fitted-interval", fitted);
   }
   if (fitted === null || !Number.isFinite(fitted) || fitted <= 0 || residual === null || !Number.isFinite(residual)) {
-    return shownNotFitted("fit-unavailable-or-invalid", "fit is unavailable or invalid", fitted);
+    return shownNotFitted("fit-unavailable-or-invalid", fitted);
   }
   return { kind: "included-in-fit", fitted, residual };
 }
 
 function shownNotFitted(
   reasonCode: RankFitReasonCode,
-  reason: string,
   fitted: number | null,
 ): Extract<RankFitMembership, { kind: "shown-not-fitted" }> {
-  return { kind: "shown-not-fitted", reasonCode, reason, fitted };
+  return { kind: "shown-not-fitted", reasonCode, fitted };
 }
 
 function fittedRankFrequency(
@@ -1277,8 +1164,7 @@ export function buildVocabularyGrowthGeometry(options: {
   heapsBeta: number | null;
   view?: "growth" | "heaps";
   fitVisible?: boolean;
-  labelsMode?: "endpoint" | "checkpoints" | "pinned" | "off";
-  pinnedKeys?: ReadonlySet<string>;
+  labelsMode?: "endpoint" | "checkpoints" | "off";
   box?: PlotBox;
 }): VocabularyGrowthGeometry {
   const box = options.box ?? createPlotBox();
@@ -1298,27 +1184,13 @@ export function buildVocabularyGrowthGeometry(options: {
     box.margin.top,
   ]);
   const points = visible.map((point) => {
-    const key = `growth:${point.tokens}`;
-    const fitted = options.heapsK !== null && options.heapsBeta !== null
-      ? options.heapsK * point.tokens ** options.heapsBeta
-      : null;
-    const difference = fitted === null ? null : point.types - fitted;
     return {
     x: scaleValue(xScale, point.tokens),
     y: scaleValue(yScale, point.types),
     rawX: point.tokens,
     rawY: point.types,
     datum: point,
-    key,
-    pinned: options.pinnedKeys?.has(key) ?? false,
-    tooltipTitle: `${formatInteger(point.types)} types`,
-    tooltipRows: [
-      `${formatInteger(point.tokens)} tokens`,
-      `${formatInteger(point.types)} observed types`,
-      fitted === null ? "fit unavailable" : `${formatFixed(fitted, 1)} fitted types`,
-      difference === null ? "difference unavailable" : `${formatFixed(difference, 1)} absolute difference`,
-      difference === null || fitted === null || fitted === 0 ? "relative difference unavailable" : `${formatFixed(difference / fitted * 100, 1)}% relative difference`,
-    ],
+    title: `${formatInteger(point.types)} types`,
   };
   });
   const linePath = points.length > 0 ? { d: pointsToPath(points), className: "cw-plot-line" } : null;
@@ -1335,8 +1207,8 @@ export function buildVocabularyGrowthGeometry(options: {
     ? { d: pointsToAreaPath(points, scaleValue(yScale, 0)), className: "cw-plot-area" }
     : null;
   const last = points[points.length - 1];
-  const labelPoints = points.filter((point, index) => point.pinned
-    || options.labelsMode === "checkpoints" && (index === 0 || index + 1 === points.length || index % Math.max(1, Math.floor(points.length / 3)) === 0)
+  const labelPoints = points.filter((_point, index) =>
+    options.labelsMode === "checkpoints" && (index === 0 || index + 1 === points.length || index % Math.max(1, Math.floor(points.length / 3)) === 0)
     || (options.labelsMode ?? "endpoint") === "endpoint" && index + 1 === points.length);
   const labels = last && options.labelsMode !== "off"
     ? placeLabels(
@@ -1346,9 +1218,7 @@ export function buildVocabularyGrowthGeometry(options: {
           text: `${formatInteger(point.datum.types)} types at ${formatTokenCount(point.datum.tokens)} tokens`,
           lines: [`${formatInteger(point.datum.types)} types`, `at ${formatTokenCount(point.datum.tokens)} tokens`],
           className: "cw-plot-label-callout",
-          key: point.key,
-          pinned: point.pinned,
-          priority: point.pinned ? 100 : point === last ? 20 : 5,
+          priority: point === last ? 20 : 5,
           candidates: [
             { dx: -4, dy: 38, anchor: "end" },
             { dx: -14, dy: 50, anchor: "end" },
@@ -1394,8 +1264,7 @@ export function buildLexicalSpectrumGeometry(options: {
   totalTypes?: number;
   yMode?: "count" | "share";
   bandsVisible?: boolean;
-  labelsMode?: "authored" | "pinned" | "off";
-  pinnedKeys?: ReadonlySet<string>;
+  labelsMode?: "authored" | "off";
   box?: PlotBox;
 }): LexicalSpectrumGeometry {
   const box = options.box ?? createPlotBox(DEFAULT_PLOT_WIDTH, options.totalTypes === undefined ? 360 : 450, {
@@ -1417,7 +1286,6 @@ export function buildLexicalSpectrumGeometry(options: {
     box.margin.top,
   ]);
   const points = visible.map((point) => {
-    const key = `spectrum:${point.frequency}`;
     return {
     x: scaleValue(xScale, point.frequency),
     y: scaleValue(yScale, yValue(point)),
@@ -1427,37 +1295,15 @@ export function buildLexicalSpectrumGeometry(options: {
     rampIndex: lexicalSpectrumRampIndex(point.frequency),
     className: point.typeCount === 1 ? "is-frequency-singleton" : "",
     fillOpacity: point.typeCount === 1 ? 0.78 : 0.9,
-    key,
-    pinned: options.pinnedKeys?.has(key) ?? false,
-    tooltipTitle: `${formatInteger(point.typeCount)} types`,
-    tooltipRows: [
-      `exact frequency ${formatInteger(point.frequency)}`,
-      `${formatInteger(point.typeCount)} types`,
-      options.totalTypes ? `${formatPercent(point.typeCount / options.totalTypes)} of vocabulary` : "",
-      `class ${lexicalSpectrumClassLabel(point.frequency)}`,
-    ].filter(Boolean),
+    title: `${formatInteger(point.typeCount)} types`,
   };
   });
-  const authored = options.labelsMode === "off" || options.labelsMode === "pinned" ? [] : [
+  const authored = options.labelsMode === "off" ? [] : [
     labelRequestForExactFrequency(points, 1, `hapax · f = 1\n${formatInteger(options.hapaxCount)} types`),
     labelRequestForExactFrequency(points, 2, `dis legomena · f = 2\n${formatInteger(options.disLegomenaCount)} types`),
   ].filter((label): label is LabelPlacementRequest => label !== null);
-  const pinned = points.filter((point) => point.pinned).map((point) => ({
-    x: point.x,
-    y: point.y,
-    text: `f=${formatInteger(point.datum.frequency)} · ${formatInteger(point.datum.typeCount)} types`,
-    className: `cw-plot-label-callout cw-plot-ramp-${point.rampIndex}`,
-    pinned: true,
-    priority: 100,
-    candidates: [
-      { dx: 8, dy: -8, anchor: "start" as const },
-      { dx: -8, dy: -8, anchor: "end" as const },
-      { dx: 8, dy: 16, anchor: "start" as const },
-    ],
-  }));
-  const labelRequests = [...pinned, ...authored];
   const labels = placeLabels(
-    labelRequests,
+    authored,
     pointLabelObstacles(points, 7),
     plotLabelBounds(box),
     7,
@@ -1474,7 +1320,6 @@ export function buildLexicalSpectrumGeometry(options: {
       { key: "lexical-3-9", label: "3–9 occurrences", count: options.band3To9Count ?? 0, rampIndex: 2 },
       { key: "lexical-10plus", label: "10+ occurrences", count: options.band10plusCount ?? 0, rampIndex: 4 },
     ],
-    pinnedKeys: options.pinnedKeys,
   });
   return {
     box,
@@ -1488,13 +1333,6 @@ export function buildLexicalSpectrumGeometry(options: {
     compositionStrip,
     yAxisLabel: options.yMode === "share" ? "Share of vocabulary (log scale)" : "Type count (log scale)",
   };
-}
-
-function lexicalSpectrumClassLabel(frequency: number): string {
-  if (frequency === 1) return "hapax";
-  if (frequency === 2) return "dis legomena";
-  if (frequency < 10) return "3–9 occurrences";
-  return "10+ occurrences";
 }
 
 export function deriveCoverageBandShares(options: {
@@ -1532,7 +1370,6 @@ export function buildCoverageGeometry(options: {
   targetCrossing?: { k: number; share: number } | null;
   labelsMode?: "milestones" | "target" | "off";
   bandShares?: CoverageBandShare[];
-  pinnedKeys?: ReadonlySet<string>;
   box?: PlotBox;
 }): CoverageGeometry {
   const box = options.box ?? createPlotBox(DEFAULT_PLOT_WIDTH, options.bandShares ? 420 : 360, {
@@ -1555,22 +1392,13 @@ export function buildCoverageGeometry(options: {
     box.width - box.margin.right,
   ]);
   const yScale = createScale("linear", [0, 1], [box.height - box.margin.bottom, box.margin.top]);
-  const points = visible.map((point, index) => ({
+  const points = visible.map((point) => ({
     x: scaleValue(xScale, xValue(point.k)),
     y: scaleValue(yScale, point.share),
     rawX: point.k,
     rawY: point.share,
     datum: point,
-    key: `coverage:${point.k}`,
-    pinned: options.pinnedKeys?.has(`coverage:${point.k}`) ?? false,
-    tooltipTitle: `top ${formatInteger(point.k)}`,
-    tooltipRows: [
-      `${formatPercent(point.share)} of tokens`,
-      options.totalTypes ? `${formatPercent(point.k / options.totalTypes)} of vocabulary` : "",
-      index === 0
-        ? `${formatPercent(point.share)} gained at this checkpoint`
-        : `${formatPercent(Math.max(0, point.share - visible[index - 1]!.share))} gained since previous checkpoint`,
-    ].filter(Boolean),
+    title: `top ${formatInteger(point.k)}`,
   }));
   const displayPoints = displaySeries.map((point) => ({
     x: scaleValue(xScale, xValue(point.k)),
@@ -1603,10 +1431,7 @@ export function buildCoverageGeometry(options: {
         className: band.className,
         radius: 5.8,
         fillOpacity: 1,
-        key: `coverage:${datum.k}`,
-        pinned: options.pinnedKeys?.has(`coverage:${datum.k}`) ?? false,
-        tooltipTitle: `top ${formatInteger(datum.k)}`,
-        tooltipRows: [`${formatPercent(datum.share)} of tokens`],
+        title: `top ${formatInteger(datum.k)}`,
       };
     })
     .filter((point): point is PlotPointGeometry<CoverageDatum> => point !== null);
@@ -1669,11 +1494,10 @@ export function buildCoverageGeometry(options: {
       label: band.label,
       count: band.share,
       rampIndex: band.rampIndex,
-      tooltipRows: [`${formatPercent(band.share)} of token mass`],
+      details: [`${formatPercent(band.share)} of token mass`],
       staticDetail: `${formatPercent(band.share)} token share`,
       className: band.className,
     })),
-    pinnedKeys: options.pinnedKeys,
   }) : null;
   return {
     box,
@@ -1712,7 +1536,6 @@ export function buildDispersionGeometry(options: {
   reachLabels?: "documents" | "percentage";
   labelsMode?: "counts" | "countsShares" | "off";
   cumulativeCallout?: { count: number; examples: string[] } | null;
-  pinnedKeys?: ReadonlySet<string>;
   box?: PlotBox;
 }): DispersionGeometry {
   const rowCount = Math.max(1, options.buckets.length);
@@ -1746,7 +1569,6 @@ export function buildDispersionGeometry(options: {
     const share = bucket.share ?? (totalTypes > 0 ? bucket.count / totalTypes : 0);
     const documentBounds = dispersionReachBounds(bucket, options.totalDocuments);
     const profileIndex = buckets.length <= 1 ? 5 : Math.round((index / Math.max(1, buckets.length - 1)) * 9);
-    const key = `dispersion-reach-${bucket.key}`;
     const examples = (bucket.sampleTypes ?? []).slice(0, Math.min(3, bucket.count));
     const remainingExamples = Math.max(0, bucket.count - examples.length);
     const typeLabel = bucket.count === 1 ? "type" : "types";
@@ -1766,10 +1588,8 @@ export function buildDispersionGeometry(options: {
       datum: bucket,
       className: `cw-plot-profile-band-${profileIndex}`,
       excluded: bucket.count === 0,
-      key,
-      pinned: options.pinnedKeys?.has(key) ?? false,
-      tooltipTitle: bucket.label,
-      tooltipRows: [
+      title: bucket.label,
+      details: [
         `${formatInteger(bucket.count)} ${typeLabel}`,
         `${formatPercent(share)} of vocabulary`,
         options.totalDocuments && bucket.lowerBound !== undefined
@@ -1816,14 +1636,13 @@ export function buildDispersionGeometry(options: {
         segments: points.map((point) => {
           const bucket = point.datum;
           return {
-            key: point.key!,
+            key: `dispersion-reach-${bucket.key}`,
             label: dispersionReachBounds(bucket, options.totalDocuments).documents,
             count: bucket.count,
             className: point.className,
-            tooltipRows: point.tooltipRows,
+            details: point.details,
           };
         }),
-        pinnedKeys: options.pinnedKeys,
       })
     : null;
   const calloutExamples = options.cumulativeCallout?.examples.slice(0, 3) ?? [];
@@ -1866,9 +1685,7 @@ function placeDispersionProfileEndpointLabels(
       y: point.y - 7,
       text,
       className: "cw-plot-label-mono cw-plot-profile-endpoint-label",
-      key: point.key,
-      pinned: point.pinned,
-      priority: point.pinned ? 100 : 30,
+      priority: 30,
     };
     const preferred: PlotLabelGeometry = {
       ...shared,
@@ -1913,7 +1730,6 @@ export function buildDispersionPlaneGeometry(options: {
   examplesMode?: "labelled" | "points" | "off";
   marginalsVisible?: boolean;
   thresholdsVisible?: boolean;
-  pinnedKeys?: ReadonlySet<string>;
   box?: PlotBox;
 }): DispersionPlaneGeometry {
   const plane = options.plane;
@@ -1945,9 +1761,6 @@ export function buildDispersionPlaneGeometry(options: {
     yScale,
     densityMode,
     frequencyOffset,
-    options.totalTypes,
-    options.totalTokens,
-    frequencyMode,
   );
   const thresholdY = scaleValue(yScale, plane.highDispersionThreshold);
   const frequencyThresholdX = scaleValue(xScale, Math.log10(1_000) + frequencyOffset);
@@ -1989,7 +1802,6 @@ export function buildDispersionPlaneGeometry(options: {
   const witnesses = (examplesMode === "off" ? [] : plane.witnesses).map((witness) => {
     const rawX = Math.log10(Math.max(1, witness.frequency)) + frequencyOffset;
     const rawY = clamp(witness.dp, 0, 1);
-    const key = `plane:${witness.kind}:${witness.token}`;
     return {
       x: scaleValue(xScale, rawX),
       y: scaleValue(yScale, rawY),
@@ -1998,16 +1810,7 @@ export function buildDispersionPlaneGeometry(options: {
       datum: witness,
       shape: "circle" as const,
       className: "cw-plot-plane-witness-mark",
-      key,
-      pinned: options.pinnedKeys?.has(key) ?? false,
       ariaLabel: `${witness.token}, frequency ${formatInteger(witness.frequency)}, DP ${formatFixed(witness.dp, 3)}`,
-      tooltipTitle: witness.token,
-      tooltipRows: [
-        `frequency ${formatInteger(witness.frequency)}`,
-        options.totalTokens ? `rate ${formatFixed((witness.frequency / options.totalTokens) * 1_000_000, 2)} per million` : "",
-        `document frequency ${formatInteger(witness.documentFrequency)}`,
-        `DP ${formatFixed(witness.dp, 3)}`,
-      ].filter(Boolean),
     };
   });
   const denseCellObstacles = cells
@@ -2018,18 +1821,14 @@ export function buildDispersionPlaneGeometry(options: {
     ...thresholdLabels.map((label) => ({ kind: "box" as const, box: estimateLabelBox(label) })),
     ...lineLabelObstacles(thresholdLines, 4),
   ];
-  const pinnedWitnesses = witnesses.filter((witness) => witness.pinned);
   const automaticWitnesses = examplesMode === "labelled"
     ? automaticDispersionPlaneWitnesses(
-        witnesses.filter((witness) => !witness.pinned),
+        witnesses,
         frequencyThresholdX,
         thresholdY,
       )
     : [];
-  const witnessLabelRequests = buildDispersionPlaneWitnessLabelRequests([
-    ...pinnedWitnesses,
-    ...automaticWitnesses,
-  ]);
+  const witnessLabelRequests = buildDispersionPlaneWitnessLabelRequests(automaticWitnesses);
   // Fixed references do not partition vocabulary into validated qualitative categories.
   const quadrantLabels: PlotLabelGeometry[] = [];
   const witnessObstacles = [
@@ -2078,23 +1877,13 @@ export function buildDispersionPlaneGeometry(options: {
   };
 }
 
-export function formatDispersionPlaneStats(
-  totalTypes: number,
-  xBins: number,
-  yBins: number,
-): string {
-  return `${formatInteger(totalTypes)} types · grid ${formatInteger(xBins)}×${formatInteger(yBins)}`;
-}
-
 export function buildDistributionDiagnosticGeometry(options: {
   result: DistributionResultPayload;
   metric: "documentLength" | "mattr";
   view: DistributionDiagnosticView;
   yMode: DistributionYMode;
   qqReference: "normal" | "lognormal";
-  labelsMode?: "extremes" | "pinned" | "off";
   mattrWindow?: number;
-  pinnedKeys?: ReadonlySet<string>;
 }): DistributionDiagnosticGeometry {
   const hasComposition = options.metric === "mattr";
   const box = createPlotBox(DEFAULT_PLOT_WIDTH, hasComposition ? 420 : 360, {
@@ -2132,28 +1921,20 @@ export function buildDistributionDiagnosticGeometry(options: {
     [box.height - box.margin.bottom, box.margin.top],
   );
   const bars = options.view === "histogram"
-    ? result.histogramBins.map((bin, index) => {
+    ? result.histogramBins.map((bin) => {
         const lower = effectiveXScale === "log" ? Math.max(1, bin.lowerBound) : bin.lowerBound;
         const upper = effectiveXScale === "log" ? Math.max(lower, bin.upperBound) : bin.upperBound;
         const x1 = scaleValue(xScale, lower);
         const x2 = scaleValue(xScale, upper);
         const value = options.yMode === "count" ? bin.count : bin.share;
         const y = scaleValue(yScale, value);
-        const key = `distribution-bin:${index}:${bin.lowerBound}:${bin.upperBound}`;
         return {
           x: x1 + 1,
           y,
           width: Math.max(1, x2 - x1 - 2),
           height: box.height - box.margin.bottom - y,
           datum: bin,
-          key,
-          pinned: options.pinnedKeys?.has(key) ?? false,
-          tooltipTitle: `${formatDistributionValue(bin.lowerBound, options.metric)}–${formatDistributionValue(bin.upperBound, options.metric)}`,
-          tooltipRows: [
-            `${formatInteger(bin.count)} documents`,
-            formatPercent(bin.share),
-            `${formatPercent(bin.cumulativeShare)} cumulative`,
-          ],
+          title: `${formatDistributionValue(bin.lowerBound, options.metric)}–${formatDistributionValue(bin.upperBound, options.metric)}`,
         };
       })
     : [];
@@ -2164,34 +1945,20 @@ export function buildDistributionDiagnosticGeometry(options: {
         rawX: point.value,
         rawY: point.cumulativeShare,
         datum: point,
-        tooltipTitle: formatDistributionValue(point.value, options.metric),
-        tooltipRows: [
-          `${formatInteger(point.cumulativeCount)} documents`,
-          `${formatPercent(point.cumulativeShare)} cumulative`,
-          `${formatPercent(point.cumulativeShare)} percentile`,
-        ],
-        className: "cw-plot-ecdf-hit-target",
       }))
     : [];
   const qqPoints = options.view === "qq"
     ? result.qqPoints.map((point) => {
-        const key = `distribution-qq:${point.observationRank}`;
         return {
           x: scaleValue(xScale, point.expectedQuantile),
           y: scaleValue(yScale, point.observedValue),
           rawX: point.expectedQuantile,
           rawY: point.observedValue,
           datum: point,
-          radius: options.pinnedKeys?.has(key) ? 4.3 : 2.6,
-          key,
-          pinned: options.pinnedKeys?.has(key) ?? false,
+          radius: 2.6,
           className: "cw-plot-qq-point",
-          fillOpacity: options.pinnedKeys?.has(key) ? 1 : 0.84,
-          tooltipTitle: `quantile ${formatFixed(point.expectedQuantile, 2)}`,
-          tooltipRows: [
-            `observed ${formatDistributionValue(point.observedValue, options.metric, options.qqReference)}`,
-            `plotting position ${formatFixed(point.plottingPosition, 4)}`,
-          ],
+          fillOpacity: 0.84,
+          title: `quantile ${formatFixed(point.expectedQuantile, 2)}`,
         };
       })
     : [];
@@ -2235,7 +2002,6 @@ export function buildDistributionDiagnosticGeometry(options: {
     .filter((witness, index, rows) => rows.findIndex((row) => row.documentId === witness.documentId) === index);
   const witnesses = options.metric === "mattr" && options.view === "histogram"
     ? witnessRows.map((witness, index) => {
-        const key = `distribution-witness:${witness.documentId}`;
         return {
           x: scaleValue(xScale, witness.metricValue),
           y: box.height - box.margin.bottom - 5,
@@ -2243,13 +2009,7 @@ export function buildDistributionDiagnosticGeometry(options: {
           rawY: 0,
           datum: witness,
           shape: index < result.lowWitnesses.length ? "triangle" as const : "diamond" as const,
-          key,
-          pinned: options.pinnedKeys?.has(key) ?? false,
-          tooltipTitle: witness.documentName,
-          tooltipRows: [
-            `MATTR ${formatFixed(witness.metricValue, 3)}`,
-            `${formatInteger(Number(witness.tokenCount))} tokens`,
-          ],
+          title: witness.documentName,
         };
       })
     : [];
@@ -2263,45 +2023,6 @@ export function buildDistributionDiagnosticGeometry(options: {
       className: "cw-plot-label-callout",
     });
   }
-  for (const bar of bars.filter((candidate) => candidate.pinned)) {
-    labels.push({
-      x: bar.x + bar.width / 2,
-      y: Math.max(box.margin.top + 16, bar.y - 8),
-      text: `${formatDistributionValue(bar.datum.lowerBound, options.metric)}–${formatDistributionValue(bar.datum.upperBound, options.metric)}`,
-      anchor: "middle",
-      className: "cw-plot-label-callout",
-      pinned: true,
-    });
-  }
-  for (const point of qqPoints.filter((candidate) => candidate.pinned)) {
-    labels.push({
-      x: point.x + 8,
-      y: point.y - 8,
-      text: `observed ${formatDistributionValue(point.datum.observedValue, options.metric, options.qqReference)}`,
-      anchor: "start",
-      className: "cw-plot-label-callout",
-      pinned: true,
-    });
-  }
-  const witnessLabelCandidates = witnesses.filter((point) => point.pinned);
-  labels.push(...placeLabels(
-    witnessLabelCandidates.map((witness) => ({
-      x: witness.x,
-      y: witness.y,
-      text: witness.datum.documentName,
-      className: "cw-plot-label-mono",
-      pinned: witness.pinned,
-      priority: witness.pinned ? 100 : 10,
-      candidates: [
-        { dx: 0, dy: -14, anchor: "middle" },
-        { dx: 9, dy: -18, anchor: "start" },
-        { dx: -9, dy: -18, anchor: "end" },
-      ],
-    })),
-    pointLabelObstacles(witnesses, 7),
-    plotLabelBounds(box),
-    6,
-  ));
   const compositionStrip = hasComposition
     ? buildCompositionStripGeometry({
         total: result.population + result.excludedCount,
@@ -2313,7 +2034,6 @@ export function buildDistributionDiagnosticGeometry(options: {
           { key: "mattr-eligible", label: `Used · window ${options.mattrWindow ?? 100}`, count: result.population },
           { key: "mattr-excluded", label: "Excluded · shorter than window", count: result.excludedCount, className: "is-excluded" },
         ],
-        pinnedKeys: options.pinnedKeys,
       })
     : null;
   const zeroTokenCount = options.metric === "documentLength" && effectiveXScale === "log"
@@ -2338,7 +2058,6 @@ export function buildDistributionDiagnosticGeometry(options: {
   return {
     box,
     view: options.view,
-    crosshairEnabled: options.view !== "histogram",
     xScale,
     yScale,
     xTicks,
@@ -2391,198 +2110,6 @@ function formatDistributionValue(
   if (metric === "mattr") return formatFixed(value, 3);
   if (qqReference === "lognormal") return `${formatFixed(value, 3)} log10 tokens`;
   return `${formatInteger(value)} tokens`;
-}
-
-export function buildLengthHistogramGeometry(options: {
-  bins: LengthHistogramBinDatum[];
-  documents: number;
-  medianTokens: number | null;
-  minimumTokens: number | null;
-  maximumTokens: number | null;
-  box?: PlotBox;
-}): LengthHistogramGeometry {
-  const binCount = Math.max(1, options.bins.length);
-  const box = options.box ?? createPlotBox(DEFAULT_PLOT_WIDTH, 360, {
-    top: 34,
-    right: 40,
-    bottom: 72,
-    left: 72,
-  });
-  const xScale = createScale("linear", [0, binCount], [
-    box.margin.left,
-    box.width - box.margin.right,
-  ]);
-  const maxCount = Math.max(1, ...options.bins.map((bin) => bin.count));
-  const yScale = createScale("linear", [0, maxCount], [box.height - box.margin.bottom, box.margin.top]);
-  const slotWidth = box.innerWidth / binCount;
-  const barGap = Math.min(2, slotWidth * 0.28);
-  // Bars are truthful here because the encoded value is linear document count; the power-of-two ranges are categorical slots, not log-scaled bar lengths.
-  const bars = options.bins.map((bin, index) => {
-    const x = box.margin.left + (index * slotWidth) + (barGap / 2);
-    const y = scaleValue(yScale, bin.count);
-    return {
-      x,
-      y,
-      width: Math.max(1, slotWidth - barGap),
-      height: Math.max(0, box.height - box.margin.bottom - y),
-      datum: bin,
-      tooltipTitle: `${formatInteger(bin.count)} documents`,
-      tooltipRows: [`${formatExactLengthBinBounds(bin)} tokens`],
-    };
-  });
-  const median = options.medianTokens;
-  const medianIndex = median === null ? -1 : findLengthHistogramBinIndex(options.bins, median);
-  const medianLine = medianIndex < 0
-    ? null
-    : {
-        x1: lengthHistogramMedianX(options.bins[medianIndex]!, median!, medianIndex, slotWidth, box.margin.left),
-        y1: box.margin.top,
-        x2: lengthHistogramMedianX(options.bins[medianIndex]!, median!, medianIndex, slotWidth, box.margin.left),
-        y2: box.height - box.margin.bottom,
-        className: "cw-plot-threshold-line",
-      };
-  const labels = medianLine === null || median === null
-    ? []
-    : placeLabels(
-        [{
-          x: medianLine.x1,
-          y: box.margin.top + 15,
-          text: `median ${formatInteger(median)} tokens`,
-          className: "cw-plot-label-mono",
-          fontSize: 10.5,
-          candidates: [
-            { dx: 8, dy: 0, anchor: "start" },
-            { dx: -8, dy: 0, anchor: "end" },
-            { dx: 0, dy: 18, anchor: "middle" },
-          ],
-        }],
-        bars.map((bar) => ({ kind: "box" as const, box: { x: bar.x, y: bar.y, width: bar.width, height: bar.height } })),
-        plotLabelBounds(box),
-      );
-  return {
-    box,
-    xScale,
-    yScale,
-    xTicks: lengthHistogramBoundaryTicks(options.bins, slotWidth, box.margin.left),
-    yTicks: linearTicks(yScale, 5),
-    bars,
-    medianLine,
-    labels,
-  };
-}
-
-export function formatLengthHistogramStats(documents: number, medianTokens: number | null, minimumTokens: number | null, maximumTokens: number | null): string {
-  const median = medianTokens === null ? "n/a" : formatInteger(medianTokens);
-  const range = minimumTokens === null || maximumTokens === null
-    ? "n/a"
-    : `${formatInteger(minimumTokens)}–${formatInteger(maximumTokens)}`;
-  return `${formatInteger(documents)} documents · median ${median} · range ${range} tokens`;
-}
-
-export function buildMattrDistributionGeometry(options: {
-  distribution: MattrDistributionPayload;
-  median: number | null;
-  box?: PlotBox;
-}): MattrDistributionGeometry {
-  const distribution = options.distribution;
-  const box = options.box ?? createPlotBox(DEFAULT_PLOT_WIDTH, 380, {
-    top: 34,
-    right: 40,
-    bottom: 72,
-    left: 72,
-  });
-  const domain = mattrOccupiedDomain(distribution.counts, distribution.binWidth);
-  const xScale = createScale("linear", domain, [box.margin.left, box.width - box.margin.right]);
-  const visibleBins = visibleMattrBins(distribution.counts, distribution.binWidth, domain);
-  const maxCount = Math.max(1, ...visibleBins.map((bin) => bin.count));
-  const yScale = createScale("linear", [0, maxCount], [box.height - box.margin.bottom, box.margin.top]);
-  const bars = visibleBins.map((bin) => {
-    const x1 = scaleValue(xScale, bin.lower);
-    const x2 = scaleValue(xScale, bin.upper);
-    const gap = Math.min(2, Math.max(0, (x2 - x1) * 0.28));
-    const y = scaleValue(yScale, bin.count);
-    return {
-      x: x1 + (gap / 2),
-      y,
-      width: Math.max(1, x2 - x1 - gap),
-      height: Math.max(0, box.height - box.margin.bottom - y),
-      datum: bin,
-      tooltipTitle: `${formatInteger(bin.count)} documents`,
-      tooltipRows: [`MATTR ${formatFixed(bin.lower, 3)}–${formatFixed(bin.upper, 3)}`],
-    };
-  });
-  const median = options.median;
-  const medianX = median === null ? null : scaleValue(xScale, clamp(median, domain[0], domain[1]));
-  const medianLine = medianX === null
-    ? null
-    : {
-        x1: medianX,
-        y1: box.margin.top,
-        x2: medianX,
-        y2: box.height - box.margin.bottom,
-        className: "cw-plot-threshold-line",
-      };
-  const witnessTicks = [...distribution.lowWitnesses, ...distribution.highWitnesses].map((witness) => ({
-    x: scaleValue(xScale, clamp(witness.mattr, domain[0], domain[1])),
-    y1: box.height - box.margin.bottom + 5,
-    y2: box.height - box.margin.bottom + 15,
-    datum: witness,
-    tooltipTitle: witness.name,
-    tooltipRows: [
-      `MATTR ${formatFixed(witness.mattr, 3)}`,
-      `${formatInteger(witness.tokens)} tokens`,
-    ],
-  }));
-  const medianLabel = medianLine === null || median === null
-    ? []
-    : placeLabels(
-        [{
-          x: medianLine.x1,
-          y: box.margin.top + 15,
-          text: `median ${formatFixed(median, 3)}`,
-          className: "cw-plot-label-mono",
-          fontSize: 10.5,
-          candidates: [
-            { dx: 8, dy: 0, anchor: "start" },
-            { dx: -8, dy: 0, anchor: "end" },
-            { dx: 0, dy: 18, anchor: "middle" },
-          ],
-        }],
-        bars.map((bar) => ({ kind: "box" as const, box: { x: bar.x, y: bar.y, width: bar.width, height: bar.height } })),
-        plotLabelBounds(box),
-      );
-  return {
-    box,
-    xScale,
-    yScale,
-    xTicks: mattrTicks(domain, xScale),
-    yTicks: linearTicks(yScale, 5),
-    bars,
-    medianLine,
-    labels: medianLabel,
-    witnessTicks,
-    domain,
-  };
-}
-
-export function formatMattrDistributionStats(
-  usedDocuments: number,
-  median: number | null,
-  excludedDocuments: number,
-  windowTokens: number,
-): string {
-  return `${formatInteger(usedDocuments)} documents · median ${median === null ? "n/a" : formatFixed(median, 3)} · ${formatInteger(excludedDocuments)} excluded (< ${formatInteger(windowTokens)} tokens)`;
-}
-
-export function formatDispersionProfileStats(totalTypes: number, reachBandCount: number, universalCount: number): string {
-  return `${formatInteger(totalTypes)} types · ${formatInteger(reachBandCount)} reach bands · ${formatInteger(universalCount)} types in ≥90% of documents`;
-}
-
-export function formatUniversalTypeCaption(tokens: string[], totalCount: number): string | undefined {
-  const visibleTokens = tokens.slice(0, 3);
-  if (visibleTokens.length === 0) return undefined;
-  const remaining = Math.max(0, totalCount - 3);
-  return `${visibleTokens.join(" · ")}${remaining > 0 ? ` +${formatInteger(remaining)} more` : ""}`;
 }
 
 export function formatInteger(value: number): string {
@@ -2680,9 +2207,6 @@ function buildDispersionPlaneCells(
   yScale: PlotScale,
   densityMode: "log" | "linear",
   frequencyOffset: number,
-  totalTypes: number,
-  totalTokens: number | undefined,
-  frequencyMode: "raw" | "perMillion",
 ): DispersionPlaneCellGeometry[] {
   const cells: DispersionPlaneCellGeometry[] = [];
   const maxCellCount = Math.max(1, plane.maxCellCount);
@@ -2705,13 +2229,6 @@ function buildDispersionPlaneCells(
     const t = scaledCount / maximum;
     const rampPosition = maximum > minimum ? (scaledCount - minimum) / (maximum - minimum) : 0;
     const opacity = count === 0 ? 0 : 1;
-    const rawLower = 10 ** freqLowerLog;
-    const rawUpper = 10 ** freqUpperLog;
-    const frequencyRange = `${formatFrequencyRangeBoundary(rawLower)}–${formatFrequencyRangeBoundary(rawUpper)}`;
-    const dpRange = `${formatFixed(dpLower, 2)}–${formatFixed(dpUpper, 2)}`;
-    const rateRange = totalTokens
-      ? `${formatFixed((rawLower / totalTokens) * 1_000_000, 2)}–${formatFixed((rawUpper / totalTokens) * 1_000_000, 2)}`
-      : null;
     cells.push({
       column: xi,
       row: yi,
@@ -2723,15 +2240,6 @@ function buildDispersionPlaneCells(
       t,
       opacity,
       fill: count > 0 ? densityRampFill(rampPosition) : "none",
-      tooltipTitle: count === 0 ? "No types in this cell" : `${formatInteger(count)} types`,
-      tooltipRows: [
-        `raw frequency ${frequencyRange}`,
-        frequencyMode === "perMillion" && rateRange ? `per million ${rateRange}` : "",
-        `DP ${dpRange}`,
-        `${formatInteger(count)} types`,
-        `${formatPercent(totalTypes > 0 ? count / totalTypes : 0)} of vocabulary`,
-        `${densityMode === "log" ? "Log" : "Linear"} density display; underlying count unchanged`,
-      ].filter(Boolean),
     });
   }
   return cells;
@@ -2786,9 +2294,7 @@ function buildDispersionPlaneWitnessLabelRequests(
     y: witness.y,
     text: witness.datum.token,
     className: "cw-plot-label-mono cw-plot-plane-witness-label",
-    key: witness.key,
-    pinned: witness.pinned,
-    priority: witness.pinned ? 100 : witness.datum.kind === "core" ? 40 : witness.datum.kind === "loudButLocal" ? 30 : 20,
+    priority: witness.datum.kind === "core" ? 40 : witness.datum.kind === "loudButLocal" ? 30 : 20,
     candidates: [
       { dx: 10, dy: -8, anchor: "start" },
       { dx: 10, dy: 14, anchor: "start" },
@@ -2874,108 +2380,6 @@ function densityRampFill(t: number): string {
   return `color-mix(in srgb, var(--cw-plot-density-${lower}) ${formatFixed(lowerWeight, 2)}%, var(--cw-plot-density-${upper}) ${formatFixed(upperWeight, 2)}%)`;
 }
 
-
-function formatFrequencyRangeBoundary(value: number): string {
-  if (value >= 1_000_000) return `${formatFixed(value / 1_000_000, value % 1_000_000 === 0 ? 0 : 1)}M`;
-  if (value >= 1_000) return `${formatFixed(value / 1_000, value % 1_000 === 0 ? 0 : 1)}k`;
-  if (value >= 100) return formatInteger(value);
-  if (value >= 10) return formatFixed(value, value % 1 === 0 ? 0 : 1);
-  return formatFixed(value, value % 1 === 0 ? 0 : 2);
-}
-
-function formatExactLengthBinBounds(bin: LengthHistogramBinDatum): string {
-  const upper = bin.upperTokens ?? bin.lowerTokens;
-  return `${formatInteger(bin.lowerTokens)}–${formatInteger(upper)}`;
-}
-
-function lengthHistogramBoundaryTicks(
-  bins: LengthHistogramBinDatum[],
-  slotWidth: number,
-  left: number,
-): PlotTick[] {
-  if (bins.length === 0) return [];
-  const boundaries = [bins[0]!.lowerTokens, ...bins.map((bin) => bin.upperTokens ?? bin.lowerTokens)];
-  return boundaries.map((boundary, index) => ({
-    value: index,
-    position: left + (index * slotWidth),
-    label: index === 0 || index === boundaries.length - 1 || index % 2 === 0
-      ? formatCompactTokenBoundary(boundary)
-      : "",
-    accessibleLabel: formatCompactTokenBoundary(boundary),
-    major: true,
-  }));
-}
-
-function formatCompactTokenBoundary(value: number): string {
-  if (value >= 1_048_576 && value % 1_048_576 === 0) return `${formatInteger(value / 1_048_576)}M`;
-  if (value >= 1_024 && value % 1_024 === 0) return `${formatInteger(value / 1_024)}k`;
-  if (value >= 1_000_000) return `${formatFixed(value / 1_000_000, 1)}M`;
-  if (value >= 1_000) return `${formatFixed(value / 1_000, 1)}k`;
-  return formatInteger(value);
-}
-
-function findLengthHistogramBinIndex(bins: LengthHistogramBinDatum[], medianTokens: number): number {
-  const exact = bins.findIndex((bin) => medianTokens >= bin.lowerTokens && medianTokens < (bin.upperTokens ?? Number.POSITIVE_INFINITY));
-  if (exact >= 0) return exact;
-  if (bins.length === 0) return -1;
-  if (medianTokens < bins[0]!.lowerTokens) return 0;
-  return bins.length - 1;
-}
-
-function lengthHistogramMedianX(
-  bin: LengthHistogramBinDatum,
-  medianTokens: number,
-  index: number,
-  slotWidth: number,
-  plotLeft: number,
-): number {
-  const upper = bin.upperTokens ?? bin.lowerTokens + 1;
-  const span = Math.max(1, upper - bin.lowerTokens);
-  const t = clamp((medianTokens - bin.lowerTokens) / span, 0.08, 0.92);
-  return plotLeft + (index + t) * slotWidth;
-}
-
-function mattrOccupiedDomain(counts: number[], binWidth: number): [number, number] {
-  const first = counts.findIndex((count) => count > 0);
-  if (first < 0) return [0, 1];
-  let last = counts.length - 1;
-  while (last > first && (counts[last] ?? 0) <= 0) last -= 1;
-  const lower = Math.max(0, (first - 1) * binWidth);
-  const upper = Math.min(1, (last + 2) * binWidth);
-  return lower === upper ? [Math.max(0, lower - binWidth), Math.min(1, upper + binWidth)] : [lower, upper];
-}
-
-function visibleMattrBins(counts: number[], binWidth: number, domain: [number, number]): MattrDistributionBinDatum[] {
-  const bins: MattrDistributionBinDatum[] = [];
-  for (let index = 0; index < counts.length; index += 1) {
-    const lower = index * binWidth;
-    const upper = Math.min(1, lower + binWidth);
-    if (upper <= domain[0] || lower >= domain[1]) continue;
-    bins.push({
-      index,
-      lower,
-      upper,
-      count: counts[index] ?? 0,
-    });
-  }
-  return bins;
-}
-
-function mattrTicks(domain: [number, number], scale: PlotScale): PlotTick[] {
-  const ticks: PlotTick[] = [];
-  const start = Math.ceil((domain[0] - 1e-9) / 0.05) * 0.05;
-  const end = Math.floor((domain[1] + 1e-9) / 0.05) * 0.05;
-  for (let value = start; value <= end + 1e-9; value += 0.05) {
-    const rounded = Number(value.toFixed(2));
-    ticks.push({
-      value: rounded,
-      position: scaleValue(scale, rounded),
-      label: formatFixed(rounded, 2),
-      major: true,
-    });
-  }
-  return ticks;
-}
 
 function roundSvg(value: number): string {
   return Number(value.toFixed(2)).toString();

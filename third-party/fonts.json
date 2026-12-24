@@ -46,13 +46,13 @@
     "wrightGoogleFonts": {
       "repository": "https://github.com/google/fonts",
       "commit": "86aced91de05cd4f96a06838124cca45be337b2b",
-      "licenseDirectory": "docs/assets/fonts/wright"
+      "licenseDirectory": "third-party/fonts/licenses"
     },
     "sourceCodePro": {
       "repository": "https://github.com/adobe-fonts/source-code-pro",
       "tag": "2.042R-u/1.062R-i/1.026R-vf",
       "commit": "d3f1a5962cde503f9409c21e58527611d4a19ef1",
-      "licenseFile": "docs/assets/fonts/wright/source-code-pro-OFL.txt"
+      "licenseFile": "third-party/fonts/licenses/source-code-pro-OFL.txt"
     },
     "newsreader": {
       "repository": "https://github.com/google/fonts",
@@ -214,7 +214,14 @@
       "sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
       "source": "wrightGoogleFonts",
       "upstreamPath": "ofl/manrope/Manrope[wght].ttf",
-      "licenseFile": "docs/assets/fonts/wright/manrope-OFL.txt"
+      "licenseFile": "third-party/fonts/licenses/manrope-OFL.txt"
+    },
+    {
+      "path": "apps/desktop/src/assets/fonts/Newsreader[opsz,wght].ttf",
+      "sha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
+      "source": "newsreader",
+      "upstreamPath": "ofl/newsreader/Newsreader[opsz,wght].ttf",
+      "licenseFile": "third-party/fonts/licenses/newsreader-OFL.txt"
     },
     {
       "path": "apps/desktop/src/assets/fonts/NotoSans.ttf",
@@ -249,14 +256,14 @@
       "sha256": "abfb4e6c65ac8c669dbb5dbc1cf0701e1b1ea97c453c0d80f76c3544439ead2d",
       "source": "sourceCodePro",
       "upstreamPath": "WOFF2/VF/SourceCodeVF-Italic.otf.woff2",
-      "licenseFile": "docs/assets/fonts/wright/source-code-pro-OFL.txt"
+      "licenseFile": "third-party/fonts/licenses/source-code-pro-OFL.txt"
     },
     {
       "path": "apps/desktop/src/assets/fonts/SourceCodeVF-Upright.otf.woff2",
       "sha256": "32a6d848b6ab7ed47ccdcfb84ab182faa333ce44afed8a470b59e1eda846895c",
       "source": "sourceCodePro",
       "upstreamPath": "WOFF2/VF/SourceCodeVF-Upright.otf.woff2",
-      "licenseFile": "docs/assets/fonts/wright/source-code-pro-OFL.txt"
+      "licenseFile": "third-party/fonts/licenses/source-code-pro-OFL.txt"
     },
     {
       "path": "apps/desktop/src/assets/fonts/SourceSans3VF-Italic.otf.woff2",
@@ -280,72 +287,54 @@
       "licenseFile": "third-party/fonts/licenses/source-serif-OFL.txt"
     },
     {
-      "path": "docs/assets/fonts/wright/Manrope.woff2",
-      "sha256": "e474cf064dd6983c2795064d323d6abd0d2cd7c28e99a662d579973251b39320",
-      "source": "wrightGoogleFonts",
-      "upstreamPath": "ofl/manrope/Manrope[wght].ttf",
-      "upstreamSha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
-      "licenseFile": "docs/assets/fonts/wright/manrope-OFL.txt",
-      "siteSubset": {
-        "cssFamily": "Manrope",
-        "fontToolsVersion": "4.68.0",
-        "unicodes": "U+0020-007E,U+00A0-00FF,U+02C9,U+03B2,U+2009,U+2010-2027,U+2080-2089,U+2153,U+2159,U+2192,U+2211-2212,U+2248,U+2265"
-      }
-    },
-    {
-      "path": "docs/assets/fonts/wright/WrightReading.woff2",
-      "sha256": "5b6b0ae77cde68f8d5e202b481cea47b0a99ffafa3ca37cd05c910699acb5048",
-      "source": "wrightGoogleFonts",
-      "upstreamPath": "ofl/sourcesans3/SourceSans3[wght].ttf",
-      "upstreamSha256": "042fe2cc0b933e328410d7acbd0aa6a1873dca5aef81875f4bc214b08825c7b9",
-      "licenseFile": "docs/assets/fonts/wright/source-sans-3-OFL.txt",
-      "siteSubset": {
-        "cssFamily": "Wright Reading",
-        "fontToolsVersion": "4.68.0",
-        "unicodes": "U+0020-007E,U+00A0-00FF,U+02C9,U+03B2,U+2009,U+2010-2027,U+2080-2089,U+2153,U+2159,U+2192,U+2211-2212,U+2248,U+2265"
-      }
-    },
-    {
-      "path": "docs/assets/fonts/wright/WrightReading-Italic.woff2",
-      "sha256": "022e829b41a72cd16ee244c4712aeb3bc1721c1df55c762bedf100e89f9ffec3",
-      "source": "wrightGoogleFonts",
-      "upstreamPath": "ofl/sourcesans3/SourceSans3-Italic[wght].ttf",
-      "upstreamSha256": "39e3ab05ccd7cb94907c31005bb5bec1d5432f0b096a2b782976e217a540eb6c",
-      "licenseFile": "docs/assets/fonts/wright/source-sans-3-OFL.txt",
-      "siteSubset": {
-        "cssFamily": "Wright Reading",
-        "fontToolsVersion": "4.68.0",
-        "unicodes": "U+0020-007E,U+00A0-00FF,U+02C9,U+03B2,U+2009,U+2010-2027,U+2080-2089,U+2153,U+2159,U+2192,U+2211-2212,U+2248,U+2265"
-      }
-    },
-    {
-      "path": "docs/assets/fonts/wright/WrightCode.woff2",
-      "sha256": "10533e11867ab491997e418279931bb3a430e5fdeb21806d338c2740406a558b",
-      "source": "sourceCodePro",
-      "upstreamPath": "VF/SourceCodeVF-Upright.ttf",
-      "upstreamSha256": "c4066e584e995ec317a072f1777742861d3ce0bf210096b84450a249d0210198",
-      "licenseFile": "docs/assets/fonts/wright/source-code-pro-OFL.txt",
-      "siteSubset": {
-        "cssFamily": "Wright Code",
-        "fontToolsVersion": "4.68.0",
-        "unicodes": "U+0020-007E,U+00A0-00FF,U+02C9,U+03B2,U+2009,U+2010-2027,U+2080-2089,U+2153,U+2159,U+2192,U+2211-2212,U+2248,U+2265"
-      }
-    },
-    {
-      "path": "docs/assets/fonts/Newsreader-name.woff2",
-      "sha256": "320b1b0626e62c9bb0b6997d7f95786b4119c1fd8ecf1a81ccc846b2bea5ba13",
+      "path": "website/assets/fonts/Newsreader.woff2",
+      "sha256": "136733b5573cfdc79a668b97b0c8e2deecf11eeaebfd6bfc2f17c9a5c4675ff1",
       "source": "newsreader",
       "upstreamPath": "ofl/newsreader/Newsreader[opsz,wght].ttf",
       "upstreamSha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
-      "licenseFile": "docs/assets/fonts/newsreader-OFL.txt",
+      "licenseFile": "website/assets/fonts/newsreader-OFL.txt",
       "siteSubset": {
         "cssFamily": "Newsreader",
-        "fontToolsVersion": "4.69.1",
-        "text": "Jhonatan H. Lopes",
+        "fontToolsVersion": "4.67.0",
+        "unicodes": "U+0020-007E,U+00A0-017F,U+02C9,U+03B2,U+2009,U+2010-2027,U+2070-2094,U+2150-215E,U+2212,U+2248,U+2264-2265,U+FB01-FB02",
         "axes": {
-          "wght": 400,
-          "opsz": 20
+          "wght": [
+            400,
+            500
+          ]
         }
+      }
+    },
+    {
+      "path": "website/assets/fonts/Newsreader-Italic.woff2",
+      "sha256": "4b348f46ea338e9a88be3c2630cfed54c34892c5a8c09e73f25b2cd4b46c389a",
+      "source": "newsreader",
+      "upstreamPath": "ofl/newsreader/Newsreader-Italic[opsz,wght].ttf",
+      "upstreamSha256": "796668611f80b64d5adf182fde3b6f29ed83b4e7cbec7b96937e84ac01364792",
+      "licenseFile": "website/assets/fonts/newsreader-OFL.txt",
+      "siteSubset": {
+        "cssFamily": "Newsreader",
+        "fontToolsVersion": "4.67.0",
+        "unicodes": "U+0020-007E,U+00A0-017F,U+02C9,U+03B2,U+2009,U+2010-2027,U+2070-2094,U+2150-215E,U+2212,U+2248,U+2264-2265,U+FB01-FB02",
+        "axes": {
+          "wght": [
+            400,
+            500
+          ]
+        }
+      }
+    },
+    {
+      "path": "website/assets/fonts/Manrope.woff2",
+      "sha256": "b293ee858ff82f68d18952c397aa35f75481d50f9f178fc79ab996d44d662805",
+      "source": "wrightGoogleFonts",
+      "upstreamPath": "ofl/manrope/Manrope[wght].ttf",
+      "upstreamSha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+      "licenseFile": "website/assets/fonts/manrope-OFL.txt",
+      "siteSubset": {
+        "cssFamily": "Manrope",
+        "fontToolsVersion": "4.67.0",
+        "unicodes": "U+0020-007E,U+00A0-017F,U+02C9,U+03B2,U+2009,U+2010-2027,U+2070-2094,U+2150-215E,U+2212,U+2248,U+2264-2265,U+FB01-FB02"
       }
     }
   ]

@@ -132,14 +132,6 @@ pub(super) fn assert_close(actual: f64, expected: f64) {
     );
 }
 
-pub(super) fn assert_close_4dp(actual: Option<f64>, expected: f64) {
-    let actual = actual.expect("score should be present");
-    assert!(
-        (actual - expected).abs() < 0.00005,
-        "expected {actual:.4} to be close to {expected:.4}"
-    );
-}
-
 pub(super) fn concordance_document(index: usize, name: &str, text: &str) -> ConcordanceDocument {
     ConcordanceDocument {
         document_index: index,
@@ -155,6 +147,7 @@ pub(super) fn concordance_query(query: &str) -> ConcordanceQuery {
         query: query.to_string(),
         context_filter: None,
         context_filter_direction: ConcordanceContextFilterDirection::Both,
+        context_filter_window_tokens: None,
         case_sensitive: false,
         sort_keys: vec![ConcordanceSortKey::FilePosition],
         window_tokens: 5,
@@ -248,7 +241,7 @@ pub(super) fn collocation_query(query: &str) -> ConcordanceCollocationQuery {
         min_cooccurrence: 1,
         min_collocate_frequency: 1,
         hide_stopwords: false,
-        sort_measure: ConcordanceCollocationMeasure::LogDice,
+        sort_measure: ConcordanceCollocationMeasure::G2,
         sort_key: ConcordanceCollocationSortKey::Association,
         sort_direction: SortDirection::Desc,
         limit: 100,
@@ -456,6 +449,8 @@ pub(super) fn snapshot_analysis_product(product: &AnalysisBuildProduct) -> Analy
                 group_by: FrequencyGroupMode::Surface,
                 case_fold: true,
                 language: None,
+                token_class: FrequencyTokenClass::All,
+                pos_filter: None,
                 offset: 0,
                 limit: 10,
             },

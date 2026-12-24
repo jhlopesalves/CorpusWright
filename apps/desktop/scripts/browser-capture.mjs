@@ -1,4 +1,4 @@
-// The same headless Chrome/CDP capture mechanism as capture-overview-curation.mjs.
+// The headless Chrome/CDP capture mechanism of the public capture scripts.
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

@@ -115,8 +115,6 @@ const residuals = buildRankFrequencyGeometry({
   fittedRankEnd: 5,
   view: "residuals",
   fitVisible: true,
-  labelsMode: "pinned",
-  pinnedKeys: new Set(["rank:5:analysis"]),
 });
 assert.equal(residuals.yScale.kind, "linear");
 assert(residuals.zeroLine);
@@ -125,11 +123,9 @@ assert.deepEqual(residuals.points.map((point) => point.datum.rank), [4, 5]);
 assert(residuals.points.every((point) => !point.excluded));
 assert(residuals.points.every((point) => point.fitMembership.kind === "included-in-fit"));
 assert.equal(residuals.legend.length, 0);
+assert.equal(residuals.labels.length, 0, "the residual view writes no word beside a point");
 assert.equal(residuals.yScale.domain[0], -residuals.yScale.domain[1]);
 assert.equal(residuals.zeroLine?.y1, residuals.box.margin.top + residuals.box.innerHeight / 2);
-assert.equal(residuals.labels.length, 1, "residual labels are laid out without sampling an off-domain fitted curve");
-assert(residuals.labels.some((label) => label.text === "analysis" && label.pinned));
-assert(residuals.points[0]?.tooltipRows?.some((row) => row.includes("log residual")));
 assert(!residuals.yTicks.some((tick) => tick.label === "-0"));
 const rateResiduals = buildRankFrequencyGeometry({
   points: rankPoints,
@@ -183,13 +179,12 @@ const heaps = buildVocabularyGrowthGeometry({
   heapsBeta: 0.7,
   view: "heaps",
   fitVisible: true,
-  labelsMode: "pinned",
-  pinnedKeys: new Set(["growth:10000"]),
+  labelsMode: "checkpoints",
 });
 assert.equal(heaps.xScale.kind, "log");
 assert.equal(heaps.yScale.kind, "log");
 assert.equal(heaps.areaPath, null);
-assert(heaps.labels.some((label) => label.pinned));
+assert(heaps.labels.some((label) => label.text.startsWith("600 types")));
 
 const hiddenGrowthFit = buildVocabularyGrowthGeometry({
   points: growthPoints,
@@ -201,16 +196,17 @@ const hiddenGrowthFit = buildVocabularyGrowthGeometry({
 assert.equal(hiddenGrowthFit.fitPath, null);
 assert.equal(hiddenGrowthFit.yScale.domain[1], 2_200, "hidden fit values cannot control the visible domain");
 
-const shell = readFileSync(new URL("../src/features/analyse/workbench/shell.ts", import.meta.url), "utf8");
+const profile = readFileSync(new URL("../src/features/analyse/corpus/profile.ts", import.meta.url), "utf8");
+const corpusFigures = readFileSync(new URL("../src/features/analyse/corpus/figures.ts", import.meta.url), "utf8");
+const method = readFileSync(new URL("../src/features/analyse/corpus/method.ts", import.meta.url), "utf8");
+const corpusStyles = readFileSync(new URL("../src/styles/features/corpus-figures.css", import.meta.url), "utf8");
 const marks = readFileSync(new URL("../src/styles/plots/marks.css", import.meta.url), "utf8");
-assert.match(shell, /How quickly does frequency fall as vocabulary rank increases\?/);
-assert.match(shell, /Curve view shows the empirical distribution by default/);
-assert.match(shell, /How quickly does the corpus encounter new types as tokens accumulate\?/);
-assert.match(shell, /Both axes are logarithmic/);
-assert.match(shell, /stable source-path order/);
-assert.match(shell, /Optional log–log trend · slope/);
-assert.match(shell, /V\(N\) ≈ K N\^beta/);
-assert.doesNotMatch(shell, /(?:alpha|beta)[\s\S]{0,80}type\s*=\s*["'](?:range|number)["']/i);
+assert.match(profile, /title: "Vocabulary growth"/);
+assert.match(profile, /Types found as the texts are read\. Thick line: mean of all orders of the texts\. Thin line: order of the files\./);
+assert.doesNotMatch(corpusFigures, /source-file order/);
+assert.match(method, /V\\\\approx \$\{growth\.heapsK\.toFixed\(2\)\}\\\\,N\^\{\$\{growth\.heapsBeta\.toFixed\(3\)\}\}/);
+assert.doesNotMatch(profile, /(?:alpha|beta)[\s\S]{0,80}type\s*[=:]\s*["'](?:range|number)["']/i);
+assert.match(corpusStyles, /stroke-dasharray/);
 assert.match(marks, /cw-plot-heaps-fit[\s\S]*stroke-dasharray/);
 
 // Check both the numerical scale and the actual growth endpoint label.
@@ -219,6 +215,3 @@ for (const [count, expected] of [[0, "0"], [999, "999"], [1_000, "1k"], [1_234, 
   const endpoint = buildVocabularyGrowthGeometry({ points: [{ tokens: count, types: 42 }], heapsK: null, heapsBeta: null });
   if (count > 0) assert(endpoint.labels.some(label => label.text.includes(`at ${expected} tokens`)));
 }
-
-assert.match(shell, /fitVisible: controller\.controls\.view === "trend"/);
-assert.match(shell, /rank\.rSquared === null \? "N\/A"/);

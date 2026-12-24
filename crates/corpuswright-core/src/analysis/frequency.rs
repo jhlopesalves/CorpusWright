@@ -14,13 +14,13 @@ use super::shared::{
     StopwordLanguage, stopword_matches,
 };
 use crate::annotation::UniversalPos;
+use crate::text::tokenisation::type_key;
 use regex::{Regex, RegexBuilder};
 use rust_stemmers::{Algorithm, Stemmer};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use ts_rs::TS;
-use unicode_normalization::UnicodeNormalization;
 
 pub(super) const ANNOTATED_FREQUENCY_UNAVAILABLE_MESSAGE: &str =
     "Build the annotation cache to enable lemma and POS frequency.";
@@ -306,10 +306,6 @@ fn token_matches_class(token: &str, filter: FrequencyTokenClass) -> bool {
     }
 }
 
-pub(super) fn case_fold_surface(value: &str) -> String {
-    value.nfc().collect::<String>().to_lowercase()
-}
-
 fn stemming_algorithm(language: Option<&str>) -> Option<Algorithm> {
     match language.map(str::trim).filter(|value| !value.is_empty()) {
         Some(value) => match value.to_ascii_lowercase().as_str() {
@@ -344,7 +340,7 @@ pub(super) struct ResolvedFrequencyGrouping {
     pub(super) notices: Vec<FrequencyNotice>,
 }
 
-pub(super) fn resolve_frequency_grouping(
+fn resolve_frequency_grouping(
     query: &FrequencyQuery,
     annotation_available: bool,
 ) -> ResolvedFrequencyGrouping {
@@ -406,10 +402,7 @@ pub(super) fn resolve_frequency_grouping(
     }
 }
 
-pub(super) fn selected_documents_have_annotation(
-    corpus: &AnalysisCorpus,
-    selected: &[bool],
-) -> bool {
+fn selected_documents_have_annotation(corpus: &AnalysisCorpus, selected: &[bool]) -> bool {
     corpus
         .documents
         .iter()
@@ -417,17 +410,13 @@ pub(super) fn selected_documents_have_annotation(
         .all(|document| document.annotation_available)
 }
 
-pub(super) fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> String {
+fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGrouping) -> String {
     match grouping.group_by {
         FrequencyGroupMode::Surface | FrequencyGroupMode::Lemma => {
-            if grouping.case_fold {
-                case_fold_surface(surface)
-            } else {
-                surface.to_string()
-            }
+            type_key(surface, grouping.case_fold)
         }
         FrequencyGroupMode::Stem => {
-            let folded = case_fold_surface(surface);
+            let folded = type_key(surface, true);
             grouping
                 .stemmer
                 .as_ref()
@@ -437,29 +426,133 @@ pub(super) fn frequency_group_key(surface: &str, grouping: &ResolvedFrequencyGro
     }
 }
 
-pub(super) fn annotated_frequency_group_key(
+fn annotated_frequency_group_key(
     surface: &str,
     lemma: &str,
     grouping: &ResolvedFrequencyGrouping,
 ) -> String {
     match grouping.group_by {
-        FrequencyGroupMode::Lemma => {
-            if grouping.case_fold {
-                case_fold_surface(lemma)
-            } else {
-                lemma.to_string()
-            }
-        }
+        FrequencyGroupMode::Lemma => type_key(lemma, grouping.case_fold),
         _ => frequency_group_key(surface, grouping),
     }
 }
 
-pub(super) fn frequency_query_key(query: &str, grouping: &ResolvedFrequencyGrouping) -> String {
+fn frequency_query_key(query: &str, grouping: &ResolvedFrequencyGrouping) -> String {
     let query = query.trim();
     if query.is_empty() {
         return String::new();
     }
     frequency_group_key(query, grouping)
+}
+
+/// One of a document's terms before grouping. The lemma is present when annotation is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct FrequencyTerm {
+    pub(super) surface_term_id: u32,
+    lemma_id: Option<u32>,
+}
+
+/// Decides which occurrences a frequency query counts and under which term it shows them.
+pub(super) struct FrequencyTermRules<'query> {
+    pub(super) grouping: ResolvedFrequencyGrouping,
+    pos_filter: Option<&'query str>,
+    token_class: FrequencyTokenClass,
+}
+
+impl<'query> FrequencyTermRules<'query> {
+    /// Falls back to surface terms, with a notice, where the selected documents lack annotation.
+    pub(super) fn resolve(
+        corpus: &AnalysisCorpus,
+        selected: &[bool],
+        query: &'query FrequencyQuery,
+    ) -> Self {
+        let requested_pos_filter = query
+            .pos_filter
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let annotation_requested =
+            query.group_by == FrequencyGroupMode::Lemma || requested_pos_filter.is_some();
+        let annotation_available =
+            !annotation_requested || selected_documents_have_annotation(corpus, selected);
+        let mut grouping = resolve_frequency_grouping(query, annotation_available);
+        let pos_filter = if annotation_available {
+            requested_pos_filter
+        } else {
+            if requested_pos_filter.is_some() {
+                grouping.notices.push(FrequencyNotice {
+                    kind: FrequencyNoticeKind::PosFilterUnavailable,
+                    message:
+                        "POS filtering requires UDPipe annotation for every selected document; the POS filter was not applied."
+                            .to_string(),
+                });
+            }
+            None
+        };
+        Self {
+            grouping,
+            pos_filter,
+            token_class: query.token_class,
+        }
+    }
+
+    /// Returns the rules of a query that has no POS filter, free from the query they came from.
+    pub(super) fn without_pos_filter(self) -> FrequencyTermRules<'static> {
+        FrequencyTermRules {
+            grouping: self.grouping,
+            pos_filter: None,
+            token_class: self.token_class,
+        }
+    }
+
+    /// Visits a document's terms with their counts, leaving out those that the POS filter rejects.
+    pub(super) fn for_each_term(
+        &self,
+        document: &AnalysisDocument,
+        mut visit: impl FnMut(FrequencyTerm, u64),
+    ) {
+        if self.grouping.group_by == FrequencyGroupMode::Lemma || self.pos_filter.is_some() {
+            for annotated_count in &document.annotated_term_counts {
+                if self
+                    .pos_filter
+                    .is_none_or(|filter| annotated_count.upos.matches_filter(filter))
+                {
+                    let term = FrequencyTerm {
+                        surface_term_id: annotated_count.surface_term_id,
+                        lemma_id: Some(annotated_count.lemma_id),
+                    };
+                    visit(term, annotated_count.count);
+                }
+            }
+        } else {
+            for &(surface_term_id, count) in &document.surface_term_counts {
+                let term = FrequencyTerm {
+                    surface_term_id,
+                    lemma_id: None,
+                };
+                visit(term, count);
+            }
+        }
+    }
+
+    /// Returns the token under which the term is shown, or `None` when its form is outside the
+    /// token class. The class is read from the key, so that all the forms of a type share it.
+    pub(super) fn group_key(&self, corpus: &AnalysisCorpus, term: FrequencyTerm) -> Option<String> {
+        let surface = &corpus.surface_terms[term.surface_term_id as usize].token;
+        if !token_matches_class(
+            &type_key(surface, self.grouping.case_fold),
+            self.token_class,
+        ) {
+            return None;
+        }
+        Some(match term.lemma_id {
+            Some(lemma_id) => {
+                let lemma = corpus.lemma_table.lookup(lemma_id).unwrap_or(surface);
+                annotated_frequency_group_key(surface, lemma, &self.grouping)
+            }
+            None => frequency_group_key(surface, &self.grouping),
+        })
+    }
 }
 
 #[derive(Default)]
@@ -543,18 +636,14 @@ impl AnnotatedTextMatch {
             return Ok(Self::Empty);
         }
         if match_mode == FrequencyMatchMode::Regex {
-            return RegexBuilder::new(query)
+            return RegexBuilder::new(&type_key(query, false))
                 .case_insensitive(case_fold)
                 .build()
                 .map(Self::Regex)
                 .map_err(|_| "Invalid regex pattern.".to_string());
         }
         Ok(Self::Literal {
-            needle: if case_fold {
-                case_fold_surface(query)
-            } else {
-                query.to_string()
-            },
+            needle: type_key(query, case_fold),
             match_mode,
             case_fold,
         })
@@ -568,11 +657,7 @@ impl AnnotatedTextMatch {
                 match_mode,
                 case_fold,
             } => {
-                let value = if *case_fold {
-                    case_fold_surface(value)
-                } else {
-                    value.to_string()
-                };
+                let value = type_key(value, *case_fold);
                 match match_mode {
                     FrequencyMatchMode::Contains => value.contains(needle),
                     FrequencyMatchMode::Exact => value == *needle,
@@ -582,7 +667,7 @@ impl AnnotatedTextMatch {
                     }
                 }
             }
-            Self::Regex(regex) => regex.is_match(value),
+            Self::Regex(regex) => regex.is_match(&type_key(value, false)),
         }
     }
 }
@@ -733,15 +818,25 @@ fn lemma_pos_frequency_rows(
     selected_document_count: usize,
     total_tokens: u64,
 ) -> Vec<LexFrequencyRow> {
-    let mut groups = HashMap::<(u32, UniversalPos), AnnotatedFrequencyAccumulator>::new();
+    // Lemmas are compared by their key with case, so two apostrophes do not make two rows.
+    let lemma_keys = corpus
+        .lemma_table
+        .entries()
+        .iter()
+        .map(|lemma| type_key(lemma, false))
+        .collect::<Vec<_>>();
+    let mut groups = HashMap::<(&str, UniversalPos), AnnotatedFrequencyAccumulator>::new();
     for document in corpus
         .documents
         .iter()
         .filter(|document| selected[document.summary.id])
     {
         for count in &document.annotated_term_counts {
+            let Some(lemma) = lemma_keys.get(count.lemma_id as usize) else {
+                continue;
+            };
             groups
-                .entry((count.lemma_id, count.upos))
+                .entry((lemma, count.upos))
                 .or_default()
                 .add(document.summary.id, count.count);
         }
@@ -749,11 +844,10 @@ fn lemma_pos_frequency_rows(
 
     groups
         .into_iter()
-        .filter_map(|((lemma_id, upos), group)| {
+        .filter_map(|((lemma, upos), group)| {
             if group.raw == 0 {
                 return None;
             }
-            let lemma = corpus.lemma_table.lookup(lemma_id)?.to_string();
             let raw = group.raw;
             let document_counts = group.sorted_document_counts();
             let stats = frequency_distribution_stats(
@@ -763,7 +857,7 @@ fn lemma_pos_frequency_rows(
                 total_tokens,
             );
             Some(LexFrequencyRow {
-                lemma,
+                lemma: lemma.to_string(),
                 upos: upos.as_upos_str().to_string(),
                 raw: stats.raw,
                 per_10k: stats.per_10k,
@@ -927,30 +1021,8 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
         .filter(|document| selected[document.summary.id])
         .map(|document| document.summary.token_count)
         .sum::<u64>();
-    let requested_pos_filter = query
-        .pos_filter
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
-    let annotation_requested =
-        query.group_by == FrequencyGroupMode::Lemma || requested_pos_filter.is_some();
-    let annotation_available =
-        !annotation_requested || selected_documents_have_annotation(corpus, &selected);
-    let mut grouping = resolve_frequency_grouping(query, annotation_available);
-    let active_pos_filter = if annotation_available {
-        requested_pos_filter
-    } else {
-        if requested_pos_filter.is_some() {
-            grouping.notices.push(FrequencyNotice {
-                kind: FrequencyNoticeKind::PosFilterUnavailable,
-                message:
-                    "POS filtering requires UDPipe annotation for every selected document; the POS filter was not applied."
-                        .to_string(),
-            });
-        }
-        None
-    };
-    let token_query = frequency_query_key(&query.query, &grouping);
+    let rules = FrequencyTermRules::resolve(corpus, &selected, query);
+    let token_query = frequency_query_key(&query.query, &rules.grouping);
     let regex = if query.match_mode == FrequencyMatchMode::Regex && !token_query.is_empty() {
         match Regex::new(&token_query) {
             Ok(regex) => Some(regex),
@@ -965,7 +1037,7 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
                     total_document_count: corpus.documents.len(),
                     scoped_total_tokens,
                     query_error: Some("Invalid regex pattern.".to_string()),
-                    notices: grouping.notices,
+                    notices: rules.grouping.notices,
                 };
             }
         }
@@ -974,51 +1046,22 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
     };
 
     let mut groups = HashMap::<String, FrequencyAccumulator>::new();
-    let use_annotated_counts =
-        grouping.group_by == FrequencyGroupMode::Lemma || active_pos_filter.is_some();
     for document in corpus
         .documents
         .iter()
         .filter(|document| selected[document.summary.id])
     {
-        if use_annotated_counts {
-            for annotated_count in &document.annotated_term_counts {
-                if active_pos_filter
-                    .is_some_and(|filter| !annotated_count.upos.matches_filter(filter))
-                {
-                    continue;
-                }
-                let surface = &corpus.surface_terms[annotated_count.surface_term_id as usize].token;
-                if !token_matches_class(surface, query.token_class) {
-                    continue;
-                }
-                let lemma = corpus
-                    .lemma_table
-                    .lookup(annotated_count.lemma_id)
-                    .unwrap_or(surface);
-                let key = annotated_frequency_group_key(surface, lemma, &grouping);
-                let group = groups.entry(key).or_default();
-                group.frequency += annotated_count.count;
-                *group
-                    .document_counts
-                    .entry(document.summary.id)
-                    .or_default() += annotated_count.count;
-            }
-        } else {
-            for &(surface_term_id, count) in &document.surface_term_counts {
-                let surface = &corpus.surface_terms[surface_term_id as usize].token;
-                if !token_matches_class(surface, query.token_class) {
-                    continue;
-                }
-                let key = frequency_group_key(surface, &grouping);
-                let group = groups.entry(key).or_default();
-                group.frequency += count;
-                *group
-                    .document_counts
-                    .entry(document.summary.id)
-                    .or_default() += count;
-            }
-        }
+        rules.for_each_term(document, |term, count| {
+            let Some(key) = rules.group_key(corpus, term) else {
+                return;
+            };
+            let group = groups.entry(key).or_default();
+            group.frequency += count;
+            *group
+                .document_counts
+                .entry(document.summary.id)
+                .or_default() += count;
+        });
     }
 
     let scoped_total_types = groups.len();
@@ -1109,7 +1152,7 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
         total_document_count: corpus.documents.len(),
         scoped_total_tokens,
         query_error: None,
-        notices: grouping.notices,
+        notices: rules.grouping.notices,
     }
 }
 

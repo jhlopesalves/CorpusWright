@@ -9,12 +9,18 @@ mod build;
 mod collocation;
 mod compare;
 pub mod concordance;
+mod corpus_profile;
+mod dispersion_reference;
 mod distribution;
+mod document_groups;
 mod frequency;
+mod group_frequency;
 mod input;
 mod overview;
 mod overview_distribution;
 mod shared;
+mod term_forms;
+mod vocabulary;
 
 pub(crate) use build::compare_document_records;
 pub use build::{
@@ -44,7 +50,7 @@ pub use collocation::{
     ConcordanceCollocationDirection, ConcordanceCollocationMeasure, ConcordanceCollocationQuery,
     ConcordanceCollocationResult, ConcordanceCollocationSortKey,
     RoutedConcordanceCollocationAggregate, aggregate_concordance_collocations_documents,
-    aggregate_concordance_collocations_routed_provider,
+    aggregate_concordance_collocations_index, aggregate_concordance_collocations_routed_provider,
     aggregate_concordance_collocations_scan_provider,
     concordance_collocation_aggregation_signature, query_concordance_collocations_documents,
     query_concordance_collocations_from_aggregate,
@@ -58,13 +64,21 @@ pub use concordance::{
     ConcordanceBackend, ConcordanceBackendUsed, ConcordanceContextFilterDirection,
     ConcordanceDistributionItem, ConcordanceDistributionPage, ConcordanceDocument,
     ConcordanceError, ConcordanceExecutionStats, ConcordanceExpansionQuery,
-    ConcordanceExpansionResult, ConcordanceFallbackReason, ConcordancePhase, ConcordanceProgress,
-    ConcordanceQuery, ConcordanceResult, ConcordanceRow, ConcordanceSearchContext,
-    ConcordanceSortKey, RoutedConcordanceResult, expand_concordance_context,
-    search_concordance_documents, search_concordance_documents_routed,
-    search_concordance_documents_routed_provider,
-    search_concordance_documents_routed_scan_provider,
+    ConcordanceExpansionResult, ConcordanceFallbackReason, ConcordanceGroupProfile,
+    ConcordanceIndex, ConcordanceNeighbour, ConcordancePhase, ConcordanceProfile,
+    ConcordanceProfileQuery, ConcordanceProgress, ConcordanceQuery, ConcordanceResult,
+    ConcordanceRow, ConcordanceSearchContext, ConcordanceSortKey, RoutedConcordanceResult,
+    expand_concordance_context, query_concordance_profile, search_concordance_documents,
+    search_concordance_documents_routed, search_concordance_documents_routed_provider,
+    search_concordance_documents_routed_scan_provider, search_concordance_index,
 };
+
+pub use corpus_profile::{
+    CorpusProfile, CoverageCurvePoint, DispersionBand, DispersionPercentiles, ProfileType,
+    ProfileTypeList, query_corpus_profile,
+};
+
+pub use dispersion_reference::DispersionReference;
 
 pub use distribution::{
     AnalysisDocumentPage, AnalysisDocumentPageItem, AnnotatedTermDistributionQuery,
@@ -72,11 +86,19 @@ pub use distribution::{
     query_analysis_documents, query_annotated_term_distribution, query_term_distribution,
 };
 
+pub use document_groups::{DocumentGroup, query_document_groups};
+
 pub use frequency::{
     AnnotatedFrequencyMode, AnnotatedFrequencyQuery, AnnotatedFrequencyResult, FrequencyGroupMode,
     FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage, FrequencyQuery,
     FrequencySortKey, FrequencyTermItem, FrequencyTokenClass, LexFrequencyRow, PosFrequencyRow,
     SortDirection, query_annotated_frequency, query_frequency_list,
+};
+
+pub use group_frequency::{
+    AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult, GroupFrequencyQuery,
+    GroupFrequencyResult, GroupFrequencyRow, query_annotated_group_frequencies,
+    query_group_frequencies,
 };
 
 pub use overview::{
@@ -88,8 +110,8 @@ pub use overview::{
     CorpusOverviewRankFrequency, CorpusOverviewReading, CorpusOverviewTotals,
     CorpusOverviewVocabularyGrowth, CoverageTargetCrossing, CumulativeCoveragePoint,
     DispersionProfileBucket, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
-    FrequencySpectrumPoint, LengthHistogramBin, MattrWitness, RankFrequencyPoint, UniversalType,
-    VocabularyGrowthPoint,
+    FrequencySpectrumPoint, LengthHistogramBin, MattrWitness, MeanVocabularyGrowthPoint,
+    RankFrequencyPoint, UniversalType, VocabularyGrowthPoint,
 };
 
 pub use overview_distribution::{
@@ -99,6 +121,13 @@ pub use overview_distribution::{
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
     query_overview_distribution, query_overview_distribution_evidence,
 };
+
+pub use term_forms::{
+    FrequencyRowQuery, FrequencyRowSelector, TermForm, TermForms, TermTopDocuments,
+    query_term_forms, query_term_top_documents,
+};
+
+pub use vocabulary::{VocabularyMap, query_vocabulary_map};
 
 #[cfg(test)]
 pub(crate) fn aggregate_concordance_collocations_documents_routed(
@@ -156,3 +185,6 @@ pub(crate) fn aggregate_concordance_collocations_documents_routed(
 
 #[cfg(test)]
 mod test_support;
+
+#[cfg(test)]
+mod type_key_tests;

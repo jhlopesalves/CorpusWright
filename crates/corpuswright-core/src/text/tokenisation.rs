@@ -7,8 +7,13 @@ use unicode_segmentation::UnicodeSegmentation;
 
 /// Stable identifier recorded with exported corpora.
 pub const TOKENIZER_ID: &str = "corpuswright-uax29";
-/// Increment when a boundary rule or aggregation key changes.
+/// Increment only when a boundary rule changes. This number identifies saved annotations, which
+/// hold the tokens as written and stay valid when the rule of the keys changes.
 pub const TOKENIZER_VERSION: &str = "1";
+/// Increment when [`type_key`] changes. The number is recorded with exported corpora and must stay
+/// out of [`TokenizationManifest`], so that saved annotations survive the change. Whatever is saved
+/// with keys in it, such as the search index, needs its own version raised too.
+pub const TYPE_KEY_VERSION: u32 = 2;
 /// Exact unicode-segmentation version resolved by Cargo for this build.
 pub const UNICODE_SEGMENTATION_VERSION: &str = env!("CORPUSWRIGHT_UNICODE_SEGMENTATION_VERSION");
 
@@ -34,7 +39,7 @@ pub struct TokenizationConfig {
     pub split_numeric_separators: bool,
     // Emit non-whitespace punctuation as tokens rather than discarding it.
     pub include_punctuation: bool,
-    // NFC-normalise and Unicode-lowercase aggregation keys.
+    // Lowercase aggregation keys. NFC and the straight apostrophe apply with and without it.
     pub fold_aggregation_keys: bool,
 }
 
@@ -48,6 +53,43 @@ impl Default for TokenizationConfig {
             include_punctuation: true,
             fold_aggregation_keys: true,
         }
+    }
+}
+
+impl TokenizationConfig {
+    /// Returns the type key of a surface form; two surfaces are one type when their keys match.
+    pub fn aggregation_key(&self, surface: &str) -> String {
+        match self.normalization {
+            UnicodeNormalizationForm::Nfc => type_key(surface, self.fold_aggregation_keys),
+        }
+    }
+}
+
+/// Returns the key under which a form is compared with every other form.
+///
+/// The key is the text in NFC, in lower case unless case is kept, and with one kind of apostrophe:
+/// U+2019, U+2018, U+02BC and U+FF07 become U+0027. The key of a key is the key itself.
+pub fn type_key(form: &str, fold_case: bool) -> String {
+    if form.is_ascii() {
+        return if fold_case {
+            form.to_ascii_lowercase()
+        } else {
+            form.to_string()
+        };
+    }
+    let composed = form.nfc().map(straight_apostrophe);
+    if fold_case {
+        // Lower case can leave a letter and a mark that compose, such as J with a caron.
+        composed.collect::<String>().to_lowercase().nfc().collect()
+    } else {
+        composed.collect()
+    }
+}
+
+fn straight_apostrophe(character: char) -> char {
+    match character {
+        '\u{2019}' | '\u{2018}' | '\u{02BC}' | '\u{FF07}' => '\'',
+        other => other,
     }
 }
 
@@ -95,15 +137,7 @@ pub struct Token<'text> {
 impl Token<'_> {
     /// Returns the stable type key used by frequency and diversity measures.
     pub fn aggregation_key(&self, config: &TokenizationConfig) -> String {
-        if config.fold_aggregation_keys {
-            match config.normalization {
-                UnicodeNormalizationForm::Nfc => {
-                    self.surface.nfc().collect::<String>().to_lowercase()
-                }
-            }
-        } else {
-            self.surface.to_string()
-        }
+        config.aggregation_key(self.surface)
     }
 
     /// Prepare's user-facing word count excludes standalone punctuation.
@@ -357,6 +391,51 @@ mod tests {
             tokens[0].aggregation_key(&TokenizationConfig::default()),
             "café"
         );
+    }
+
+    #[test]
+    fn keys_have_one_apostrophe_with_and_without_case() {
+        for form in ["Don't", "Don’t", "Don‘t", "Donʼt", "Don＇t"] {
+            assert_eq!(type_key(form, true), "don't");
+            assert_eq!(type_key(form, false), "Don't");
+        }
+        assert_eq!(type_key("Cafe\u{301}", false), "Café");
+        assert_eq!(type_key("“Don´t”", true), "“don´t”");
+        let with_case = TokenizationConfig {
+            fold_aggregation_keys: false,
+            ..TokenizationConfig::default()
+        };
+        assert_eq!(with_case.aggregation_key("L’E\u{301}lan"), "L'Élan");
+    }
+
+    #[test]
+    fn the_key_of_a_key_is_the_key_itself() {
+        let marks = ["", "\u{301}", "\u{30C}", "\u{307}", "\u{345}", "\u{2019}"];
+        for character in (0..=0x2FFFF).filter_map(char::from_u32) {
+            for mark in marks {
+                let form = format!("{character}{mark}");
+                for fold_case in [false, true] {
+                    let key = type_key(&form, fold_case);
+                    assert_eq!(type_key(&key, fold_case), key, "{form:?}");
+                }
+                assert_eq!(
+                    type_key(&type_key(&form, false), true),
+                    type_key(&form, true),
+                    "{form:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_key_rule_leaves_the_identity_of_annotations_as_it_was() {
+        let manifest = serde_json::to_value(TokenizationManifest::default()).unwrap();
+        assert_eq!(manifest["version"], "1");
+        assert_eq!(
+            manifest.as_object().unwrap().keys().collect::<Vec<_>>(),
+            ["config", "id", "unicodeSegmentationVersion", "version"]
+        );
+        assert_eq!(manifest["config"].as_object().unwrap().len(), 6);
     }
 
     #[test]

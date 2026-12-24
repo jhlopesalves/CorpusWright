@@ -1,3 +1,7 @@
+pub(crate) mod exclusions;
+pub(crate) mod intake;
+pub(crate) mod settings;
+pub(crate) mod suspension;
 use crate::runtime::sync::write_recover;
 use corpuswright_core::corpus::{ScanReport, load_files, scan_directory};
 use corpuswright_core::preparation::cleaning::PdfOcrQuality;
@@ -25,6 +29,8 @@ const PROJECT_DIR: &str = ".corpuswright";
 const MANIFEST_FILE: &str = "project.json";
 const REPEATED_ARTIFACTS_FILE: &str = "repeated-artifacts.json";
 const PROJECT_VERSION: u32 = 2;
+const MAX_SUPPORTED_PROJECT_VERSION: u32 = 3;
+const PREPARATION_UPGRADE_FILE: &str = "prepare-exclusions.upgrade.json";
 const MIN_SUPPORTED_PROJECT_VERSION: u32 = 1;
 const PROJECT_LANGUAGE_UPGRADE_REQUIRED: &str = "Project language upgrade required.";
 
@@ -189,6 +195,7 @@ pub(crate) struct ProjectSourceImportResult {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProjectSourceRemovalResult {
     removed_count: usize,
+    digest: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -564,36 +571,6 @@ pub(crate) fn fast_import_project_source_folder_command(
 }
 
 #[tauri::command(async)]
-pub(crate) fn remove_project_source_selection_command(
-    root_path: String,
-    all_matching: bool,
-    query: String,
-    ids: Vec<String>,
-    excluded_ids: Vec<String>,
-    inventory: tauri::State<'_, ProjectSourceInventoryState>,
-) -> Result<ProjectSourceRemovalResult, String> {
-    let root = validated_project_root(&root_path)?;
-    let mut manifest = load_project_source_manifest(&root)?;
-    let original_count = manifest.sources.len();
-    if all_matching {
-        let query = query.trim().to_lowercase();
-        let excluded_ids = excluded_ids
-            .into_iter()
-            .collect::<std::collections::HashSet<_>>();
-        manifest.sources.retain(|source| {
-            excluded_ids.contains(&source.id) || !project_source_matches_query(source, &query)
-        });
-    } else {
-        let ids = ids.into_iter().collect::<std::collections::HashSet<_>>();
-        manifest.sources.retain(|source| !ids.contains(&source.id));
-    }
-    let removed_count = original_count - manifest.sources.len();
-    save_project_source_manifest(&root, &manifest)?;
-    inventory.replace(&root, manifest);
-    Ok(ProjectSourceRemovalResult { removed_count })
-}
-
-#[tauri::command(async)]
 pub(crate) fn review_project_source_files_import_command(
     root_path: String,
     paths: Vec<String>,
@@ -936,6 +913,20 @@ fn write_manifest(manifest_path: &Path, manifest: &CorpusProjectManifest) -> Res
 }
 
 fn read_manifest(manifest_path: &Path) -> Result<CorpusProjectManifest, String> {
+    if let Some(root) = project_root_from_manifest_path(manifest_path)
+        && root
+            .join(PROJECT_DIR)
+            .join(PREPARATION_UPGRADE_FILE)
+            .exists()
+    {
+        let _guard =
+            corpuswright_core::preparation::exclusions::project_context::exclusions_file_lock()?;
+        recover_preparation_upgrade(&root)?;
+    }
+    read_manifest_unlocked(manifest_path)
+}
+
+fn read_manifest_unlocked(manifest_path: &Path) -> Result<CorpusProjectManifest, String> {
     if !manifest_path.exists() {
         return Err("This folder does not contain a CorpusWright project.".to_string());
     }
@@ -946,10 +937,12 @@ fn read_manifest(manifest_path: &Path) -> Result<CorpusProjectManifest, String> 
         .map_err(|error| format!("Could not read project manifest: {error}"))?;
     let version: CorpusProjectManifestVersion = serde_json::from_str(&content)
         .map_err(|error| format!("Project manifest is not valid JSON: {error}"))?;
-    if !(MIN_SUPPORTED_PROJECT_VERSION..=PROJECT_VERSION).contains(&version.project_version) {
+    if !(MIN_SUPPORTED_PROJECT_VERSION..=MAX_SUPPORTED_PROJECT_VERSION)
+        .contains(&version.project_version)
+    {
         return Err(format!(
             "Unsupported CorpusWright project version: {}. This build supports project versions {}-{}.",
-            version.project_version, MIN_SUPPORTED_PROJECT_VERSION, PROJECT_VERSION
+            version.project_version, MIN_SUPPORTED_PROJECT_VERSION, MAX_SUPPORTED_PROJECT_VERSION
         ));
     }
     let manifest: CorpusProjectManifest = serde_json::from_str(&content)
@@ -958,6 +951,74 @@ fn read_manifest(manifest_path: &Path) -> Result<CorpusProjectManifest, String> 
         return Err("Project manifest is missing a project name.".to_string());
     }
     Ok(manifest)
+}
+
+pub(crate) fn project_version_for_root(root: &Path) -> Result<u32, String> {
+    Ok(read_manifest(&manifest_path_for_root(root))?.project_version)
+}
+
+/// A pending first-exclusion write can only be interrupted between two whole-file
+/// replacements. If no decisions reached disk, restore the previous manifest bytes.
+fn recover_preparation_upgrade(root: &Path) -> Result<(), String> {
+    use corpuswright_core::preparation::exclusions::{atomic_write, load_exclusions};
+    let marker = root.join(PROJECT_DIR).join(PREPARATION_UPGRADE_FILE);
+    let old = match fs::read(&marker) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("Could not recover preparation exclusions: {error}")),
+    };
+    let previous: CorpusProjectManifest = serde_json::from_slice(&old)
+        .map_err(|error| format!("Invalid preparation upgrade recovery file: {error}"))?;
+    if !(MIN_SUPPORTED_PROJECT_VERSION..=PROJECT_VERSION).contains(&previous.project_version) {
+        return Err("Invalid previous project version in preparation recovery file.".into());
+    }
+    if load_exclusions(root, false)?.entries.is_empty() {
+        atomic_write(&manifest_path_for_root(root), &old)?;
+    } else if read_manifest_unlocked(&manifest_path_for_root(root))?.project_version != 3 {
+        return Err(
+            "Preparation upgrade was interrupted with inconsistent project metadata.".into(),
+        );
+    }
+    fs::remove_file(marker)
+        .map_err(|error| format!("Could not finish preparation upgrade recovery: {error}"))
+}
+
+/// Called under the exclusions file lock. Old projects are upgraded only when
+/// committing their first non-empty decision set. A recovery marker covers the
+/// interval between the atomic manifest and sidecar replacements.
+fn save_project_exclusion_set(
+    root: &Path,
+    set: &corpuswright_core::preparation::exclusions::PreparationExclusionSet,
+) -> Result<u32, String> {
+    use corpuswright_core::preparation::exclusions::{atomic_write, save_exclusions};
+    let path = manifest_path_for_root(root);
+    recover_preparation_upgrade(root)?;
+    let mut manifest = read_manifest_unlocked(&path)?;
+    if manifest.project_version >= 3 {
+        save_exclusions(root, set)?;
+        return Ok(manifest.project_version);
+    }
+    if set.entries.is_empty() {
+        return Ok(manifest.project_version);
+    }
+    let old =
+        fs::read(&path).map_err(|error| format!("Could not read project metadata: {error}"))?;
+    let marker = root.join(PROJECT_DIR).join(PREPARATION_UPGRADE_FILE);
+    atomic_write(&marker, &old)?;
+    manifest.project_version = 3;
+    manifest.updated_at = current_timestamp();
+    let upgraded = serde_json::to_vec_pretty(&manifest).map_err(|error| error.to_string())?;
+    if let Err(error) = atomic_write(&path, &upgraded).and_then(|_| save_exclusions(root, set)) {
+        // If rollback is interrupted, opening through this version recovers from the marker.
+        atomic_write(&path, &old)?;
+        fs::remove_file(&marker).map_err(|error| {
+            format!("Could not remove preparation upgrade recovery file: {error}")
+        })?;
+        return Err(error);
+    }
+    fs::remove_file(marker)
+        .map_err(|error| format!("Could not finish preparation upgrade: {error}"))?;
+    Ok(manifest.project_version)
 }
 
 fn path_to_string(path: &Path) -> String {
@@ -986,11 +1047,20 @@ fn active_project_from_manifest(
         })
         .collect();
 
+    settings::load_prepare_settings(&actual_root)?;
+    let set = corpuswright_core::preparation::exclusions::load_exclusions(
+        &actual_root,
+        manifest.project_version >= 3,
+    )?;
+    if manifest.project_version < 3 && !set.entries.is_empty() {
+        return Err("This project contains preparation exclusions but its project version does not support them.".into());
+    }
     Ok(ActiveProject {
         name: manifest.name.clone(),
         root_path: path_to_string(&actual_root),
         manifest_path: path_to_string(manifest_path),
         project_version: manifest.project_version,
+        prepare_exclusions_digest: set.digest(),
         source_roots,
         language,
         description: manifest.notes.clone(),
@@ -1028,6 +1098,279 @@ mod tests {
 
     fn create_project(root: &Path) -> ActiveProject {
         create_corpus_project_command(create_request(root)).unwrap()
+    }
+
+    #[test]
+    fn removal_suspends_decisions_instead_of_recovering_by_checksum() {
+        use corpuswright_core::preparation::exclusions::{
+            PreparationExclusionSet, load_exclusions, resolve_exclusions,
+        };
+        use corpuswright_core::preparation::inspection::PreparationLineRange;
+        use corpuswright_core::project::sources::{
+            add_project_source_paths, stable_project_source_id,
+        };
+        let root = unique_temp_dir("suspended-texts");
+        create_project(&root);
+        let a = root.join("a.txt");
+        let b = root.join("b.txt");
+        let pdf = root.join("image.pdf");
+        let original = "NOTICE\nBody";
+        fs::write(&a, original).unwrap();
+        fs::write(&b, original).unwrap();
+        fs::write(
+            &pdf,
+            corpuswright_test_support::image_only_pdf_bytes().unwrap(),
+        )
+        .unwrap();
+        add_project_source_paths(&root, vec![a.clone(), b.clone(), pdf.clone()]).unwrap();
+        let initial = load_project_source_manifest(&root).unwrap();
+        let mut set = PreparationExclusionSet::default();
+        set.replace(
+            stable_project_source_id(&root, &a),
+            original,
+            vec![PreparationLineRange { start: 0, end: 0 }],
+        )
+        .unwrap();
+        save_project_exclusion_set(&root, &set).unwrap();
+        let inventory = ProjectSourceInventoryState::new();
+        let suspended = suspension::Suspended::default();
+        let remove = |s: &ProjectSource| s.path != b;
+        for changed in [false, true] {
+            let result = suspended
+                .update(&root, "session".into(), &inventory, Some(&remove))
+                .unwrap();
+            assert_eq!(result.removed_count, 2);
+            assert!(result.digest.is_none());
+            assert!(load_exclusions(&root, true).unwrap().entries.is_empty());
+            assert_eq!(
+                load_project_source_manifest(&root).unwrap().sources.len(),
+                1
+            );
+            if changed {
+                fs::write(&a, "New text").unwrap();
+            }
+            suspended
+                .update(&root, "session".into(), &inventory, None)
+                .unwrap();
+            let restored = load_project_source_manifest(&root).unwrap();
+            assert_eq!(restored.sources.len(), 3);
+            assert!(initial.sources.iter().all(|s| restored.sources.contains(s)));
+            let saved = load_exclusions(&root, true).unwrap();
+            assert_eq!(saved, set);
+            let ids = restored.sources.iter().map(|s| s.id.clone()).collect();
+            let records = load_project_source_records(path_to_string(&root))
+                .unwrap()
+                .files;
+            let resolved = resolve_exclusions(&root, &records, &ids, &saved, |r| {
+                fs::read_to_string(&r.source_path).map_err(|e| e.to_string())
+            })
+            .unwrap();
+            assert_eq!(resolved.report.texts_not_applied, usize::from(changed));
+            assert!(
+                resolved
+                    .report
+                    .applied
+                    .iter()
+                    .all(|entry| entry.source_path == a)
+            );
+        }
+        suspended.clear();
+        assert!(
+            suspended
+                .update(&root, "session".into(), &inventory, None)
+                .is_err()
+        );
+        cleanup(&root);
+    }
+
+    #[test]
+    fn preparation_settings_round_trip_without_changing_project_version() {
+        use corpuswright_core::preparation::cleaning::CleaningConfig;
+        use corpuswright_core::preparation::exclusions::{
+            PreparationExclusionSet, save_exclusions,
+        };
+
+        for version in [1, 2, 3] {
+            let root = unique_temp_dir("preparation-settings");
+            create_project(&root);
+            let manifest_path = manifest_path_for_root(&root);
+            let mut manifest = read_manifest(&manifest_path).unwrap();
+            manifest.project_version = version;
+            write_manifest(&manifest_path, &manifest).unwrap();
+            if version == 3 {
+                save_exclusions(&root, &PreparationExclusionSet::default()).unwrap();
+            }
+            let before = fs::read(&manifest_path).unwrap();
+            let root_path = path_to_string(&root);
+            let settings_path = root.join(PROJECT_DIR).join("prepare-settings.json");
+            assert!(
+                settings::read_prepare_settings_command(root_path.clone())
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(!settings_path.exists());
+
+            let mut config = CleaningConfig {
+                lowercase: true,
+                remove_patterns: vec!["notice".into()],
+                prepare_exclusions_digest: Some("separately persisted".into()),
+                ..CleaningConfig::default()
+            };
+            settings::save_prepare_settings_command(root_path.clone(), config.clone()).unwrap();
+            config.prepare_exclusions_digest = None;
+            assert_eq!(
+                settings::read_prepare_settings_command(root_path.clone()).unwrap(),
+                Some(config.clone())
+            );
+            let opened = open_corpus_project_command(root_path.clone()).unwrap();
+            assert_eq!(opened.project_version, version);
+            assert_eq!(fs::read(&manifest_path).unwrap(), before);
+            let json: serde_json::Value =
+                serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
+            assert_eq!(json["version"], 1);
+            assert!(
+                json["cleaning_config"]
+                    .get("prepare_exclusions_digest")
+                    .is_none()
+            );
+
+            config.lowercase = false;
+            settings::save_prepare_settings_command(root_path.clone(), config.clone()).unwrap();
+            assert_eq!(
+                settings::read_prepare_settings_command(root_path).unwrap(),
+                Some(config)
+            );
+            cleanup(&root);
+        }
+    }
+
+    #[test]
+    fn damaged_and_newer_preparation_settings_cannot_be_opened_or_replaced() {
+        use corpuswright_core::preparation::cleaning::CleaningConfig;
+
+        let root = unique_temp_dir("invalid-preparation-settings");
+        create_project(&root);
+        let root_path = path_to_string(&root);
+        let path = root.join(PROJECT_DIR).join("prepare-settings.json");
+        for (contents, message) in [
+            (r#"{damaged"#, "damaged"),
+            (r#"{"version":1,"cleaning_config":null}"#, "damaged"),
+            (
+                r#"{"version":2}"#,
+                "Unsupported preparation settings version: 2",
+            ),
+        ] {
+            fs::write(&path, contents).unwrap();
+            assert!(
+                open_corpus_project_command(root_path.clone())
+                    .unwrap_err()
+                    .contains(message)
+            );
+            assert!(
+                settings::read_prepare_settings_command(root_path.clone())
+                    .unwrap_err()
+                    .contains(message)
+            );
+            assert!(
+                settings::save_prepare_settings_command(
+                    root_path.clone(),
+                    CleaningConfig::default()
+                )
+                .unwrap_err()
+                .contains(message)
+            );
+            assert_eq!(fs::read_to_string(&path).unwrap(), contents);
+        }
+        cleanup(&root);
+    }
+
+    #[test]
+    fn project_versions_remain_unchanged_until_first_exclusion() {
+        use corpuswright_core::preparation::exclusions::{
+            PreparationExclusionSet, exclusions_path, project_context::exclusions_file_lock,
+        };
+        use corpuswright_core::preparation::inspection::PreparationLineRange;
+        use corpuswright_core::project::sources::stable_project_source_id;
+        for version in [1, 2] {
+            let root = unique_temp_dir("preparation-exclusion-version");
+            create_project(&root);
+            let manifest_path = manifest_path_for_root(&root);
+            let mut manifest = read_manifest(&manifest_path).unwrap();
+            manifest.project_version = version;
+            write_manifest(&manifest_path, &manifest).unwrap();
+            let before = fs::read(&manifest_path).unwrap();
+            let opened = open_corpus_project_command(path_to_string(&root)).unwrap();
+            assert_eq!(opened.project_version, version);
+            assert!(opened.prepare_exclusions_digest.is_none());
+            {
+                let _guard = exclusions_file_lock().unwrap();
+                assert_eq!(
+                    save_project_exclusion_set(&root, &PreparationExclusionSet::default()).unwrap(),
+                    version
+                );
+            }
+            assert_eq!(fs::read(&manifest_path).unwrap(), before);
+            assert!(!exclusions_path(&root).exists());
+            let mut set = PreparationExclusionSet::default();
+            set.replace(
+                stable_project_source_id(&root, root.join("source.txt")),
+                "notice\nbody",
+                vec![PreparationLineRange { start: 0, end: 0 }],
+            )
+            .unwrap();
+            {
+                let _guard = exclusions_file_lock().unwrap();
+                assert_eq!(save_project_exclusion_set(&root, &set).unwrap(), 3);
+            }
+            let opened = open_corpus_project_command(path_to_string(&root)).unwrap();
+            assert_eq!(opened.project_version, 3);
+            assert_eq!(opened.prepare_exclusions_digest, set.digest());
+            {
+                let _guard = exclusions_file_lock().unwrap();
+                save_project_exclusion_set(&root, &PreparationExclusionSet::default()).unwrap();
+            }
+            let opened = open_corpus_project_command(path_to_string(&root)).unwrap();
+            assert_eq!(opened.project_version, 3);
+            assert!(opened.prepare_exclusions_digest.is_none());
+            fs::write(exclusions_path(&root), b"{damaged").unwrap();
+            assert!(
+                open_corpus_project_command(path_to_string(&root))
+                    .unwrap_err()
+                    .contains("damaged")
+            );
+            cleanup(&root);
+        }
+    }
+
+    #[test]
+    fn interrupted_first_exclusion_recovers_exact_project_manifest() {
+        let root = unique_temp_dir("interrupted-preparation-upgrade");
+        create_project(&root);
+        let manifest_path = manifest_path_for_root(&root);
+        let original = fs::read(&manifest_path).unwrap();
+        // A crash after replacing project.json but before publishing the sidecar.
+        fs::write(
+            root.join(PROJECT_DIR).join(PREPARATION_UPGRADE_FILE),
+            &original,
+        )
+        .unwrap();
+        let mut manifest = read_manifest_unlocked(&manifest_path).unwrap();
+        manifest.project_version = 3;
+        write_manifest(&manifest_path, &manifest).unwrap();
+        assert_eq!(
+            open_corpus_project_command(path_to_string(&root))
+                .unwrap()
+                .project_version,
+            2
+        );
+        assert_eq!(fs::read(&manifest_path).unwrap(), original);
+        assert!(
+            !root
+                .join(PROJECT_DIR)
+                .join(PREPARATION_UPGRADE_FILE)
+                .exists()
+        );
+        cleanup(&root);
     }
 
     #[test]
@@ -1183,7 +1526,7 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         let manifest_path = manifest_path_for_root(&root);
         let manifest = serde_json::json!({
-            "project_version": PROJECT_VERSION + 1,
+            "project_version": MAX_SUPPORTED_PROJECT_VERSION + 1,
             "name": "Future Corpus",
             "root_path": path_to_string(&root),
             "created_at": "2026-01-01T00:00:00Z",

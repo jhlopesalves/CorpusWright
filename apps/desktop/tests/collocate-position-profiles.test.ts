@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { loadStyleGraph } from "../scripts/style-graph.mjs";
 import {
   concordanceCollocatePositionProfile,
   concordancePositionProfileAccessibleText,
@@ -9,13 +7,6 @@ import {
   concordancePositionProfileSummaryText,
   concordancePositionProfileTooltip,
 } from "../src/features/analyse/concordance/model.ts";
-
-const source = readFileSync(
-  new URL("../src/features/analyse/workbench/concordance/collocations.ts", import.meta.url),
-  "utf8",
-);
-const styles = (await loadStyleGraph(new URL("../src/styles.css", import.meta.url))).css;
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 const diffuse = { positionCounts: { left: [1, 1], right: [1, 1] } };
 const concentrated = { positionCounts: { left: [100, 0], right: [0, 0] } };
@@ -122,26 +113,3 @@ for (const witness of [
 ]) {
   assert(accessible.includes(witness), `Accessible profile summary must retain ${witness}`);
 }
-
-const modeHandler = source.match(
-  /export function handleConcordancePositionProfileModeClick\(event: Event\): void \{([\s\S]*?)\n\}/,
-)?.[1] ?? "";
-assert.match(modeHandler, /concordancePositionProfileMode = nextMode/);
-assert.match(modeHandler, /renderConcordanceCollocations\(\)/);
-assert.doesNotMatch(
-  modeHandler,
-  /queryConcordanceCollocations|refreshConcordanceCollocations|markConcordanceCollocationsForAggregationChange|searchConcordance/,
-  "Shape/Count switching must be presentation-only",
-);
-assert.match(source, /concordancePositionProfileDomain\(\s*rows,/);
-assert.match(source, /positionLegend\.classList\.toggle\("is-condensed", span > 5\)/);
-assert.doesNotMatch(source, /Math\.max\(12, bin\./, "Broad minimum-height clamps must be removed");
-assert.doesNotMatch(source, /node\.textContent\s*=\s*["']NODE["']/i, "NODE must not repeat in rows");
-assert.match(source, /element\.title = concordancePositionProfileTooltip/);
-assert.match(source, /concordancePositionProfileAccessibleText/);
-assert.match(styles, /height:\s*calc\(var\(--position-ratio, 0\) \* 100%\)/);
-assert.match(styles, /\.concordance-position-bin\.is-zero \{\s*height:\s*0/);
-assert.doesNotMatch(styles, /\.concordance-position-bin[^}]*min-height:\s*[2-9]px/s);
-assert(html.includes('data-position-profile-mode="shape" aria-pressed="true">Shape</button>'));
-assert(html.includes('data-position-profile-mode="count" aria-pressed="false">Count</button>'));
-assert(!html.includes("Position profiles are normalised within each collocate row."));

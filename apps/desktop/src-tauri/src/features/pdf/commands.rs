@@ -17,7 +17,7 @@ use corpuswright_core::sources::pdf::{
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
-use tauri::Window;
+use tauri::{Emitter, Window};
 
 use super::service::{
     apply_cleaning_to_page_range, canonical_or_original, extraction_reason_codes_for_warnings,
@@ -51,6 +51,7 @@ pub(crate) fn load_pdf_intake_files_command(
         return Err("Choose at least one PDF.".to_string());
     }
 
+    let _job = intake_state.start_extraction()?;
     intake_state.cancel.run(|cancellation| {
         cache.clear();
         page_cache.clear();
@@ -111,22 +112,17 @@ pub(crate) fn prepare_project_pdf_sources_command(
     profile_override: Option<ProjectSourcePdfProfile>,
     ocr_quality: PdfOcrQuality,
     corpus_state: tauri::State<'_, CorpusState>,
-    cache: tauri::State<'_, ExtractionCache>,
-    page_cache: tauri::State<'_, PdfPageRangeCache>,
-    collocation_cache: tauri::State<'_, ConcordanceCollocationCache>,
-    index_context: tauri::State<'_, ConcordanceIndexContextState>,
     intake_state: tauri::State<'_, PdfIntakeState>,
 ) -> Result<CorpusLoadResult, String> {
     if paths.is_empty() {
         return Err("Choose at least one project PDF source.".to_string());
     }
 
+    let _job = intake_state.start_extraction()?;
     intake_state.cancel.run(|cancellation| {
-        cache.clear();
-        page_cache.clear();
-        collocation_cache.clear();
-        index_context.clear();
-        corpus_state.clear();
+        // The running extraction owns its cache. Readers and analysis retain
+        // their current project until a completed source is published.
+        let cache = ExtractionCache::new();
 
         if let Some(profile) = profile_override {
             project::update_project_source_pdf_profiles_command(
@@ -169,7 +165,6 @@ pub(crate) fn prepare_project_pdf_sources_command(
         let plan = project_pdf_preparation_plan(&report.files, &selected_paths, profile_override)?;
         let records_by_path = selected_record_by_path(&report.files);
         let mut ordered_records = Vec::with_capacity(plan.len());
-        let mut extraction_results = Vec::with_capacity(plan.len());
         let total_files = plan.len();
         let batch_label = project_pdf_preparation_batch_label(&plan);
         if total_files == 0 {
@@ -180,17 +175,6 @@ pub(crate) fn prepare_project_pdf_sources_command(
 
         for (file_index, item) in plan.iter().enumerate() {
             if cancellation.is_cancelled() {
-                let _ = update_project_source_extraction_results(
-                    &project_root,
-                    vec![ProjectSourceExtractionResult {
-                        path: item.path.clone(),
-                        failed: true,
-                        warning_count: 1,
-                        reason_codes: vec!["extraction_cancelled".to_string()],
-                    }],
-                );
-                cache.clear();
-                page_cache.clear();
                 return Err(pdf_intake_cancelled_message());
             }
 
@@ -220,8 +204,11 @@ pub(crate) fn prepare_project_pdf_sources_command(
             ) {
                 Ok(entry) => entry,
                 Err(error) => {
+                    if cancellation.is_cancelled() {
+                        return Err(pdf_intake_cancelled_message());
+                    }
                     let reason_code = project_pdf_extraction_failure_reason(&error, cancellation);
-                    let _ = update_project_source_extraction_results(
+                    update_project_source_extraction_results(
                         &project_root,
                         vec![ProjectSourceExtractionResult {
                             path: prepared_record.source_path.clone(),
@@ -229,36 +216,79 @@ pub(crate) fn prepare_project_pdf_sources_command(
                             warning_count: 1,
                             reason_codes: vec![reason_code.to_string()],
                         }],
+                    )?;
+                    notify_pdf_source_ready(
+                        &window,
+                        &project_root,
+                        &prepared_record.source_path,
+                        true,
+                        1,
                     );
-                    cache.clear();
-                    page_cache.clear();
                     return Err(error);
                 }
             };
+            // Cancellation during the final extraction step must not replace a
+            // previously completed text with an incomplete one.
+            if cancellation.is_cancelled() {
+                return Err(pdf_intake_cancelled_message());
+            }
             persist_project_source_text_cache(
                 &project_root,
                 &prepared_record,
                 pdf_options,
                 &entry,
             )?;
-            extraction_results.push(ProjectSourceExtractionResult {
-                path: prepared_record.source_path.clone(),
-                failed: false,
-                warning_count: entry.warnings.len(),
-                reason_codes: extraction_reason_codes_for_warnings(&entry.warnings),
-            });
+            update_project_source_extraction_results(
+                &project_root,
+                vec![ProjectSourceExtractionResult {
+                    path: prepared_record.source_path.clone(),
+                    failed: false,
+                    warning_count: entry.warnings.len(),
+                    reason_codes: extraction_reason_codes_for_warnings(&entry.warnings),
+                }],
+            )?;
+            notify_pdf_source_ready(
+                &window,
+                &project_root,
+                &prepared_record.source_path,
+                false,
+                entry.warnings.len(),
+            );
             ordered_records.push(prepared_record);
         }
 
-        update_project_source_extraction_results(&project_root, extraction_results)?;
-
         report.files = ordered_records;
-        let version = corpus_state.load(None, report.files.clone());
+        // The frontend reloads the full project after each committed source.
+        // Never replace the active corpus here with a subset of selected PDFs.
+        let version = corpus_state
+            .inner
+            .read()
+            .map_err(|_| "Could not read the active corpus.".to_string())?
+            .version
+            .into_ipc();
         Ok(CorpusLoadResult {
             report,
             corpus_version: version,
         })
     })
+}
+
+fn notify_pdf_source_ready(
+    window: &Window,
+    root: &std::path::Path,
+    source: &std::path::Path,
+    failed: bool,
+    warnings: usize,
+) {
+    let _ = window.emit(
+        "pdf-intake-source-ready",
+        serde_json::json!({
+            "rootPath": root,
+            "sourcePath": source,
+            "failed": failed,
+            "warnings": warnings,
+        }),
+    );
 }
 
 #[tauri::command(async)]
@@ -281,6 +311,7 @@ pub(crate) fn extract_pdf_page_range_command(
     pdf_text_source: PdfTextSource,
     ocr_quality: PdfOcrQuality,
     max_chars_per_page: Option<usize>,
+    cache: tauri::State<'_, ExtractionCache>,
     page_cache: tauri::State<'_, PdfPageRangeCache>,
 ) -> Result<PdfPageRangeResult, String> {
     if page_count == 0 {
@@ -298,6 +329,69 @@ pub(crate) fn extract_pdf_page_range_command(
     let mut extraction_config = cleaning_config;
     extraction_config.pdf_text_source = pdf_text_source;
     extraction_config.pdf_ocr_quality = ocr_quality;
+
+    if extraction_config.prepare_exclusions_digest.is_some() {
+        // A page fragment cannot establish the checksum of an original extraction.
+        // When decisions exist, project the canonical processed document by page
+        // only when that full extraction and its page boundaries are available.
+        use corpuswright_core::sources::cache::{DocumentTextMode, document_text_for_record};
+        use corpuswright_core::sources::pdf::{PdfPageExtractionMethod, PdfPageRangePage};
+        let mut selected = record.clone();
+        selected.extraction_route = None;
+        selected.pdf_profile = None;
+        selected.ocr_quality = None;
+        let scoped = cache.for_preparation(&extraction_config)?;
+        let document = document_text_for_record(
+            &selected,
+            &extraction_config,
+            DocumentTextMode::Processed,
+            Some(&scoped),
+        )?;
+        let pages = document.page_texts.ok_or_else(|| "The processed text has no reliable page boundaries. Use the processed-text preview.".to_string())?;
+        let total = pages.len();
+        let start = start_page_index.min(total);
+        let end = start.saturating_add(page_count).min(total);
+        let method = match pdf_text_source {
+            PdfTextSource::EmbeddedText => PdfPageExtractionMethod::Embedded,
+            PdfTextSource::Ocr => PdfPageExtractionMethod::Ocr,
+            PdfTextSource::ForceOcr => PdfPageExtractionMethod::ForceOcr,
+        };
+        let pages = pages
+            .into_iter()
+            .enumerate()
+            .skip(start)
+            .take(end - start)
+            .map(|(index, mut text)| {
+                let mut warnings = Vec::new();
+                if let Some(limit) = max_chars_per_page
+                    && text.chars().count() > limit
+                {
+                    text = text.chars().take(limit).collect();
+                    warnings.push(format!(
+                        "Page {} text was truncated to {limit} characters after cleaning.",
+                        index + 1
+                    ));
+                }
+                PdfPageRangePage {
+                    page_index: index,
+                    page_number: index + 1,
+                    char_count: text.chars().count(),
+                    text,
+                    method: method.clone(),
+                    warnings,
+                    render_clamped: false,
+                    error: None,
+                }
+            })
+            .collect();
+        return Ok(PdfPageRangeResult {
+            page_count: total,
+            start_page_index: start,
+            end_page_index: end,
+            pages,
+            warnings: document.warnings,
+        });
+    }
 
     let key = pdf_page_range_cache_key(
         record,

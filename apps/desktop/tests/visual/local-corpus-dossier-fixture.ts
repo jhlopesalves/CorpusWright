@@ -5,12 +5,6 @@ import {
   overviewFigureSvgString,
 } from "../../src/plots/figure";
 import {
-  FIGURE_INTERACTION_POLICIES,
-  OverviewFigureController,
-  type FigureControlState,
-  type OverviewFigureId,
-} from "../../src/plots/figure-workbench";
-import {
   buildCoverageGeometry,
   buildDispersionGeometry,
   buildDispersionPlaneGeometry,
@@ -94,7 +88,7 @@ if (svg) {
   const bounds = svg.getBoundingClientRect();
   if (bounds.width < 500 || bounds.height < 300) errors.push(`Unexpected SVG bounds ${bounds.width}×${bounds.height}`);
   for (const text of svg.querySelectorAll("text")) {
-    if (!text.textContent?.trim() && !text.classList.contains("cw-plot-tooltip-text")) {
+    if (!text.textContent?.trim()) {
       errors.push(`Empty authored SVG text node: ${text.outerHTML.slice(0, 300)}`);
     }
   }
@@ -117,7 +111,7 @@ status.textContent = errors.length === 0 ? "passed" : `failed: ${errors.join(" |
 
 if (exportMode && errors.length === 0) {
   document.body.dataset.fixtureStage = "exporting-svg";
-  const source = overviewFigureSvgString(figure, "theme");
+  const source = overviewFigureSvgString(figure);
   if (!source) throw new Error("Unable to serialise actual CorpusWright figure SVG");
   if (hasUnresolvedCssVariables(source) || hasNonPortableSvgPaint(source)) {
     throw new Error("Standalone SVG contains non-portable paint");
@@ -140,18 +134,13 @@ function buildFigure(name: string, selectedView: string, data: DossierPayload): 
   throw new Error(`Unknown dossier figure: ${name}`);
 }
 
-function controller(id: OverviewFigureId, initialControls: FigureControlState): OverviewFigureController<FigureControlState> {
-  return new OverviewFigureController({ initialControls, policy: FIGURE_INTERACTION_POLICIES[id] });
-}
-
 function buildDistributionFigure(
   name: "document" | "mattr",
   selectedView: string,
   data: DossierPayload,
 ): HTMLElement {
   const isLength = name === "document";
-  const id: OverviewFigureId = isLength ? "overview-length-histogram" : "overview-mattr-distribution";
-  const state = controller(id, { view: selectedView, histogramRule: "auto", manualBins: 12, xScale: isLength ? "log" : "linear" });
+  const id = isLength ? "overview-length-histogram" : "overview-mattr-distribution";
   const result = (isLength ? data.documentDistribution : data.mattrDistribution) as DistributionResultPayload;
   return createOverviewFigure({
     id,
@@ -165,23 +154,19 @@ function buildDistributionFigure(
       : selectedView === "ecdf"
         ? "Each point is the share of eligible documents at or below the observed value."
         : "The automatic bin rule and explicit scale are part of the analytical witness.",
-    controller: state,
     renderSvg: () => renderDistributionDiagnosticSvg(id, buildDistributionDiagnosticGeometry({
       result,
       metric: isLength ? "documentLength" : "mattr",
       view: selectedView as "histogram" | "ecdf" | "qq",
       yMode: "share",
       qqReference: isLength ? "lognormal" : "normal",
-      labelsMode: "extremes",
       mattrWindow: data.overview.lexicalSpectrum.mattrWindow,
-      pinnedKeys: state.pins,
     })),
   });
 }
 
 function buildRankFigure(selectedView: string, corpus: CorpusOverview): HTMLElement {
-  const id: OverviewFigureId = "overview-rank-frequency";
-  const state = controller(id, { view: selectedView });
+  const id = "overview-rank-frequency";
   const rank = corpus.rankFrequency;
   return createOverviewFigure({
     id,
@@ -189,7 +174,6 @@ function buildRankFigure(selectedView: string, corpus: CorpusOverview): HTMLElem
     subtitle: selectedView === "residuals" ? "Where does observed frequency depart from the fitted interval?" : "How quickly does frequency fall as vocabulary rank increases?",
     captionStats: `Optional trend · slope ${formatNumber(rank.zipfExponent === null ? null : -rank.zipfExponent, 3)} · R² ${formatNumber(rank.rSquared, 3)} · fitted ranks ${rank.fittedRankStart ?? "–"}–${rank.fittedRankEnd ?? "–"}`,
     captionReading: "The default curve shows the empirical distribution. The optional unweighted log–log trend excludes ranks 1–3 and frequency-one types, without a documented statistical rationale.",
-    controller: state,
     renderSvg: () => renderRankFrequencySvg(id, buildRankFrequencyGeometry({
       points: rank.points.map((point) => ({ ...point, token: point.token ?? undefined })),
       yMode: "rate",
@@ -201,22 +185,19 @@ function buildRankFigure(selectedView: string, corpus: CorpusOverview): HTMLElem
       view: selectedView as "curve" | "residuals",
       fitVisible: false,
       labelsMode: "examples",
-      pinnedKeys: state.pins,
     }), selectedView === "residuals" ? "Log observed − log fitted frequency" : "Frequency per million (log scale)"),
   });
 }
 
 function buildGrowthFigure(selectedView: string, corpus: CorpusOverview): HTMLElement {
-  const id: OverviewFigureId = "overview-vocabulary-growth";
-  const state = controller(id, { view: selectedView });
+  const id = "overview-vocabulary-growth";
   const growth = corpus.vocabularyGrowth;
   return createOverviewFigure({
     id,
-    title: "Observed-order vocabulary growth",
+    title: "Vocabulary growth in the order of the files",
     subtitle: "How quickly does the accepted corpus encounter new types as tokens accumulate?",
     captionStats: `K ${formatNumber(growth.heapsK, 3)} · beta ${formatNumber(growth.heapsBeta, 3)} · R² ${formatNumber(growth.rSquared, 3)}`,
-    captionReading: "Stable source-path order; power-of-two token checkpoints plus final total. The log–log trend describes this path, not saturation or representativeness.",
-    controller: state,
+    captionReading: "Stable source-path order, at powers of two and at the ends of texts. The log–log trend is fitted to the mean of all orders of the texts.",
     renderSvg: () => renderVocabularyGrowthSvg(id, buildVocabularyGrowthGeometry({
       points: growth.points,
       heapsK: growth.heapsK,
@@ -224,14 +205,12 @@ function buildGrowthFigure(selectedView: string, corpus: CorpusOverview): HTMLEl
       view: selectedView as "growth" | "heaps",
       fitVisible: true,
       labelsMode: "endpoint",
-      pinnedKeys: state.pins,
     })),
   });
 }
 
 function buildLexicalFigure(corpus: CorpusOverview): HTMLElement {
-  const id: OverviewFigureId = "overview-lexical-spectrum";
-  const state = controller(id, {});
+  const id = "overview-lexical-spectrum";
   const spectrum = corpus.lexicalSpectrum;
   return createOverviewFigure({
     id,
@@ -239,7 +218,6 @@ function buildLexicalFigure(corpus: CorpusOverview): HTMLElement {
     subtitle: "How many corpus types occur once, twice, or at each higher frequency?",
     captionStats: `hapax ${formatNumber(spectrum.hapaxCount)} · dislegomena ${formatNumber(spectrum.disLegomenaCount)} · ${formatNumber(spectrum.frequencySpectrumTotal)} observed frequencies`,
     captionReading: "Every point is an exact integer-frequency class; logarithmic axes do not turn the points into intervals.",
-    controller: state,
     renderSvg: () => renderLexicalSpectrumSvg(id, buildLexicalSpectrumGeometry({
       points: spectrum.frequencySpectrum,
       hapaxCount: spectrum.hapaxCount,
@@ -250,14 +228,12 @@ function buildLexicalFigure(corpus: CorpusOverview): HTMLElement {
       yMode: "count",
       bandsVisible: true,
       labelsMode: "authored",
-      pinnedKeys: state.pins,
     })),
   });
 }
 
 function buildCoverageFigure(corpus: CorpusOverview): HTMLElement {
-  const id: OverviewFigureId = "overview-cumulative-coverage";
-  const state = controller(id, { target: "0.9" });
+  const id = "overview-cumulative-coverage";
   const concentration = corpus.frequencyConcentration;
   const crossing = concentration.exactTargetCrossings.find((item) => Math.abs(item.targetShare - 0.9) < 1e-9) ?? null;
   const milestones = [
@@ -272,7 +248,6 @@ function buildCoverageFigure(corpus: CorpusOverview): HTMLElement {
     subtitle: "How much token mass is carried by the most frequent vocabulary?",
     captionStats: `top 10 ${formatPercent(concentration.top10Coverage)} · top 100 ${formatPercent(concentration.top100Coverage)} · top 1,000 ${formatPercent(concentration.top1000Coverage)} · top 10,000 ${formatPercent(concentration.top10000Coverage)}`,
     captionReading: "Coverage is cumulative token mass, not semantic completeness; function words dominate the head.",
-    controller: state,
     renderSvg: () => renderCoverageSvg(id, buildCoverageGeometry({
       points: concentration.cumulativeCoverage,
       milestones,
@@ -282,14 +257,12 @@ function buildCoverageFigure(corpus: CorpusOverview): HTMLElement {
       targetCrossing: crossing ? { k: crossing.firstRank, share: crossing.actualCumulativeShare } : null,
       labelsMode: "milestones",
       bandShares: deriveCoverageBandShares({ totalTypes: corpus.totals.types, cumulative: milestones }),
-      pinnedKeys: state.pins,
     })),
   });
 }
 
 function buildProfileFigure(corpus: CorpusOverview): HTMLElement {
-  const id: OverviewFigureId = "overview-dispersion-profile";
-  const state = controller(id, {});
+  const id = "overview-dispersion-profile";
   const dispersion = corpus.dispersion;
   const buckets = dispersion.profileBuckets.map((bucket) => ({
     key: `df-profile-${bucket.lowerBound}-${bucket.upperBound ?? "plus"}`,
@@ -306,7 +279,6 @@ function buildProfileFigure(corpus: CorpusOverview): HTMLElement {
     subtitle: "How widely across local documents does the vocabulary reach?",
     captionStats: `${formatNumber(corpus.totals.types)} types · ${buckets.length} exclusive reach bands · ${formatNumber(dispersion.dfAtLeast90pctCount)} reach at least 90%`,
     captionReading: "Profile bands are mutually exclusive; the ≥90% callout is cumulative and reach is distinct from raw frequency.",
-    controller: state,
     layoutFamily: "profile",
     renderSvg: () => renderDispersionSvg(id, buildDispersionGeometry({
       buckets,
@@ -316,7 +288,6 @@ function buildProfileFigure(corpus: CorpusOverview): HTMLElement {
       reachLabels: "documents",
       labelsMode: "countsShares",
       cumulativeCallout: { count: dispersion.dfAtLeast90pctCount, examples: dispersion.universalTypes.map((item) => item.token) },
-      pinnedKeys: state.pins,
     })),
   });
 }
@@ -324,15 +295,13 @@ function buildProfileFigure(corpus: CorpusOverview): HTMLElement {
 function buildPlaneFigure(corpus: CorpusOverview): HTMLElement {
   const plane = corpus.dispersion.plane;
   if (!plane) throw new Error("Actual corpus did not produce a dispersion plane");
-  const id: OverviewFigureId = "overview-dispersion-plane";
-  const state = controller(id, {});
+  const id = "overview-dispersion-plane";
   return createOverviewFigure({
     id,
     title: "Dispersion plane",
     subtitle: "Which types are frequent, and which are evenly distributed across documents?",
     captionStats: `${formatNumber(corpus.totals.types)} types · ${plane.xBins}×${plane.yBins} grid`,
     captionReading: "Density counts types in a frequency–DP region; witnesses are selected examples. The default display has no dividing reference lines.",
-    controller: state,
     layoutFamily: "plane",
     renderSvg: () => renderDispersionPlaneSvg(id, buildDispersionPlaneGeometry({
       plane,
@@ -343,7 +312,6 @@ function buildPlaneFigure(corpus: CorpusOverview): HTMLElement {
       examplesMode: "labelled",
       marginalsVisible: true,
       thresholdsVisible: false,
-      pinnedKeys: state.pins,
     })),
   });
 }

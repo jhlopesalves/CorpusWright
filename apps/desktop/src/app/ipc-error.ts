@@ -15,6 +15,12 @@ export interface NormalisedIpcError {
   retryable: boolean;
 }
 
+/** What a refused command throws: a typed error of the core as it stands, and otherwise its message. */
+export function ipcRejection(error: unknown): unknown {
+  const typed = typeof error === "object" && error !== null && typeof (error as { type?: unknown }).type === "string";
+  return typed ? error : normaliseIpcError(error).message;
+}
+
 export function normaliseIpcError(error: unknown): NormalisedIpcError {
   const message = error instanceof Error ? error.message : `${error}`;
   const lower = message.toLowerCase();

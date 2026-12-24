@@ -27,6 +27,9 @@ pub struct ActiveProject {
     pub root_path: String,
     pub manifest_path: String,
     pub project_version: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub prepare_exclusions_digest: Option<String>,
     pub source_roots: Vec<String>,
     pub language: ProjectLanguage,
     pub description: Option<String>,

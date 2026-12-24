@@ -1,87 +1,70 @@
-<!doctype html>
-<html lang="en-GB">
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, follow">
-  <meta name="description" content="Page not found. Continue to the CorpusWright homepage, Guide or Methods.">
-  <title>Page not found: CorpusWright</title>
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="CorpusWright">
-  <meta property="og:title" content="Page not found: CorpusWright">
-  <meta property="og:description" content="Page not found. Continue to the CorpusWright homepage, Guide or Methods.">
-  <meta property="og:url" content="https://jhlopesalves.com/CorpusWright/404.html">
-  <meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Page not found: CorpusWright">
-  <meta name="twitter:description" content="Page not found. Continue to the CorpusWright homepage, Guide or Methods.">
-  <meta name="twitter:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta name="twitter:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <link rel="stylesheet" href="assets/site.css">
-  <link rel="icon" href="assets/icon-32.png">
-  <script>
-    (function() {
-      let savedTheme;
-      try { savedTheme = localStorage.getItem('theme'); } catch { /* Use the system theme when storage is unavailable. */ }
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', savedTheme || systemTheme);
-    })();
-  </script>
-  <script src="assets/theme.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found: CorpusWright</title>
+<meta name="description" content="This page does not exist.">
+<link rel="canonical" href="https://jhlopesalves.com/CorpusWright/404.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CorpusWright">
+<meta property="og:title" content="Page not found: CorpusWright">
+<meta property="og:description" content="This page does not exist.">
+<meta property="og:url" content="https://jhlopesalves.com/CorpusWright/404.html">
+<meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
+<meta property="og:image:alt" content="CorpusWright, with the map of a corpus: each type by frequency and dispersion.">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+(function () {
+  var kept;
+  try { kept = localStorage.getItem('theme'); } catch (error) { /* The system's theme is used. */ }
+  document.documentElement.dataset.theme = kept || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+</script>
+<link rel="icon" href="assets/icon-32.png">
+<link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reading.css">
+<meta name="robots" content="noindex, follow">
 </head>
 <body>
-  <a class="skip-link" href="#top">Skip to content</a>
-<header class="site-header">
-  <div class="shell nav">
-    <a class="brand" href="index.html"><img class="mark" src="assets/icon-32.png" alt="" width="24" height="24"> CorpusWright</a>
-    <nav class="nav-links" aria-label="Primary">
-      <div class="nav-pages">
-        <a href="quick-start.html">Guide</a>
-        <a href="concepts/overview.html">Methods</a>
-        <a href="about.html">About</a>
-      </div>
-      <div class="nav-actions">
-        <a href="https://github.com/jhlopesalves/CorpusWright">GitHub</a>
-        <a class="nav-cta" href="https://github.com/jhlopesalves/CorpusWright/releases">Download</a>
-        <button class="theme-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 2a10 10 0 0 1 0 20Z" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
-      </div>
-    </nav>
-  </div>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap bar">
+  <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="36" height="36">CorpusWright</a>
+  <nav aria-label="Main">
+    <a href="quick-start.html">Guide</a>
+    <a href="concepts/overview.html">Methods</a>
+    <a href="about.html">About</a>
+  </nav>
+  <a class="quiet" href="index.html#download">Download</a>
+  <button class="theme" type="button" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button>
 </header>
 
-<main id="top" tabindex="-1">
-  <section class="section page-intro"><div class="shell"><div class="section-lead learn-lead"><h1>Page not found</h1><p class="lede">This page does not exist.</p></div></div></section>
-  <section class="section learn-content"><div class="shell"><div class="docs-content learn-prose"><section class="learn-section"><h2>Continue reading</h2><p><a href="index.html">Home</a> describes the application. The <a href="quick-start.html">Guide</a> covers the basic workflow, and <a href="concepts/overview.html">Methods</a> defines its measures.</p></section></div></div></section>
+<main id="main" class="wrap" tabindex="-1">
+<header class="head axis"><h1>Page not found</h1><p class="lede">This page does not exist.</p></header>
+<section class="matter axis">
+  <h2>Pages</h2>
+  <ul class="links"><li><a href="index.html"><span>CorpusWright</span><small>Home</small></a></li><li><a href="quick-start.html"><span>Projects, preparation and searches</span><small>Guide</small></a></li><li><a href="concepts/overview.html"><span>Methods and measures</span><small>Methods</small></a></li></ul>
+</section>
 </main>
 
-<footer class="site-footer">
-    <div class="shell foot">
-      <a class="foot-brand" href="index.html">CorpusWright</a>
-      <nav class="foot-links" aria-label="Footer">
-        <a href="quick-start.html">Guide</a>
-        <a href="concepts/overview.html">Methods</a>
-        <a href="about.html#citation">Citation</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/releases">Release notes</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright">Source code</a>
-      </nav>
-      <p class="foot-credit">Created and maintained by <a class="maintainer-name" href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
-      <nav class="foot-legal" aria-label="Licences">
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
-      </nav>
+<footer class="foot">
+  <div class="wrap axis">
+    <div>
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="28" height="28">CorpusWright</a>
+      <p class="credit">Created and maintained by <a href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
     </div>
-  </footer>
+    <div class="parts">
+      <section><h2>Guide</h2><ul><li><a href="quick-start.html#new-project">Projects</a></li><li><a href="quick-start.html#texts">Preparation</a></li><li><a href="quick-start.html#corpus-profile">Corpus, Words and Search</a></li></ul></section>
+      <section><h2>Methods</h2><ul><li><a href="concepts/overview.html#frequency">Counts and distribution</a></li><li><a href="concepts/overview.html#lexical-diversity">Vocabulary</a></li><li><a href="concepts/overview.html#corpus-design">Design and interpretation</a></li><li><a href="concepts/overview.html#references">References</a></li></ul></section>
+      <section><h2>About</h2><ul><li><a href="about.html#origin">Origin</a></li><li><a href="about.html#contact">Contact</a></li><li><a href="about.html#citation">Citation</a></li><li><a href="about.html#corpus-credits">Corpus credits</a></li></ul></section>
+      <section><h2>Source</h2><ul><li><a href="https://github.com/jhlopesalves/CorpusWright">Repository</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li></ul></section>
+    </div>
+  </div>
+</footer>
 
-
-
+<dialog aria-label="Enlarged picture"><button class="quiet" type="button">Close</button><div></div></dialog>
+<script src="assets/site.js"></script>
 </body>
 </html>

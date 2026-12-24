@@ -46,9 +46,8 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         "security" => security(),
         "browser-test" => run_named("frontend browser tests", npm(&["run", "test:browser"])),
         "package-linux" => package_linux(&args[1..]),
-        "public-site-check" => public_site_check(false),
-        "development-preflight" => preflight(true),
-        "release-preflight" => preflight(false),
+        "website-check" => run_named("website", npm(&["run", "check:website"])),
+        "release-preflight" => preflight(),
         "help" | "--help" | "-h" => {
             print_help();
             Ok(())
@@ -67,8 +66,7 @@ fn print_help() {
          cargo xtask security\n\
          cargo xtask browser-test\n\
          cargo xtask package-linux [--install-smoke]\n\
-         cargo xtask public-site-check\n\
-         cargo xtask development-preflight\n\
+         cargo xtask website-check\n\
          cargo xtask release-preflight"
     );
 }
@@ -180,7 +178,7 @@ fn check(args: &[String]) -> Result<()> {
         run_named("frontend check", npm(&["run", "check"]))?;
     }
     if scope == CheckScope::All {
-        preflight(true)?;
+        preflight()?;
         run_named("working-tree whitespace", git(&["diff", "--check"]))?;
     }
     println!("CorpusWright check passed for scope {scope:?}.");
@@ -195,6 +193,10 @@ fn repository_policy() -> Result<()> {
     run_named(
         "repository data policy",
         node(&["scripts/check-repository-data.cjs"]),
+    )?;
+    run_named(
+        "playground corpora rights",
+        node(&["scripts/check-playground-corpora.cjs"]),
     )?;
     run_named(
         "architecture policy",
@@ -554,19 +556,7 @@ fn find_deb_packages(directory: &Path) -> Result<Vec<PathBuf>> {
     Ok(packages)
 }
 
-fn public_site_check(development: bool) -> Result<()> {
-    let mut args = vec!["scripts/check-public-site.cjs"];
-    if development {
-        args.push("--development");
-    }
-    run_named("public site static contracts", node(&args))?;
-    run_named(
-        "public site browser contracts",
-        node(&["scripts/check-public-site-browser.mjs"]),
-    )
-}
-
-fn preflight(development: bool) -> Result<()> {
+fn preflight() -> Result<()> {
     run_named(
         "release metadata consistency",
         node(&["scripts/check-release-consistency.cjs"]),
@@ -584,16 +574,15 @@ fn preflight(development: bool) -> Result<()> {
         node(&["--test", "scripts/check-repository-references.test.cjs"]),
     )?;
     run_named(
+        "playground corpora regression tests",
+        node(&["--test", "scripts/playground-corpora.test.cjs"]),
+    )?;
+    run_named(
         "repository references",
         node(&["scripts/check-repository-references.cjs"]),
     )?;
     run_named("PDFium provenance", node(&["scripts/check-pdfium.cjs"]))?;
-    run_named(
-        "witness freshness regression tests",
-        node(&["--test", "scripts/witness-freshness.test.cjs"]),
-    )?;
-    repository_policy()?;
-    public_site_check(development)
+    repository_policy()
 }
 
 fn required_path(args: &[String], flag: &str) -> Result<PathBuf> {

@@ -80,7 +80,7 @@ licences.
 ## Bundled fonts
 
 - **Components:** Application and website font files under
-  `apps/desktop/src/assets/fonts/` and `docs/assets/fonts/`
+  `apps/desktop/src/assets/fonts/` and `website/assets/fonts/`
 - **Sources:** Google Fonts, Inter, IBM Plex, JetBrains Mono, Adobe Source Sans,
   Adobe Source Serif, Adobe Source Code Pro and SIL Gentium
 - **Licence:** SIL Open Font License 1.1
@@ -89,15 +89,19 @@ licences.
   release
 - **Licence texts:** `third-party/fonts/licenses/` retains the applicable
   upstream copyright, Reserved Font Name and OFL terms
-- **Wright public-site typefaces:** Manrope 4.505, Source Sans 3 3.052
-  (upright and italic) and Source Code Pro 1.026 Variable (upright) are served
-  as local WOFF2 subsets. The Adobe subsets are named Wright Reading and
-  Wright Code to respect the upstream Reserved Font Name. Their original
-  notices accompany the subsets in `docs/assets/fonts/wright/`.
-- **Footer typeface:** Newsreader 1.003 (regular, optical size 20), from
-  Google Fonts, is served as a local WOFF2 subset containing the characters
-  of the maintainer’s name. Its OFL notice accompanies the subset in
-  `docs/assets/fonts/`.
+- **Application title typeface:** Newsreader 1.003 (roman, variable), from
+  Google Fonts, is bundled unmodified with its full character set.
+- **Website typefaces:** Manrope 4.505 and Newsreader 1.003 (roman and italic)
+  are served as local WOFF2 subsets. Their OFL notices accompany them in
+  `website/assets/fonts/`.
+
+## KaTeX
+
+- **Component:** KaTeX 0.17.0, with its fonts, for the formulae of the application
+  and of the website
+- **Source:** `https://github.com/KaTeX/KaTeX`
+- **Licence:** MIT License. Copyright (c) 2013-2020 Khan Academy and other
+  contributors. The full text accompanies the website in `docs/assets/katex/LICENSE`.
 
 ## stopwords-iso
 
@@ -109,3 +113,22 @@ licences.
 - **Licence:** MIT
 - **Location in repository:** `crates/corpuswright-core/resources/stopwords/`
 - **Retrieval Date:** 2026-07-03
+
+## Browser playground corpora
+
+- **Component:** Records of the texts offered in the browser playground:
+  American English (OANC), English on the web (AMALGUM), US presidents,
+  Brazilian Portuguese (Carolina), British English, Machado de Assis and
+  Brazilian speech (C-ORAL-BRASIL I, and the formal and telephone parts of
+  C-ORAL-BRASIL II)
+- **Licence:** None of these texts is covered by CorpusWright's MIT licence.
+  Each corpus keeps its own licence, stated in its `NOTICE.txt`, and each
+  text its own licence and credit line, recorded in its `texts.csv`. Some are
+  non-commercial (CC BY-NC 2.0, CC BY-NC-SA 3.0 and 4.0) and some ShareAlike.
+- **Location in repository:** `third-party/playground-corpora/`
+- **Rights record:** `third-party/playground-corpora/catalogue.json` gives each
+  corpus's source, licence, status and conditions; `excluded.csv` lists the
+  texts left out and why; `amalgum-fiction-rights.csv` records whether each
+  AMALGUM fiction text is free in Brazil on 1 January 2027
+- **Held:** a corpus or text marked held, awaiting files or excluded is not
+  published. `scripts/check-playground-corpora.cjs` checks the records.

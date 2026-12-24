@@ -3,6 +3,9 @@
 //! Commands own state extraction, build generations, cancellation, progress events, and response
 //! serialisation. Corpus construction and analytical definitions remain core responsibilities.
 
+use crate::features::concordance::state::{
+    ConcordanceCollocationCache, ConcordanceIndexContextState,
+};
 use crate::features::corpus::state::CorpusState;
 use crate::features::pdf::service::duration_ms;
 use crate::features::project;
@@ -10,17 +13,22 @@ use crate::features::sources::{project_annotation_cache_dir, resolve_analysis_in
 use crate::runtime::config::DesktopRuntimeConfig;
 use crate::runtime::sync::{read_checked, write_checked};
 use corpuswright_core::analysis::{
-    AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildProgress, AnalysisDocumentPage,
-    AnalysisDocumentSelection, AnnotatedFrequencyQuery, AnnotatedFrequencyResult,
+    AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildProgress, AnalysisCorpus,
+    AnalysisDocumentPage, AnalysisDocumentSelection, AnnotatedFrequencyQuery,
+    AnnotatedFrequencyResult, AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult,
     AnnotatedTermDistributionQuery, AnnotationLayerBuildOptions, CorpusOverview,
-    CorpusOverviewContext, FrequencyGroupMode, FrequencyPage, FrequencyQuery,
-    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery, OverviewDistributionQuery,
-    OverviewDistributionResult, TermDistributionPage, TermDistributionQuery,
+    CorpusOverviewContext, CorpusProfile, DocumentGroup, FrequencyGroupMode, FrequencyPage,
+    FrequencyQuery, FrequencyRowQuery, FrequencyTokenClass, GroupFrequencyQuery,
+    GroupFrequencyResult, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    OverviewDistributionQuery, OverviewDistributionResult, TermDistributionPage,
+    TermDistributionQuery, TermForms, TermTopDocuments, VocabularyMap,
     annotation_cache_availability_for_corpus, build_analysis_corpus,
     build_and_write_annotation_cache_with_reusable_surface_corpus, cleaning_config_signature,
-    query_analysis_documents, query_annotated_frequency, query_annotated_term_distribution,
-    query_frequency_list, query_overview_distribution, query_overview_distribution_evidence,
-    query_term_distribution,
+    query_analysis_documents, query_annotated_frequency, query_annotated_group_frequencies,
+    query_annotated_term_distribution, query_corpus_profile, query_document_groups,
+    query_frequency_list, query_group_frequencies, query_overview_distribution,
+    query_overview_distribution_evidence, query_term_distribution, query_term_forms,
+    query_term_top_documents, query_vocabulary_map,
 };
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
@@ -164,7 +172,9 @@ pub(crate) async fn build_annotation_cache_command(
     };
 
     let cleaning_config = request.cleaning_config;
-    let cache_inner = cache.inner().clone();
+    let cache_inner = cache.for_preparation(&cleaning_config).map_err(|error| {
+        corpuswright_core::analysis::AnnotationCacheBuildError::SurfaceBuildFailed { error }
+    })?;
     let reusable_surface_corpus = analysis.reusable_corpus_for_annotation();
     let cancel = annotation.begin();
     let cancel_for_task = cancel.clone();
@@ -227,6 +237,7 @@ fn compute_corpus_overview(
     Ok(analysis.corpus(cleaning_config)?.overview().clone())
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub(crate) async fn build_analysis_corpus_command(
     request: AnalysisBuildRequest,
@@ -234,6 +245,8 @@ pub(crate) async fn build_analysis_corpus_command(
     cache: tauri::State<'_, ExtractionCache>,
     analysis: tauri::State<'_, AnalysisState>,
     inventory: tauri::State<'_, project::ProjectSourceInventoryState>,
+    collocation_cache: tauri::State<'_, ConcordanceCollocationCache>,
+    index_context: tauri::State<'_, ConcordanceIndexContextState>,
     runtime: tauri::State<'_, DesktopRuntimeConfig>,
     window: Window,
 ) -> Result<CorpusOverview, String> {
@@ -245,6 +258,9 @@ pub(crate) async fn build_analysis_corpus_command(
         return Err("No text is available for analysis.".to_string());
     }
     ensure_analysis_not_building(&analysis)?;
+    // The former analysis and what was kept for its queries go together.
+    index_context.clear();
+    collocation_cache.clear();
 
     let overview_context = if let Some(root) = project_root.as_deref() {
         let summary = inventory.summary(root)?;
@@ -267,6 +283,8 @@ pub(crate) async fn build_analysis_corpus_command(
     let language_overrides =
         project_effective_language_overrides(project_root.as_deref(), &records)?;
     let annotation_cache_root = project_root.as_deref().map(project_annotation_cache_dir);
+    let scoped_cache = cache.for_preparation(&request.cleaning_config)?;
+    let live_cache = scoped_cache.clone();
 
     let cancel = analysis.cancel.begin();
     // Each build receives a generation before background work begins. Progress and completion may
@@ -284,12 +302,13 @@ pub(crate) async fn build_analysis_corpus_command(
         inner.progress = None;
         inner.error = None;
         inner.corpus = None;
+        inner.preparation_cache = None;
         inner.generation
     };
 
     let analysis_inner = analysis.inner.clone();
     let cancel_for_task = cancel.clone();
-    let cache = cache.inner().clone();
+    let cache = scoped_cache;
     let started_at = Instant::now();
     let built_at = jiff::Timestamp::now().to_string();
     let build_signature = request.build_signature;
@@ -364,6 +383,7 @@ pub(crate) async fn build_analysis_corpus_command(
             inner.state = AnalysisBuildStateKind::Ready;
             inner.error = None;
             inner.corpus = Some(Arc::new(corpus));
+            inner.preparation_cache = Some(live_cache);
             Ok(overview)
         }
         Ok(Err(AnalysisBuildError::Cancelled)) => {
@@ -416,6 +436,178 @@ pub(crate) fn compute_corpus_overview_command(
     cleaning_config: CleaningConfig,
 ) -> Result<CorpusOverview, String> {
     compute_corpus_overview(&analysis, &cleaning_config)
+}
+
+/// Owned input for the profile of the whole corpus. The command and the tests both build it with
+/// [`prepare_corpus_profile`].
+pub(crate) struct CorpusProfileRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+}
+
+pub(crate) fn prepare_corpus_profile(
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<CorpusProfileRequest, String> {
+    Ok(CorpusProfileRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+    })
+}
+
+impl CorpusProfileRequest {
+    pub(crate) fn run(self) -> CorpusProfile {
+        query_corpus_profile(&self.analysis_corpus)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_corpus_profile_command(
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<CorpusProfile, String> {
+    let request = prepare_corpus_profile(&cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Corpus profile query task failed: {error}"))
+}
+
+/// Owned input for the vocabulary map of the whole corpus. The command and the tests both build
+/// it with [`prepare_vocabulary_map`].
+pub(crate) struct VocabularyMapRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+    minimum_frequency: u64,
+}
+
+pub(crate) fn prepare_vocabulary_map(
+    minimum_frequency: u64,
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<VocabularyMapRequest, String> {
+    Ok(VocabularyMapRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+        minimum_frequency,
+    })
+}
+
+impl VocabularyMapRequest {
+    pub(crate) fn run(self) -> VocabularyMap {
+        query_vocabulary_map(&self.analysis_corpus, self.minimum_frequency)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_vocabulary_map_command(
+    minimum_frequency: u64,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<VocabularyMap, String> {
+    let request = prepare_vocabulary_map(minimum_frequency, &cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Vocabulary map query task failed: {error}"))
+}
+
+/// Owned input for the document groups of the whole corpus. The command and the tests both build
+/// it with [`prepare_document_groups`].
+pub(crate) struct DocumentGroupsRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+}
+
+pub(crate) fn prepare_document_groups(
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<DocumentGroupsRequest, String> {
+    Ok(DocumentGroupsRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+    })
+}
+
+impl DocumentGroupsRequest {
+    pub(crate) fn run(self) -> Vec<DocumentGroup> {
+        query_document_groups(&self.analysis_corpus)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_document_groups_command(
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<Vec<DocumentGroup>, String> {
+    let request = prepare_document_groups(&cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Document group query task failed: {error}"))
+}
+
+/// Owned input for the counts by document group. The command and the tests both build it with
+/// [`prepare_group_frequencies`].
+pub(crate) struct GroupFrequenciesRequest {
+    analysis_corpus: Arc<AnalysisCorpus>,
+    query: GroupFrequencyQuery,
+}
+
+pub(crate) fn prepare_group_frequencies(
+    query: GroupFrequencyQuery,
+    cleaning_config: &CleaningConfig,
+    analysis: &AnalysisState,
+) -> Result<GroupFrequenciesRequest, String> {
+    Ok(GroupFrequenciesRequest {
+        analysis_corpus: analysis.corpus(cleaning_config)?,
+        query,
+    })
+}
+
+impl GroupFrequenciesRequest {
+    pub(crate) fn run(self) -> Result<GroupFrequencyResult, String> {
+        query_group_frequencies(&self.analysis_corpus, &self.query)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn query_group_frequencies_command(
+    query: GroupFrequencyQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<GroupFrequencyResult, String> {
+    let request = prepare_group_frequencies(query, &cleaning_config, &analysis)?;
+    tauri::async_runtime::spawn_blocking(move || request.run())
+        .await
+        .map_err(|error| format!("Group frequency query task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_annotated_group_frequencies_command(
+    query: AnnotatedGroupFrequencyQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<AnnotatedGroupFrequencyResult, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_annotated_group_frequencies(&corpus, &query))
+        .await
+        .map_err(|error| format!("Annotated group frequency query task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_term_forms_command(
+    query: FrequencyRowQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<TermForms, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_term_forms(&corpus, &query))
+        .await
+        .map_err(|error| format!("Term form query task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_term_top_documents_command(
+    query: FrequencyRowQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<TermTopDocuments, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_term_top_documents(&corpus, &query))
+        .await
+        .map_err(|error| format!("Term document query task failed: {error}"))
 }
 
 #[tauri::command]
@@ -564,6 +756,8 @@ pub(crate) async fn query_term_distribution_command(
     group_by: FrequencyGroupMode,
     case_fold: bool,
     language: Option<String>,
+    token_class: FrequencyTokenClass,
+    pos_filter: Option<String>,
     offset: usize,
     limit: usize,
     cleaning_config: CleaningConfig,
@@ -579,6 +773,8 @@ pub(crate) async fn query_term_distribution_command(
                 group_by,
                 case_fold,
                 language,
+                token_class,
+                pos_filter,
                 offset,
                 limit,
             },
@@ -603,6 +799,7 @@ pub(crate) async fn query_annotated_term_distribution_command(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use corpuswright_core::analysis::resolve_analysis_input;
     use corpuswright_core::corpus::DocumentType;
     use corpuswright_core::preparation::cleaning::PdfOcrQuality;
     use corpuswright_core::project::sources::{
@@ -610,6 +807,7 @@ mod tests {
     };
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::atomic::AtomicBool;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn unique_temp_dir(label: &str) -> PathBuf {
@@ -637,6 +835,285 @@ mod tests {
             pdf_profile: profile,
             ocr_quality: Some(PdfOcrQuality::Balanced),
         }
+    }
+
+    fn ready_analysis_state(
+        texts: &[(&str, &str)],
+        cleaning_config: &CleaningConfig,
+    ) -> AnalysisState {
+        let text_by_name = texts.iter().copied().collect::<HashMap<_, _>>();
+        let records = texts
+            .iter()
+            .map(|(name, _)| DocumentRecord {
+                document_type: DocumentType::Text,
+                ocr_quality: None,
+                ..pdf_record(name, None, None)
+            })
+            .collect::<Vec<_>>();
+        ready_analysis_state_for(&records, cleaning_config, |record| {
+            text_by_name[record.source_path.to_str().unwrap()].to_string()
+        })
+    }
+
+    fn ready_analysis_state_for(
+        records: &[DocumentRecord],
+        cleaning_config: &CleaningConfig,
+        read: impl Fn(&DocumentRecord) -> String + Sync,
+    ) -> AnalysisState {
+        let analysis_corpus = build_analysis_corpus(
+            records,
+            AnalysisBuildOptions {
+                built_at: "2026-12-23T12:00:00Z".to_string(),
+                build_signature: "whole-corpus-test".to_string(),
+                processing_config_signature: cleaning_config_signature(cleaning_config),
+                overview_context: CorpusOverviewContext::default(),
+                udpipe_model_dir: None,
+                force_compute_hashes: false,
+                language_overrides: HashMap::new(),
+                tokenization: TokenizationConfig::default(),
+                annotation_cache_root: None,
+            },
+            &AtomicBool::new(false),
+            |record| {
+                let text = read(record);
+                Ok(resolve_analysis_input(
+                    record,
+                    cleaning_config,
+                    |_, _| Ok(text.clone()),
+                    |_, _| Ok(text.clone()),
+                ))
+            },
+            |_| {},
+        )
+        .unwrap();
+        let analysis = AnalysisState::new();
+        {
+            let mut inner = analysis.inner.write().unwrap();
+            inner.state = AnalysisBuildStateKind::Ready;
+            inner.corpus = Some(Arc::new(analysis_corpus));
+        }
+        analysis
+    }
+
+    /// Asserts that a command refuses a missing and a stale analysis with the messages of the
+    /// frequency list, whose command calls [`AnalysisState::corpus`] directly.
+    fn assert_requires_current_analysis<Prepared>(
+        prepare: impl Fn(&CleaningConfig, &AnalysisState) -> Result<Prepared, String>,
+    ) {
+        let cleaning = CleaningConfig::default();
+        let changed = CleaningConfig {
+            lowercase: !cleaning.lowercase,
+            ..cleaning.clone()
+        };
+        let missing = AnalysisState::new();
+        let stale = ready_analysis_state(&[("a.txt", "one two")], &cleaning);
+        for (config, analysis, expected) in [
+            (
+                &cleaning,
+                &missing,
+                "Build the analysis corpus before querying it.",
+            ),
+            (
+                &changed,
+                &stale,
+                "The analysis corpus is stale because processing settings changed. Rebuild it before querying.",
+            ),
+        ] {
+            let error = prepare(config, analysis).err().unwrap();
+            assert_eq!(error, expected);
+            assert_eq!(error, analysis.corpus(config).unwrap_err());
+        }
+        assert!(prepare(&cleaning, &stale).is_ok());
+    }
+
+    #[test]
+    fn corpus_profile_requires_a_current_analysis() {
+        assert_requires_current_analysis(prepare_corpus_profile);
+    }
+
+    #[test]
+    fn corpus_profile_describes_the_whole_analysis() {
+        let cleaning = CleaningConfig::default();
+        let analysis = ready_analysis_state(
+            &[("a.txt", "one two two"), ("b.txt", "two 3 one four five")],
+            &cleaning,
+        );
+        let profile = prepare_corpus_profile(&cleaning, &analysis).unwrap().run();
+
+        assert_eq!(profile.document_lengths, [3, 5]);
+        assert_eq!(profile.coverage_curve[0].token, "two");
+        assert_eq!(profile.coverage_curve.last().unwrap().cumulative_share, 1.0);
+        assert_eq!(profile.numeric_only_types.total_count, 1);
+        assert_eq!(profile.widespread_types.total_count, 2);
+    }
+
+    #[test]
+    fn vocabulary_map_requires_a_current_analysis() {
+        assert_requires_current_analysis(|cleaning, analysis| {
+            prepare_vocabulary_map(10, cleaning, analysis)
+        });
+    }
+
+    #[test]
+    fn vocabulary_map_applies_the_requested_minimum_frequency() {
+        let cleaning = CleaningConfig::default();
+        let analysis = ready_analysis_state(
+            &[("a.txt", "one two two"), ("b.txt", "two 3 one four five")],
+            &cleaning,
+        );
+        let map = prepare_vocabulary_map(2, &cleaning, &analysis)
+            .unwrap()
+            .run();
+
+        assert_eq!(map.tokens, ["two", "one"]);
+        assert_eq!(map.frequencies, [3, 2]);
+        assert_eq!(map.document_frequencies, [2, 2]);
+        assert_eq!(map.dispersions.len(), 2);
+        assert_eq!(map.total_types, 2);
+        assert!(!map.truncated);
+    }
+
+    #[test]
+    fn document_groups_require_a_current_analysis() {
+        assert_requires_current_analysis(prepare_document_groups);
+    }
+
+    #[test]
+    fn document_groups_are_the_same_with_and_without_a_project() {
+        let root = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(unique_temp_dir("document-groups").file_name().unwrap());
+        // The two texts of `one` share their file name, and `two` has no folders of its own.
+        for (file, text) in [
+            ("one/spoken/a.txt", "one two"),
+            ("one/written/a.txt", "one two three"),
+            ("two/b.txt", "one"),
+        ] {
+            let file = root.join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+        let cleaning = CleaningConfig::default();
+        let groups_of = |records: &[DocumentRecord]| {
+            let analysis = ready_analysis_state_for(records, &cleaning, |record| {
+                fs::read_to_string(&record.source_path).unwrap()
+            });
+            prepare_document_groups(&cleaning, &analysis)
+                .unwrap()
+                .run()
+                .into_iter()
+                .map(|group| (group.name, group.path, group.token_count))
+                .collect::<Vec<_>>()
+        };
+        let group = |folder: &str, tokens: u64| {
+            let folder = folder
+                .split('/')
+                .fold(root.clone(), |path, name| path.join(name));
+            (
+                Some(folder.file_name().unwrap().to_string_lossy().into_owned()),
+                Some(folder.to_string_lossy().into_owned()),
+                tokens,
+            )
+        };
+
+        let project = root.join("project");
+        project::create_corpus_project_command(corpuswright_core::CreateCorpusProjectRequest {
+            root_path: project.to_string_lossy().into_owned(),
+            name: "Document Groups".to_string(),
+            language: corpuswright_core::ProjectLanguage::En,
+            description: None,
+        })
+        .unwrap();
+        let import = |folder: &str| {
+            project::confirm_project_source_folder_import_command(
+                project.to_string_lossy().into_owned(),
+                root.join(folder).to_string_lossy().into_owned(),
+                Vec::new(),
+            )
+            .unwrap();
+            project::load_project_source_records(project.to_string_lossy().into_owned())
+                .unwrap()
+                .files
+        };
+
+        let registers = vec![group("one/written", 3), group("one/spoken", 2)];
+        let records = import("one");
+        assert!(
+            records
+                .iter()
+                .all(|record| record.relative_path == Path::new("a.txt")),
+            "a project keeps showing file names alone"
+        );
+        assert_eq!(groups_of(&records), registers);
+        let opened_folder = corpuswright_core::corpus::scan_directory(root.join("one")).unwrap();
+        assert_eq!(groups_of(&opened_folder.files), registers);
+
+        assert_eq!(
+            groups_of(&import("two")),
+            [group("one", 5), group("two", 1)]
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    fn group_frequency_query(tokens: Vec<String>) -> GroupFrequencyQuery {
+        GroupFrequencyQuery {
+            tokens,
+            token_class: FrequencyTokenClass::Alphabetic,
+            group_by: FrequencyGroupMode::Surface,
+            case_fold: true,
+            language: None,
+            pos_filter: None,
+        }
+    }
+
+    #[test]
+    fn group_frequencies_require_a_current_analysis() {
+        assert_requires_current_analysis(|cleaning, analysis| {
+            prepare_group_frequencies(group_frequency_query(Vec::new()), cleaning, analysis)
+        });
+    }
+
+    #[test]
+    fn group_frequencies_follow_the_order_of_the_document_groups() {
+        let cleaning = CleaningConfig::default();
+        let analysis = ready_analysis_state(
+            &[
+                ("/texts/spoken/a.txt", "one Two two"),
+                ("/texts/written/b.txt", "two one one three"),
+            ],
+            &cleaning,
+        );
+        let groups = prepare_document_groups(&cleaning, &analysis).unwrap().run();
+        let query = |tokens: &[&str]| {
+            let tokens = tokens.iter().map(|token| token.to_string()).collect();
+            prepare_group_frequencies(group_frequency_query(tokens), &cleaning, &analysis)
+                .unwrap()
+                .run()
+        };
+
+        assert_eq!(
+            groups
+                .iter()
+                .map(|group| group.name.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("written"), Some("spoken")]
+        );
+        assert_eq!(
+            query(&["two", "one"])
+                .unwrap()
+                .rows
+                .into_iter()
+                .map(|row| (row.token, row.counts))
+                .collect::<Vec<_>>(),
+            [
+                ("two".to_string(), vec![1, 2]),
+                ("one".to_string(), vec![2, 1])
+            ]
+        );
+        assert_eq!(
+            query(&["one"; 501]).unwrap_err(),
+            "Counts by group are limited to 500 types at a time."
+        );
     }
 
     #[test]

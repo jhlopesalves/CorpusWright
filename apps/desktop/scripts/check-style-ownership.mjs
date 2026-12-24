@@ -9,7 +9,8 @@ const desktopRoot = path.resolve(scriptDir, "..");
 const srcRoot = path.join(desktopRoot, "src");
 const wrightTokensPath = path.join(srcRoot, "styles/foundations/wright-tokens.css");
 const themesPath = path.join(srcRoot, "styles/foundations/themes.css");
-const tablesPath = path.join(srcRoot, "styles/components/tables.css");
+const frameColoursPath = path.join(srcRoot, "styles/foundations/frame-colours.css");
+const corpusColoursPath = path.join(srcRoot, "styles/foundations/corpus-colours.css");
 const axesPath = path.join(srcRoot, "styles/plots/axes-and-grids.css");
 const annotationsPath = path.join(srcRoot, "styles/plots/legends-and-annotations.css");
 const interactionsPath = path.join(srcRoot, "styles/plots/interactions.css");
@@ -23,26 +24,8 @@ const importantAllowList = [
 ];
 const dynamicStyleAllowList = [
   { file: "src/features/prepare/corpus/controller.ts", property: "width", reason: "PDF materialisation progress is data-sized." },
-  { file: "src/features/prepare/corpus/file-list.ts", property: "height", reason: "The virtual-scroll extent is data-sized." },
-  { file: "src/features/prepare/corpus/file-list.ts", property: "transform", reason: "The virtual-scroll offset is data-sized." },
-  { file: "src/features/prepare/preview/controller.ts", property: "height", reason: "Preview virtualization spacers are data-sized." },
-  { file: "src/features/analyse/workbench/build.ts", property: "width", reason: "Analysis build progress is data-sized." },
-  { file: "src/features/analyse/workbench/concordance/collocations.ts", property: "gridTemplateColumns", reason: "Position-bin columns follow the selected evidence shape." },
 ];
-const featurePanelAllowList = [
-  {
-    file: "src/styles/features/sources-and-preview.css",
-    selector: ".file-card",
-    property: "panel surface/border/radius",
-    reason: "Repeated file cards are domain records with internal status and expansion layout.",
-  },
-  {
-    file: "src/styles/features/sources-and-preview.css",
-    selector: ".full-ocr-page-card",
-    property: "panel surface/border/radius",
-    reason: "OCR page cards are repeated document evidence containers, not workspace panels.",
-  },
-];
+const featurePanelAllowList = [];
 
 async function collectTypeScript(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -94,7 +77,6 @@ for (const module of graph.modules) {
   }
 
   const ownershipRules = [
-    { pattern: /\.cw-result-table(?:[\w-]*)?\b/, owner: tablesPath, label: "generic result-table selector" },
     { pattern: /\.cw-plot-(?:axis|grid|tick|minor-tick|reference-line|threshold-line)[\w-]*\b/, owner: axesPath, label: "generic axis/grid selector" },
     { pattern: /\.cw-plot-(?:legend|label|halo|bracket|quadrant-pill)[\w-]*\b/, owner: annotationsPath, label: "generic legend/annotation selector" },
     { pattern: /\.cw-plot-(?:tooltip|crosshair|hover-target|animated-path)[\w-]*\b/, owner: interactionsPath, label: "generic interaction selector" },
@@ -109,7 +91,7 @@ for (const module of graph.modules) {
   if (module.path.includes(`${path.sep}styles${path.sep}features${path.sep}`)) {
     for (const match of module.contents.matchAll(/font-family\s*:\s*([^;]+);/g)) {
       const value = match[1].trim();
-      if (value !== "inherit" && !/^var\(--cw-font-(?:ui|chrome|reading|mono|math)\)$/.test(value)) {
+      if (value !== "inherit" && !/^var\(--cw-font-(?:ui|chrome|reading|corpus|mono|math)\)$/.test(value)) {
         report(module.path, module.contents, match.index, `feature font-family must use a semantic font token, found ${value}`);
       }
     }
@@ -173,7 +155,7 @@ for (const module of graph.modules) {
 const rawColour = /(?<!&)#(?:[0-9a-fA-F]{3,8})\b|rgba?\([^)\n]+\)|hsla?\([^)\n]+\)/g;
 const typescriptFiles = await collectTypeScript(srcRoot);
 const nonThemeFiles = [
-  ...graph.modules.filter(module => module.path !== themesPath && module.path !== wrightTokensPath).map(module => ({ path: module.path, source: module.contents })),
+  ...graph.modules.filter(module => ![themesPath, wrightTokensPath, frameColoursPath, corpusColoursPath].includes(module.path)).map(module => ({ path: module.path, source: module.contents })),
   { path: htmlPath, source: html },
   ...await Promise.all(typescriptFiles.map(async filePath => ({ path: filePath, source: await readFile(filePath, "utf8") }))),
 ];

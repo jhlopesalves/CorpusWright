@@ -2,9 +2,7 @@ import {
   buildCoverageGeometry,
   buildDispersionGeometry,
   buildDispersionPlaneGeometry,
-  buildLengthHistogramGeometry,
   buildLexicalSpectrumGeometry,
-  buildMattrDistributionGeometry,
   buildRankFrequencyGeometry,
   buildVocabularyGrowthGeometry,
   createPlotBox,
@@ -12,11 +10,6 @@ import {
   estimateLabelBox,
   findFirstCoverageCrossing,
   findMilestoneShare,
-  formatDispersionPlaneStats,
-  formatDispersionProfileStats,
-  formatLengthHistogramStats,
-  formatMattrDistributionStats,
-  formatUniversalTypeCaption,
   linearTicks,
   logTicks,
   padPositiveLogDomain,
@@ -123,11 +116,6 @@ assert(
   rankFrequencyRaw.points.map((point) => `${point.x},${point.y}`).join(",")
     === rankFrequencyRate.points.map((point) => `${point.x},${point.y}`).join(","),
   "Rank-frequency unit changes should relabel a single series rather than rescale its geometry",
-);
-assert(
-  rankFrequencyRate.points[0]?.tooltipRows?.join(" ").includes("1,000 tokens")
-    && rankFrequencyRate.points[0]?.tooltipRows?.join(" ").includes("100,000.00 per million"),
-  "Rank-frequency hover should always expose both raw frequency and rate per million",
 );
 assert(
   rankFrequencyRaw.points.filter((point) => point.fitMembership.kind === "shown-not-fitted").length === 4
@@ -262,16 +250,6 @@ assert(
     && dispersionProfile.cumulativeCallout?.detail.includes("examples: the, of"),
   "Universal examples should belong to the separate callout, never a lollipop row",
 );
-assert(
-  formatDispersionProfileStats(587_151, 13, 101)
-    === "587,151 types · 13 reach bands · 101 types in ≥90% of documents",
-  "Dispersion profile stats caption should be assembled from payload counts",
-);
-assert(
-  formatUniversalTypeCaption(["the", "of", "and", "to"], 101) === "the · of · and +98 more",
-  "Universal type caption should show the first three tokens and the remaining count",
-);
-
 const planeCounts = new Array<number>(48 * 32).fill(0);
 planeCounts[0] = 1;
 planeCounts[47] = 4;
@@ -336,86 +314,8 @@ const dispersionPlaneWithoutLabels = buildDispersionPlaneGeometry({
 });
 assert(
   dispersionPlaneWithoutLabels.labels.length === 0,
-  "Dispersion plane labels control should remove permanent labels without removing hover witnesses",
+  "Dispersion plane labels control should remove permanent labels without removing the marks",
 );
-assert(
-  formatDispersionPlaneStats(100, 48, 32)
-    === "100 types · grid 48×32",
-  "Dispersion plane stats caption should use the exact computed template",
-);
-
-const lengthHistogram = buildLengthHistogramGeometry({
-  bins: [
-    { lowerTokens: 256, upperTokens: 512, count: 2 },
-    { lowerTokens: 512, upperTokens: 1024, count: 5 },
-    { lowerTokens: 1024, upperTokens: 2048, count: 3 },
-  ],
-  documents: 10,
-  medianTokens: 800,
-  minimumTokens: 260,
-  maximumTokens: 1_500,
-  box: createPlotBox(520, 300, { top: 34, right: 40, bottom: 72, left: 72 }),
-});
-assert(lengthHistogram.bars.length === 3, "Length histogram should emit one bar per payload bin");
-const medianX = lengthHistogram.medianLine?.x1 ?? 0;
-const medianBinBar = lengthHistogram.bars[1]!;
-assert(
-  medianX >= medianBinBar.x && medianX <= medianBinBar.x + medianBinBar.width,
-  "Length histogram median line should land inside the bin containing medianTokens",
-);
-assert(
-  lengthHistogram.xTicks.map((tick) => tick.label).join(",") === "256,,1k,2k",
-  "Length histogram should label stable power-of-two bin boundaries without range collisions",
-);
-assert(
-  lengthHistogram.bars[1]?.tooltipRows?.[0] === "512–1,024 tokens",
-  "Length histogram hover should retain each bar's exact bin bounds",
-);
-assert(
-  formatLengthHistogramStats(10, 800, 260, 1_500)
-    === "10 documents · median 800 · range 260–1,500 tokens",
-  "Length histogram stats caption should match the specified template",
-);
-
-const mattrCounts = new Array<number>(40).fill(0);
-mattrCounts[10] = 2;
-mattrCounts[11] = 3;
-mattrCounts[14] = 1;
-const mattrDistribution = buildMattrDistributionGeometry({
-  distribution: {
-    binWidth: 0.025,
-    counts: mattrCounts,
-    usedDocuments: 6,
-    excludedDocuments: 1,
-    lowWitnesses: [
-      { name: "a-very-long-document-name-for-testing.txt", mattr: 0.255, tokens: 1_200 },
-    ],
-    highWitnesses: [
-      { name: "compact.txt", mattr: 0.365, tokens: 900 },
-    ],
-    reading: "Low-MATTR outliers are where cleaning failures hide.",
-  },
-  median: 0.3,
-  box: createPlotBox(520, 320, { top: 34, right: 40, bottom: 104, left: 72 }),
-});
-assertClose(mattrDistribution.domain[0], 0.225, "MATTR occupied domain should pad one bin below the first nonzero bin");
-assertClose(mattrDistribution.domain[1], 0.4, "MATTR occupied domain should pad one bin above the last nonzero bin");
-assert(mattrDistribution.bars.length === 7, "MATTR distribution should emit one bar per visible bin in the occupied window");
-assert(
-  mattrDistribution.labels.every((label) => !label.text.includes("document") && !label.text.includes("compact")),
-  "MATTR should retain witness ticks without automatic filenames",
-);
-assert(
-  mattrDistribution.witnessTicks.length === 2
-    && mattrDistribution.witnessTicks.every((tick) => tick.tooltipTitle.length > 0),
-  "MATTR witness identities should remain reachable on hover",
-);
-assert(
-  formatMattrDistributionStats(6, 0.3, 1, 100)
-    === "6 documents · median 0.300 · 1 excluded (< 100 tokens)",
-  "MATTR distribution stats caption should match the specified template",
-);
-
 const vocabulary = buildVocabularyGrowthGeometry({
   points: [
     { tokens: 1_000, types: 120 },
@@ -439,5 +339,4 @@ const empiricalRank = buildRankFrequencyGeometry({
 });
 assert(empiricalRank.fitPath === null && empiricalRank.fittedRange === null, "Default rank view must retain empirical points without a trend overlay");
 assert(empiricalRank.legend.map(item => item.label).join() === "Observed" && empiricalRank.points.every(point => !point.excluded), "Default rank view must not visually classify fit membership");
-assert(empiricalRank.points.every(point => point.tooltipRows.length === 3 && !/fit|residual/.test(point.tooltipRows.join(" "))), "Default rank tooltips must describe observations without the optional trend");
 assert(dispersionPlane.thresholdLines.length === 0 && dispersionPlane.thresholdLabels.length === 0, "Default DP view must not impose arbitrary frequency or DP references");

@@ -4,7 +4,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { ROOT, getReleaseMetadata } = require("./sync-release-metadata.cjs");
+const { ROOT, getReleaseMetadata, releaseStage } = require("./sync-release-metadata.cjs");
 
 const DOCUMENTATION_URL = "https://jhlopesalves.com/CorpusWright/";
 const METHODS_URL = "https://jhlopesalves.com/CorpusWright/concepts/overview.html";
@@ -182,7 +182,7 @@ function composeReleaseBody(options = {}) {
   return [
     `# CorpusWright v${metadata.version}`,
     "",
-    `Public alpha prerelease (\`${metadata.version}\`, release date \`${metadata.dateReleased}\`).`,
+    `Public ${releaseStage(metadata)} prerelease (\`${metadata.version}\`, release date \`${metadata.dateReleased}\`).`,
     "",
     "## Change notes",
     "",

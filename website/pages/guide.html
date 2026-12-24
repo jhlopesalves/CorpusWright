@@ -1,0 +1,77 @@
+<section id="new-project"><h2>New project</h2>
+<p>A project starts from a folder or from separate files. It has a name, a language and an optional description. The language determines the list of stopwords and the model for lemmas and parts of speech.</p>
+<p>When the files come from several folders, each folder becomes a subcorpus. A corpus in a single folder has none.</p>
+<p>The list of files, the exclusions and the cleaning rules are stored in the project folder. Source files stay in place and are never modified.</p>
+{{picture start|New project, with an area for files or a folder and the list of projects.}}
+</section>
+<section id="file-formats"><h2>File formats</h2>
+<table class="facts"><thead><tr><th scope="col">Format</th><th scope="col">Text extracted</th></tr></thead><tbody>
+<tr><th scope="row">Plain text <small>.txt</small></th><td>The whole file, in UTF-8 or Windows-1252.</td></tr>
+<tr><th scope="row">HTML <small>.html, .htm</small></th><td>The text with its markup, which can be removed.</td></tr>
+<tr><th scope="row">Word <small>.docx</small></th><td>The body text. Headers, footers, notes, comments and tables of contents can be excluded.</td></tr>
+<tr><th scope="row">PDF <small>.pdf</small></th><td>The embedded text, or OCR for scanned pages. The result depends on the quality of the source and on the extraction chosen.</td></tr>
+</tbody></table>
+<p>When PDF files are added, they are grouped by what they contain, and each group has its extraction method: embedded text, embedded text ordered by layout, or OCR of all pages. The extraction runs in the background, and each text is available as soon as it is ready.</p>
+</section>
+<section id="texts"><h2>Texts</h2>
+<p>The list gives each text with its number of tokens and a strip that represents it from start to end. Outlined segments are candidates for exclusion, and filled segments are excluded.</p>
+<p>The selected text appears beside the list in two versions. The original text shows the exclusions struck through. The processed text is the one that the analysis reads.</p>
+{{picture texts|Prepare, with fourteen books in two subcorpora and the original text of the first.}}
+</section>
+<section id="repeated-passages"><h2>Repeated passages</h2>
+<p>Lines that recur in at least three texts, or at least five times, are listed and grouped by probable type, such as notices and imprints, web boilerplate, running headers and footers, and page numbers. The minimum number of texts can be changed.</p>
+<p>These four types are candidates for exclusion. The classification is heuristic, and nothing is excluded until it is chosen. An exclusion applies to the lines where the passage was found; the same words elsewhere are retained.</p>
+{{picture prepare|Repeated passages, with a notice of twenty lines excluded from fourteen texts.}}
+</section>
+<section id="cleaning-rules"><h2>Cleaning rules</h2>
+<p>Each rule shows the number of lines it affects in the project, as if it were applied alone. Rules change the processed text only.</p>
+{{cleaning rules}}
+<p>When a project has HTML entities or line-break tags inside its lines, one more rule converts them to the characters that they represent. Custom exclusions remove a given string from every text. The rules can be saved to a file and loaded in another project.</p>
+{{picture cleaning|Cleaning rules, each with the number of lines affected.}}
+</section>
+<section id="analysis"><h2>Analysis</h2>
+<p>The analysis is built from the processed text and supplies the corpus profile, the frequency list and the searches. After a change in the texts, the exclusions or the rules, the last analysis stays on screen, marked as out of date, until it is built again.</p>
+</section>
+<section id="corpus-profile"><h2>Corpus</h2>
+<p>The map places every type with ten or more occurrences by frequency and dispersion. Below it are the subcorpora, with one point per text, and the corpus profile in five parts: extraction quality, text length, vocabulary, frequency and dispersion.</p>
+<p>Each figure can be saved as SVG and has a panel with its formula, the same formula with the values of the corpus, its calculation, its limits and its reference. The definitions are in <a href="#methods">Methods and measures</a>.</p>
+{{picture corpus|The frequency spectrum beside its method.}}
+</section>
+<section id="frequency-list"><h2>Words</h2>
+<p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and its rate in each subcorpus. It is grouped by word, lemma, part of speech or stem. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
+<p>The list is filtered by part of a word, by its beginning, by exact form or by regular expression, and by minimum frequency. Stopwords can be hidden, and the rate is given per million, per 100,000 or per 10,000 tokens.</p>
+<p>A type in the list opens its search. A lemma or a stem opens under its row, with its forms and the five texts with most occurrences; a part of speech opens in the same way, with its lemmas.</p>
+<p>Words and Search describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to both.</p>
+{{picture words|The frequency list without stopwords.}}
+</section>
+<section id="concordance"><h2>Search: lines</h2>
+<p>A search takes a word or a phrase. Each line contains one occurrence, with the query aligned at the centre. The strip above the lines represents the corpus from start to end, with one mark per occurrence, or as density above 4,000 occurrences.</p>
+<p>Lines are sorted by left context, by right context or in corpus order, or by up to three positions chosen above them, from the third word on the left to the third on the right. The most frequent words on each side of the query filter the lines, and each line opens a longer passage of its text.</p>
+{{picture search|Concordance of sort of, sorted by left context.}}
+</section>
+<section id="collocates"><h2>Search: collocates</h2>
+<p>Collocates are the forms that occur near the query, by default within five tokens on each side. The window has from one to twenty tokens, on the left, on the right or on both sides. The plot gives the co-occurrences of each form and its log ratio. The list adds its position around the query and is ranked by one of six measures of association or by co-occurrences.</p>
+<p>Each collocate opens with its expected frequency, the six measures, the numbers from which they are calculated and its lines.</p>
+<p>The measures are defined in <a href="#collocation">Collocation</a>.</p>
+{{picture collocates|Collocates of sort of, by frequency and log ratio, with the list ranked by G².}}
+</section>
+<section id="dispersion-by-text"><h2>Search: dispersion</h2>
+<p>The figure gives the rate of the query in each text, by subcorpus. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
+{{picture spread|Rate of sort of in each text, by subcorpus.}}
+</section>
+<section id="cleaned-corpus"><h2>Cleaned corpus</h2>
+<p>The processed texts can be exported as plain text files. A record accompanies them, with the settings, the exclusions, the warnings and the SHA-256 checksums of the source and processed files.</p>
+</section>
+<section id="settings"><h2>Settings</h2>
+<p>Settings open beside the current screen, and each change applies at once: theme, contrast, text size and the typeface of the corpus. Charis SIL supplies the phonetic symbols that the chosen typeface lacks. The panel also lists the keyboard shortcuts, the version, the citation and the licences.</p>
+</section>
+<section id="source-build"><h2>Build from source</h2>
+<p>A build from source requires Rust, Node.js 22.6 or later and the Tauri prerequisites for the system.</p>
+<pre tabindex="0"><code>git clone https://github.com/jhlopesalves/CorpusWright.git
+cd CorpusWright
+node scripts/fetch-pdfium.cjs macos-arm64 --output-dir apps/desktop/src-tauri/resources/ocr
+cd apps/desktop
+npm ci
+npm run tauri dev</code></pre>
+<p>The PDFium step applies to macOS and Linux, with <code>macos-arm64</code>, <code>macos-x64</code> or <code>linux-x64</code>. The Windows library is included in the repository.</p>
+</section>

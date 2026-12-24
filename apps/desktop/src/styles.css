@@ -1,18 +1,19 @@
 /*
  * CorpusWright visual architecture entrypoint. Import order is the cascade:
- * foundations, layout, shared components, plots, feature geometry, explicit
- * theme exceptions, then responsive overrides. Rules belong in owner modules.
+ * foundations, layout, shared components, plots, then feature geometry.
+ * Rules belong in owner modules.
  */
 @import "./styles/foundations/fonts.css";
 @import "./styles/foundations/wright-tokens.css";
 @import "./styles/foundations/themes.css";
+@import "./styles/foundations/frame-colours.css";
+@import "./styles/foundations/corpus-colours.css";
 @import "./styles/foundations/base.css";
 @import "./styles/layout/app-shell.css";
 @import "./styles/layout/workbenches.css";
-@import "./styles/components/navigation.css";
+@import "./styles/components/frame.css";
 @import "./styles/components/controls.css";
 @import "./styles/components/panels.css";
-@import "./styles/components/tables.css";
 @import "./styles/components/modals.css";
 @import "./styles/components/feedback.css";
 @import "./styles/plots/figures.css";
@@ -21,13 +22,13 @@
 @import "./styles/plots/legends-and-annotations.css";
 @import "./styles/plots/interactions.css";
 @import "./styles/features/project.css";
-@import "./styles/features/prepare.css";
-@import "./styles/features/analyse.css";
-@import "./styles/features/frequency.css";
-@import "./styles/features/concordance.css";
+@import "./styles/features/preparation.css";
+@import "./styles/features/corpus.css";
+@import "./styles/features/corpus-figures.css";
+@import "./styles/features/analysis-views.css";
+@import "./styles/features/text-choice.css";
+@import "./styles/features/words.css";
+@import "./styles/features/search.css";
 @import "./styles/features/sources-and-preview.css";
-@import "./styles/features/repeated-artifacts.css";
 @import "./styles/features/settings.css";
-@import "./styles/foundations/theme-overrides.css";
 @import "./styles/foundations/figure-palettes.css";
-@import "./styles/layout/responsive.css";

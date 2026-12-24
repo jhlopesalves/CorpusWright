@@ -1,273 +1,140 @@
-<!doctype html>
-<html lang="en-GB">
-
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description"
-    content="Desktop software for corpus preparation and descriptive corpus analysis.">
-  <title>CorpusWright: desktop corpus analysis</title>
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="CorpusWright">
-  <meta property="og:title" content="CorpusWright: desktop corpus analysis">
-  <meta property="og:description" content="Desktop software for corpus preparation and descriptive corpus analysis.">
-  <meta property="og:url" content="https://jhlopesalves.com/CorpusWright/">
-  <meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="CorpusWright: desktop corpus analysis">
-  <meta name="twitter:description" content="Desktop software for corpus preparation and descriptive corpus analysis.">
-  <meta name="twitter:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
-  <meta name="twitter:image:alt" content="CorpusWright desktop application showing the Dispersion plane for the walkthrough corpus.">
-  <link rel="stylesheet" href="assets/site.css">
-  <link rel="stylesheet" href="assets/walkthrough.css">
-  <link rel="icon" href="assets/icon-32.png">
-  <script>
-    (function () {
-      var stored;
-      try { stored = localStorage.getItem('theme'); } catch { /* Use the system theme when storage is unavailable. */ }
-      var sys = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', stored || sys);
-    })();
-  </script>
-  <script src="assets/theme.js" defer></script>
-  <script src="assets/walkthrough.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CorpusWright</title>
+<meta name="description" content="Open-source desktop software for corpus preparation, descriptive statistics and concordancing.">
+<link rel="canonical" href="https://jhlopesalves.com/CorpusWright/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CorpusWright">
+<meta property="og:title" content="CorpusWright">
+<meta property="og:description" content="Open-source desktop software for corpus preparation, descriptive statistics and concordancing.">
+<meta property="og:url" content="https://jhlopesalves.com/CorpusWright/">
+<meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
+<meta property="og:image:alt" content="CorpusWright, with the map of a corpus: each type by frequency and dispersion.">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+(function () {
+  var kept;
+  try { kept = localStorage.getItem('theme'); } catch (error) { /* The system's theme is used. */ }
+  document.documentElement.dataset.theme = kept || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+</script>
+<link rel="icon" href="assets/icon-32.png">
+<link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
 </head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
 
-<body class="home">
-  <a class="skip-link" href="#top">Skip to content</a>
-  <header class="site-header">
-    <div class="shell nav">
-      <a class="brand" href="index.html"><img class="mark" src="assets/icon-32.png" alt="" width="24" height="24">
-        CorpusWright</a>
-      <nav class="nav-links" aria-label="Primary">
-        <div class="nav-pages">
-          <a href="quick-start.html">Guide</a>
-          <a href="concepts/overview.html">Methods</a>
-          <a href="about.html">About</a>
-        </div>
-        <div class="nav-actions">
-          <a href="https://github.com/jhlopesalves/CorpusWright">GitHub</a>
-          <a class="nav-cta" href="https://github.com/jhlopesalves/CorpusWright/releases">Download</a>
-          <button class="theme-btn" id="theme-toggle" type="button" aria-pressed="false"
-            aria-label="Switch to dark theme">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 2a10 10 0 0 1 0 20Z" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
-        </div>
-      </nav>
-    </div>
-  </header>
+<header class="wrap bar">
+  <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="36" height="36">CorpusWright</a>
+  <nav aria-label="Main">
+    <a href="quick-start.html">Guide</a>
+    <a href="concepts/overview.html">Methods</a>
+    <a href="about.html">About</a>
+  </nav>
+  <a class="quiet" href="#download">Download</a>
+  <button class="theme" type="button" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button>
+</header>
 
-  <main id="top" tabindex="-1">
-    <div class="shell walkthrough">
-      <section class="walk-hero" aria-labelledby="product-title">
-        <div class="walk-hero-copy">
-          <h1 id="product-title">CorpusWright</h1>
-          <p class="lede">Open-source desktop software for corpus preparation, descriptive statistics and concordancing.</p>
-          <div class="actions">
-            <a class="btn primary" href="#download">Download CorpusWright</a>
-            <a class="btn ghost" href="quick-start.html">Read the Guide</a>
-          </div>
-          <p class="walk-status">Public alpha. <a href="https://github.com/jhlopesalves/CorpusWright/releases">Release notes</a></p>
-          <p class="walk-cue">Worked example: ten nineteenth-century works on logic and probability</p>
-        </div>
-        <figure class="walk-hero-figure">
-          <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/01-sources-dark.png">
-            <img src="assets/walkthrough/01-sources-light.png" alt="CorpusWright's Prepare workspace with the Victorian corpus loaded." width="1440" height="1000" fetchpriority="high">
-          </picture>
-          <figcaption>The corpus in Prepare, before the application of removal rules.</figcaption>
-        </figure>
-      </section>
-
-      <div class="walkthrough-stage" aria-hidden="true" hidden>
-        <div class="walk-stage-media"></div>
-        <div class="walk-stage-caption"></div>
-      </div>
-
-      <div class="walkthrough-steps">
-        <section class="walk-step" data-walk-step="sources" aria-labelledby="sources">
-          <p class="walk-step-label"><span>01</span> Sources</p>
-          <h2 id="sources">Source files and token counts</h2>
-          <p>The corpus brings together <span data-fact="sources">10</span> nineteenth-century works on logic, probability and related subjects. Prepare counts <span data-fact="originalTokens">1,150,196</span> tokens extracted from plain text, HTML and PDF.</p>
-          <p>Before preparation, the corpus count includes both the books and their digitisation notices.</p>
-          <figure>
-            <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/01-sources-dark.png">
-              <img src="assets/walkthrough/01-sources-light.png" alt="CorpusWright Prepare showing source files and the original-text preview." width="1440" height="1000" loading="lazy">
-            </picture>
-            <figcaption><strong>Figure 1.</strong> The sources loaded in Prepare.</figcaption>
-          </figure>
-          <a class="walk-full-image" href="assets/walkthrough/01-sources-light.png" aria-label="View the sources capture at full size">View full-size capture</a>
-        </section>
-
-        <section class="walk-step" data-walk-step="artefacts" aria-labelledby="artefacts">
-          <p class="walk-step-label"><span>02</span> Repeated artefacts</p>
-          <h2 id="artefacts">Repeated passages and licence notices</h2>
-          <p>The Repeated Artefact Finder groups recurring lines and short blocks. The highlighted licence fragment occurs <span data-fact="artefactCandidateOccurrences">6</span> times across <span data-fact="artefactCandidateRange">3</span> files.</p>
-          <p>The same notice may be wrapped differently across editions, so each removal rule is accepted individually.</p>
-          <figure>
-            <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/02-artefacts-dark.png">
-              <img src="assets/walkthrough/02-artefacts-light.png" alt="The Repeated Artefact Finder with a Gutenberg licence fragment selected." width="1440" height="1000" loading="lazy">
-            </picture>
-            <figcaption><strong>Figure 2.</strong> The Repeated Artefact Finder shows licence fragments and their occurrences.</figcaption>
-          </figure>
-          <a class="walk-full-image" href="assets/walkthrough/02-artefacts-light.png" aria-label="View the licence-fragment capture at full size">View full-size capture</a>
-        </section>
-
-        <section class="walk-step" data-walk-step="cleaning" aria-labelledby="cleaning">
-          <p class="walk-step-label"><span>03</span> Cleaning</p>
-          <h2 id="cleaning">Original and processed text</h2>
-          <p>The Original Text and Processed Text tabs show <em>Flatland</em> before and after the current rules.</p>
-          <p>This rule removes <span data-fact="tokensRemoved">84</span> tokens across the corpus, leaving <span data-fact="preparedTokens">1,150,112</span>. Notices with a different wording remain in the text.</p>
-          <figure>
-            <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/03-cleaning-dark.png">
-              <img src="assets/walkthrough/03-cleaning-light.png" alt="CorpusWright Prepare showing the processed-text preview for Flatland." width="1440" height="1000" loading="lazy">
-            </picture>
-            <figcaption><strong>Figure 3.</strong> The Processed Text tab shows the effect of the accepted rules on <em>Flatland</em>.</figcaption>
-          </figure>
-          <a class="walk-full-image" href="assets/walkthrough/03-cleaning-light.png" aria-label="View the processed Flatland capture at full size">View full-size capture</a>
-        </section>
-
-        <section class="walk-step" data-walk-step="counts" aria-labelledby="counts">
-          <p class="walk-step-label"><span>04</span> Counts</p>
-          <h2 id="counts">Frequency, range and dispersion</h2>
-          <p>Frequency is the number of occurrences; range, the number of texts in which the type occurs. Gries's DP compares each text's share of the occurrences with its share of the tokens.</p>
-          <p>Before cleaning, <em>gutenberg</em> occurred <span data-fact="originalGutenbergHits">223</span> times across <span data-fact="originalGutenbergRange">10</span> works (DP <span data-fact="originalGutenbergDp" data-decimals="4">0.3531</span>). All <span data-fact="preparedGutenbergHits">223</span> occurrences remain after applying the reviewed rule, which targets a licence line without that word.</p>
-          <figure>
-            <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/04-counts-dark.png">
-              <img src="assets/walkthrough/04-counts-light.png" alt="CorpusWright Frequency list filtered to gutenberg, with frequency, document range and dispersion columns." width="1440" height="1000" loading="lazy">
-            </picture>
-            <figcaption><strong>Figure 4.</strong> The Frequency list locates <em>gutenberg</em> in the analysis.</figcaption>
-          </figure>
-          <a class="walk-full-image" href="assets/walkthrough/04-counts-light.png" aria-label="View the frequency-list capture at full size">View full-size capture</a>
-        </section>
-
-        <section class="walk-step" data-walk-step="dispersion" aria-labelledby="dispersion">
-          <p class="walk-step-label"><span>05</span> Dispersion</p>
-          <h2 id="dispersion">The dispersion plane</h2>
-          <p>The Dispersion plane plots frequency against DP for the <span data-fact="preparedTypes">34,954</span> observed types. A low DP indicates that a type's occurrences are distributed roughly in proportion to document sizes.</p>
-          <p>Individual types are listed in the frequency list, and their occurrences in the concordance.</p>
-          <figure>
-            <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/05-dispersion-dark.png">
-              <img src="assets/walkthrough/05-dispersion-light.png" alt="CorpusWright Corpus overview displaying its Dispersion plane, a density plot of frequency against DP." width="1440" height="1000" loading="lazy">
-            </picture>
-            <figcaption><strong>Figure 5.</strong> The Dispersion plane shows the density of types by frequency and DP.</figcaption>
-          </figure>
-          <a class="walk-full-image" href="assets/walkthrough/05-dispersion-light.png" aria-label="View the Dispersion plane capture at full size">View full-size capture</a>
-        </section>
-
-        <section class="walk-step" data-walk-step="context" aria-labelledby="context">
-          <p class="walk-step-label"><span>06</span> Context</p>
-          <h2 id="context">Concordance and distribution by text</h2>
-          <p><em>Probability</em> occurs <span data-fact="probabilityHits">1,765</span> times in <span data-fact="probabilityRange">8</span> of the <span data-fact="sources">10</span> works. The distribution panel gives the counts by text, and the concordance lines show each occurrence in context.</p>
-          <p>Outside the treatises by Boole, Venn, Laplace and Jevons, <span data-fact="phraseOutsideTreatises">7</span> of the <span data-fact="probabilityOutsideTreatises">17</span> occurrences belong to the phrase <em>in all probability</em>, an epistemic expression.</p>
-          <figure>
-            <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/06-context-dark.png">
-              <img src="assets/walkthrough/06-context-light.png" alt="CorpusWright Concordance searching for probability, with lines sorted by file and position." width="1440" height="1000" loading="lazy">
-            </picture>
-            <picture class="walk-distribution">
-              <source media="(prefers-color-scheme: dark)" srcset="assets/walkthrough/06-distribution-dark.png">
-              <img src="assets/walkthrough/06-distribution-light.png" alt="CorpusWright Concordance showing the document distribution for probability." width="1440" height="1000" loading="lazy">
-            </picture>
-            <figcaption><strong>Figure 6.</strong> File-sorted concordance lines and the separate Distribution panel for <em>probability</em>.</figcaption>
-          </figure>
-          <a class="walk-full-image" href="assets/walkthrough/06-context-light.png" aria-label="View the Concordance capture at full size">View full-size capture</a>
-          <a class="walk-full-image walk-distribution-link" href="assets/walkthrough/06-distribution-light.png">View document distribution</a>
-        </section>
-
-        <section class="walk-step" data-walk-step="record" aria-labelledby="record">
-          <p class="walk-step-label"><span>07</span> Record</p>
-          <h2 id="record">Export and provenance record</h2>
-          <p>The cleaned-corpus export includes preparation settings, warning records and SHA-256 checksums for source and processed files. This export recorded <span data-fact="exportWarnings">4</span> warnings.</p>
-          <p>The checksums allow the source and processed files to be verified when the analysis is repeated.</p>
-          <figure>
-            <pre class="code walk-record"><code data-export-excerpt>{
-  "cleaning_config": {"removal_rules": [{"enabled": true,"scope": "whole_line"}]},
-  "files": [{
-    "processed_hash_sha256": "b84a8e6a8f871b17b7d73221d7a8239a9cf95623e49c4ed133ba0568953270d7",
-    "relative_path": "97.txt",
-    "source_hash_sha256": "9933a0838441f03d5c8600da5f54c4a8af9cbcbf845bfeaa8e1b7213a2c3917f"
-  }],
-  "files_exported": 10,
-  "warnings_count": 4
-}</code></pre>
-            <figcaption><strong>Figure 7.</strong> Selected fields from the exported <code>manifest.json</code>. Source paths are omitted.</figcaption>
-          </figure>
-        </section>
+<main id="main" class="home" tabindex="-1">
+<section class="wrap">
+    <div class="what">
+      <h1>Open-source desktop software for corpus preparation, descriptive statistics and concordancing.</h1>
+      <div class="axis">
+        <p class="version">Version 0.1.0-alpha.10, public alpha<br><a href="https://github.com/jhlopesalves/CorpusWright/releases/tag/v0.1.0-alpha.10">Release notes</a></p>
+        <a class="get" id="get" href="#download"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg><b>Download</b><span>macOS, Windows and Ubuntu</span></a>
       </div>
     </div>
+    <figure class="map"><button class="shot map" type="button" aria-label="Enlarge the picture"><img src="assets/pictures/map.webp" width="2720" height="1304" alt="The Corpus screen for a corpus of British English with 522 texts, 2,187,264 tokens and 56,650 types. A map places each type by frequency and by DP: the, of and to at the top right, frequent and evenly dispersed; vat and palliative lower down, concentrated in few texts."></button><figcaption class="caption">Types with ten or more occurrences in 522 British English texts, by frequency and dispersion (DP).</figcaption></figure>
+  </section>
 
-    <section class="section walk-reference" aria-labelledby="measures">
-      <div class="shell">
-        <h2 id="measures">Measures and their sources</h2>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Measures and references">
-          <table class="walk-measures">
-            <thead><tr><th scope="col">Measure</th><th scope="col">Definition used</th><th scope="col">Reference</th></tr></thead>
-            <tbody>
-              <tr><th scope="row"><a href="concepts/overview.html#dispersion-how-evenly-a-word-is-spread">Dispersion</a></th><td>Unnormalised deviation of proportions</td><td><a href="concepts/overview.html#ref-gries">Gries, 2008</a> and <a href="concepts/overview.html#ref-dp-correction">Lijffijt &amp; Gries, 2012</a></td></tr>
-              <tr><th scope="row"><a href="concepts/overview.html#lexical-diversity-past-the-type-token-ratio">Lexical diversity</a></th><td>Moving-average type-token ratio and measure of textual lexical diversity</td><td><a href="concepts/overview.html#ref-mattr">Covington &amp; McFall, 2010</a> and <a href="concepts/overview.html#ref-mtld">McCarthy &amp; Jarvis, 2010</a></td></tr>
-              <tr><th scope="row"><a href="concepts/overview.html#collocation">Collocation</a></th><td>Association within a context window</td><td><a href="concepts/overview.html#ref-evert">Evert, 2008</a> and <a href="concepts/overview.html#ref-hardie-log-ratio">Hardie, 2014</a></td></tr>
-              <tr><th scope="row"><a href="concepts/overview.html#document-size-concentration">Concentration</a></th><td>Effective document count and entropy-equivalent vocabulary size</td><td><a href="concepts/overview.html#ref-hill">Hill, 1973</a> and <a href="concepts/overview.html#ref-shannon">Shannon, 1948</a></td></tr>
-              <tr><th scope="row"><a href="concepts/overview.html#the-frequency-distribution-zipfs-law">Vocabulary</a></th><td>Lexical spectrum, rank–frequency and observed-order vocabulary growth</td><td><a href="concepts/overview.html#ref-baayen">Baayen, 2001</a> and <a href="concepts/overview.html#ref-clauset">Clauset, Shalizi &amp; Newman, 2009</a></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="walk-cards">
-          <section id="download" class="walk-card" aria-labelledby="download-title">
-            <h3 id="download-title">Download CorpusWright</h3>
-            <p class="walk-download-release muted">Published release v0.1.0-alpha.10</p>
-            <ul class="walk-downloads">
-              <li data-platform="macos-arm64"><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_aarch64.dmg"><span>macOS, Apple silicon</span><code>.dmg</code></a></li>
-              <li data-platform="macos-x64"><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_x64.dmg"><span>macOS, Intel</span><code>.dmg</code></a></li>
-              <li data-platform="windows-x64"><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_x64-setup.exe"><span>Windows, x64</span><code>.exe</code></a></li>
-              <li data-platform="linux-x64"><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_amd64.deb"><span>Linux, Ubuntu</span><code>.deb</code></a></li>
-            </ul>
-            <a class="btn primary" href="https://github.com/jhlopesalves/CorpusWright/releases">Open GitHub Releases</a>
-          </section>
-          <section class="walk-card" aria-labelledby="citation-title">
-            <h3 id="citation-title">Cite CorpusWright</h3>
-            <p>The citation should name the release used in the analysis.</p>
-            <div class="actions">
-              <a class="btn ghost" href="citation.html">Citation files</a>
-              <a class="btn ghost" href="about.html#citation">Citation guidance</a>
-            </div>
-          </section>
-        </div>
+  <div class="wrap functions">
+    <section class="function axis prepare">
+      <div>
+        <h2>Prepare</h2>
+        <p>Text, HTML, Word and PDF files, with OCR for scanned pages. Repeated passages are listed as candidates for exclusion, each cleaning rule shows the lines it affects, and exclusions are marked in the original text. Source files are never modified.</p>
+        <ul class="links"><li><a href="quick-start.html#texts"><span>Corpus preparation</span><small>Guide</small></a></li></ul>
       </div>
+      <button class="shot prepare" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/prepare-light.webp" width="2680" height="1722" loading="lazy" alt="Prepare with fourteen books. A notice repeated in all fourteen texts is excluded and appears struck through in the original text."><img class="in-dark" src="assets/pictures/prepare-dark.webp" width="2680" height="1722" loading="lazy" alt="Prepare with fourteen books. A notice repeated in all fourteen texts is excluded and appears struck through in the original text."></button>
     </section>
-  </main>
 
-  <footer class="site-footer" id="citation">
-    <div class="shell foot">
-      <a class="foot-brand" href="index.html">CorpusWright</a>
-      <nav class="foot-links" aria-label="Footer">
-        <a href="quick-start.html">Guide</a>
-        <a href="concepts/overview.html">Methods</a>
-        <a href="about.html#citation">Citation</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/releases">Release notes</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright">Source code</a>
-      </nav>
-      <p class="foot-credit">Created and maintained by <a class="maintainer-name" href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
-      <nav class="foot-legal" aria-label="Licences">
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a>
-        <a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
-      </nav>
+    <section class="function axis corpus">
+      <div>
+        <h2>Corpus</h2>
+        <p>Text length, vocabulary, frequency and dispersion of the whole corpus, and the size of its subcorpora. Each measure is given with its formula, its calculation on the corpus and its reference.</p>
+        <ul class="links"><li><a href="concepts/overview.html#concentration"><span>Corpus profile</span><small>Methods</small></a></li></ul>
+      </div>
+      <button class="shot corpus" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/corpus-light.webp" width="2240" height="1412" loading="lazy" alt="The frequency spectrum of the British English corpus beside its method: formula, values for this corpus, symbols and calculation."><img class="in-dark" src="assets/pictures/corpus-dark.webp" width="2240" height="1412" loading="lazy" alt="The frequency spectrum of the British English corpus beside its method: formula, values for this corpus, symbols and calculation."></button>
+    </section>
+
+    <section class="function axis words">
+      <div>
+        <h2>Words</h2>
+        <p>Frequency list by word, lemma, part of speech or stem, with range, Gries&rsquo;s DP and the rate in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.</p>
+        <ul class="links"><li><a href="concepts/overview.html#dispersion"><span>Frequency and dispersion</span><small>Methods</small></a></li></ul>
+      </div>
+      <button class="shot words" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/words-light.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and rate by subcorpus."><img class="in-dark" src="assets/pictures/words-dark.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and rate by subcorpus."></button>
+    </section>
+
+    <section class="function axis search">
+      <div>
+        <h2>Search</h2>
+        <p>Concordance lines for a word or phrase, sorted by left or right context, with a longer passage of the text for each line. Collocates and dispersion by text are computed from the same occurrences.</p>
+        <ul class="links"><li><a href="quick-start.html#concordance"><span>Concordance</span><small>Guide</small></a></li><li><a href="concepts/overview.html#collocation"><span>Collocation measures</span><small>Methods</small></a></li></ul>
+      </div>
+      <button class="shot search" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/search-light.webp" width="2240" height="1440" loading="lazy" alt="Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings."><img class="in-dark" src="assets/pictures/search-dark.webp" width="2240" height="1440" loading="lazy" alt="Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings."></button>
+    </section>
+
+    <div class="planned">
+      <section class="axis"><h2>N-grams<small>Planned</small></h2><p>Recurrent sequences of words, by frequency and dispersion.</p></section>
+      <section class="axis"><h2>Export<small>Planned</small></h2><p>Frequency lists, collocates and concordance lines, with the record of the analysis.</p></section>
     </div>
-  </footer>
+  </div>
 
+  <section class="wrap download axis" id="download">
+    <div>
+      <h2>Download</h2>
+      <p class="release">Version 0.1.0-alpha.10<br>23 December 2026</p>
+      <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/releases/tag/v0.1.0-alpha.10"><span>Release notes</span><small>GitHub</small></a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/releases"><span>All releases</span><small>GitHub</small></a></li></ul>
+    </div>
+    <div>
+      <table>
+        <thead><tr><th scope="col">System</th><th scope="col">Package</th><th scope="col">Size</th><td></td></tr></thead>
+        <tbody>
+          <tr data-system="windows"><td><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_x64-setup.exe" aria-label="Download for Windows, x64">Windows, x64</a></td><td>.exe</td><td>76.6 MB</td><td><span class="disc"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg></span></td></tr>
+          <tr data-system="mac"><td><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_aarch64.dmg" aria-label="Download for macOS, Apple silicon">macOS, Apple silicon</a></td><td>.dmg</td><td>85.6 MB</td><td><span class="disc"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg></span></td></tr>
+          <tr data-system="mac"><td><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_x64.dmg" aria-label="Download for macOS, Intel">macOS, Intel</a></td><td>.dmg</td><td>86.9 MB</td><td><span class="disc"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg></span></td></tr>
+          <tr data-system="linux"><td><a href="https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-alpha.10/CorpusWright_0.1.0-alpha.10_amd64.deb" aria-label="Download for Ubuntu 22.04 or 24.04, x64">Ubuntu 22.04 or 24.04, x64</a></td><td>.deb</td><td>85.6 MB</td><td><span class="disc"><svg class="down" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4"/><path d="M4 16.5h12"/></svg></span></td></tr>
+        </tbody>
+      </table>
+      <div class="notes">
+        <p>Public alpha. Interfaces, project formats and behaviour may change between releases.</p>
+        <p>The macOS packages are not notarised and the Windows installer is not signed. Both systems may show a warning before the first launch.</p>
+        <p>Corpus files are processed on the computer and are not uploaded.</p>
+      </div>
+    </div>
+  </section>
+</main>
 
+<footer class="foot">
+  <div class="wrap axis">
+    <div>
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="28" height="28">CorpusWright</a>
+      <p class="credit">Created and maintained by <a href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
+    </div>
+    <div class="parts">
+      <section><h2>Guide</h2><ul><li><a href="quick-start.html#new-project">Projects</a></li><li><a href="quick-start.html#texts">Preparation</a></li><li><a href="quick-start.html#corpus-profile">Corpus, Words and Search</a></li></ul></section>
+      <section><h2>Methods</h2><ul><li><a href="concepts/overview.html#frequency">Counts and distribution</a></li><li><a href="concepts/overview.html#lexical-diversity">Vocabulary</a></li><li><a href="concepts/overview.html#corpus-design">Design and interpretation</a></li><li><a href="concepts/overview.html#references">References</a></li></ul></section>
+      <section><h2>About</h2><ul><li><a href="about.html#origin">Origin</a></li><li><a href="about.html#contact">Contact</a></li><li><a href="about.html#citation">Citation</a></li><li><a href="about.html#corpus-credits">Corpus credits</a></li></ul></section>
+      <section><h2>Source</h2><ul><li><a href="https://github.com/jhlopesalves/CorpusWright">Repository</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li></ul></section>
+    </div>
+  </div>
+</footer>
+
+<dialog aria-label="Enlarged picture"><button class="quiet" type="button">Close</button><div></div></dialog>
+<script src="assets/site.js"></script>
 </body>
-
 </html>

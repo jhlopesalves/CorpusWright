@@ -8,10 +8,12 @@ pub mod manifest;
 
 use crate::corpus::{DocumentRecord, DocumentType};
 use crate::export::manifest::{ExportManifest, ManifestFileRecord};
-use crate::preparation::cleaning::{
-    CleaningConfig, PdfEmbeddedTextStrategy, PdfTextSource, clean_text,
+use crate::preparation::cleaning::{CleaningConfig, PdfEmbeddedTextStrategy, PdfTextSource};
+use crate::preparation::exclusions::ExportPreparationExclusions;
+use crate::sources::cache::{
+    CacheEntry, DocumentTextMode, ExtractionCache, document_text_from_cache_entry,
+    preparation_cache, raw_document_entry,
 };
-use crate::sources::cache::ExtractionCache;
 use crate::sources::decode::{
     DECODE_POLICY_VERSION, DecodeStrategy, SourceEncoding, decode_source_bytes,
 };
@@ -101,6 +103,11 @@ pub fn export_corpus(
     cache: Option<&ExtractionCache>,
 ) -> Result<ExportReport, ExportError> {
     let output_dir = output_dir.as_ref();
+    let scoped = preparation_cache(cache, cleaning_config).map_err(|message| ExportError::Io {
+        path: output_dir.to_path_buf(),
+        message,
+    })?;
+    let cache = scoped.as_ref();
     validate_output_path(records, output_dir)?;
 
     if output_dir.exists() {
@@ -159,8 +166,6 @@ pub fn export_corpus(
 
             let mut file_warnings = Vec::new();
             let mut warnings = Vec::new();
-            let mut page_count = None;
-            let mut pdf_page_texts = None;
 
             let pdf_options = if record.document_type == DocumentType::Pdf {
                 Some(
@@ -198,173 +203,74 @@ pub fn export_corpus(
 
             let manifest_output_path = PathBuf::from("texts").join(relative_path);
 
-            let original_text = if record.document_type == DocumentType::Docx {
-                if let Some(cache) = cache {
-                    match cache.get_or_extract(record, None, cleaning_config) {
-                        Ok(entry) => {
-                            for w in &entry.warnings {
-                                file_warnings.push(w.clone());
-                                warnings.push(ExportWarning {
-                                    source_path: Some(record.source_path.clone()),
-                                    output_path: Some(manifest_output_path.clone()),
-                                    kind: export_extraction_warning_kind(w),
-                                    message: w.clone(),
-                                });
-                            }
-                            entry.extracted_text
-                        }
-                        Err(e) => {
-                            let msg = format!("Failed to extract DOCX text: {}", e);
-                            file_warnings.push(msg.clone());
-                            warnings.push(ExportWarning {
-                                source_path: Some(record.source_path.clone()),
-                                output_path: Some(manifest_output_path.clone()),
-                                kind: ExportWarningKind::ExtractionError,
-                                message: msg,
-                            });
-                            String::new()
-                        }
-                    }
-                } else {
-                    match crate::sources::docx::extract_docx(&source_bytes, cleaning_config) {
-                        Ok(extracted) => {
-                            for w in extracted.warnings {
-                                file_warnings.push(w.clone());
-                                warnings.push(ExportWarning {
-                                    source_path: Some(record.source_path.clone()),
-                                    output_path: Some(manifest_output_path.clone()),
-                                    kind: export_extraction_warning_kind(&w),
-                                    message: w,
-                                });
-                            }
-                            extracted.text
-                        }
-                        Err(e) => {
-                            let msg = format!("Failed to extract DOCX text: {}", e);
-                            file_warnings.push(msg.clone());
-                            warnings.push(ExportWarning {
-                                source_path: Some(record.source_path.clone()),
-                                output_path: Some(manifest_output_path.clone()),
-                                kind: ExportWarningKind::ExtractionError,
-                                message: msg,
-                            });
-                            String::new()
-                        }
-                    }
-                }
-            } else if record.document_type == DocumentType::Pdf {
-                let pdf_options = pdf_options.expect("PDF options are present for PDF records");
-                if let Some(cache) = cache {
-                    match cache.get_or_extract(record, Some(pdf_options), cleaning_config) {
-                        Ok(entry) => {
-                            for w in &entry.warnings {
-                                file_warnings.push(w.clone());
-                                warnings.push(ExportWarning {
-                                    source_path: Some(record.source_path.clone()),
-                                    output_path: Some(manifest_output_path.clone()),
-                                    kind: export_extraction_warning_kind(w),
-                                    message: w.clone(),
-                                });
-                            }
-                            page_count = entry.page_count;
-                            pdf_page_texts = entry.page_texts;
-                            entry.extracted_text
-                        }
-                        Err(e) => {
-                            let msg = format!("Failed to extract PDF text: {}", e);
-                            file_warnings.push(msg.clone());
-                            warnings.push(ExportWarning {
-                                source_path: Some(record.source_path.clone()),
-                                output_path: Some(manifest_output_path.clone()),
-                                kind: ExportWarningKind::ExtractionError,
-                                message: msg,
-                            });
-                            String::new()
-                        }
-                    }
-                } else {
-                    match crate::sources::pdf::extract_pdf(&source_bytes, None, pdf_options) {
-                        Ok(extracted) => {
-                            for w in extracted.warnings {
-                                file_warnings.push(w.clone());
-                                warnings.push(ExportWarning {
-                                    source_path: Some(record.source_path.clone()),
-                                    output_path: Some(manifest_output_path.clone()),
-                                    kind: export_extraction_warning_kind(&w),
-                                    message: w,
-                                });
-                            }
-                            page_count = Some(extracted.page_count);
-                            pdf_page_texts = extracted.page_texts;
-                            extracted.text
-                        }
-                        Err(e) => {
-                            let msg = format!("Failed to extract PDF text: {}", e);
-                            file_warnings.push(msg.clone());
-                            warnings.push(ExportWarning {
-                                source_path: Some(record.source_path.clone()),
-                                output_path: Some(manifest_output_path.clone()),
-                                kind: ExportWarningKind::ExtractionError,
-                                message: msg,
-                            });
-                            String::new()
-                        }
-                    }
+            let raw = if let Some(decoded) = &decoded_source {
+                CacheEntry {
+                    extracted_text: decoded.text.clone(),
+                    warnings: Vec::new(),
+                    page_count: None,
+                    page_texts: None,
                 }
             } else {
-                decoded_source
-                    .as_ref()
-                    .expect("textual records are decoded before export")
-                    .text
-                    .clone()
-            };
-
-            let processed_text = if record.document_type == DocumentType::Pdf {
-                let (pdf_cleaned, cleanup_warnings, cleaned_pages) =
-                    if let Some(page_texts) = pdf_page_texts.as_deref() {
-                        let (text, warnings, pages) =
-                            crate::sources::pdf::clean_extracted_pdf_pages_and_text(
-                                page_texts,
-                                cleaning_config,
-                            );
-                        (text, warnings, Some(pages))
-                    } else {
-                        let (text, warnings) = crate::sources::pdf::clean_extracted_pdf_text(
-                            &original_text,
-                            cleaning_config,
-                        );
-                        (text, warnings, None)
-                    };
-                for w in cleanup_warnings {
-                    file_warnings.push(w.clone());
-                    warnings.push(ExportWarning {
-                        source_path: Some(record.source_path.clone()),
-                        output_path: Some(manifest_output_path.clone()),
-                        kind: export_extraction_warning_kind(&w),
-                        message: w,
-                    });
-                }
-                if let Some(cleaned_pages) = cleaned_pages {
-                    let document =
-                        crate::sources::structured_document::StructuredDocument::from_pages(
-                            cleaned_pages,
-                        );
-                    crate::preparation::cleaning::clean_structured_document(
-                        &document,
-                        cleaning_config,
-                    )
-                    .text
-                } else {
-                    clean_text(&pdf_cleaned, cleaning_config)
-                }
-            } else if cleaning_config.extract_html {
-                clean_text(
-                    &crate::sources::html::extract_html(&original_text),
+                match raw_document_entry(
+                    record,
                     cleaning_config,
-                )
-            } else {
-                clean_text(&original_text, cleaning_config)
+                    DocumentTextMode::Processed,
+                    cache,
+                ) {
+                    Ok(entry) => entry,
+                    Err(message) if cleaning_config.prepare_exclusions_digest.is_some() => {
+                        return Err(ExportError::Io {
+                            path: record.source_path.clone(),
+                            message,
+                        });
+                    }
+                    Err(message) => {
+                        let kind = if record.document_type == DocumentType::Pdf {
+                            "PDF"
+                        } else {
+                            "DOCX"
+                        };
+                        let msg = format!("Failed to extract {kind} text: {message}");
+                        file_warnings.push(msg.clone());
+                        warnings.push(ExportWarning {
+                            source_path: Some(record.source_path.clone()),
+                            output_path: Some(manifest_output_path.clone()),
+                            kind: ExportWarningKind::ExtractionError,
+                            message: msg,
+                        });
+                        CacheEntry {
+                            extracted_text: String::new(),
+                            warnings: Vec::new(),
+                            page_count: None,
+                            page_texts: None,
+                        }
+                    }
+                }
             };
+            let original_char_count = raw.extracted_text.chars().count();
+            let page_count = raw.page_count;
+            let document = document_text_from_cache_entry(
+                record,
+                cleaning_config,
+                DocumentTextMode::Processed,
+                raw,
+                cache,
+            )
+            .map_err(|message| ExportError::Io {
+                path: record.source_path.clone(),
+                message,
+            })?;
+            let applied_exclusion_ranges = document.applied_exclusion_ranges;
+            for message in document.warnings {
+                file_warnings.push(message.clone());
+                warnings.push(ExportWarning {
+                    source_path: Some(record.source_path.clone()),
+                    output_path: Some(manifest_output_path.clone()),
+                    kind: export_extraction_warning_kind(&message),
+                    message,
+                });
+            }
+            let processed_text = document.text;
             let processed_bytes = processed_text.as_bytes();
             let processed_hash_sha256 = crate::support::hash::sha256_hex(processed_bytes);
 
@@ -414,7 +320,11 @@ pub fn export_corpus(
                 document_type: record.document_type.clone(),
                 output_path: manifest_output_path,
                 source_size_bytes: record.size_bytes,
-                original_char_count: original_text.chars().count(),
+                original_char_count,
+                applied_exclusion_ranges: cleaning_config
+                    .prepare_exclusions_digest
+                    .as_ref()
+                    .map(|_| applied_exclusion_ranges),
                 processed_char_count: processed_text.chars().count(),
                 source_hash_sha256,
                 processed_hash_sha256,
@@ -456,8 +366,23 @@ pub fn export_corpus(
         files_exported: exported_files.len(),
         warnings_count: warnings.len(),
         cleaning_config: cleaning_config.clone(),
+        preparation_exclusions: cleaning_config
+            .prepare_exclusions_digest
+            .as_ref()
+            .map(|digest| ExportPreparationExclusions {
+                digest: digest.clone(),
+                ranges: exported_files
+                    .iter()
+                    .filter_map(|file| file.applied_exclusion_ranges)
+                    .sum(),
+                texts: exported_files
+                    .iter()
+                    .filter(|file| file.applied_exclusion_ranges.unwrap_or(0) > 0)
+                    .count(),
+            }),
         decode_policy_version: DECODE_POLICY_VERSION,
         tokenization: crate::text::tokenisation::TokenizationManifest::default(),
+        type_key_version: Some(crate::text::tokenisation::TYPE_KEY_VERSION),
         files: exported_files.clone(),
     };
 
@@ -1031,8 +956,14 @@ mod tests {
         )
         .unwrap();
         let exported_text = fs::read_to_string(export.texts_dir.join("running-head.txt")).unwrap();
-        let document =
-            document_text_from_cache_entry(record, &cleaning, DocumentTextMode::Processed, entry);
+        let document = document_text_from_cache_entry(
+            record,
+            &cleaning,
+            DocumentTextMode::Processed,
+            entry,
+            None,
+        )
+        .unwrap();
 
         assert_eq!(exported_text, document.text);
         assert!(!exported_text.contains("Some fundamentals of empirical research"));
@@ -1213,6 +1144,13 @@ mod tests {
             manifest.tokenization.config,
             crate::text::tokenisation::TokenizationConfig::default()
         );
+        assert_eq!(manifest.type_key_version, Some(2));
+
+        let mut older = serde_json::to_value(&manifest).unwrap();
+        older.as_object_mut().unwrap().remove("type_key_version");
+        let older: ExportManifest = serde_json::from_value(older).unwrap();
+        assert_eq!(older.type_key_version, None);
+        assert_eq!(older.tokenization, manifest.tokenization);
     }
 
     #[test]

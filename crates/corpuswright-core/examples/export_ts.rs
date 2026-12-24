@@ -8,32 +8,37 @@ use ts_rs::TS;
 
 use corpuswright_core::analysis::{
     AnalysisDocumentSelection, AnalysisInputSource, AnnotatedFrequencyMode,
-    AnnotatedFrequencyQuery, AnnotatedFrequencyResult, AnnotatedTermDistributionQuery,
-    AnnotatedTermSelector, AnnotationCacheAvailability, AnnotationCacheBuildError,
-    AnnotationCacheBuildPhase, AnnotationCacheBuildProgress, AnnotationCacheBuildReport,
-    AnnotationCacheState, CompareDocumentCell, CompareDocumentRow, CompareExpressionSummary,
-    CompareExpressionsQuery, CompareExpressionsResult, ConcordanceCollocatePositionCounts,
-    ConcordanceCollocateRow, ConcordanceCollocationDirection, ConcordanceCollocationMeasure,
-    ConcordanceCollocationQuery, ConcordanceCollocationResult, ConcordanceCollocationSortKey,
-    ConcordanceContextFilterDirection, ConcordanceDistributionItem, ConcordanceDistributionPage,
-    ConcordanceExpansionQuery, ConcordanceExpansionResult, ConcordanceQuery, ConcordanceResult,
-    ConcordanceRow, ConcordanceSortKey, CorpusOverview, CorpusOverviewBalance, CorpusOverviewBuild,
+    AnnotatedFrequencyQuery, AnnotatedFrequencyResult, AnnotatedGroupFrequencyQuery,
+    AnnotatedGroupFrequencyResult, AnnotatedTermDistributionQuery, AnnotatedTermSelector,
+    AnnotationCacheAvailability, AnnotationCacheBuildError, AnnotationCacheBuildPhase,
+    AnnotationCacheBuildProgress, AnnotationCacheBuildReport, AnnotationCacheState,
+    CompareDocumentCell, CompareDocumentRow, CompareExpressionSummary, CompareExpressionsQuery,
+    CompareExpressionsResult, ConcordanceCollocatePositionCounts, ConcordanceCollocateRow,
+    ConcordanceCollocationDirection, ConcordanceCollocationMeasure, ConcordanceCollocationQuery,
+    ConcordanceCollocationResult, ConcordanceCollocationSortKey, ConcordanceContextFilterDirection,
+    ConcordanceDistributionItem, ConcordanceDistributionPage, ConcordanceExpansionQuery,
+    ConcordanceExpansionResult, ConcordanceGroupProfile, ConcordanceNeighbour, ConcordanceProfile,
+    ConcordanceProfileQuery, ConcordanceQuery, ConcordanceResult, ConcordanceRow,
+    ConcordanceSortKey, CorpusOverview, CorpusOverviewBalance, CorpusOverviewBuild,
     CorpusOverviewDispersion, CorpusOverviewDispersionPlane, CorpusOverviewDocument,
     CorpusOverviewExtractionQuality, CorpusOverviewFinding, CorpusOverviewFindingKind,
     CorpusOverviewFindingSeverity, CorpusOverviewFrequencyConcentration,
     CorpusOverviewLexicalSpectrum, CorpusOverviewMattrDistribution, CorpusOverviewPopulation,
     CorpusOverviewRankFrequency, CorpusOverviewReading, CorpusOverviewTotals,
-    CorpusOverviewVocabularyGrowth, CoverageTargetCrossing, CumulativeCoveragePoint,
-    DispersionProfileBucket, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
-    FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage,
-    FrequencyQuery, FrequencySortKey, FrequencySpectrumPoint, FrequencyTermItem,
-    FrequencyTokenClass, LengthHistogramBin, LexFrequencyRow, MattrWitness,
-    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
-    OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
-    OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
-    OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
-    PosFrequencyRow, RankFrequencyPoint, SortDirection, TermDistributionItem, TermDistributionPage,
-    UniversalType, VocabularyGrowthPoint,
+    CorpusOverviewVocabularyGrowth, CorpusProfile, CoverageCurvePoint, CoverageTargetCrossing,
+    CumulativeCoveragePoint, DispersionBand, DispersionPercentiles, DispersionProfileBucket,
+    DispersionReference, DispersionRosterEntry, DispersionWitness, DispersionWitnessKind,
+    DocumentGroup, FrequencyGroupMode, FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind,
+    FrequencyPage, FrequencyQuery, FrequencyRowQuery, FrequencyRowSelector, FrequencySortKey,
+    FrequencySpectrumPoint, FrequencyTermItem, FrequencyTokenClass, GroupFrequencyQuery,
+    GroupFrequencyResult, GroupFrequencyRow, LengthHistogramBin, LexFrequencyRow, MattrWitness,
+    MeanVocabularyGrowthPoint, OverviewDistributionBin, OverviewDistributionEvidencePage,
+    OverviewDistributionEvidenceQuery, OverviewDistributionEvidenceRow, OverviewDistributionMetric,
+    OverviewDistributionQuery, OverviewDistributionResult, OverviewDistributionScale,
+    OverviewDistributionWitness, OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint,
+    OverviewQqReference, PosFrequencyRow, ProfileType, ProfileTypeList, RankFrequencyPoint,
+    SortDirection, TermDistributionItem, TermDistributionPage, TermForm, TermForms,
+    TermTopDocuments, UniversalType, VocabularyGrowthPoint, VocabularyMap,
 };
 use corpuswright_core::corpus::preview::{
     CombinedPreview, FilePreview, PreviewWarning, PreviewWarningKind,
@@ -50,6 +55,14 @@ use corpuswright_core::preparation::cleaning::{
     RemovalScope, RemovalSummary, RemovedTextExample, ReplacementRule, SkippedRuleNotice,
     TableExtractionStrategy,
 };
+use corpuswright_core::preparation::exclusions::{
+    ExportPreparationExclusions, PreparationExclusionReport, PreparationExclusionSet,
+    StoredPreparationExclusion,
+};
+use corpuswright_core::preparation::inspection::{
+    CleaningRuleEffect, PreparationBlock, PreparationBlockKind, PreparationExclusions,
+    PreparationLineRange, PreparationRule, PreparationTextSummary,
+};
 use corpuswright_core::preparation::repeated_artifacts::promotion::{
     RepeatedArtifactMatcherKind, RepeatedArtifactPromotion,
 };
@@ -59,6 +72,10 @@ use corpuswright_core::preparation::repeated_artifacts::{
     RepeatedArtifactMemoryStage, RepeatedArtifactScanConfig, RepeatedArtifactScanDiagnostics,
     RepeatedArtifactScanError, RepeatedArtifactScanPhase, RepeatedArtifactScanProgress,
     RepeatedArtifactScanReport,
+};
+use corpuswright_core::preparation::repeated_passages::{
+    PassageKind, PassagePlace, PassagePosition, PassageReason, PassageScanConfig, RepeatedLine,
+    RepeatedPassage, RepeatedPassageReport,
 };
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
@@ -735,13 +752,20 @@ fn main() {
         }],
         &[],
     );
+    export_type::<MeanVocabularyGrowthPoint>(&out_dir, &[], &[]);
     export_type::<VocabularyGrowthPoint>(&out_dir, &[], &[]);
     export_type::<CorpusOverviewVocabularyGrowth>(
         &out_dir,
-        &[TypeImport {
-            name: "VocabularyGrowthPoint",
-            file: "VocabularyGrowthPoint",
-        }],
+        &[
+            TypeImport {
+                name: "MeanVocabularyGrowthPoint",
+                file: "MeanVocabularyGrowthPoint",
+            },
+            TypeImport {
+                name: "VocabularyGrowthPoint",
+                file: "VocabularyGrowthPoint",
+            },
+        ],
         &[],
     );
     export_type::<DispersionProfileBucket>(&out_dir, &[], &[]);
@@ -875,6 +899,10 @@ fn main() {
         TypeImport {
             name: "CorpusOverviewRankFrequency",
             file: "CorpusOverviewRankFrequency",
+        },
+        TypeImport {
+            name: "MeanVocabularyGrowthPoint",
+            file: "MeanVocabularyGrowthPoint",
         },
         TypeImport {
             name: "VocabularyGrowthPoint",
@@ -1081,6 +1109,134 @@ fn main() {
         }],
         &[],
     );
+    export_type::<CoverageCurvePoint>(&out_dir, &[], &[]);
+    export_type::<DispersionPercentiles>(&out_dir, &[], &[]);
+    export_type::<DispersionReference>(&out_dir, &[], &[]);
+    export_type::<DispersionBand>(
+        &out_dir,
+        &[TypeImport {
+            name: "DispersionPercentiles",
+            file: "DispersionPercentiles",
+        }],
+        &[],
+    );
+    export_type::<ProfileType>(&out_dir, &[], &[]);
+    export_type::<ProfileTypeList>(
+        &out_dir,
+        &[TypeImport {
+            name: "ProfileType",
+            file: "ProfileType",
+        }],
+        &[],
+    );
+    export_type::<CorpusProfile>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "FrequencySpectrumPoint",
+                file: "FrequencySpectrumPoint",
+            },
+            TypeImport {
+                name: "CoverageCurvePoint",
+                file: "CoverageCurvePoint",
+            },
+            TypeImport {
+                name: "DispersionBand",
+                file: "DispersionBand",
+            },
+            TypeImport {
+                name: "ProfileTypeList",
+                file: "ProfileTypeList",
+            },
+        ],
+        &[],
+    );
+    export_type::<VocabularyMap>(
+        &out_dir,
+        &[TypeImport {
+            name: "DispersionReference",
+            file: "DispersionReference",
+        }],
+        &[],
+    );
+    export_type::<DocumentGroup>(&out_dir, &[], &[]);
+    export_type::<GroupFrequencyQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "FrequencyTokenClass",
+                file: "FrequencyTokenClass",
+            },
+            TypeImport {
+                name: "FrequencyGroupMode",
+                file: "FrequencyGroupMode",
+            },
+        ],
+        &[],
+    );
+    export_type::<GroupFrequencyRow>(&out_dir, &[], &[]);
+    export_type::<GroupFrequencyResult>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "GroupFrequencyRow",
+                file: "GroupFrequencyRow",
+            },
+            TypeImport {
+                name: "FrequencyNotice",
+                file: "FrequencyNotice",
+            },
+        ],
+        &[],
+    );
+    export_type::<AnnotatedGroupFrequencyQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnnotatedTermSelector",
+            file: "AnnotatedTermSelector",
+        }],
+        &[],
+    );
+    export_type::<AnnotatedGroupFrequencyResult>(&out_dir, &[], &[]);
+    export_type::<FrequencyRowSelector>(
+        &out_dir,
+        &[TypeImport {
+            name: "FrequencyTokenClass",
+            file: "FrequencyTokenClass",
+        }],
+        &[],
+    );
+    export_type::<FrequencyRowQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "AnalysisDocumentSelection",
+                file: "AnalysisDocumentSelection",
+            },
+            TypeImport {
+                name: "FrequencyRowSelector",
+                file: "FrequencyRowSelector",
+            },
+        ],
+        &[],
+    );
+    export_type::<TermForm>(&out_dir, &[], &[]);
+    export_type::<TermForms>(
+        &out_dir,
+        &[TypeImport {
+            name: "TermForm",
+            file: "TermForm",
+        }],
+        &[],
+    );
+    export_type::<TermTopDocuments>(
+        &out_dir,
+        &[TypeImport {
+            name: "TermDistributionItem",
+            file: "TermDistributionItem",
+        }],
+        &[],
+    );
     export_type::<corpuswright_core::analysis::ConcordancePhase>(&out_dir, &[], &[]);
     export_type::<corpuswright_core::analysis::ConcordanceProgress>(
         &out_dir,
@@ -1172,6 +1328,30 @@ fn main() {
         ],
         &[],
     );
+    export_type::<ConcordanceProfileQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<ConcordanceGroupProfile>(&out_dir, &[], &[]);
+    export_type::<ConcordanceNeighbour>(&out_dir, &[], &[]);
+    export_type::<ConcordanceProfile>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ConcordanceGroupProfile",
+                file: "ConcordanceGroupProfile",
+            },
+            TypeImport {
+                name: "ConcordanceNeighbour",
+                file: "ConcordanceNeighbour",
+            },
+        ],
+        &[],
+    );
     export_type::<ConcordanceCollocationDirection>(&out_dir, &[], &[]);
     export_type::<ConcordanceCollocationMeasure>(&out_dir, &[], &[]);
     export_type::<ConcordanceCollocationSortKey>(&out_dir, &[], &[]);
@@ -1239,6 +1419,10 @@ fn main() {
     export_type::<ExportManifest>(
         &out_dir,
         &[
+            TypeImport {
+                name: "ExportPreparationExclusions",
+                file: "ExportPreparationExclusions",
+            },
             TypeImport {
                 name: "CleaningConfig",
                 file: "CleaningConfig",
@@ -1372,6 +1556,137 @@ fn main() {
         &[],
     );
 
+    export_type::<PassageScanConfig>(&out_dir, &[], &[]);
+    export_type::<PassagePlace>(&out_dir, &[], &[]);
+    export_type::<PassagePosition>(&out_dir, &[], &[]);
+    export_type::<PassageKind>(&out_dir, &[], &[]);
+    export_type::<PassageReason>(&out_dir, &[], &[]);
+    export_type::<RepeatedPassage>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PassageKind",
+                file: "PassageKind",
+            },
+            TypeImport {
+                name: "PassageReason",
+                file: "PassageReason",
+            },
+            TypeImport {
+                name: "PassagePosition",
+                file: "PassagePosition",
+            },
+            TypeImport {
+                name: "PassagePlace",
+                file: "PassagePlace",
+            },
+        ],
+        &[],
+    );
+    export_type::<RepeatedLine>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PassageKind",
+                file: "PassageKind",
+            },
+            TypeImport {
+                name: "PassageReason",
+                file: "PassageReason",
+            },
+            TypeImport {
+                name: "PassagePosition",
+                file: "PassagePosition",
+            },
+            TypeImport {
+                name: "PassagePlace",
+                file: "PassagePlace",
+            },
+        ],
+        &[],
+    );
+    export_type::<RepeatedPassageReport>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "RepeatedPassage",
+                file: "RepeatedPassage",
+            },
+            TypeImport {
+                name: "RepeatedLine",
+                file: "RepeatedLine",
+            },
+        ],
+        &[],
+    );
+
+    export_type::<PreparationRule>(&out_dir, &[], &[]);
+    export_type::<CleaningRuleEffect>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationRule",
+            file: "PreparationRule",
+        }],
+        &[],
+    );
+    export_type::<PreparationLineRange>(&out_dir, &[], &[]);
+    export_type::<PreparationExclusions>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
+        &[],
+    );
+    export_type::<PreparationBlockKind>(&out_dir, &[], &[]);
+    export_type::<PreparationBlock>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationBlockKind",
+            file: "PreparationBlockKind",
+        }],
+        &[],
+    );
+    export_type::<PreparationTextSummary>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
+        &[],
+    );
+
+    export_type::<StoredPreparationExclusion>(
+        &out_dir,
+        &[TypeImport {
+            name: "PreparationLineRange",
+            file: "PreparationLineRange",
+        }],
+        &[],
+    );
+    export_type::<PreparationExclusionSet>(
+        &out_dir,
+        &[TypeImport {
+            name: "StoredPreparationExclusion",
+            file: "StoredPreparationExclusion",
+        }],
+        &[],
+    );
+    export_type::<PreparationExclusionReport>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PreparationExclusionSet",
+                file: "PreparationExclusionSet",
+            },
+            TypeImport {
+                name: "PreparationExclusions",
+                file: "PreparationExclusions",
+            },
+        ],
+        &[],
+    );
+    export_type::<ExportPreparationExclusions>(&out_dir, &[], &[]);
     export_type::<AnnotationCacheBuildPhase>(&out_dir, &[], &[]);
     export_type::<AnnotationCacheBuildProgress>(
         &out_dir,

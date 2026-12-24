@@ -2,381 +2,163 @@ import { dom } from "./dom.ts";
 import { invoke } from "./system-ipc.ts";
 
 export const APPEARANCE_STORAGE_KEY = "corpuswright.appearance.v1";
-
 const SYSTEM_UI_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-const DEFAULT_READING_STACK = '"Source Sans 3", ' + SYSTEM_UI_STACK;
 const DEFAULT_MONO_STACK = '"Source Code Pro", ui-monospace, SFMono-Regular, Consolas, monospace';
-const JETBRAINS_MONO_STACK = '"JetBrains Mono", "Cascadia Mono", "Segoe UI Mono", Consolas, ui-monospace, monospace';
-const DEFAULT_FONT_SIZE = 16;
-const MIN_FONT_SIZE = 12;
-const MAX_FONT_SIZE = 20;
-
 export type ThemeVariant = "light" | "dark";
-
-export interface ThemeFamily {
-  id: string;
-  name: string;
-}
-
-interface FontOption {
-  id: string;
-  name: string;
-  stack: string;
-}
-
+export type ThemeMode = ThemeVariant | "system";
 export interface AppearancePreference {
-  themeFamilyId: string;
-  themeVariant: ThemeVariant;
-  fontFamily: string;
-  monoFontFamily: string;
-  fontSize: number;
+  theme: ThemeMode;
+  contrast: "standard" | "high";
+  face: string;
+  size: number;
 }
-
-export const THEME_FAMILIES: ThemeFamily[] = [
+export const THEME_FAMILIES = [
   { id: "wright", name: "Wright" },
   { id: "high-contrast", name: "High contrast" },
 ];
 
+interface FontOption {
+  id: string;
+  name: string;
+  family: string;
+  serif: boolean;
+  lacks: string | null | undefined;
+}
+
 export const FONT_OPTIONS: FontOption[] = [
-  { id: "system-ui", name: "System UI", stack: SYSTEM_UI_STACK },
-  { id: "inter", name: "Inter", stack: '"Inter", ' + SYSTEM_UI_STACK },
-  { id: "roboto", name: "Roboto", stack: '"Roboto", ' + SYSTEM_UI_STACK },
-  { id: "ibm-plex-sans", name: "IBM Plex Sans", stack: '"IBM Plex Sans", ' + SYSTEM_UI_STACK },
-  { id: "source-sans-3", name: "Source Sans 3", stack: DEFAULT_READING_STACK },
-  { id: "noto-sans", name: "Noto Sans", stack: '"Noto Sans", ' + SYSTEM_UI_STACK },
-  { id: "fira-sans", name: "Fira Sans", stack: '"Fira Sans", ' + SYSTEM_UI_STACK },
-  { id: "open-sans", name: "Open Sans", stack: '"Open Sans", ' + SYSTEM_UI_STACK },
-  { id: "atkinson-hyperlegible", name: "Atkinson Hyperlegible", stack: '"Atkinson Hyperlegible", ' + SYSTEM_UI_STACK },
-  { id: "lexend", name: "Lexend", stack: '"Lexend", ' + SYSTEM_UI_STACK },
-  { id: "source-serif-4", name: "Source Serif 4", stack: '"Source Serif 4", Georgia, serif' },
-  { id: "noto-serif", name: "Noto Serif", stack: '"Noto Serif", Georgia, serif' },
-  { id: "literata", name: "Literata", stack: '"Literata", Georgia, serif' },
-  { id: "gentium-plus", name: "Gentium Plus", stack: '"Gentium Plus", Gentium, Georgia, serif' },
-  { id: "charis-sil", name: "Charis SIL", stack: '"Charis SIL", "Gentium Plus", Georgia, serif' },
+  { id: "newsreader", name: "Newsreader", family: "Newsreader", serif: true, lacks: null },
+  { id: "charis-sil", name: "Charis SIL", family: "Charis SIL", serif: true, lacks: "" },
+  { id: "gentium-plus", name: "Gentium", family: "Gentium Plus", serif: true, lacks: "" },
+  { id: "literata", name: "Literata", family: "Literata", serif: true, lacks: null },
+  { id: "noto-serif", name: "Noto Serif", family: "Noto Serif", serif: true, lacks: "↗ ↘" },
+  { id: "source-serif-4", name: "Source Serif 4", family: "Source Serif 4", serif: true, lacks: null },
+  { id: "atkinson-hyperlegible", name: "Atkinson Hyperlegible", family: "Atkinson Hyperlegible", serif: false, lacks: null },
+  { id: "fira-sans", name: "Fira Sans", family: "Fira Sans", serif: false, lacks: "↗ ↘ ꜛ ꜜ" },
+  { id: "ibm-plex-sans", name: "IBM Plex Sans", family: "IBM Plex Sans", serif: false, lacks: null },
+  { id: "inter", name: "Inter", family: "Inter", serif: false, lacks: "27 symbols" },
+  { id: "lexend", name: "Lexend", family: "Lexend", serif: false, lacks: null },
+  { id: "noto-sans", name: "Noto Sans", family: "Noto Sans", serif: false, lacks: "↗ ↘" },
+  { id: "open-sans", name: "Open Sans", family: "Open Sans", serif: false, lacks: null },
+  { id: "roboto", name: "Roboto", family: "Roboto", serif: false, lacks: null },
+  { id: "source-sans-3", name: "Source Sans 3", family: "Source Sans 3", serif: false, lacks: "˥ ˦ ˧ ˨ ˩ ꜛ" },
+  { id: "system-ui", name: "System typeface", family: "system-ui", serif: false, lacks: undefined },
 ];
 
-export const MONO_FONT_OPTIONS: FontOption[] = [
-  { id: "source-code-pro", name: "Source Code Pro", stack: DEFAULT_MONO_STACK },
-  { id: "jetbrains-mono", name: "JetBrains Mono", stack: JETBRAINS_MONO_STACK },
-  { id: "fira-code", name: "Fira Code", stack: '"Fira Code", ' + JETBRAINS_MONO_STACK },
-];
+export const DEFAULT_APPEARANCE: Readonly<AppearancePreference> = {
+  theme: "system", contrast: "standard", face: "newsreader", size: 16,
+};
 
-const SUN_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
-const MOON_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"></path></svg>`;
-
-function preferredDefaultThemeVariant(): ThemeVariant {
-  if (
-    typeof window !== "undefined"
-    && typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-color-scheme: light)").matches
-  ) {
-    return "light";
-  }
-  return "dark";
+export function fontOption(id: string): FontOption {
+  return FONT_OPTIONS.find(font => font.id === id) ?? FONT_OPTIONS[0];
 }
 
-function createDefaultAppearance(): AppearancePreference {
-  return {
-    themeFamilyId: "wright",
-    themeVariant: preferredDefaultThemeVariant(),
-    fontFamily: DEFAULT_READING_STACK,
-    monoFontFamily: DEFAULT_MONO_STACK,
-    fontSize: DEFAULT_FONT_SIZE,
-  };
+export function fontStack(font: FontOption): string {
+  const primary = font.id === "system-ui" ? "system-ui" : `"${font.family}"`;
+  return `${primary}, "Charis SIL", ${font.serif ? "Georgia, serif" : "sans-serif"}`;
 }
 
-const DEFAULT_APPEARANCE: AppearancePreference = createDefaultAppearance();
-
-let savedAppearance = readAppearancePreference();
-let draftAppearance = { ...savedAppearance };
-
-function clampFontSize(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_FONT_SIZE;
-  return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(value)));
+export function missingSymbols(font: FontOption): string {
+  if (font.lacks === "") return "Complete for the International Phonetic Alphabet.";
+  if (font.lacks === undefined) return "Symbols absent from the system typeface are drawn in Charis SIL.";
+  if (font.lacks === null) return `Most phonetic symbols are absent from ${font.name}. They are drawn in Charis SIL.`;
+  return `Absent from ${font.name}: ${font.lacks}. Drawn in Charis SIL.`;
 }
 
-function isKnownThemeFamily(familyId: string): boolean {
-  return THEME_FAMILIES.some(family => family.id === familyId);
+const legacyLightIds = new Set([
+  "light", "repository-light", "solar-paper", "graphite-day", "retro-paper",
+  "sepia-reading", "moss-day", "clear-day", "spectrum-paper", "cloud-desk",
+  "amber-paper", "mineral-chalk", "studio-light",
+]);
+const legacyDarkIds = new Set([
+  "dark", "repository-dark", "solar-night", "graphite-desk", "retro-console",
+  "high-contrast", "moss-desk", "clear-night", "spectrum-ink", "cloud-night",
+  "ink-amber", "mineral-slate", "studio-dark",
+]);
+
+function legacyFace(value: unknown): string {
+  if (typeof value !== "string" || value.startsWith('"Source Sans 3"')) return DEFAULT_APPEARANCE.face;
+  if (value === SYSTEM_UI_STACK) return "system-ui";
+  return FONT_OPTIONS.find(font => value.startsWith(`"${font.family}",`))?.id ?? DEFAULT_APPEARANCE.face;
 }
 
-function oppositeMode(mode: ThemeVariant): ThemeVariant {
-  return mode === "light" ? "dark" : "light";
-}
-
-function setThemeToggleIcon(targetMode: ThemeVariant): void {
-  const icon = targetMode === "light" ? SUN_ICON : MOON_ICON;
-  dom.themeToggle.innerHTML = `${icon}<span>${targetMode === "light" ? "Light mode" : "Dark mode"}</span>`;
-}
-
-function refreshLightDarkToggleState(currentVariant: ThemeVariant): void {
-  const targetMode = oppositeMode(currentVariant);
-  const label = `Switch to ${targetMode} variant`;
-
-  dom.themeToggle.disabled = false;
-  dom.themeToggle.title = label;
-  dom.themeToggle.setAttribute("aria-label", label);
-  dom.menuToggleTheme.textContent = label;
-  dom.menuToggleTheme.title = label;
-  dom.menuToggleTheme.removeAttribute("aria-disabled");
-  dom.menuToggleTheme.tabIndex = 0;
-
-  setThemeToggleIcon(targetMode);
-}
-
-function isKnownFontStack(fontFamily: string): boolean {
-  return FONT_OPTIONS.some(font => font.stack === fontFamily);
-}
-
-function isKnownMonoFontStack(fontFamily: string): boolean {
-  return MONO_FONT_OPTIONS.some(font => font.stack === fontFamily);
-}
-
-function normaliseAppearance(value: any): AppearancePreference {
-  const themeFamilyId = typeof value.themeFamilyId === "string" && isKnownThemeFamily(value.themeFamilyId)
-    ? value.themeFamilyId
-    : DEFAULT_APPEARANCE.themeFamilyId;
-
-  const themeVariant = value.themeVariant === "light" || value.themeVariant === "dark"
-    ? value.themeVariant
-    : DEFAULT_APPEARANCE.themeVariant;
-
-  const fontFamily = typeof value.fontFamily === "string" && isKnownFontStack(value.fontFamily)
-    ? value.fontFamily
-    : DEFAULT_APPEARANCE.fontFamily;
-
-  const monoFontFamily = typeof value.monoFontFamily === "string" && isKnownMonoFontStack(value.monoFontFamily)
-    ? value.monoFontFamily
-    : DEFAULT_APPEARANCE.monoFontFamily;
-
-  const fontSize = clampFontSize(Number(value.fontSize));
-
-  return { themeFamilyId, themeVariant, fontFamily, monoFontFamily, fontSize };
-}
-
-function migrateLegacyAppearance(raw: any): Partial<AppearancePreference> {
-  if (typeof raw.themeFamilyId === "string") {
-    return raw;
-  }
-
-  const legacyId = typeof raw.themeId === "string" ? raw.themeId : "dark";
-  const migrationMap: Record<string, { family: string, variant: ThemeVariant }> = {
-    "dark": { family: "wright", variant: "dark" },
-    "light": { family: "wright", variant: "light" },
-    "repository-light": { family: "wright", variant: "light" },
-    "repository-dark": { family: "wright", variant: "dark" },
-    "solar-paper": { family: "wright", variant: "light" },
-    "solar-night": { family: "wright", variant: "dark" },
-    "graphite-day": { family: "wright", variant: "light" },
-    "graphite-desk": { family: "wright", variant: "dark" },
-    "retro-paper": { family: "wright", variant: "light" },
-    "retro-console": { family: "wright", variant: "dark" },
-    "sepia-reading": { family: "wright", variant: "light" },
-    "high-contrast": { family: "high-contrast", variant: "dark" },
-    "moss-day": { family: "wright", variant: "light" },
-    "moss-desk": { family: "wright", variant: "dark" },
-    "clear-day": { family: "wright", variant: "light" },
-    "clear-night": { family: "wright", variant: "dark" },
-    "spectrum-paper": { family: "wright", variant: "light" },
-    "spectrum-ink": { family: "wright", variant: "dark" },
-    "cloud-desk": { family: "wright", variant: "light" },
-    "cloud-night": { family: "wright", variant: "dark" },
-    "amber-paper": { family: "wright", variant: "light" },
-    "ink-amber": { family: "wright", variant: "dark" },
-    "mineral-chalk": { family: "wright", variant: "light" },
-    "mineral-slate": { family: "wright", variant: "dark" },
-    "studio-light": { family: "wright", variant: "light" },
-    "studio-dark": { family: "wright", variant: "dark" }
-  };
-
-  const migrated = migrationMap[legacyId] ?? { family: "wright", variant: "dark" };
-
-  return {
-    themeFamilyId: migrated.family,
-    themeVariant: raw.themeVariant ?? migrated.variant,
-    fontFamily: raw.fontFamily,
-    monoFontFamily: raw.monoFontFamily,
-    fontSize: raw.fontSize,
-  };
+/** Carry the old paired themes and reading face into the personal settings. */
+export function normaliseAppearance(value: unknown): AppearancePreference {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { ...DEFAULT_APPEARANCE };
+  const raw = value as Record<string, unknown>;
+  const legacy = "themeFamilyId" in raw || "themeId" in raw || "fontFamily" in raw || "fontSize" in raw;
+  const mode = legacy ? raw.themeVariant ?? (legacyLightIds.has(String(raw.themeId)) ? "light"
+    : legacyDarkIds.has(String(raw.themeId)) ? "dark" : "system") : raw.theme;
+  const theme = mode === "light" || mode === "dark" || mode === "system" ? mode : DEFAULT_APPEARANCE.theme;
+  const contrast = legacy ? (raw.themeFamilyId === "high-contrast" || raw.themeId === "high-contrast" ? "high" : "standard")
+    : raw.contrast === "high" ? "high" : "standard";
+  const face = legacy ? legacyFace(raw.fontFamily) : fontOption(String(raw.face)).id;
+  const size = legacy ? raw.fontSize : raw.size;
+  return { theme, contrast, face, size: typeof size === "number" && Number.isFinite(size)
+    ? Math.min(20, Math.max(12, Math.round(size))) : DEFAULT_APPEARANCE.size };
 }
 
 export function readAppearancePreference(): AppearancePreference {
   try {
-    const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_APPEARANCE };
-    const parsed = JSON.parse(raw);
-    const migrated = migrateLegacyAppearance(parsed);
-    return normaliseAppearance(migrated);
-  } catch {
-    return { ...DEFAULT_APPEARANCE };
-  }
+    return normaliseAppearance(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? "null"));
+  } catch { return { ...DEFAULT_APPEARANCE }; }
 }
 
-function saveAppearancePreference(preference: AppearancePreference): void {
-  localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(preference));
+function systemVariant(): ThemeVariant {
+  return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
+export function activeVariant(preference: AppearancePreference): ThemeVariant {
+  return preference.theme === "system" ? systemVariant() : preference.theme;
+}
+
+let current = readAppearancePreference();
+let fontGeneration = 0;
+
+export function currentAppearance(): AppearancePreference { return { ...current }; }
 
 export function applyAppearancePreference(preference: AppearancePreference): void {
   const next = normaliseAppearance(preference);
   const root = document.documentElement;
-  root.dataset.theme = `${next.themeFamilyId}-${next.themeVariant}`;
-  root.style.setProperty("--cw-font-reading", next.fontFamily);
-  root.style.setProperty("--cw-font-mono", next.monoFontFamily);
-  root.style.setProperty("--cw-font-size-base", `${next.fontSize}px`);
-  root.style.setProperty("--cw-font-scale", String(next.fontSize / DEFAULT_FONT_SIZE));
-  refreshLightDarkToggleState(next.themeVariant);
+  const variant = activeVariant(next);
+  root.dataset.theme = `${next.contrast === "high" ? "high-contrast" : "wright"}-${variant}`;
+  root.style.setProperty("--cw-font-mono", DEFAULT_MONO_STACK);
+  root.style.setProperty("--cw-font-size-base", `${next.size}px`);
+  root.style.setProperty("--cw-font-scale", String(next.size / 16));
+  const label = `Switch to ${variant === "light" ? "dark" : "light"} variant`;
+  dom.themeToggle.title = label;
+  dom.themeToggle.setAttribute("aria-label", label);
 
-  // Dynamically set native titlebar color on Windows
-  if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
+  const font = fontOption(next.face);
+  const generation = ++fontGeneration;
+  const setFace = () => {
+    if (generation === fontGeneration) root.style.setProperty("--cw-font-corpus", fontStack(font));
+  };
+  // Measure corpus drawings only after the selected bundled face is loaded.
+  if (font.id !== "system-ui" && document.fonts?.load) {
+    void document.fonts.load(`400 20px "${font.family}"`).then(setFace, setFace);
+  } else setFace();
+
+  if ("__TAURI_INTERNALS__" in window) {
     const titleBarColor = getComputedStyle(root).getPropertyValue("--cw-native-titlebar-color").trim();
-    invoke("set_window_titlebar_color", { color: titleBarColor }).catch((e) => {
-      console.error("Failed to set titlebar color:", e);
-    });
+    void invoke("set_window_titlebar_color", { color: titleBarColor }).catch(() => {});
   }
 }
 
-function populateSelects(): void {
-  dom.appearanceThemeSelect.replaceChildren(...THEME_FAMILIES.map(family => {
-    const option = document.createElement("option");
-    option.value = family.id;
-    option.textContent = family.name;
-    return option;
-  }));
-
-  dom.appearanceFontSelect.replaceChildren(...FONT_OPTIONS.map(font => {
-    const option = document.createElement("option");
-    option.value = font.id;
-    option.textContent = font.name;
-    return option;
-  }));
-
-  dom.appearanceMonoFontSelect.replaceChildren(...MONO_FONT_OPTIONS.map(font => {
-    const option = document.createElement("option");
-    option.value = font.id;
-    option.textContent = font.name;
-    return option;
-  }));
-}
-
-function fontIdForStack(stack: string): string {
-  return FONT_OPTIONS.find(font => font.stack === stack)?.id ?? FONT_OPTIONS[0].id;
-}
-
-function fontStackForId(fontId: string): string {
-  return FONT_OPTIONS.find(font => font.id === fontId)?.stack ?? DEFAULT_APPEARANCE.fontFamily;
-}
-
-function monoFontIdForStack(stack: string): string {
-  return MONO_FONT_OPTIONS.find(font => font.stack === stack)?.id ?? MONO_FONT_OPTIONS[0].id;
-}
-
-function monoFontStackForId(fontId: string): string {
-  return MONO_FONT_OPTIONS.find(font => font.id === fontId)?.stack ?? DEFAULT_APPEARANCE.monoFontFamily;
-}
-
-function syncControls(preference: AppearancePreference): void {
-  dom.appearanceThemeSelect.value = preference.themeFamilyId;
-  dom.appearanceFontSelect.value = fontIdForStack(preference.fontFamily);
-  dom.appearanceMonoFontSelect.value = monoFontIdForStack(preference.monoFontFamily);
-  dom.appearanceFontSizeInput.value = String(preference.fontSize);
-}
-
-function previewDraft(): void {
-  applyAppearancePreference(draftAppearance);
-}
-
-function closeAppearanceDialog(revert: boolean): void {
-  if (revert) {
-    draftAppearance = { ...savedAppearance };
-    applyAppearancePreference(savedAppearance);
-  }
-  dom.appearanceModal.classList.add("hidden");
-}
-
-function openAppearanceDialog(): void {
-  savedAppearance = readAppearancePreference();
-  draftAppearance = { ...savedAppearance };
-  syncControls(draftAppearance);
-  dom.appearanceModal.classList.remove("hidden");
-  dom.appearanceThemeSelect.focus();
+export function setAppearance(change: Partial<AppearancePreference>): AppearancePreference {
+  current = normaliseAppearance({ ...current, ...change });
+  try { localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(current)); } catch { /* This window retains the choice. */ }
+  applyAppearancePreference(current);
+  document.dispatchEvent(new Event("appearance-changed"));
+  return currentAppearance();
 }
 
 export function toggleLightDarkTheme(): void {
-  const currentAppearance = readAppearancePreference();
-  const nextVariant = oppositeMode(currentAppearance.themeVariant);
-  const nextAppearance = normaliseAppearance({
-    ...currentAppearance,
-    themeVariant: nextVariant,
-  });
-  savedAppearance = nextAppearance;
-  draftAppearance = { ...nextAppearance };
-  applyAppearancePreference(nextAppearance);
-  saveAppearancePreference(nextAppearance);
-  syncControls(nextAppearance);
+  setAppearance({ theme: activeVariant(current) === "light" ? "dark" : "light" });
 }
 
-export function initAppearanceDialog(): void {
-  populateSelects();
-  savedAppearance = readAppearancePreference();
-  draftAppearance = { ...savedAppearance };
-  applyAppearancePreference(savedAppearance);
-  syncControls(savedAppearance);
-
-  dom.menuAppearance.addEventListener("click", openAppearanceDialog);
-  dom.appearanceCloseButton.addEventListener("click", () => closeAppearanceDialog(true));
-  dom.appearanceCancelButton.addEventListener("click", () => closeAppearanceDialog(true));
-
-  dom.appearanceThemeSelect.addEventListener("change", () => {
-    draftAppearance = {
-      ...draftAppearance,
-      themeFamilyId: dom.appearanceThemeSelect.value,
-    };
-    previewDraft();
-  });
-
-  dom.appearanceFontSelect.addEventListener("change", () => {
-    draftAppearance = {
-      ...draftAppearance,
-      fontFamily: fontStackForId(dom.appearanceFontSelect.value),
-    };
-    previewDraft();
-  });
-
-  dom.appearanceMonoFontSelect.addEventListener("change", () => {
-    draftAppearance = {
-      ...draftAppearance,
-      monoFontFamily: monoFontStackForId(dom.appearanceMonoFontSelect.value),
-    };
-    previewDraft();
-  });
-
-  dom.appearanceFontSizeInput.addEventListener("input", () => {
-    const fontSize = clampFontSize(dom.appearanceFontSizeInput.valueAsNumber);
-    draftAppearance = { ...draftAppearance, fontSize };
-    previewDraft();
-  });
-
-  dom.appearanceFontSizeInput.addEventListener("change", () => {
-    dom.appearanceFontSizeInput.value = String(draftAppearance.fontSize);
-  });
-
-  dom.appearanceResetButton.addEventListener("click", () => {
-    draftAppearance = { ...DEFAULT_APPEARANCE };
-    syncControls(draftAppearance);
-    previewDraft();
-  });
-
-  dom.appearanceSaveButton.addEventListener("click", () => {
-    const nextAppearance = normaliseAppearance(draftAppearance);
-    savedAppearance = nextAppearance;
-    draftAppearance = { ...nextAppearance };
-    applyAppearancePreference(nextAppearance);
-    saveAppearancePreference(nextAppearance);
-    dom.appearanceModal.classList.add("hidden");
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !dom.appearanceModal.classList.contains("hidden")) {
-      closeAppearanceDialog(true);
-    }
+export function initAppearance(): void {
+  current = readAppearancePreference();
+  applyAppearancePreference(current);
+  window.matchMedia?.("(prefers-color-scheme: light)").addEventListener("change", () => {
+    if (current.theme === "system") applyAppearancePreference(current);
   });
 }

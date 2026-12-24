@@ -10,10 +10,12 @@ export const PROJECT_LANGUAGE_LABELS: Record<ProjectLanguage, string> = {
 export interface ProjectCreationMetadataDraft {
   name: string;
   language: string;
+  folder: string;
 }
 
 export function projectCreationMetadataIsValid(draft: ProjectCreationMetadataDraft): boolean {
-  return draft.name.trim().length > 0 && projectLanguageFromValue(draft.language) !== null;
+  return draft.name.trim().length > 0 && draft.folder.trim().length > 0
+    && projectLanguageFromValue(draft.language) !== null;
 }
 
 export function projectLanguageFromValue(value: string): ProjectLanguage | null {
@@ -35,37 +37,4 @@ export function defaultProjectNameFromPath(path: string): string {
 export function normaliseProjectDescription(value: string): string | null {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-export interface ProjectCreationMetadataElements {
-  name: HTMLInputElement;
-  language: HTMLSelectElement;
-  confirm: HTMLButtonElement;
-  cancel: HTMLButtonElement;
-  status: HTMLElement;
-}
-
-/** Binds the real metadata controls while leaving request construction with the controller. */
-export function bindProjectCreationMetadataControls(
-  elements: ProjectCreationMetadataElements,
-  onSubmit: () => void,
-  onCancel: () => void,
-): void {
-  const sync = () => {
-    elements.confirm.disabled = !projectCreationMetadataIsValid({
-      name: elements.name.value,
-      language: elements.language.value,
-    });
-  };
-  elements.name.addEventListener("input", sync);
-  elements.language.addEventListener("change", sync);
-  elements.cancel.addEventListener("click", onCancel);
-  elements.confirm.addEventListener("click", () => {
-    if (elements.confirm.disabled) {
-      elements.status.textContent = "Project name and language are required.";
-      return;
-    }
-    onSubmit();
-  });
-  sync();
 }

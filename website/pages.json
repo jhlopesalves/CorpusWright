@@ -1,0 +1,107 @@
+{
+  "address": "https://jhlopesalves.com/CorpusWright/",
+  "pages": [
+    {
+      "source": "home.html",
+      "output": "index.html",
+      "title": "CorpusWright",
+      "description": "Open-source desktop software for corpus preparation, descriptive statistics and concordancing."
+    },
+    {
+      "source": "guide.html",
+      "output": "quick-start.html",
+      "navigation": "Guide",
+      "heading": "Guide",
+      "title": "Guide: CorpusWright",
+      "description": "Projects, corpus preparation, analysis and searches.",
+      "contents": [
+        ["Projects", ["new-project", "file-formats"]],
+        ["Prepare", ["texts", "repeated-passages", "cleaning-rules", "analysis"]],
+        [
+          "Corpus, Words and Search",
+          ["corpus-profile", "frequency-list", "concordance", "collocates", "dispersion-by-text"]
+        ],
+        ["Files", ["cleaned-corpus"]],
+        ["Application", ["settings", "source-build"]]
+      ],
+      "labels": {
+        "concordance": "Lines",
+        "collocates": "Collocates",
+        "dispersion-by-text": "Dispersion by text"
+      },
+      "formerNames": {
+        "build-from-source": "source-build"
+      }
+    },
+    {
+      "source": "methods.html",
+      "output": "concepts/overview.html",
+      "navigation": "Methods",
+      "heading": "Methods and measures",
+      "title": "Methods and measures: CorpusWright",
+      "description": "Definition, calculation and limits of each measure in CorpusWright.",
+      "contents": [
+        ["Foundations", ["scope", "text-processing", "tokens-and-types"]],
+        ["Counts and distribution", ["frequency", "dispersion", "concentration", "collocation"]],
+        ["Vocabulary", ["lexical-diversity", "frequency-spectrum", "rank-frequency", "vocabulary-growth", "entropy"]],
+        ["Design and interpretation", ["corpus-design", "interpretation", "reproducibility", "references"]]
+      ],
+      "labels": {
+        "interpretation": "Interpretation of the profile"
+      },
+      "formerNames": {
+        "how-to-read-this-section": "scope",
+        "how-the-workbench-treats-your-text": "text-processing",
+        "tokens-and-types-why-the-definition-comes-first": "tokens-and-types",
+        "frequency-raw-and-normalised": "frequency",
+        "dispersion-how-evenly-a-word-is-spread": "dispersion",
+        "document-size-concentration": "concentration",
+        "concordance-distribution": "distribution",
+        "lexical-diversity-past-the-type-token-ratio": "lexical-diversity",
+        "vocabulary-structure-hapax-legomena-and-dislegomena": "frequency-spectrum",
+        "the-frequency-distribution-zipfs-law": "rank-frequency",
+        "vocabulary-growth-heaps-law": "vocabulary-growth",
+        "entropy-shannon-and-normalised": "entropy",
+        "corpus-design-representativeness-balance-dispersion": "corpus-design",
+        "reading-the-overview": "interpretation",
+        "how-the-numbers-are-produced": "reproducibility",
+        "further-reading": "references"
+      }
+    },
+    {
+      "source": "about.html",
+      "output": "about.html",
+      "navigation": "About",
+      "heading": "About",
+      "title": "About: CorpusWright",
+      "description": "Origin, author, contact, citation and licences.",
+      "formerNames": {
+        "what-it-is": "origin",
+        "maintainer": "author",
+        "status": "licences"
+      }
+    },
+    {
+      "source": "not-found.html",
+      "output": "404.html",
+      "heading": "Page not found",
+      "title": "Page not found: CorpusWright",
+      "description": "This page does not exist.",
+      "hidden": true
+    }
+  ],
+  "redirects": {
+    "citation.html": "about.html#citation",
+    "learn.html": "concepts/overview.html",
+    "method.html": "concepts/overview.html",
+    "method-and-measures.html": "concepts/overview.html",
+    "roadmap.html": "index.html",
+    "technical-docs.html": "quick-start.html#source-build"
+  },
+  "packages": [
+    { "id": "windows-x64", "system": "windows", "label": "Windows, x64" },
+    { "id": "macos-arm64", "system": "mac", "label": "macOS, Apple silicon" },
+    { "id": "macos-x64", "system": "mac", "label": "macOS, Intel" },
+    { "id": "linux-x64", "system": "linux", "label": "Ubuntu 22.04 or 24.04, x64" }
+  ]
+}

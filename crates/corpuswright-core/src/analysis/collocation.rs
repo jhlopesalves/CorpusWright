@@ -1,5 +1,10 @@
 //! Aggregates collocates for Concordance and projects bounded result pages.
 //!
+//! The contingency table is built from tokens, after Evert, extended manuscript of "Corpora and
+//! collocations", section 5.1. Its population is the selected tokens without those that belong to
+//! an occurrence of the query, and its first row is the tokens inside at least one window. Each
+//! token counts once, however many windows it is in.
+//!
 //! Indexed aggregation stores candidate-proportional state and admits the combined resident index
 //! and peak aggregate estimate before work proceeds. A memory refusal is terminal for that request,
 //! preserving the resource bound across backend routing.
@@ -8,26 +13,26 @@ use super::build::AnalysisDocumentSelection;
 use super::concordance::{
     ConcordanceBackendUsed, ConcordanceDocument, ConcordanceError, ConcordanceFallbackReason,
     ConcordanceSearchContext, concordance_key, resolve_concordance_query_tokens,
-    selected_concordance_document_ids, visit_index_query_hits,
+    selected_concordance_document_ids, selected_indexed_document_ids, visit_index_query_hits,
 };
 use super::frequency::SortDirection;
 use super::shared::{StopwordLanguage, stopword_matches};
 use crate::analysis::concordance::index::{
-    IndexStore, SurfaceIndexCancellationToken, SurfaceIndexError, SurfaceIndexQuery,
-    SurfaceIndexResourceLimits, SurfaceIndexTokenRecord,
+    IndexStore, SurfaceIndexCancellationToken, SurfaceIndexError, SurfaceIndexHit,
+    SurfaceIndexQuery, SurfaceIndexResourceLimits, SurfaceIndexTokenRecord,
 };
 use crate::text::tokenisation::{TokenizationConfig, visit_tokens};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::ops::Range;
 use std::sync::OnceLock;
 use ts_rs::TS;
 
 const CONCORDANCE_COLLOCATION_DEFAULT_SPAN: usize = 5;
 const CONCORDANCE_COLLOCATION_MAX_SPAN: usize = 20;
-const CONCORDANCE_COLLOCATION_DISTANCE_BUCKETS: usize = CONCORDANCE_COLLOCATION_MAX_SPAN * 2;
 const CONCORDANCE_COLLOCATION_DEFAULT_LIMIT: usize = 100;
-const CONCORDANCE_COLLOCATION_MAX_LIMIT: usize = 500;
+const CONCORDANCE_COLLOCATION_MAX_LIMIT: usize = 2_000;
 pub const CONCORDANCE_MAX_COMBINED_BYTES_ENV: &str = "CORPUSWRIGHT_CONCORDANCE_MAX_COMBINED_BYTES";
 pub const DEFAULT_CONCORDANCE_MAX_COMBINED_BYTES: u64 = 1_610_612_736;
 pub const DEFAULT_CONCORDANCE_ANALYSIS_SAFETY_MARGIN_BYTES: u64 = 268_435_456;
@@ -148,9 +153,8 @@ pub enum ConcordanceCollocationMeasure {
     Mi3,
     TScore,
     ZScore,
-    G2,
     #[default]
-    LogDice,
+    G2,
     LogRatio,
 }
 
@@ -199,7 +203,9 @@ pub struct ConcordanceCollocationQuery {
     pub limit: usize,
 }
 
-/// One surface-token collocate with contingency counts and association scores.
+/// Tokens of one collocate by distance from the nearest occurrence, for distances of 1 to 5.
+///
+/// At equal distances a token is on the left. With a window of 5 or less they add up to `o11`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -216,14 +222,16 @@ pub struct ConcordanceCollocatePositionCounts {
 #[ts(export)]
 pub struct ConcordanceCollocateRow {
     pub surface: String,
+    /// Tokens of the collocate inside at least one window, each once.
     #[ts(type = "number")]
     pub o11: u64,
     #[ts(type = "number")]
-    pub o12: i64,
+    pub o12: u64,
     #[ts(type = "number")]
-    pub o21: i64,
+    pub o21: u64,
     #[ts(type = "number")]
-    pub o22: i64,
+    pub o22: u64,
+    /// Tokens of the collocate in the selected texts.
     #[ts(type = "number")]
     pub collocate_frequency: u64,
     pub position_counts: ConcordanceCollocatePositionCounts,
@@ -232,7 +240,6 @@ pub struct ConcordanceCollocateRow {
     pub t_score: Option<f64>,
     pub z_score: Option<f64>,
     pub g2: Option<f64>,
-    pub log_dice: Option<f64>,
     pub log_ratio: Option<f64>,
 }
 
@@ -254,10 +261,14 @@ pub struct ConcordanceCollocationResult {
     pub sort_key: ConcordanceCollocationSortKey,
     pub sort_direction: SortDirection,
     pub limit: usize,
+    /// Tokens inside at least one window, each once. The sides overlap, so the value for both
+    /// can be lower than the sum of the other two.
     #[ts(type = "number")]
     pub r1: u64,
+    /// Tokens of the selected texts, without those that belong to an occurrence of the query.
     #[ts(type = "number")]
     pub n: u64,
+    /// Occurrences of the query.
     #[ts(type = "number")]
     pub f_node: u64,
     pub total_candidates: usize,
@@ -271,10 +282,22 @@ pub struct ConcordanceCollocationAggregationSignature {
     pub case_sensitive: bool,
 }
 
-/// Per-distance counts for left distances 1..=20 followed by right distances 1..=20.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Tokens by distance from the nearest occurrence, for distances of 1 to 20, as seen from each side.
+///
+/// A token between two occurrences is on the left of one and on the right of the other, so the two
+/// sides cannot be added. `nearest` holds such a token once, under the nearer occurrence.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ConcordanceCollocationDistanceCounts {
-    counts: [u64; CONCORDANCE_COLLOCATION_DISTANCE_BUCKETS],
+    left: [u64; CONCORDANCE_COLLOCATION_MAX_SPAN],
+    right: [u64; CONCORDANCE_COLLOCATION_MAX_SPAN],
+    nearest: CollocationSides,
+}
+
+/// The tokens within reach on either side, split by the side of the nearest occurrence.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct CollocationSides {
+    left: [u64; CONCORDANCE_COLLOCATION_MAX_SPAN],
+    right: [u64; CONCORDANCE_COLLOCATION_MAX_SPAN],
 }
 
 /// Corpus-scan output for concordance collocates.
@@ -284,7 +307,9 @@ pub struct ConcordanceCollocationAggregate {
     pub symbols: Vec<String>,
     pub candidate_counts: HashMap<u32, ConcordanceCollocationDistanceCounts>,
     pub collocate_frequencies: Vec<u64>,
+    /// Every token within reach of an occurrence, forms of the query included.
     pub r1: ConcordanceCollocationDistanceCounts,
+    /// Selected tokens without those that belong to an occurrence.
     pub n: u64,
     pub f_node: u64,
 }
@@ -323,26 +348,30 @@ pub struct CollocationAggregationStats {
     pub fallback_reason: Option<ConcordanceFallbackReason>,
 }
 
-impl Default for ConcordanceCollocationDistanceCounts {
-    fn default() -> Self {
-        Self {
-            counts: [0; CONCORDANCE_COLLOCATION_DISTANCE_BUCKETS],
-        }
+/// Distances of a token from the nearest occurrence on each side of it, where one is within reach.
+///
+/// `left` is set for a token that stands to the left of an occurrence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CollocationDistances {
+    left: Option<usize>,
+    right: Option<usize>,
+}
+
+impl CollocationDistances {
+    /// Places the token at `index` between the end of the occurrence before it and the start of
+    /// the occurrence after it. Returns `None` when neither is within reach.
+    fn between(
+        index: usize,
+        previous_end: Option<usize>,
+        next_start: Option<usize>,
+    ) -> Option<Self> {
+        let within_reach = |distance: &usize| *distance <= CONCORDANCE_COLLOCATION_MAX_SPAN;
+        let distances = Self {
+            left: next_start.map(|start| start - index).filter(within_reach),
+            right: previous_end.map(|end| index + 1 - end).filter(within_reach),
+        };
+        (distances.left.is_some() || distances.right.is_some()).then_some(distances)
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CollocationWindowSide {
-    Left,
-    Right,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct CollocationWindow {
-    start: usize,
-    end: usize,
-    node_edge: usize,
-    side: CollocationWindowSide,
 }
 
 #[derive(Default)]
@@ -350,38 +379,42 @@ struct IndexedCollocationCandidates {
     counts: HashMap<u32, ConcordanceCollocationDistanceCounts>,
     r1: ConcordanceCollocationDistanceCounts,
     f_node: u64,
+    /// Tokens that belong to an occurrence, each once.
+    node_tokens: u64,
     candidates_visited: u64,
     peak_candidate_entries: usize,
     peak_projected_bytes: u64,
 }
 
 impl ConcordanceCollocationDistanceCounts {
-    fn add(&mut self, side: CollocationWindowSide, distance: usize, count: u64) {
-        debug_assert!((1..=CONCORDANCE_COLLOCATION_MAX_SPAN).contains(&distance));
-        let offset = match side {
-            CollocationWindowSide::Left => 0,
-            CollocationWindowSide::Right => CONCORDANCE_COLLOCATION_MAX_SPAN,
-        };
-        self.counts[offset + distance - 1] += count;
+    fn add(&mut self, distances: CollocationDistances) {
+        if let Some(distance) = distances.left {
+            self.left[distance - 1] += 1;
+        }
+        if let Some(distance) = distances.right {
+            self.right[distance - 1] += 1;
+        }
+        match (distances.left, distances.right) {
+            (Some(left), right) if right.is_none_or(|right| left <= right) => {
+                self.nearest.left[left - 1] += 1;
+            }
+            (_, Some(right)) => self.nearest.right[right - 1] += 1,
+            _ => {}
+        }
+    }
+
+    /// Returns the counts to the left and to the right that belong to a direction.
+    fn sides(&self, direction: ConcordanceCollocationDirection) -> (&[u64], &[u64]) {
+        match direction {
+            ConcordanceCollocationDirection::Left => (&self.left, &[]),
+            ConcordanceCollocationDirection::Right => (&[], &self.right),
+            ConcordanceCollocationDirection::Both => (&self.nearest.left, &self.nearest.right),
+        }
     }
 
     fn sum(&self, span: usize, direction: ConcordanceCollocationDirection) -> u64 {
-        let span = span.min(CONCORDANCE_COLLOCATION_MAX_SPAN);
-        let mut total = 0;
-        if matches!(
-            direction,
-            ConcordanceCollocationDirection::Left | ConcordanceCollocationDirection::Both
-        ) {
-            total += self.counts[..span].iter().sum::<u64>();
-        }
-        if matches!(
-            direction,
-            ConcordanceCollocationDirection::Right | ConcordanceCollocationDirection::Both
-        ) {
-            let start = CONCORDANCE_COLLOCATION_MAX_SPAN;
-            total += self.counts[start..start + span].iter().sum::<u64>();
-        }
-        total
+        let (left, right) = self.sides(direction);
+        left.iter().take(span).chain(right.iter().take(span)).sum()
     }
 
     fn first_five(
@@ -389,23 +422,18 @@ impl ConcordanceCollocationDistanceCounts {
         span: usize,
         direction: ConcordanceCollocationDirection,
     ) -> ConcordanceCollocatePositionCounts {
-        let active_span = span.min(5);
-        let mut left = vec![0; 5];
-        let mut right = vec![0; 5];
-        if matches!(
-            direction,
-            ConcordanceCollocationDirection::Left | ConcordanceCollocationDirection::Both
-        ) {
-            left[..active_span].copy_from_slice(&self.counts[..active_span]);
+        let positions = |side: &[u64]| {
+            let mut counts = vec![0; 5];
+            for (position, count) in counts.iter_mut().zip(side).take(span) {
+                *position = *count;
+            }
+            counts
+        };
+        let (left, right) = self.sides(direction);
+        ConcordanceCollocatePositionCounts {
+            left: positions(left),
+            right: positions(right),
         }
-        if matches!(
-            direction,
-            ConcordanceCollocationDirection::Right | ConcordanceCollocationDirection::Both
-        ) {
-            let start = CONCORDANCE_COLLOCATION_MAX_SPAN;
-            right[..active_span].copy_from_slice(&self.counts[start..start + active_span]);
-        }
-        ConcordanceCollocatePositionCounts { left, right }
     }
 }
 
@@ -429,58 +457,127 @@ fn concordance_collocation_limit(limit: usize) -> usize {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn add_collocation_window_record_ids(
-    store: &impl IndexStore,
-    records: &[SurfaceIndexTokenRecord],
-    window: CollocationWindow,
-    query_keys: &HashSet<String>,
+/// Counts the tokens around the hits of the index, which arrive in text order.
+///
+/// The tokens between two occurrences are counted when the second one arrives, and those after the
+/// last occurrence of a text when the text ends. No token is visited twice.
+struct IndexedCollocationWindows<'store, Store> {
+    store: &'store Store,
+    query_symbol_ids: HashSet<u32>,
     case_sensitive: bool,
-    candidates: &mut IndexedCollocationCandidates,
+    candidates: IndexedCollocationCandidates,
     signature_bytes: u64,
     limits: SurfaceIndexResourceLimits,
-    cancellation: &SurfaceIndexCancellationToken,
-) -> Result<(), ConcordanceError> {
-    for (token_index, record) in records
-        .iter()
-        .enumerate()
-        .take(window.end)
-        .skip(window.start)
-    {
-        let distance = match window.side {
-            CollocationWindowSide::Left => window.node_edge - token_index,
-            CollocationWindowSide::Right => token_index - window.node_edge + 1,
-        };
-        candidates.candidates_visited = candidates.candidates_visited.saturating_add(1);
-        if candidates.candidates_visited.is_multiple_of(1_024) && cancellation.is_cancelled() {
+    cancellation: &'store SurfaceIndexCancellationToken,
+    document_id: Option<usize>,
+    records: &'store [SurfaceIndexTokenRecord],
+    /// End of the latest occurrence in the current text.
+    previous_end: Option<usize>,
+}
+
+impl<Store: IndexStore> IndexedCollocationWindows<'_, Store> {
+    fn check_cancelled(&self, count: u64) -> Result<(), ConcordanceError> {
+        if count.is_multiple_of(1_024) && self.cancellation.is_cancelled() {
             return Err(ConcordanceError::Index(SurfaceIndexError::Cancelled));
         }
-        candidates.r1.add(window.side, distance, 1);
-        let symbol_id = store
-            .concordance_symbol_id_for_record(record, case_sensitive)
-            .ok_or({
-                ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
-                    document_id: 0,
-                    token_ordinal_in_document: 0,
-                    node_token_length: 1,
-                })
-            })?;
-        let candidate = store
-            .concordance_symbol_for_id(symbol_id, case_sensitive)
-            .ok_or(ConcordanceError::InvalidHitIdentity)?;
-        if query_keys.contains(candidate) {
-            continue;
+        Ok(())
+    }
+
+    fn add_hit(&mut self, hit: SurfaceIndexHit) -> Result<(), ConcordanceError> {
+        self.check_cancelled(self.candidates.f_node)?;
+        if self.document_id != Some(hit.document_id) {
+            self.finish_document()?;
+            self.records = self
+                .store
+                .records_for_document(hit.document_id)
+                .ok_or_else(|| collocation_inconsistent_index_error(&hit))?;
+            self.document_id = Some(hit.document_id);
         }
+        let start = hit.token_ordinal_in_document;
+        let end = start
+            .checked_add(hit.node_token_length)
+            .filter(|end| *end > start && *end <= self.records.len())
+            .ok_or_else(|| collocation_inconsistent_index_error(&hit))?;
+        self.candidates.f_node = self.candidates.f_node.saturating_add(1);
+
+        // An occurrence that overlaps the one before leaves no token between them.
+        let gap_start = self.previous_end.unwrap_or(0).min(start);
+        let right_reach = self.previous_end.map_or(gap_start, |previous_end| {
+            previous_end
+                .saturating_add(CONCORDANCE_COLLOCATION_MAX_SPAN)
+                .clamp(gap_start, start)
+        });
+        let left_reach = start
+            .saturating_sub(CONCORDANCE_COLLOCATION_MAX_SPAN)
+            .max(right_reach);
+        self.add_tokens(gap_start..right_reach, Some(start))?;
+        self.add_tokens(left_reach..start, Some(start))?;
+
+        let new_node_tokens = end - start.max(self.previous_end.unwrap_or(0));
+        self.candidates.node_tokens += new_node_tokens as u64;
+        self.previous_end = Some(end);
+        Ok(())
+    }
+
+    fn finish_document(&mut self) -> Result<(), ConcordanceError> {
+        if let Some(previous_end) = self.previous_end {
+            let reach = previous_end
+                .saturating_add(CONCORDANCE_COLLOCATION_MAX_SPAN)
+                .min(self.records.len());
+            self.add_tokens(previous_end..reach, None)?;
+        }
+        self.previous_end = None;
+        Ok(())
+    }
+
+    fn add_tokens(
+        &mut self,
+        range: Range<usize>,
+        next_start: Option<usize>,
+    ) -> Result<(), ConcordanceError> {
+        for index in range {
+            self.candidates.candidates_visited =
+                self.candidates.candidates_visited.saturating_add(1);
+            self.check_cancelled(self.candidates.candidates_visited)?;
+            let Some(distances) =
+                CollocationDistances::between(index, self.previous_end, next_start)
+            else {
+                continue;
+            };
+            self.candidates.r1.add(distances);
+            let symbol_id = self
+                .store
+                .concordance_symbol_id_for_record(&self.records[index], self.case_sensitive)
+                .ok_or({
+                    ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
+                        document_id: self.document_id.unwrap_or_default(),
+                        token_ordinal_in_document: index,
+                        node_token_length: 1,
+                    })
+                })?;
+            if !self.query_symbol_ids.contains(&symbol_id) {
+                self.candidate_counts(symbol_id)?.add(distances);
+            }
+        }
+        Ok(())
+    }
+
+    /// Returns the counts of a candidate, admitting a new one within the memory limit.
+    fn candidate_counts(
+        &mut self,
+        symbol_id: u32,
+    ) -> Result<&mut ConcordanceCollocationDistanceCounts, ConcordanceError> {
+        let candidates = &mut self.candidates;
         if !candidates.counts.contains_key(&symbol_id) {
             let projected = indexed_candidate_discovery_bytes(
-                signature_bytes,
+                self.signature_bytes,
                 candidates.counts.len().saturating_add(1),
             );
-            if projected > limits.max_projected_resident_index_bytes {
+            if projected > self.limits.max_projected_resident_index_bytes {
                 return Err(ConcordanceError::Index(
                     SurfaceIndexError::ProjectedResidentIndexExceedsLimit {
                         projected_bytes: projected,
-                        limit_bytes: limits.max_projected_resident_index_bytes,
+                        limit_bytes: self.limits.max_projected_resident_index_bytes,
                     },
                 ));
             }
@@ -489,17 +586,10 @@ fn add_collocation_window_record_ids(
                 .try_reserve(1)
                 .map_err(collocation_allocation("indexed collocation candidates"))?;
             candidates.peak_projected_bytes = candidates.peak_projected_bytes.max(projected);
+            candidates.peak_candidate_entries = candidates.counts.len() + 1;
         }
-        candidates
-            .counts
-            .entry(symbol_id)
-            .or_default()
-            .add(window.side, distance, 1);
-        candidates.peak_candidate_entries = candidates
-            .peak_candidate_entries
-            .max(candidates.counts.len());
+        Ok(candidates.counts.entry(symbol_id).or_default())
     }
-    Ok(())
 }
 
 fn conservative_hash_map_bytes(entries: usize, key_bytes: usize, value_bytes: usize) -> u64 {
@@ -574,10 +664,6 @@ fn log2_positive(value: f64) -> Option<f64> {
     (value.is_finite() && value > 0.0).then(|| value.log2())
 }
 
-fn i128_to_i64(value: i128) -> i64 {
-    value.clamp(i64::MIN as i128, i64::MAX as i128) as i64
-}
-
 fn g2_cell_contribution(observed: f64, expected: f64) -> Option<f64> {
     if observed < 0.0 || expected < 0.0 {
         return None;
@@ -618,9 +704,10 @@ fn collocation_row(
     n: u64,
     position_counts: ConcordanceCollocatePositionCounts,
 ) -> ConcordanceCollocateRow {
-    let o12_i = i128_to_i64(r1 as i128 - o11 as i128);
-    let o21_i = i128_to_i64(collocate_frequency as i128 - o11 as i128);
-    let o22_i = i128_to_i64(n as i128 - r1 as i128 - collocate_frequency as i128 + o11 as i128);
+    // No cell can be negative: a token of the collocate counts once, and none is in the query.
+    let o12 = r1 - o11;
+    let o21 = collocate_frequency - o11;
+    let o22 = n - r1 - o21;
 
     let o11_f = o11 as f64;
     let r1_f = r1 as f64;
@@ -643,15 +730,13 @@ fn collocation_row(
         None
     };
     let g2 = collocation_g2(
-        [o11_f, o12_i as f64, o21_i as f64, o22_i as f64],
+        [o11_f, o12 as f64, o21 as f64, o22 as f64],
         [r1_f, r2_f],
         [f_c_f, c2_f],
         n_f,
     );
-    let log_dice =
-        log2_positive((2.0 * o11_f) / (r1_f + f_c_f)).and_then(|value| finite_score(14.0 + value));
-    let log_ratio = if r1_f > 0.0 && r2_f > 0.0 && o21_i > 0 {
-        log2_positive((o11_f / r1_f) / (o21_i as f64 / r2_f))
+    let log_ratio = if r1_f > 0.0 && r2_f > 0.0 && o21 > 0 {
+        log2_positive((o11_f / r1_f) / (o21 as f64 / r2_f))
     } else {
         None
     };
@@ -659,9 +744,9 @@ fn collocation_row(
     ConcordanceCollocateRow {
         surface,
         o11,
-        o12: o12_i,
-        o21: o21_i,
-        o22: o22_i,
+        o12,
+        o21,
+        o22,
         collocate_frequency,
         position_counts,
         mi,
@@ -669,7 +754,6 @@ fn collocation_row(
         t_score,
         z_score,
         g2,
-        log_dice,
         log_ratio,
     }
 }
@@ -684,7 +768,6 @@ fn collocation_score_for_measure(
         ConcordanceCollocationMeasure::TScore => row.t_score,
         ConcordanceCollocationMeasure::ZScore => row.z_score,
         ConcordanceCollocationMeasure::G2 => row.g2,
-        ConcordanceCollocationMeasure::LogDice => row.log_dice,
         ConcordanceCollocationMeasure::LogRatio => row.log_ratio,
     }
 }
@@ -947,18 +1030,16 @@ impl NumericCollocationBuilder {
                     "collocation frequency overflow".to_string(),
                 ))
             })?;
-        self.n += 1;
         Ok(id)
     }
 
     fn add_window_candidate(
         &mut self,
         symbol_id: u32,
-        side: CollocationWindowSide,
-        distance: usize,
+        distances: CollocationDistances,
         query_key_set: &HashSet<String>,
     ) -> Result<(), ConcordanceError> {
-        self.r1.add(side, distance, 1);
+        self.r1.add(distances);
         if query_key_set.contains(&self.symbols[symbol_id as usize]) {
             return Ok(());
         }
@@ -982,7 +1063,7 @@ impl NumericCollocationBuilder {
         self.candidate_counts
             .entry(symbol_id)
             .or_default()
-            .add(side, distance, 1);
+            .add(distances);
         if self.candidate_counts.len() > self.peak_candidate_entries {
             self.peak_candidate_entries = self.candidate_counts.len();
         }
@@ -1056,119 +1137,87 @@ fn aggregate_collocation_document_streaming(
 ) -> Result<(), ConcordanceError> {
     let document_id = u32::try_from(document.document_index)
         .map_err(|_| ConcordanceError::InvalidDocumentIdentity)?;
-    let mut buffer = VecDeque::<u32>::new();
-    let mut buffer_start = 0usize;
-    let mut total_tokens = 0usize;
-    let mut next_candidate = 0usize;
+    let mut window = StreamingCollocationWindow {
+        node_length: query_keys.len(),
+        ..Default::default()
+    };
     visit_tokens(&document.text, document_id, tokenization_config, |token| {
         if !token.counts_as_word() {
             return Ok(());
         }
         let key = concordance_key(token.surface, case_sensitive);
         let symbol_id = builder.record_token(&key)?;
-        buffer.push_back(symbol_id);
-        total_tokens += 1;
-        while next_candidate
-            .checked_add(query_keys.len())
-            .and_then(|end| end.checked_add(CONCORDANCE_COLLOCATION_MAX_SPAN))
-            .is_some_and(|ready| ready <= total_tokens)
-        {
-            process_streaming_collocation_candidate(
-                builder,
-                &buffer,
-                buffer_start,
-                total_tokens,
-                next_candidate,
-                query_keys,
-                query_key_set,
-            )?;
-            next_candidate += 1;
-            let keep_from = next_candidate.saturating_sub(CONCORDANCE_COLLOCATION_MAX_SPAN);
-            while buffer_start < keep_from {
-                buffer.pop_front();
-                buffer_start += 1;
-            }
+        window.tokens.push_back(symbol_id);
+        if window.ends_with(query_keys, &builder.symbols) {
+            builder.f_node += 1;
+            builder.check_cancelled()?;
+            window.starts.push_back(window.end() - window.node_length);
+        }
+        // The first token waits until every occurrence that can reach it has been seen.
+        while window.tokens.len() >= CONCORDANCE_COLLOCATION_MAX_SPAN + window.node_length {
+            window.count_first_token(builder, query_key_set)?;
         }
         Ok::<(), ConcordanceError>(())
     })?;
-    while next_candidate
-        .checked_add(query_keys.len())
-        .is_some_and(|end| end <= total_tokens)
-    {
-        process_streaming_collocation_candidate(
-            builder,
-            &buffer,
-            buffer_start,
-            total_tokens,
-            next_candidate,
-            query_keys,
-            query_key_set,
-        )?;
-        next_candidate += 1;
-        let keep_from = next_candidate.saturating_sub(CONCORDANCE_COLLOCATION_MAX_SPAN);
-        while buffer_start < keep_from {
-            buffer.pop_front();
-            buffer_start += 1;
+    while !window.tokens.is_empty() {
+        window.count_first_token(builder, query_key_set)?;
+    }
+    Ok(())
+}
+
+/// The latest tokens of a text that is read once, with the occurrences of the query near them.
+#[derive(Default)]
+struct StreamingCollocationWindow {
+    node_length: usize,
+    tokens: VecDeque<u32>,
+    /// Position in the text of the first token held.
+    first: usize,
+    /// Starts of the occurrences after the first token held.
+    starts: VecDeque<usize>,
+    /// End of the latest occurrence that starts at or before the first token held.
+    previous_end: Option<usize>,
+}
+
+impl StreamingCollocationWindow {
+    fn end(&self) -> usize {
+        self.first + self.tokens.len()
+    }
+
+    fn ends_with(&self, query_keys: &[String], symbols: &[String]) -> bool {
+        self.tokens.len() >= query_keys.len()
+            && self
+                .tokens
+                .iter()
+                .rev()
+                .zip(query_keys.iter().rev())
+                .all(|(id, key)| symbols[*id as usize] == *key)
+    }
+
+    /// Takes the first token out and counts it, unless it belongs to an occurrence.
+    fn count_first_token(
+        &mut self,
+        builder: &mut NumericCollocationBuilder,
+        query_key_set: &HashSet<String>,
+    ) -> Result<(), ConcordanceError> {
+        let Some(symbol_id) = self.tokens.pop_front() else {
+            return Ok(());
+        };
+        let index = self.first;
+        self.first += 1;
+        if self.starts.front() == Some(&index) {
+            self.starts.pop_front();
+            self.previous_end = Some(index + self.node_length);
+        }
+        if self.previous_end.is_some_and(|end| index < end) {
+            return Ok(());
+        }
+        builder.n += 1;
+        match CollocationDistances::between(index, self.previous_end, self.starts.front().copied())
+        {
+            Some(distances) => builder.add_window_candidate(symbol_id, distances, query_key_set),
+            None => Ok(()),
         }
     }
-    Ok(())
-}
-
-fn process_streaming_collocation_candidate(
-    builder: &mut NumericCollocationBuilder,
-    buffer: &VecDeque<u32>,
-    buffer_start: usize,
-    total_tokens: usize,
-    token_index: usize,
-    query_keys: &[String],
-    query_key_set: &HashSet<String>,
-) -> Result<(), ConcordanceError> {
-    let node_end = token_index + query_keys.len();
-    let node_matches = (token_index..node_end).zip(query_keys).all(|(index, key)| {
-        collocation_buffer_symbol(buffer, buffer_start, index)
-            .is_some_and(|id| builder.symbols[id as usize] == *key)
-    });
-    if !node_matches {
-        return Ok(());
-    }
-    builder.f_node += 1;
-    builder.check_cancelled()?;
-    let left_start = token_index.saturating_sub(CONCORDANCE_COLLOCATION_MAX_SPAN);
-    for index in left_start..token_index {
-        let id = collocation_buffer_symbol(buffer, buffer_start, index)
-            .ok_or(ConcordanceError::InvalidHitIdentity)?;
-        builder.add_window_candidate(
-            id,
-            CollocationWindowSide::Left,
-            token_index - index,
-            query_key_set,
-        )?;
-    }
-    let right_end = node_end
-        .saturating_add(CONCORDANCE_COLLOCATION_MAX_SPAN)
-        .min(total_tokens);
-    for index in node_end..right_end {
-        let id = collocation_buffer_symbol(buffer, buffer_start, index)
-            .ok_or(ConcordanceError::InvalidHitIdentity)?;
-        builder.add_window_candidate(
-            id,
-            CollocationWindowSide::Right,
-            index - node_end + 1,
-            query_key_set,
-        )?;
-    }
-    Ok(())
-}
-
-fn collocation_buffer_symbol(
-    buffer: &VecDeque<u32>,
-    buffer_start: usize,
-    absolute_index: usize,
-) -> Option<u32> {
-    absolute_index
-        .checked_sub(buffer_start)
-        .and_then(|index| buffer.get(index))
-        .copied()
 }
 
 /// Counts collocate candidates around every concordance hit in the selected documents.
@@ -1311,6 +1360,7 @@ fn finalise_indexed_collocation_candidates(
         counts: source_counts,
         r1,
         f_node,
+        node_tokens,
         candidates_visited,
         peak_candidate_entries,
         peak_projected_bytes,
@@ -1395,7 +1445,7 @@ fn finalise_indexed_collocation_candidates(
             candidate_counts,
             collocate_frequencies,
             r1,
-            n: selected_tokens,
+            n: selected_tokens - node_tokens,
             f_node,
         },
         stats,
@@ -1488,97 +1538,39 @@ fn aggregate_concordance_collocations_index_with_limits(
         tokenization_config,
     )
     .map_err(collocation_error_from_surface_index)?;
-    let selected_document_ids = if query.selection.all_documents {
-        let excluded = query
-            .selection
-            .excluded_ids
-            .iter()
-            .copied()
-            .collect::<HashSet<_>>();
-        store
-            .indexed_documents()
-            .filter(|document| !excluded.contains(&document.document_id))
-            .map(|document| document.document_id)
-            .collect::<HashSet<_>>()
-    } else {
-        let requested = query.selection.ids.iter().copied().collect::<HashSet<_>>();
-        store
-            .indexed_documents()
-            .filter(|document| requested.contains(&document.document_id))
-            .map(|document| document.document_id)
-            .collect::<HashSet<_>>()
-    };
+    let selected_document_ids = selected_indexed_document_ids(store, &query.selection);
     let selected_tokens = store
         .indexed_documents()
         .filter(|document| selected_document_ids.contains(&document.document_id))
         .map(|document| document.token_count as u64)
         .sum();
     let signature_bytes = signature.query.len() as u64;
-    let mut candidates = IndexedCollocationCandidates {
-        peak_projected_bytes: indexed_candidate_discovery_bytes(signature_bytes, 0),
-        ..Default::default()
+    let mut windows = IndexedCollocationWindows {
+        store,
+        query_symbol_ids: query_key_set
+            .iter()
+            .filter_map(|key| store.concordance_symbol_id(key, query.case_sensitive))
+            .collect(),
+        case_sensitive: query.case_sensitive,
+        candidates: IndexedCollocationCandidates {
+            peak_projected_bytes: indexed_candidate_discovery_bytes(signature_bytes, 0),
+            ..Default::default()
+        },
+        signature_bytes,
+        limits,
+        cancellation: &cancellation,
+        document_id: None,
+        records: &[],
+        previous_end: None,
     };
-
     visit_index_query_hits(store, &index_query, |hit| {
-        if candidates.f_node.is_multiple_of(1_024) && cancellation.is_cancelled() {
-            return Err(ConcordanceError::Index(SurfaceIndexError::Cancelled));
+        if selected_document_ids.contains(&hit.document_id) {
+            windows.add_hit(hit)?;
         }
-        if !selected_document_ids.contains(&hit.document_id) {
-            return Ok(());
-        }
-        candidates.f_node = candidates.f_node.saturating_add(1);
-        let records = store
-            .records_for_document(hit.document_id)
-            .ok_or_else(|| collocation_inconsistent_index_error(&hit))?;
-        let node_end = hit
-            .token_ordinal_in_document
-            .checked_add(hit.node_token_length)
-            .ok_or_else(|| collocation_inconsistent_index_error(&hit))?;
-        if hit.node_token_length == 0 || node_end > records.len() {
-            return Err(collocation_inconsistent_index_error(&hit));
-        }
-
-        let left_start = hit
-            .token_ordinal_in_document
-            .saturating_sub(CONCORDANCE_COLLOCATION_MAX_SPAN);
-        add_collocation_window_record_ids(
-            store,
-            records,
-            CollocationWindow {
-                start: left_start,
-                end: hit.token_ordinal_in_document,
-                node_edge: hit.token_ordinal_in_document,
-                side: CollocationWindowSide::Left,
-            },
-            &query_key_set,
-            query.case_sensitive,
-            &mut candidates,
-            signature_bytes,
-            limits,
-            &cancellation,
-        )?;
-
-        let right_end = node_end
-            .saturating_add(CONCORDANCE_COLLOCATION_MAX_SPAN)
-            .min(records.len());
-        add_collocation_window_record_ids(
-            store,
-            records,
-            CollocationWindow {
-                start: node_end,
-                end: right_end,
-                node_edge: node_end,
-                side: CollocationWindowSide::Right,
-            },
-            &query_key_set,
-            query.case_sensitive,
-            &mut candidates,
-            signature_bytes,
-            limits,
-            &cancellation,
-        )?;
         Ok(())
     })?;
+    windows.finish_document()?;
+    let candidates = windows.candidates;
     finalise_indexed_collocation_candidates(
         store,
         signature,
@@ -1605,14 +1597,15 @@ where
     Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
     Progress: FnMut(crate::analysis::ConcordanceProgress),
 {
-    let (store, index_rebuilt) = context.index_store_for_provider(
+    let (index, index_rebuilt) = context.index_for_provider(
         document_slots,
         tokenization_config,
+        cancellation,
         resolve,
         report_progress,
     )?;
     let (aggregate, _stats) = aggregate_concordance_collocations_index(
-        store,
+        index.store(),
         query,
         tokenization_config,
         cancellation.clone(),
@@ -1682,9 +1675,7 @@ fn collocation_error_from_surface_index(error: SurfaceIndexError) -> Concordance
     }
 }
 
-fn collocation_inconsistent_index_error(
-    hit: &crate::analysis::concordance::index::SurfaceIndexHit,
-) -> ConcordanceError {
+fn collocation_inconsistent_index_error(hit: &SurfaceIndexHit) -> ConcordanceError {
     ConcordanceError::Index(SurfaceIndexError::InconsistentStore {
         document_id: hit.document_id,
         token_ordinal_in_document: hit.token_ordinal_in_document,

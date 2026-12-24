@@ -4,12 +4,25 @@ use corpuswright_core::preparation::cleaning::{PdfOcrQuality, PdfTextSource};
 use corpuswright_core::sources::pdf::PdfPageRangeResult;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::RwLock;
+use std::sync::{Mutex, MutexGuard, RwLock, TryLockError};
 
 const PDF_PAGE_RANGE_CACHE_RESOURCE: &str = "PDF page-range cache";
 
 pub(crate) struct PdfIntakeState {
     pub(crate) cancel: ActiveCancellation,
+    pub(crate) extraction: Mutex<()>,
+}
+
+impl PdfIntakeState {
+    /// Allows one extraction at a time. An extraction that panicked leaves nothing
+    /// to repair, so it does not prevent the next one.
+    pub(crate) fn start_extraction(&self) -> Result<MutexGuard<'_, ()>, String> {
+        match self.extraction.try_lock() {
+            Ok(job) => Ok(job),
+            Err(TryLockError::Poisoned(poisoned)) => Ok(poisoned.into_inner()),
+            Err(TryLockError::WouldBlock) => Err("PDF extraction is already running.".to_string()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

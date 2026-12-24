@@ -19,6 +19,36 @@ const desktopRoot = path.resolve(scriptDir, "..");
 const themesPath = path.join(desktopRoot, "src/styles/foundations/themes.css");
 const palettesPath = path.join(desktopRoot, "src/styles/foundations/figure-palettes.css");
 
+const corpusChecks = [
+  ...["ink", "text", "placeholder", "accent"].map(role => ({
+    label: `corpus ${role} on the dark area`, fg: `--cw-corpus-field-${role}`, bg: "--cw-corpus-field", min: 4.5,
+  })),
+  { label: "corpus search field line", fg: "--cw-corpus-field-line", bg: "--cw-corpus-field", min: 2 },
+  { label: "corpus map label", fg: "--cw-corpus-map-label", bg: "--cw-corpus-field", min: 4.5 },
+  { label: "corpus map word", fg: "--cw-corpus-map-word", bg: "--cw-corpus-field", min: 4.5 },
+  { label: "corpus point information", fg: "--cw-corpus-tip-ink", bg: "--cw-corpus-tip", min: 4.5 },
+  ...["ink", "soft", "accent", "quality", "length", "vocabulary", "frequency", "dispersion", "exclusion"].map(role => ({
+    label: `corpus ${role} on the page`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-surface", min: 4.5,
+  })),
+  ...["ink", "soft", "accent", "exclusion"].map(role => ({
+    label: `corpus ${role} on a hovered row`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-wash", min: 4.5,
+  })),
+  ...["ink", "soft", "accent"].map(role => ({
+    label: `corpus ${role} on a chosen control`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-accent-wash", min: 4.5,
+  })),
+  { label: "word that filters the lines", fg: "--cw-corpus-exclusion", bg: "--cw-corpus-exclusion-wash", min: 4.5 },
+  ...["ink", "soft"].map(role => ({
+    label: `corpus ${role} on a pressed heading`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-hold", min: 4.5,
+  })),
+  { label: "corpus button text", fg: "--cw-corpus-surface", bg: "--cw-corpus-accent", min: 4.5 },
+  ...Array.from({ length: 10 }, (_, step) => ({
+    label: `corpus map colour ${step}`, fg: `--cw-corpus-map-${step}`, bg: "--cw-corpus-field", min: 3,
+  })),
+  ...Array.from({ length: 10 }, (_, step) => ({
+    label: `corpus DP colour ${step}`, fg: `--cw-corpus-dispersion-${step}`, bg: "--cw-corpus-surface", min: 3,
+  })),
+];
+
 export const contrastChecks = [
   { label: "main text on app background", fg: "--text-color", bg: "--bg-color", min: 4.5 },
   { label: "main text on panel", fg: "--text-color", bg: "--panel-bg", min: 4.5 },
@@ -65,11 +95,21 @@ export const contrastChecks = [
   })),
 ];
 
-const navigationChecks = ["bg", "hover", "selected", "selected-hover"].flatMap(ground => [
-  { label: `navigation text on ${ground}`, fg: "--cw-navigation-text", bg: `--cw-navigation-${ground}`, min: 4.5 },
-  { label: `navigation secondary text on ${ground}`, fg: "--cw-navigation-muted", bg: `--cw-navigation-${ground}`, min: 4.5 },
-  { label: `navigation focus on ${ground}`, fg: "--cw-navigation-focus", bg: `--cw-navigation-${ground}`, min: 3 },
-]);
+const frameChecks = [
+  ...["name", "control", "view", "view-active", "unavailable"].map(role => ({
+    label: `frame ${role} on the bar`, fg: `--cw-frame-${role}`, bg: "--cw-frame-bar", min: 4.5,
+  })),
+  { label: "frame control in use", fg: "--cw-frame-control-active", bg: "--cw-frame-control-active-surface", min: 4.5 },
+  { label: "line under the current view", fg: "--cw-frame-current-line", bg: "--cw-frame-bar", min: 3 },
+  { label: "focus on the bar", fg: "--cw-frame-focus", bg: "--cw-frame-bar", min: 3 },
+  ...["menu", "menu-hover"].flatMap(ground => [
+    { label: `frame menu text on ${ground}`, fg: "--cw-frame-menu-text", bg: `--cw-frame-${ground}`, min: 4.5 },
+    { label: `frame menu focus on ${ground}`, fg: "--cw-frame-menu-focus", bg: `--cw-frame-${ground}`, min: 3 },
+  ]),
+  { label: "frame menu secondary text", fg: "--cw-frame-menu-muted", bg: "--cw-frame-menu", min: 4.5 },
+  { label: "frame menu secondary text on menu-hover", fg: "--cw-frame-menu-muted", bg: "--cw-frame-menu-hover", min: 4.5 },
+  { label: "chosen texts on the bar", fg: "--cw-frame-bar", bg: "--cw-frame-current-line", min: 4.5 },
+];
 
 const componentChecks = [
   { label: "node ink", fg: "--cw-node-ink", bg: "--cw-node-bg", min: 4.5 },
@@ -82,7 +122,7 @@ const componentChecks = [
   { label: "warning ink", fg: "--cw-warning-text", bg: "--cw-warning-bg", bgBase: "--panel-bg", min: 4.5 },
   { label: "danger ink in a status", fg: "--cw-danger-text", bg: "--cw-danger-bg-subtle", bgBase: "--panel-bg", min: 4.5 },
   { label: "accent ink on hover", fg: "--cw-accent-ink", bg: "--cw-interaction-bg-hover", min: 4.5 },
-  { label: "project path", fg: "--cw-text-metadata", bg: "--cw-header-bg", min: 4.5 },
+  { label: "number of a file", fg: "--cw-text-metadata", bg: "--bg-color", min: 4.5 },
   { label: "field boundary on app", fg: "--cw-field-border", bg: "--bg-color", min: 3 },
   { label: "field boundary on panel", fg: "--cw-field-border", bg: "--panel-bg", min: 3 },
 ];
@@ -108,42 +148,19 @@ const wrightChecks = [
   { label: "primary text during hover", fg: "--color-on-accent", bg: "--color-accent-hover", min: 4.5 },
 ];
 
-const paletteRoleTokens = {
-  theme: [
-    "--cw-plot-point", "--cw-theme-plot-model-fit", "--cw-theme-plot-statistical-reference", "--cw-theme-plot-target",
-    "--cw-viz-overlay-strong", "--cw-danger-text",
-    "--cw-viz-overlay",
-    "--cw-viz-density-8", "--cw-plot-ramp-0", "--cw-plot-ramp-4",
-    "--cw-theme-plot-coverage-trajectory",
-  ],
-  colorBlind: [
-    "--cw-plot-point", "--cw-theme-plot-model-fit", "--cw-theme-plot-statistical-reference", "--cw-theme-plot-target",
-    "--cw-viz-overlay-strong", "--cw-danger-text",
-    "--cw-viz-overlay",
-    "--cw-viz-density-8", "--cw-plot-ramp-0", "--cw-plot-ramp-4",
-    "--cw-theme-plot-coverage-trajectory",
-  ],
-  monochrome: [
-    "--text-color", "--text-color", "--text-muted", "--text-color",
-    "--text-color", "--text-color",
-    "--text-color",
-    "--text-color", "--text-muted", "--text-color",
-    "--text-color",
-  ],
-};
-
-const paletteRoleLabels = [
-  "observed", "model fit", "statistical reference", "selected target", "selected", "attention",
-  "witness",
-  "density high", "composition low", "composition high",
-  "coverage trajectory",
-];
-
-const paletteChecks = Object.entries(paletteRoleTokens).flatMap(([mode, tokens]) =>
-  tokens.map((fg, index) => ({
-    label: `${mode}: ${paletteRoleLabels[index]}`, fg, bg: "--panel-bg", min: 3,
-  })),
-);
+const paletteChecks = [
+  ["observed", "--cw-plot-point"],
+  ["model fit", "--cw-theme-plot-model-fit"],
+  ["statistical reference", "--cw-theme-plot-statistical-reference"],
+  ["selected target", "--cw-theme-plot-target"],
+  ["selected", "--cw-viz-overlay-strong"],
+  ["attention", "--cw-danger-text"],
+  ["witness", "--cw-viz-overlay"],
+  ["density high", "--cw-viz-density-8"],
+  ["composition low", "--cw-plot-ramp-0"],
+  ["composition high", "--cw-plot-ramp-4"],
+  ["coverage trajectory", "--cw-theme-plot-coverage-trajectory"],
+].map(([role, fg]) => ({ label: `figure: ${role}`, fg, bg: "--panel-bg", min: 3 }));
 
 function measureContrast(declarations, { fg, bg, bgBase }) {
   const background = opaqueTokenColour(bg, declarations, bgBase);
@@ -196,13 +213,9 @@ const KWIC_SORT_TOKENS = [
   ["--cw-kwic-sort-3", "KWIC Sort 3"],
 ];
 
-function extractPaletteModeDeclarations(figurePaletteSource) {
+function extractFigureRoleDeclarations(figurePaletteSource) {
   const blocks = findTopLevelCssBlocks(figurePaletteSource);
-  return {
-    theme: parseDeclarations(blocks.find(block => block.selector.includes(".cw-overview-figure"))?.body ?? ""),
-    colorBlind: parseDeclarations(blocks.find(block => block.selector.includes('[data-figure-palette="colorBlind"]'))?.body ?? ""),
-    monochrome: parseDeclarations(blocks.find(block => block.selector.includes('[data-figure-palette="monochrome"]'))?.body ?? ""),
-  };
+  return parseDeclarations(blocks.find(block => block.selector.includes(".cw-overview-figure"))?.body ?? "");
 }
 
 function colourKey(colour) {
@@ -237,10 +250,10 @@ function isMonotonicLightness(colours, direction = "either") {
 }
 
 function measureAnalyticalScales(themes, figurePaletteSource) {
-  const paletteModes = extractPaletteModeDeclarations(figurePaletteSource);
+  const figureRoles = extractFigureRoleDeclarations(figurePaletteSource);
   const failures = [];
   const reportRows = [];
-  let densityModeChecks = 0;
+  let densityChecks = 0;
   let witnessChromaticChecks = 0;
   let themeRampChecks = 0;
   let wrightSeparationChecks = 0;
@@ -250,52 +263,47 @@ function measureAnalyticalScales(themes, figurePaletteSource) {
     const panelLightness = rgbToLab(panel).l;
     const expectedDensityDirection = panelLightness >= 50 ? "decreasing" : "increasing";
 
-    for (const mode of ["theme", "colorBlind", "monochrome"]) {
-      const effective = new Map([
-        ...theme.declarations,
-        ...paletteModes.theme,
-        ...paletteModes[mode],
-      ]);
-      const densities = DENSITY_TOKENS.map(token => colourForToken(token, effective));
-      const lightnesses = densities.map(colour => rgbToLab(colour).l);
-      const monotonic = isMonotonicLightness(densities, expectedDensityDirection);
-      const span = Math.abs(lightnesses[8] - lightnesses[0]);
-      const adjacentMin = minAdjacentDeltaE(densities);
-      const stop0Distance = deltaE76(densities[0], panel);
-      densityModeChecks += 1;
+    const effective = new Map([
+      ...theme.declarations,
+      ...figureRoles,
+    ]);
+    const densities = DENSITY_TOKENS.map(token => colourForToken(token, effective));
+    const lightnesses = densities.map(colour => rgbToLab(colour).l);
+    const monotonic = isMonotonicLightness(densities, expectedDensityDirection);
+    const span = Math.abs(lightnesses[8] - lightnesses[0]);
+    const adjacentMin = minAdjacentDeltaE(densities);
+    const stop0Distance = deltaE76(densities[0], panel);
+    densityChecks += 1;
 
-      if (!monotonic) {
-        failures.push(`${theme.id} (${mode}): density ramp L* must be strictly ${expectedDensityDirection} from panel L*=${panelLightness.toFixed(1)}`);
-      }
-      if (span < 60) {
-        failures.push(`${theme.id} (${mode}): density ramp L* span is ${span.toFixed(1)}, expected at least 60`);
-      }
-      if (adjacentMin < 6) {
-        failures.push(`${theme.id} (${mode}): density ramp minimum adjacent deltaE76 is ${adjacentMin.toFixed(2)}, expected at least 6`);
-      }
-      if (stop0Distance > 10) {
-        failures.push(`${theme.id} (${mode}): density stop 0 is deltaE76 ${stop0Distance.toFixed(2)} from panel, expected at most 10`);
-      }
-      reportRows.push({
-        themeId: theme.id,
-        label: `density (${mode})`,
-        value: `span ${span.toFixed(1)}, adj >= ${adjacentMin.toFixed(1)}, d0 ${stop0Distance.toFixed(1)}`,
-      });
-
-      if (mode !== "monochrome") {
-        const witness = colourForToken("--cw-plot-witness", effective);
-        const witnessMin = Math.min(...densities.map(density => deltaE76(witness, density)));
-        witnessChromaticChecks += 1;
-        if (witnessMin < 40) {
-          failures.push(`${theme.id} (${mode}): plane witness minimum deltaE76 from density stops is ${witnessMin.toFixed(2)}, expected at least 40`);
-        }
-        reportRows.push({
-          themeId: theme.id,
-          label: `witness vs density (${mode})`,
-          value: `min deltaE76 ${witnessMin.toFixed(1)}`,
-        });
-      }
+    if (!monotonic) {
+      failures.push(`${theme.id}: density ramp L* must be strictly ${expectedDensityDirection} from panel L*=${panelLightness.toFixed(1)}`);
     }
+    if (span < 60) {
+      failures.push(`${theme.id}: density ramp L* span is ${span.toFixed(1)}, expected at least 60`);
+    }
+    if (adjacentMin < 6) {
+      failures.push(`${theme.id}: density ramp minimum adjacent deltaE76 is ${adjacentMin.toFixed(2)}, expected at least 6`);
+    }
+    if (stop0Distance > 10) {
+      failures.push(`${theme.id}: density stop 0 is deltaE76 ${stop0Distance.toFixed(2)} from panel, expected at most 10`);
+    }
+    reportRows.push({
+      themeId: theme.id,
+      label: "density",
+      value: `span ${span.toFixed(1)}, adj >= ${adjacentMin.toFixed(1)}, d0 ${stop0Distance.toFixed(1)}`,
+    });
+
+    const witness = colourForToken("--cw-plot-witness", effective);
+    const witnessMin = Math.min(...densities.map(density => deltaE76(witness, density)));
+    witnessChromaticChecks += 1;
+    if (witnessMin < 40) {
+      failures.push(`${theme.id}: plane witness minimum deltaE76 from density stops is ${witnessMin.toFixed(2)}, expected at least 40`);
+    }
+    reportRows.push({
+      themeId: theme.id,
+      label: "witness vs density",
+      value: `min deltaE76 ${witnessMin.toFixed(1)}`,
+    });
 
     const frequency = FREQUENCY_TOKENS.map(token => colourForToken(token, theme.declarations));
     const frequencyDistinct = new Set(frequency.map(colourKey)).size;
@@ -376,7 +384,7 @@ function measureAnalyticalScales(themes, figurePaletteSource) {
     failures,
     reportRows,
     counts: {
-      densityModeChecks,
+      densityChecks,
       witnessChromaticChecks,
       themeRampChecks,
       wrightSeparationChecks,
@@ -395,12 +403,20 @@ const palettesModule = graph.modules.find(module => module.path === palettesPath
 if (!palettesModule) throw new Error("The style graph does not import foundations/figure-palettes.css");
 const wrightModule = graph.modules.find(module => module.path.endsWith("/foundations/wright-tokens.css"));
 if (!wrightModule) throw new Error("The style graph does not import the Wright token source");
-const themes = resolveCompleteThemes(themesModule.contents, wrightModule.contents);
+const frameModule = graph.modules.find(module => module.path.endsWith("/foundations/frame-colours.css"));
+if (!frameModule) throw new Error("The style graph does not import foundations/frame-colours.css");
+const corpusModule = graph.modules.find(module => module.path.endsWith("/foundations/corpus-colours.css"));
+if (!corpusModule) throw new Error("The style graph does not import foundations/corpus-colours.css");
+const themes = resolveCompleteThemes(
+  themesModule.contents,
+  [wrightModule, frameModule, corpusModule].map(module => module.contents).join("\n"),
+);
 const failures = [];
 if (themes.length !== 4) failures.push(`expected exactly 4 complete themes, found ${themes.length}`);
 if (contrastChecks.length !== 44) failures.push(`expected exactly 44 contrast checks, found ${contrastChecks.length}`);
 failures.push(...validateThemeContrast(themes));
-failures.push(...validateThemeContrast(themes, navigationChecks));
+failures.push(...validateThemeContrast(themes, frameChecks));
+failures.push(...validateThemeContrast(themes, corpusChecks));
 failures.push(...validateThemeContrast(themes, componentChecks));
 failures.push(...validateThemeContrast(themes, paletteChecks));
 failures.push(...validateThemeContrast(themes.filter(theme => theme.id.startsWith("wright-")), wrightChecks));
@@ -413,16 +429,16 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`Theme contrast check passed for exactly ${themes.length} complete themes (${contrastChecks.length} base checks and ${Object.keys(paletteRoleTokens).length * paletteRoleLabels.length} theme × palette role checks each).`);
-console.log(`Each theme passed ${navigationChecks.length} navigation and ${componentChecks.length} component pairings.`);
+console.log(`Theme contrast check passed for exactly ${themes.length} complete themes (${contrastChecks.length} base checks and ${paletteChecks.length} figure role checks each).`);
+console.log(`Each theme passed ${frameChecks.length} frame, ${corpusChecks.length} corpus and ${componentChecks.length} component pairings.`);
 console.log(`Wright passed ${wrightChecks.length} additional pairings per variant.`);
-console.log(`Analytical scale checks passed (${analytical.counts.densityModeChecks} theme × mode density checks, ${analytical.counts.witnessChromaticChecks} chromatic witness checks, ${analytical.counts.themeRampChecks} theme ramp/track checks, ${analytical.counts.wrightSeparationChecks} Wright separation/monotonicity checks).`);
+console.log(`Analytical scale checks passed (${analytical.counts.densityChecks} density checks, ${analytical.counts.witnessChromaticChecks} chromatic witness checks, ${analytical.counts.themeRampChecks} theme ramp/track checks, ${analytical.counts.wrightSeparationChecks} Wright separation/monotonicity checks).`);
 
 if (process.argv.includes("--report")) {
   const names = themes.map(theme => theme.id);
   console.log(`\n| Pairing | Ink / ground | Minimum | ${names.join(" | ")} |`);
   console.log(`|---|---|---:|${names.map(() => "---:").join("|")}|`);
-  const sharedChecks = [...contrastChecks, ...navigationChecks, ...componentChecks, ...paletteChecks];
+  const sharedChecks = [...contrastChecks, ...frameChecks, ...corpusChecks, ...componentChecks, ...paletteChecks];
   for (const check of [...sharedChecks, ...wrightChecks]) {
     const ratios = themes.map(theme => {
       if (wrightChecks.includes(check) && !theme.id.startsWith("wright-")) return "—";

@@ -1,6 +1,6 @@
 use super::*;
 use crate::analysis::concordance::index::{
-    InMemoryIndexStore, IndexStore, SurfaceIndexDocumentInput, SurfaceIndexError,
+    InMemoryIndexStore, IndexStore, SurfaceIndexDocumentInput,
 };
 use crate::analysis::test_support::*;
 use crate::sources::decode::{DecodeStrategy, SourceEncoding, decode_source_bytes};
@@ -859,26 +859,19 @@ fn million_hit_query_retains_and_materialises_only_requested_page() {
 }
 
 #[test]
-fn retained_sort_depth_above_budget_is_a_typed_error() {
+fn a_page_beyond_the_last_line_is_empty_in_every_route() {
     let documents = vec![concordance_document(0, "a.txt", "alpha beta alpha")];
     let mut query = parity_concordance_query("alpha", false);
     query.sort_keys = vec![ConcordanceSortKey::Left1];
     query.offset = 100_000;
-    query.limit = 500;
-    let mut context = ConcordanceSearchContext::default();
+    for backend in [ConcordanceBackend::Scan, ConcordanceBackend::Index] {
+        let mut context = ConcordanceSearchContext::default();
+        let routed = routed_concordance_for(&documents, &query, &mut context, backend).unwrap();
 
-    assert!(matches!(
-        search_concordance_documents_routed(
-            &documents,
-            &query,
-            &TokenizationConfig::default(),
-            &mut context,
-            ConcordanceBackend::Scan,
-        ),
-        Err(ConcordanceError::Index(
-            SurfaceIndexError::RetainedSortDepthExceedsQueryBudget { .. }
-        ))
-    ));
+        assert_eq!(routed.result.total_hits, 2);
+        assert_eq!(routed.result.offset, 2);
+        assert!(included_rows(&routed.result).is_empty());
+    }
 }
 
 #[test]
@@ -1400,6 +1393,7 @@ fn benchmark_concordance_scale() {
         context_filter: None,
         context_filter_direction:
             crate::analysis::concordance::ConcordanceContextFilterDirection::Both,
+        context_filter_window_tokens: None,
         sort_keys: vec![ConcordanceSortKey::Node],
         window_tokens: 5,
         offset: 0,
@@ -1445,7 +1439,7 @@ fn benchmark_concordance_scale() {
         min_cooccurrence: 1,
         min_collocate_frequency: 1,
         hide_stopwords: false,
-        sort_measure: crate::analysis::collocation::ConcordanceCollocationMeasure::LogDice,
+        sort_measure: crate::analysis::collocation::ConcordanceCollocationMeasure::G2,
         sort_key: crate::analysis::collocation::ConcordanceCollocationSortKey::Association,
         sort_direction: crate::analysis::frequency::SortDirection::Desc,
         limit: 100,

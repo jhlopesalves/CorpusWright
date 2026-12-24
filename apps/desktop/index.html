@@ -15,30 +15,27 @@
         const raw = localStorage.getItem("corpuswright.appearance.v1");
         if (!raw) return;
         const preference = JSON.parse(raw);
-        const family = preference.themeFamilyId === "high-contrast"
-          || (!preference.themeFamilyId && preference.themeId === "high-contrast")
+        const legacy = "themeFamilyId" in preference || "themeId" in preference || "fontSize" in preference;
+        const family = (legacy ? preference.themeFamilyId === "high-contrast" ||
+          preference.themeId === "high-contrast" : preference.contrast === "high")
           ? "high-contrast" : "wright";
         const legacyLightIds = [
           "light", "repository-light", "solar-paper", "graphite-day", "retro-paper",
           "sepia-reading", "moss-day", "clear-day", "spectrum-paper", "cloud-desk",
           "amber-paper", "mineral-chalk", "studio-light"
         ];
-        let savedVariant = preference.themeVariant;
-        if (savedVariant !== "light" && savedVariant !== "dark") {
-          savedVariant = !preference.themeFamilyId
-            ? (legacyLightIds.includes(preference.themeId) ? "light" : "dark")
-            : variant;
-        }
-        root.dataset.theme = `${family}-${savedVariant}`;
-
-        if (typeof preference.fontFamily === "string") {
-          root.style.setProperty("--cw-font-reading", preference.fontFamily);
-        }
-        if (typeof preference.monoFontFamily === "string") {
-          root.style.setProperty("--cw-font-mono", preference.monoFontFamily);
-        }
-        if (Number.isFinite(preference.fontSize)) {
-          const fontSize = Math.min(20, Math.max(12, Math.round(preference.fontSize)));
+        const legacyDarkIds = [
+          "dark", "repository-dark", "solar-night", "graphite-desk", "retro-console",
+          "high-contrast", "moss-desk", "clear-night", "spectrum-ink", "cloud-night",
+          "ink-amber", "mineral-slate", "studio-dark"
+        ];
+        const mode = legacy ? preference.themeVariant ??
+          (legacyLightIds.includes(preference.themeId) ? "light" :
+            legacyDarkIds.includes(preference.themeId) ? "dark" : "system") : preference.theme;
+        root.dataset.theme = `${family}-${mode === "light" || mode === "dark" ? mode : variant}`;
+        const size = legacy ? preference.fontSize : preference.size;
+        if (Number.isFinite(size)) {
+          const fontSize = Math.min(20, Math.max(12, Math.round(size)));
           root.style.setProperty("--cw-font-size-base", `${fontSize}px`);
           root.style.setProperty("--cw-font-scale", String(fontSize / 16));
         }
@@ -52,1483 +49,173 @@
 
 <body>
   <div id="app">
-    <nav class="app-rail" aria-label="Primary">
-      <div class="app-title">CorpusWright</div>
-      <div class="app-menu-anchor">
-        <button id="app-menu-button" class="rail-row" type="button" aria-expanded="false" aria-controls="app-menu">
-          <span>Menu</span>
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
-            <path d="m4 6 4 4 4-4" />
+    <header class="frame-bar">
+      <div class="frame-bar-content">
+        <div class="frame-mark">
+          <img src="/icoico.png" alt="" width="26" height="26" />
+          <span class="frame-name">CorpusWright</span>
+        </div>
+        <div class="app-menu-anchor">
+          <button id="app-menu-button" class="frame-project" type="button" aria-expanded="false" aria-controls="app-menu">
+            <span id="app-menu-project">No project</span>
+          </button>
+          <div id="app-menu" class="app-menu" hidden>
+            <div id="project-context" class="project-context hidden">
+              <p id="project-context-name"></p>
+              <p id="project-context-language"></p>
+              <p id="project-context-path"></p>
+            </div>
+            <div class="app-menu-group">
+              <button class="app-menu-item" id="menu-new-project" type="button">New Project</button>
+              <button class="app-menu-item" id="menu-open-project" type="button">Open Project</button>
+              <button class="app-menu-item" id="menu-open-folder-project" type="button">Open Folder as Project</button>
+              <button class="app-menu-item hidden" id="menu-close-project" type="button">Close Project</button>
+              <button class="app-menu-item" id="menu-save-corpus" type="button">Export cleaned corpus…</button>
+            </div>
+          </div>
+        </div>
+        <div id="scope-anchor" class="app-menu-anchor scope-anchor" hidden>
+          <button id="scope-button" class="frame-project frame-scope" type="button" aria-expanded="false" aria-controls="scope-menu" aria-describedby="scope-note"><span>Whole corpus</span></button>
+          <span id="scope-note" hidden>Texts described in Words and Search</span>
+          <div id="scope-menu" class="app-menu" hidden></div>
+        </div>
+        <nav id="view-navigation" class="frame-views" aria-label="Views">
+          <button class="frame-view" type="button" data-view="prepare" aria-controls="prepare-workbench" disabled>Prepare</button>
+          <span class="frame-divider" aria-hidden="true"></span>
+          <button class="frame-view" type="button" data-view="corpus" aria-controls="corpus-view" disabled>Corpus</button>
+          <span class="frame-divider" aria-hidden="true"></span>
+          <button class="frame-view" type="button" data-view="words" aria-controls="frequency-list-pane" disabled>Words</button>
+          <button class="frame-view" type="button" data-view="search" aria-controls="concordance-pane" disabled>Search</button>
+          <button class="frame-view frame-view-planned" type="button" disabled>N-grams <small>Planned</small></button>
+          <span class="frame-divider" aria-hidden="true"></span>
+          <button class="frame-view frame-view-planned" type="button" disabled>Export <small>Planned</small></button>
+        </nav>
+        <button id="settings-button" class="frame-settings" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M2.5 6h6.2M13.3 6h4.2M2.5 14h2.2M9.3 14h8.2"/><circle cx="11" cy="6" r="2.2"/><circle cx="7" cy="14" r="2.2"/>
           </svg>
         </button>
-        <div id="app-menu" class="app-menu" hidden>
-          <div id="menu-file-dropdown" class="app-menu-group" role="group" aria-labelledby="app-menu-file-label">
-            <div id="app-menu-file-label" class="app-menu-label">File</div>
-            <button class="dropdown-item" id="menu-new-project" type="button">New Project</button>
-            <button class="dropdown-item" id="menu-open-project" type="button">Open Project</button>
-            <button class="dropdown-item" id="menu-open-folder-project" type="button">Open Folder as Project</button>
-            <button class="dropdown-item hidden" id="menu-close-project" type="button">Close Project</button>
-            <button class="dropdown-item" id="menu-save-corpus" type="button">Export cleaned corpus…</button>
-          </div>
-          <div id="menu-view-dropdown" class="app-menu-group" role="group" aria-labelledby="app-menu-view-label">
-            <div id="app-menu-view-label" class="app-menu-label">View</div>
-            <button class="dropdown-item" id="menu-appearance" type="button">Appearance…</button>
-            <button class="dropdown-item" id="menu-toggle-theme" type="button">Toggle light and dark</button>
-          </div>
-          <div class="app-menu-group" role="group" aria-labelledby="app-menu-help-label">
-            <div id="app-menu-help-label" class="app-menu-label">Help</div>
-            <button class="dropdown-item" id="menu-about-corpuswright" type="button">About CorpusWright</button>
-          </div>
-        </div>
+        <button id="theme-toggle" class="frame-theme" type="button">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor" />
+          </svg>
+        </button>
       </div>
-      <div id="workbench-switcher" class="stage-navigator" role="group" aria-label="Workbench stages">
-        <div class="stage-navigator-inner">
-          <button
-            id="workbench-prepare"
-            class="stage-tab"
-            type="button"
-            aria-controls="prepare-workbench"
-            aria-disabled="true"
-            disabled
-          >
-            <span class="stage-tab-title">Prepare</span>
-            <span id="stage-prepare-status" class="stage-tab-status">No sources</span>
-          </button>
-          <button
-            id="workbench-analyse"
-            class="stage-tab"
-            type="button"
-            aria-controls="analyse-workbench"
-            aria-disabled="true"
-            disabled
-          >
-            <span class="stage-tab-title">Analyse</span>
-            <span id="stage-analyse-status" class="stage-tab-status">Not built</span>
-          </button>
-          <button
-            id="workbench-export"
-            class="stage-tab stage-tab-future"
-            type="button"
-            aria-disabled="true"
-            disabled
-          >
-            <span class="stage-tab-title">Export</span>
-            <span id="stage-export-status" class="stage-tab-status">Coming later</span>
-          </button>
-        </div>
-      </div>
-      <div class="rail-footer">
-        <button id="rail-appearance" class="rail-row" type="button">Appearance</button>
-        <button id="theme-toggle" class="rail-row" type="button">Toggle light and dark</button>
-        <button id="rail-about" class="rail-row" type="button">About</button>
-      </div>
-    </nav>
-
-    <header id="project-context" class="project-context hidden" aria-label="Project context">
-      <span id="project-context-name"></span>
-      <span id="project-context-language"></span>
-      <span id="project-context-path"></span>
     </header>
 
     <main id="welcome-screen" class="welcome-screen">
-      <section class="welcome-content" aria-labelledby="welcome-title">
-        <h1 id="welcome-title">Welcome to CorpusWright</h1>
-        <p>Create or open a corpus project to prepare documents, review cleaning decisions and analyse your corpus.</p>
-        <div class="welcome-actions">
-          <button id="btn-new-project" class="primary-btn" type="button">New corpus project</button>
-          <button id="btn-open-project" type="button">Open Existing Project</button>
-          <button id="btn-open-folder-project" type="button">Open Folder as Corpus Project</button>
-        </div>
-        <div id="welcome-status" class="welcome-status" aria-live="polite"></div>
-        <section class="recent-projects" aria-labelledby="recent-projects-title">
-          <h2 id="recent-projects-title">Recent projects</h2>
-          <div id="recent-projects-list" class="recent-projects-list"></div>
+      <div class="welcome-content">
+        <section aria-labelledby="welcome-title">
+          <h1 id="welcome-title">New project</h1>
+          <div id="project-create-sources" class="project-drop">
+            <p class="project-drop-title">Drop files or a folder</p>
+            <p>Plain text, HTML, Word and PDF. Subfolders define subcorpora. Source files are read, not modified.</p>
+            <div class="project-drop-actions">
+              <button id="project-create-add-folder" type="button" class="primary-btn">Select folder</button>
+              <button id="project-create-add-files" type="button">Select files</button>
+            </div>
+          </div>
+          <p id="project-create-source-summary" role="status"></p>
+          <div id="project-create-sources-list" class="project-create-sources-list"></div>
+          <form id="project-create-form" class="project-create-form" hidden>
+            <label>Name<input id="project-create-name" required autocomplete="off"></label>
+            <label>Language<select id="project-create-language" required></select></label>
+            <label class="project-wide">Description (optional)<input id="project-create-description" autocomplete="off"></label>
+            <div class="project-wide project-folder">
+              <span>Project folder</span>
+              <div><span id="project-create-root"></span><button id="project-create-change-root" type="button">Change</button></div>
+            </div>
+            <button id="confirm-project-create-btn" class="primary-btn" type="submit" disabled>Create project</button>
+          </form>
+          <button id="cancel-project-create-btn" type="button" hidden>Cancel</button>
+          <div id="welcome-status" class="welcome-status" role="status"></div>
         </section>
-      </section>
+        <aside class="recent-projects" aria-labelledby="recent-projects-title">
+          <h2 id="recent-projects-title">Open project</h2>
+          <div id="recent-projects-list" class="recent-projects-list"></div>
+          <button id="btn-open-project" type="button">Open project</button>
+        </aside>
+      </div>
     </main>
 
     <main id="project-workspace" class="project-workspace hidden">
-      <div id="prepare-workbench" class="prepare-workbench" role="region" aria-labelledby="workbench-prepare">
-        <aside class="left-panel">
-        <div class="source-panel-header">
-          <h2>Sources</h2>
-          <div class="source-actions">
-            <div class="dropdown" id="source-add-dropdown">
-              <button class="secondary-btn source-action-trigger" type="button" id="source-add-trigger">Add sources ▾</button>
-              <div class="dropdown-content">
-                <div class="dropdown-item" id="source-action-add-files" tabindex="0">Add files</div>
-                <div class="dropdown-item" id="source-action-add-folder" tabindex="0">Add folder</div>
-              </div>
-            </div>
-            <div class="dropdown" id="source-selected-dropdown">
-              <button class="secondary-btn source-action-trigger" type="button" id="source-selected-trigger" disabled>Selected actions ▾</button>
-              <div class="dropdown-content">
-                <div class="dropdown-item hidden" id="source-action-extract" tabindex="0">Extract text / OCR</div>
-                <div class="dropdown-item hidden" id="source-action-re-extract" tabindex="0">Re-extract selected PDFs</div>
-                <div class="dropdown-item hidden" id="source-action-retry" tabindex="0">Retry extraction</div>
-                <div class="dropdown-item" id="source-action-change-handling" tabindex="0">Change PDF handling</div>
-                <hr class="dropdown-divider">
-                <div class="dropdown-item danger-item" id="source-action-remove" tabindex="0">Remove from project</div>
-              </div>
-            </div>
-          </div>
-          <div class="hidden">
-            <button id="source-add-files-btn" type="button"></button>
-            <button id="source-add-folder-btn" type="button"></button>
-            <button id="source-prepare-pdfs-btn" type="button"></button>
-            <button id="source-remove-btn" type="button"></button>
-          </div>
-        </div>
-        <div class="status-line" id="files-status">0 loaded | 0 selected</div>
-        <input id="search-input" type="text" placeholder="Search sources…" />
-        <div class="list-controls-bar">
-          <label class="select-all-label" title="Select all filtered files">
-            <input type="checkbox" id="select-all-checkbox" /> Select All
-          </label>
-        </div>
-        <div class="file-list-container">
-          <ul id="file-list"></ul>
-        </div>
-        <div class="corpus-summary cw-panel cw-panel--inset" id="corpus-summary">
-          <!-- Summary card goes here -->
-        </div>
-        </aside>
-        <div class="sidebar-splitter" id="sidebar-splitter"></div>
-        <section class="right-panel">
-        <div class="prepare-cockpit" aria-label="Prepare tools">
-          <div class="prepare-cockpit-status" aria-live="polite">
-            <span id="prepare-cockpit-source-count">Sources loading…</span>
-            <span id="prepare-cockpit-cleaning-summary">Cleaning settings ready</span>
-            <span id="prepare-processing-status">Processed Text previews current settings</span>
-          </div>
-          <div class="prepare-cockpit-actions">
-            <button id="prepare-cleaning-settings" class="secondary-btn" type="button">Cleaning settings…</button>
-            <button id="prepare-repeated-artifact-finder" class="secondary-btn" type="button">Repeated Artefact Finder…</button>
-          </div>
-        </div>
-
-        <div class="tabs">
-          <button class="tab active" data-target="original-text">Original Text</button>
-          <button class="tab" data-target="processed-text">Processed Text</button>
-        </div>
-
-        <div class="preview-toolbar">
-          <div class="search-container">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round" class="search-icon">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input type="text" id="preview-search-input" placeholder="Search in active preview…" />
-            <span class="match-count" id="preview-match-count"></span>
-            <div class="search-nav">
-              <button id="search-prev" class="icon-btn search-nav-btn" aria-label="Previous match" title="Previous"><svg
-                  viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="15 18 9 12 15 6"></polyline>
-                </svg></button>
-              <button id="search-next" class="icon-btn search-nav-btn" aria-label="Next match" title="Next"><svg
-                  viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="9 18 15 12 9 6"></polyline>
-                </svg></button>
-            </div>
-          </div>
-        </div>
-
-        <div id="preview-loading-overlay" class="loading-overlay hidden">
-          <div class="spinner"></div>
-          <span id="preview-loading-text">Loading…</span>
-        </div>
-
-        <div class="tab-content active" id="original-text">
-          <div id="preview-content" class="preview-cards-container">Select files from the left panel to preview their
-            contents.</div>
-        </div>
-
-        <div class="tab-content" id="processed-text">
-          <div id="processed-preview-content" class="preview-cards-container">Select files from the left panel to
-            preview processed text.</div>
-        </div>
-        </section>
-      </div>
-      <section id="analyse-workbench" class="analyse-workbench hidden" role="region" aria-labelledby="workbench-analyse">
-        <div class="analyse-content">
-          <header class="analyse-header">
-            <div>
-              <p class="analyse-eyebrow">Analyse</p>
-              <h1>Analyse corpus</h1>
-            </div>
-            <div class="analyse-status-line" aria-live="polite">
-              <span id="analyse-status-chip" class="analyse-status-text">Surface analysis not built</span>
-              <p id="analyse-status-detail">Surface analysis not built yet.</p>
+      <div id="prepare-workbench" class="prepare-workbench" role="region" aria-label="Prepare">
+        <section id="preparation">
+          <header class="prep-top">
+            <h1></h1>
+            <div class="prep-state">
+              <div><p role="status"></p><small><span></span> <button class="prep-link" data-action="undo" hidden></button></small></div>
+              <button class="primary-btn" data-action="build">Build analysis</button>
             </div>
           </header>
-
-          <div class="analyse-status-row">
-            <div id="analyse-input-banner" class="analyse-input-banner hidden" aria-live="polite"></div>
-            <div class="analyse-action-row">
-              <button id="analyse-build-button" class="primary-btn" type="button">Build surface analysis</button>
-              <span id="analyse-build-note">Builds surface analysis from the current project text.</span>
+          <div class="prep-tabs">
+            <div role="tablist" aria-label="Preparation">
+              <button role="tab" id="prep-tab-texts" aria-controls="file-list" aria-selected="true" tabindex="0" data-action="tab:texts">Texts <small></small></button>
+              <button role="tab" id="prep-tab-repeated" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:repeated">Repeated passages <small></small></button>
+              <button role="tab" id="prep-tab-cleaning" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:cleaning">Cleaning rules <small></small></button>
             </div>
+            <div class="prep-tools"></div>
           </div>
-
-          <div class="analyse-workspace-shell">
-            <nav class="analyse-tool-rail" aria-labelledby="analyse-tools-title">
-              <h2 id="analyse-tools-title">Analysis tools</h2>
-              <ul id="analyse-tools-list" class="analyse-tools-list"></ul>
-            </nav>
-
-            <div class="analyse-tool-content">
-              <section id="analyse-overview-pane" class="analyse-section analyse-tool-pane" aria-labelledby="analyse-overview-title">
-                <h2 id="analyse-overview-title">Corpus overview</h2>
-                <div id="analyse-overview" class="analyse-overview"></div>
-                <details class="analyse-project-details">
-                  <summary id="analyse-current-project-title">Project details</summary>
-                  <dl id="analyse-project-summary" class="analyse-project-summary"></dl>
-                </details>
-              </section>
-
-              <section id="frequency-list-pane" class="analyse-section analyse-tool-pane frequency-section" aria-labelledby="frequency-list-title">
-                <div class="frequency-section-header">
-                  <div>
-                    <h2 id="frequency-list-title">Frequency list</h2>
-                    <p id="frequency-summary" class="frequency-summary">Build surface analysis to populate the frequency list.</p>
-                  </div>
-                  <span id="frequency-result-count" class="frequency-result-count"></span>
-                </div>
-                <div id="frequency-mode-tabs" class="frequency-mode-tabs" role="tablist" aria-label="Frequency mode">
-                  <button type="button" class="frequency-mode-tab is-active" data-frequency-mode="surface" role="tab" aria-selected="true">Surface tokens</button>
-                  <button type="button" class="frequency-mode-tab" data-frequency-mode="lemmaPos" role="tab" aria-selected="false" disabled>Lemmas + POS</button>
-                  <button type="button" class="frequency-mode-tab" data-frequency-mode="pos" role="tab" aria-selected="false" disabled>POS tags</button>
-                </div>
-                <div id="frequency-annotation-layer" class="annotation-layer-strip" aria-live="polite"></div>
-                <div class="frequency-controls">
-                  <div class="frequency-control-cluster frequency-query-cluster">
-                    <label class="frequency-query-control" for="frequency-search-input">
-                      <span>Token search</span>
-                      <input id="frequency-search-input" type="search" placeholder="Filter tokens…" autocomplete="off" />
-                    </label>
-                    <label for="frequency-match-mode">
-                      <span>Match mode</span>
-                      <select id="frequency-match-mode">
-                        <option value="contains">Contains</option>
-                        <option value="exact">Exact</option>
-                        <option value="startsWith">Starts with</option>
-                        <option value="regex">Regex</option>
-                      </select>
-                    </label>
-                    <label for="frequency-min-input">
-                      <span>Minimum frequency</span>
-                      <input id="frequency-min-input" type="number" min="1" step="1" value="1" />
-                    </label>
-                    <label for="frequency-group-by">
-                      <span>Group by</span>
-                      <select id="frequency-group-by">
-                        <option value="surface" selected>Surface form</option>
-                        <option value="lemma" disabled>Lemma (annotation unavailable)</option>
-                        <option value="stem">Stem</option>
-                      </select>
-                    </label>
-                  </div>
-                  <div class="frequency-control-cluster frequency-display-cluster">
-                    <label class="frequency-stopword-control" for="frequency-case-fold">
-                      <span>Case</span>
-                      <span class="frequency-toggle cw-toggle">
-                        <input id="frequency-case-fold" type="checkbox" role="switch" aria-checked="false" />
-                        <span class="frequency-toggle-track cw-toggle__track" aria-hidden="true"></span>
-                        <span id="frequency-case-fold-state">As typed</span>
-                      </span>
-                    </label>
-                    <label for="frequency-token-class">
-                      <span>Token class</span>
-                      <select id="frequency-token-class">
-                        <option value="alphabetic" selected>Alphabetic words</option>
-                        <option value="includeSingles">Include single-character</option>
-                        <option value="includeNumerals">Include numerals</option>
-                        <option value="all">All tokens</option>
-                      </select>
-                    </label>
-                    <label for="frequency-pos-filter">
-                      <span>POS</span>
-                      <select id="frequency-pos-filter" disabled title="Build annotations to enable lemma and POS frequency.">
-                        <option value="" selected>Annotation unavailable</option>
-                        <option value="ADJ">ADJ</option>
-                        <option value="ADP">ADP</option>
-                        <option value="ADV">ADV</option>
-                        <option value="AUX">AUX</option>
-                        <option value="CCONJ">CCONJ</option>
-                        <option value="DET">DET</option>
-                        <option value="INTJ">INTJ</option>
-                        <option value="NOUN">NOUN</option>
-                        <option value="NUM">NUM</option>
-                        <option value="PART">PART</option>
-                        <option value="PRON">PRON</option>
-                        <option value="PROPN">PROPN</option>
-                        <option value="PUNCT">PUNCT</option>
-                        <option value="SCONJ">SCONJ</option>
-                        <option value="SYM">SYM</option>
-                        <option value="VERB">VERB</option>
-                        <option value="X">X</option>
-                      </select>
-                    </label>
-                    <label class="frequency-stopword-control" for="frequency-hide-stopwords">
-                      <span>Stopwords</span>
-                      <span class="frequency-toggle cw-toggle">
-                        <input id="frequency-hide-stopwords" type="checkbox" role="switch" aria-checked="false" />
-                        <span class="frequency-toggle-track cw-toggle__track" aria-hidden="true"></span>
-                        <span id="frequency-stopword-state">Hide</span>
-                      </span>
-                    </label>
-                    <div class="frequency-file-scope-control">
-                      <span>File scope</span>
-                      <button id="frequency-files-button" type="button" class="secondary-btn">Files: 0 of 0</button>
-                    </div>
-                    <label for="frequency-rate-scale">
-                      <span>Rate</span>
-                      <select id="frequency-rate-scale">
-                        <option value="off" selected>Off</option>
-                        <option value="per10k">per 10k</option>
-                        <option value="per100k">per 100k</option>
-                        <option value="perMillion">per million</option>
-                      </select>
-                    </label>
-                  </div>
-                </div>
-                <p class="frequency-rate-note cw-result-table-note">Normalised rates are optional and can be unstable in very short files; inspect raw counts and document tokens.</p>
-                <div id="frequency-search-error" class="frequency-search-error hidden" role="alert"></div>
-                <div id="frequency-query-notice" class="frequency-query-notice hidden" role="status"></div>
-                <div class="frequency-table-wrap cw-result-table-wrap">
-                  <table class="frequency-table cw-result-table">
-                    <thead id="frequency-table-head">
-                      <tr>
-                        <th class="frequency-col-term">
-                          <button type="button" class="frequency-sort" data-sort="token">Token</button>
-                        </th>
-                        <th class="frequency-col-frequency">
-                          <button type="button" class="frequency-sort frequency-sort-right" data-sort="frequency">Frequency</button>
-                        </th>
-                        <th class="frequency-col-range">
-                          <button type="button" class="frequency-sort frequency-sort-right" data-sort="range">Range (docs)</button>
-                        </th>
-                        <th class="frequency-col-dispersion">
-                          <button type="button" class="frequency-sort frequency-sort-right" data-sort="dispersion">Dispersion (DP)</button>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody id="frequency-table-body">
-                      <tr>
-                        <td colspan="4" class="frequency-empty">Build surface analysis to populate the frequency list.</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <div class="analysis-pagination cw-result-table-pagination" aria-label="Frequency result pages">
-                  <button id="frequency-page-previous" class="secondary-btn" type="button">Previous</button>
-                  <span id="frequency-page-status" class="cw-result-table-pagination-status"></span>
-                  <button id="frequency-page-next" class="secondary-btn" type="button">Next</button>
-                </div>
-                <span id="frequency-limit-note" class="frequency-limit-note cw-result-table-note"></span>
-                <p class="frequency-explanation cw-result-table-note">Range = selected files with a hit. DP = unnormalised Deviation of Proportions relative to file sizes; labels are heuristic within this corpus.</p>
-              </section>
-
-              <section id="concordance-pane" class="analyse-section analyse-tool-pane concordance-section hidden" aria-labelledby="concordance-title">
-                <div class="concordance-header">
-                  <div class="frequency-section-header">
-                    <div>
-                      <h2 id="concordance-title">Concordance</h2>
-                      <p id="concordance-summary" class="frequency-summary">Enter a word or phrase to see concordance lines.</p>
-                    </div>
-                  </div>
-                  <div class="concordance-controls">
-                    <label for="concordance-query-input">
-                      <span>Surface word or phrase</span>
-                      <input id="concordance-query-input" type="search" autocomplete="off" aria-controls="concordance-workbench" />
-                    </label>
-                    <label class="frequency-stopword-control" for="concordance-case-sensitive">
-                      <span>Case</span>
-                      <span class="frequency-toggle cw-toggle">
-                        <input id="concordance-case-sensitive" type="checkbox" role="switch" aria-checked="false" />
-                        <span class="frequency-toggle-track cw-toggle__track" aria-hidden="true"></span>
-                        <span id="concordance-case-state">Insensitive</span>
-                      </span>
-                    </label>
-                    <div class="frequency-file-scope-control">
-                      <span>File scope</span>
-                      <button id="concordance-files-button" type="button" class="secondary-btn">Files: 0 of 0</button>
-                    </div>
-                    <div class="concordance-search-actions">
-                      <button id="concordance-search-button" class="primary-btn" type="button" aria-controls="concordance-workbench" aria-describedby="concordance-status">Search</button>
-                      <button id="concordance-cancel-button" class="secondary-btn hidden" type="button" aria-label="Cancel concordance search" aria-controls="concordance-workbench" aria-hidden="true" disabled>Cancel</button>
-                    </div>
-                  </div>
-                </div>
-                <div id="concordance-status" class="frequency-query-notice hidden" role="status"></div>
-                <div id="concordance-workbench" class="concordance-workbench">
-                  <section id="concordance-lines-panel" class="concordance-card concordance-kwic-panel cw-panel cw-panel--stacked" aria-labelledby="concordance-lines-title" tabindex="-1">
-                    <header class="concordance-card-header cw-panel__header">
-                      <div class="concordance-card-heading">
-                        <h3 id="concordance-lines-title">Concordance lines</h3>
-                        <p>Where and how does the node occur in context?</p>
-                      </div>
-                      <div class="concordance-card-actions">
-                        <p id="concordance-lines-stats" class="concordance-card-stats cw-result-table-note">window 10L–10R · file/position · showing 0 of 0</p>
-                      </div>
-                    </header>
-                    <div id="concordance-lines-controls" class="concordance-card-controls concordance-lines-controls cw-panel__controls">
-                      <label for="concordance-window-input">
-                        <span>Window</span>
-                        <input id="concordance-window-input" type="number" min="1" max="20" step="1" value="10" />
-                      </label>
-                      <label for="concordance-sort-1-select">
-                        <span class="concordance-sort-control-label is-level-1"><i aria-hidden="true"></i>Sort 1</span>
-                        <select id="concordance-sort-1-select" aria-label="Primary concordance sort key">
-                          <option value="filePosition">File/position</option>
-                          <option value="node">Node</option>
-                          <option value="left1">1L</option>
-                          <option value="left2">2L</option>
-                          <option value="left3">3L</option>
-                          <option value="right1" selected>1R</option>
-                          <option value="right2">2R</option>
-                          <option value="right3">3R</option>
-                        </select>
-                      </label>
-                      <label for="concordance-sort-2-select">
-                        <span class="concordance-sort-control-label is-level-2"><i aria-hidden="true"></i>Sort 2</span>
-                        <select id="concordance-sort-2-select" aria-label="Secondary concordance sort key">
-                          <option value="">None</option>
-                          <option value="left1">1L</option>
-                          <option value="left2">2L</option>
-                          <option value="left3">3L</option>
-                          <option value="right1">1R</option>
-                          <option value="right2" selected>2R</option>
-                          <option value="right3">3R</option>
-                        </select>
-                      </label>
-                      <label for="concordance-sort-3-select">
-                        <span class="concordance-sort-control-label is-level-3"><i aria-hidden="true"></i>Sort 3</span>
-                        <select id="concordance-sort-3-select" aria-label="Tertiary concordance sort key">
-                          <option value="">None</option>
-                          <option value="left1">1L</option>
-                          <option value="left2">2L</option>
-                          <option value="left3">3L</option>
-                          <option value="right1">1R</option>
-                          <option value="right2">2R</option>
-                          <option value="right3" selected>3R</option>
-                        </select>
-                      </label>
-                      <label for="concordance-page-size-input">
-                        <span>Rows</span>
-                        <input id="concordance-page-size-input" type="number" min="1" max="500" step="1" value="24" />
-                      </label>
-                    </div>
-                    <div id="concordance-lines-body" class="concordance-card-body cw-panel__body">
-                      <div id="concordance-lines-filter" class="concordance-filter-chip hidden" role="status">
-                        <span id="concordance-lines-filter-summary"></span>
-                        <button id="concordance-lines-filter-clear" class="secondary-btn concordance-filter-clear" type="button">Clear</button>
-                      </div>
-                      <div class="concordance-table-wrap cw-result-table-wrap">
-                        <table class="concordance-table cw-result-table cw-result-table--kwic">
-                        <colgroup>
-                          <col class="concordance-file-column" />
-                          <col class="concordance-left-column" />
-                          <col class="concordance-node-column" />
-                          <col class="concordance-right-column" />
-                        </colgroup>
-                        <thead class="concordance-table-head">
-                          <tr>
-                            <th>File</th>
-                            <th>Left context</th>
-                            <th>Node</th>
-                            <th>Right context</th>
-                          </tr>
-                        </thead>
-                        <tbody id="concordance-table-body">
-                          <tr>
-                            <td colspan="4" class="frequency-empty">Enter a word or phrase to see concordance lines.</td>
-                          </tr>
-                        </tbody>
-                        </table>
-                      </div>
-                      <div class="analysis-pagination cw-result-table-pagination" aria-label="Concordance result pages">
-                        <button id="concordance-page-previous" class="secondary-btn" type="button">Previous</button>
-                        <span id="concordance-page-status" class="cw-result-table-pagination-status"></span>
-                        <button id="concordance-page-next" class="secondary-btn" type="button">Next</button>
-                      </div>
-                    </div>
-                  </section>
-                  <section id="concordance-collocations-panel" class="concordance-card concordance-collocations-panel cw-panel cw-panel--stacked" aria-labelledby="concordance-collocates-title">
-                    <header class="concordance-card-header cw-panel__header">
-                      <div class="concordance-card-heading">
-                        <h3 id="concordance-collocates-title">Collocates</h3>
-                        <p>Which forms occur in the selected node windows?</p>
-                      </div>
-                      <div class="concordance-card-actions">
-                        <p id="concordance-collocates-stats" class="concordance-card-stats cw-result-table-note">span 5L–5R · MI · min freq 5 · showing 0 of 0</p>
-                      </div>
-                    </header>
-                    <div id="concordance-collocates-controls" class="concordance-card-controls concordance-collocation-controls cw-panel__controls">
-                      <label for="concordance-collocation-span">
-                        <span>Span</span>
-                        <input id="concordance-collocation-span" type="number" min="1" max="20" step="1" value="5" />
-                      </label>
-                      <label for="concordance-collocation-direction">
-                        <span>Direction</span>
-                        <select id="concordance-collocation-direction">
-                          <option value="both" selected>Both</option>
-                          <option value="left">Left</option>
-                          <option value="right">Right</option>
-                        </select>
-                      </label>
-                      <label class="concordance-collocation-measure-field" for="concordance-collocation-measure">
-                        <span>Measure</span>
-                        <select id="concordance-collocation-measure" title="Association ranking from window-event counts and selected-corpus frequencies; formulas and limits are defined in Methods.">
-                          <option value="mi" selected>MI</option>
-                          <option value="mi3">MI³</option>
-                          <option value="tScore">t-score</option>
-                          <option value="zScore">z-score</option>
-                          <option value="g2">G² (window table)</option>
-                          <option value="logRatio">log ratio (window)</option>
-                        </select>
-                      </label>
-                      <label for="concordance-collocation-min-o11">
-                        <span>Min co-occurrence</span>
-                        <input id="concordance-collocation-min-o11" type="number" min="0" step="1" value="5" />
-                      </label>
-                      <label for="concordance-collocation-min-freq">
-                        <span>Min corpus frequency</span>
-                        <input id="concordance-collocation-min-freq" type="number" min="0" step="1" value="5" />
-                      </label>
-                      <label class="frequency-stopword-control" for="concordance-collocation-hide-stopwords">
-                        <span>Stopwords</span>
-                        <span class="frequency-toggle cw-toggle">
-                          <input id="concordance-collocation-hide-stopwords" type="checkbox" role="switch" aria-checked="false" />
-                          <span class="frequency-toggle-track cw-toggle__track" aria-hidden="true"></span>
-                          <span id="concordance-collocation-stopword-state">Show</span>
-                        </span>
-                      </label>
-                    </div>
-                    <div id="concordance-collocates-body" class="concordance-card-body cw-panel__body">
-                      <p id="concordance-collocations-summary" class="frequency-summary">Enter a word or phrase to build a collocate profile.</p>
-                      <div id="concordance-collocations-status" class="frequency-query-notice hidden" role="status"></div>
-                      <div class="concordance-collocations-table-wrap cw-result-table-wrap">
-                        <p class="concordance-collocations-inspection-hint cw-result-table-note">Select any collocate to inspect its co-occurrence lines.</p>
-                        <table class="concordance-collocations-table cw-result-table cw-result-table--compact">
-                        <colgroup>
-                          <col class="concordance-collocate-column" />
-                          <col class="concordance-near-query-column" />
-                          <col class="concordance-corpus-frequency-column" />
-                          <col class="concordance-association-column" />
-                          <col class="concordance-position-column" />
-                        </colgroup>
-                        <thead id="concordance-collocations-table-head">
-                          <tr>
-                            <th>Collocate</th>
-                            <th title="Co-occurrences within the selected span; O11">Near query <span class="concordance-collocation-heading-sublabel">O11</span></th>
-                            <th title="Total frequency of the collocate in scope; f_c">Corpus frequency <span class="concordance-collocation-heading-sublabel">f_c</span></th>
-                            <th>Association: MI</th>
-                            <th>
-                              <span class="concordance-position-heading">
-                                <span>Position</span>
-                                <span class="concordance-position-mode-control" role="group" aria-label="Position profile mode">
-                                  <button class="concordance-position-mode" type="button" data-position-profile-mode="shape" aria-pressed="true">Shape</button>
-                                  <button class="concordance-position-mode" type="button" data-position-profile-mode="count" aria-pressed="false">Count</button>
-                                </span>
-                              </span>
-                              <span class="concordance-position-legend" title="5L 4L 3L 2L 1L | node | 1R 2R 3R 4R 5R">
-                                <span class="concordance-position-axis-full">5L 4L 3L 2L 1L | node | 1R 2R 3R 4R 5R</span>
-                                <span class="concordance-position-axis-compact">5L…1L | node | 1R…5R</span>
-                              </span>
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody id="concordance-collocations-table-body">
-                          <tr>
-                            <td colspan="5" class="frequency-empty">Enter a word or phrase to build a collocate profile.</td>
-                          </tr>
-                        </tbody>
-                        </table>
-                      </div>
-                      <p id="concordance-collocation-reading" class="concordance-collocation-reading cw-result-table-note">Association bars use the complete loaded set. Bar height shows each offset's share of this collocate's co-occurrences. All rows use the same share scale. Frequency floors change the qualifying population; Show more changes presentation only.</p>
-                      <div id="concordance-collocations-more" class="concordance-collocations-more cw-result-table-pagination hidden">
-                        <span id="concordance-collocations-more-status" class="cw-result-table-pagination-status"></span>
-                        <button id="concordance-collocations-more-button" class="secondary-btn" type="button">Show 25 more</button>
-                      </div>
-                    </div>
-                  </section>
-                  <section id="concordance-distribution-panel" class="concordance-card concordance-distribution-panel cw-panel cw-panel--stacked" aria-labelledby="concordance-distribution-title">
-                    <header class="concordance-card-header cw-panel__header">
-                      <div class="concordance-card-heading">
-                        <h3 id="concordance-distribution-title">Distribution</h3>
-                        <p>How are the node occurrences spread across documents?</p>
-                      </div>
-                      <div class="concordance-card-actions">
-                        <p id="concordance-distribution-stats" class="concordance-card-stats cw-result-table-note">0 of 0 documents with hits · showing 0 of 0</p>
-                      </div>
-                    </header>
-                    <div id="concordance-distribution-controls" class="concordance-card-controls concordance-distribution-controls cw-panel__controls">
-                      <p class="cw-result-table-note">Ranked by occurrence count · 10 documents per page</p>
-                    </div>
-                    <div id="concordance-distribution-body" class="concordance-card-body cw-panel__body">
-                      <div id="concordance-distribution" class="concordance-distribution"></div>
-                    </div>
-                  </section>
-                </div>
-              </section>
-            </div>
+          <div id="prep-extraction" class="prep-extraction" hidden>
+            <div role="status"><b class="pdf-run-title"></b><small class="pdf-run-detail"></small><small class="pdf-run-warning"></small></div>
+            <progress max="1" aria-label="PDF extraction progress"></progress>
+            <button type="button" class="prep-plain">Cancel</button>
           </div>
-        </div>
-      </section>
+          <div class="prep-alert" hidden><span role="alert"></span><button data-action="dismiss" aria-label="Close error">×</button></div>
+          <div class="prep-stage">
+            <div id="file-list" role="tabpanel" aria-labelledby="prep-tab-texts"></div>
+            <aside class="prep-reader" aria-label="The text">
+              <header>No text selected.</header>
+              <button class="primary-btn prep-pick" data-action="pick" hidden>Exclude from all texts</button>
+              <article tabindex="0" aria-label="Text"></article>
+            </aside>
+          </div>
+        </section>
+      </div>
+      <section id="corpus-view" class="corpus-view hidden" aria-label="Corpus"></section>
+      <section id="words-view" class="corpus-view words-view hidden" aria-label="Words"></section>
+      <section id="search-view" class="corpus-view search-view hidden" aria-label="Search"></section>
     </main>
 
     <footer id="status-bar">Ready</footer>
 
-    <div id="appearance-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="appearance-title" aria-describedby="appearance-description">
-      <div class="modal-content appearance-modal-content">
-        <button
-          id="appearance-close-button"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Appearance"
-        >
-          &times;
-        </button>
-        <h2 id="appearance-title">Appearance</h2>
-        <p id="appearance-description" class="modal-description">
-          Theme and type choices apply immediately to this window.
-        </p>
-
-        <div class="appearance-controls">
-          <label class="appearance-field" for="appearance-theme-select">
-            <span>Theme family</span>
-            <select id="appearance-theme-select" class="settings-select"></select>
-          </label>
-
-          <label class="appearance-field" for="appearance-font-select">
-            <span>Reading font</span>
-            <select id="appearance-font-select" class="settings-select"></select>
-          </label>
-
-          <label class="appearance-field" for="appearance-mono-font-select">
-            <span>Monospace font</span>
-            <select id="appearance-mono-font-select" class="settings-select"></select>
-          </label>
-
-          <label class="appearance-field" for="appearance-font-size-input">
-            <span>Font size</span>
-            <input
-              id="appearance-font-size-input"
-              class="settings-input"
-              type="number"
-              min="12"
-              max="20"
-              step="1"
-              inputmode="numeric"
-            />
-          </label>
-        </div>
-
-        <div class="modal-actions appearance-actions">
-          <button id="appearance-reset-button" class="secondary-btn" type="button">Reset to default</button>
-          <span class="appearance-action-spacer"></span>
-          <button id="appearance-cancel-button" class="secondary-btn" type="button">Cancel</button>
-          <button id="appearance-save-button" class="primary-btn" type="button">Save</button>
-        </div>
+    <aside id="settings" role="dialog" aria-labelledby="settings-title" hidden>
+      <header><h2 id="settings-title">Settings</h2><button type="button" class="settings-close" aria-label="Close settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button></header>
+      <div role="tablist" aria-label="Settings">
+        <button type="button" role="tab" id="settings-appearance" data-tab="appearance" aria-controls="settings-body" aria-selected="true">Appearance</button>
+        <button type="button" role="tab" id="settings-keyboard" data-tab="keyboard" aria-controls="settings-body" aria-selected="false" tabindex="-1">Keyboard</button>
+        <button type="button" role="tab" id="settings-about" data-tab="about" aria-controls="settings-body" aria-selected="false" tabindex="-1">About</button>
       </div>
-    </div>
+      <div id="settings-body" role="tabpanel" aria-labelledby="settings-appearance"></div>
+    </aside>
+    <dialog id="settings-notices" aria-labelledby="settings-notices-title">
+      <header><h2 id="settings-notices-title">Full licence texts</h2><button type="button" aria-label="Close licence texts"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button></header>
+      <div class="settings-notices-content"></div>
+    </dialog>
 
-    <div id="frequency-files-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="frequency-files-title" aria-describedby="frequency-files-description">
-      <div class="modal-content frequency-files-modal-content">
-        <button
-          id="frequency-files-close-button"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close file scope"
-        >
-          &times;
-        </button>
-        <h2 id="frequency-files-title">Choose files</h2>
-        <p id="frequency-files-description" class="modal-description">
-          Frequency counts, rates, range and DP use only the selected files.
-        </p>
-
-        <label class="frequency-files-search" for="frequency-files-search-input">
-          <span>Search documents</span>
-          <input id="frequency-files-search-input" type="search" autocomplete="off" />
-        </label>
-        <div class="frequency-files-actions">
-          <button id="frequency-files-select-all" class="secondary-btn" type="button">Select all</button>
-          <button id="frequency-files-clear-all" class="secondary-btn" type="button">Clear all</button>
-        </div>
-        <div id="frequency-files-list" class="frequency-files-list"></div>
-        <div class="analysis-pagination" aria-label="File scope pages">
-          <button id="frequency-files-previous" class="secondary-btn" type="button">Previous</button>
-          <span id="frequency-files-page-status"></span>
-          <button id="frequency-files-next" class="secondary-btn" type="button">Next</button>
-        </div>
-
-        <div class="modal-actions">
-          <span id="frequency-files-status" class="frequency-files-status"></span>
-          <button id="frequency-files-cancel" class="secondary-btn" type="button">Cancel</button>
-          <button id="frequency-files-apply" class="primary-btn" type="button">Apply</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Project Creation Modal -->
-    <div id="project-create-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="project-create-title" aria-describedby="project-create-description-text">
-      <div class="modal-content project-create-modal-content">
-        <button
-          id="btn-close-project-create-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close New corpus project"
-        >
-          &times;
-        </button>
-        <h2 id="project-create-title">New corpus project</h2>
-        <p id="project-create-description-text" class="modal-description">
-          Set the project identity before CorpusWright creates the project.
-        </p>
-
-        <div class="project-create-form">
-          <label for="project-create-name">
-            <span>Project name</span>
-            <input id="project-create-name" type="text" autocomplete="off" />
-          </label>
-
-          <label for="project-create-language">
-            <span>Project language</span>
-            <select id="project-create-language" class="settings-select">
-              <option value="en">English</option>
-              <option value="fr">French</option>
-              <option value="pt">Portuguese</option>
-            </select>
-          </label>
-
-          <label for="project-create-description">
-            <span>Description</span>
-            <textarea id="project-create-description" rows="4"></textarea>
-          </label>
-        </div>
-
-        <section id="project-create-sources" class="project-create-sources" aria-label="Initial sources">
-          <div class="project-create-section-header">
-            <h3>Sources</h3>
-            <div class="project-create-source-actions">
-              <button id="project-create-add-files" class="secondary-btn" type="button">Add files</button>
-              <button id="project-create-add-folder" class="secondary-btn" type="button">Add folder</button>
-            </div>
-          </div>
-          <p id="project-create-source-summary" class="project-create-source-summary"></p>
-          <div id="project-create-sources-list" class="project-create-sources-list"></div>
-        </section>
-
-        <div class="modal-actions">
-          <span id="project-create-status" class="project-create-status"></span>
-          <button id="cancel-project-create-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-project-create-btn" class="primary-btn" type="button" disabled>Create Project</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Project Language Upgrade Modal -->
-    <div id="project-language-upgrade-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="project-language-upgrade-title" aria-describedby="project-language-upgrade-description">
-      <div class="modal-content project-language-upgrade-modal-content">
-        <button
-          id="btn-close-project-language-upgrade-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Project Language Upgrade"
-        >
-          &times;
-        </button>
-        <h2 id="project-language-upgrade-title">Project language required</h2>
-        <p id="project-language-upgrade-description" class="modal-description">
-          Choose the language for this project before CorpusWright opens it.
-        </p>
-        <p id="project-language-upgrade-path" class="project-language-upgrade-path"></p>
-
-        <label class="project-language-upgrade-field" for="project-language-upgrade-select">
-          <span>Project language</span>
-          <select id="project-language-upgrade-select" class="settings-select">
+    <dialog id="project-language-upgrade-modal" class="pdf-dialog project-language-dialog" aria-labelledby="project-language-upgrade-title" aria-describedby="project-language-upgrade-description">
+      <form method="dialog">
+        <h2 id="project-language-upgrade-title">Project language</h2>
+        <p id="project-language-upgrade-description" class="pdf-lead">No language is recorded in this project. The language determines stopwords, stemming and annotation.</p>
+        <p id="project-language-upgrade-path" class="pdf-path"></p>
+        <label class="pdf-language-field">Language
+          <select id="project-language-upgrade-select" class="settings-select" required>
+            <option value="">Select</option>
             <option value="en">English</option>
             <option value="fr">French</option>
             <option value="pt">Portuguese</option>
           </select>
         </label>
+        <footer>
+          <p id="project-language-upgrade-status" role="status"></p>
+          <button id="cancel-project-language-upgrade-btn" class="pdf-plain" type="button">Cancel</button>
+          <button id="confirm-project-language-upgrade-btn" class="pdf-primary" type="button" disabled>Save and open</button>
+        </footer>
+      </form>
+    </dialog>
 
-        <div class="modal-actions">
-          <span id="project-language-upgrade-status" class="project-create-status"></span>
-          <button id="cancel-project-language-upgrade-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-project-language-upgrade-btn" class="primary-btn" type="button" disabled>Save Language</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- About Modal -->
-    <div id="about-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="about-title"
-      aria-describedby="about-description">
-      <div class="modal-content about-modal-content">
-        <button
-          id="btn-close-about-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close About CorpusWright"
-        >
-          &times;
-        </button>
-        <h2 id="about-title">CorpusWright</h2>
-        <p id="about-description" class="modal-description">
-          A free and open-source desktop workbench for preparing, cleaning, inspecting and exporting text corpora.
-        </p>
-
-        <div class="about-details">
-          <p><strong>Version:</strong> 0.1.0-alpha.10</p>
-          <p><strong>Created and maintained by:</strong> Jhonatan H. Lopes</p>
-          <p><strong>Repository:</strong> <span class="selectable-text">https://github.com/jhlopesalves/corpuswright</span></p>
-          <p>Released as free and open-source software under the MIT License.</p>
-        </div>
-
-        <p class="about-alpha-note">
-          CorpusWright is in public alpha. Please report issues through the GitHub repository.
-        </p>
-
-        <div class="modal-actions">
-          <button id="btn-close-about-modal" class="primary-btn" type="button">Close</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Source Import Modal -->
-    <div id="source-import-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="source-import-title" aria-describedby="source-import-description">
-      <div class="modal-content source-import-modal-content">
-        <button
-          id="btn-close-source-import-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Import sources"
-        >
-          &times;
-        </button>
-        <h2 id="source-import-title">Import sources</h2>
-        <p id="source-import-description" class="modal-description">
-          CorpusWright inspected the selected files. Importing registers them in the project and stores how PDFs should be handled. Text extraction/OCR and cleaning are separate steps.
-        </p>
-
-        <p id="source-import-summary" class="source-import-summary"></p>
-        <div id="source-import-groups" class="source-import-groups"></div>
-
-        <section id="source-import-pdf-handling" class="source-import-pdf-handling hidden" aria-label="PDF handling">
-          <div class="source-import-section-header">
-            <h3>PDF handling</h3>
-            <button id="source-import-reset-pdf-handling" class="secondary-btn" type="button">Reset all to recommended</button>
-          </div>
-          <p id="source-import-pdf-scope" class="source-import-help"></p>
-          <div id="source-import-pdf-recommendations" class="source-import-recommendations"></div>
-          <div id="source-import-pdf-group-controls" class="source-import-pdf-group-controls"></div>
-          <label id="source-import-ocr-quality-row" class="source-import-ocr-quality-row" for="source-import-ocr-quality">
-            <span>OCR quality for OCR-based PDF handling</span>
-            <select id="source-import-ocr-quality" class="settings-select">
-              <option value="Fast">Fast</option>
-              <option value="Balanced">Balanced</option>
-              <option value="HighQuality">High quality</option>
-            </select>
-            <span id="source-import-ocr-quality-help" class="source-import-help"></span>
-          </label>
-        </section>
-
-        <div id="source-import-list" class="source-import-list"></div>
-
-        <div class="modal-actions">
-          <span id="source-import-status" class="source-import-status"></span>
-          <button id="cancel-source-import-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="confirm-source-import-btn" class="secondary-btn" type="button">Import only</button>
-          <button id="confirm-source-import-extract-btn" class="primary-btn" type="button">Import and Extract Text</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- PDF Intake Modal -->
-    <div id="pdf-intake-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="pdf-intake-title" aria-describedby="pdf-intake-description">
-      <div class="modal-content pdf-intake-modal-content">
-        <button
-          id="btn-close-pdf-intake-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close PDF Intake"
-        >
-          &times;
-        </button>
-        <h2 id="pdf-intake-title">Open scanned or complex PDFs</h2>
-        <p id="pdf-intake-description" class="modal-description">
-          Choose PDF handling for inspection-oriented processing. Preview before export: OCR may contain errors, layout
-          reconstruction is imperfect and source files are never modified.
-        </p>
-
-        <div id="pdf-intake-stored-handling" class="pdf-intake-stored-handling hidden">
-          <div>
-            <h3>Using stored handling</h3>
-            <p id="pdf-intake-stored-handling-summary"></p>
-            <ul id="pdf-intake-stored-handling-list"></ul>
-          </div>
-          <button id="pdf-intake-change-handling-btn" class="secondary-btn" type="button">Change handling</button>
-        </div>
-
-        <div class="pdf-intake-profiles" role="radiogroup" aria-label="PDF handling">
-          <label class="pdf-intake-profile" for="pdf-intake-standard">
-            <input type="radio" id="pdf-intake-standard" name="pdf-intake-profile" value="standard" checked />
-            <span>
-              <span class="pdf-intake-profile-title">Standard embedded text</span>
-              <span class="pdf-intake-profile-help">Fastest. Use when the PDF already contains selectable text.</span>
-            </span>
-          </label>
-
-          <label class="pdf-intake-profile" for="pdf-intake-layout">
-            <input type="radio" id="pdf-intake-layout" name="pdf-intake-profile" value="layout" />
-            <span>
-              <span class="pdf-intake-profile-title">Layout-aware embedded text</span>
-              <span class="pdf-intake-profile-help">Experimental visual line ordering for awkward embedded text. Inspect preview before export.</span>
-            </span>
-          </label>
-
-          <label class="pdf-intake-profile" for="pdf-intake-force-ocr">
-            <input type="radio" id="pdf-intake-force-ocr" name="pdf-intake-profile" value="force-ocr" />
-            <span>
-              <span class="pdf-intake-profile-title">Full OCR all pages</span>
-              <span class="pdf-intake-profile-help">High-quality OCR. This may take a long time. Preview is capped. Inspect before export.</span>
-            </span>
-          </label>
-        </div>
-
-        <div id="pdf-intake-audit-panel" class="pdf-intake-audit-panel hidden">
-          <h3>PDF diagnostics</h3>
-          <p id="pdf-intake-audit-summary" class="pdf-intake-audit-summary"></p>
-          <div id="pdf-intake-audit-results" class="pdf-intake-audit-results"></div>
-        </div>
-
-        <div id="pdf-intake-materialization-panel" class="pdf-intake-materialization-panel hidden" aria-live="polite">
-          <div class="pdf-intake-materialization-row">
-            <span>PDF handling</span>
-            <strong id="pdf-intake-materialization-profile"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Method</span>
-            <strong id="pdf-intake-materialization-method"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>File</span>
-            <strong id="pdf-intake-materialization-file"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Page</span>
-            <strong id="pdf-intake-materialization-page"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Elapsed</span>
-            <strong id="pdf-intake-materialization-elapsed"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Estimated remaining</span>
-            <strong id="pdf-intake-materialization-remaining"></strong>
-          </div>
-          <div class="pdf-intake-materialization-row">
-            <span>Speed</span>
-            <strong id="pdf-intake-materialization-speed"></strong>
-          </div>
-          <div class="pdf-intake-materialization-progress" aria-hidden="true">
-            <div id="pdf-intake-materialization-progress-fill"></div>
-          </div>
-          <div id="pdf-intake-materialization-warning-row" class="pdf-intake-materialization-row hidden">
-            <span>Latest warning</span>
-            <strong id="pdf-intake-materialization-warning"></strong>
-          </div>
-        </div>
-
-        <div class="modal-actions">
-          <span id="pdf-intake-status" class="pdf-intake-status"></span>
-          <button id="cancel-pdf-intake-btn" class="secondary-btn" type="button">Cancel</button>
-          <button id="load-pdf-intake-files-btn" class="primary-btn hidden" type="button">Load PDFs</button>
-          <button id="choose-pdf-intake-files-btn" class="primary-btn" type="button">Choose PDFs…</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Settings Modal -->
-    <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="modal-content">
-        <button
-          id="btn-close-settings-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Cleaning settings"
-        >
-          &times;
-        </button>
-        <h2 id="settings-title">Cleaning settings</h2>
-        <p class="modal-description">These cleaning settings affect processed previews and exported text. Source files are never
-          modified.</p>
-        <div class="modal-config-toolbar">
-          <button type="button" id="btn-load-config">Load Config…</button>
-          <button type="button" id="btn-save-config">Save Config…</button>
-          <span id="modal-config-status" class="modal-config-status"></span>
-        </div>
-        <div class="tabs">
-          <button class="tab settings-tab active" data-target="tab-general" type="button" role="tab"
-            aria-selected="true">General</button>
-          <button class="tab settings-tab" data-target="tab-line-page" type="button" role="tab"
-            aria-selected="false">Structural Cleanup</button>
-          <button class="tab settings-tab" data-target="tab-extraction" type="button" role="tab"
-            aria-selected="false">Formats &amp; Fallbacks</button>
-          <button class="tab settings-tab" data-target="tab-custom-removals" type="button" role="tab"
-            aria-selected="false">Custom removals</button>
-        </div>
-
-        <div id="tab-general" class="tab-content settings-tab-content active" role="tabpanel">
-          <div class="cleaning-controls-vertical">
-            <strong class="settings-section-title">Text repair</strong>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-normalize-unicode" /> Normalise Unicode</label>
-              <button type="button" class="setting-help" aria-label="Show help for Normalise Unicode" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Composes Unicode text to NFC without removing accents or changing case.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-expand-ligatures" /> Expand typographic ligatures</label>
-              <button type="button" class="setting-help" aria-label="Show help for Expand typographic ligatures" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Expands typographic ligatures such as ﬀ, ﬁ, ﬂ, ﬃ, ﬄ, ﬅ and ﬆ to their ASCII letter sequences.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-invisible-controls" /> Remove invisible/control characters</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove invisible/control characters" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes soft hyphen, zero-width space, word joiner, BOM and non-layout control characters. Preserves ZWJ/ZWNJ, tabs and line breaks.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-normalize-whitespace-line-endings" /> Normalise whitespace and line endings</label>
-              <button type="button" class="setting-help" aria-label="Show help for Normalise whitespace and line endings" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Normalises line endings, trims line edges, collapses excess blank lines and smooths obvious repeated spaces or tabs.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-repair-wrapped-pdf-line-breaks" /> Repair wrapped PDF line breaks</label>
-              <button type="button" class="setting-help" aria-label="Show help for Repair wrapped PDF line breaks" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Reflows obvious soft line breaks from extracted PDF text. Review processed text when paragraph boundaries matter.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-replace-diacritics" /> Replace diacritics</label>
-              <button type="button" class="setting-help" aria-label="Show help for Replace diacritics" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes combining accent marks from processed text. This can change words and should be used only when that is intended.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-lowercase" /> Lowercase processed text</label>
-              <button type="button" class="setting-help" aria-label="Show help for Lowercase processed text" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Converts processed text to lowercase before analysis and export.</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div id="tab-line-page" class="tab-content settings-tab-content" role="tabpanel">
-          <div class="cleaning-controls-vertical">
-            <strong class="settings-section-title">Deterministic structural cleanup</strong>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-isolated-page-markers" /> Remove isolated page markers</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove isolated page markers" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes standalone page-number or page-label lines such as “23”, “- 23 -”, “Page 23”, “pag. 23”, “p. 23” or Roman-numeral page markers.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-url-only-lines" /> Remove URL-only lines</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove URL-only lines" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes lines that consist only of a URL or web address. Inline URLs inside ordinary prose are not removed.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-email-only-lines" /> Remove email-only lines</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove email-only lines" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes lines that consist only of an email address. Inline email addresses inside ordinary prose are not removed.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-doi-only-lines" /> Remove DOI-only lines</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove DOI-only lines" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes lines that consist only of a DOI such as "doi:10.1234/example" or "10.1000/xyz123".</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-obvious-extraction-noise" /> Remove obvious extraction/OCR noise lines</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove obvious extraction/OCR noise lines" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes lines that overwhelmingly look like extraction artefacts, OCR junk, repeated symbols, markup fragments or symbol-heavy noise.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-figure-table-captions" /> Remove figure/table captions</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove figure/table captions" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes caption-like lines that begin with labels such as “Figure 1”, “Fig. 1”, “Table 1”, “Tabela 1”, “Quadro 1” or “Gráfico 1”.</span>
-              </button>
-            </div>
-
-            <hr class="settings-divider" />
-
-            <strong class="settings-section-title">Advanced structural cleanup</strong>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-pdf-code-like-blocks" /> Remove code-like blocks</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove code-like blocks" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes PDF extraction blocks that strongly resemble code. Ordinary prose containing code terms is preserved by the conservative classifier.</span>
-              </button>
-            </div>
-            <div class="setting-row">
-              <label><input type="checkbox" id="chk-remove-pdf-formula-like-lines" /> Remove formula-like lines</label>
-              <button type="button" class="setting-help" aria-label="Show help for Remove formula-like lines" tabindex="0">
-                &#9432;<span class="setting-tooltip" role="tooltip">Removes PDF extraction lines that strongly resemble standalone formulae. Inline formula references inside prose are preserved.</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div id="tab-extraction" class="tab-content settings-tab-content" role="tabpanel">
-          <div class="cleaning-controls-vertical extraction-accordion">
-            <details>
-              <summary>HTML extraction</summary>
-              <label><input type="checkbox" id="chk-extract-html" /> Extract HTML to Plain Text</label>
-              <p class="settings-extraction-description settings-extraction-description--indented">
-                HTML files are extracted to readable plain text before normal cleaning is applied. Strips tags, decodes
-                entities and preserves spacing.
-              </p>
-            </details>
-
-            <details>
-              <summary>Table extraction strategy</summary>
-              <div class="settings-extraction-group">
-                <select id="sel-table-extraction" class="settings-select settings-select--plain">
-                  <option value="TabSeparated">Tab-Separated (Preserve grid with tabs and newlines)</option>
-                  <option value="FlattenParagraphs">Flatten to Paragraphs (Remove grid structure)</option>
-                  <option value="Ignore">Ignore Tables (Strip all table content)</option>
-                </select>
-                <p class="settings-extraction-description">
-                  Defines how tabular data (e.g., DOCX tables) should be transformed into plain text.
-                </p>
-              </div>
-            </details>
-
-            <details>
-              <summary>Advanced fallback PDF defaults</summary>
-              <p class="settings-helper-text">
-                Used only for older sources or sources without a stored source-level route. New PDF sources normally
-                store their PDF handling during import.
-              </p>
-              <div class="settings-extraction-group">
-                <label class="settings-field-label" for="sel-pdf-text-source">Fallback PDF text route</label>
-                <select id="sel-pdf-text-source" class="settings-select settings-select--plain">
-                  <option value="EmbeddedText">Embedded text</option>
-                  <option value="ForceOcr">Full OCR all pages</option>
-                </select>
-                <p class="settings-extraction-description">
-                  Applies only when no stored source-level route is available.
-                </p>
-
-                <label class="settings-field-label" for="sel-pdf-ocr-quality">Fallback OCR quality</label>
-                <select id="sel-pdf-ocr-quality" class="settings-select settings-select--plain">
-                  <option value="Fast">Fast</option>
-                  <option value="Balanced">Balanced</option>
-                  <option value="HighQuality">High quality</option>
-                </select>
-                <p class="settings-extraction-description">
-                  Used only when an OCR route has no stored source-level OCR quality.
-                </p>
-
-                <label class="settings-field-label" for="sel-pdf-embedded-text-strategy">Fallback embedded-text
-                  ordering</label>
-                <select id="sel-pdf-embedded-text-strategy" class="settings-select settings-select--plain">
-                  <option value="PdfiumFlat">Flat text order</option>
-                  <option value="PdfiumVisualSingleColumn">Visual single column</option>
-                  <option value="PdfiumVisualColumnsExperimental">Visual columns experimental</option>
-                </select>
-                <p class="settings-extraction-description">
-                  Controls raw embedded PDF text reconstruction only for fallback extraction paths. Reload preview after
-                  changing.
-                </p>
-              </div>
-            </details>
-
-            <details>
-              <summary>DOCX extraction</summary>
-              <label><input type="checkbox" id="chk-remove-headers" /> Strip Headers</label>
-              <label><input type="checkbox" id="chk-remove-footers" /> Strip Footers</label>
-              <label><input type="checkbox" id="chk-remove-footnotes" /> Strip Footnotes</label>
-              <label><input type="checkbox" id="chk-remove-endnotes" /> Strip Endnotes</label>
-              <label><input type="checkbox" id="chk-remove-comments" /> Strip Comments</label>
-              <label><input type="checkbox" id="chk-remove-toc" /> Strip Table of Contents</label>
-            </details>
-
-            <input type="checkbox" id="chk-remove-repeated-pdf-headers-footers" class="hidden" />
-          </div>
-        </div>
-
-        <div id="tab-custom-removals" class="tab-content settings-tab-content" role="tabpanel">
-          <div class="cleaning-controls-vertical">
-            <strong class="settings-section-title">Exact sequences to remove</strong>
-            <p class="settings-extraction-description settings-extraction-description--flush">
-              Add literal sequences to strip from the text. Great for removing specific HTML tags like
-              <code><br /></code> or repetitive branding.
-            </p>
-
-            <div class="custom-removals-input-group">
-              <input type="text" id="custom-removal-input" placeholder="Type exact sequence here…"
-                class="settings-input" />
-              <button type="button" id="btn-add-custom-removal" class="primary-btn custom-removals-add">Add</button>
-            </div>
-
-            <div class="custom-removals-header">
-              <span class="custom-removals-count" id="custom-removals-count">0 items</span>
-              <button type="button" id="btn-clear-custom-removals" class="btn-text text-danger custom-removals-clear">Clear All</button>
-            </div>
-
-            <div id="custom-removals-list" class="custom-removals-list">
-              <!-- Pills will be rendered here dynamically -->
-            </div>
-
-            <section class="repeated-artifacts-settings" aria-labelledby="repeated-artifacts-settings-title">
-              <strong id="repeated-artifacts-settings-title">Repeated artefacts</strong>
-              <p>
-                Find repeated headers, footers, page labels and extraction artefacts, then turn accepted candidates
-                into cleaning rules.
-              </p>
-              <div class="repeated-artifacts-settings-action">
-                <button type="button" id="btn-find-repeated-artifacts-settings" class="primary-btn">
-                  Find repeated artefacts…
-                </button>
-                <span id="repeated-artifact-scope-help" class="settings-helper-text"></span>
-              </div>
-              <p id="repeated-artifact-rules-summary" class="settings-helper-text">
-                No repeated artefact rules have been accepted yet.
-              </p>
-            </section>
-          </div>
-        </div>
-
-        <div class="modal-actions">
-          <button id="cancel-settings-btn" class="secondary-btn">Cancel</button>
-          <button id="apply-settings-btn" class="primary-btn">Apply</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Repeated Artefact Finder Modal -->
-    <div id="repeated-artifact-modal" class="modal hidden" role="dialog" aria-modal="true"
-      aria-labelledby="repeated-artifact-title">
-      <div class="modal-content repeated-artifact-modal-content">
-        <button
-          id="btn-close-artifact-modal-top"
-          class="modal-close-btn"
-          type="button"
-          aria-label="Close Repeated Artefact Finder"
-        >
-          &times;
-        </button>
-        <h2 id="repeated-artifact-title">Repeated Artefact Finder</h2>
-        <p class="modal-description repeated-artifact-description">Scan the corpus to find repeated lines or blocks of
-          lines (likely boilerplate, headers and footers or graphical noise). <strong>Diagnostic only – no files are modified.</strong></p>
-
-        <div class="repeated-artifact-toolbar">
-          <div class="repeated-artifact-toolbar-left">
-            <button type="button" id="btn-toggle-scan-settings" class="scan-settings-toggle"
-              aria-expanded="true" aria-controls="repeated-artifact-config-panel">
-              <span id="scan-settings-arrow" aria-hidden="true"></span>
-              Scan settings
-            </button>
-            <span id="lbl-artifact-scan-scope"></span>
-          </div>
-          <div class="repeated-artifact-toolbar-actions">
-            <button type="button" id="btn-run-artifact-scan" class="primary-btn">Run scan</button>
-            <button type="button" id="btn-cancel-artifact-scan" class="primary-btn hidden">Cancel</button>
-            <span id="lbl-artifact-scan-time" class="hidden"></span>
-          </div>
-        </div>
-
-        <div id="repeated-artifact-config-panel" class="repeated-artifact-config cw-panel cw-panel--inset cw-panel--config">
-          <div class="artifact-config-group artifact-config-group--roomy">
-            <strong>Text to scan:</strong>
-            <label class="artifact-config-option">
-              <input type="radio" name="artifact-text-mode" value="original" checked /> Original Text
-            </label>
-            <label class="artifact-config-option">
-              <input type="radio" name="artifact-text-mode" value="processed" /> Processed Text
-            </label>
-            <span class="artifact-config-help artifact-config-help--spaced">Original Text: scans extracted/raw text before current processing rules.</span>
-            <span class="artifact-config-help">Processed Text: scans text after current Cleaning settings and Custom removals have been applied.</span>
-            <div id="artifact-processed-warning" class="artifact-config-warning hidden"></div>
-          </div>
-
-          <div class="artifact-config-group">
-            <strong>Candidate types:</strong>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-exact" checked /> Exact repeated lines
-            </label>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-norm" checked /> Normalised repeated lines
-            </label>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-inline" checked /> Repeated inline artefacts
-            </label>
-          </div>
-
-          <div class="artifact-config-group">
-            <strong>Candidate content:</strong>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-text" checked /> Text
-            </label>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-mixed" checked /> Mixed text + numbers
-            </label>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-numeric" checked /> Numbers / numeric output
-            </label>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-symbol" checked /> Symbols / noise
-            </label>
-            <span class="artifact-config-help artifact-config-help--spaced">Numeric-dominant may group unrelated tables, formulae or statistical output.</span>
-          </div>
-
-          <div class="artifact-config-group">
-            <strong>Block detection:</strong>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-2line" checked /> Repeated 2-line blocks
-            </label>
-            <label class="artifact-config-option">
-              <input type="checkbox" id="chk-artifact-3line" /> Repeated 3-line blocks
-            </label>
-            <span class="artifact-config-help artifact-config-help--spaced">3-line block detection is more expensive. Enable only when needed.</span>
-          </div>
-
-          <div class="artifact-config-thresholds">
-            <label for="num-artifact-min-occ">Minimum occurrences:</label>
-            <input type="number" id="num-artifact-min-occ" class="artifact-config-number" value="3" min="2" />
-
-            <label for="num-artifact-min-files">Minimum files:</label>
-            <input type="number" id="num-artifact-min-files" class="artifact-config-number" value="1" min="1" />
-
-            <label for="num-artifact-max-cand">Maximum candidates:</label>
-            <input type="number" id="num-artifact-max-cand" class="artifact-config-number artifact-config-number--wide" value="" min="1" placeholder="All" />
-
-            <label for="num-artifact-max-examples">Maximum examples:</label>
-            <input type="number" id="num-artifact-max-examples" class="artifact-config-number" value="25" min="1" max="100" />
-          </div>
-        </div>
-
-        <div id="artifact-scan-diagnostics" class="artifact-scan-diagnostics hidden"></div>
-
-        <div class="repeated-artifact-workspace">
-          <!-- Left Pane: Candidates Table -->
-          <div class="repeated-artifact-left-pane">
-            <div class="repeated-artifact-pane-header">
-              <span>Suspicious candidates</span>
-              <span id="lbl-artifact-results-count">0 found</span>
-            </div>
-            <div id="artifact-type-tabs" class="tabs repeated-artifact-type-tabs" aria-label="Artefact type">
-              <button type="button" class="tab active" data-category="page_labels">Page numbers &amp; labels</button>
-              <button type="button" class="tab" data-category="headings">Headings</button>
-              <button type="button" class="tab" data-category="headers_footers">Headers / footers</button>
-              <button type="button" class="tab" data-category="boilerplate">Boilerplate</button>
-              <button type="button" class="tab" data-category="symbol_noise">Symbol / noise</button>
-              <button type="button" class="tab" data-category="other">Other</button>
-            </div>
-            <div id="artifact-decision-filters" class="repeated-artifact-decision-filters" role="group" aria-label="Decision state">
-              <button type="button" class="decision-filter-chip active" data-decision-filter="all" aria-pressed="true">All</button>
-              <button type="button" class="decision-filter-chip" data-decision-filter="unreviewed" aria-pressed="false">Unreviewed</button>
-              <button type="button" class="decision-filter-chip" data-decision-filter="marked" aria-pressed="false">Marked</button>
-              <button type="button" class="decision-filter-chip" data-decision-filter="dismissed" aria-pressed="false">Dismissed</button>
-            </div>
-            <div class="repeated-artifact-table-container">
-              <table>
-                <colgroup>
-                  <col class="artifact-col-select" />
-                  <col class="artifact-col-candidate" />
-                  <col class="artifact-col-occurrences" />
-                  <col class="artifact-col-files" />
-                  <col class="artifact-col-position" />
-                  <col class="artifact-col-risk" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>
-                      <input type="checkbox" id="chk-select-all-tab" title="Mark all shown candidates for removal" aria-label="Mark all shown candidates for removal" disabled />
-                    </th>
-                    <th class="th-candidate-pattern">
-                      <button class="sort-header" data-column="text" aria-label="Sort by candidate or pattern">
-                        <span>Candidate / pattern</span>
-                        <span class="sort-indicator" aria-hidden="true"></span>
-                      </button>
-                    </th>
-                    <th>
-                      <button class="sort-header sort-header-right" data-column="occs" aria-label="Sort by occurrences">
-                        <span>Occs</span>
-                        <span class="sort-indicator" aria-hidden="true"></span>
-                      </button>
-                    </th>
-                    <th>
-                      <button class="sort-header sort-header-right" data-column="files" aria-label="Sort by files">
-                        <span>Files</span>
-                        <span class="sort-indicator" aria-hidden="true"></span>
-                      </button>
-                    </th>
-                    <th>
-                      <button class="sort-header" data-column="position" aria-label="Sort by position">
-                        <span>Position</span>
-                        <span class="sort-indicator" aria-hidden="true"></span>
-                      </button>
-                    </th>
-                    <th>
-                      <button class="sort-header" data-column="risk" aria-label="Sort by risk">
-                        <span>Risk</span>
-                        <span class="sort-indicator" aria-hidden="true"></span>
-                      </button>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody id="tbl-artifact-candidates">
-                  <tr>
-                    <td colspan="6" class="artifact-table-message">Configure
-                      options above and click Run scan to begin.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Right Pane: Candidate Details & Examples -->
-          <div class="repeated-artifact-right-pane">
-            <div class="repeated-artifact-pane-header">
-              Candidate details and examples
-            </div>
-            <div id="artifact-details-content" class="artifact-details-content">
-              <div class="artifact-details-empty">Select a
-                candidate to view occurrences and details.</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="modal-actions repeated-artifact-footer">
-          <div class="repeated-artifact-footer-copy">
-            <span id="repeated-artifact-decision-summary">0 marked for removal · 0 dismissed</span>
-            <span id="lbl-artifact-add-status"></span>
-            <span class="repeated-artifact-reassurance">Marking for removal updates cleaning rules. Source files are never modified.</span>
-          </div>
-          <button type="button" id="btn-apply-artifact-decisions" class="primary-btn repeated-artifact-apply-btn" title="Refresh the processed preview and close the finder.">Done</button>
-          <button type="button" id="btn-close-artifact-modal" class="secondary-btn">Close</button>
-        </div>
-      </div>
-    </div>
+    <dialog id="source-import-modal" class="pdf-dialog" aria-labelledby="source-import-title"></dialog>
 
   </div>
   <script type="module" src="/src/main.ts"></script>

@@ -18,7 +18,7 @@ fn collocation_routing_types_remain_rust_only_without_ts_export() {
         .find("pub struct RoutedConcordanceCollocationAggregate")
         .expect("collocation routing type source should exist");
     let end = source
-        .find("impl Default for ConcordanceCollocationDistanceCounts")
+        .find("struct CollocationDistances")
         .expect("collocation aggregate implementation source should exist");
     let routing_source = &source[start..end];
 
@@ -56,6 +56,15 @@ fn collocation_hides_stopwords_multilingual() {
     assert!(pt_rows.iter().any(|r| r.surface == "the"));
 }
 
+/// Tokens of one collocate inside the windows, as the plain count below finds them.
+#[derive(Default)]
+struct PlainCollocateCounts {
+    o11: u64,
+    left: [u64; 5],
+    right: [u64; 5],
+}
+
+/// Counts collocates token by token from the definition, without the aggregate under test.
 fn naive_collocations_for(
     documents: &[ConcordanceDocument],
     query: &ConcordanceCollocationQuery,
@@ -66,8 +75,10 @@ fn naive_collocations_for(
     let selected_document_ids = selected_concordance_document_ids(documents, &query.selection);
     let span = concordance_collocation_span(query.span);
     let direction = query.direction;
+    let sees_left = direction != ConcordanceCollocationDirection::Right;
+    let sees_right = direction != ConcordanceCollocationDirection::Left;
     let mut collocate_frequencies = HashMap::<String, u64>::new();
-    let mut candidate_counts = HashMap::<String, ConcordanceCollocationDistanceCounts>::new();
+    let mut candidate_counts = HashMap::<String, PlainCollocateCounts>::new();
     let mut n = 0u64;
     let mut r1 = 0u64;
     let mut f_node = 0u64;
@@ -76,75 +87,61 @@ fn naive_collocations_for(
         if !selected_document_ids.contains(&document.document_index) {
             continue;
         }
-        let tokens = analysis_word_tokens(
+        let keys = analysis_word_tokens(
             &document.text,
             document.document_index as u32,
             &tokenization_config,
-        );
-        let token_keys = tokens
-            .iter()
-            .map(|token| concordance_key(token.surface, query.case_sensitive))
+        )
+        .iter()
+        .map(|token| concordance_key(token.surface, query.case_sensitive))
+        .collect::<Vec<_>>();
+        let occurrences = (0..keys.len())
+            .filter(|start| keys[*start..].starts_with(&query_keys))
+            .map(|start| (start, start + query_keys.len()))
             .collect::<Vec<_>>();
-        n += token_keys.len() as u64;
+        f_node += occurrences.len() as u64;
 
-        for key in &token_keys {
+        for (index, key) in keys.iter().enumerate() {
             *collocate_frequencies.entry(key.clone()).or_default() += 1;
-        }
-
-        for token_index in 0..token_keys.len() {
-            let node_end = token_index + query_keys.len();
-            if node_end > token_keys.len() {
-                break;
-            }
-            let node_matches = token_keys[token_index..node_end]
+            if occurrences
                 .iter()
-                .zip(&query_keys)
-                .all(|(token_key, query_key)| token_key == query_key);
-            if !node_matches {
+                .any(|(start, end)| (*start..*end).contains(&index))
+            {
                 continue;
             }
-
-            f_node += 1;
-            if matches!(
-                direction,
-                ConcordanceCollocationDirection::Left | ConcordanceCollocationDirection::Both
-            ) {
-                let left_start = token_index.saturating_sub(span);
-                r1 += (token_index - left_start) as u64;
-                for (candidate_index, candidate) in token_keys
-                    .iter()
-                    .enumerate()
-                    .take(token_index)
-                    .skip(left_start)
-                {
-                    if query_key_set.contains(candidate) {
-                        continue;
-                    }
-                    candidate_counts.entry(candidate.clone()).or_default().add(
-                        CollocationWindowSide::Left,
-                        token_index - candidate_index,
-                        1,
-                    );
-                }
+            n += 1;
+            let left = occurrences
+                .iter()
+                .filter(|(start, _)| sees_left && *start > index)
+                .map(|(start, _)| start - index)
+                .min();
+            let right = occurrences
+                .iter()
+                .filter(|(_, end)| sees_right && *end <= index)
+                .map(|(_, end)| index + 1 - end)
+                .min();
+            // The left comes first in the comparison, so it takes equal distances.
+            let nearest = [(left, true), (right, false)]
+                .into_iter()
+                .filter_map(|(distance, is_left)| Some((distance?, is_left)))
+                .min_by_key(|(distance, _)| *distance)
+                .filter(|(distance, _)| *distance <= span);
+            let Some((distance, is_left)) = nearest else {
+                continue;
+            };
+            r1 += 1;
+            if query_key_set.contains(key) {
+                continue;
             }
-            if matches!(
-                direction,
-                ConcordanceCollocationDirection::Right | ConcordanceCollocationDirection::Both
-            ) {
-                let right_end = (node_end + span).min(token_keys.len());
-                r1 += (right_end - node_end) as u64;
-                for (candidate_index, candidate) in
-                    token_keys.iter().enumerate().take(right_end).skip(node_end)
-                {
-                    if query_key_set.contains(candidate) {
-                        continue;
-                    }
-                    candidate_counts.entry(candidate.clone()).or_default().add(
-                        CollocationWindowSide::Right,
-                        candidate_index - node_end + 1,
-                        1,
-                    );
-                }
+            let counts = candidate_counts.entry(key.clone()).or_default();
+            counts.o11 += 1;
+            if distance <= 5 {
+                let side = if is_left {
+                    &mut counts.left
+                } else {
+                    &mut counts.right
+                };
+                side[distance - 1] += 1;
             }
         }
     }
@@ -164,7 +161,7 @@ fn naive_collocations_for(
                 return None;
             }
             let collocate_frequency = *collocate_frequencies.get(&surface).unwrap_or(&0);
-            let o11 = counts.sum(span, direction);
+            let o11 = counts.o11;
             if o11 < query.min_cooccurrence || collocate_frequency < query.min_collocate_frequency {
                 return None;
             }
@@ -174,7 +171,10 @@ fn naive_collocations_for(
                 collocate_frequency,
                 r1,
                 n,
-                counts.first_five(span, direction),
+                ConcordanceCollocatePositionCounts {
+                    left: counts.left.to_vec(),
+                    right: counts.right.to_vec(),
+                },
             ))
         })
         .collect::<Vec<_>>();
@@ -905,26 +905,176 @@ fn surface_collocations_compute_window_counts_and_scores() {
 
     assert_eq!(result.f_node, 2);
     assert_eq!(result.r1, 7);
-    assert_eq!(result.n, 11);
+    assert_eq!(result.n, 9);
     assert_eq!(blue.o11, 2);
     assert_eq!(blue.o12, 5);
     assert_eq!(blue.o21, 1);
-    assert_eq!(blue.o22, 3);
+    assert_eq!(blue.o22, 1);
     assert_eq!(blue.collocate_frequency, 3);
-    // Hand values for blue: E11 = 7 * 3 / 11 = 1.9091; O12/O21/O22 = 5/1/3.
-    assert_close_4dp(blue.mi, 0.0671141959);
-    assert_close_4dp(blue.mi3, 2.0671141959);
-    assert_close_4dp(blue.t_score, 0.0642824347);
-    assert_close_4dp(blue.z_score, 0.0657951695);
-    assert_close_4dp(blue.g2, 0.0165022055);
-    assert_close_4dp(blue.log_dice, 12.6780719051);
-    assert_close_4dp(blue.log_ratio, 0.1926450779);
+    // Hand values for blue: E11 = 7 * 3 / 9 = 2.3333; O12/O21/O22 = 5/1/1.
+    for (actual, expected) in [
+        (blue.mi, -0.222392),
+        (blue.mi3, 1.777608),
+        (blue.t_score, -0.235702),
+        (blue.z_score, -0.218218),
+        (blue.g2, 0.308892),
+        (blue.log_ratio, -0.807355),
+    ] {
+        let actual = actual.expect("every measure has a value");
+        assert!((actual - expected).abs() < 5e-7, "{actual} != {expected}");
+    }
+}
+
+/// The words of a result with their co-occurrences, in the order of the alphabet.
+fn cooccurrences(result: &ConcordanceCollocationResult) -> Vec<(&str, u64)> {
+    let mut rows = result
+        .rows
+        .iter()
+        .map(|row| (row.surface.as_str(), row.o11))
+        .collect::<Vec<_>>();
+    rows.sort_unstable();
+    rows
+}
+
+#[test]
+fn a_token_between_two_occurrences_counts_once() {
+    let documents = vec![concordance_document(
+        0,
+        "between.txt",
+        "a x target b target y a b c c",
+    )];
+    let mut query = collocation_query("target");
+    query.span = 2;
+    query.min_cooccurrence = 0;
+    let aggregate = collocation_aggregate_for(&documents, &query).unwrap();
+    for (direction, r1, expected) in [
+        (
+            ConcordanceCollocationDirection::Both,
+            5,
+            vec![("a", 2), ("b", 1), ("x", 1), ("y", 1)],
+        ),
+        (
+            ConcordanceCollocationDirection::Left,
+            3,
+            vec![("a", 1), ("b", 1), ("x", 1)],
+        ),
+        (
+            ConcordanceCollocationDirection::Right,
+            3,
+            vec![("a", 1), ("b", 1), ("y", 1)],
+        ),
+    ] {
+        query.direction = direction;
+        let result = query_concordance_collocations_from_aggregate(&aggregate, &query);
+        assert_eq!((result.r1, result.n), (r1, 8), "{direction:?}");
+        let present = cooccurrences(&result)
+            .into_iter()
+            .filter(|(_, count)| *count > 0)
+            .collect::<Vec<_>>();
+        assert_eq!(present, expected, "{direction:?}");
+    }
+
+    query.direction = ConcordanceCollocationDirection::Both;
+    let both = query_concordance_collocations_from_aggregate(&aggregate, &query);
+    for (word, left, right) in [
+        ("a", [0, 1, 0, 0, 0], [0, 1, 0, 0, 0]),
+        ("b", [1, 0, 0, 0, 0], [0; 5]),
+        ("x", [1, 0, 0, 0, 0], [0; 5]),
+        ("y", [0; 5], [1, 0, 0, 0, 0]),
+    ] {
+        let counts = &collocate(&both, word).position_counts;
+        assert_eq!(
+            (&counts.left[..], &counts.right[..]),
+            (&left[..], &right[..]),
+            "{word}"
+        );
+    }
+}
+
+#[test]
+fn overlapping_occurrences_of_the_query_are_left_out_of_the_population() {
+    let documents = vec![concordance_document(0, "overlap.txt", "a a a b")];
+    let mut query = collocation_query("a a");
+    query.span = 2;
+    let result = collocations_for(&documents, query).unwrap();
+    assert_eq!((result.f_node, result.r1, result.n), (2, 1, 1));
+    let b = collocate(&result, "b");
+    assert_eq!(b.o11, 1);
+    assert_eq!(b.g2, Some(0.0));
+    assert_eq!(b.log_ratio, None);
+}
+
+/// A small repeatable sequence, so that a failure can be run again.
+struct SmallRandom(u64);
+
+impl SmallRandom {
+    fn below(&mut self, limit: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((self.0 >> 33) as usize) % limit
+    }
+}
+
+#[test]
+fn scan_index_and_plain_count_agree_on_random_texts() {
+    let tokenization_config = TokenizationConfig::default();
+    let mut random = SmallRandom(20_260_727);
+    for round in 0..60 {
+        let vocabulary = &["a", "b", "c", "A", "d", "e"][..2 + random.below(5)];
+        let documents = (0..1 + random.below(4))
+            .map(|index| {
+                let words = (0..random.below(70))
+                    .map(|_| vocabulary[random.below(vocabulary.len())])
+                    .collect::<Vec<_>>();
+                concordance_document(index, &format!("{index}.txt"), &words.join(" "))
+            })
+            .collect::<Vec<_>>();
+        for text in ["a", "b a", "a a", "a b a", "a a a"] {
+            let mut query = collocation_query(text);
+            query.case_sensitive = round % 2 == 1;
+            let scan = collocation_aggregate_for(&documents, &query).unwrap();
+            let index = aggregate_concordance_collocations_documents_routed(
+                &documents,
+                &query,
+                &tokenization_config,
+                &mut ConcordanceSearchContext::default(),
+                ConcordanceBackend::Index,
+                &SurfaceIndexCancellationToken::default(),
+            )
+            .unwrap();
+            assert_eq!(index.backend_used, ConcordanceBackendUsed::Index);
+            for span in [1, 5, 20] {
+                for direction in [
+                    ConcordanceCollocationDirection::Left,
+                    ConcordanceCollocationDirection::Right,
+                    ConcordanceCollocationDirection::Both,
+                ] {
+                    query.span = span;
+                    query.direction = direction;
+                    let plain = naive_collocations_for(&documents, &query).unwrap();
+                    let from_scan = query_concordance_collocations_from_aggregate(&scan, &query);
+                    let from_index =
+                        query_concordance_collocations_from_aggregate(&index.aggregate, &query);
+                    assert_eq!(from_scan, plain, "{round} {text} {span} {direction:?}");
+                    assert_eq!(from_index, plain, "{round} {text} {span} {direction:?}");
+                    if span <= 5 {
+                        for row in &plain.rows {
+                            let positions = &row.position_counts;
+                            let placed: u64 = positions.left.iter().chain(&positions.right).sum();
+                            assert_eq!(placed, row.o11);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[test]
 fn association_scores_match_independent_numeric_witnesses() {
-    // Fixed hand-calculated witnesses cover both attraction and depletion. The
-    // final two values retain the inactive wire score and the window log ratio.
+    // Fixed hand-calculated witnesses cover both attraction and depletion.
     let cases = [
         (
             (8, 16, 32, 128),
@@ -934,7 +1084,6 @@ fn association_scores_match_independent_numeric_witnesses() {
                 std::f64::consts::SQRT_2,
                 2.0,
                 5.391203279261245,
-                12.415037499278844,
                 1.584962500721156,
             ],
         ),
@@ -946,7 +1095,6 @@ fn association_scores_match_independent_numeric_witnesses() {
                 -4.242640687119285,
                 -2.1213203435596424,
                 9.746546950594475,
-                10.0,
                 -2.321928094887362,
             ],
         ),
@@ -969,7 +1117,6 @@ fn association_scores_match_independent_numeric_witnesses() {
             row.t_score,
             row.z_score,
             row.g2,
-            row.log_dice,
             row.log_ratio,
         ];
         for (actual, expected) in actual.into_iter().zip(expected) {
@@ -991,7 +1138,6 @@ fn association_scores_preserve_zero_and_unavailable_conventions() {
     assert_eq!(empty.t_score, None);
     assert_eq!(empty.z_score, None);
     assert_eq!(empty.g2, None);
-    assert_eq!(empty.log_dice, None);
     assert_eq!(empty.log_ratio, None);
 
     let zero_events = collocation_row("zero".to_string(), 0, 16, 32, 128, positions());
@@ -1000,7 +1146,6 @@ fn association_scores_preserve_zero_and_unavailable_conventions() {
     assert_eq!(zero_events.t_score, None);
     assert_eq!(zero_events.z_score, Some(-2.0));
     assert!(zero_events.g2.is_some());
-    assert_eq!(zero_events.log_dice, None);
     assert_eq!(zero_events.log_ratio, None);
 
     // Zero observed and expected cells contribute zero; no pseudo-count is added.
@@ -1011,20 +1156,18 @@ fn association_scores_preserve_zero_and_unavailable_conventions() {
 }
 
 #[test]
-fn overlapping_windows_count_events_without_fabricating_contingency_scores() {
+fn overlapping_windows_leave_no_negative_cell() {
     let documents = vec![concordance_document(0, "overlap.txt", "target blue target")];
     let mut query = collocation_query("target");
     query.span = 1;
     let result = collocations_for(&documents, query).unwrap();
     let blue = collocate(&result, "blue");
-    assert_eq!((result.f_node, result.r1, result.n), (2, 2, 3));
-    assert_eq!((blue.o11, blue.collocate_frequency, blue.o21), (2, 1, -1));
-    assert!((blue.mi.unwrap() - 1.584962500721156).abs() < 1e-12);
-    assert_eq!(blue.g2, None);
+    assert_eq!((result.f_node, result.r1, result.n), (2, 1, 1));
+    assert_eq!((blue.o11, blue.collocate_frequency), (1, 1));
+    assert_eq!((blue.o12, blue.o21, blue.o22), (0, 0, 0));
+    assert_eq!(blue.mi, Some(0.0));
+    assert_eq!(blue.g2, Some(0.0));
     assert_eq!(blue.log_ratio, None);
-    // This retained legacy result exceeds the usual Dice maximum; it is not an
-    // authoritative logDice choice in the product's association selector.
-    assert!((blue.log_dice.unwrap() - 14.415037499278844).abs() < 1e-12);
 }
 
 #[test]
@@ -1089,7 +1232,7 @@ fn surface_collocations_do_not_return_node_tokens_as_collocates() {
 
     assert_eq!(result.f_node, 3);
     assert!(result.rows.iter().all(|row| row.surface != "target"));
-    assert_eq!(collocate(&result, "alpha").o11, 2);
+    assert_eq!(collocate(&result, "alpha").o11, 1);
 }
 
 #[test]
@@ -1123,6 +1266,7 @@ fn surface_collocation_sort_key_ranks_before_limit() {
     )];
     let mut association_query = collocation_query("target");
     association_query.direction = ConcordanceCollocationDirection::Left;
+    association_query.sort_measure = ConcordanceCollocationMeasure::Mi;
     association_query.limit = 1;
 
     let mut near_query = association_query.clone();
@@ -1200,6 +1344,7 @@ fn surface_collocation_presentation_changes_reuse_full_aggregate() {
     )];
     let mut query = collocation_query("target");
     query.direction = ConcordanceCollocationDirection::Left;
+    query.sort_measure = ConcordanceCollocationMeasure::Mi;
     query.limit = 1;
     let aggregate = collocation_aggregate_for(&documents, &query).unwrap();
 
@@ -1819,4 +1964,19 @@ fn surface_collocation_cancellation_interrupts_streaming_fallback() {
         err,
         ConcordanceError::Index(crate::analysis::concordance::index::SurfaceIndexError::Cancelled)
     ));
+}
+
+#[test]
+fn at_most_two_thousand_collocates_are_returned() {
+    let text = (0..2_300)
+        .map(|index| format!("node w{index}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let documents = [concordance_document(0, "a.txt", &text)];
+    let mut query = collocation_query("node");
+    for (limit, rows) in [(500, 500), (2_000, 2_000), (5_000, 2_000)] {
+        query.limit = limit;
+        let result = collocations_for(&documents, query.clone()).unwrap();
+        assert_eq!(result.rows.len(), rows);
+    }
 }
