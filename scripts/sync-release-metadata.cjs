@@ -392,16 +392,6 @@ function syncReleaseMetadata(options = {}) {
     value.packages[""].version = metadata.version;
   });
   syncCargoLock(writer, metadata);
-  syncText(writer, "apps/desktop/index.html", (content) =>
-    replaceOrThrow(
-      content,
-      /<p><strong>Version:<\/strong>\s*\d+\.\d+\.\d+-alpha\.\d+<\/p>/,
-      `<p><strong>Version:</strong> ${metadata.version}</p>`,
-      "apps/desktop/index.html",
-      "About dialog version"
-    )
-  );
-
   const cffOriginal = fs.existsSync(rootPath("CITATION.cff"))
     ? readText("CITATION.cff")
     : "\n";

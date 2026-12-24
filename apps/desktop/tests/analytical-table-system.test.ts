@@ -154,7 +154,7 @@ assert(lines.includes("concordance-left cw-result-table-kwic"));
 assert(lines.includes("concordance-node-cell cw-result-table-kwic"));
 assert(lines.includes("concordance-right cw-result-table-kwic"));
 const kwicRule = ruleBody(".cw-result-table-kwic");
-assert.match(kwicRule, /font-family:\s*var\(--cw-font-mono\)/);
+assert.match(kwicRule, /font-family:\s*var\(--cw-font-corpus\)/);
 assert.match(kwicRule, /font-weight:\s*var\(--cw-weight-regular\)/);
 const concordanceStyles = readFileSync(new URL("../src/styles/features/concordance.css", import.meta.url), "utf8");
 const distributionStart = concordanceStyles.indexOf("\n.concordance-distribution-panel {");

@@ -119,7 +119,6 @@ export const dom = {
   menuOpenProject: getElement<HTMLButtonElement>("menu-open-project"),
   menuOpenFolderProject: getElement<HTMLButtonElement>("menu-open-folder-project"),
   menuCloseProject: getElement<HTMLButtonElement>("menu-close-project"),
-  menuAppearance: getElement<HTMLButtonElement>("menu-appearance"),
   // The analysis still writes these three summaries, which have no place on the page.
   prepareCockpitSourceCount: document.createElement("span"),
   prepareCockpitCleaningSummary: document.createElement("span"),
@@ -150,10 +149,6 @@ export const dom = {
 
   statusBar: getElement<HTMLElement>("status-bar"),
   menuSaveCorpus: getElement<HTMLButtonElement>("menu-save-corpus"),
-  menuAboutCorpusWright: getElement<HTMLButtonElement>("menu-about-corpuswright"),
-  aboutModal: getElement<HTMLDivElement>("about-modal"),
-  btnCloseAboutModal: getElement<HTMLButtonElement>("btn-close-about-modal"),
-  btnCloseAboutModalTop: getElement<HTMLButtonElement>("btn-close-about-modal-top"),
   pdfIntakeModal: getElement<HTMLDivElement>("pdf-intake-modal"),
   pdfIntakeStoredHandlingSummary: getElement<HTMLParagraphElement>("pdf-intake-stored-handling-summary"),
   pdfIntakeStoredHandlingList: getElement<HTMLUListElement>("pdf-intake-stored-handling-list"),
@@ -194,14 +189,5 @@ export const dom = {
   cancelSourceImportBtn: getElement<HTMLButtonElement>("cancel-source-import-btn"),
   confirmSourceImportBtn: getElement<HTMLButtonElement>("confirm-source-import-btn"),
   confirmSourceImportExtractBtn: getElement<HTMLButtonElement>("confirm-source-import-extract-btn"),
-  appearanceModal: getElement<HTMLDivElement>("appearance-modal"),
-  appearanceCloseButton: getElement<HTMLButtonElement>("appearance-close-button"),
-  appearanceThemeSelect: getElement<HTMLSelectElement>("appearance-theme-select"),
-  appearanceFontSelect: getElement<HTMLSelectElement>("appearance-font-select"),
-  appearanceMonoFontSelect: getElement<HTMLSelectElement>("appearance-mono-font-select"),
-  appearanceFontSizeInput: getElement<HTMLInputElement>("appearance-font-size-input"),
-  appearanceResetButton: getElement<HTMLButtonElement>("appearance-reset-button"),
-  appearanceCancelButton: getElement<HTMLButtonElement>("appearance-cancel-button"),
-  appearanceSaveButton: getElement<HTMLButtonElement>("appearance-save-button"),
   themeToggle: getElement<HTMLButtonElement>("theme-toggle"),
 };

@@ -90,7 +90,7 @@ for (const token of [
 }
 
 assert.match(tables, /\.cw-result-table\s*\{[^}]*font-family:\s*var\(--cw-font-ui\)/s);
-assert.match(tables, /\.cw-result-table td\.cw-result-table-kwic,[^}]*font-family:\s*var\(--cw-font-mono\)/s);
+assert.match(tables, /\.cw-result-table td\.cw-result-table-kwic,[^}]*font-family:\s*var\(--cw-font-corpus\)/s);
 assert.doesNotMatch(tables, /\.cw-result-table(?:-numeric|-lexical)?\s*\{[^}]*font-family:\s*var\(--cw-font-mono\)/s);
 
 for (const block of findTopLevelCssBlocks(allCss)) {
@@ -112,9 +112,9 @@ for (const [selector, token] of [
 }
 
 const appearance = readFileSync(new URL("../src/app/appearance.ts", import.meta.url), "utf8");
-const optionNames = (constant: "FONT_OPTIONS" | "MONO_FONT_OPTIONS"): string[] => {
+const optionNames = (constant: "FONT_OPTIONS"): string[] => {
   const block = appearance.match(new RegExp(`export const ${constant}[^=]*=\\s*\\[([\\s\\S]*?)\\n\\];`))?.[1] ?? "";
-  return [...block.matchAll(/\bname:\s*"([^"]+)"/g)].map(match => match[1]);
+  return [...block.matchAll(/\bfamily:\s*"([^"]+)"/g)].map(match => match[1]);
 };
 const faceWeights = new Map<string, Array<[number, number]>>();
 for (const block of fonts.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
@@ -125,10 +125,10 @@ for (const block of fonts.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
   const upper = Number(weight[2] ?? weight[1]);
   faceWeights.set(family, [...(faceWeights.get(family) ?? []), [lower, upper]]);
 }
-const selectableFamilies = [...optionNames("FONT_OPTIONS"), ...optionNames("MONO_FONT_OPTIONS")];
+const selectableFamilies = optionNames("FONT_OPTIONS");
 assert.equal(new Set(selectableFamilies).size, selectableFamilies.length, "selectable font names must be unique");
 for (const family of selectableFamilies) {
-  if (family === "System UI") continue;
+  if (family === "system-ui") continue;
   const ranges = faceWeights.get(family);
   assert(ranges && ranges.length > 0, `${family} must have a declared bundled face`);
   for (const requested of [400, 500, 600, 700]) {

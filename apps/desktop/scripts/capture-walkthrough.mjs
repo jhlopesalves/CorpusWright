@@ -218,10 +218,10 @@ async function walkthrough(url, theme, family) {
     await waitFor(page, "document.querySelector('#preview-content').innerText.includes('This eBook is for the use of anyone')");
     await capture(page, "01-sources", theme, family);
     if (evidenceDirectory) {
-      await page.evaluate(nodeClick("#menu-appearance"));
-      await waitFor(page, "!document.querySelector('#appearance-modal').classList.contains('hidden')");
+      await page.evaluate(nodeClick("#settings-button"));
+      await waitFor(page, "!document.querySelector('#settings').hidden");
       await capture(page, "appearance", theme, family);
-      await page.evaluate(nodeClick("#appearance-cancel-button"));
+      await page.evaluate(nodeClick(".settings-close"));
     }
     await page.evaluate("Array.from(document.querySelectorAll('#file-list li')).find(row => row.innerText.includes('97.txt')).querySelector('input').click()");
     await page.evaluate(nodeClick("#prepare-repeated-artifact-finder"));

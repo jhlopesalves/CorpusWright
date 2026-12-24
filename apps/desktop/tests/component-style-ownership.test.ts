@@ -53,7 +53,7 @@ for (const declaration of [
 }
 assert.match(tables, /\.cw-result-table th \{[\s\S]*font-family: var\(--cw-font-ui\);[\s\S]*font-weight: var\(--cw-weight-medium\);/);
 assert.match(tables, /\.cw-result-table-numeric \{[\s\S]*font-variant-numeric: tabular-nums;[\s\S]*font-weight: var\(--cw-weight-regular\);/);
-assert.match(tables, /\.cw-result-table-kwic \{[\s\S]*font-family: var\(--cw-font-mono\);/);
+assert.match(tables, /\.cw-result-table-kwic \{[\s\S]*font-family: var\(--cw-font-corpus\);/);
 
 assert.doesNotMatch(frequencyCss, /background:\s*var\(--cw-result-table-(?:surface|header-surface|row-alt-surface|hover-surface)\)/);
 assert.doesNotMatch(concordanceCss, /background:\s*var\(--cw-result-table-(?:surface|header-surface|row-alt-surface)\)/);

@@ -308,7 +308,7 @@
 }
 
 .corpus-tip .corpus-tip-word {
-  font-family: var(--cw-font-reading);
+  font-family: var(--cw-font-corpus);
   font-size: var(--cw-type-corpus-group-size);
   font-weight: var(--cw-weight-regular);
   line-height: 1.15;
@@ -379,7 +379,7 @@
 }
 
 .corpus-groups b {
-  font-family: var(--cw-font-reading);
+  font-family: var(--cw-font-corpus);
   font-size: var(--cw-type-corpus-group-size);
   font-weight: var(--cw-weight-regular);
   line-height: 1.1;

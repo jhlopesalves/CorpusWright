@@ -39,13 +39,6 @@ function extractDesktopLockVersion() {
   return null;
 }
 
-function extractAboutVersion() {
-  const match = readText("apps/desktop/index.html").match(
-    /<strong>Version:<\/strong>\s*(\d+\.\d+\.\d+-alpha\.\d+)/
-  );
-  return match ? match[1] : null;
-}
-
 function reportSource(label, actual, expected) {
   if (actual === expected) {
     console.log(`  OK  ${label}  =>  "${actual}"`);
@@ -244,9 +237,6 @@ allOk =
     expected
   ) && allOk;
 allOk = reportSource("Cargo.lock", extractDesktopLockVersion(), expected) && allOk;
-allOk =
-  reportSource("apps/desktop/index.html", extractAboutVersion(), expected) &&
-  allOk;
 
 const staleFiles = syncReleaseMetadata({ check: true, quiet: true });
 if (staleFiles.length > 0) {

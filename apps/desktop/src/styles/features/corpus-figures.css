@@ -324,7 +324,7 @@
 
 .corpus-plot .corpus-word {
   fill: var(--cw-corpus-ink);
-  font-family: var(--cw-font-reading);
+  font-family: var(--cw-font-corpus);
   font-size: var(--cw-type-corpus-figure-word-size);
   font-weight: var(--cw-weight-regular);
 }
@@ -415,7 +415,7 @@
 }
 
 .corpus-texts .corpus-text-name {
-  font-family: var(--cw-font-reading);
+  font-family: var(--cw-font-corpus);
   font-size: var(--cw-type-corpus-entry-size);
   font-weight: var(--cw-weight-regular);
 }
@@ -509,7 +509,7 @@
   padding: 0 9px;
   border-radius: 8px;
   color: var(--cw-corpus-ink);
-  font-family: var(--cw-font-reading);
+  font-family: var(--cw-font-corpus);
   font-size: var(--cw-type-corpus-word-size);
   font-variant-numeric: normal;
   font-weight: var(--cw-weight-regular);
@@ -539,7 +539,7 @@
   gap: 14px;
   padding: 9px 0;
   border-top: 1px solid var(--cw-corpus-line);
-  font-family: var(--cw-font-reading);
+  font-family: var(--cw-font-corpus);
   font-size: var(--cw-type-corpus-entry-size);
   font-weight: var(--cw-weight-regular);
   line-height: 1.35;

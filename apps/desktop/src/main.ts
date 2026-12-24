@@ -8,8 +8,8 @@ import "./app/state";
 import { initPreparation } from "./features/prepare/screen/controller";
 import "./app/dom";
 
-import { initAboutModal } from "./app/about-modal";
-import { initAppearanceDialog } from "./app/appearance";
+import { initAppearance } from "./app/appearance";
+import { initSettings } from "./features/settings/controller";
 import { initCorpusHandlers } from "./features/prepare/corpus/controller";
 import { initExport } from "./features/prepare/export";
 import { initProjectEntry } from "./features/project/controller";
@@ -24,13 +24,13 @@ function init(): void {
 
   initExport();
 
-  initAppearanceDialog();
+  initAppearance();
+  initSettings();
 
   initThemeToggle();
 
   initWorkbenches();
 
-  initAboutModal();
 
   initAppChrome();
 
