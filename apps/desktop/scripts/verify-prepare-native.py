@@ -780,6 +780,9 @@ def pdf_dialog_workflow(window: NativeWindow, directory: Path):
         window.folder_chooser('[data-action="files"]', extra)
         wait_for(lambda: window.visible("#source-import-modal[open]"), "new PDF import")
         window.click("#confirm-source-import-btn")
+        wait_for(lambda: window.text("#prep-tab-texts").strip().endswith("13"), "new PDF inventory loaded")
+        window.settled()
+        window.field('[data-field="filter"]', "")
         window.field('[data-field="filter"]', extra.name)
         selector = f'[aria-label="Select {extra.name}"]'
         wait_for(lambda: window.visible(selector), "new PDF registered")
