@@ -953,56 +953,103 @@ fn prepare_normalized_key_for_rule_matching(key: &str, config: &CleaningConfig) 
     apply_early_normalisations(key, config, false).text
 }
 
-fn should_remove_line_by_rules(
-    prepared_line: &str,
-    is_top: bool,
-    is_bottom: bool,
+/// A removal rule prepared for matching complete lines.
+struct LineRule {
+    scope: RemovalScope,
+    matcher: LineMatcher,
+}
+
+enum LineMatcher {
+    /// Consecutive lines, compared without surrounding whitespace. Most rules have one.
+    Literal(Vec<String>),
+    NormalizedLine(String),
+}
+
+fn effective_line_rules(
     config: &CleaningConfig,
-) -> bool {
-    if config.removal_rules.is_empty() {
-        return false;
-    }
+    has_scope: impl Fn(RemovalScope) -> bool,
+) -> Vec<LineRule> {
+    config
+        .removal_rules
+        .iter()
+        .filter(|rule| rule.enabled && has_scope(rule.scope))
+        .filter_map(|rule| {
+            let matcher = match &rule.matcher {
+                RemovalMatcher::Literal { text } => {
+                    let effective_text = prepare_rule_text_for_matching(text, config);
+                    let lines = effective_text
+                        .trim()
+                        .lines()
+                        .map(|line| line.trim().to_string())
+                        .collect::<Vec<_>>();
+                    (!lines.is_empty()).then_some(LineMatcher::Literal(lines))
+                }
+                RemovalMatcher::NormalizedLine { normalized_key } => {
+                    let effective_key =
+                        prepare_normalized_key_for_rule_matching(normalized_key, config);
+                    let trimmed = effective_key.trim();
+                    (!trimmed.is_empty()).then(|| LineMatcher::NormalizedLine(trimmed.to_string()))
+                }
+            }?;
+            Some(LineRule {
+                scope: rule.scope,
+                matcher,
+            })
+        })
+        .collect()
+}
 
-    for rule in &config.removal_rules {
-        if !rule.enabled {
-            continue;
-        }
-
-        let scope_applies = match rule.scope {
+/// Marks every line that belongs to an occurrence of a rule.
+///
+/// Occurrences are found in the lines as given, so one rule cannot hide an occurrence of another
+/// that shares a line with it. All the lines of an occurrence must lie in the page zone of its
+/// rule: a header of two lines never reaches the body of the page.
+fn lines_matched_by_rules<S: AsRef<str>>(
+    lines: &[S],
+    rules: &[LineRule],
+    page_edges: impl Fn(usize) -> (bool, bool),
+) -> Vec<bool> {
+    let in_scope = |scope, index| {
+        let (is_top, is_bottom) = page_edges(index);
+        match scope {
             RemovalScope::WholeLine => true,
             RemovalScope::PageTop => is_top,
             RemovalScope::PageBottom => is_bottom,
             RemovalScope::PageTopOrBottom => is_top || is_bottom,
             RemovalScope::Anywhere => false,
-        };
-
-        if !scope_applies {
-            continue;
         }
-
-        match &rule.matcher {
-            RemovalMatcher::Literal { text } => {
-                let effective_text = prepare_rule_text_for_matching(text, config);
-                let trimmed_rule = effective_text.trim();
-                if !trimmed_rule.is_empty() && prepared_line.trim() == trimmed_rule {
-                    return true;
-                }
+    };
+    let mut matched = vec![false; lines.len()];
+    for first in 0..lines.len() {
+        let mut normalized = None;
+        for rule in rules {
+            if !in_scope(rule.scope, first) {
+                continue;
             }
-            RemovalMatcher::NormalizedLine { normalized_key } => {
-                let effective_key =
-                    prepare_normalized_key_for_rule_matching(normalized_key, config);
-                let trimmed_rule = effective_key.trim();
-                if !trimmed_rule.is_empty() {
-                    let normalized = normalize_line_for_repeated_artifact(prepared_line.trim());
-                    if normalized.as_str() == trimmed_rule {
-                        return true;
-                    }
+            let (is_match, end) = match &rule.matcher {
+                LineMatcher::Literal(expected) => {
+                    let end = first + expected.len();
+                    let is_match = lines.get(first..end).is_some_and(|candidate| {
+                        candidate
+                            .iter()
+                            .zip(expected)
+                            .all(|(line, expected)| line.as_ref().trim() == expected)
+                    });
+                    (is_match, end)
                 }
+                LineMatcher::NormalizedLine(key) => {
+                    let line = normalized.get_or_insert_with(|| {
+                        normalize_line_for_repeated_artifact(lines[first].as_ref().trim())
+                    });
+                    (line.as_str() == key, first + 1)
+                }
+            };
+            if is_match && (first + 1..end).all(|index| in_scope(rule.scope, index)) {
+                matched[first..end].fill(true);
             }
         }
     }
-
-    false
+    matched
 }
 
 pub(crate) fn has_page_zone_rules(config: &CleaningConfig) -> bool {
@@ -1395,19 +1442,25 @@ pub(crate) fn clean_structured_document_impl(
         CleanedStructuredDocument { text, page_texts }
     } else {
         let page_label_decisions = page_label_removal_decisions(document, config);
+        let line_rules = effective_line_rules(config, |scope| scope != RemovalScope::Anywhere);
         let mut filtered_pages = Vec::with_capacity(document.pages.len());
         for (page_position, page) in document.pages.iter().enumerate() {
+            let matched = if line_rules.is_empty() {
+                vec![false; page.lines.len()]
+            } else {
+                let prepared = page
+                    .lines
+                    .iter()
+                    .map(|line| prepare_line_for_rule_matching(&line.text, config))
+                    .collect::<Vec<_>>();
+                lines_matched_by_rules(&prepared, &line_rules, |index| {
+                    let line = &page.lines[index];
+                    (line.is_page_top, line.is_page_bottom)
+                })
+            };
             let mut filtered_lines = Vec::with_capacity(page.lines.len());
             for (line_position, line) in page.lines.iter().enumerate() {
-                let prepared = prepare_line_for_rule_matching(&line.text, config);
-                if !page_label_decisions[page_position][line_position]
-                    && !should_remove_line_by_rules(
-                        &prepared,
-                        line.is_page_top,
-                        line.is_page_bottom,
-                        config,
-                    )
-                {
+                if !page_label_decisions[page_position][line_position] && !matched[line_position] {
                     filtered_lines.push(line.clone());
                 }
             }
@@ -1652,39 +1705,6 @@ fn effective_remove_patterns(config: &CleaningConfig) -> Vec<String> {
         .collect()
 }
 
-fn effective_whole_line_literals(config: &CleaningConfig) -> Vec<String> {
-    config
-        .removal_rules
-        .iter()
-        .filter(|rule| rule.enabled && rule.scope == RemovalScope::WholeLine)
-        .filter_map(|rule| match &rule.matcher {
-            RemovalMatcher::Literal { text } => {
-                let effective_text = prepare_rule_text_for_matching(text, config);
-                let trimmed = effective_text.trim();
-                (!trimmed.is_empty()).then(|| trimmed.to_string())
-            }
-            RemovalMatcher::NormalizedLine { .. } => None,
-        })
-        .collect()
-}
-
-fn effective_whole_line_normalized_keys(config: &CleaningConfig) -> Vec<String> {
-    config
-        .removal_rules
-        .iter()
-        .filter(|rule| rule.enabled && rule.scope == RemovalScope::WholeLine)
-        .filter_map(|rule| match &rule.matcher {
-            RemovalMatcher::NormalizedLine { normalized_key } => {
-                let effective_key =
-                    prepare_normalized_key_for_rule_matching(normalized_key, config);
-                let trimmed = effective_key.trim();
-                (!trimmed.is_empty()).then(|| trimmed.to_string())
-            }
-            RemovalMatcher::Literal { .. } => None,
-        })
-        .collect()
-}
-
 struct EffectiveAnywhereLiteral<'a> {
     rule: &'a RemovalRule,
     text: String,
@@ -1715,8 +1735,7 @@ fn remove_structured_removal_rules(
     collector: &mut Option<&mut CleaningReportCollector>,
     context: Option<&CleaningContext>,
 ) -> String {
-    let whole_line_literals = effective_whole_line_literals(config);
-    let whole_line_normalized_keys = effective_whole_line_normalized_keys(config);
+    let whole_line_rules = effective_line_rules(config, |scope| scope == RemovalScope::WholeLine);
     let anywhere_literals = effective_anywhere_literals(config);
     if let Some(collector) = collector.as_deref_mut() {
         for rule in config.removal_rules.iter().filter(|rule| rule.enabled) {
@@ -1730,20 +1749,13 @@ fn remove_structured_removal_rules(
             }
         }
     }
-    if whole_line_literals.is_empty()
-        && whole_line_normalized_keys.is_empty()
-        && anywhere_literals.is_empty()
-    {
+    if whole_line_rules.is_empty() && anywhere_literals.is_empty() {
         return text;
     }
 
     let mut cleaned = text;
-    if !whole_line_literals.is_empty() || !whole_line_normalized_keys.is_empty() {
-        cleaned = remove_whole_lines_matching_structured(
-            &cleaned,
-            &whole_line_literals,
-            &whole_line_normalized_keys,
-        );
+    if !whole_line_rules.is_empty() {
+        cleaned = remove_lines_matching_rules(&cleaned, &whole_line_rules);
     }
     if !anywhere_literals.is_empty() {
         if let Some(collector) = collector.as_deref_mut() {
@@ -1812,31 +1824,14 @@ fn replace_anywhere_literals_with_report(
     text
 }
 
-fn remove_whole_lines_matching_structured(
-    text: &str,
-    literals: &[String],
-    normalized_keys: &[String],
-) -> String {
-    let mut cleaned = String::with_capacity(text.len());
-
-    for line in text.split_inclusive('\n') {
-        let without_newline = line.strip_suffix('\n').unwrap_or(line);
-        let content = without_newline
-            .strip_suffix('\r')
-            .unwrap_or(without_newline);
-        if literals.iter().any(|literal| content.trim() == literal) {
-            continue;
-        }
-        if !normalized_keys.is_empty() {
-            let normalized = normalize_line_for_repeated_artifact(content.trim());
-            if normalized_keys.iter().any(|key| normalized.as_str() == key) {
-                continue;
-            }
-        }
-        cleaned.push_str(line);
-    }
-
-    cleaned
+fn remove_lines_matching_rules(text: &str, rules: &[LineRule]) -> String {
+    let lines = text.split_inclusive('\n').collect::<Vec<_>>();
+    let matched = lines_matched_by_rules(&lines, rules, |_| (false, false));
+    lines
+        .into_iter()
+        .zip(matched)
+        .filter_map(|(line, matched)| (!matched).then_some(line))
+        .collect()
 }
 
 fn remove_literal_patterns(text: String, config: &CleaningConfig) -> String {
@@ -2553,6 +2548,171 @@ mod tests {
                 &config
             ),
             "This is body text.\nThis is more body text."
+        );
+    }
+
+    #[test]
+    fn whole_line_literal_rule_removes_consecutive_lines() {
+        let config = |text: &str| CleaningConfig {
+            removal_rules: vec![whole_line_rule(text)],
+            ..CleaningConfig::default()
+        };
+        let two = config("First notice\nSecond notice");
+
+        assert_eq!(
+            clean_text(
+                "Before\nFirst notice\nSecond notice\nAfter\nFirst notice\nSecond notice",
+                &two
+            ),
+            "Before\nAfter\n"
+        );
+        assert_eq!(
+            clean_text(
+                "Before\r\n  First notice\r\n\tSecond notice \r\nAfter",
+                &two
+            ),
+            "Before\r\nAfter"
+        );
+        assert_eq!(
+            clean_text("One\nTwo\nThree\nFour", &config("One\nTwo\nThree")),
+            "Four"
+        );
+    }
+
+    #[test]
+    fn whole_line_literal_rule_keeps_incomplete_or_separated_lines() {
+        let config = CleaningConfig {
+            removal_rules: vec![whole_line_rule("First notice\nSecond notice")],
+            ..CleaningConfig::default()
+        };
+
+        for text in [
+            "First notice\nBody",
+            "Body\nSecond notice",
+            "Second notice\nFirst notice",
+            "First notice\n\nSecond notice",
+            "First notice\nBody\nSecond notice",
+            "First notice\nSecond notice in a sentence",
+            "Body\nFirst notice",
+        ] {
+            assert_eq!(clean_text(text, &config), text);
+        }
+    }
+
+    #[test]
+    fn whole_line_rules_that_share_a_line_all_apply() {
+        let config = CleaningConfig {
+            removal_rules: vec![
+                whole_line_rule("Two"),
+                whole_line_rule("One\nTwo"),
+                whole_line_rule("Two\nThree"),
+                normalized_line_rule("page #"),
+            ],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_text("Before\nOne\nTwo\nThree\nPage 4\nAfter", &config),
+            "Before\nAfter"
+        );
+    }
+
+    #[test]
+    fn whole_line_literal_rule_of_two_lines_follows_the_normalisations() {
+        let config = CleaningConfig {
+            lowercase: true,
+            expand_ligatures: true,
+            replace_diacritics: true,
+            removal_rules: vec![whole_line_rule("Édition ﬁnale\nTous droits réservés")],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_text("Édition ﬁnale\nTous droits réservés\nTexte", &config),
+            "texte"
+        );
+    }
+
+    #[test]
+    fn page_zone_rules_of_two_lines_apply_only_in_their_zone() {
+        let page = |head: &str, middle: &str, foot: &str| {
+            let body = |from: usize| (from..from + 8).map(|n| format!("Body {n}"));
+            std::iter::once(head.to_string())
+                .chain(body(0))
+                .chain(std::iter::once(middle.to_string()))
+                .chain(body(8))
+                .chain(std::iter::once(foot.to_string()))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let block = "Journal name\nVolume";
+        let document = StructuredDocument::from_pages([
+            page(block, block, "End"),
+            page("Start", block, block),
+        ]);
+        let rule = |scope| CleaningConfig {
+            removal_rules: vec![RemovalRule {
+                scope,
+                ..whole_line_rule(block)
+            }],
+            ..CleaningConfig::default()
+        };
+        let clean = |scope| page_texts(clean_structured_document(&document, &rule(scope)));
+        let without_head = page("", block, "End").trim_start().to_string();
+        let without_foot = page("Start", block, "").trim_end().to_string();
+
+        assert_eq!(
+            clean(RemovalScope::PageTop),
+            [without_head.clone(), page("Start", block, block)]
+        );
+        assert_eq!(
+            clean(RemovalScope::PageBottom),
+            [page(block, block, "End"), without_foot.clone()]
+        );
+        assert_eq!(
+            clean(RemovalScope::PageTopOrBottom),
+            [without_head, without_foot]
+        );
+        assert_eq!(
+            clean_structured_document(&document, &rule(RemovalScope::WholeLine))
+                .text
+                .matches("Journal name")
+                .count(),
+            0
+        );
+    }
+
+    #[test]
+    fn page_zone_rule_of_two_lines_does_not_reach_the_body() {
+        let page = "Header\nTitle\nLast of the zone\nFirst of the body\nBody\nBody\nBody\nFooter";
+        let config = CleaningConfig {
+            removal_rules: vec![RemovalRule {
+                scope: RemovalScope::PageTop,
+                ..whole_line_rule("Last of the zone\nFirst of the body")
+            }],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            clean_structured_document(&StructuredDocument::from_pages([page]), &config).text,
+            page
+        );
+    }
+
+    #[test]
+    fn page_zone_rule_of_two_lines_does_not_join_two_pages() {
+        let document = StructuredDocument::from_pages(["Body\nFirst", "Second\nBody"]);
+        let config = CleaningConfig {
+            removal_rules: vec![RemovalRule {
+                scope: RemovalScope::PageTopOrBottom,
+                ..whole_line_rule("First\nSecond")
+            }],
+            ..CleaningConfig::default()
+        };
+
+        assert_eq!(
+            page_texts(clean_structured_document(&document, &config)),
+            ["Body\nFirst", "Second\nBody"]
         );
     }
 
