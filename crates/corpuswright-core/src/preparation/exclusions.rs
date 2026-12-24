@@ -226,9 +226,31 @@ fn atomic_write_with(
     write(temp.as_file_mut())
         .and_then(|_| temp.as_file().sync_all())
         .map_err(|error| format!("Could not write preparation metadata: {error}"))?;
+    replace_file(temp, path)
+        .map_err(|error| format!("Could not replace preparation metadata: {error}"))
+}
+
+/// Windows can refuse to replace a file that another reader has open, such as the
+/// interface or an antivirus. Reading takes a moment, so the replacement is tried again.
+fn replace_file(mut temp: tempfile::NamedTempFile, path: &Path) -> std::io::Result<()> {
+    const WINDOWS_SHARING_VIOLATION: i32 = 32;
+    for wait in [10, 20, 40, 80, 160] {
+        match temp.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(refused)
+                if cfg!(windows)
+                    && (refused.error.kind() == std::io::ErrorKind::PermissionDenied
+                        || refused.error.raw_os_error() == Some(WINDOWS_SHARING_VIOLATION)) =>
+            {
+                temp = refused.file;
+                std::thread::sleep(std::time::Duration::from_millis(wait));
+            }
+            Err(refused) => return Err(refused.error),
+        }
+    }
     temp.persist(path)
-        .map_err(|error| format!("Could not replace preparation metadata: {error}"))?;
-    Ok(())
+        .map(drop)
+        .map_err(|refused| refused.error)
 }
 
 /// Temporary files are private to their owner. The new file must keep the access of
