@@ -66,8 +66,12 @@ jobs:
           grep -q 'usr/lib/CorpusWright/ocr/libpdfium.so$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/bin/ocr-tesseract$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/tessdata/por.traineddata$' /tmp/corpuswright-deb-contents.txt
-          grep -q 'usr/lib/CorpusWright/ocr/text-detection.rten$' /tmp/corpuswright-deb-contents.txt
-          grep -q 'usr/lib/CorpusWright/ocr/text-recognition.rten$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/tessdata/eng.traineddata$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/tessdata/fra.traineddata$' /tmp/corpuswright-deb-contents.txt
+          if grep -E '\.rten$' /tmp/corpuswright-deb-contents.txt; then
+            echo 'Retired OCR model is still packaged' >&2
+            exit 1
+          fi
           grep -q 'usr/lib/CorpusWright/udpipe/english-ud-2.1-20180111.udpipe$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/share/applications/CorpusWright.desktop$' /tmp/corpuswright-deb-contents.txt
 
@@ -138,8 +142,12 @@ jobs:
           grep -q 'usr/lib/CorpusWright/ocr/libpdfium.so$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/bin/ocr-tesseract$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/tessdata/por.traineddata$' /tmp/corpuswright-deb-contents.txt
-          grep -q 'usr/lib/CorpusWright/ocr/text-detection.rten$' /tmp/corpuswright-deb-contents.txt
-          grep -q 'usr/lib/CorpusWright/ocr/text-recognition.rten$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/tessdata/eng.traineddata$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/tessdata/fra.traineddata$' /tmp/corpuswright-deb-contents.txt
+          if grep -E '\.rten$' /tmp/corpuswright-deb-contents.txt; then
+            echo 'Retired OCR model is still packaged' >&2
+            exit 1
+          fi
           grep -q 'usr/lib/CorpusWright/udpipe/english-ud-2.1-20180111.udpipe$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/share/applications/CorpusWright.desktop$' /tmp/corpuswright-deb-contents.txt
           PACKAGE="$(dpkg-deb --field "${DEB}" Package)"

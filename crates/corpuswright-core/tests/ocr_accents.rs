@@ -65,5 +65,14 @@ fn packaged_ocr_recognises_portuguese_and_french_accents() {
                 .all(|word| word.confidence_millionths <= 100_000_000)
         );
         assert_eq!(page.recognition.identity, *engine.identity());
+        // Legacy settings still deserialize, but cannot change a new raster
+        // or its recognition, including word confidence.
+        for legacy in [PdfOcrQuality::Fast, PdfOcrQuality::HighQuality] {
+            let recognised = engine
+                .recognise_pdf_page(pdf, 0, legacy, &AtomicBool::new(false))
+                .expect("recognise with legacy quality value");
+            assert_eq!(recognised.recognition, page.recognition);
+            assert_eq!(recognised.render_warning, page.render_warning);
+        }
     }
 }

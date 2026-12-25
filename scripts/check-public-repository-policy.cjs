@@ -266,18 +266,23 @@ function validateOcrManifest(violations, trackedPaths) {
     return;
   }
 
+  const expectedNames = new Set(["eng.traineddata", "por.traineddata", "fra.traineddata", "LICENSE"]);
+  if (manifest.engine !== "Tesseract 5.5.6" || manifest.leptonica !== "1.87.0"
+      || manifest.licence !== "Apache-2.0" || !/^[a-f0-9]{40}$/.test(manifest.revision || "")) {
+    violations.push("third-party/ocr-models.json: invalid pinned engine or model provenance");
+  }
   for (const entry of manifest.files || []) {
-    const absolutePath = path.join(ROOT, entry.path || "");
-    if (!entry.path || !trackedPaths.has(entry.path) || !fs.existsSync(absolutePath)) {
-      violations.push(`third-party/ocr-models.json: missing tracked model ${entry.path}`);
-      continue;
+    if (!expectedNames.delete(entry.name) || !Number.isInteger(entry.bytes) ||
+        entry.bytes <= 0 || !/^[a-f0-9]{64}$/.test(entry.sha256 || "")) {
+      violations.push(`third-party/ocr-models.json: invalid model record ${entry.name}`);
     }
-    const stat = fs.statSync(absolutePath);
-    if (stat.size !== entry.bytes) {
-      violations.push(`third-party/ocr-models.json: size mismatch for ${entry.path}`);
-    }
-    if (sha256(absolutePath) !== entry.sha256) {
-      violations.push(`third-party/ocr-models.json: checksum mismatch for ${entry.path}`);
+  }
+  if (expectedNames.size) {
+    violations.push("third-party/ocr-models.json: missing required model or licence record");
+  }
+  for (const relativePath of trackedPaths) {
+    if (/resources\/ocr\/.*\.(rten|traineddata)$/i.test(relativePath)) {
+      violations.push(`third-party/ocr-models.json: unexpected tracked OCR model ${relativePath}`);
     }
   }
 }

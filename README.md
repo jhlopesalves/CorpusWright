@@ -47,7 +47,7 @@ Plain text, HTML and Word files from the computer can also be opened, up to 30 M
 
 Text, HTML, Word and PDF files, with OCR for scanned pages. Repeated passages are listed as candidates for exclusion, and each cleaning rule shows the lines it affects. Source files are never modified, and corpus files are processed on the computer.
 
-OCR does not recognise accented letters: scanned texts in Portuguese and French are extracted with errors in every word that has an accent.
+OCR may replace an old or unusual spelling with a modern one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/prepare-dark.webp">

@@ -136,17 +136,6 @@ impl Tesseract {
         quality: PdfOcrQuality,
         cancel: &AtomicBool,
     ) -> anyhow::Result<RecognisedPdfPage> {
-        self.recognise_pdf_page_with_preview(bytes, page_index, quality, cancel, false)
-    }
-
-    pub(super) fn recognise_pdf_page_with_preview(
-        &self,
-        bytes: &[u8],
-        page_index: usize,
-        quality: PdfOcrQuality,
-        cancel: &AtomicBool,
-        preview: bool,
-    ) -> anyhow::Result<RecognisedPdfPage> {
         ensure_not_cancelled(cancel)?;
         let pdfium = ocr::init_pdfium()?;
         let (image, render_warning) = {
@@ -156,7 +145,7 @@ impl Tesseract {
             let document = pdfium.load_pdf_from_byte_slice(bytes, None)?;
             let page = document.pages().get(page_index.try_into()?)?;
             let (configuration, warning) =
-                ocr::render_config_for_page(&page, quality, page_index + 1, preview);
+                ocr::render_config_for_page(&page, quality, page_index + 1);
             let bitmap = page.render_with_config(&configuration)?;
             (bitmap.as_image()?.into_luma8(), warning)
         };

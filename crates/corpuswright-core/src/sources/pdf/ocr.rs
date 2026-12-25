@@ -1,17 +1,10 @@
 use crate::preparation::cleaning::PdfOcrQuality;
-use ocrs::{OcrEngine, OcrEngineParams};
 use pdfium_render::prelude::*;
-use rten::Model;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, OnceLock, RwLock};
+use std::sync::{LazyLock, OnceLock, RwLock};
 
-static OCR_ENGINE: OnceLock<OcrEngine> = OnceLock::new();
-static OCR_ENGINE_INIT_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
-static OCR_ENGINE_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 static PDFIUM_LIBRARY: OnceLock<Pdfium> = OnceLock::new();
 static OCR_RESOURCE_DIR: LazyLock<RwLock<Option<PathBuf>>> = LazyLock::new(|| RwLock::new(None));
-const PREVIEW_MAX_DIMENSION: i32 = 900;
-const PREVIEW_MAX_PIXELS: u64 = 300_000;
 
 #[derive(Debug, Clone)]
 pub struct OcrExtraction {
@@ -36,40 +29,22 @@ struct OcrRenderPreset {
     max_pixels: u64,
 }
 
-fn render_preset(quality: PdfOcrQuality, preview_mode: bool) -> OcrRenderPreset {
-    let mut preset = match quality {
-        PdfOcrQuality::Fast => OcrRenderPreset {
-            dpi: 150.0,
-            max_dimension: 2_400,
-            max_pixels: 6_000_000,
-        },
-        PdfOcrQuality::Balanced => OcrRenderPreset {
-            dpi: 200.0,
-            max_dimension: 3_200,
-            max_pixels: 10_000_000,
-        },
-        PdfOcrQuality::HighQuality => OcrRenderPreset {
-            dpi: 300.0,
-            max_dimension: 4_096,
-            max_pixels: 14_000_000,
-        },
-    };
-
-    if preview_mode {
-        preset.max_dimension = preset.max_dimension.min(PREVIEW_MAX_DIMENSION);
-        preset.max_pixels = preset.max_pixels.min(PREVIEW_MAX_PIXELS);
+// The three historical enum values remain deserialisable for old projects.
+// Every new recognition uses the validated Balanced raster.
+fn render_preset(_legacy_quality: PdfOcrQuality) -> OcrRenderPreset {
+    OcrRenderPreset {
+        dpi: 200.0,
+        max_dimension: 3_200,
+        max_pixels: 10_000_000,
     }
-
-    preset
 }
 
 pub(super) fn render_config_for_page(
     page: &PdfPage<'_>,
     quality: PdfOcrQuality,
     page_number: usize,
-    preview_mode: bool,
 ) -> (PdfRenderConfig, Option<String>) {
-    let preset = render_preset(quality, preview_mode);
+    let preset = render_preset(quality);
     let page_width_points = f64::from(page.width().value).max(1.0);
     let page_height_points = f64::from(page.height().value).max(1.0);
     let desired_width = (page_width_points / 72.0 * preset.dpi).round().max(1.0);
@@ -204,24 +179,27 @@ pub fn first_existing_pdfium_library() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-fn first_existing_ocr_resource_dir() -> Option<PathBuf> {
-    ocr_resource_candidates()
-        .into_iter()
-        .find(|path| path.is_dir())
-}
-
 pub fn first_existing_ocr_model_dir() -> Option<PathBuf> {
-    ocr_resource_candidates().into_iter().find(|path| {
-        path.join("text-detection.rten").is_file() && path.join("text-recognition.rten").is_file()
-    })
+    let languages = [
+        crate::text::language::ProjectLanguage::En,
+        crate::text::language::ProjectLanguage::Pt,
+        crate::text::language::ProjectLanguage::Fr,
+    ];
+    let paths = languages
+        .into_iter()
+        .map(super::tesseract::Tesseract::bundled_paths)
+        .collect::<Option<Vec<_>>>()?;
+    let (binary, directory) = paths.first()?;
+    paths
+        .iter()
+        .all(|(other_binary, other_directory)| {
+            other_binary == binary && other_directory == directory
+        })
+        .then(|| directory.clone())
 }
 
 pub fn ocr_model_resources_available() -> bool {
     first_existing_ocr_model_dir().is_some()
-}
-
-pub fn ocr_model_identity() -> Option<String> {
-    first_existing_ocr_model_dir().map(|path| path.display().to_string())
 }
 
 /// Returns true if PDFium can be initialized on the current platform.
@@ -278,259 +256,106 @@ pub fn init_pdfium() -> anyhow::Result<&'static Pdfium> {
     Ok(PDFIUM_LIBRARY.get().unwrap())
 }
 
-fn init_ocr_engine() -> anyhow::Result<&'static OcrEngine> {
-    if let Some(engine) = OCR_ENGINE.get() {
-        return Ok(engine);
-    }
-
-    let _init_lock = OCR_ENGINE_INIT_LOCK.lock().unwrap();
-
-    if let Some(engine) = OCR_ENGINE.get() {
-        return Ok(engine);
-    }
-
-    let ocr_res_dir = first_existing_ocr_resource_dir().unwrap_or_else(|| PathBuf::from("ocr"));
-
-    let detection_path = ocr_res_dir.join("text-detection.rten");
-    let recognition_path = ocr_res_dir.join("text-recognition.rten");
-
-    let detection_model = Model::load_file(&detection_path).map_err(|e| {
-        anyhow::anyhow!(
-            "Failed to load detection model from {:?}: {}",
-            detection_path,
-            e
-        )
-    })?;
-    let recognition_model = Model::load_file(&recognition_path).map_err(|e| {
-        anyhow::anyhow!(
-            "Failed to load recognition model from {:?}: {}",
-            recognition_path,
-            e
-        )
-    })?;
-
-    let engine = OcrEngine::new(OcrEngineParams {
-        detection_model: Some(detection_model),
-        recognition_model: Some(recognition_model),
-        ..Default::default()
-    })
-    .map_err(|e| anyhow::anyhow!("Failed to init OCR engine: {}", e))?;
-
-    OCR_ENGINE
-        .set(engine)
-        .map_err(|_| anyhow::anyhow!("Failed to set OCR_ENGINE"))?;
-    Ok(OCR_ENGINE.get().unwrap())
-}
-
+// Standalone diagnostics do not have a project language. The desktop's
+// materialisation and page preview paths supply the project's language.
 pub fn extract_text_via_ocr(
     bytes: &[u8],
     max_chars: Option<usize>,
     max_pages: Option<usize>,
     quality: PdfOcrQuality,
 ) -> anyhow::Result<OcrExtraction> {
-    let pdfium = init_pdfium()?;
-    let engine = init_ocr_engine()?;
-    let preview_mode = max_chars.is_some() || max_pages.is_some();
-
-    let document = {
-        let _lock = crate::sources::pdf::PDFIUM_LOCK.lock().unwrap();
-        pdfium.load_pdf_from_byte_slice(bytes, None)?
-    };
-    let mut all_text = String::new();
-    let mut warnings = Vec::new();
-
-    let page_count = {
-        let _lock = crate::sources::pdf::PDFIUM_LOCK.lock().unwrap();
-        document.pages().len() as usize
-    };
-
-    let pages_to_process = max_pages
-        .map(|limit| limit.min(page_count))
-        .unwrap_or(page_count);
+    let engine = super::tesseract::Tesseract::bundled(crate::text::language::ProjectLanguage::En)?;
+    let page_count =
+        super::pdf_page_count(bytes).map_err(|error| anyhow::anyhow!(error.to_string()))?;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let pages_to_process = max_pages.unwrap_or(page_count).min(page_count);
+    let mut text = String::new();
     let mut page_texts = Vec::with_capacity(pages_to_process);
-
-    for page_index in 0..pages_to_process {
-        if let Some(limit) = max_chars
-            && all_text.chars().count() >= limit
-        {
+    let mut warnings = Vec::new();
+    for index in 0..pages_to_process {
+        if max_chars.is_some_and(|limit| text.chars().count() >= limit) {
             break;
         }
-
-        let image = {
-            let _lock = crate::sources::pdf::PDFIUM_LOCK.lock().unwrap();
-            let page = document.pages().get(page_index as i32)?;
-            let (render_config, render_warning) =
-                render_config_for_page(&page, quality, page_index + 1, preview_mode);
-            if let Some(warning) = render_warning {
-                warnings.push(warning);
+        let result = engine.recognise_pdf_page(bytes, index, quality, &cancel)?;
+        warnings.extend(result.render_warning);
+        let page = result.recognition.text.trim().to_owned();
+        if !page.is_empty() {
+            if !text.is_empty() {
+                text.push_str("\n\n");
             }
-
-            let bitmap = page.render_with_config(&render_config)?;
-            bitmap.as_image()?
-        };
-
-        let rgb_image = image.into_rgb8();
-        let (width, height) = rgb_image.dimensions();
-
-        let page_text = {
-            // The recogniser is shared process-wide and can be called from Rayon workers.
-            let _ocr_lock = OCR_ENGINE_LOCK.lock().unwrap();
-            let image_source = ocrs::ImageSource::from_bytes(rgb_image.as_raw(), (width, height))?;
-            let ocr_input = engine.prepare_input(image_source)?;
-
-            let word_rects = engine.detect_words(&ocr_input)?;
-            let line_rects = engine.find_text_lines(&ocr_input, &word_rects);
-            let line_texts = engine.recognize_text(&ocr_input, &line_rects)?;
-
-            let mut page_text = String::new();
-            for line in line_texts.iter().flatten() {
-                if !page_text.is_empty() {
-                    page_text.push('\n');
-                }
-                page_text.push_str(&line.to_string());
-            }
-            page_text
-        };
-
-        let trimmed = page_text.trim();
-        page_texts.push(trimmed.to_string());
-        if !trimmed.is_empty() {
-            if !all_text.is_empty() {
-                all_text.push('\n');
-                all_text.push('\n');
-            }
-            all_text.push_str(trimmed);
+            text.push_str(&page);
         }
+        page_texts.push(page);
     }
-
     Ok(OcrExtraction {
-        text: all_text,
+        text,
         page_texts,
         warnings,
     })
 }
 
+/// Unscoped diagnostic range extraction. Project OCR uses the explicit
+/// project-language engine and retains confidence through materialisation.
 pub fn extract_page_range_via_ocr(
     bytes: &[u8],
     start_page_index: usize,
     requested_page_count: usize,
     quality: PdfOcrQuality,
 ) -> anyhow::Result<(usize, Vec<OcrPageExtraction>)> {
-    let pdfium = init_pdfium()?;
-    let engine = init_ocr_engine()?;
-
-    let document = {
-        let _lock = crate::sources::pdf::PDFIUM_LOCK.lock().unwrap();
-        pdfium.load_pdf_from_byte_slice(bytes, None)?
-    };
-
-    let page_count = {
-        let _lock = crate::sources::pdf::PDFIUM_LOCK.lock().unwrap();
-        document.pages().len() as usize
-    };
-
+    let engine = super::tesseract::Tesseract::bundled(crate::text::language::ProjectLanguage::En)?;
+    let page_count =
+        super::pdf_page_count(bytes).map_err(|error| anyhow::anyhow!(error.to_string()))?;
     let end_page_index = start_page_index
         .saturating_add(requested_page_count)
         .min(page_count);
+    let cancel = std::sync::atomic::AtomicBool::new(false);
     let mut pages = Vec::with_capacity(end_page_index.saturating_sub(start_page_index));
-
     for page_index in start_page_index..end_page_index {
-        let page_number = page_index + 1;
-        let mut warnings = Vec::new();
-        let mut render_clamped = false;
-
-        let image = {
-            let _lock = crate::sources::pdf::PDFIUM_LOCK.lock().unwrap();
-            match document.pages().get(page_index as i32) {
-                Ok(page) => {
-                    let (render_config, render_warning) =
-                        render_config_for_page(&page, quality, page_number, false);
-                    if let Some(warning) = render_warning {
-                        render_clamped = true;
-                        warnings.push(warning);
-                    }
-
-                    match page.render_with_config(&render_config) {
-                        Ok(bitmap) => bitmap.as_image().map_err(|error| error.to_string()),
-                        Err(error) => Err(error.to_string()),
-                    }
+        match engine.recognise_pdf_page(bytes, page_index, quality, &cancel) {
+            Ok(page) => {
+                let render_clamped = page.render_warning.is_some();
+                let mut warnings = page.render_warning.into_iter().collect::<Vec<_>>();
+                let text = page.recognition.text.trim().to_owned();
+                if text.is_empty() {
+                    warnings.push(format!("OCR produced no text for page {}.", page_index + 1));
                 }
-                Err(error) => Err(error.to_string()),
-            }
-        };
-
-        let image = match image {
-            Ok(image) => image,
-            Err(error) => {
                 pages.push(OcrPageExtraction {
                     page_index,
-                    text: String::new(),
+                    text,
                     warnings,
                     render_clamped,
-                    error: Some(error),
+                    error: None,
                 });
-                continue;
             }
-        };
-
-        let rgb_image = image.into_rgb8();
-        let (width, height) = rgb_image.dimensions();
-
-        let page_text = {
-            let _ocr_lock = OCR_ENGINE_LOCK.lock().unwrap();
-            let recognition = || -> anyhow::Result<String> {
-                let image_source =
-                    ocrs::ImageSource::from_bytes(rgb_image.as_raw(), (width, height))?;
-                let ocr_input = engine.prepare_input(image_source)?;
-                let word_rects = engine.detect_words(&ocr_input)?;
-                let line_rects = engine.find_text_lines(&ocr_input, &word_rects);
-                let line_texts = engine.recognize_text(&ocr_input, &line_rects)?;
-
-                let mut page_text = String::new();
-                for line in line_texts.iter().flatten() {
-                    if !page_text.is_empty() {
-                        page_text.push('\n');
-                    }
-                    page_text.push_str(&line.to_string());
-                }
-                Ok(page_text)
-            };
-
-            match recognition() {
-                Ok(text) => text,
-                Err(error) => {
-                    pages.push(OcrPageExtraction {
-                        page_index,
-                        text: String::new(),
-                        warnings,
-                        render_clamped,
-                        error: Some(error.to_string()),
-                    });
-                    continue;
-                }
-            }
-        };
-
-        let text = page_text.trim().to_string();
-        if text.is_empty() {
-            warnings.push(format!("OCR produced no text for page {page_number}."));
+            Err(error) => pages.push(OcrPageExtraction {
+                page_index,
+                text: String::new(),
+                warnings: Vec::new(),
+                render_clamped: false,
+                error: Some(error.to_string()),
+            }),
         }
-
-        pages.push(OcrPageExtraction {
-            page_index,
-            text,
-            warnings,
-            render_clamped,
-            error: None,
-        });
     }
-
     Ok((page_count, pages))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_legacy_quality_values_render_at_the_balanced_preset() {
+        for quality in [
+            PdfOcrQuality::Fast,
+            PdfOcrQuality::Balanced,
+            PdfOcrQuality::HighQuality,
+        ] {
+            let preset = render_preset(quality);
+            assert_eq!(preset.dpi, 200.0);
+            assert_eq!(preset.max_dimension, 3_200);
+            assert_eq!(preset.max_pixels, 10_000_000);
+        }
+    }
 
     #[test]
     fn configured_resource_dir_is_first_candidate() {

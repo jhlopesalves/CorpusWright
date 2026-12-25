@@ -18,14 +18,12 @@ import urllib.request
 VCPKG_REVISION = "93b43bed9b476f9a4d0b49137cb3f419073f2dfe"
 TESSERACT_VERSION = "5.5.6"
 LEPTONICA_VERSION = "1.87.0"
-MODEL_REVISION = "87416418657359cb625c412a48b6e1d6d41c29bd"
+MODEL_MANIFEST = json.loads((Path(__file__).resolve().parents[2] / "third-party/ocr-models.json").read_text(encoding="utf-8"))
+MODEL_REVISION = MODEL_MANIFEST["revision"]
 MODEL_BASE = f"https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/{MODEL_REVISION}"
-# Source: tesseract-ocr/tessdata_fast, Apache-2.0, pinned at MODEL_REVISION.
 MODEL_FILES = {
-    "eng.traineddata": (4113088, "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"),
-    "por.traineddata": (1982756, "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb"),
-    "fra.traineddata": (1130365, "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca"),
-    "LICENSE": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+    entry["name"]: (entry["bytes"], entry["sha256"])
+    for entry in MODEL_MANIFEST["files"]
 }
 TRIPLETS = {"x64-linux", "x64-osx", "arm64-osx", "x64-windows-static"}
 

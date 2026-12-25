@@ -80,6 +80,55 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
     corpuswright_core::sources::pdf::ocr::init_pdfium()
         .map_err(|error| format!("load installed PDFium library: {error}"))?;
 
+    let mut accent_pages = Vec::new();
+    for (language, pdf, expected) in [
+        (
+            ProjectLanguage::Pt,
+            include_bytes!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../crates/corpuswright-core/tests/fixtures/ocr/pt-accents.pdf"
+            ))
+            .as_slice(),
+            "A ação não é fácil. O português tem acentuação. A manhã começou com emoção. O coração está tranquilo.",
+        ),
+        (
+            ProjectLanguage::Fr,
+            include_bytes!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../crates/corpuswright-core/tests/fixtures/ocr/fr-accents.pdf"
+            ))
+            .as_slice(),
+            "L'été à Paris est agréable. Le français a des accents. La forêt s'étend jusqu'à la rivière. Élise préfère écrire en français.",
+        ),
+    ] {
+        let engine = Tesseract::bundled(language).map_err(|error| error.to_string())?;
+        let page = engine
+            .recognise_pdf_page(
+                pdf,
+                0,
+                corpuswright_core::preparation::cleaning::PdfOcrQuality::Balanced,
+                &AtomicBool::new(false),
+            )
+            .map_err(|error| format!("installed OCR accent page: {error}"))?;
+        let text = page
+            .recognition
+            .text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if text != expected || page.recognition.words.is_empty() {
+            return Err(format!(
+                "installed OCR accent page differs for {}",
+                language.code()
+            ));
+        }
+        accent_pages.push(json!({
+            "language": language.code(),
+            "words": page.recognition.words.len(),
+            "model": page.recognition.identity,
+        }));
+    }
+
     let scan = scan_directory(&corpus_dir).map_err(|error| format!("scan failed: {error:?}"))?;
     if scan.files.is_empty() {
         return Err("generated corpus scan returned no documents".to_string());
@@ -230,6 +279,7 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
         "pdfiumLibrary": pdfium_path,
         "ocrResourceDirectory": ocr_dir,
         "ocrModels": models,
+        "ocrAccentPages": accent_pages,
         "udpipeResourceDirectory": udpipe_dir,
     }))
 }
@@ -251,8 +301,6 @@ fn verify_resources(ocr_dir: &Path, udpipe_dir: &Path) -> Result<(), String> {
     };
     for path in [
         ocr_dir.join(pdfium),
-        ocr_dir.join("text-detection.rten"),
-        ocr_dir.join("text-recognition.rten"),
         ocr_dir.join("tessdata/eng.traineddata"),
         ocr_dir.join("tessdata/por.traineddata"),
         ocr_dir.join("tessdata/fra.traineddata"),
