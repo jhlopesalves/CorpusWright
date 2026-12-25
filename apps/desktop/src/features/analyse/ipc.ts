@@ -21,6 +21,11 @@ import type { AnnotationCacheBuildProgress as GeneratedAnnotationCacheBuildProgr
 import type { AnnotationCacheState as GeneratedAnnotationCacheState } from "../../generated/AnnotationCacheState.js";
 import type { AnalysisDocumentSelection as GeneratedAnalysisDocumentSelection } from "../../generated/AnalysisDocumentSelection.js";
 import type { CleaningConfig } from "../../generated/CleaningConfig.js";
+import type { KeynessQuery } from "../../generated/KeynessQuery.js";
+import type { KeynessResult } from "../../generated/KeynessResult.js";
+import type { KeynessChanceResult } from "../../generated/KeynessChanceResult.js";
+import type { KeynessWordQuery } from "../../generated/KeynessWordQuery.js";
+import type { KeynessWordResult } from "../../generated/KeynessWordResult.js";
 import type {
   AnalysisInputSource as GeneratedAnalysisInputSource,
   CorpusOverview as GeneratedCorpusOverview,
@@ -364,6 +369,24 @@ export function queryVocabularyMap(
   cleaningConfig: CleaningConfig,
 ): Promise<VocabularyMap> {
   return invoke<VocabularyMap>("query_vocabulary_map_command", { minimumFrequency, cleaningConfig });
+}
+
+export type { KeynessQuery, KeynessResult, KeynessChanceResult, KeynessWordQuery, KeynessWordResult };
+
+export function cancelKeyness(): Promise<void> {
+  return invoke("cancel_keyness_command");
+}
+
+export function queryKeyness(query: KeynessQuery, cleaningConfig: CleaningConfig): Promise<KeynessResult> {
+  return invoke("query_keyness_command", { query, cleaningConfig });
+}
+
+export function queryKeynessChance(query: KeynessQuery, cleaningConfig: CleaningConfig): Promise<KeynessChanceResult> {
+  return invoke("query_keyness_chance_command", { query, cleaningConfig });
+}
+
+export function queryKeynessWord(query: KeynessWordQuery, cleaningConfig: CleaningConfig): Promise<KeynessWordResult> {
+  return invoke("query_keyness_word_command", { query, cleaningConfig });
 }
 
 export function queryDocumentGroups(cleaningConfig: CleaningConfig): Promise<DocumentGroup[]> {

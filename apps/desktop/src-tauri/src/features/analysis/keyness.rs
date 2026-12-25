@@ -1,0 +1,79 @@
+//! Cancellable desktop requests for the shared Key words analysis.
+use super::state::AnalysisState;
+use crate::runtime::sync::lock_recover;
+use corpuswright_core::analysis::{
+    KeynessChanceResult, KeynessQuery, KeynessResult, KeynessWordQuery, KeynessWordResult,
+    query_keyness, query_keyness_chance, query_keyness_word,
+};
+use corpuswright_core::{CancellationToken, CleaningConfig};
+use std::sync::Mutex;
+
+#[derive(Default)]
+pub(crate) struct KeynessState {
+    comparison: Mutex<CancellationToken>,
+    chance: Mutex<CancellationToken>,
+    word: Mutex<CancellationToken>,
+}
+
+fn begin(slot: &Mutex<CancellationToken>) -> CancellationToken {
+    let mut current = lock_recover(slot, "keyness request");
+    current.cancel();
+    *current = CancellationToken::new();
+    current.clone()
+}
+
+impl KeynessState {
+    fn cancel(&self) {
+        for slot in [&self.comparison, &self.chance, &self.word] {
+            lock_recover(slot, "keyness request").cancel();
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) fn cancel_keyness_command(state: tauri::State<'_, KeynessState>) {
+    state.cancel();
+}
+
+#[tauri::command]
+pub(crate) async fn query_keyness_command(
+    query: KeynessQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+    state: tauri::State<'_, KeynessState>,
+) -> Result<KeynessResult, String> {
+    state.cancel();
+    let cancel = begin(&state.comparison);
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_keyness(&corpus, &query, &cancel))
+        .await
+        .map_err(|error| format!("Key words query failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_keyness_chance_command(
+    query: KeynessQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+    state: tauri::State<'_, KeynessState>,
+) -> Result<KeynessChanceResult, String> {
+    let cancel = begin(&state.chance);
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_keyness_chance(&corpus, &query, &cancel))
+        .await
+        .map_err(|error| format!("Key words chance query failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_keyness_word_command(
+    query: KeynessWordQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+    state: tauri::State<'_, KeynessState>,
+) -> Result<KeynessWordResult, String> {
+    let cancel = begin(&state.word);
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_keyness_word(&corpus, &query, &cancel))
+        .await
+        .map_err(|error| format!("Key word query failed: {error}"))?
+}
