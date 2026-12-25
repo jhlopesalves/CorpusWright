@@ -2,5 +2,4 @@
 
 pub(crate) mod annotation_state;
 pub(crate) mod commands;
-pub(crate) mod keyness;
 pub(crate) mod state;

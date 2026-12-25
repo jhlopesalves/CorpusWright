@@ -294,7 +294,7 @@ pub(super) fn frequency_distribution_stats(
     }
 }
 
-pub(super) fn token_matches_class(token: &str, filter: FrequencyTokenClass) -> bool {
+fn token_matches_class(token: &str, filter: FrequencyTokenClass) -> bool {
     let has_letter = token.chars().any(char::is_alphabetic);
     let has_number = token.chars().any(char::is_numeric);
     let is_single_character = token.chars().count() <= 1;

@@ -30,9 +30,7 @@ use corpuswright_core::analysis::{
     FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage, FrequencyQuery,
     FrequencyRowQuery, FrequencyRowSelector, FrequencySortKey, FrequencySpectrumPoint,
     FrequencyTermItem, FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult,
-    GroupFrequencyRow, KeynessBand, KeynessChanceResult, KeynessGroup, KeynessQuery, KeynessResult,
-    KeynessRow, KeynessShuffleResult, KeynessSide, KeynessSubcorpusCount, KeynessTextCount,
-    KeynessWordQuery, KeynessWordResult, LengthHistogramBin, LexFrequencyRow, MattrWitness,
+    GroupFrequencyRow, LengthHistogramBin, LexFrequencyRow, MattrWitness,
     MeanVocabularyGrowthPoint, NgramsBaseQuery, NgramsBreakdownRow, NgramsContrastNeighbour,
     NgramsFieldSegment, NgramsFormRow, NgramsFormsQuery, NgramsFormsResult, NgramsLineFilter,
     NgramsLineItem, NgramsLineSort, NgramsLinesQuery, NgramsLinesResult, NgramsNeighbourKind,
@@ -1169,82 +1167,6 @@ fn main() {
         &[],
     );
     export_type::<DocumentGroup>(&out_dir, &[], &[]);
-    export_type::<KeynessQuery>(
-        &out_dir,
-        &[
-            TypeImport {
-                name: "AnalysisDocumentSelection",
-                file: "AnalysisDocumentSelection",
-            },
-            TypeImport {
-                name: "FrequencyTokenClass",
-                file: "FrequencyTokenClass",
-            },
-        ],
-        &[],
-    );
-    export_type::<KeynessGroup>(&out_dir, &[], &[]);
-    export_type::<KeynessSide>(&out_dir, &[], &[]);
-    export_type::<KeynessRow>(
-        &out_dir,
-        &[TypeImport {
-            name: "KeynessSide",
-            file: "KeynessSide",
-        }],
-        &[],
-    );
-    export_type::<KeynessResult>(
-        &out_dir,
-        &[
-            TypeImport {
-                name: "KeynessGroup",
-                file: "KeynessGroup",
-            },
-            TypeImport {
-                name: "KeynessRow",
-                file: "KeynessRow",
-            },
-        ],
-        &[],
-    );
-    export_type::<KeynessWordQuery>(
-        &out_dir,
-        &[TypeImport {
-            name: "KeynessQuery",
-            file: "KeynessQuery",
-        }],
-        &[],
-    );
-    export_type::<KeynessTextCount>(&out_dir, &[], &[]);
-    export_type::<KeynessSubcorpusCount>(&out_dir, &[], &[]);
-    export_type::<KeynessShuffleResult>(&out_dir, &[], &[]);
-    export_type::<KeynessWordResult>(
-        &out_dir,
-        &[
-            TypeImport {
-                name: "KeynessTextCount",
-                file: "KeynessTextCount",
-            },
-            TypeImport {
-                name: "KeynessSubcorpusCount",
-                file: "KeynessSubcorpusCount",
-            },
-            TypeImport {
-                name: "KeynessShuffleResult",
-                file: "KeynessShuffleResult",
-            },
-        ],
-        &[],
-    );
-    export_type::<KeynessBand>(&out_dir, &[], &[]);
-    export_type::<KeynessChanceResult>(
-        &out_dir,
-        &[TypeImport {
-            name: "KeynessBand",
-            file: "KeynessBand",
-        }],
-        &[],
-    );
     export_type::<GroupFrequencyQuery>(
         &out_dir,
         &[

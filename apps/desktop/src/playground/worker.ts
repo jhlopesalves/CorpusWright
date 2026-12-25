@@ -1,12 +1,6 @@
 import init, { BrowserWorkspace } from "virtual:corpuswright-wasm";
 let workspace: BrowserWorkspace | undefined;
 let ready: Promise<unknown> | undefined;
-let keynessGeneration = 0;
-const yieldToWorker = () => new Promise<void>(resolve => setTimeout(resolve, 0));
-function commandOf(name: string, args: Record<string, unknown>) {
-  if (!workspace) throw Error("No corpus is open.");
-  return JSON.parse(workspace.command(name, JSON.stringify(args), new Date().toISOString()));
-}
 type Request = { id: number; command: string; args: Record<string, unknown> };
 const scope = self as unknown as { onmessage: ((event: MessageEvent<Request>) => void) | null; postMessage(value: unknown): void };
 scope.onmessage = async ({ data }) => {
@@ -15,26 +9,6 @@ scope.onmessage = async ({ data }) => {
     ready ??= init();
     await ready;
     let answer: unknown;
-    if (["loadPackage", "loadFiles", "build_analysis_corpus_command", "query_keyness_command", "cancel_keyness_command"].includes(command)) {
-      keynessGeneration++;
-    }
-    if (command === "query_keyness_chance_command" || command === "query_keyness_command") {
-      const generation = ++keynessGeneration;
-      const chance = command === "query_keyness_chance_command";
-      commandOf(chance ? "begin_keyness_chance" : "begin_keyness", args);
-      while (generation === keynessGeneration) {
-        const until = performance.now() + 12;
-        do {
-          answer = commandOf(chance ? "step_keyness_chance" : "step_keyness", {});
-          if (answer !== null) {
-            scope.postMessage({id, answer});
-            return;
-          }
-        } while (performance.now() < until);
-        await yieldToWorker();
-      }
-      throw Error("Key words request was cancelled.");
-    }
     if (command === "loadPackage") {
       workspace?.free();
       workspace = new BrowserWorkspace("en");
@@ -72,7 +46,8 @@ scope.onmessage = async ({ data }) => {
     } else if (command === "attachAnnotation") {
       answer = JSON.parse(workspace!.attach_annotation(new Uint8Array(args.bytes as ArrayBuffer)));
     } else {
-      answer = commandOf(command, args);
+      if (!workspace) throw Error("No corpus is open.");
+      answer = JSON.parse(workspace.command(command, JSON.stringify(args), new Date().toISOString()));
     }
     scope.postMessage({ id, answer });
   } catch (error) {

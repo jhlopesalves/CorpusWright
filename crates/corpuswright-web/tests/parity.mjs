@@ -111,21 +111,6 @@ const fixtures = [
   ], commands: commands("pt", "de", "De") },
 ];
 
-// Key words needs at least two texts per group and five texts for an eligible type.
-const keyness = { a: { allDocuments: false, ids: [0, 1, 2, 3, 4], excludedIds: [] },
-  b: null, tokenClass: "includeSingles", language: "en" };
-const keyCommon = { corpusVersion: 1, cleaningConfig };
-fixtures.push({ language: "en", texts: [
-  ...Array.from({ length: 5 }, (_, i) => [`a/${i}.txt`, ("YES yes alpha common the ").repeat(6+i)]),
-  ...Array.from({ length: 5 }, (_, i) => [`b/${i}.txt`, ("no beta common the ").repeat(5+i)]),
-], commands: [
-  ["build_analysis_corpus_command", { request: { ...keyCommon, indices: null, buildSignature: "parity-keyness" } }],
-  ["query_document_groups_command", keyCommon],
-  ["query_keyness_command", { ...keyCommon, query: keyness }],
-  ["query_keyness_chance_command", { ...keyCommon, query: keyness }],
-  ["query_keyness_word_command", { ...keyCommon, query: { comparison: keyness, word: "yes" } }],
-] });
-
 // Exercise a cold, prepared index in English; retain lazy indexing in
 // Portuguese so the same checks cover both paths.
 fixtures[0].commands.splice(1, 0, ["prepare_concordance_index", { corpusVersion: 1, cleaningConfig }]);
@@ -175,30 +160,6 @@ for (const fixture of fixtures) {
     }
     assert.ok("ok" in expected[index], `${command}: native rejected ${JSON.stringify(expected[index])}`);
     compare(actual, expected[index], `${fixture.language}: ${command}`);
-    if (command === "query_keyness_command") {
-      const ask = (name, input) => JSON.parse(workspace.command(name, JSON.stringify(input), "2026-12-24T00:00:00Z"));
-      ask("begin_keyness", args);
-      ask("cancel_keyness_command", {});
-      assert.throws(() => ask("step_keyness", {}));
-      ask("begin_keyness", args);
-      let answer = null, steps = 0;
-      while (answer === null && steps++ < 100_000) answer = ask("step_keyness", {});
-      assert.deepEqual(answer, actual.ok);
-      assert.throws(() => ask("step_keyness", {}));
-    }
-    if (command === "query_keyness_chance_command") {
-      const ask = (name, input) => JSON.parse(workspace.command(name, JSON.stringify(input), "2026-12-24T00:00:00Z"));
-      ask("begin_keyness_chance", args);
-      assert.equal(ask("step_keyness_chance", {}), null);
-      ask("cancel_keyness_command", {});
-      assert.throws(() => ask("step_keyness_chance", {}));
-      ask("begin_keyness_chance", args);
-      let answer = null, steps = 0;
-      while (answer === null && steps++ < 100_000) answer = ask("step_keyness_chance", {});
-      assert.ok(steps >= 300 && answer !== null);
-      assert.deepEqual(answer, actual.ok);
-      assert.throws(() => ask("step_keyness_chance", {}));
-    }
   }
   console.log(`${fixture.language}: ${fixture.texts.length} texts, ${fixture.commands.length} whole command responses agree`);
   console.log(JSON.stringify(expected[0].ok.totals));
