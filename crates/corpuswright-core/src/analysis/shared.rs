@@ -14,14 +14,14 @@ pub(super) const ANNOTATED_DP_HIGHLY_CONCENTRATED_MIN: f64 = 0.70;
 use crate::text::tokenisation::type_key;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StopwordLanguage {
+pub enum StopwordLanguage {
     English,
     French,
     Portuguese,
 }
 
 impl StopwordLanguage {
-    pub(super) fn from_subtag(subtag: Option<&str>) -> Self {
+    pub fn from_subtag(subtag: Option<&str>) -> Self {
         let Some(tag) = subtag else {
             return Self::English;
         };
@@ -51,6 +51,24 @@ pub(super) static STOPWORDS_FR: LazyLock<HashSet<String>> =
 
 pub(super) static STOPWORDS_PT: LazyLock<HashSet<String>> =
     LazyLock::new(|| load_stopword_set(include_str!("../../resources/stopwords/pt.txt")));
+
+static ABBREVIATIONS_EN: LazyLock<HashSet<String>> =
+    LazyLock::new(|| load_stopword_set(include_str!("../../resources/abbreviations/en.txt")));
+
+static ABBREVIATIONS_FR: LazyLock<HashSet<String>> =
+    LazyLock::new(|| load_stopword_set(include_str!("../../resources/abbreviations/fr.txt")));
+
+static ABBREVIATIONS_PT: LazyLock<HashSet<String>> =
+    LazyLock::new(|| load_stopword_set(include_str!("../../resources/abbreviations/pt.txt")));
+
+pub(super) fn abbreviation_matches(value: &str, language: StopwordLanguage) -> bool {
+    let folded = type_key(value, true);
+    match language {
+        StopwordLanguage::English => ABBREVIATIONS_EN.contains(&folded),
+        StopwordLanguage::French => ABBREVIATIONS_FR.contains(&folded),
+        StopwordLanguage::Portuguese => ABBREVIATIONS_PT.contains(&folded),
+    }
+}
 
 pub(super) fn stopword_matches(value: &str, language: StopwordLanguage) -> bool {
     let folded = type_key(value, true);

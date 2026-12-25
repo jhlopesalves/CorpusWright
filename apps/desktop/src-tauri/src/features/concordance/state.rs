@@ -87,6 +87,7 @@ pub(crate) struct ConcordanceDefaultIndexFailure {
 pub(crate) struct ConcordanceIndexContextCache {
     pub(crate) entry: Option<ConcordanceIndexContextEntry>,
     pub(crate) default_index_failure: Option<ConcordanceDefaultIndexFailure>,
+    pub(crate) document_languages: Option<(ConcordanceIndexContextKey, Vec<Option<String>>)>,
     pub(crate) cache_root: Option<PathBuf>,
 }
 
@@ -211,6 +212,14 @@ impl ConcordanceIndexContextState {
 }
 
 impl ConcordanceIndexContextCache {
+    pub(crate) fn set_document_languages(
+        &mut self,
+        key: &ConcordanceIndexContextKey,
+        languages: Vec<Option<String>>,
+    ) {
+        self.document_languages = Some((key.clone(), languages));
+    }
+
     pub(crate) fn default_index_disabled_for(&self, key: &ConcordanceIndexContextKey) -> bool {
         self.default_index_failure.as_ref().is_some_and(|failure| {
             failure.key == *key && failure.state == ConcordanceDefaultIndexFailureState::Disabled

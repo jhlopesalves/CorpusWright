@@ -73,6 +73,39 @@ where
     Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
     Progress: FnMut(ConcordanceProgress),
 {
+    let stored_languages = lock_index_context(context_state)
+        .document_languages
+        .as_ref()
+        .filter(|(stored_key, _)| stored_key == key)
+        .map(|(_, langs)| langs.clone())
+        .unwrap_or_default();
+    warm_concordance_index_with_languages(
+        document_slots,
+        tokenization_config,
+        context_state,
+        key,
+        cancellation,
+        resolve,
+        &stored_languages,
+        report_progress,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn warm_concordance_index_with_languages<Resolve, Progress>(
+    document_slots: usize,
+    tokenization_config: &TokenizationConfig,
+    context_state: &ConcordanceIndexContextHandle,
+    key: &ConcordanceIndexContextKey,
+    cancellation: &CancellationToken,
+    resolve: Resolve,
+    document_languages: &[Option<String>],
+    report_progress: Progress,
+) -> Result<(ConcordanceIndex, bool), ConcordanceError>
+where
+    Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
+    Progress: FnMut(ConcordanceProgress),
+{
     let index_cancellation = context_state.jobs.index_token();
     let mut cache = lock_index_context(context_state);
     if cancellation.is_cancelled() {
@@ -95,11 +128,12 @@ where
         });
     }
     let entry = cache.entry.as_mut().expect("inserted above");
-    let index = entry.context.index_for_provider(
+    let index = entry.context.index_for_provider_with_languages(
         document_slots,
         tokenization_config,
         &index_cancellation,
         resolve,
+        |doc_index| document_languages.get(doc_index).and_then(Option::as_deref),
         report_progress,
     )?;
     cache.clear_default_index_failure_for(key);

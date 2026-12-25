@@ -310,6 +310,10 @@ impl ConcordanceIndex {
         &self.store
     }
 
+    pub fn store_arc(&self) -> Arc<InMemoryIndexStore> {
+        Arc::clone(&self.store)
+    }
+
     /// Bytes held by the orders of the latest queries, which stay within
     /// `max_retained_order_bytes`.
     pub fn retained_order_bytes(&self) -> u64 {
@@ -401,11 +405,36 @@ impl ConcordanceSearchContext {
         document_slots: usize,
         tokenization_config: &TokenizationConfig,
         cancellation: &CancellationToken,
+        resolve: Resolve,
+        report_progress: Progress,
+    ) -> Result<(ConcordanceIndex, bool), ConcordanceError>
+    where
+        Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
+        Progress: FnMut(ConcordanceProgress),
+    {
+        self.index_for_provider_with_languages(
+            document_slots,
+            tokenization_config,
+            cancellation,
+            resolve,
+            |_| None,
+            report_progress,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn index_for_provider_with_languages<'lang, Resolve, Lang, Progress>(
+        &mut self,
+        document_slots: usize,
+        tokenization_config: &TokenizationConfig,
+        cancellation: &CancellationToken,
         mut resolve: Resolve,
+        language_of: Lang,
         mut report_progress: Progress,
     ) -> Result<(ConcordanceIndex, bool), ConcordanceError>
     where
         Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
+        Lang: Fn(usize) -> Option<&'lang str>,
         Progress: FnMut(ConcordanceProgress),
     {
         if let Some(entry) = &self.index_cache {
@@ -419,7 +448,7 @@ impl ConcordanceSearchContext {
         report_progress(progress(0));
 
         let mut hasher = Sha256::new();
-        hasher.update(b"corpuswright-concordance-full-corpus-content-v3\0");
+        hasher.update(b"corpuswright-concordance-full-corpus-content-v4\0");
         hasher.update((document_slots as u64).to_le_bytes());
         let mut metadata_inputs = Vec::new();
         metadata_inputs
@@ -432,7 +461,10 @@ impl ConcordanceSearchContext {
                 if document.document_index != document_index {
                     return Err(ConcordanceError::InvalidDocumentIdentity);
                 }
+                let lang = language_of(document_index).unwrap_or("en");
                 hasher.update([1]);
+                hasher.update((lang.len() as u64).to_le_bytes());
+                hasher.update(lang.as_bytes());
                 hasher.update((document.text.len() as u64).to_le_bytes());
                 hasher.update(document.text.as_bytes());
                 metadata_inputs.push(SurfaceIndexDocumentInput {
@@ -480,12 +512,15 @@ impl ConcordanceSearchContext {
                         return Err(ConcordanceError::InvalidDocumentIdentity);
                     }
                     builder
-                        .add_document(&SurfaceIndexDocumentInput {
-                            document_id: document.document_index,
-                            source_path: document.source_path,
-                            display_name: document.display_name,
-                            prepared_text: &document.text,
-                        })
+                        .add_document_with_language(
+                            &SurfaceIndexDocumentInput {
+                                document_id: document.document_index,
+                                source_path: document.source_path,
+                                display_name: document.display_name,
+                                prepared_text: &document.text,
+                            },
+                            language_of(document_index),
+                        )
                         .map_err(ConcordanceError::Index)?;
                 }
                 report_progress(progress(document_index + 1));
