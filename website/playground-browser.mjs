@@ -352,7 +352,7 @@ try {
         await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
         await page.waitForURL(url=>url.href!==old);
         await page.goBack();
-        await k.getByRole("combobox",{name:"Group",exact:true}).locator("option:checked").filter({hasText:/^a$/}).waitFor();
+        await k.getByRole("combobox",{name:"Group",exact:true}).locator("option:checked").filter({hasText:/^a$/}).waitFor({state:"attached"});
         await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
         assert.deepEqual(requests.slice(startLocal),[]);
       } finally {
