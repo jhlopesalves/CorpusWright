@@ -85,7 +85,8 @@ export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: 
   groups: Labels, width: number, height: number): KeyPlot {
   const left = 48, right = width - 12, top = 30, bottom = height - 58;
   const rateOf = (r: KeynessRow) => (r.a.occurrences + r.b.occurrences) / (result.a.tokens + result.b.tokens) * 1e6;
-  const rmin = Math.min(...rows.map(rateOf), 4) * .88, rmax = Math.max(...rows.map(rateOf), 5) * 1.15;
+  const rmin = (rows.length ? rows.reduce((low,row)=>Math.min(low,rateOf(row)),Infinity) : 4) * .88;
+  const rmax = (rows.length ? rows.reduce((high,row)=>Math.max(high,rateOf(row)),0) : 5) * 1.15;
   const bounds = rows.map(r => r.log2Ratio);
   const lo = Math.min(-3.2, ...bounds) * 1.05, hi = Math.max(3.2, ...bounds) * 1.05;
   const x = (v: number) => left + Math.log(Math.max(rmin, v) / rmin) / Math.log(rmax / rmin) * (right - left);
@@ -99,6 +100,7 @@ export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: 
       const coords = [[left, values[0][1]], ...values, [right, values.at(-1)![1]], [right, lower[0][1]], ...lower, [left, lower.at(-1)![1]]];
       marks.push(svg("polygon", { class: "key-band", points: coords.map(p => p.map(v => v.toFixed(2)).join(",")).join(" ") }));
     }
+    marks.push(label(right,bottom-10,shortened("Grey: 95% and 99% of the ratios given by chance",right-left),"end"));
   }
   for (const n of [1, 2, 10, 100, 1000, 10000]) for (const s of n === 1 ? [1] : [1, -1]) {
     const yy = y(s * Math.log2(n));
@@ -108,9 +110,9 @@ export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: 
   for (const n of [1, 10, 100, 1000, 10000, 100000, 1000000]) if (n >= rmin && n <= rmax) {
     marks.push(line(x(n), top, x(n), bottom), label(x(n), bottom + 18, whole(n)));
   }
-  marks.push(label(left, 16, shortened(`More in ${groups[0]}`, right-left), "start", "key-axis a"),
-    label(left, bottom + 38, shortened(`More in ${groups[1]}`, right-left), "start", "key-axis b"),
-    label(right, height - 4, "Per million tokens", "end"));
+  marks.push(label(left, 16, shortened(`Times more frequent in ${groups[0]}`, right-left), "start", "key-axis a"),
+    label(left, bottom + 38, shortened(`Times more frequent in ${groups[1]}`, right-left), "start", "key-axis b"),
+    label(right, height - 4, "Rate per million tokens, both groups", "end"));
   const points = rows.map(row => ({ row, x: x(rateOf(row)), y: clampY(kind === "observed" ? row.log2Ratio : row.shrunken), radius: row.isKey ? 3.4 : 1.8, key: row.isKey }));
   dots(points, marks, [result.a.texts, result.b.texts], kind === "observed");
   const iv = (p: Point): SVGElement | null => {
@@ -230,13 +232,20 @@ export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:stri
   highlight(plot,current());
 }
 
-export function histogram(shuffle: KeynessShuffleResult, groups: Labels): SVGSVGElement {
+export function histogram(shuffle: KeynessShuffleResult, groups: Labels, word: string): SVGSVGElement {
   const width=360,height=230,baseline=height-38,extent=shuffle.log2Extent,max=Math.max(1,...shuffle.counts),w=width/shuffle.counts.length;
   const x=(value:number)=>width*(value+extent)/(2*extent);
   const marks=shuffle.counts.map((count,i)=>svg("rect",{class:"key-shuffle",x:i*w+.5,y:baseline-count/max*(baseline-24),width:Math.max(.5,w-1),height:count/max*(baseline-24)}));
+  const ticks:SVGElement[]=[label(x(0),baseline+18,"1")];
+  for(const sign of [-1,1]){let last=x(0);for(const n of [2,10,100,1000,10000]){
+    const p=x(sign*Math.log2(n));if(p>12&&p<width-12&&Math.abs(p-last)>26){ticks.push(label(p,baseline+18,whole(n)));last=p;}
+  }}
+  const position=x(shuffle.observed),observedSide=shuffle.observed<0?"b":"a";
   return svg("svg",{class:"key-plot corpus-plot",viewBox:`0 0 ${width} ${height}`,role:"img","aria-label":"Ratios from 2,000 shuffles of the texts"},
-    ...marks,line(0,baseline,width,baseline,"key-zero"),line(x(shuffle.observed),12,x(shuffle.observed),baseline,`key-observed ${shuffle.observed<0?"b":"a"}`),
-    label(x(0),baseline+18,"1"),label(2,height-5,shortened(groups[1],width/2-8),"start","key-axis b"),label(width-2,height-5,shortened(groups[0],width/2-8),"end","key-axis a"));
+    ...marks,line(0,baseline,width,baseline,"key-zero"),line(position,12,position,baseline,`key-observed ${observedSide}`),
+    svg("circle",{class:observedSide,cx:position,cy:baseline,r:4}),
+    label(position+(position>width*.6?-8:8),24,word,position>width*.6?"end":"start",`key-name ${observedSide}`),
+    ...ticks,label(2,height-5,shortened(groups[1],width/2-8),"start","key-axis b"),label(width-2,height-5,shortened(groups[0],width/2-8),"end","key-axis a"));
 }
 /** Each bar represents one text; zero-rate texts retain their position. */
 export function skyline(a: readonly KeynessTextRate[], b: readonly KeynessTextRate[], groups:Labels, tiny=false): SVGSVGElement {

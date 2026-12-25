@@ -244,11 +244,13 @@ export class KeynessPage {
   #renderShuffle():void{
     if(this.#view!=="estimates"||!this.#result)return;
     const chosen=this.#result.rows.find(r=>r.word===this.#chosen),shuffle=this.#word?.shuffle;
-    this.#sideHost.replaceChildren(html("h3",{},"Chance"));
+    this.#sideHost.replaceChildren(html("h3",{},"If chance had dealt the texts"));
     if(!chosen)return;
     if(!shuffle){this.#sideHost.append(html("p",{},"Loading the shuffles"));return;}
-    this.#sideHost.append(html("p",{},html("b",{class:side(chosen)},chosen.word),`: ${whole(shuffle.atLeastAsLarge)} of ${whole(shuffle.shuffles)} shuffles gave a ratio at least as large.`),
-      histogram(shuffle,this.#labels()),html("p",{class:"key-caption"},"The texts, dealt again to two groups of the same sizes."));
+    const far=shuffle.atLeastAsLarge,r=this.#result;
+    this.#sideHost.append(far?html("p",{},"In ",html("b",{},whole(far)),` of ${whole(shuffle.shuffles)} shuffles the ratio of `,html("i",{},chosen.word)," is as large as the one observed."):
+      html("p",{},`In ${whole(shuffle.shuffles)} shuffles the ratio of `,html("i",{},chosen.word)," was ",html("b",{},"never")," as large as the one observed."),
+      histogram(shuffle,this.#labels(),chosen.word),html("p",{class:"key-caption"},`The ${whole(r.a.texts+r.b.texts)} texts are dealt again to two groups of ${whole(r.a.texts)} and ${whole(r.b.texts)}, and the ratio is calculated each time. Grey: ratios of the shuffles. Line: the ratio observed.`));
   }
   #sorted(rows:KeynessRow[]):KeynessRow[]{
     const r=this.#result!;
@@ -305,7 +307,9 @@ export class KeynessPage {
     const row=this.#rows().find(r=>r.word===this.#chosen);this.#detail.hidden=!row;
     this.#detail.replaceChildren();if(!row)return;
     const s=side(row),other=s==="a"?"b":"a",label=this.#labels()[s==="a"?0:1],data=this.#word;
-    const summary=html("div",{class:"key-summary"},html("h2",{class:s},row.word),html("p",{},absent(row)?`Only in ${label}, ${rate(row[s].ratePerMillion)} per million tokens.`:`${ratio(row)} times more frequent in ${label}, ${rate(row[s].ratePerMillion)} per million tokens against ${rate(row[other].ratePerMillion)}.`,absent(row)?null:html("small",{},`95% interval: ${interval(row)}.`)));
+    const description=absent(row)?html("p",{},"Only in ",html("b",{class:s},label),`, ${rate(row[s].ratePerMillion)} per million tokens.`):
+      html("p",{},html("b",{class:s},`${ratio(row)} times`),` more frequent in ${label}, ${rate(row[s].ratePerMillion)} per million tokens against ${rate(row[other].ratePerMillion)}. `,html("small",{},`95% interval: ${interval(row)}.`));
+    const summary=html("div",{class:"key-summary"},html("h2",{class:s},row.word),description);
     this.#detail.append(summary);
     if(!data){this.#detail.append(html("p",{role:"status"},this.#message||"Loading the texts"));return;}
     this.#detail.append(skyline(data.a,data.b,this.#labels()));
