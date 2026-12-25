@@ -373,7 +373,9 @@ export class CollocatesView {
     this.#drawing.words.get(word)?.classList.add("is-chosen");
     const scale = this.#host.textScale();
     const wide = measureWith(getComputedStyle(this.#plot).fontFamily)(word, 25 * scale);
-    const mark = chosenMark(point.x, point.y, word, WORD_RADIUS.strong * scale, this.#drawing.width, wide);
+    const written = this.#drawing.names.get(this.#drawing.points.indexOf(point));
+    const mark = chosenMark(point.x, point.y, word, WORD_RADIUS.strong * scale, this.#drawing.width, wide,
+      written !== undefined && written[0] < point.x);
     this.#ring.append(...mark);
     // The names in the way of the chosen one give it their place.
     const start = Number(mark[1].getAttribute("x")) - (mark[1].getAttribute("text-anchor") === "end" ? wide : 0);

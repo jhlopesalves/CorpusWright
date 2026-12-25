@@ -43,6 +43,8 @@ describe("the points of the figures", () => {
     expect(ring.getAttribute("class")).toBe("mark-ring");
     expect(name.getAttribute("text-anchor")).toBe("end");
     expect(name.textContent).toBe("garden");
+    const anchor = (x: number, left: boolean): string | null => chosenMark(x, 20, "garden", 2.6, 200, 60, left)[1].getAttribute("text-anchor");
+    expect([anchor(100, false), anchor(100, true), anchor(40, true)]).toEqual(["start", "end", "start"]);
   });
 
   it("do not cover each other in Dispersion when there is room", () => {

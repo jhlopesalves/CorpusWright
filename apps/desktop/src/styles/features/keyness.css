@@ -42,7 +42,7 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-texts { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: 24px; }
 .key-side-host, .key-plot-host { min-width: 0; }
 .key-side-host h3 { font: var(--cw-weight-regular) var(--cw-type-corpus-method-title-size)/1.2 var(--cw-font-reading); }
-.key-side-host i { font-style: italic; }
+.key-side-host b { font-weight: var(--cw-weight-medium); }
 .key-side-host > p:not(.key-caption) { font: var(--cw-weight-regular) var(--cw-type-search-text-size)/1.45 var(--cw-font-reading); padding-top: 8px; }
 .key-plot { display: block; width: 100%; max-width: 100%; height: auto; overflow: hidden; touch-action: manipulation; }
 .keyness .corpus-plot .key-grid { stroke: var(--cw-corpus-line); fill: none; }

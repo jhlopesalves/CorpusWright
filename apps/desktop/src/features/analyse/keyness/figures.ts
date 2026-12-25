@@ -260,7 +260,8 @@ export function highlight(plot: KeyPlot, word: string | null): void {
     const iv=plot.interval?.(point);if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);}
     return;
   }
-  const size=25*textScale(),wide=measure(row.word,size),ring=chosenMark(x,y,row.word,radius,plot.drawing.width,wide);
+  const size=25*textScale(),wide=measure(row.word,size),own=plot.names.find(({word:name})=>name===word);
+  const ring=chosenMark(x,y,row.word,radius,plot.drawing.width,wide,own?.node.getAttribute("text-anchor")==="end");
   const before=ring[1].getAttribute("text-anchor")==="end",from=Number(ring[1].getAttribute("x"))-(before?wide:0);
   const iv=plot.interval?.(point);
   const taken=[[from-4,y-size*.65,from+wide+4,y+size*.5],[x-10,y-10,x+10,y+10]];

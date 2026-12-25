@@ -275,7 +275,7 @@ export class KeynessPage {
     if(!chosen)return;
     if(!shuffle){this.#sideHost.append(html("p",{},"Loading the shuffles"));return;}
     const r=this.#result,alone=absent(chosen),own=this.#name(side(chosen)==="a"?this.#aId:this.#bId);
-    const far=alone?(side(chosen)==="a"?shuffle.allInA:shuffle.noneInA):shuffle.atLeastAsLarge,shuffles=whole(shuffle.shuffles),word=html("i",{},chosen.word);
+    const far=alone?(side(chosen)==="a"?shuffle.allInA:shuffle.noneInA):shuffle.atLeastAsLarge,shuffles=whole(shuffle.shuffles),word=html("b",{class:side(chosen)},chosen.word);
     const says=alone
       ?far?[`In `,html("b",{},whole(far)),` of ${shuffles} shuffles ${own} had all the occurrences of `,word,"."]:[`In ${shuffles} shuffles ${own} `,html("b",{},"never")," had all the occurrences of ",word,"."]
       :far?["In ",html("b",{},whole(far)),` of ${shuffles} shuffles the ratio of `,word," is as large as the one observed."]:[`In ${shuffles} shuffles the ratio of `,word," was ",html("b",{},"never")," as large as the one observed."];

@@ -39,10 +39,12 @@ export const textMark = (x: number, y: number, radius: number): SVGCircleElement
 /** The area is in proportion to the tokens, between the smallest dot that can be seen and the largest that fits. */
 export const textRadius = (tokens: number): number => Math.max(2.6, Math.min(11, Math.sqrt(tokens) / 13));
 
-/** The ring and the name of the chosen point. */
-export function chosenMark(x: number, y: number, name: string, radius: number, width: number, wide: number): SVGElement[] {
+/** The ring and the name of the chosen point. The name stays on the side where it was written, if there is room. */
+export function chosenMark(
+  x: number, y: number, name: string, radius: number, width: number, wide: number, left = false,
+): SVGElement[] {
   const beside = radius + 9;
-  const before = x + beside + wide > width;
+  const before = left ? x - beside - wide >= 0 : x + beside + wide > width;
   return [
     svg("circle", { class: "mark-ring", cx: x, cy: y, r: Math.max(7, radius + 4) }),
     svg("text", { class: "mark-name", x: x + (before ? -beside : beside), y: y + 7, "text-anchor": before ? "end" : "start" }, name),
