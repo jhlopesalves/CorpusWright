@@ -35,7 +35,7 @@ export function frequency(summary: NgramsSummaryResult, width: number, asRate: b
   const height = rows.length * band + 28;
   const estimate = (q: typeof queries[number]["stats"]): number => asRate ? q.ratePerMillion : q.baseTexts ? q.texts / q.baseTexts : 0;
   const high = (q: typeof queries[number]["stats"]): number => asRate ? q.highPerMillion ?? estimate(q) : estimate(q);
-  const max = Math.max(1e-9, ...rows.flatMap(r => r.queries.map(high)));
+  const max = Math.max(1e-9, ...rows.flatMap(r => r.queries.map((q,i)=>queries[i].requiresAnnotation||queries[i].invalidReason||queries[i].noMatchingSubcorpus?0:high(q))));
   const x = (v: number): number => left + v / max * (width - left - right);
   const marks: SVGElement[] = [];
   const step = tickStep(max);
@@ -73,6 +73,9 @@ export function dispersion(summary: NgramsSummaryResult, places: NgramsPlacesRes
   places.series.forEach((series, i) => {
     const q = summary.queries[i];
     const y = i * band;
+    if(q.requiresAnnotation||q.invalidReason||q.noMatchingSubcorpus){
+      marks.push(svg("text",{x:0,y:y+18,style:`fill:${colour(i)}`,class:"ngrams-serif"},q.text));return;
+    }
     marks.push(svg("text", { x: 0, y: y + 18, style: `fill:${colour(i)}`, class: "ngrams-serif" }, q.text),
       svg("text", { x: width, y: y + 18, "text-anchor": "end", class: "ngrams-axis" },
         `${number(q.stats.count)}${q.stats.dp === null ? "" : `, DP ${q.stats.dp.toFixed(2)}`}`),
@@ -97,8 +100,8 @@ export function time(summary: NgramsSummaryResult, data: NgramsTimeResult, width
   width = safeWidth(width);
   const height = 380, left = 44, right = 20, bottom = height - 55;
   const { bins } = data;
-  const series = summary.queries.map((_, i) => bins.map((bin, j) => {
-    if (bin.baseTokens[i] < 1500) return null;
+  const series = summary.queries.map((query, i) => bins.map((bin, j) => {
+    if(query.requiresAnnotation||query.invalidReason||query.noMatchingSubcorpus||bin.baseTokens[i] < 1500) return null;
     let count = 0, tokens = 0;
     for (const neighbour of bins.slice(Math.max(0, j - smoothing), j + smoothing + 1)) {
       count += neighbour.counts[i]; tokens += neighbour.baseTokens[i];

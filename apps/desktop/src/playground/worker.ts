@@ -31,6 +31,15 @@ scope.onmessage = async ({ data }) => {
       answer={accepted,rejected};
     } else if (command === "readText") {
       answer = workspace!.read_text(args.path as string);
+    } else if (command === "addNgramPackage") {
+      answer=JSON.parse(workspace!.add_ngram_package(new Uint8Array(args.bytes as ArrayBuffer),args.sha256 as string,
+        new Uint8Array(args.lemmas as ArrayBuffer),args.hasLemmas===true,args.texts as number,args.tokens as number));
+    } else if (command === "activateNgramGroup") {
+      workspace!.activate_ngram_group(args.language as string);answer=null;
+    } else if (command === "clearNgramPackages") {
+      workspace!.clear_ngram_packages();answer=null;
+    } else if (command === "readNgramContext") {
+      answer=JSON.parse(workspace!.read_ngram_context(args.corpusId as string,JSON.stringify(args.query)));
     } else if (command === "attachNgramLemmas") {
       workspace!.attach_ngram_lemmas(new Uint8Array(args.bytes as ArrayBuffer));
       answer = null;
