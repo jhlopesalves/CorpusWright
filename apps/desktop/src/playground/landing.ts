@@ -33,7 +33,7 @@ function prepareLocal(){
   localActive=true;localReady=false;localButtons(false);
   localRoute=initial("local");
   localStatus.textContent="Loading";
-  frame=element("iframe");frame.id="playground-frame";frame.className="is-preparing";frame.title="Texts from this computer";
+  frame=element("iframe");frame.id="playground-frame";frame.className="is-own is-preparing";frame.title="Texts from this computer";
   frame.src=workbenchAddress;
   document.body.append(frame);
 }

@@ -789,6 +789,17 @@ main:focus {
   margin-top: 0.9em;
 }
 /* The dates end on the axis, as the left context of a concordance does. */
+#history {
+  scroll-margin-top: 24px;
+}
+#history h2 {
+  margin-bottom: 26px;
+  font-size: clamp(30px, 2.9vw, 40px);
+  line-height: 1.1;
+}
+.story a {
+  color: var(--ink);
+}
 .years {
   margin: 0 0 clamp(56px, 6.4vw, 96px);
   padding: 0;
@@ -814,7 +825,23 @@ main:focus {
 }
 .years a {
   color: var(--ink);
-  white-space: nowrap;
+}
+.years .to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  align-items: baseline;
+  margin-top: -20px;
+}
+.years small {
+  color: var(--soft);
+  font-size: 14px;
+}
+.years figure {
+  margin: 8px 0 34px;
+}
+.years .caption {
+  margin-top: 10px;
 }
 .person {
   font: 400 clamp(34px, 3.7vw, 52px)/1.08 var(--text);
@@ -948,12 +975,20 @@ main:focus {
     padding-bottom: 0;
     text-align: left;
   }
-  .years .axis > p {
+  .years .axis > div {
     margin-top: 4px;
+  }
+  .years div > p:first-child {
     padding-top: 0;
   }
 }
 @media (max-width: 560px) {
+  .corpuscript img {
+    transform: translate(-13%, -14%);
+  }
+  .concordance-2026 img {
+    transform: translate(-33%, -14%);
+  }
   .links small {
     overflow-wrap: anywhere;
     text-align: right;
