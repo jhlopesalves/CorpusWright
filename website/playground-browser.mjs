@@ -181,7 +181,7 @@ try {
           const field=f.getByRole("textbox",{name:"Phrases"});
           await field.fill(corpus.language==="pt"?"[ser]":"[be]");
           await field.press("Enter");
-          await f.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor({timeout:120000});
+          await f.getByRole("img",{name:"Frequency of each phrase"}).waitFor({timeout:120000});
           const compactLegend=await f.locator(".ngrams-legend p").allTextContents();
           assert.ok(compactLegend[0].includes("occurrences")||compactLegend[0].includes("occurrence"));
           assert.ok(requests.slice(since).some(url=>url.endsWith(corpus.analysis.lemmas.file)));
@@ -236,7 +236,7 @@ try {
         const phrases=nf.getByRole("textbox",{name:"Phrases"});
         await phrases.fill(query+", "+query);
         await phrases.press("Enter");
-        await nf.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor({timeout:120000});
+        await nf.getByRole("img",{name:"Frequency of each phrase"}).waitFor({timeout:120000});
         const phraseRows=await nf.locator(".ngrams-legend p").allTextContents();
         assert.equal(phraseRows.length,2);
         assert.equal(phraseRows[0],phraseRows[1]);
@@ -370,7 +370,7 @@ try {
           await gf.locator('[data-view="ngrams"]').click();
           const groupField=gf.getByRole("textbox",{name:"Phrases"});
           await groupField.fill("the");await groupField.press("Enter");
-          await gf.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor();
+          await gf.getByRole("img",{name:"Frequency of each phrase"}).waitFor();
           const choose=async language=>{
             await gf.locator("#app-menu-button").click();
             await gf.locator(`[data-ngram-group="${language}"]`).click();
@@ -387,7 +387,7 @@ try {
           await groupPage.unroute("**/"+extra.package.file);
           await choose("en");
           await gf.locator("#app-menu-project").filter({hasText:"All English corpora"}).waitFor();
-          await gf.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor();
+          await gf.getByRole("img",{name:"Frequency of each phrase"}).waitFor();
           await gf.getByRole("tab",{name:"Statistics",exact:true}).click();
           await gf.getByRole("row",{name:/All corpora/}).waitFor();
           const total=fixture.analysis.tokens+extra.analysis.tokens;
