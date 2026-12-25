@@ -657,7 +657,12 @@ fn filtered_lines_mark_the_neighbour_word() {
         "test",
         "Test",
         StopwordLanguage::English,
-        &[("a.txt", "", "They bring children. They bring a child.", None)],
+        &[(
+            "a.txt",
+            "",
+            "They bring children. They bring a child.",
+            None,
+        )],
         Some(english_lemmas()),
         false,
     )];
