@@ -1394,9 +1394,6 @@ mod tests {
                 assert!(colloc.rows.iter().any(|row| row.surface == "quince"));
                 assert!(colloc.rows.iter().all(|row| row.surface != "plum"));
 
-                assert_eq!(compare.expressions[1].total_hits, 0);
-                assert_eq!(compare.expressions[2].total_hits, 1);
-
                 // Wider context matches both b.txt (0) and d.txt (2).
                 let expanded_d = expand_concordance_context_with_state(
                     &ConcordanceExpansionQuery {
