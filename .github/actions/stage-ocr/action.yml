@@ -1,0 +1,38 @@
+name: Stage offline OCR
+description: Build and verify the pinned native Tesseract executable and models.
+inputs:
+  target:
+    description: Rust target triple
+    required: true
+  triplet:
+    description: Native vcpkg triplet
+    required: true
+  max-glibc:
+    description: Maximum glibc version for the runner (release default 2.35)
+    default: "2.35"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Build codec-free Tesseract
+      shell: bash
+      run: |
+        python scripts/ocr-packaging/prepare-dependencies.py "$RUNNER_TEMP/release-ocr-vcpkg" "${{ inputs.triplet }}"
+    - name: Stage and audit native OCR
+      shell: bash
+      run: |
+        python scripts/ocr-packaging/stage-ocr-sidecar.py sidecar \
+          --vcpkg-root "$RUNNER_TEMP/release-ocr-vcpkg" \
+          --installed "$RUNNER_TEMP/release-ocr-vcpkg/installed" \
+          --triplet "${{ inputs.triplet }}" \
+          --max-glibc "${{ inputs.max-glibc }}" \
+          --output "$RUNNER_TEMP/release-ocr"
+        python scripts/ocr-packaging/install-release-ocr.py \
+          --payload "$RUNNER_TEMP/release-ocr" \
+          --tauri apps/desktop/src-tauri \
+          --target "${{ inputs.target }}"
+    - name: Check release payload utilities
+      shell: bash
+      run: python scripts/ocr-packaging/test-stage-ocr-sidecar.py

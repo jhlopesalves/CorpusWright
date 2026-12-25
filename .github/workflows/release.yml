@@ -36,21 +36,25 @@ jobs:
         include:
           - label: Windows NSIS
             platform: windows-latest
+            ocr-triplet: x64-windows-static
             rust-targets: x86_64-pc-windows-msvc
             pdfium_platform: windows-x64
             args: --bundles nsis
           - label: macOS Intel DMG
-            platform: macos-latest
+            platform: macos-15-intel
+            ocr-triplet: x64-osx
             rust-targets: x86_64-apple-darwin
             pdfium_platform: macos-x64
             args: --target x86_64-apple-darwin --bundles dmg
           - label: macOS Apple Silicon DMG
-            platform: macos-latest
+            platform: macos-15
+            ocr-triplet: arm64-osx
             rust-targets: aarch64-apple-darwin
             pdfium_platform: macos-arm64
             args: --target aarch64-apple-darwin --bundles dmg
           - label: Linux x86_64 Debian
             platform: ubuntu-22.04
+            ocr-triplet: x64-linux
             rust-targets: x86_64-unknown-linux-gnu
             pdfium_platform: linux-x64
             args: --bundles deb
@@ -118,6 +122,12 @@ jobs:
       - name: Ensure platform PDFium library
         run: node scripts/fetch-pdfium.cjs "${{ matrix.pdfium_platform }}" --output-dir apps/desktop/src-tauri/resources/ocr
 
+      - name: Build and stage offline OCR
+        uses: ./.github/actions/stage-ocr
+        with:
+          target: ${{ matrix.rust-targets }}
+          triplet: ${{ matrix.ocr-triplet }}
+
       - name: Check release version consistency
         run: node scripts/check-release-consistency.cjs
 
@@ -175,7 +185,7 @@ jobs:
         uses: tauri-apps/tauri-action@v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-latest' && '-' || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
         with:
           projectPath: apps/desktop
           tauriScript: npm run tauri

@@ -26,7 +26,7 @@ jobs:
 
   rust-core:
     name: Rust core (corpuswright-core)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,12 +37,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install PDFium for tests
         run: node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr
+      - name: Build and stage offline OCR
+        uses: ./.github/actions/stage-ocr
+        with:
+          target: x86_64-unknown-linux-gnu
+          triplet: x64-linux
+          max-glibc: "2.39"
       - name: Run canonical core checks and generated-binding drift test
         run: cargo xtask check --scope core
 
   tauri-check:
     name: Tauri check (corpuswright-desktop)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install Tauri v2 Linux build dependencies
@@ -52,6 +58,12 @@ jobs:
       - name: Activate pinned Rust toolchain
         run: rustc --version && cargo --version && rustfmt --version && cargo clippy --version
       - uses: Swatinem/rust-cache@v2
+      - name: Build and stage offline OCR
+        uses: ./.github/actions/stage-ocr
+        with:
+          target: x86_64-unknown-linux-gnu
+          triplet: x64-linux
+          max-glibc: "2.39"
       - name: Run canonical desktop checks
         run: cargo xtask check --scope desktop
       - name: Compile native smoke entry point
@@ -88,7 +100,7 @@ jobs:
 
   msrv:
     name: MSRV check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install Tauri v2 Linux build dependencies
@@ -106,6 +118,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         env:
           RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
+      - name: Build and stage offline OCR
+        uses: ./.github/actions/stage-ocr
+        with:
+          target: x86_64-unknown-linux-gnu
+          triplet: x64-linux
+          max-glibc: "2.39"
       - name: Check workspace against MSRV
         env:
           RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}

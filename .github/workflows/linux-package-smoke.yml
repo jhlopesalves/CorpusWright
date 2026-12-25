@@ -45,6 +45,12 @@ jobs:
           node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr
           node scripts/check-pdfium.cjs
 
+      - name: Build and stage offline OCR
+        uses: ./.github/actions/stage-ocr
+        with:
+          target: x86_64-unknown-linux-gnu
+          triplet: x64-linux
+          max-glibc: "2.35"
       - name: Build dedicated native-smoke Debian package
         working-directory: apps/desktop
         run: npm run tauri build -- --bundles deb --features native-smoke
@@ -58,6 +64,8 @@ jobs:
           dpkg-deb --contents "${DEB}" | tee /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/bin/corpuswright-desktop$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/libpdfium.so$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/bin/ocr-tesseract$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/tessdata/por.traineddata$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/text-detection.rten$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/text-recognition.rten$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/udpipe/english-ud-2.1-20180111.udpipe$' /tmp/corpuswright-deb-contents.txt
@@ -128,6 +136,8 @@ jobs:
           dpkg-deb --contents "${DEB}" | tee /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/bin/corpuswright-desktop$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/libpdfium.so$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/bin/ocr-tesseract$' /tmp/corpuswright-deb-contents.txt
+          grep -q 'usr/lib/CorpusWright/ocr/tessdata/por.traineddata$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/text-detection.rten$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/ocr/text-recognition.rten$' /tmp/corpuswright-deb-contents.txt
           grep -q 'usr/lib/CorpusWright/udpipe/english-ud-2.1-20180111.udpipe$' /tmp/corpuswright-deb-contents.txt
