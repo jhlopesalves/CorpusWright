@@ -87,7 +87,8 @@
 #own-drop button:disabled { opacity: 0.5; cursor: default; }
 #own-status { margin-top: 16px; }
 
-#playground-frame { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; border: 0; background: #fff; }
+#playground-frame { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; border: 0; background: #123c32; }
+#playground-frame.is-own { background: #14202e; }
 #playground-frame.is-preparing { position: absolute; inset: auto; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 body.playground-opened { overflow: hidden; }
 body.playground-opened > :not(#playground-frame) { display: none; }
