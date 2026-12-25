@@ -87,6 +87,41 @@ import type { FrequencyQuery as GeneratedFrequencyQuery } from "../../generated/
 import type { FrequencySortKey as GeneratedFrequencySortKey } from "../../generated/FrequencySortKey.js";
 import type { FrequencyTermItem as GeneratedFrequencyTermItem } from "../../generated/FrequencyTermItem.js";
 import type { FrequencyTokenClass as GeneratedFrequencyTokenClass } from "../../generated/FrequencyTokenClass.js";
+import type { NgramsBaseQuery as GeneratedNgramsBaseQuery } from "../../generated/NgramsBaseQuery.js";
+import type { NgramsBreakdownRow as GeneratedNgramsBreakdownRow } from "../../generated/NgramsBreakdownRow.js";
+import type { NgramsContrastNeighbour as GeneratedNgramsContrastNeighbour } from "../../generated/NgramsContrastNeighbour.js";
+import type { NgramsFieldSegment as GeneratedNgramsFieldSegment } from "../../generated/NgramsFieldSegment.js";
+import type { NgramsFormRow as GeneratedNgramsFormRow } from "../../generated/NgramsFormRow.js";
+import type { NgramsFormsQuery as GeneratedNgramsFormsQuery } from "../../generated/NgramsFormsQuery.js";
+import type { NgramsFormsResult as GeneratedNgramsFormsResult } from "../../generated/NgramsFormsResult.js";
+import type { NgramsLineFilter as GeneratedNgramsLineFilter } from "../../generated/NgramsLineFilter.js";
+import type { NgramsLineItem as GeneratedNgramsLineItem } from "../../generated/NgramsLineItem.js";
+import type { NgramsLineSort as GeneratedNgramsLineSort } from "../../generated/NgramsLineSort.js";
+import type { NgramsLinesQuery as GeneratedNgramsLinesQuery } from "../../generated/NgramsLinesQuery.js";
+import type { NgramsLinesResult as GeneratedNgramsLinesResult } from "../../generated/NgramsLinesResult.js";
+import type { NgramsNeighbourKind as GeneratedNgramsNeighbourKind } from "../../generated/NgramsNeighbourKind.js";
+import type { NgramsNeighboursQuery as GeneratedNgramsNeighboursQuery } from "../../generated/NgramsNeighboursQuery.js";
+import type { NgramsNeighboursResult as GeneratedNgramsNeighboursResult } from "../../generated/NgramsNeighboursResult.js";
+import type { NgramsPairAssociation as GeneratedNgramsPairAssociation } from "../../generated/NgramsPairAssociation.js";
+import type { NgramsParsedField as GeneratedNgramsParsedField } from "../../generated/NgramsParsedField.js";
+import type { NgramsPlacesQuery as GeneratedNgramsPlacesQuery } from "../../generated/NgramsPlacesQuery.js";
+import type { NgramsPlacesResult as GeneratedNgramsPlacesResult } from "../../generated/NgramsPlacesResult.js";
+import type { NgramsQueryForms as GeneratedNgramsQueryForms } from "../../generated/NgramsQueryForms.js";
+import type { NgramsQuerySummary as GeneratedNgramsQuerySummary } from "../../generated/NgramsQuerySummary.js";
+import type { NgramsRatePoint as GeneratedNgramsRatePoint } from "../../generated/NgramsRatePoint.js";
+import type { NgramsRatioToFirst as GeneratedNgramsRatioToFirst } from "../../generated/NgramsRatioToFirst.js";
+import type { NgramsSegmentRole as GeneratedNgramsSegmentRole } from "../../generated/NgramsSegmentRole.js";
+import type { NgramsSequenceQuery as GeneratedNgramsSequenceQuery } from "../../generated/NgramsSequenceQuery.js";
+import type { NgramsSequenceResult as GeneratedNgramsSequenceResult } from "../../generated/NgramsSequenceResult.js";
+import type { NgramsSequenceRow as GeneratedNgramsSequenceRow } from "../../generated/NgramsSequenceRow.js";
+import type { NgramsSequenceSort as GeneratedNgramsSequenceSort } from "../../generated/NgramsSequenceSort.js";
+import type { NgramsShareInterval as GeneratedNgramsShareInterval } from "../../generated/NgramsShareInterval.js";
+import type { NgramsSingleNeighbour as GeneratedNgramsSingleNeighbour } from "../../generated/NgramsSingleNeighbour.js";
+import type { NgramsStripPart as GeneratedNgramsStripPart } from "../../generated/NgramsStripPart.js";
+import type { NgramsSummaryResult as GeneratedNgramsSummaryResult } from "../../generated/NgramsSummaryResult.js";
+import type { NgramsTimeBin as GeneratedNgramsTimeBin } from "../../generated/NgramsTimeBin.js";
+import type { NgramsTimeQuery as GeneratedNgramsTimeQuery } from "../../generated/NgramsTimeQuery.js";
+import type { NgramsTimeResult as GeneratedNgramsTimeResult } from "../../generated/NgramsTimeResult.js";
 import type { GroupFrequencyQuery as GeneratedGroupFrequencyQuery } from "../../generated/GroupFrequencyQuery.js";
 import type { GroupFrequencyResult as GeneratedGroupFrequencyResult } from "../../generated/GroupFrequencyResult.js";
 import type { SortDirection as GeneratedSortDirection } from "../../generated/SortDirection.js";
@@ -112,6 +147,41 @@ export type AnalysisBuildStateKind = "notBuilt" | "building" | "ready" | "stale"
 export type FrequencySortKey = GeneratedFrequencySortKey;
 export type FrequencyMatchMode = GeneratedFrequencyMatchMode;
 export type FrequencyTokenClass = GeneratedFrequencyTokenClass;
+export type NgramsBaseQuery = GeneratedNgramsBaseQuery;
+export type NgramsBreakdownRow = GeneratedNgramsBreakdownRow;
+export type NgramsContrastNeighbour = GeneratedNgramsContrastNeighbour;
+export type NgramsFieldSegment = GeneratedNgramsFieldSegment;
+export type NgramsFormRow = GeneratedNgramsFormRow;
+export type NgramsFormsQuery = GeneratedNgramsFormsQuery;
+export type NgramsFormsResult = GeneratedNgramsFormsResult;
+export type NgramsLineFilter = GeneratedNgramsLineFilter;
+export type NgramsLineItem = GeneratedNgramsLineItem;
+export type NgramsLineSort = GeneratedNgramsLineSort;
+export type NgramsLinesQuery = GeneratedNgramsLinesQuery;
+export type NgramsLinesResult = GeneratedNgramsLinesResult;
+export type NgramsNeighbourKind = GeneratedNgramsNeighbourKind;
+export type NgramsNeighboursQuery = GeneratedNgramsNeighboursQuery;
+export type NgramsNeighboursResult = GeneratedNgramsNeighboursResult;
+export type NgramsPairAssociation = GeneratedNgramsPairAssociation;
+export type NgramsParsedField = GeneratedNgramsParsedField;
+export type NgramsPlacesQuery = GeneratedNgramsPlacesQuery;
+export type NgramsPlacesResult = GeneratedNgramsPlacesResult;
+export type NgramsQueryForms = GeneratedNgramsQueryForms;
+export type NgramsQuerySummary = GeneratedNgramsQuerySummary;
+export type NgramsRatePoint = GeneratedNgramsRatePoint;
+export type NgramsRatioToFirst = GeneratedNgramsRatioToFirst;
+export type NgramsSegmentRole = GeneratedNgramsSegmentRole;
+export type NgramsSequenceQuery = GeneratedNgramsSequenceQuery;
+export type NgramsSequenceResult = GeneratedNgramsSequenceResult;
+export type NgramsSequenceRow = GeneratedNgramsSequenceRow;
+export type NgramsSequenceSort = GeneratedNgramsSequenceSort;
+export type NgramsShareInterval = GeneratedNgramsShareInterval;
+export type NgramsSingleNeighbour = GeneratedNgramsSingleNeighbour;
+export type NgramsStripPart = GeneratedNgramsStripPart;
+export type NgramsSummaryResult = GeneratedNgramsSummaryResult;
+export type NgramsTimeBin = GeneratedNgramsTimeBin;
+export type NgramsTimeQuery = GeneratedNgramsTimeQuery;
+export type NgramsTimeResult = GeneratedNgramsTimeResult;
 export type FrequencyGroupMode = GeneratedFrequencyGroupMode;
 export type SortDirection = GeneratedSortDirection;
 export type AnnotatedFrequencyMode = GeneratedAnnotatedFrequencyMode;
@@ -424,6 +494,98 @@ export function expandConcordanceContext(
 
 export function cancelConcordance(): Promise<void> {
   return invoke("cancel_concordance_command");
+}
+
+export function parseNgramsInput(input: string): Promise<NgramsParsedField> {
+  return invoke<NgramsParsedField>("parse_ngrams_input_command", { input });
+}
+
+export function cancelNgrams(): Promise<void> {
+  return invoke("cancel_ngrams_command");
+}
+
+export function queryNgramsSummary(
+  query: NgramsBaseQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<NgramsSummaryResult> {
+  return invoke<NgramsSummaryResult>("query_ngrams_summary_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
+}
+
+export function queryNgramsPlaces(
+  query: NgramsPlacesQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<NgramsPlacesResult> {
+  return invoke<NgramsPlacesResult>("query_ngrams_places_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
+}
+
+export function queryNgramsNeighbours(
+  query: NgramsNeighboursQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<NgramsNeighboursResult> {
+  return invoke<NgramsNeighboursResult>("query_ngrams_neighbours_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
+}
+
+export function queryNgramsForms(
+  query: NgramsFormsQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<NgramsFormsResult> {
+  return invoke<NgramsFormsResult>("query_ngrams_forms_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
+}
+
+export function queryNgramsLines(
+  query: NgramsLinesQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<NgramsLinesResult> {
+  return invoke<NgramsLinesResult>("query_ngrams_lines_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
+}
+
+export function queryNgramsTime(
+  query: NgramsTimeQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<NgramsTimeResult> {
+  return invoke<NgramsTimeResult>("query_ngrams_time_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
+}
+
+export function queryNgramsSequences(
+  query: NgramsSequenceQuery,
+  corpusVersion: number,
+  cleaningConfig: CleaningConfig,
+): Promise<NgramsSequenceResult> {
+  return invoke<NgramsSequenceResult>("query_ngrams_sequences_command", {
+    query,
+    corpusVersion,
+    cleaningConfig,
+  });
 }
 
 export function queryConcordanceCollocations(
