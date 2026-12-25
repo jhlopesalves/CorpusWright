@@ -80,31 +80,26 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
     corpuswright_core::sources::pdf::ocr::init_pdfium()
         .map_err(|error| format!("load installed PDFium library: {error}"))?;
 
+    let accent_dir = required_env_path("CORPUSWRIGHT_NATIVE_SMOKE_OCR_FIXTURES")?;
     let mut accent_pages = Vec::new();
     for (language, pdf, expected) in [
         (
             ProjectLanguage::Pt,
-            include_bytes!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../crates/corpuswright-core/tests/fixtures/ocr/pt-accents.pdf"
-            ))
-            .as_slice(),
+            "pt-accents.pdf",
             "A ação não é fácil. O português tem acentuação. A manhã começou com emoção. O coração está tranquilo.",
         ),
         (
             ProjectLanguage::Fr,
-            include_bytes!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../crates/corpuswright-core/tests/fixtures/ocr/fr-accents.pdf"
-            ))
-            .as_slice(),
+            "fr-accents.pdf",
             "L'été à Paris est agréable. Le français a des accents. La forêt s'étend jusqu'à la rivière. Élise préfère écrire en français.",
         ),
     ] {
+        let pdf = fs::read(accent_dir.join(pdf))
+            .map_err(|error| format!("read synthetic accent page: {error}"))?;
         let engine = Tesseract::bundled(language).map_err(|error| error.to_string())?;
         let page = engine
             .recognise_pdf_page(
-                pdf,
+                &pdf,
                 0,
                 corpuswright_core::preparation::cleaning::PdfOcrQuality::Balanced,
                 &AtomicBool::new(false),

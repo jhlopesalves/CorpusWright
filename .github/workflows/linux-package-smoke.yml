@@ -80,7 +80,8 @@ jobs:
         run: |
           set -euo pipefail
           cargo xtask generate-fixtures --output /tmp/corpuswright-native-corpus
-          tar -C /tmp/corpuswright-native-corpus -cf /tmp/corpuswright-native-corpus.tar .
+          cargo xtask generate-ocr-fixtures --output /tmp/corpuswright-ocr-fixtures
+          tar -C /tmp -cf /tmp/corpuswright-native-corpus.tar corpuswright-native-corpus corpuswright-ocr-fixtures
 
       - name: Upload native-smoke Debian package
         uses: actions/upload-artifact@v4
@@ -126,9 +127,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/corpuswright-native-corpus
-          tar -C /tmp/corpuswright-native-corpus -xf /tmp/corpuswright-corpus-archive/corpuswright-native-corpus.tar
+          tar -C /tmp -xf /tmp/corpuswright-corpus-archive/corpuswright-native-corpus.tar
           test "$(find /tmp/corpuswright-native-corpus -type f | wc -l)" -eq 8
+          test "$(find /tmp/corpuswright-ocr-fixtures -type f | wc -l)" -eq 2
 
       - name: Inspect Debian package contents and runtime dependencies
         id: package
@@ -179,6 +180,7 @@ jobs:
           timeout 180s xvfb-run -a env \
             CORPUSWRIGHT_NATIVE_SMOKE_CORPUS=/tmp/corpuswright-native-corpus \
             CORPUSWRIGHT_NATIVE_SMOKE_EXPORT=/tmp/corpuswright-native-export \
+            CORPUSWRIGHT_NATIVE_SMOKE_OCR_FIXTURES=/tmp/corpuswright-ocr-fixtures \
             CORPUSWRIGHT_NATIVE_SMOKE_RESULT=/tmp/corpuswright-native-result.json \
             /usr/bin/corpuswright-desktop
           jq -e \
@@ -189,6 +191,7 @@ jobs:
              .evidence.frequencyRows > 0 and
              .evidence.concordanceHits > 0 and
              .evidence.exportedFiles == 8 and
+             (.evidence.ocrAccentPages | length == 2) and
              (.evidence.pdfiumLibrary | endswith("/libpdfium.so"))' \
             /tmp/corpuswright-native-result.json
 

@@ -24,12 +24,12 @@ fn packaged_ocr_recognises_portuguese_and_french_accents() {
     let cases = [
         (
             ProjectLanguage::Pt,
-            include_bytes!("fixtures/ocr/pt-accents.pdf").as_slice(),
+            corpuswright_test_support::accent_ocr_pdf_bytes("pt").unwrap(),
             "A ação não é fácil. O português tem acentuação. A manhã começou com emoção. O coração está tranquilo.",
         ),
         (
             ProjectLanguage::Fr,
-            include_bytes!("fixtures/ocr/fr-accents.pdf").as_slice(),
+            corpuswright_test_support::accent_ocr_pdf_bytes("fr").unwrap(),
             "L'été à Paris est agréable. Le français a des accents. La forêt s'étend jusqu'à la rivière. Élise préfère écrire en français.",
         ),
     ];
@@ -41,7 +41,7 @@ fn packaged_ocr_recognises_portuguese_and_french_accents() {
         )
         .expect("load verified OCR");
         let page = engine
-            .recognise_pdf_page(pdf, 0, PdfOcrQuality::Balanced, &AtomicBool::new(false))
+            .recognise_pdf_page(&pdf, 0, PdfOcrQuality::Balanced, &AtomicBool::new(false))
             .expect("recognise synthetic scanned page");
         assert_eq!(
             page.recognition
@@ -69,7 +69,7 @@ fn packaged_ocr_recognises_portuguese_and_french_accents() {
         // or its recognition, including word confidence.
         for legacy in [PdfOcrQuality::Fast, PdfOcrQuality::HighQuality] {
             let recognised = engine
-                .recognise_pdf_page(pdf, 0, legacy, &AtomicBool::new(false))
+                .recognise_pdf_page(&pdf, 0, legacy, &AtomicBool::new(false))
                 .expect("recognise with legacy quality value");
             assert_eq!(recognised.recognition, page.recognition);
             assert_eq!(recognised.render_warning, page.render_warning);

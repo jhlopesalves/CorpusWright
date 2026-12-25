@@ -43,6 +43,7 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         "check" => check(&args[1..]),
         "repository-policy" => repository_policy(),
         "generate-fixtures" => generate_fixtures(&args[1..]),
+        "generate-ocr-fixtures" => generate_ocr_fixtures(&args[1..]),
         "documentation-dossier" => documentation_dossier(&args[1..]),
         "security" => security(),
         "browser-test" => run_named("frontend browser tests", npm(&["run", "test:browser"])),
@@ -76,6 +77,7 @@ fn print_help() {
          cargo xtask check [--fresh-node] [--scope core|desktop|frontend]\n\
          cargo xtask repository-policy\n\
          cargo xtask generate-fixtures --output <path>\n\
+         cargo xtask generate-ocr-fixtures --output <path>\n\
          cargo xtask documentation-dossier --corpus-dir <path> --output <path> [--include-source-text] [--skip-figures]\n\
          cargo xtask security\n\
          cargo xtask browser-test\n\
@@ -227,6 +229,17 @@ fn generate_fixtures(args: &[String]) -> Result<()> {
     println!(
         "Generated {} deterministic synthetic documents under {}.",
         paths.len(),
+        output.display()
+    );
+    Ok(())
+}
+
+fn generate_ocr_fixtures(args: &[String]) -> Result<()> {
+    let output = required_path(args, "--output")?;
+    reject_unknown_flags(args, &["--output"])?;
+    corpuswright_test_support::generate_ocr_fixtures_at(&output)?;
+    println!(
+        "Generated two deterministic OCR PDFs under {}.",
         output.display()
     );
     Ok(())
@@ -521,10 +534,12 @@ fn package_linux(args: &[String]) -> Result<()> {
             ));
             let corpus_dir = smoke_root.join("corpus");
             let export_dir = smoke_root.join("export");
+            let accent_dir = smoke_root.join("ocr-fixtures");
             let result_path = smoke_root.join("result.json");
             let smoke_result = (|| -> Result<()> {
                 fs::create_dir_all(&smoke_root)?;
                 corpuswright_test_support::generate_corpus_at(&corpus_dir)?;
+                corpuswright_test_support::generate_ocr_fixtures_at(&accent_dir)?;
                 let mut smoke = command(
                     "timeout",
                     &["180s", "xvfb-run", "-a", "/usr/bin/corpuswright-desktop"],
@@ -532,6 +547,7 @@ fn package_linux(args: &[String]) -> Result<()> {
                 smoke
                     .env("CORPUSWRIGHT_NATIVE_SMOKE_CORPUS", &corpus_dir)
                     .env("CORPUSWRIGHT_NATIVE_SMOKE_EXPORT", &export_dir)
+                    .env("CORPUSWRIGHT_NATIVE_SMOKE_OCR_FIXTURES", &accent_dir)
                     .env("CORPUSWRIGHT_NATIVE_SMOKE_RESULT", &result_path);
                 run_named("installed native smoke", smoke)?;
                 let evidence: Value = serde_json::from_slice(&fs::read(&result_path)?)?;

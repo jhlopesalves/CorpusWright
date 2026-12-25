@@ -855,6 +855,7 @@ dependencies = [
 name = "corpuswright-test-support"
 version = "0.1.0"
 dependencies = [
+ "image",
  "lopdf",
  "serde",
  "serde_json",
