@@ -342,6 +342,8 @@ mod tests {
         let mut record = project_pdf_record(&root, "scan.pdf");
         record.pdf_profile = Some(ProjectSourcePdfProfile::ForceOcr);
         record.extraction_route = Some(ProjectSourceExtractionRoute::ForceOcr);
+        record.ocr_quality =
+            Some(corpuswright_core::preparation::cleaning::PdfOcrQuality::HighQuality);
         let config = CleaningConfig::default();
         let options = PdfExtractionOptions::raw_from_record_and_cleaning_config(&record, &config);
         let original = CacheEntry {
@@ -369,6 +371,7 @@ mod tests {
         };
         let provenance = vec![MaterializedPageOcr {
             page_index: 0,
+            render_quality: Some(corpuswright_core::preparation::cleaning::PdfOcrQuality::Balanced),
             identity: OcrModelIdentity {
                 engine: "tesseract".into(),
                 engine_version: "5.5.6".into(),

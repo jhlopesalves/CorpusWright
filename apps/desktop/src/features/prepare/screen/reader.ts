@@ -30,7 +30,6 @@ export class Reader {
   path = "";
   processed = false;
   query = "";
-  quality = "Balanced";
   private blocks: PreparationBlock[] = [];
   private rows: Row[] = [];
   private expanded = new Map<number, number>();
@@ -78,7 +77,6 @@ export class Reader {
       this.query = "";
       this.cursor = -1;
       this.hits = [];
-      this.quality = source.ocr_quality ?? "Balanced";
       this.expanded.clear();
       this.blocks = [];
       this.rows = [];
@@ -118,10 +116,8 @@ export class Reader {
       source.status.endsWith("with_warnings") ? `<p>Extracted with warnings. ${escape(sourceReasonDescriptions(source).join(" "))}</p>` : ""}${icon("close", "Close text")}</div>`;
     if (extracting) html += '<div class="prep-scan"><p>Extracting text</p></div>';
     else if (!hasText(source)) {
-      const quality = { "quality:Fast": "Fast", "quality:Balanced": "Balanced", "quality:HighQuality": "High quality" };
       html += `<div class="prep-scan"><p>${unavailable(source)}</p>${source.kind === "pdf"
-        ? `<div class="prep-option"><span>OCR quality</span>${choice("OCR quality", "quality:" + this.quality, quality)}</div>
-          <button class="primary-btn" data-action="ocr">${source.status === "needs_ocr" ? "Run OCR" : "Extract text"}</button>` : ""}</div>`;
+        ? `<button class="primary-btn" data-action="ocr">${source.status === "needs_ocr" ? "Run OCR" : "Extract text"}</button>` : ""}</div>`;
     } else html += `<div class="prep-bar">${choice("View", this.processed ? "processed" : "original", { original: "Original text", processed: "Processed text" })}
       <span class="prep-find">${search("find", "Find in text", this.query)}<small role="status">${this.found()}</small></span>
       ${icon("prev", "Previous")}${icon("forward", "Next")}</div>`;

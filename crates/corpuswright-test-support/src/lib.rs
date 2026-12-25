@@ -258,6 +258,79 @@ pub fn image_only_pdf_bytes() -> io::Result<Vec<u8>> {
     born_digital_pdf_bytes(&[])
 }
 
+/// Generates a single image-only PDF from one of the two invented accent-test rasters.
+/// The raster is stored losslessly; no PDF text layer or copied source document is used.
+pub fn accent_ocr_pdf_bytes(language: &str) -> io::Result<Vec<u8>> {
+    let png = match language {
+        "pt" => include_bytes!("../fixtures/pt-accents.png").as_slice(),
+        "fr" => include_bytes!("../fixtures/fr-accents.png").as_slice(),
+        "pt-grey" => include_bytes!("../fixtures/pt-grey-border.png").as_slice(),
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "unsupported accent fixture",
+            ));
+        }
+    };
+    let raster = image::load_from_memory_with_format(png, image::ImageFormat::Png)
+        .map_err(io::Error::other)?
+        .to_luma8();
+    let (width, height) = raster.dimensions();
+    // All invented accent and border rasters represent 300 pixels per inch.
+    let page_width = width as f32 * 72.0 / 300.0;
+    let page_height = height as f32 * 72.0 / 300.0;
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let image_id = doc.add_object(Stream::new(
+        dictionary!(
+            "Type" => "XObject",
+            "Subtype" => "Image",
+            "Width" => i64::from(width),
+            "Height" => i64::from(height),
+            "BitsPerComponent" => 8,
+            "ColorSpace" => "DeviceGray"
+        ),
+        raster.into_raw(),
+    ));
+    let content_id = doc.add_object(Stream::new(
+        dictionary!(),
+        format!("q\n{page_width} 0 0 {page_height} 0 0 cm\n/Scan Do\nQ\n").into_bytes(),
+    ));
+    let page_id = doc.add_object(dictionary!(
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "Contents" => content_id,
+        "Resources" => dictionary!("XObject" => dictionary!("Scan" => image_id)),
+        "MediaBox" => vec![0.into(), 0.into(), page_width.into(), page_height.into()]
+    ));
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary!(
+            "Type" => "Pages",
+            "Kids" => vec![Object::Reference(page_id)],
+            "Count" => 1
+        )),
+    );
+    let catalog_id = doc.add_object(dictionary!("Type" => "Catalog", "Pages" => pages_id));
+    doc.trailer.set("Root", catalog_id);
+    doc.compress();
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).map_err(io::Error::other)?;
+    Ok(bytes)
+}
+
+/// Writes the generated accent PDFs outside the ordinary eight-document smoke corpus.
+pub fn generate_ocr_fixtures_at(root: &Path) -> io::Result<()> {
+    fs::create_dir_all(root)?;
+    for language in ["pt", "fr"] {
+        fs::write(
+            root.join(format!("{language}-accents.pdf")),
+            accent_ocr_pdf_bytes(language)?,
+        )?;
+    }
+    Ok(())
+}
+
 pub fn malformed_pdf_bytes() -> Vec<u8> {
     b"%PDF-1.7\nsynthetic truncated object\n1 0 obj\n<<".to_vec()
 }
@@ -323,6 +396,28 @@ mod tests {
         let document = Document::load_mem(&bytes).unwrap();
 
         assert_eq!(document.get_pages().len(), 3);
+    }
+
+    #[test]
+    fn accent_fixtures_are_image_only_and_deterministic() {
+        for language in ["pt", "fr", "pt-grey"] {
+            let bytes = accent_ocr_pdf_bytes(language).unwrap();
+            assert_eq!(bytes, accent_ocr_pdf_bytes(language).unwrap());
+            let document = Document::load_mem(&bytes).unwrap();
+            assert_eq!(document.get_pages().len(), 1);
+            let content = document
+                .get_page_content(*document.get_pages().values().next().unwrap())
+                .unwrap();
+            let operations = Content::decode(&content).unwrap().operations;
+            assert_eq!(
+                operations
+                    .iter()
+                    .map(|op| op.operator.as_str())
+                    .collect::<Vec<_>>(),
+                ["q", "cm", "Do", "Q"]
+            );
+        }
+        assert!(accent_ocr_pdf_bytes("en").is_err());
     }
 
     #[test]

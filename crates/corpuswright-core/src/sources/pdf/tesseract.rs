@@ -57,6 +57,33 @@ pub struct Tesseract {
     identity: OcrModelIdentity,
 }
 
+/// Page-local thresholding avoids treating grey paper as black when the
+/// page includes a bright scanning border.
+#[derive(Clone, Copy)]
+enum ThresholdMethod {
+    #[cfg(test)]
+    GlobalOtsu,
+    Sauvola,
+}
+
+impl ThresholdMethod {
+    fn argument(self) -> &'static str {
+        match self {
+            #[cfg(test)]
+            Self::GlobalOtsu => "thresholding_method=0",
+            Self::Sauvola => "thresholding_method=2",
+        }
+    }
+}
+
+fn raster_dpi(height: u32, page_height_points: f64) -> u32 {
+    // PDF dimensions are in points. Use the actual rendered height rather
+    // than the requested 200 dpi, since large pages are clamped.
+    (f64::from(height) * 72.0 / page_height_points.max(1.0))
+        .round()
+        .max(1.0) as u32
+}
+
 fn model_name(language: ProjectLanguage) -> &'static str {
     match language {
         ProjectLanguage::En => "eng",
@@ -77,6 +104,13 @@ impl Tesseract {
     /// corresponding model directory. The resource-directory candidate also
     /// permits explicit development staging without searching PATH.
     pub fn bundled(language: ProjectLanguage) -> anyhow::Result<Self> {
+        let (binary, data) = Self::bundled_paths(language).ok_or_else(|| {
+            anyhow::anyhow!("Bundled Tesseract executable or language model is missing")
+        })?;
+        Self::new(&binary, &data, language)
+    }
+
+    pub(super) fn bundled_paths(language: ProjectLanguage) -> Option<(PathBuf, PathBuf)> {
         let name = if cfg!(windows) {
             "ocr-tesseract.exe"
         } else {
@@ -85,6 +119,13 @@ impl Tesseract {
         let adjacent = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(|parent| parent.join(name)));
+        let staged_name = match (std::env::consts::OS, std::env::consts::ARCH) {
+            ("windows", "x86_64") => Some("ocr-tesseract-x86_64-pc-windows-msvc.exe"),
+            ("linux", "x86_64") => Some("ocr-tesseract-x86_64-unknown-linux-gnu"),
+            ("macos", "x86_64") => Some("ocr-tesseract-x86_64-apple-darwin"),
+            ("macos", "aarch64") => Some("ocr-tesseract-aarch64-apple-darwin"),
+            _ => None,
+        };
         for directory in ocr::ocr_resource_candidates() {
             let data = directory.join("tessdata");
             if !data
@@ -94,14 +135,23 @@ impl Tesseract {
                 continue;
             }
             if let Some(binary) = adjacent.as_ref().filter(|path| path.is_file()) {
-                return Self::new(binary, &data, language);
+                return Some((binary.clone(), data));
             }
             let binary = directory.join(name);
             if binary.is_file() {
-                return Self::new(&binary, &data, language);
+                return Some((binary, data));
+            }
+            // Development staging uses Tauri's target-suffixed sidecar.
+            if let Some(staged) = staged_name
+                && let Some(tauri) = directory.parent().and_then(Path::parent)
+            {
+                let binary = tauri.join("binaries").join(staged);
+                if binary.is_file() {
+                    return Some((binary, data));
+                }
             }
         }
-        anyhow::bail!("Bundled Tesseract executable or language model is missing")
+        None
     }
 
     /// Render only the requested page under the existing PDFium lock, then
@@ -113,21 +163,49 @@ impl Tesseract {
         quality: PdfOcrQuality,
         cancel: &AtomicBool,
     ) -> anyhow::Result<RecognisedPdfPage> {
+        self.recognise_pdf_page_with_method(
+            bytes,
+            page_index,
+            quality,
+            cancel,
+            ThresholdMethod::Sauvola,
+        )
+    }
+
+    fn recognise_pdf_page_with_method(
+        &self,
+        bytes: &[u8],
+        page_index: usize,
+        quality: PdfOcrQuality,
+        cancel: &AtomicBool,
+        method: ThresholdMethod,
+    ) -> anyhow::Result<RecognisedPdfPage> {
         ensure_not_cancelled(cancel)?;
         let pdfium = ocr::init_pdfium()?;
-        let (image, render_warning) = {
+        let (image, page_height_points, render_warning) = {
             let _lock = PDFIUM_LOCK
                 .lock()
                 .map_err(|_| anyhow::anyhow!("PDFium lock poisoned"))?;
             let document = pdfium.load_pdf_from_byte_slice(bytes, None)?;
             let page = document.pages().get(page_index.try_into()?)?;
             let (configuration, warning) =
-                ocr::render_config_for_page(&page, quality, page_index + 1, false);
+                ocr::render_config_for_page(&page, quality, page_index + 1);
             let bitmap = page.render_with_config(&configuration)?;
-            (bitmap.as_image()?.into_luma8(), warning)
+            (
+                bitmap.as_image()?.into_luma8(),
+                f64::from(page.height().value),
+                warning,
+            )
         };
         let (width, height) = image.dimensions();
-        let recognition = self.recognise(image.as_raw(), width, height, cancel)?;
+        let recognition = self.recognise(
+            image.as_raw(),
+            width,
+            height,
+            raster_dpi(height, page_height_points),
+            method,
+            cancel,
+        )?;
         Ok(RecognisedPdfPage {
             recognition,
             render_warning,
@@ -174,11 +252,13 @@ impl Tesseract {
     /// Recognise one grayscale page, with both text and word confidence from
     /// the same recognition. PGM bytes are passed as standard input; neither
     /// an image codec nor a network connection is needed by the executable.
-    pub fn recognise(
+    fn recognise(
         &self,
         pixels: &[u8],
         width: u32,
         height: u32,
+        dpi: u32,
+        method: ThresholdMethod,
         cancel: &AtomicBool,
     ) -> anyhow::Result<OcrRecognition> {
         ensure_not_cancelled(cancel)?;
@@ -199,6 +279,7 @@ impl Tesseract {
             .arg("--tessdata-dir")
             .arg(&self.tessdata)
             .args(["-l", &self.identity.model, "--oem", "1", "--psm", "3"])
+            .args(["--dpi", &dpi.to_string(), "-c", method.argument()])
             .args(["-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1"])
             .current_dir(dir)
             .stdin(Stdio::from(File::open(input_name)?))
@@ -333,6 +414,56 @@ mod tests {
     }
 
     #[test]
+    fn dpi_uses_the_actual_render_height_instead_of_the_requested_preset() {
+        assert_eq!(raster_dpi(1233, 444.0), 200);
+        assert_eq!(raster_dpi(3200, 1200.0), 192);
+        assert_eq!(raster_dpi(1, 1000.0), 1);
+    }
+
+    #[test]
+    fn grey_paper_with_a_white_border_needs_local_thresholding() {
+        let Some(binary) = std::env::var_os("CORPUSWRIGHT_OCR_TEST_BINARY") else {
+            assert!(std::env::var_os("CI").is_none(), "CI must stage OCR");
+            return;
+        };
+        let resources =
+            PathBuf::from(std::env::var_os("CORPUSWRIGHT_OCR_DIR").expect("staged OCR resources"));
+        ocr::set_ocr_resource_dir(resources.clone()).unwrap();
+        let engine = Tesseract::new(
+            &PathBuf::from(binary),
+            &resources.join("tessdata"),
+            ProjectLanguage::Pt,
+        )
+        .unwrap();
+        let pdf = corpuswright_test_support::accent_ocr_pdf_bytes("pt-grey").unwrap();
+        let cancel = AtomicBool::new(false);
+        let global = engine
+            .recognise_pdf_page_with_method(
+                &pdf,
+                0,
+                PdfOcrQuality::Balanced,
+                &cancel,
+                ThresholdMethod::GlobalOtsu,
+            )
+            .unwrap();
+        assert!(global.recognition.words.is_empty());
+        assert!(global.recognition.text.trim().is_empty());
+        let selected = engine
+            .recognise_pdf_page(&pdf, 0, PdfOcrQuality::Balanced, &cancel)
+            .unwrap();
+        assert_eq!(
+            selected
+                .recognition
+                .text
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+            "A ação não é fácil. O português tem acentuação. A manhã começou com emoção. O coração está tranquilo. A árvore cresceu à margem do rio. A avó trouxe açúcar e café."
+        );
+        assert_eq!(selected.recognition.words.len(), 31);
+    }
+
+    #[test]
     fn raw_pixels_have_exact_pgm_header() {
         let mut result = Vec::new();
         write_pgm(&mut result, &[0, 127, 255, 128], 2, 2).unwrap();
@@ -380,7 +511,7 @@ mod tests {
             flag.store(true, Ordering::Relaxed);
         });
         let started = Instant::now();
-        let result = engine.recognise(&[0; 4], 2, 2, &cancel);
+        let result = engine.recognise(&[0; 4], 2, 2, 200, ThresholdMethod::Sauvola, &cancel);
         thread.join().unwrap();
         assert!(result.unwrap_err().to_string().contains("cancelled"));
         assert!(started.elapsed() < Duration::from_secs(3));

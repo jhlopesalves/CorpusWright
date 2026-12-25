@@ -286,7 +286,7 @@ impl ExtractionCache {
     /// reads the binding again while holding the project's own locks, so a caller
     /// that waited for those locks with the binding still locked could stop everything
     /// as soon as another project was being opened.
-    fn bound_project(&self) -> Option<Arc<ProjectPreparation>> {
+    pub(crate) fn bound_project(&self) -> Option<Arc<ProjectPreparation>> {
         self.project.read().unwrap().clone()
     }
 
@@ -342,7 +342,7 @@ impl ExtractionCache {
         )
     }
 
-    fn persisted_original(
+    pub(crate) fn persisted_original(
         &self,
         record: &DocumentRecord,
         config: &CleaningConfig,
@@ -516,7 +516,7 @@ fn docx_config_for_document_text(
     }
 }
 
-fn missing_materialised_ocr_message() -> String {
+pub(crate) fn missing_materialised_ocr_message() -> String {
     "OCR text is not materialised for this PDF. Re-run special PDF intake or materialise OCR before scanning repeated artefacts.".to_string()
 }
 

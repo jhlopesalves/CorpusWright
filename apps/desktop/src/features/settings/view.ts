@@ -54,7 +54,7 @@ export function aboutPage(version: string) {
     <h3>Citation</h3><p class="settings-cite">${citation(version)}</p><button type="button" class="settings-plain" data-copy>Copy citation</button>
     <h3>Third-party components</h3><dl class="settings-parts">
     <dt>Annotation</dt><dd>UDPipe models, Universal Dependencies 2.1. English EWT and Portuguese Bosque: CC BY-SA 4.0. French Sequoia: LGPL-LR.</dd>
-    <dt>OCR</dt><dd>Ocrs models by Robert Knight. CC BY-SA 4.0.</dd>
+    <dt>OCR</dt><dd>Tesseract and tessdata_fast models. Apache 2.0. Leptonica. BSD 2-Clause.</dd>
     <dt>PDF</dt><dd>PDFium. BSD 3-Clause. The binary distribution repository: MIT licence.</dd>
     <dt>Stopwords</dt><dd>stopwords-iso. MIT licence.</dd>
     <dt>Typefaces</dt><dd>Manrope, Newsreader and the bundled corpus typefaces. SIL Open Font Licence 1.1.</dd></dl>

@@ -150,21 +150,23 @@ jobs:
           PACKAGE="$(dpkg-deb --field "${DEB}" Package)"
           trap 'sudo apt-get remove -y "${PACKAGE}" || true' EXIT
           cargo xtask generate-fixtures --output /tmp/corpuswright-native-corpus
+          cargo xtask generate-ocr-fixtures --output /tmp/corpuswright-ocr-fixtures
           sudo apt-get install -y "./${DEB}"
           test -x /usr/bin/corpuswright-desktop
           find /usr/share/applications -maxdepth 1 -iname '*corpuswright*.desktop' -print -quit | grep -q .
           timeout 180s xvfb-run -a env \
             CORPUSWRIGHT_NATIVE_SMOKE_CORPUS=/tmp/corpuswright-native-corpus \
             CORPUSWRIGHT_NATIVE_SMOKE_EXPORT=/tmp/corpuswright-native-export \
+            CORPUSWRIGHT_NATIVE_SMOKE_OCR_FIXTURES=/tmp/corpuswright-ocr-fixtures \
             CORPUSWRIGHT_NATIVE_SMOKE_RESULT=/tmp/corpuswright-native-result.json \
             /usr/bin/corpuswright-desktop
-          jq -e '.status == "passed" and .evidence.documentsScanned > 0 and .evidence.concordanceHits > 0' \
+          jq -e '.status == "passed" and .evidence.documentsScanned > 0 and .evidence.concordanceHits > 0 and (.evidence.ocrAccentPages | length == 2)' \
             /tmp/corpuswright-native-result.json
           sudo apt-get remove -y "${PACKAGE}"
           trap - EXIT
           test ! -e /usr/bin/corpuswright-desktop
           test -z "$(find /usr/share/applications -maxdepth 1 -iname '*corpuswright*.desktop' -print -quit)"
-          rm -rf /tmp/corpuswright-native-corpus /tmp/corpuswright-native-export \
+          rm -rf /tmp/corpuswright-native-corpus /tmp/corpuswright-native-export /tmp/corpuswright-ocr-fixtures \
             /tmp/corpuswright-native-result.json
           rm -rf target/release/bundle/deb
 

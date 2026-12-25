@@ -44,6 +44,9 @@ jobs:
           triplet: x64-linux
           max-glibc: "2.39"
       - name: Run canonical core checks and generated-binding drift test
+        env:
+          CORPUSWRIGHT_OCR_TEST_BINARY: ${{ github.workspace }}/apps/desktop/src-tauri/binaries/ocr-tesseract-x86_64-unknown-linux-gnu
+          CORPUSWRIGHT_OCR_DIR: ${{ github.workspace }}/apps/desktop/src-tauri/resources/ocr
         run: cargo xtask check --scope core
 
   tauri-check:
