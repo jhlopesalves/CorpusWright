@@ -26,11 +26,19 @@ test("every link and every file of a page exists", () => {
   for (const [name, html] of pages) {
     for (const [, address] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
       if (/^(?:https?:|mailto:)/.test(address)) continue;
-      const [path, section] = address.split("#");
+      const [path, section] = address.replace(/\?v=\w+/, "").split("#");
       const target = path ? relative(output, resolve(output, dirname(name), path)) : name;
       assert.ok(existsSync(join(output, target)), `${name}: ${address} does not exist`);
       if (section) assert.ok(ids(pages.get(target)).includes(section), `${name}: no section ${section} in ${target}`);
     }
+  }
+});
+
+test("styles and scripts carry a mark of their contents", () => {
+  for (const { output: name } of site.pages) {
+    const files = [...pages.get(name).matchAll(/\b(?:src|href)="([^"]*assets\/[\w-]+\.(?:css|js)[^"]*)"/g)].map((match) => match[1]);
+    assert.ok(files.length >= 3, name);
+    for (const file of files) assert.match(file, /\?v=[0-9a-f]{10}$/, `${name}: ${file}`);
   }
 });
 

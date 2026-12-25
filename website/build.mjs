@@ -18,6 +18,7 @@
  */
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -177,6 +178,20 @@ function placeLinks(html, page, owners) {
     .replace(/((?:src|href)=")assets\//g, `$1${up}assets/`);
 }
 
+/**
+ * Adds a mark of the contents to the address of a style or a script. Browsers keep these files for
+ * some minutes, and without the mark a new page could be shown with the former ones.
+ */
+export function addressWithVersion(address, contents) {
+  const text = contents.toString("utf8").replaceAll("\r\n", "\n");
+  return `${address}?v=${createHash("sha256").update(text).digest("hex").slice(0, 10)}`;
+}
+
+function versionFiles(html) {
+  return html.replace(/((?:src|href)=")(assets\/[\w-]+\.(?:css|js))"/g, (_, start, file) =>
+    `${start}${addressWithVersion(file, readFileSync(join(HERE, file)))}"`);
+}
+
 function redirect(target, address) {
   return `<!DOCTYPE html>
 <html lang="en-GB">
@@ -238,7 +253,7 @@ export function build(output, { release = false } = {}) {
     const own = new Map([...owners, ...[...html.matchAll(/\bid="([^"]+)"/g)].map((match) => [match[1], page])]);
     const file = join(output, page.output);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, placeLinks(html, page, own));
+    writeFileSync(file, placeLinks(versionFiles(html), page, own));
   });
   for (const [file, target] of Object.entries(site.redirects)) writeFileSync(join(output, file), redirect(target, site.address));
 

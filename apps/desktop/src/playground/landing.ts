@@ -9,6 +9,8 @@ const list=new CorpusList(document.getElementById("playground-corpora")!,{
   open:id=>{opener=id;location.hash=format(initial(id));},
   kept:corpus=>stored(corpus.id+":texts",corpus.package),
 });
+// The same mark of the contents as this script, so that both are of one version.
+const workbenchAddress=new URL("./runtime/playground-workbench.html"+new URL(import.meta.url).search,location.href).href;
 let catalogue: Corpus[]=[];
 let frame: HTMLIFrameElement | null=null;
 let current: Route | null=null;
@@ -32,7 +34,7 @@ function prepareLocal(){
   localRoute=initial("local");
   localStatus.textContent="Loading";
   frame=element("iframe");frame.id="playground-frame";frame.className="is-preparing";frame.title="Texts from this computer";
-  frame.src=new URL("./runtime/playground-workbench.html",location.href).href;
+  frame.src=workbenchAddress;
   document.body.append(frame);
 }
 function chooseLanguage(language:string){
@@ -100,7 +102,7 @@ function navigate() {
   if(frame&&current?.id===route.id){current=route;frame.contentWindow?.postMessage({kind:"route",route},location.origin);return;}
   close(false);current=route;status.textContent="";
   frame=element("iframe");frame.id="playground-frame";frame.title=`CorpusWright Playground: ${corpus.name}`;
-  frame.src=new URL("./runtime/playground-workbench.html",location.href).href;
+  frame.src=workbenchAddress;
   document.body.append(frame);document.body.classList.add("playground-opened");
   frame.focus();
 }
