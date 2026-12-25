@@ -1,6 +1,4 @@
 import type { PdfAuditResult } from "../../../generated/PdfAuditResult";
-import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality";
-import type { ProjectLanguage } from "../../../generated/ProjectLanguage";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { ProjectSourceImportReview } from "../../../generated/ProjectSourceImportReview";
 import type { ProjectSourcePdfProfile } from "../../../generated/ProjectSourcePdfProfile";
@@ -66,8 +64,7 @@ function methodPicker(items: Item[], id: string, label: string, stored: boolean)
   </select></span>`;
 }
 
-export function showPdfDialogue(review: ProjectSourceImportReview, stored: boolean, _defaultQuality: PdfOcrQuality,
-  _language: ProjectLanguage | null, audits: PdfAuditResult[] = []): Promise<ImportSourcesChoice | null> {
+export function showPdfDialogue(review: ProjectSourceImportReview, stored: boolean, audits: PdfAuditResult[] = []): Promise<ImportSourcesChoice | null> {
   const dialog = document.querySelector<HTMLDialogElement>("#source-import-modal")!;
   const items: Item[] = review.candidates.filter(source => source.kind === "pdf").map(source => {
     const audit = audits.find(result => result.path === source.path);

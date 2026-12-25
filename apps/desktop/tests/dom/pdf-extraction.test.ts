@@ -129,7 +129,7 @@ it("groups 500 PDFs, changes a group and a file, restores recommendations, and s
   const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
   const sources = Array.from({ length: 500 }, (_, index) =>
     pdf(`text-${index}.pdf`, index < 250 ? "standard" : "force_ocr", index < 250 ? "embedded_text" : "ocr_required"));
-  const done = showPdfDialogue({ candidates: sources, duplicate_count: 2, ignored_count: 1 }, false, "Balanced", "en");
+  const done = showPdfDialogue({ candidates: sources, duplicate_count: 2, ignored_count: 1 }, false);
   expect(el("#source-import-modal .pdf-lead").textContent).toBe("500 files: 500 PDF. Skipped: 2 already in the project, 1 in an unsupported format.");
   expect(document.querySelectorAll(".pdf-file-row")).toHaveLength(2);
   const change = (selector: string, value: string) => {
@@ -151,31 +151,30 @@ it("groups 500 PDFs, changes a group and a file, restores recommendations, and s
   expect(result?.pdfHandlingOverrides.filter(item => item.pdfProfile === "force_ocr")).toHaveLength(250);
   expect(result?.extractTextNow).toBe(false);
   const textOnly = { ...pdf("text.txt", null), kind: "txt" as const };
-  expect(await showPdfDialogue({ candidates: [textOnly], duplicate_count: 0, ignored_count: 0 }, false, "Balanced", "en"))
+  expect(await showPdfDialogue({ candidates: [textOnly], duplicate_count: 0, ignored_count: 0 }, false))
     .toEqual({ pdfHandlingOverrides: [], extractTextNow: false });
   expect(el<HTMLDialogElement>("#source-import-modal").open).toBe(false);
 });
 
-it.each([["pt", true], ["fr", true], ["en", true], [null, true]] as const)(
-  "warns about spelling changes only while a file uses OCR (%s)", async (language, warned) => {
-    const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
-    const done = showPdfDialogue({ candidates: [pdf("scan.pdf", "force_ocr", "ocr_required")], duplicate_count: 0, ignored_count: 0 },
-      false, "Balanced", language);
-    expect(document.querySelector("#pdf-warning") !== null).toBe(warned);
-    expect(document.querySelector("#pdf-warning")?.textContent).toBe("OCR may replace an old or unusual spelling with a modern one.");
-    expect(button("#confirm-source-import-extract-btn").getAttribute("aria-describedby")).toBe(warned ? "pdf-warning" : null);
-    const select = el<HTMLSelectElement>('[data-method="group-ocr_required"]');
-    select.value = "no_automatic_ocr";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(document.querySelector("#pdf-warning")).toBeNull();
-    button("#cancel-source-import-btn").click();
-    await done;
-  });
+it("warns about spelling changes only while a file uses OCR", async () => {
+  const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
+  const done = showPdfDialogue({ candidates: [pdf("scan.pdf", "force_ocr", "ocr_required")], duplicate_count: 0, ignored_count: 0 },
+    false);
+  expect(document.querySelector("#pdf-warning")).not.toBeNull();
+  expect(document.querySelector("#pdf-warning")?.textContent).toBe("OCR may replace an old or unusual spelling with a modern one.");
+  expect(button("#confirm-source-import-extract-btn").getAttribute("aria-describedby")).toBe("pdf-warning");
+  const select = el<HTMLSelectElement>('[data-method="group-ocr_required"]');
+  select.value = "no_automatic_ocr";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(document.querySelector("#pdf-warning")).toBeNull();
+  button("#cancel-source-import-btn").click();
+  await done;
+});
 
 it("offers the order by layout only to the files that already have it", async () => {
   const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
   const done = showPdfDialogue({ candidates: [pdf("old.pdf", "layout_heavy", "embedded_text"), pdf("scan.pdf", "force_ocr", "ocr_required")],
-    duplicate_count: 0, ignored_count: 0 }, true, "Balanced", "en");
+    duplicate_count: 0, ignored_count: 0 }, true);
   const offered = (selector: string) => [...el<HTMLSelectElement>(selector).options].map(option => option.value);
   expect(offered('[data-method="group-embedded_text"]')).toContain("layout_heavy");
   expect(offered('[data-method="group-ocr_required"]')).not.toContain("layout_heavy");
@@ -187,11 +186,11 @@ it("keeps a stored legacy OCR quality unchanged unless its method is changed", a
   const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
   const source = { ...pdf("legacy.pdf", "force_ocr", "ocr_required"), ocr_quality: "HighQuality" as const };
   const review = { candidates: [source], duplicate_count: 0, ignored_count: 0 };
-  const done = showPdfDialogue(review, true, "HighQuality", "pt");
+  const done = showPdfDialogue(review, true);
   expect(document.querySelector("[data-quality]")).toBeNull();
   button("#confirm-source-import-btn").click();
   expect(await done).toEqual({ pdfHandlingOverrides: [], extractTextNow: false });
-  const imported = showPdfDialogue(review, false, "HighQuality", "pt");
+  const imported = showPdfDialogue(review, false);
   button("#confirm-source-import-btn").click();
   expect(await imported).toEqual({
     pdfHandlingOverrides: [{ path: source.path, pdfProfile: "force_ocr", ocrQuality: "Balanced" }],
