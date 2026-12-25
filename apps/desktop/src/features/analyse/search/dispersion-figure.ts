@@ -1,9 +1,9 @@
-/** The rate of the query in each text, by subcorpus. */
+/** The occurrences of the query in each text, or their rate when it is chosen, by subcorpus. */
 import { evenTicks, text } from "../corpus/axes";
 import type { Drawing, FigurePoint } from "../corpus/figures";
 import { rate, spread, texts, whole } from "../corpus/format";
 import { svg } from "../corpus/markup";
-import { rateName, type RateBase } from "../words/names";
+import { rateName, type RateChoice } from "../words/names";
 
 export interface TextRate {
   id: number;
@@ -31,9 +31,9 @@ export interface DispersionDrawing extends Drawing {
   ids: number[];
 }
 
-/** The median rate of all the texts of a group, those without the query included. */
-export function medianRate({ rates, texts: all }: TextGroup): number {
-  const sorted = rates.map((each) => each.rate).sort((one, other) => one - other);
+/** The median of all the texts of a group, those without the query included. */
+export function medianOf({ rates, texts: all }: TextGroup, value: (text: TextRate) => number): number {
+  const sorted = rates.map(value).sort((one, other) => one - other);
   const absent = all - sorted.length;
   const at = (place: number): number => place < absent ? 0 : sorted[place - absent];
   return all === 0 ? 0 : (at(Math.floor((all - 1) / 2)) + at(Math.ceil((all - 1) / 2))) / 2;
@@ -41,10 +41,10 @@ export function medianRate({ rates, texts: all }: TextGroup): number {
 
 export function drawDispersion(
   groups: readonly TextGroup[],
-  per: RateBase,
+  per: RateChoice,
   { width, scale }: { width: number; scale: number },
 ): DispersionDrawing {
-  const unit = Number(per);
+  const value = (each: TextRate): number => per === "none" ? each.occurrences : each.rate * Number(per);
   const small = width < 620 * scale;
   const named = groups.some(({ name }) => name !== "");
   const left = (named ? small ? 118 : 190 : small ? 92 : 130) * scale;
@@ -52,13 +52,13 @@ export function drawDispersion(
   const row = 74 * scale;
   const top = 26 * scale;
   const height = groups.length * row + top + 8;
-  const most = Math.max(...groups.flatMap(({ rates }) => rates.map((each) => each.rate * unit)), 0) * 1.04 || 1;
-  const at = (value: number): number => left + value / most * (right - left);
-  const marks: SVGElement[] = evenTicks(most, small ? 4 : 9).flatMap((value) => [
-    svg("line", { class: "corpus-gridline", x1: at(value), x2: at(value), y1: top, y2: height }),
-    text(at(value), 14 * scale, Number(value.toFixed(3)).toLocaleString("en-GB"), "middle"),
+  const most = Math.max(...groups.flatMap(({ rates }) => rates.map(value)), 0) * 1.04 || 1;
+  const at = (amount: number): number => left + amount / most * (right - left);
+  const marks: SVGElement[] = evenTicks(most, small ? 4 : 9).filter((tick) => per !== "none" || Number.isInteger(tick)).flatMap((tick) => [
+    svg("line", { class: "corpus-gridline", x1: at(tick), x2: at(tick), y1: top, y2: height }),
+    text(at(tick), 14 * scale, Number(tick.toFixed(3)).toLocaleString("en-GB"), "middle"),
   ]);
-  marks.push(text(0, 14 * scale, rateName(per).replace("per", "Per")));
+  marks.push(text(0, 14 * scale, per === "none" ? "Occurrences" : rateName(per).replace("per", "Per")));
   const points: FigurePoint[] = [];
   const ids: number[] = [];
   groups.forEach((group, place) => {
@@ -72,16 +72,16 @@ export function drawDispersion(
     marks.push(svg("g", { class: "search-dots" }, ...[...group.rates]
       .sort((one, other) => other.tokens - one.tokens)
       .map((each) => {
-        const x = at(each.rate * unit);
+        const x = at(value(each));
         const y = middle + (spread(each.title) - 0.5) * row * 0.62;
         points.push({
           x, y, word: each.title,
-          lines: [`${whole(each.occurrences)} in ${whole(each.tokens)} tokens, ${rate(each.rate, unit)} ${rateName(per)}`],
+          lines: [`${whole(each.occurrences)} in ${whole(each.tokens)} tokens${per === "none" ? "" : `, ${rate(each.rate, Number(per))} ${rateName(per)}`}`],
         });
         ids.push(each.id);
         return svg("circle", { cx: x, cy: y, r: Math.max(2.6, Math.min(11, Math.sqrt(each.tokens) / 13)) * scale });
       })));
-    const median = at(medianRate(group) * unit);
+    const median = at(medianOf(group, value));
     marks.push(svg("line", {
       class: "corpus-median search-median", x1: median, x2: median, y1: middle - 23 * scale, y2: middle + 23 * scale,
     }));

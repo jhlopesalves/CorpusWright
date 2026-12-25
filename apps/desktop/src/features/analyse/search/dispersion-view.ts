@@ -7,7 +7,7 @@ import { figureFile, saveFigure } from "../corpus/save-figure";
 import { picker, segments, type Field } from "../fields";
 import type { ConcordanceProfile } from "../ipc";
 import type { Scope, Subcorpus } from "../scope/choice";
-import { RATES, rateName, type RateBase } from "../words/names";
+import { RATES, rateName, type RateChoice } from "../words/names";
 import { dotAt, drawDispersion, type DispersionDrawing, type TextGroup, type TextRate } from "./dispersion-figure";
 import { isInside } from "./strip";
 
@@ -19,12 +19,12 @@ const PER_STEP = 100;
 /** The settings of the dispersion last while the project is open. */
 export interface DispersionState {
   view: View;
-  per: RateBase;
+  per: RateChoice;
   order: { by: Column; ascending: boolean };
 }
 
 export const initialDispersion = (): DispersionState => ({
-  view: "figure", per: "10000", order: { by: "occurrences", ascending: false },
+  view: "figure", per: "none", order: { by: "occurrences", ascending: false },
 });
 
 export interface DispersionHost {
@@ -70,7 +70,7 @@ export class DispersionView {
   readonly #lead = html("p", { class: "corpus-lead" });
   readonly #svg = svg("svg", {
     class: "corpus-plot", role: "group", tabindex: 0,
-    "aria-label": "Relative frequency of the query in each text, by subcorpus",
+    "aria-label": "Occurrences of the query in each text, by subcorpus",
   });
   readonly #plot = html("div", { class: "corpus-plot-area corpus-text" }, this.#svg);
   readonly #points: PointExplorer;
@@ -117,8 +117,9 @@ export class DispersionView {
       this.#draw();
     });
     this.tools = [
-      picker("Rate", [...RATES].reverse(), state.per, (per) => {
+      picker("Rate", RATES, state.per, (per) => {
         state.per = per;
+        if (per === "none" && state.order.by === "rate") state.order = { by: "occurrences", ascending: false };
         this.#draw();
       }).element,
       this.#view.element,
@@ -160,7 +161,8 @@ export class DispersionView {
 
   get #caption(): string {
     const parts = this.#groups && this.#groups[0]?.name !== "" ? "the subcorpus" : "the corpus";
-    return `Occurrences ${rateName(this.#state.per)} tokens, one dot per text that contains the query. Larger dots are longer texts. The vertical mark is the median of all texts in ${parts}, including those without the query.`;
+    const { per } = this.#state;
+    return `${per === "none" ? "Occurrences" : `Occurrences ${rateName(per)} tokens`}, one dot per text that contains the query. Larger dots are longer texts. The vertical mark is the median of all texts in ${parts}, including those without the query.`;
   }
 
   #drawFigure(): void {
@@ -187,12 +189,13 @@ export class DispersionView {
   }
 
   get #columns(): Array<[by: Column, name: string, role: string]> {
+    const { per } = this.#state;
     const columns: Array<[Column, string, string]> = [
       ["title", "Text", ""],
       ["subcorpus", "Subcorpus", "is-wide"],
-      ["occurrences", "Occurrences", "is-number"],
+      ["occurrences", "Occurrences", ""],
       ["tokens", "Tokens", "is-number is-wide"],
-      ["rate", rateName(this.#state.per).replace("per", "Per"), ""],
+      ...(per === "none" ? [] : [["rate", rateName(per).replace("per", "Per"), "is-number"] as [Column, string, string]]),
       ["share", "Share of occurrences", "is-number is-wide"],
     ];
     return columns.filter(([by]) => by !== "subcorpus" || this.#groups!.some(({ name }) => name !== ""));
@@ -219,27 +222,26 @@ export class DispersionView {
 
   #drawRows(): void {
     const { order: { by, ascending }, per } = this.#state;
-    const unit = Number(per);
     const rows = this.#groups!.flatMap(({ rates }) => rates).sort((one, other) => {
       const [first, second] = [one[by], other[by]];
       const order = typeof first === "string" ? compare(first, second as string) : first - (second as number);
       return order * (ascending ? 1 : -1) || other.occurrences - one.occurrences || one.id - other.id;
     });
-    const most = rows.reduce((highest, row) => Math.max(highest, row.rate), 0);
+    const most = rows.reduce((highest, row) => Math.max(highest, row.occurrences), 0);
     const columns = this.#columns;
     const drawn = this.#body.dataset.order === `${by} ${ascending} ${per} ${this.#query}` ? this.#body.childElementCount : 0;
     this.#body.dataset.order = `${by} ${ascending} ${per} ${this.#query}`;
     if (drawn === 0) this.#body.replaceChildren();
     this.#body.append(...rows.slice(drawn, this.#shown).map((row) => {
       const bar = html("i");
-      bar.style.setProperty("--count", String(row.rate));
+      bar.style.setProperty("--count", String(row.occurrences));
       bar.style.setProperty("--most", String(most));
       const cells: Record<Column, HTMLElement | string> = {
         title: html("button", { type: "button", class: "dispersion-title corpus-text" }, row.title),
         subcorpus: row.subcorpus,
-        occurrences: whole(row.occurrences),
+        occurrences: html("span", { class: "words-bar" }, html("span", {}, whole(row.occurrences)), bar),
         tokens: whole(row.tokens),
-        rate: html("span", { class: "words-bar" }, html("span", {}, rate(row.rate, unit)), bar),
+        rate: per === "none" ? "" : rate(row.rate, Number(per)),
         share: `${decimal(row.share * 100, 1)}%`,
       };
       return html("tr", { "data-text": row.id }, ...columns.map(([column, , role]) => html("td", { class: role }, cells[column])));

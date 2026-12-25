@@ -119,6 +119,8 @@ beforeEach(async () => {
   await render();
 });
 
+const GROUPS = "Occurrences by subcorpusLine: expected from the tokens";
+
 afterEach(() => {
   document.body.replaceChildren();
 });
@@ -141,17 +143,21 @@ describe("the list of types", () => {
     const the = tokens.filter((word) => word === "the").length;
     expect(answer()).toBe(`${new Set(tokens.filter((word) => /^\p{L}/u.test(word))).size} alphabetic types.`);
     expect(small()).toBe("");
-    expect(headings()).toEqual(["Type", "Frequency", "Per million", "Texts", "DP", "Rate by subcorpus"]);
+    expect(headings()).toEqual(["Type", "Frequency", "Texts", "DP", GROUPS]);
     expect(listed()[0]).toBe("the");
-    expect(cells("the")).toEqual(["the", String(the), "100,000", "8 of 8", "0.00", "Similar across subcorpora"]);
+    expect(cells("the")).toEqual(["the", String(the), "8 of 8", "0.00", ""]);
     const dear = tokens.filter((word) => word === "dear").length;
     expect(dear).toBe(52);
     // "dear" is only in the letters: 52 of their 520 tokens.
-    expect(cells("dear")).toEqual(["dear", "52", "26,000", "4 of 8", "0.74", "Highest in Letters"]);
-    expect(one("[title]", row("dear")).title).toBe("Reports: 0, 0.00 per million\nLetters: 52, 100,000 per million");
-    expect(all(".words-groups rect", row("dear")).map((bar) => bar.classList.contains("is-highest"))).toEqual([false, true]);
-    // Below ten occurrences nothing is said of the subcorpora.
-    expect(cells("almanac")).toEqual(["almanac", "1", "500", "1 of 8", "0.95", ""]);
+    expect(cells("dear")).toEqual(["dear", "52", "4 of 8", "0.74", ""]);
+    expect(one("[title]", row("dear")).title)
+      .toBe("Reports: 0 occurrences, 38 expected, 1,480 tokens\nLetters: 52 occurrences, 14 expected, 520 tokens");
+    // Each bar is as high as its occurrences, and its line as high as those that its tokens would give it.
+    const bars = all(".words-groups rect", row("dear")).map((bar) => Number(bar.getAttribute("height")));
+    const lines = all(".words-groups line", row("dear")).map((line) => 26 - Number(line.getAttribute("y1")));
+    expect(bars).toEqual([0, 24]);
+    expect(lines.map((height) => height / 24 * 52)).toEqual([expect.closeTo(52 * 1480 / 2000), expect.closeTo(52 * 520 / 2000)]);
+    expect(cells("almanac")).toEqual(["almanac", "1", "1 of 8", "0.95", ""]);
   });
 
   it("is limited by the field, the match, the minimum, what it includes and the stopwords", async () => {
@@ -186,18 +192,20 @@ describe("the list of types", () => {
     expect(listed()).toContain("1950");
   });
 
-  it("writes the rate in the chosen unit without asking again", async () => {
+  it("has no rate until one is chosen, and adds it to the occurrences without asking again", async () => {
     const before = invoke.mock.calls.length;
+    expect(one(".words-list").textContent).not.toMatch(/per (million|10)/i);
+    expect(one("[title]", row("dear")).title).not.toContain("per ");
     await set("Rate", "10000");
-    expect(headings()[2]).toBe("Per 10,000");
-    expect(cells("dear")[2]).toBe("260");
-    expect(one("[title]", row("dear")).title).toContain("Letters: 52, 1,000 per 10,000");
+    expect(headings().slice(1, 3)).toEqual(["Frequency", "Per 10,000"]);
+    expect(cells("dear").slice(1, 3)).toEqual(["52", "260"]);
+    expect(one("[title]", row("dear")).title).toContain("Letters: 52 occurrences, 14 expected, 520 tokens, 1,000 per 10,000");
     expect(invoke.mock.calls.length).toBe(before);
   });
 
   it("is ordered by its headings, either way", async () => {
     const sorts = (): Array<string | null> => all(".words-table thead th").map((each) => each.getAttribute("aria-sort"));
-    expect(sorts()).toEqual(["none", "descending", null, "none", "none", null]);
+    expect(sorts()).toEqual(["none", "descending", "none", "none", null]);
     const heading = named("Type");
     heading.focus();
     heading.click();
@@ -214,7 +222,7 @@ describe("the list of types", () => {
     expect(listed()[0]).toBe("the");
     named("Texts").click();
     await settle();
-    expect(sorts()[3]).toBe("descending");
+    expect(sorts()[2]).toBe("descending");
   });
 
   it("tells capitals apart with Aa, and opens Search with the type and that choice", async () => {
@@ -352,7 +360,7 @@ describe("lemmas, stems and parts of speech", () => {
     const frequency = Number(one(".words-bar span", row("letter")).textContent);
     expect(forms.reduce((sum, value) => sum + value, 0)).toBe(frequency);
     expect(all(".words-texts tr")).toHaveLength(5);
-    expect(words(".words-detail .corpus-lead")).toEqual(["The five texts with most occurrences, and the rate per million."]);
+    expect(words(".words-detail .corpus-lead")).toEqual(["The five texts with most occurrences, with their tokens."]);
     all(".words-form")[0]!.click();
     expect(actions.search).toHaveBeenLastCalledWith("letter", false);
     row("letter").click();
@@ -360,18 +368,18 @@ describe("lemmas, stems and parts of speech", () => {
     expect(row("letter").querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("list the texts in the order of their occurrences, with the rate", async () => {
+  it("list the texts in the order of their occurrences, with their tokens", async () => {
     await open("Lemmas");
     row("dear").click();
     await settle();
     // Every tenth word of the letters, which have 160, 140, 120 and 100 tokens.
     expect(all(".words-texts tr").map((each) => words("td", each))).toEqual([
-      ["fourth.txt", "16", "100,000"], ["third.txt", "14", "100,000"], ["second.txt", "12", "100,000"], ["first.txt", "10", "100,000"],
+      ["fourth.txt", "16", "160 tokens"], ["third.txt", "14", "140 tokens"], ["second.txt", "12", "120 tokens"], ["first.txt", "10", "100 tokens"],
     ]);
-    expect(words(".words-detail .corpus-lead")).toEqual(["Occurrences in each text, and the rate per million."]);
+    expect(words(".words-detail .corpus-lead")).toEqual(["Occurrences and tokens of each text."]);
     await set("Rate", "10000");
-    expect(words(".words-texts tr:first-child td")).toEqual(["fourth.txt", "16", "1,000"]);
-    expect(words(".words-detail .corpus-lead")).toEqual(["Occurrences in each text, and the rate per 10,000."]);
+    expect(words(".words-texts tr:first-child td")).toEqual(["fourth.txt", "16", "160 tokens", "1,000"]);
+    expect(words(".words-detail .corpus-lead")).toEqual(["Occurrences and tokens of each text, and the rate per 10,000."]);
   });
 
   it("go from a part of speech to its lemmas, and from a lemma to its own row", async () => {
@@ -424,11 +432,11 @@ describe("lemmas, stems and parts of speech", () => {
 });
 
 describe("the choice of texts", () => {
-  it("gives the lists of those texts, without the rate by subcorpus", async () => {
+  it("gives the lists of those texts, without the occurrences by subcorpus", async () => {
     await choose(() => choice.chooseSubcorpus(1));
     expect(answer()).toMatch(/^\d+ alphabetic types in Letters\.$/);
-    expect(headings()).toEqual(["Type", "Frequency", "Per million", "Texts", "DP"]);
-    expect(cells("dear")).toEqual(["dear", "52", "100,000", "4 of 4", "0.00"]);
+    expect(headings()).toEqual(["Type", "Frequency", "Texts", "DP"]);
+    expect(cells("dear")).toEqual(["dear", "52", "4 of 4", "0.00"]);
     expect(listed()).not.toContain("council");
     await open("Stems");
     row("dear").click();
@@ -438,15 +446,15 @@ describe("the choice of texts", () => {
     expect(answer()).toMatch(/^\d+ stems in 2 texts\.$/);
     expect(all(".words-detail")).toEqual([]);
     await open("Types");
-    expect(cells("the")[3]).toBe("2 of 2");
+    expect(cells("the")[2]).toBe("2 of 2");
   });
 
-  it("has no rate by subcorpus in a corpus without them, which can arrive after the list", async () => {
+  it("has no occurrences by subcorpus in a corpus without them, which can arrive after the list", async () => {
     await render({ subcorpora: [] });
-    expect(headings()).not.toContain("Rate by subcorpus");
+    expect(headings()).not.toContain(GROUPS);
     await render({ subcorpora: choice.subcorpora });
-    expect(headings()).toContain("Rate by subcorpus");
-    expect(cells("dear").at(-1)).toBe("Highest in Letters");
+    expect(headings()).toContain(GROUPS);
+    expect(all(".words-groups rect", row("dear"))).toHaveLength(2);
   });
 });
 

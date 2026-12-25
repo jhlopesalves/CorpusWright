@@ -4,7 +4,7 @@ import type { ConcordanceQuery } from "../../src/generated/ConcordanceQuery";
 import type { ConcordanceResult } from "../../src/generated/ConcordanceResult";
 import { decimal } from "../../src/features/analyse/corpus/format";
 import { TextChoice } from "../../src/features/analyse/scope/choice";
-import { medianRate } from "../../src/features/analyse/search/dispersion-figure";
+import { medianOf } from "../../src/features/analyse/search/dispersion-figure";
 import { LinePages } from "../../src/features/analyse/search/line-pages";
 import { contextPieces, markOccurrences } from "../../src/features/analyse/search/line-text";
 import { SearchScreen, type SearchScreenState } from "../../src/features/analyse/search/screen";
@@ -734,28 +734,27 @@ describe("the dispersion", () => {
   });
 
   it("has a dot for each text with the query, and the median of all the texts", () => {
-    expect(one(".dispersion-lead").textContent).toContain("Occurrences per 10,000 tokens, one dot per text that contains the query.");
+    expect(one(".dispersion-lead").textContent).toContain("Occurrences, one dot per text that contains the query.");
     expect(all(".search-dots circle")).toHaveLength(4);
     expect(words(".corpus-word")).toEqual(["Reports", "Letters"]);
-    expect(all("text").map((each) => each.textContent)).toEqual(expect.arrayContaining(["0 of 4 texts", "4 of 4 texts", "Per 10,000"]));
+    expect(all("text").map((each) => each.textContent)).toEqual(expect.arrayContaining(["0 of 4 texts", "4 of 4 texts", "Occurrences"]));
     const rates = [1, 2, 3].map((rate) => ({ rate }) as never);
-    expect(medianRate({ name: "", rates, texts: 3 })).toBe(2);
-    expect(medianRate({ name: "", rates, texts: 4 })).toBe(1.5);
-    expect(medianRate({ name: "", rates, texts: 5 })).toBe(1);
-    expect(medianRate({ name: "", rates, texts: 6 })).toBe(0.5);
-    expect(medianRate({ name: "", rates, texts: 9 })).toBe(0);
+    expect(medianOf({ name: "", rates, texts: 3 }, ({ rate }) => rate)).toBe(2);
+    expect(medianOf({ name: "", rates, texts: 4 }, ({ rate }) => rate)).toBe(1.5);
+    expect(medianOf({ name: "", rates, texts: 5 }, ({ rate }) => rate)).toBe(1);
+    expect(medianOf({ name: "", rates, texts: 6 }, ({ rate }) => rate)).toBe(0.5);
+    expect(medianOf({ name: "", rates, texts: 9 }, ({ rate }) => rate)).toBe(0);
   });
 
   it("is also a table, ordered by any heading", async () => {
     await click(named("Table"));
-    expect(words(".dispersion-table thead th")).toEqual(["Text", "Subcorpus", "Occurrences", "Tokens", "Per 10,000", "Share of occurrences"]);
+    expect(words(".dispersion-table thead th")).toEqual(["Text", "Subcorpus", "Occurrences", "Tokens", "Share of occurrences"]);
     const expected = known.filter(({ words: list }) => list.includes("garden")).map((text) => {
       const hits = count("garden", [text]);
-      const rate = hits / text.words.length * 10_000;
-      return [text.path.split("/")[1], "Letters", String(hits), String(text.words.length), String(Math.round(rate)), `${(hits / 26 * 100).toFixed(1)}%`];
+      return [text.path.split("/")[1], "Letters", String(hits), String(text.words.length), `${(hits / 26 * 100).toFixed(1)}%`];
     });
     expect(table()).toEqual([...expected].sort((one_, other) => Number(other[2]) - Number(one_[2])));
-    for (const [column, name] of ["title", "subcorpus", "occurrences", "tokens", "rate", "share"].entries()) {
+    for (const [column, name] of ["title", "subcorpus", "occurrences", "tokens", "share"].entries()) {
       for (let turn = 0; turn < 2; turn += 1) {
         await click(one(`[data-order='${name}']`));
         const sort = one(`[data-order='${name}']`).closest("th")!.getAttribute("aria-sort");
@@ -767,6 +766,13 @@ describe("the dispersion", () => {
     expect(one(".dispersion-note").textContent).toBe("4 texts do not contain the query.");
     await set("Rate", "1000000");
     expect(words(".dispersion-table thead th")[4]).toBe("Per million");
+    await click(one("[data-order='rate']"));
+    const rates = table().map((row) => parseFloat(row[4].replaceAll(",", "")));
+    expect(rates).toEqual([...rates].sort((one_, other) => other - one_));
+    // Without a rate, the table goes back to the order of its occurrences.
+    await set("Rate", "none");
+    expect(one("[data-order='occurrences']").closest("th")!.getAttribute("aria-sort")).toBe("descending");
+    expect(all("[data-order='rate']")).toHaveLength(0);
   });
 
   it("opens a text at its first occurrence", async () => {

@@ -39,7 +39,7 @@ describe("the Words screen", () => {
   it("shows the types with their numbers, and the head stays in view", async () => {
     await expect($(".ask-answer")).toHaveText(expect.stringMatching(/^\d+ alphabetic types\.$/));
     await expect(cell("the", 2)).toHaveText("304");
-    await expect(cell("the", 4)).toHaveText("12 of 12");
+    await expect(cell("the", 3)).toHaveText("12 of 12");
     await browser.execute((selector) => { document.querySelector(selector)!.scrollTop = 600; }, panes.words);
     const top = await browser.execute((selector) => {
       const pane = document.querySelector(selector)!.getBoundingClientRect();
@@ -80,7 +80,7 @@ describe("the Words screen", () => {
     await chooseScope("Letters");
     await expect(scope()).toHaveText("Letters");
     await expect($(".ask-answer")).toHaveText(expect.stringContaining("in Letters."));
-    await expect(cell("dear", 4)).toHaveText("6 of 6");
+    await expect(cell("dear", 3)).toHaveText("6 of 6");
     await view("corpus").click();
     await expect($('.corpus-group[aria-pressed="true"] b')).toHaveText("Letters");
     await $(".corpus-group[aria-pressed=true]").click();

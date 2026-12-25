@@ -321,7 +321,7 @@ pub struct NgramsTimeQuery {
     pub period_years: i32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct NgramsTimeBin {
@@ -332,9 +332,16 @@ pub struct NgramsTimeBin {
     pub counts: Vec<u64>,
     #[ts(type = "number[]")]
     pub base_tokens: Vec<u64>,
+    /// For each query, the texts of the period in its base, and those that contain it.
+    pub base_texts: Vec<usize>,
+    pub texts: Vec<usize>,
+    /// The 95% interval of each count goes from the count divided by this factor to the count
+    /// multiplied by it. It comes from the variation between the texts of the period, and is
+    /// absent without occurrences or with fewer than two texts.
+    pub interval_factors: Vec<Option<f64>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct NgramsTimeResult {
@@ -1280,8 +1287,12 @@ pub fn query_ngrams_time(
             tokens: 0,
             counts: vec![0; q_len],
             base_tokens: vec![0; q_len],
+            base_texts: vec![0; q_len],
+            texts: vec![0; q_len],
+            interval_factors: vec![None; q_len],
         })
         .collect();
+    let mut counts_by_text: Vec<Vec<Vec<(u64, u64)>>> = vec![vec![Vec::new(); q_len]; bin_count];
 
     let maps: Vec<HashMap<usize, u64>> = (0..q_len)
         .map(|q_idx| all_hits[q_idx][0].by_doc.iter().copied().collect())
@@ -1299,10 +1310,27 @@ pub fn query_ngrams_time(
         let bin = &mut bins[bin_idx];
         bin.tokens += t;
         for q_idx in 0..q_len {
+            let count = maps[q_idx].get(&doc.store_index).copied().unwrap_or(0);
             if all_hits[q_idx][0].base_docs[doc.store_index] {
                 bin.base_tokens[q_idx] += t;
+                bin.base_texts[q_idx] += 1;
+                counts_by_text[bin_idx][q_idx].push((count, t));
             }
-            bin.counts[q_idx] += maps[q_idx].get(&doc.store_index).copied().unwrap_or(0);
+            bin.counts[q_idx] += count;
+            bin.texts[q_idx] += usize::from(count > 0);
+        }
+    }
+    for (bin, by_query) in bins.iter_mut().zip(&counts_by_text) {
+        for (q_idx, texts) in by_query.iter().enumerate() {
+            let interval = rate_and_interval(
+                bin.counts[q_idx],
+                bin.base_tokens[q_idx],
+                texts.len(),
+                texts.iter().copied(),
+            );
+            bin.interval_factors[q_idx] = interval
+                .high_per_million
+                .map(|high| high / interval.rate_per_million);
         }
     }
 

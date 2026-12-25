@@ -32,7 +32,7 @@ beforeEach(async () => {
     if(name==="cancel_ngrams_command")return null;
     if(name==="parse_ngrams_input_command")return {segments:[{text:args.input,role:"queryText",queryIndex:0}],omittedQueries:0};
     if(name==="query_ngrams_summary_command")return summary(args.query!.input);
-    if(name==="query_ngrams_sequences_command")return {corpusName:"Test",length:3,totalSequences:1,offset:0,limit:100,groups:[],rows:[{text:"the garden path",count:7,texts:2,dp:.26,groupRates:[]}]};
+    if(name==="query_ngrams_sequences_command")return {corpusName:"Test",length:3,totalSequences:1,offset:0,limit:100,groups:["Letters"],groupTokens:[1000],rows:[{text:"the garden path",count:7,texts:2,dp:.26,groupCounts:[7]}]};
     if(name==="query_ngrams_places_command")return {bins:3,parts:[],series:[[2,3,2]]};
     throw Error(name);
   });
@@ -53,6 +53,24 @@ describe("N-grams screen",()=>{
     expect(one('[role="tab"][aria-selected="true"]').textContent).toBe("Frequency");
     expect(root.querySelector(".ngrams-figure")).not.toBeNull();
     expect(invoke.mock.calls.find(([name])=>name==="query_ngrams_summary_command")?.[1].query.selection).toEqual(WHOLE_CORPUS.selection);
+  });
+  it("shows occurrences, and a rate only beside them when it is chosen",async()=>{
+    const choose=async(value:string)=>{const field=[...root.querySelectorAll("select")].find(each=>each.closest("label")?.textContent?.startsWith("Rate"))!;field.value=value;field.dispatchEvent(new Event("change",{bubbles:true}));await settle();};
+    const cells=()=>[...root.querySelectorAll("tbody td")].map(each=>each.textContent);
+    expect(root.textContent).not.toMatch(/per million tokens/i);
+    expect(cells().at(-1)).toBe("7");
+    await choose("10000");
+    expect(cells().at(-1)).toBe("7 (70)");
+    await choose("none");
+    await enter("look at");
+    expect(one(".ngrams-legend").textContent).toContain("1,000 tokens, DP 0.26");
+    expect(root.textContent).not.toMatch(/per million tokens/i);
+    expect(one(".ngrams-figure .ngrams-number").textContent).toBe("7");
+    await choose("1000000");
+    expect(one(".ngrams-legend").textContent).toContain("7 occurrences");
+    expect(one(".ngrams-legend").textContent).toContain("7,000 per million");
+    expect(one(".ngrams-figure .ngrams-number").textContent).toBe("7");
+    expect(one(".ngrams-figure circle ~ .ngrams-axis").textContent).toBe("7,000");
   });
   it("offers annotation without inventing a count and uses the core's segments",async()=>{
     await enter("[look]");

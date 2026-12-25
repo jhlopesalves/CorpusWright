@@ -45,7 +45,9 @@ pub struct NgramsSequenceRow {
     pub count: u64,
     pub texts: usize,
     pub dp: Option<f64>,
-    pub group_rates: Vec<f64>,
+    /// Occurrences in each group, in the order of the groups.
+    #[ts(type = "number[]")]
+    pub group_counts: Vec<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -58,6 +60,9 @@ pub struct NgramsSequenceResult {
     pub offset: usize,
     pub limit: usize,
     pub groups: Vec<String>,
+    /// Tokens of the selected texts of each group.
+    #[ts(type = "number[]")]
+    pub group_tokens: Vec<u64>,
     pub rows: Vec<NgramsSequenceRow>,
 }
 
@@ -279,25 +284,12 @@ fn project_sequences(
     let rows = page
         .iter()
         .enumerate()
-        .map(|(idx, entry)| {
-            let group_rates = group_counts[idx]
-                .iter()
-                .enumerate()
-                .map(|(g, &c)| {
-                    if group_tokens[g] == 0 {
-                        0.0
-                    } else {
-                        c as f64 / group_tokens[g] as f64 * 1_000_000.0
-                    }
-                })
-                .collect();
-            NgramsSequenceRow {
-                text: std::mem::take(&mut texts[idx]),
-                count: entry.count as u64,
-                texts: entry.texts as usize,
-                dp: Some(entry.dp),
-                group_rates,
-            }
+        .map(|(idx, entry)| NgramsSequenceRow {
+            text: std::mem::take(&mut texts[idx]),
+            count: entry.count as u64,
+            texts: entry.texts as usize,
+            dp: Some(entry.dp),
+            group_counts: std::mem::take(&mut group_counts[idx]),
         })
         .collect();
 
@@ -308,6 +300,7 @@ fn project_sequences(
         offset,
         limit,
         groups: slice.groups.clone(),
+        group_tokens,
         rows,
     }
 }
