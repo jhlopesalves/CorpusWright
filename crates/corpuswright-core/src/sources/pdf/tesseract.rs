@@ -492,7 +492,7 @@ mod tests {
         );
         // Reserved names must not be naively stripped into a path with a
         // different meaning. The path normaliser leaves those untouched.
-        let reserved = Path::new(r"\\?\D:\COM");
+        let reserved = Path::new(r"\\?\D:\COM1");
         assert_eq!(tesseract_cli_path(reserved), reserved);
     }
 
