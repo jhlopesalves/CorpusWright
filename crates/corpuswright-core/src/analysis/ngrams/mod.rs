@@ -1154,11 +1154,13 @@ pub fn query_ngrams_lines(
             .collect();
         let node = node_tokens.join(" ");
 
-        let marked_tokens = match &query.filter {
-            Some(filter)
-                if filter.neighbour_kind == Some(NgramsNeighbourKind::Word)
-                    && let Some(word) = filter.neighbour_word.as_deref() =>
-            {
+        let marked_tokens = match query.filter.as_ref().and_then(|filter| {
+            (filter.neighbour_kind == Some(NgramsNeighbourKind::Word))
+                .then_some(filter.neighbour_word.as_deref())
+                .flatten()
+                .map(|word| (filter, word))
+        }) {
+            Some((filter, word)) => {
                 if filter.wide {
                     if let (Some(lemmas), Some(li)) = (&slice.lemmas, &slice.lemma_index) {
                         let norm = slice.store.normalised_symbols();

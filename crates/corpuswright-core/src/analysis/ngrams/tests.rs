@@ -650,3 +650,38 @@ fn randomised_small_texts_match_naive_reference_matcher() {
         }
     }
 }
+
+#[test]
+fn filtered_lines_mark_the_neighbour_word() {
+    let slices = [build_test_slice(
+        "test",
+        "Test",
+        StopwordLanguage::English,
+        &[("a.txt", "", "They bring children. They bring a child.", None)],
+        Some(english_lemmas()),
+        false,
+    )];
+    let lines = query_ngrams_lines(
+        &slices,
+        &NgramsLinesQuery {
+            input: "[bring]".to_string(),
+            selection: all_docs(),
+            query_index: 0,
+            filter: Some(NgramsLineFilter {
+                form: None,
+                neighbour_kind: Some(NgramsNeighbourKind::Word),
+                neighbour_word: Some("child".to_string()),
+                after: true,
+                wide: true,
+            }),
+            sort: NgramsLineSort::Order,
+            offset: 0,
+            limit: 20,
+        },
+        &TokenizationConfig::default(),
+    );
+    assert_eq!(lines.total_lines, 2);
+    for item in &lines.rows {
+        assert_eq!(item.marked_tokens, ["child", "children"]);
+    }
+}
