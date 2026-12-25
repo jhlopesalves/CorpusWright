@@ -459,8 +459,8 @@ describe("the lines", () => {
     const marks = (role: string): string[] => words(`em.${role}`, line(0));
     const [, , right] = line(0).children;
     const [first, second, third] = right.textContent!.trim().split(" ");
-    expect(marks("is-first")).toEqual([first]);
-    expect(marks("is-key")).toEqual([second, third]);
+    expect(marks("is-key-1")).toEqual([first]);
+    expect([...marks("is-key-2"), ...marks("is-key-3")]).toEqual([second, third]);
   });
 
   it("are filtered by a word beside the query, and ordered by its side", async () => {
