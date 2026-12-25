@@ -15,7 +15,10 @@ use std::time::{Duration, Instant};
 
 const ENGINE: &str = "tesseract";
 const VERSION: &str = "5.5.6";
-const MAX_PIXELS: usize = 14_000_000;
+// The shared renderer rounds both target dimensions to integer pixels.
+// Allow at most one extra pixel per dimension without changing its raster.
+const MAX_DIMENSION: usize = 4096;
+const MAX_PIXELS: usize = 14_000_000 + 2 * MAX_DIMENSION + 1;
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 const PAGE_TIMEOUT: Duration = Duration::from_secs(180);
 
@@ -269,7 +272,13 @@ fn ensure_not_cancelled(cancel: &AtomicBool) -> anyhow::Result<()> {
 
 fn write_pgm(writer: &mut impl Write, pixels: &[u8], width: u32, height: u32) -> io::Result<()> {
     let count = (width as usize).checked_mul(height as usize);
-    if width == 0 || height == 0 || count != Some(pixels.len()) || pixels.len() > MAX_PIXELS {
+    if width == 0
+        || height == 0
+        || width as usize > MAX_DIMENSION
+        || height as usize > MAX_DIMENSION
+        || count != Some(pixels.len())
+        || pixels.len() > MAX_PIXELS
+    {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "Invalid OCR raster dimensions",
@@ -330,6 +339,15 @@ mod tests {
         assert_eq!(result, b"P5\n2 2\n255\n\x00\x7f\xff\x80");
         assert!(write_pgm(&mut result, &[0], 2, 2).is_err());
         assert!(write_pgm(&mut result, &[], 0, 0).is_err());
+    }
+
+    #[test]
+    fn accepts_shared_renderer_rounding_but_rejects_larger_rasters() {
+        let rounded = vec![255; 3742 * 3742];
+        assert!(write_pgm(&mut io::sink(), &rounded, 3742, 3742).is_ok());
+        let oversized = vec![255; 3744 * 3744];
+        assert!(write_pgm(&mut io::sink(), &oversized, 3744, 3744).is_err());
+        assert!(write_pgm(&mut io::sink(), &[0; 4097], 4097, 1).is_err());
     }
 
     #[test]

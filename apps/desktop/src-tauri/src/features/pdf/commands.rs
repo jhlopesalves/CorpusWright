@@ -12,6 +12,7 @@ use corpuswright_core::project::sources::{
 };
 use corpuswright_core::sources::cache::ExtractionCache;
 use corpuswright_core::sources::pdf::audit::{PdfAuditResult, audit_pdf_files};
+use corpuswright_core::sources::pdf::tesseract::Tesseract;
 use corpuswright_core::sources::pdf::{
     PdfExtractionOptions, PdfPageRangeResult, extract_pdf_page_range,
 };
@@ -87,6 +88,7 @@ pub(crate) fn load_pdf_intake_files_command(
                 &cleaning_config,
                 &cache,
                 cancellation,
+                None,
             ) {
                 cache.clear();
                 page_cache.clear();
@@ -135,6 +137,8 @@ pub(crate) fn prepare_project_pdf_sources_command(
 
         let selected_paths = paths.iter().map(PathBuf::from).collect::<Vec<_>>();
         let (project_root, project_sources) = project::load_project_source_inventory(root_path)?;
+        let project_language = project::project_language_for_root(&project_root)?;
+        let mut engine = None;
         let project_sources_by_path = project_sources
             .sources
             .iter()
@@ -192,16 +196,25 @@ pub(crate) fn prepare_project_pdf_sources_command(
                 &prepared_record,
                 &cleaning_config,
             );
-            let entry = match materialize_pdf_record(
-                &window,
-                &prepared_record,
-                file_index,
-                total_files,
-                &item.profile_label,
-                &cleaning_config,
-                &cache,
-                cancellation,
-            ) {
+            let preparation = (|| {
+                if pdf_options.text_source == PdfTextSource::ForceOcr && engine.is_none() {
+                    engine = Some(
+                        Tesseract::bundled(project_language).map_err(|error| error.to_string())?,
+                    );
+                }
+                materialize_pdf_record(
+                    &window,
+                    &prepared_record,
+                    file_index,
+                    total_files,
+                    &item.profile_label,
+                    &cleaning_config,
+                    &cache,
+                    cancellation,
+                    engine.as_ref(),
+                )
+            })();
+            let (entry, ocr_metadata) = match preparation {
                 Ok(entry) => entry,
                 Err(error) => {
                     if cancellation.is_cancelled() {
@@ -237,6 +250,7 @@ pub(crate) fn prepare_project_pdf_sources_command(
                 &prepared_record,
                 pdf_options,
                 &entry,
+                &ocr_metadata,
             )?;
             update_project_source_extraction_results(
                 &project_root,
@@ -318,7 +332,7 @@ pub(crate) fn extract_pdf_page_range_command(
         return Err("Page count must be greater than zero.".to_string());
     }
 
-    let records = corpus.records_for_indices(&[index], corpus_version)?;
+    let (records, project_root) = corpus.records_and_root_for_indices(&[index], corpus_version)?;
     let record = records
         .first()
         .ok_or_else(|| "Selected file is no longer available.".to_string())?;
@@ -393,7 +407,19 @@ pub(crate) fn extract_pdf_page_range_command(
         });
     }
 
-    let key = pdf_page_range_cache_key(
+    let engine = if pdf_text_source != PdfTextSource::EmbeddedText {
+        project_root
+            .as_ref()
+            .filter(|root| root.join(".corpuswright/project.json").is_file())
+            .map(|root| {
+                let language = project::project_language_for_root(root)?;
+                Tesseract::bundled(language).map_err(|error| error.to_string())
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    let mut key = pdf_page_range_cache_key(
         record,
         start_page_index,
         page_count,
@@ -403,6 +429,10 @@ pub(crate) fn extract_pdf_page_range_command(
         &extraction_config,
     );
 
+    if let Some(engine) = &engine {
+        key.ocr_model_identity =
+            Some(serde_json::to_string(engine.identity()).map_err(|error| error.to_string())?);
+    }
     if let Some(result) = page_cache.get(&key) {
         return Ok(result);
     }
@@ -410,14 +440,63 @@ pub(crate) fn extract_pdf_page_range_command(
     let bytes = std::fs::read(&record.source_path)
         .map_err(|error| format!("Failed to read PDF: {error}"))?;
     let options = PdfExtractionOptions::from_cleaning_config(&extraction_config);
-    let mut result = extract_pdf_page_range(
-        &bytes,
-        start_page_index,
-        page_count,
-        options,
-        max_chars_per_page,
-    )
-    .map_err(|error| format!("PDF page extraction failed: {error}"))?;
+    let mut result = if let Some(engine) = &engine {
+        use corpuswright_core::sources::pdf::{
+            PdfPageExtractionMethod, PdfPageRangePage, pdf_page_count,
+        };
+        let total = pdf_page_count(&bytes).map_err(|error| error.to_string())?;
+        if start_page_index > total {
+            return Err(format!(
+                "Page range starts at index {start_page_index}, but the PDF has {total} pages."
+            ));
+        }
+        let end = start_page_index.saturating_add(page_count).min(total);
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let method = if pdf_text_source == PdfTextSource::ForceOcr {
+            PdfPageExtractionMethod::ForceOcr
+        } else {
+            PdfPageExtractionMethod::Ocr
+        };
+        let mut pages = Vec::with_capacity(end - start_page_index);
+        for index in start_page_index..end {
+            let mut page = PdfPageRangePage {
+                page_index: index,
+                page_number: index + 1,
+                text: String::new(),
+                char_count: 0,
+                method: method.clone(),
+                warnings: Vec::new(),
+                render_clamped: false,
+                error: None,
+            };
+            match engine.recognise_pdf_page(&bytes, index, ocr_quality, &cancel) {
+                Ok(recognised) => {
+                    page.text = recognised.recognition.text.trim().to_owned();
+                    page.char_count = page.text.chars().count();
+                    page.render_clamped = recognised.render_warning.is_some();
+                    page.warnings.extend(recognised.render_warning);
+                }
+                Err(error) => page.error = Some(error.to_string()),
+            }
+            pages.push(page);
+        }
+        PdfPageRangeResult {
+            page_count: total,
+            start_page_index,
+            end_page_index: end,
+            pages,
+            warnings: Vec::new(),
+        }
+    } else {
+        extract_pdf_page_range(
+            &bytes,
+            start_page_index,
+            page_count,
+            options,
+            max_chars_per_page,
+        )
+        .map_err(|error| format!("PDF page extraction failed: {error}"))?
+    };
 
     apply_cleaning_to_page_range(&mut result, &extraction_config, max_chars_per_page);
     page_cache.insert(key, result.clone());
