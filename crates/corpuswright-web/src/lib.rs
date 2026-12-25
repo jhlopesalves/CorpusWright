@@ -67,6 +67,7 @@ pub struct Workspace {
     )>,
     ngrams_sequence_cache: NgramsSequenceCache,
     ngrams_lemmas: Option<Arc<NgramsLemmaMap>>,
+    ngrams_slice: Option<NgramsCorpusSlice>,
 }
 
 fn argument<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T, String> {
@@ -92,6 +93,7 @@ impl Workspace {
             collocations: None,
             ngrams_sequence_cache: NgramsSequenceCache::new(),
             ngrams_lemmas: None,
+            ngrams_slice: None,
         })
     }
 
@@ -138,6 +140,7 @@ impl Workspace {
         self.collocations = None;
         self.ngrams_sequence_cache.clear();
         self.ngrams_lemmas = None;
+        self.ngrams_slice = None;
         Ok(())
     }
 
@@ -226,6 +229,7 @@ impl Workspace {
             collocations: None,
             ngrams_sequence_cache: NgramsSequenceCache::new(),
             ngrams_lemmas: None,
+            ngrams_slice: None,
         };
         Ok(json!({"corpus": package.metadata, "credits": credits}))
     }
@@ -247,6 +251,7 @@ impl Workspace {
         corpuswright_core::annotation::cache::attach_packaged_annotation(
             corpus, &records, &languages, bytes,
         )?;
+        self.ngrams_slice = None;
         value(corpus.overview())
     }
 
@@ -327,6 +332,7 @@ impl Workspace {
         self.search = ConcordanceSearchContext::default();
         self.collocations = None;
         self.ngrams_sequence_cache.clear();
+        self.ngrams_slice = None;
         let overview = value(corpus.overview())?;
         self.corpus = Some(corpus);
         Ok(overview)
@@ -525,86 +531,91 @@ impl Workspace {
             | "query_ngrams_lines_command"
             | "query_ngrams_time_command"
             | "query_ngrams_sequences_command" => {
-                let lang_code = self.language.code();
-                let (index, _) = self
-                    .search
-                    .index_for_provider_with_languages(
-                        documents.len(),
-                        &tokens,
-                        &cancellation,
-                        resolve,
-                        |_| Some(lang_code),
-                        |_| {},
-                    )
-                    .map_err(|error| error.to_string())?;
-                let stop_lang = StopwordLanguage::from_subtag(Some(lang_code));
-                let provider: Arc<dyn NgramsTextProvider> =
-                    Arc::new(VecDocumentTextProvider(Arc::new(documents.to_vec())));
-                let credits_by_path: HashMap<&str, &corpuswright_core::playground::TextCredit> =
-                    self.sources
-                        .iter()
-                        .filter_map(|source| {
-                            source
-                                .credit
-                                .as_ref()
-                                .map(|credit| (credit.file.as_str(), credit))
-                        })
-                        .collect();
-                let mut subcorpus_labels = HashMap::new();
-                let mut title_labels = HashMap::new();
-                let mut doc_dates = HashMap::new();
-                let mut has_credits = false;
-                for doc in documents {
-                    if let Some(credit) = credits_by_path.get(doc.source_path.as_str()) {
-                        has_credits = true;
-                        if !credit.subcorpus.is_empty() {
-                            subcorpus_labels.insert(doc.document_index, credit.subcorpus.clone());
+                if self.ngrams_slice.is_none() {
+                    let lang_code = self.language.code();
+                    let (index, _) = self
+                        .search
+                        .index_for_provider_with_languages(
+                            documents.len(),
+                            &tokens,
+                            &cancellation,
+                            resolve,
+                            |_| Some(lang_code),
+                            |_| {},
+                        )
+                        .map_err(|error| error.to_string())?;
+                    let stop_lang = StopwordLanguage::from_subtag(Some(lang_code));
+                    let provider: Arc<dyn NgramsTextProvider> =
+                        Arc::new(VecDocumentTextProvider(Arc::new(documents.to_vec())));
+                    let credits_by_path: HashMap<&str, &corpuswright_core::playground::TextCredit> =
+                        self.sources
+                            .iter()
+                            .filter_map(|source| {
+                                source
+                                    .credit
+                                    .as_ref()
+                                    .map(|credit| (credit.file.as_str(), credit))
+                            })
+                            .collect();
+                    let mut subcorpus_labels = HashMap::new();
+                    let mut title_labels = HashMap::new();
+                    let mut doc_dates = HashMap::new();
+                    let mut has_credits = false;
+                    for doc in documents {
+                        if let Some(credit) = credits_by_path.get(doc.source_path.as_str()) {
+                            has_credits = true;
+                            if !credit.subcorpus.is_empty() {
+                                subcorpus_labels
+                                    .insert(doc.document_index, credit.subcorpus.clone());
+                            }
+                            if !credit.title.is_empty() {
+                                title_labels.insert(doc.document_index, credit.title.clone());
+                            }
+                            doc_dates.insert(
+                                doc.document_index,
+                                NgramsCorpusSlice::parse_year(&credit.date),
+                            );
                         }
-                        if !credit.title.is_empty() {
-                            title_labels.insert(doc.document_index, credit.title.clone());
-                        }
-                        doc_dates.insert(
-                            doc.document_index,
-                            NgramsCorpusSlice::parse_year(&credit.date),
-                        );
                     }
+                    self.ngrams_slice = Some(NgramsCorpusSlice::from_analysis_and_index(
+                        self.package_sha
+                            .clone()
+                            .unwrap_or_else(|| corpus.documents_signature().to_string()),
+                        String::new(),
+                        stop_lang,
+                        corpus,
+                        &index,
+                        has_credits.then_some(&subcorpus_labels),
+                        has_credits.then_some(&title_labels),
+                        has_credits.then_some(&doc_dates),
+                        false,
+                        self.ngrams_lemmas.clone(),
+                        provider,
+                    ));
                 }
-                let slice = NgramsCorpusSlice::from_analysis_and_index(
-                    self.package_sha
-                        .clone()
-                        .unwrap_or_else(|| corpus.documents_signature().to_string()),
-                    String::new(),
-                    stop_lang,
-                    corpus,
-                    &index,
-                    has_credits.then_some(&subcorpus_labels),
-                    has_credits.then_some(&title_labels),
-                    has_credits.then_some(&doc_dates),
-                    false,
-                    self.ngrams_lemmas.clone(),
-                    provider,
+                let slices = std::slice::from_ref(
+                    self.ngrams_slice.as_ref().expect("prepared N-grams slice"),
                 );
-                let slices = [slice];
                 match name {
                     "query_ngrams_summary_command" => {
-                        value(query_ngrams_summary(&slices, &argument(args, "query")?))
+                        value(query_ngrams_summary(slices, &argument(args, "query")?))
                     }
                     "query_ngrams_places_command" => {
-                        value(query_ngrams_places(&slices, &argument(args, "query")?))
+                        value(query_ngrams_places(slices, &argument(args, "query")?))
                     }
                     "query_ngrams_neighbours_command" => {
-                        value(query_ngrams_neighbours(&slices, &argument(args, "query")?))
+                        value(query_ngrams_neighbours(slices, &argument(args, "query")?))
                     }
                     "query_ngrams_forms_command" => {
-                        value(query_ngrams_forms(&slices, &argument(args, "query")?))
+                        value(query_ngrams_forms(slices, &argument(args, "query")?))
                     }
                     "query_ngrams_lines_command" => value(query_ngrams_lines(
-                        &slices,
+                        slices,
                         &argument(args, "query")?,
                         &tokens,
                     )),
                     "query_ngrams_time_command" => {
-                        value(query_ngrams_time(&slices, &argument(args, "query")?))
+                        value(query_ngrams_time(slices, &argument(args, "query")?))
                     }
                     "query_ngrams_sequences_command" => value(
                         self.ngrams_sequence_cache
@@ -676,5 +687,63 @@ impl BrowserWorkspace {
             .command(name, &args, built_at)
             .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
             .map_err(|error| JsValue::from_str(&error))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ngrams_reuses_prepared_slice_and_invalidates_on_new_build() {
+        let mut workspace = Workspace::new("en").unwrap();
+        workspace
+            .add_text("one.txt", "Bring it up. Bring it home.".into())
+            .unwrap();
+        let cleaning = CleaningConfig::default();
+        let selection = json!({"allDocuments": true, "ids": [], "excludedIds": []});
+        let build = |workspace: &mut Workspace, version| {
+            workspace
+                .command(
+                    "build_analysis_corpus_command",
+                    &json!({"request": {"corpusVersion": version, "cleaningConfig": cleaning, "indices": null, "buildSignature": "test"}}),
+                    "2026-12-25T00:00:00Z",
+                )
+                .unwrap();
+        };
+        let summary = |workspace: &mut Workspace, version, input| {
+            workspace
+                .command(
+                    "query_ngrams_summary_command",
+                    &json!({"corpusVersion": version, "cleaningConfig": cleaning, "query": {"input": input, "selection": selection}}),
+                    "",
+                )
+                .unwrap()
+        };
+        build(&mut workspace, 1);
+        let initial = summary(&mut workspace, 1, "bring");
+        let positions = workspace
+            .ngrams_slice
+            .as_ref()
+            .unwrap()
+            .doc_of_token
+            .clone();
+        let _ = summary(&mut workspace, 1, "home");
+        assert!(Arc::ptr_eq(
+            &positions,
+            &workspace.ngrams_slice.as_ref().unwrap().doc_of_token
+        ));
+        assert_eq!(initial["queries"][0]["stats"]["count"], 2);
+        workspace
+            .add_text("two.txt", "Bring it here.".into())
+            .unwrap();
+        assert!(workspace.ngrams_slice.is_none());
+        build(&mut workspace, 2);
+        let rebuilt = summary(&mut workspace, 2, "bring");
+        assert!(!Arc::ptr_eq(
+            &positions,
+            &workspace.ngrams_slice.as_ref().unwrap().doc_of_token
+        ));
+        assert_eq!(rebuilt["queries"][0]["stats"]["count"], 3);
     }
 }

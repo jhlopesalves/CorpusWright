@@ -10,7 +10,7 @@ use crate::runtime::sync::lock_recover;
 use corpuswright_core::CancellationToken;
 use corpuswright_core::analysis::{
     AnalysisCorpus, ConcordanceDocument, NgramsBaseQuery, NgramsCorpusSlice, NgramsFormsQuery,
-    NgramsFormsResult, NgramsLemmaMap, NgramsLinesQuery, NgramsLinesResult, NgramsNeighboursQuery,
+    NgramsFormsResult, NgramsLinesQuery, NgramsLinesResult, NgramsNeighboursQuery,
     NgramsNeighboursResult, NgramsParsedField, NgramsPlacesQuery, NgramsPlacesResult,
     NgramsSequenceCache, NgramsSequenceQuery, NgramsSequenceResult, NgramsSummaryResult,
     NgramsTextProvider, NgramsTimeQuery, NgramsTimeResult, StopwordLanguage,
@@ -22,21 +22,23 @@ use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::sources::cache::ExtractionCache;
 use corpuswright_core::text::tokenisation::TokenizationConfig;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 const CANCELLED: &str = "N-grams request was cancelled.";
 
-#[derive(Default)]
-struct CachedLemmaMap {
-    identity: Option<(IndexIdentity, bool)>,
-    lemmas: Option<Arc<NgramsLemmaMap>>,
+struct CachedSlice {
+    identity: IndexIdentity,
+    corpus: Weak<AnalysisCorpus>,
+    slice: Arc<NgramsCorpusSlice>,
 }
+
+type SliceCache = Arc<Mutex<Option<CachedSlice>>>;
 
 #[derive(Default)]
 pub(crate) struct NgramsState {
     active_job: Mutex<CancellationToken>,
     sequence_cache: Mutex<Option<(IndexIdentity, NgramsSequenceCache)>>,
-    lemma_cache: Mutex<CachedLemmaMap>,
+    slice_cache: SliceCache,
 }
 
 impl NgramsState {
@@ -54,25 +56,6 @@ impl NgramsState {
 
     pub(crate) fn cancel(&self) {
         lock_recover(&self.active_job, "ngrams active job").cancel();
-    }
-
-    fn lemmas_for(
-        &self,
-        identity: &IndexIdentity,
-        corpus: &AnalysisCorpus,
-    ) -> Option<Arc<NgramsLemmaMap>> {
-        let annotated = corpus.overview().annotation_available;
-        let key = (identity.clone(), annotated);
-        let mut guard = lock_recover(&self.lemma_cache, "ngrams lemma cache");
-        if guard.identity.as_ref() != Some(&key) {
-            guard.lemmas = if annotated {
-                NgramsLemmaMap::from_analysis_corpus(corpus).map(Arc::new)
-            } else {
-                None
-            };
-            guard.identity = Some(key);
-        }
-        guard.lemmas.clone()
     }
 
     fn query_sequences(
@@ -120,13 +103,23 @@ struct PreparedNgramsContext {
     cache: ExtractionCache,
     index_context: crate::features::concordance::state::ConcordanceIndexContextHandle,
     cancellation: CancellationToken,
-    lemmas: Option<Arc<NgramsLemmaMap>>,
+    slice_cache: SliceCache,
 }
 
 impl PreparedNgramsContext {
-    fn build_slice(self) -> Result<NgramsCorpusSlice, String> {
+    fn build_slice(self) -> Result<Arc<NgramsCorpusSlice>, String> {
         if self.cancellation.is_cancelled() {
             return Err(CANCELLED.to_string());
+        }
+        let corpus_key = Arc::downgrade(&self.corpus);
+        {
+            let guard = lock_recover(&self.slice_cache, "N-grams slice cache");
+            if let Some(cached) = guard.as_ref()
+                && cached.identity == self.identity
+                && Weak::ptr_eq(&cached.corpus, &corpus_key)
+            {
+                return Ok(cached.slice.clone());
+            }
         }
         let tokenization = TokenizationConfig::default();
         let resolve = |document_index: usize| -> Option<ConcordanceDocument> {
@@ -179,7 +172,7 @@ impl PreparedNgramsContext {
             cleaning_config: self.cleaning_config,
             cache: self.cache,
         });
-        Ok(NgramsCorpusSlice::from_analysis_and_index(
+        let slice = Arc::new(NgramsCorpusSlice::from_analysis_and_index(
             self.corpus.documents_signature().to_string(),
             String::new(),
             language,
@@ -189,9 +182,19 @@ impl PreparedNgramsContext {
             None,
             None,
             false,
-            self.lemmas,
+            None,
             texts,
-        ))
+        ));
+        let mut guard = lock_recover(&self.slice_cache, "N-grams slice cache");
+        if self.cancellation.is_cancelled() {
+            return Err(CANCELLED.to_string());
+        }
+        *guard = Some(CachedSlice {
+            identity: self.identity,
+            corpus: corpus_key,
+            slice: slice.clone(),
+        });
+        Ok(slice)
     }
 }
 
@@ -212,7 +215,6 @@ fn prepare_ngrams(
         cleaning_config_signature(cleaning_config),
         analysis_corpus.documents_signature(),
     );
-    let lemmas = ngrams.lemmas_for(&identity, analysis_corpus.as_ref());
     let cancellation = ngrams.begin_job();
     Ok(PreparedNgramsContext {
         identity,
@@ -223,7 +225,7 @@ fn prepare_ngrams(
         cache: cache.for_preparation(cleaning_config)?,
         index_context: index_context.context_handle(),
         cancellation,
-        lemmas,
+        slice_cache: ngrams.slice_cache.clone(),
     })
 }
 
@@ -265,7 +267,7 @@ pub(crate) async fn query_ngrams_summary_command(
     let cancel = prepared.cancellation.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let slice = prepared.build_slice()?;
-        let result = query_ngrams_summary(&[slice], &query);
+        let result = query_ngrams_summary(std::slice::from_ref(slice.as_ref()), &query);
         if cancel.is_cancelled() {
             return Err(CANCELLED.to_string());
         }
@@ -299,7 +301,7 @@ pub(crate) async fn query_ngrams_places_command(
     let cancel = prepared.cancellation.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let slice = prepared.build_slice()?;
-        let result = query_ngrams_places(&[slice], &query);
+        let result = query_ngrams_places(std::slice::from_ref(slice.as_ref()), &query);
         if cancel.is_cancelled() {
             return Err(CANCELLED.to_string());
         }
@@ -333,7 +335,7 @@ pub(crate) async fn query_ngrams_neighbours_command(
     let cancel = prepared.cancellation.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let slice = prepared.build_slice()?;
-        let result = query_ngrams_neighbours(&[slice], &query);
+        let result = query_ngrams_neighbours(std::slice::from_ref(slice.as_ref()), &query);
         if cancel.is_cancelled() {
             return Err(CANCELLED.to_string());
         }
@@ -367,7 +369,7 @@ pub(crate) async fn query_ngrams_forms_command(
     let cancel = prepared.cancellation.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let slice = prepared.build_slice()?;
-        let result = query_ngrams_forms(&[slice], &query);
+        let result = query_ngrams_forms(std::slice::from_ref(slice.as_ref()), &query);
         if cancel.is_cancelled() {
             return Err(CANCELLED.to_string());
         }
@@ -401,7 +403,11 @@ pub(crate) async fn query_ngrams_lines_command(
     let cancel = prepared.cancellation.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let slice = prepared.build_slice()?;
-        let result = query_ngrams_lines(&[slice], &query, &TokenizationConfig::default());
+        let result = query_ngrams_lines(
+            std::slice::from_ref(slice.as_ref()),
+            &query,
+            &TokenizationConfig::default(),
+        );
         if cancel.is_cancelled() {
             return Err(CANCELLED.to_string());
         }
@@ -435,7 +441,7 @@ pub(crate) async fn query_ngrams_time_command(
     let cancel = prepared.cancellation.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let slice = prepared.build_slice()?;
-        let result = query_ngrams_time(&[slice], &query);
+        let result = query_ngrams_time(std::slice::from_ref(slice.as_ref()), &query);
         if cancel.is_cancelled() {
             return Err(CANCELLED.to_string());
         }
