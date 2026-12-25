@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import time
+import urllib.error
 import urllib.request
 
 VCPKG_REVISION = "93b43bed9b476f9a4d0b49137cb3f419073f2dfe"
@@ -46,11 +48,28 @@ def fetch_model(name: str, cache: Path | None = None) -> bytes:
         for source in (cache / name, staged):
             if source.is_file():
                 return validated_model(source.read_bytes(), name)
-    request = urllib.request.Request(
-        f"{MODEL_BASE}/{name}", headers={"User-Agent": "CorpusWright-ocr-build"}
+    urls = (
+        (f"{MODEL_BASE}/{name}", "application/octet-stream"),
+        (f"https://api.github.com/repos/tesseract-ocr/tessdata_fast/contents/{name}?ref={MODEL_REVISION}",
+         "application/vnd.github.raw+json"),
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return validated_model(response.read(), name)
+    for attempt in range(6):
+        url, accept = urls[attempt % len(urls)]
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "CorpusWright-ocr-build", "Accept": accept}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return validated_model(response.read(), name)
+        except urllib.error.HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 5:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 5:
+                raise
+        print(f"{name}: retrying transient download failure ({attempt + 1}/5)", flush=True)
+        time.sleep(min(2 ** attempt, 16))
+    raise AssertionError("Unreachable download retry state")
 
 
 def stage_models(output: Path, cache: Path | None = None) -> dict[str, dict[str, int | str]]:

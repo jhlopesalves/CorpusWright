@@ -4,7 +4,9 @@ from pathlib import Path
 import json
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+import hashlib
+import urllib.error
 
 spec = spec_from_file_location("stage", Path(__file__).with_name("stage-ocr-sidecar.py"))
 stage = module_from_spec(spec)
@@ -50,6 +52,23 @@ class StageTests(unittest.TestCase):
         with patch.object(stage, "checked", return_value="tesseract 5.5.6\n leptonica-1.87.0\n libjpeg 6b"):
             with self.assertRaisesRegex(ValueError, "Unexpected codec"):
                 stage.smoke(Path("tesseract"), Path("output"))
+
+    def test_retry_transient_model_download_and_verify_bytes(self):
+        payload = b"model"
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = payload
+        error = urllib.error.HTTPError("https://raw.githubusercontent.com/", 503, "busy", {}, None)
+        with patch.dict(stage.MODEL_FILES, {"fixture": (len(payload), hashlib.sha256(payload).hexdigest())}), patch.object(
+            stage.urllib.request, "urlopen", side_effect=[error, response]
+        ) as opened, patch.object(stage.time, "sleep"):
+            self.assertEqual(stage.fetch_model("fixture"), payload)
+            self.assertIn("api.github.com", opened.call_args.args[0].full_url)
+        with patch.dict(stage.MODEL_FILES, {"fixture": (len(payload), "0" * 64)}), patch.object(
+            stage.urllib.request, "urlopen", return_value=response
+        ) as opened:
+            with self.assertRaisesRegex(ValueError, "expected"):
+                stage.fetch_model("fixture")
+            self.assertEqual(opened.call_count, 1)
 
     def test_bad_model_sha_and_length(self):
         for data in (b"", b"\0" * stage.MODEL_FILES["por.traineddata"][0]):
