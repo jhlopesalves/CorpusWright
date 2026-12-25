@@ -6,10 +6,13 @@ import argparse
 import hashlib
 import json
 import os
+import ntpath
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import time
+import urllib.error
 import urllib.request
 
 VCPKG_REVISION = "93b43bed9b476f9a4d0b49137cb3f419073f2dfe"
@@ -45,11 +48,28 @@ def fetch_model(name: str, cache: Path | None = None) -> bytes:
         for source in (cache / name, staged):
             if source.is_file():
                 return validated_model(source.read_bytes(), name)
-    request = urllib.request.Request(
-        f"{MODEL_BASE}/{name}", headers={"User-Agent": "CorpusWright-ocr-build"}
+    urls = (
+        (f"{MODEL_BASE}/{name}", "application/octet-stream"),
+        (f"https://api.github.com/repos/tesseract-ocr/tessdata_fast/contents/{name}?ref={MODEL_REVISION}",
+         "application/vnd.github.raw+json"),
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return validated_model(response.read(), name)
+    for attempt in range(6):
+        url, accept = urls[attempt % len(urls)]
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "CorpusWright-ocr-build", "Accept": accept}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return validated_model(response.read(), name)
+        except urllib.error.HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 5:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 5:
+                raise
+        print(f"{name}: retrying transient download failure ({attempt + 1}/5)", flush=True)
+        time.sleep(min(2 ** attempt, 16))
+    raise AssertionError("Unreachable download retry state")
 
 
 def stage_models(output: Path, cache: Path | None = None) -> dict[str, dict[str, int | str]]:
@@ -104,6 +124,10 @@ def installed_packages(installed: Path, triplet: str) -> dict[str, str]:
             raise ValueError(f"{package}: expected {required}, installed {result.get(package)}")
     if "curl" in result or "libarchive" in result:
         raise ValueError("Unexpected network/archive feature dependencies in offline build")
+    third_party = set(result) - {"tesseract", "leptonica", "vcpkg-cmake",
+                                 "vcpkg-cmake-config", "vcpkg-cmake-get-vars"}
+    if third_party:
+        raise ValueError(f"Unexpected dependencies in codec-free build: {sorted(third_party)}")
     return dict(sorted(result.items()))
 
 
@@ -254,9 +278,10 @@ def audit_dependencies(
     return {"dependencies": dependencies, "audit": raw, "architecture": architecture, **extra}
 
 
-def smoke(binary: Path, output: Path) -> dict[str, str]:
+def smoke_environment(environ: dict[str, str], *, windows: bool) -> dict[str, str]:
+    # Windows environment keys are case-insensitive, unlike a copied dict.
+    env = {name.upper(): value for name, value in environ.items()} if windows else dict(environ)
     # Do not inherit host TESSDATA_PREFIX or dynamic loader overrides.
-    env = os.environ.copy()
     for name in (
         "TESSDATA_PREFIX", "LD_LIBRARY_PATH", "LD_PRELOAD", "DYLD_LIBRARY_PATH",
         "DYLD_FALLBACK_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES",
@@ -264,14 +289,23 @@ def smoke(binary: Path, output: Path) -> dict[str, str]:
         env.pop(name, None)
     # Absolute binary, model and image paths are used. On Windows, PATH must
     # contain only system directories, not the vcpkg installation.
-    if os.name == "nt":
-        env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
+    if windows:
+        env["PATH"] = ntpath.join(env["SYSTEMROOT"], "System32")
     else:
         env["PATH"] = "/usr/bin:/bin"
     env["OMP_THREAD_LIMIT"] = "1"
+    return env
+
+
+def smoke(binary: Path, output: Path) -> dict[str, str]:
+    env = smoke_environment(os.environ.copy(), windows=os.name == "nt")
     version = checked([binary.resolve(), "--version"], env=env)
     if not version.splitlines()[0].strip().startswith(f"tesseract {TESSERACT_VERSION}"):
         raise ValueError(f"Unexpected sidecar version: {version}")
+    if not re.search(r"\bleptonica-1[.]87[.]0\b", version):
+        raise ValueError(f"Unexpected Leptonica version: {version}")
+    if re.search(r"\b(?:libjpeg|libpng|libtiff|libwebp|libgif|libopenjp2|zlib|libarchive|libcurl)\b", version, re.I):
+        raise ValueError(f"Unexpected codec or network library in version banner: {version}")
     langs = checked(
         [binary.resolve(), "--tessdata-dir", (output / "tessdata").resolve(), "--list-langs"],
         env=env,

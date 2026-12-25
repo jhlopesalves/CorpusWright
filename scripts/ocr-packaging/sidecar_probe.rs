@@ -33,7 +33,7 @@ pub fn maybe_run() -> bool {
         let stream = fs::File::create(&output)?;
         let mut child = Command::new(binary);
         child
-            .arg(image)
+            .arg("stdin")
             .arg("stdout")
             .arg("--tessdata-dir")
             .arg(data)
@@ -41,7 +41,7 @@ pub fn maybe_run() -> bool {
             .arg(lang)
             .args(["--oem", "1", "--psm", "3"])
             .env("OMP_THREAD_LIMIT", "1")
-            .stdin(Stdio::null())
+            .stdin(Stdio::from(fs::File::open(image)?))
             .stdout(Stdio::from(stream))
             .stderr(Stdio::piped());
         #[cfg(windows)]
