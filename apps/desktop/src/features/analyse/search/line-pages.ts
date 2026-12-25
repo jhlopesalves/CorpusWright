@@ -4,29 +4,35 @@
  * Only the pages in view and the two beside them are asked for. When the view moves on, the pages that
  * it left are not asked for any more, so a long scroll does not leave a queue behind it.
  */
-import type { ConcordanceResult, ConcordanceRow } from "../ipc";
+import type { ConcordanceRow } from "../ipc";
 
 const AT_ONCE = 2;
 const KEPT_PAGES = 80;
 
-export interface LinePagesOptions {
+export interface LinePage<Row> {
+  totalHits: number;
+  offset: number;
+  rows?: readonly Row[] | null;
+}
+
+export interface LinePagesOptions<Row = ConcordanceRow> {
   size: number;
-  ask(offset: number): Promise<ConcordanceResult>;
+  ask(offset: number): Promise<LinePage<Row>>;
   /** Lines arrived, from the first to the one after the last. */
   arrived(first: number, end: number): void;
   failed(message: string): void;
 }
 
-export class LinePages {
-  readonly #options: LinePagesOptions;
-  readonly #pages = new Map<number, readonly ConcordanceRow[]>();
-  readonly #asked = new Map<number, Promise<readonly ConcordanceRow[]>>();
+export class LinePages<Row = ConcordanceRow> {
+  readonly #options: LinePagesOptions<Row>;
+  readonly #pages = new Map<number, readonly Row[]>();
+  readonly #asked = new Map<number, Promise<readonly Row[]>>();
   readonly #refused = new Set<number>();
   #wanted: number[] = [];
   #total: number | null = null;
   #open = true;
 
-  constructor(options: LinePagesOptions) {
+  constructor(options: LinePagesOptions<Row>) {
     this.#options = options;
   }
 
@@ -36,17 +42,17 @@ export class LinePages {
   }
 
   /** Receive a page that another question already brought. */
-  receive(result: ConcordanceResult): void {
+  receive(result: LinePage<Row>): void {
     this.#total = result.totalHits;
     this.#keep(result.offset / this.#options.size, result.rows ?? []);
   }
 
-  peek(index: number): ConcordanceRow | null {
+  peek(index: number): Row | null {
     const { size } = this.#options;
     return this.#pages.get(Math.floor(index / size))?.[index % size] ?? null;
   }
 
-  async get(index: number): Promise<ConcordanceRow> {
+  async get(index: number): Promise<Row> {
     const page = Math.floor(index / this.#options.size);
     const rows = this.#pages.get(page) ?? await this.#ask(page);
     const row = rows[index % this.#options.size];
@@ -80,7 +86,7 @@ export class LinePages {
     }
   }
 
-  #ask(page: number): Promise<readonly ConcordanceRow[]> {
+  #ask(page: number): Promise<readonly Row[]> {
     const known = this.#asked.get(page);
     if (known) return known;
     const { size, ask, failed } = this.#options;
@@ -102,7 +108,7 @@ export class LinePages {
     return asked;
   }
 
-  #keep(page: number, rows: readonly ConcordanceRow[]): void {
+  #keep(page: number, rows: readonly Row[]): void {
     this.#pages.set(page, rows);
     for (const old of this.#pages.keys()) {
       if (this.#pages.size <= KEPT_PAGES) break;
