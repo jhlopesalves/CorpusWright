@@ -149,7 +149,7 @@ def bundled_licences(
             "file": destination.name, "bytes": len(data), "sha256": sha256(data),
         })
     notice = (
-        "CorpusWright offline OCR packaging proof\n"
+        "CorpusWright offline OCR licence notices\n"
         f"Source: https://github.com/microsoft/vcpkg/tree/{VCPKG_REVISION}\n"
         f"Tesseract: https://github.com/tesseract-ocr/tesseract/tree/{TESSERACT_VERSION}\n"
         f"Models: https://github.com/tesseract-ocr/tessdata_fast/tree/{MODEL_REVISION}\n"
@@ -373,7 +373,7 @@ def main() -> None:
     sidecar_parser.add_argument("--model-cache", type=Path)
     sidecar_parser.add_argument(
         "--max-glibc", default="2.35",
-        help="Release default 2.35 for Ubuntu 22.04; override only for local proof "
+        help="Release default 2.35 for Ubuntu 22.04; override only for local development "
              "on an explicitly recorded newer host.",
     )
     args = parser.parse_args()

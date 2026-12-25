@@ -164,3 +164,8 @@ pdf_test.pdf
 /apps/desktop/src/playground/engine/*.js
 /apps/desktop/src/playground/engine/*.wasm
 /apps/desktop/src/playground/engine/*_bg.wasm.d.ts
+
+# Native OCR release assets, staged from pinned upstream sources.
+/apps/desktop/src-tauri/binaries/
+/apps/desktop/src-tauri/resources/ocr/tessdata/
+/apps/desktop/src-tauri/resources/ocr/tesseract-notices/

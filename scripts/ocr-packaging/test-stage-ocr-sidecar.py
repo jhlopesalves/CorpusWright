@@ -17,7 +17,42 @@ prepare = module_from_spec(dependency_spec)
 dependency_spec.loader.exec_module(prepare)
 
 
+release_spec = spec_from_file_location("release_ocr", Path(__file__).with_name("install-release-ocr.py"))
+release = module_from_spec(release_spec)
+release_spec.loader.exec_module(release)
+
+
 class StageTests(unittest.TestCase):
+    def test_release_install_verifies_target_and_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payload = root / "payload"
+            payload.mkdir()
+            (payload / "tessdata").mkdir()
+            (payload / "notices").mkdir()
+
+            def put(path, content):
+                path.write_bytes(content)
+                return {"bytes":len(content), "sha256":hashlib.sha256(content).hexdigest()}
+
+            binary = {"file":"tesseract", **put(payload / "tesseract", b"binary")}
+            models = {f"{lang}.traineddata":put(payload / "tessdata" / f"{lang}.traineddata", lang.encode())
+                      for lang in release.LANGUAGES}
+            models["LICENSE"] = put(payload / "notices/tessdata-fast.txt", b"model licence")
+            (payload / "notices/README.txt").write_text("notices")
+            licence = {"file":"tesseract.txt", **put(payload / "notices/tesseract.txt", b"engine licence")}
+            audit = {"triplet":"x64-linux","binary":binary,"models":models,"packageLicences":[licence]}
+            (payload / "sidecar-audit.json").write_text(json.dumps(audit))
+            output = root / "tauri"
+            with self.assertRaisesRegex(ValueError, "target"):
+                release.install(payload, output, "x86_64-apple-darwin")
+            release.install(payload, output, "x86_64-unknown-linux-gnu")
+            self.assertEqual((output / "binaries/ocr-tesseract-x86_64-unknown-linux-gnu").read_bytes(), b"binary")
+            self.assertEqual((output/"resources/ocr/tessdata/por.traineddata").read_bytes(), b"por")
+            (payload / "tessdata/por.traineddata").write_bytes(b"bad")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                release.install(payload, output, "x86_64-unknown-linux-gnu")
+
     def test_codec_free_ports(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)

@@ -62,6 +62,20 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
     verify_resources(&ocr_dir, &udpipe_dir)?;
     corpuswright_core::sources::pdf::ocr::set_ocr_resource_dir(ocr_dir.clone())
         .map_err(|error| format!("configure installed OCR resources: {error}"))?;
+    use corpuswright_core::sources::pdf::tesseract::Tesseract;
+    use corpuswright_core::text::language::ProjectLanguage;
+    let models = [
+        ProjectLanguage::En,
+        ProjectLanguage::Pt,
+        ProjectLanguage::Fr,
+    ]
+    .into_iter()
+    .map(|language| {
+        Tesseract::bundled(language)
+            .map(|engine| engine.identity().clone())
+            .map_err(|error| format!("load installed OCR model: {error}"))
+    })
+    .collect::<Result<Vec<_>, _>>()?;
     let pdfium_path = corpuswright_core::sources::pdf::ocr::pdfium_library_path_for_dir(&ocr_dir);
     corpuswright_core::sources::pdf::ocr::init_pdfium()
         .map_err(|error| format!("load installed PDFium library: {error}"))?;
@@ -215,6 +229,7 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
         "exportedFiles": exported.files_exported,
         "pdfiumLibrary": pdfium_path,
         "ocrResourceDirectory": ocr_dir,
+        "ocrModels": models,
         "udpipeResourceDirectory": udpipe_dir,
     }))
 }
@@ -238,6 +253,9 @@ fn verify_resources(ocr_dir: &Path, udpipe_dir: &Path) -> Result<(), String> {
         ocr_dir.join(pdfium),
         ocr_dir.join("text-detection.rten"),
         ocr_dir.join("text-recognition.rten"),
+        ocr_dir.join("tessdata/eng.traineddata"),
+        ocr_dir.join("tessdata/por.traineddata"),
+        ocr_dir.join("tessdata/fra.traineddata"),
         udpipe_dir.join("english-ud-2.1-20180111.udpipe"),
     ] {
         if !path.is_file() {

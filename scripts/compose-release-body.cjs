@@ -14,6 +14,7 @@ const EXPECTED_MATRIX = new Map([
     "Windows NSIS",
     {
       runner: "windows-latest",
+      ocrTriplet: "x64-windows-static",
       rustTargets: "x86_64-pc-windows-msvc",
       pdfiumPlatform: "windows-x64",
       args: "--bundles nsis",
@@ -26,7 +27,8 @@ const EXPECTED_MATRIX = new Map([
   [
     "macOS Intel DMG",
     {
-      runner: "macos-latest",
+      runner: "macos-15-intel",
+      ocrTriplet: "x64-osx",
       rustTargets: "x86_64-apple-darwin",
       pdfiumPlatform: "macos-x64",
       args: "--target x86_64-apple-darwin --bundles dmg",
@@ -39,7 +41,8 @@ const EXPECTED_MATRIX = new Map([
   [
     "macOS Apple Silicon DMG",
     {
-      runner: "macos-latest",
+      runner: "macos-15",
+      ocrTriplet: "arm64-osx",
       rustTargets: "aarch64-apple-darwin",
       pdfiumPlatform: "macos-arm64",
       args: "--target aarch64-apple-darwin --bundles dmg",
@@ -53,6 +56,7 @@ const EXPECTED_MATRIX = new Map([
     "Linux x86_64 Debian",
     {
       runner: "ubuntu-22.04",
+      ocrTriplet: "x64-linux",
       rustTargets: "x86_64-unknown-linux-gnu",
       pdfiumPlatform: "linux-x64",
       args: "--bundles deb",
@@ -77,7 +81,7 @@ function parseReleaseMatrixAssets(workflowText = readWorkflow(".github/workflows
   }
 
   const blockPattern =
-    /^\s*-\s+label:\s*(?<label>[^\r\n]+)\r?\n\s+platform:\s*(?<runner>[^\r\n]+)\r?\n\s+rust-targets:\s*(?<rustTargets>[^\r\n]+)\r?\n\s+pdfium_platform:\s*(?<pdfiumPlatform>[^\r\n]+)\r?\n\s+args:\s*(?<args>[^\r\n]+)\s*$/gm;
+    /^\s*-\s+label:\s*(?<label>[^\r\n]+)\r?\n\s+platform:\s*(?<runner>[^\r\n]+)\r?\n\s+ocr-triplet:\s*(?<ocrTriplet>[^\r\n]+)\r?\n\s+rust-targets:\s*(?<rustTargets>[^\r\n]+)\r?\n\s+pdfium_platform:\s*(?<pdfiumPlatform>[^\r\n]+)\r?\n\s+args:\s*(?<args>[^\r\n]+)\s*$/gm;
   const blocks = [...workflowText.matchAll(blockPattern)];
   if (blocks.length !== EXPECTED_MATRIX.size) {
     throw new Error(
@@ -90,6 +94,7 @@ function parseReleaseMatrixAssets(workflowText = readWorkflow(".github/workflows
   for (const match of blocks) {
     const label = match.groups.label.trim();
     const runner = match.groups.runner.trim();
+    const ocrTriplet = match.groups.ocrTriplet.trim();
     const rustTargets = match.groups.rustTargets.trim();
     const pdfiumPlatform = match.groups.pdfiumPlatform.trim();
     const args = match.groups.args.trim();
@@ -105,6 +110,7 @@ function parseReleaseMatrixAssets(workflowText = readWorkflow(".github/workflows
     }
     if (
       runner !== expected.runner ||
+      ocrTriplet !== expected.ocrTriplet ||
       rustTargets !== expected.rustTargets ||
       pdfiumPlatform !== expected.pdfiumPlatform ||
       args !== expected.args

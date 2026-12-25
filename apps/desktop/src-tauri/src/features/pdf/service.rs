@@ -10,6 +10,7 @@ use corpuswright_core::preparation::cleaning::{
 };
 use corpuswright_core::project::sources::{ProjectSourceExtractionRoute, ProjectSourcePdfProfile};
 use corpuswright_core::sources::cache::{CacheEntry, ExtractionCache};
+use corpuswright_core::sources::pdf::tesseract::{OcrModelIdentity, OcrWordConfidence, Tesseract};
 use corpuswright_core::sources::pdf::{
     PdfExtractionOptions, PdfPageRangeResult, extract_pdf_page_range, pdf_page_count,
 };
@@ -57,9 +58,18 @@ pub(crate) struct PdfIntakePageTiming {
     render_clamped: bool,
 }
 
+/// Recognition metadata is kept with the raw text, never presented as cleaned-text offsets.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub(crate) struct MaterializedPageOcr {
+    pub(crate) page_index: usize,
+    pub(crate) identity: OcrModelIdentity,
+    pub(crate) words: Vec<OcrWordConfidence>,
+}
+
 pub(crate) struct MaterializedOcrPage {
     page_index: usize,
     text: Option<String>,
+    metadata: Option<MaterializedPageOcr>,
     timing: PdfIntakePageTiming,
 }
 
@@ -417,8 +427,61 @@ pub(crate) fn extract_materialized_ocr_page(
     bytes: &[u8],
     page_index: usize,
     options: PdfExtractionOptions,
+    engine: Option<&Tesseract>,
+    cancel: &AtomicBool,
 ) -> Result<MaterializedOcrPage, String> {
     let page_started_at = Instant::now();
+    if let Some(engine) = engine {
+        let page = match engine.recognise_pdf_page(bytes, page_index, options.ocr_quality, cancel) {
+            Ok(page) => page,
+            Err(_) if cancel.load(Ordering::Relaxed) => {
+                return Err(pdf_intake_cancelled_message());
+            }
+            Err(error) => {
+                return Ok(MaterializedOcrPage {
+                    page_index,
+                    text: None,
+                    metadata: None,
+                    timing: PdfIntakePageTiming {
+                        page_number: page_index + 1,
+                        page_total_ms: duration_ms(page_started_at.elapsed()),
+                        postprocess_ms: 0,
+                        chars_extracted: 0,
+                        warnings: vec![format!(
+                            "Page {} extraction failed during materialisation: {}",
+                            page_index + 1,
+                            error
+                        )],
+                        render_clamped: false,
+                    },
+                });
+            }
+        };
+        let render_clamped = page.render_warning.is_some();
+        let mut warnings = page.render_warning.into_iter().collect::<Vec<_>>();
+        let text = page.recognition.text.trim().to_owned();
+        let chars_extracted = text.chars().count();
+        if text.is_empty() {
+            warnings.push(format!("OCR produced no text for page {}.", page_index + 1));
+        }
+        return Ok(MaterializedOcrPage {
+            page_index,
+            text: (!text.is_empty()).then_some(text),
+            metadata: Some(MaterializedPageOcr {
+                page_index,
+                identity: page.recognition.identity,
+                words: page.recognition.words,
+            }),
+            timing: PdfIntakePageTiming {
+                page_number: page_index + 1,
+                page_total_ms: duration_ms(page_started_at.elapsed()),
+                postprocess_ms: 0,
+                chars_extracted,
+                warnings,
+                render_clamped,
+            },
+        });
+    }
     let result = extract_pdf_page_range(bytes, page_index, 1, options, None)
         .map_err(|error| format!("PDF materialisation failed: {error}"))?;
     let mut warnings = result.warnings;
@@ -462,6 +525,7 @@ pub(crate) fn extract_materialized_ocr_page(
     Ok(MaterializedOcrPage {
         page_index,
         text,
+        metadata: None,
         timing: PdfIntakePageTiming {
             page_number,
             page_total_ms: duration_ms(page_started_at.elapsed()),
@@ -484,7 +548,8 @@ pub(crate) fn materialize_force_ocr_pdf(
     cleaning_config: &CleaningConfig,
     cache: &ExtractionCache,
     cancel: &AtomicBool,
-) -> Result<CacheEntry, String> {
+    engine: Option<&Tesseract>,
+) -> Result<(CacheEntry, Vec<MaterializedPageOcr>), String> {
     let method = pdf_intake_method_label(options);
     let bytes = std::fs::read(&record.source_path)
         .map_err(|error| format!("Failed to read PDF: {error}"))?;
@@ -499,6 +564,7 @@ pub(crate) fn materialize_force_ocr_pdf(
         .map_err(|error| format!("Failed to configure OCR workers: {error}"))?;
 
     let mut page_texts = Vec::with_capacity(total_pages);
+    let mut ocr_metadata = Vec::with_capacity(total_pages);
     let mut warnings = Vec::new();
     let mut timings = Vec::with_capacity(total_pages);
     let mut latest_warning = None;
@@ -537,7 +603,9 @@ pub(crate) fn materialize_force_ocr_pdf(
         let mut batch_results = pool.install(|| {
             (next_page_index..batch_end)
                 .into_par_iter()
-                .map(|page_index| extract_materialized_ocr_page(&bytes, page_index, options))
+                .map(|page_index| {
+                    extract_materialized_ocr_page(&bytes, page_index, options, engine, cancel)
+                })
                 .collect::<Result<Vec<_>, _>>()
         })?;
         batch_results.sort_by_key(|page| page.page_index);
@@ -547,6 +615,9 @@ pub(crate) fn materialize_force_ocr_pdf(
                 latest_warning = Some(page_warning);
             }
             page_texts.push(page_result.text.unwrap_or_default());
+            if let Some(metadata) = page_result.metadata {
+                ocr_metadata.push(metadata);
+            }
             let page_warnings = page_result.timing.warnings.clone();
             warnings.extend(page_warnings);
             timings.push(page_result.timing);
@@ -624,7 +695,7 @@ pub(crate) fn materialize_force_ocr_pdf(
         latest_warning,
     );
 
-    Ok(entry)
+    Ok((entry, ocr_metadata))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -637,7 +708,8 @@ pub(crate) fn materialize_pdf_record(
     cleaning_config: &CleaningConfig,
     cache: &ExtractionCache,
     cancel: &AtomicBool,
-) -> Result<CacheEntry, String> {
+    engine: Option<&Tesseract>,
+) -> Result<(CacheEntry, Vec<MaterializedPageOcr>), String> {
     let options =
         PdfExtractionOptions::raw_from_record_and_cleaning_config(record, cleaning_config);
     if options.text_source == PdfTextSource::ForceOcr {
@@ -651,6 +723,7 @@ pub(crate) fn materialize_pdf_record(
             cleaning_config,
             cache,
             cancel,
+            engine,
         );
     }
 
@@ -708,7 +781,7 @@ pub(crate) fn materialize_pdf_record(
         return Err(pdf_intake_cancelled_message());
     }
 
-    Ok(entry)
+    Ok((entry, Vec::new()))
 }
 
 pub(crate) fn pdf_page_range_cache_key(
