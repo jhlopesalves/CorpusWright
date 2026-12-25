@@ -23,7 +23,7 @@ Cleaning changes the text that is counted. CorpusWright keeps the preparation, t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/text-path-dark.svg">
-  <img src="docs/assets/pictures/text-path-light.svg" width="100%" alt="Source files give the original text, by extraction or OCR. Exclusions and cleaning rules give the processed text, which supplies Corpus, Words and Search. A dashed arrow returns from Search to the processed text.">
+  <img src="docs/assets/pictures/text-path-light.svg" width="100%" alt="Source files give the original text, by extraction or OCR. Exclusions and cleaning rules give the processed text, which supplies Corpus, Words, Search and N-grams. A dashed arrow returns from Search and N-grams to the processed text.">
 </picture>
 
 <sub>From the source files to the analysis. Dashed arrow: each concordance line opens a longer passage of its text.</sub>
@@ -32,7 +32,7 @@ Cleaning changes the text that is counted. CorpusWright keeps the preparation, t
 
 The [Playground](https://jhlopesalves.com/CorpusWright/playground/) opens built-in corpora in the browser, without an account or an installation. Its page lists them, with the contents, the size, the source, the licence and the citation of each. Some licences exclude commercial use.
 
-It is CorpusWright itself: the same core and the same Corpus, Words and Search. Each corpus has its map of frequency and dispersion, its frequency list by word, lemma, part of speech or stem, and its concordance lines and collocates.
+It is CorpusWright itself: the same core and the same Corpus, Words, Search and N-grams. Each corpus has its map of frequency and dispersion, its frequency list by word, lemma, part of speech or stem, and its concordance lines, collocates and recurrent sequences.
 
 <a href="https://jhlopesalves.com/CorpusWright/playground/#machado/search/olhos/lines"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/playground-dark.webp">
@@ -47,7 +47,7 @@ Plain text, HTML and Word files from the computer can also be opened, up to 30 M
 
 Text, HTML, Word and PDF files, with OCR for scanned pages. Repeated passages are listed as candidates for exclusion, and each cleaning rule shows the lines it affects. Source files are never modified, and corpus files are processed on the computer.
 
-OCR does not recognise accented letters: scanned texts in Portuguese and French are extracted with errors in every word that has an accent.
+OCR reads English, Portuguese and French, on the computer. It may replace an old or unusual spelling with a modern one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/prepare-dark.webp">
@@ -65,11 +65,11 @@ Text length, vocabulary, frequency and dispersion of the whole corpus, and the s
 
 ### Words
 
-Frequency list by word, lemma, part of speech or stem, with range, Gries's DP and the rate in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.
+Frequency list by word, lemma, part of speech or stem, with range, Gries's DP and the occurrences in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/words-dark.webp">
-  <img src="docs/assets/pictures/words-light.webp" width="100%" alt="The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and rate by subcorpus.">
+  <img src="docs/assets/pictures/words-light.webp" width="100%" alt="The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and occurrences by subcorpus.">
 </picture>
 
 ### Search
@@ -81,9 +81,16 @@ Concordance lines for a word or phrase, sorted by left or right context. Colloca
   <img src="docs/assets/pictures/search-light.webp" width="100%" alt="Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings.">
 </picture>
 
-### Planned
+### N-grams
 
-**N-grams.** Recurrent sequences of words, by frequency and dispersion.
+Up to six words or phrases compared by frequency, with 95% confidence intervals, by dispersion and by neighbouring words. Without a query, the recurrent sequences of two to five words.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/ngrams-dark.webp">
+  <img src="docs/assets/pictures/ngrams-light.webp" width="100%" alt="Kind of and sort of compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens.">
+</picture>
+
+### Planned
 
 **Export.** Frequency lists, collocates and concordance lines, with the record of the analysis.
 
@@ -94,6 +101,7 @@ Concordance lines for a word or phrase, sorted by left or right context. Colloca
 | Dispersion | Unnormalised deviation of proportions | Gries, 2008; Lijffijt & Gries, 2012 |
 | Lexical diversity | Moving-average type-token ratio and measure of textual lexical diversity | Covington & McFall, 2010; McCarthy & Jarvis, 2010 |
 | Collocation | Association within a context window | Evert, 2008; Hardie, 2014 |
+| N-grams | Confidence intervals from the variation between texts, and association between adjacent words | Evert, 2006; Williams, 2000; Rychlý, 2008 |
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |
 | Vocabulary | Frequency spectrum, rank and frequency, and vocabulary growth over all orders of the texts | Baayen, 2001; Clauset, Shalizi & Newman, 2009; Colwell, Mao & Chang, 2004 |
 
@@ -105,8 +113,8 @@ CorpusWright is in public beta. Interfaces, project formats and behaviour may ch
 
 | System | Package |
 | :--- | :--- |
-| macOS on Apple silicon | `.dmg` |
-| macOS on Intel | `.dmg` |
+| macOS 10.15 or later, on Apple silicon | `.dmg` |
+| macOS 10.15 or later, on Intel | `.dmg` |
 | Windows x64 | `.exe` |
 | Ubuntu 22.04 and 24.04, x86_64 | `.deb` |
 
