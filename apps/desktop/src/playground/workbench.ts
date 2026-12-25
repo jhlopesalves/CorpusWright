@@ -16,6 +16,7 @@ import { queryDocumentGroups, type CorpusOverview, type ConcordanceExpansionResu
 import { TextChoice } from "../features/analyse/scope/choice";
 import { ScopeControl } from "../features/analyse/scope/control";
 import type { AnnotationScreenState } from "../features/analyse/annotation/control";
+import type { KeynessLocation } from "../features/analyse/keyness/screen";
 import type { Unit } from "../features/analyse/words/lists";
 import type { Corpus, Credit } from "./catalogue";
 import { mb, readCatalogue } from "./catalogue";
@@ -42,6 +43,7 @@ let changingRoute = false;
 let own = false;
 let savedSearch = {query:"",tab:"lines"};
 let savedWords = "types";
+let savedKeyness: KeynessLocation | undefined;
 let savedNgrams = {query:"",tab:"sequences"};
 let ready = false;
 type CorpusGroup = "en" | "pt";
@@ -58,18 +60,22 @@ const choice = new TextChoice();
 const state = () => ({overview:corpus,config,stale:false,building,progress:null,notice});
 const build = () => ({config, corpusVersion:1, language, ask:<T>(question:()=>Promise<T>)=>question()});
 function post(message: unknown) { window.parent.postMessage(message, location.origin); }
-function locationChanged(next: Route) {
-  route = next.view==="ngrams"?next:{...next,group:undefined};
+function locationChanged(next: Route, replace=false, silent=false) {
+  route = {...next,group:next.view==="ngrams"?next.group:undefined,
+    keyness:next.view==="words"&&next.tab==="keyWords"?next.keyness:undefined};
   next=route;
   if(next.view!=="ngrams"&&(group||groupLoading)){void clearGroup();ngramsRun++;}
   updateScope();
   if(next.view==="search")savedSearch={query:next.query,tab:next.tab};
   if(next.view==="ngrams")savedNgrams={query:next.query,tab:next.tab};
-  if(next.view==="words")savedWords=next.tab||"types";
-  if (!changingRoute) post({kind:"route",route:next});
+  if(next.view==="words"){
+    savedWords=next.tab||"types";
+    if(next.tab==="keyWords"&&next.keyness)savedKeyness=next.keyness;
+  }
+  if (!changingRoute&&!silent) post({kind:"route",route:next,replace});
 }
 function openView(view: View) {
-  locationChanged({...route,view,query:view==="search"?savedSearch.query:view==="ngrams"?savedNgrams.query:"",tab:view==="search"?savedSearch.tab:view==="words"?savedWords:view==="ngrams"?savedNgrams.tab:""});
+  locationChanged({...route,view,query:view==="search"?savedSearch.query:view==="ngrams"?savedNgrams.query:"",tab:view==="search"?savedSearch.tab:view==="words"?savedWords:view==="ngrams"?savedNgrams.tab:"",keyness:view==="words"&&savedWords==="keyWords"?savedKeyness:undefined});
   render();
 }
 function searchFor(query:string, caseSensitive=false) {
@@ -103,8 +109,11 @@ const corpusScreen=new CorpusScreen(dom.corpusView,{build:()=>post({kind:"close"
 const wordsScreen=new WordsScreen(dom.wordsView,{
   build:()=>post({kind:"close"}),search:searchFor,annotate:()=>void loadAnnotation(),
   unitChanged(unit){
-    locationChanged({...route,view:"words",query:"",tab:unit});
+    locationChanged({...route,view:"words",query:"",tab:unit,keyness:unit==="keyWords"?savedKeyness:undefined},false,unit==="keyWords");
     if(unit==="lemmas"||unit==="partsOfSpeech") void loadAnnotation();
+  },
+  keynessLocation(keyness,replace){
+    if(route.view==="words"&&route.tab==="keyWords")locationChanged({...route,keyness},replace);
   }
 });
 const searchScreen=new SearchScreen(dom.searchView,{
@@ -124,7 +133,7 @@ const ngramsScreen=new NgramsScreen(dom.ngramsView,{
   }
 });
 function updateScope() {
-  dom.scopeAnchor.hidden=choice.documentCount<2 ||
+  dom.scopeAnchor.hidden=choice.documentCount<2 || (route.view==="words"&&route.tab==="keyWords") ||
     (route.view==="ngrams"&&!!route.query.trim()&&!!group&&group!==language);
   if(dom.scopeAnchor.hidden) scopeControl.close();
 }
@@ -308,14 +317,20 @@ function applyRoute(next: Route) {
     else if(group||groupLoading){void clearGroup();ngramsRun++;}
     if(next.view==="ngrams") ngramsScreen.setQuery(next.query,ngramsTab(next.tab));
     if(next.view==="search") searchScreen.search(next.query,false,["lines","collocates","dispersion"].includes(next.tab)?next.tab as Tab:"lines");
-    if(next.view==="words"&&["types","lemmas","partsOfSpeech","stems"].includes(next.tab)) wordsScreen.select(next.tab as Unit);
+    if(next.view==="words"){
+      savedWords=next.tab||"types";
+      if(next.tab==="keyWords"){savedKeyness=next.keyness;wordsScreen.restoreKeyness(next.keyness??null);}
+      else wordsScreen.select(["types","lemmas","partsOfSpeech","stems"].includes(next.tab)?next.tab as Unit:"types");
+    }
     render();
     if(next.view==="words"&&(next.tab==="lemmas"||next.tab==="partsOfSpeech")) void loadAnnotation();
   } finally {changingRoute=false;}
+  if(format(route)!==format(next))post({kind:"route",route,replace:true});
 }
 async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
   operation?.abort(); operation=new AbortController(); const signal=operation.signal;
   lemmaDownload?.abort(); lemmas="missing";
+  wordsScreen.reset();savedWords="types";savedKeyness=undefined;
   own=false;item=selected;name=selected.name;language=selected.language;ready=false;route={...initial(item.id)};
   available=catalogue;menuKey="";creditsByCorpus.clear();
   building=true;render();
@@ -343,6 +358,7 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
 }
 
 async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;bytes:ArrayBuffer}>;rejected:string[];route:Route}){
+  wordsScreen.reset();savedWords="types";savedKeyness=undefined;
   own=true;item=null;name="Texts from this computer";language=data.language;route=initial("local");ready=false;building=true;
   document.documentElement.dataset.ownTexts="true";
   document.getElementById("playground-close")!.textContent="Texts from this computer";
