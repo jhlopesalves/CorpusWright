@@ -1,11 +1,12 @@
 /** Browser checks of staged files. A private benchmark can supply real packages instead of fixtures. */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { readFile, stat, mkdir, writeFile } from "node:fs/promises";
+import { readFile, stat, mkdir, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { resolve, extname, join, sep } from "node:path";
 import { performance } from "node:perf_hooks";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { tmpdir } from "node:os";
 
 const [stage, output] = process.argv.slice(2).map(v => resolve(v));
 const { chromium, firefox, webkit } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
@@ -313,6 +314,49 @@ try {
         await shot(page,"own-texts-dark-390");
         await frame(page).locator("#theme-toggle").click();
         await shot(page,"own-texts-light-390");
+      }
+      await frame(page).locator('[data-view="words"]').click();
+      await frame(page).getByRole("tab",{name:"Key words",exact:true}).click();
+      await frame(page).getByText("Key words compares two groups of texts. This corpus has no subcorpora.",{exact:true}).waitFor();
+      assert.deepEqual(requests.slice(selected),[]);
+      await page.reload();
+      await page.locator("#playground-frame").waitFor({state:"detached"});
+      // An invented, unannotated local project with two groups of five texts.
+      const localDirectory=await mkdtemp(join(tmpdir(),"cw-keywords-"));
+      try {
+        for(const side of ["a","b"]){
+          await mkdir(join(localDirectory,side));
+          for(let i=0;i<5;i++)await writeFile(join(localDirectory,side,i+".txt"),
+            (side==="a"?"yes alpha common the ":"no beta common the ").repeat(20+i));
+        }
+        await page.getByRole("tab",{name:"Texts from this computer"}).click();
+        await page.locator('[data-own-language="en"]').click();
+        await page.locator("#own-folder-button:not([disabled])").waitFor({timeout:120000});
+        const startLocal=requests.length;
+        await page.locator("#own-folder").setInputFiles(localDirectory);
+        await opened(page);
+        const k=frame(page);
+        await k.locator('[data-view="words"]').click();
+        await k.getByRole("tab",{name:"Key words",exact:true}).click();
+        await k.locator(".key-caption").filter({hasText:/key words among/}).waitFor({timeout:120000});
+        await k.locator(".key-tools").getByRole("button",{name:"Table",exact:true}).click();
+        await k.locator("tr[data-key-row]").first().waitFor();
+        const word=await k.locator("tr[data-key-row]").first().getAttribute("data-key-row");
+        await k.locator("tr[data-key-row]").first().locator("button").click();
+        await k.locator(".key-summary h2").filter({hasText:word}).waitFor();
+        await k.locator(".key-tools").getByRole("button",{name:"Estimates",exact:true}).click();
+        await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
+        // Change the groups and view, then restore the previous comparison.
+        const old=page.url();
+        await k.getByRole("combobox",{name:"Group",exact:true}).selectOption({label:"b"});
+        await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
+        await page.waitForURL(url=>url.href!==old);
+        await page.goBack();
+        await k.getByRole("combobox",{name:"Group",exact:true}).locator("option:checked").filter({hasText:/^a$/}).waitFor();
+        await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
+        assert.deepEqual(requests.slice(startLocal),[]);
+      } finally {
+        await rm(localDirectory,{recursive:true,force:true});
       }
       await page.reload();
       await page.locator("#playground-frame").waitFor({state:"detached"});
