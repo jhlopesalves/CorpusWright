@@ -346,61 +346,117 @@ fn row(word: &Word, split: &Split<'_>, lang: StopwordLanguage) -> (KeynessRow, s
 }
 
 /// Compare all eligible types, then correct and shrink over that same family.
+pub struct KeynessWork {
+    prepared: Prepared,
+    language: StopwordLanguage,
+    rows: Vec<KeynessRow>,
+    estimates: Vec<shrink::Estimate>,
+    finished: bool,
+}
+
+impl KeynessWork {
+    pub fn new(
+        corpus: &AnalysisCorpus,
+        query: &KeynessQuery,
+        cancel: &CancellationToken,
+    ) -> Result<Self, String> {
+        let prepared = Prepared::new(corpus, query, cancel)?;
+        let capacity = prepared.words.len();
+        Ok(Self {
+            prepared,
+            language: StopwordLanguage::from_subtag(query.language.as_deref()),
+            rows: Vec::with_capacity(capacity),
+            estimates: Vec::with_capacity(capacity),
+            finished: false,
+        })
+    }
+
+    /// Evaluate a bounded batch of types. Apply correction and shrinkage to the complete set.
+    pub fn step(
+        &mut self,
+        limit: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Option<KeynessResult>, String> {
+        if cancel.is_cancelled() {
+            return Err("Key words request was cancelled.".into());
+        }
+        if self.finished {
+            return Err("The Key words comparison has finished.".into());
+        }
+        let prepared = &self.prepared;
+        let split = Split::new(&prepared.lengths, &prepared.a);
+        let start = self.rows.len();
+        let end = start.saturating_add(limit.max(1)).min(prepared.words.len());
+        let calculate = |word: &Word| {
+            if cancel.is_cancelled() {
+                Err("Key words request was cancelled.".to_string())
+            } else {
+                Ok(row(word, &split, self.language))
+            }
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let results: Result<Vec<_>, _> = {
+            use rayon::prelude::*;
+            prepared.words[start..end]
+                .par_iter()
+                .map(calculate)
+                .collect()
+        };
+        #[cfg(target_arch = "wasm32")]
+        let results: Result<Vec<_>, _> = prepared.words[start..end].iter().map(calculate).collect();
+        for (row, estimate) in results? {
+            self.rows.push(row);
+            self.estimates.push(estimate);
+        }
+        if end < prepared.words.len() {
+            return Ok(None);
+        }
+        self.finished = true;
+        let mut rows = std::mem::take(&mut self.rows);
+        let estimates = std::mem::take(&mut self.estimates);
+        let adjusted = model::adjust(
+            &rows
+                .iter()
+                .map(|r| model::p_value(r.evidence))
+                .collect::<Vec<_>>(),
+        );
+        let posterior = shrink::shrink(&estimates);
+        for ((r, p), s) in rows.iter_mut().zip(adjusted).zip(posterior) {
+            r.adjusted_p = p;
+            r.is_key = p < KEY_THRESHOLD;
+            r.shrunken = s.mean;
+            r.shrunken_low = s.low;
+            r.shrunken_high = s.high;
+        }
+        if cancel.is_cancelled() {
+            return Err("Key words request was cancelled.".into());
+        }
+        rows.sort_unstable_by(|a, b| {
+            b.evidence
+                .total_cmp(&a.evidence)
+                .then_with(|| {
+                    (b.a.occurrences + b.b.occurrences).cmp(&(a.a.occurrences + a.b.occurrences))
+                })
+                .then_with(|| a.word.cmp(&b.word))
+        });
+        Ok(Some(KeynessResult {
+            a: split.a,
+            b: split.b,
+            words_compared: rows.len(),
+            key_words: rows.iter().filter(|r| r.is_key).count(),
+            rows,
+        }))
+    }
+}
+
 pub fn query_keyness(
     corpus: &AnalysisCorpus,
     query: &KeynessQuery,
     cancel: &CancellationToken,
 ) -> Result<KeynessResult, String> {
-    let prepared = Prepared::new(corpus, query, cancel)?;
-    let split = Split::new(&prepared.lengths, &prepared.a);
-    let lang = StopwordLanguage::from_subtag(query.language.as_deref());
-    let calculate = |word: &Word| {
-        if cancel.is_cancelled() {
-            Err("Key words request was cancelled.".to_string())
-        } else {
-            Ok(row(word, &split, lang))
-        }
-    };
-    #[cfg(not(target_arch = "wasm32"))]
-    let results: Result<Vec<_>, _> = {
-        use rayon::prelude::*;
-        prepared.words.par_iter().map(calculate).collect()
-    };
-    #[cfg(target_arch = "wasm32")]
-    let results: Result<Vec<_>, _> = prepared.words.iter().map(calculate).collect();
-    let (mut rows, estimates): (Vec<_>, Vec<_>) = results?.into_iter().unzip();
-    let adjusted = model::adjust(
-        &rows
-            .iter()
-            .map(|r| model::p_value(r.evidence))
-            .collect::<Vec<_>>(),
-    );
-    let posterior = shrink::shrink(&estimates);
-    for ((r, p), s) in rows.iter_mut().zip(adjusted).zip(posterior) {
-        r.adjusted_p = p;
-        r.is_key = p < KEY_THRESHOLD;
-        r.shrunken = s.mean;
-        r.shrunken_low = s.low;
-        r.shrunken_high = s.high;
-    }
-    if cancel.is_cancelled() {
-        return Err("Key words request was cancelled.".into());
-    }
-    rows.sort_unstable_by(|a, b| {
-        b.evidence
-            .total_cmp(&a.evidence)
-            .then_with(|| {
-                (b.a.occurrences + b.b.occurrences).cmp(&(a.a.occurrences + a.b.occurrences))
-            })
-            .then_with(|| a.word.cmp(&b.word))
-    });
-    Ok(KeynessResult {
-        a: split.a,
-        b: split.b,
-        words_compared: rows.len(),
-        key_words: rows.iter().filter(|r| r.is_key).count(),
-        rows,
-    })
+    KeynessWork::new(corpus, query, cancel)?
+        .step(usize::MAX, cancel)?
+        .ok_or_else(|| "Key words comparison did not finish.".to_string())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -847,6 +903,21 @@ mod tests {
             chance,
             query_keyness_chance(&corpus, &query, &cancel).unwrap()
         );
+        let mut stepped_summary = KeynessWork::new(&corpus, &query, &cancel).unwrap();
+        let mut summary_steps = 0;
+        let incremental_summary = loop {
+            summary_steps += 1;
+            if let Some(answer) = stepped_summary.step(1, &cancel).unwrap() {
+                break answer;
+            }
+        };
+        assert!(summary_steps > 1);
+        assert_eq!(incremental_summary, result);
+        let mut stopped_summary = KeynessWork::new(&corpus, &query, &cancel).unwrap();
+        assert_eq!(stopped_summary.step(1, &cancel).unwrap(), None);
+        let stop = CancellationToken::new();
+        stop.cancel();
+        assert!(stopped_summary.step(1, &stop).is_err());
         let mut stepped = KeynessChanceWork::new(&corpus, &query, &cancel).unwrap();
         let mut steps = 0;
         let incremental = loop {

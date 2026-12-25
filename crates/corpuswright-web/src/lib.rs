@@ -58,6 +58,7 @@ pub struct Workspace {
     sources: Vec<Source>,
     corpus: Option<AnalysisCorpus>,
     keyness_chance: Option<KeynessChanceWork>,
+    keyness_work: Option<KeynessWork>,
     documents: Vec<ConcordanceDocument>,
     search: ConcordanceSearchContext,
     corpus_version: Option<u64>,
@@ -94,6 +95,7 @@ impl Workspace {
             sources: Vec::new(),
             corpus: None,
             keyness_chance: None,
+            keyness_work: None,
             documents: Vec::new(),
             search: ConcordanceSearchContext::default(),
             corpus_version: None,
@@ -243,6 +245,7 @@ impl Workspace {
             sources,
             corpus: None,
             keyness_chance: None,
+            keyness_work: None,
             documents: Vec::new(),
             search: ConcordanceSearchContext::default(),
             corpus_version: None,
@@ -543,6 +546,7 @@ impl Workspace {
     pub fn command(&mut self, name: &str, args: &Value, built_at: &str) -> Result<Value, String> {
         if name == "build_analysis_corpus_command" {
             self.keyness_chance = None;
+            self.keyness_work = None;
             return self.build(argument(args, "request")?, built_at.into());
         }
         if name == "parse_ngrams_input_command" {
@@ -574,7 +578,19 @@ impl Workspace {
         }
         if name == "cancel_keyness_command" {
             self.keyness_chance = None;
+            self.keyness_work = None;
             return Ok(Value::Null);
+        }
+        if name == "step_keyness" {
+            let work = self
+                .keyness_work
+                .as_mut()
+                .ok_or("No Key words comparison is running.")?;
+            let result = work.step(256, &CancellationToken::new())?;
+            if result.is_some() {
+                self.keyness_work = None;
+            }
+            return value(result);
         }
         if name == "step_keyness_chance" {
             let work = self
@@ -587,8 +603,9 @@ impl Workspace {
             }
             return value(result);
         }
-        if name == "query_keyness_command" {
+        if name == "query_keyness_command" || name == "begin_keyness" {
             self.keyness_chance = None;
+            self.keyness_work = None;
         }
         if let Some(version) = args.get("corpusVersion")
             && version.as_u64() != self.corpus_version
@@ -623,6 +640,14 @@ impl Workspace {
                 argument(args, "minimumFrequency")?,
             )),
             "query_document_groups_command" => value(query_document_groups(corpus)),
+            "begin_keyness" => {
+                self.keyness_work = Some(KeynessWork::new(
+                    corpus,
+                    &argument(args, "query")?,
+                    &cancellation,
+                )?);
+                Ok(Value::Null)
+            }
             "query_keyness_command" => value(query_keyness(
                 corpus,
                 &argument(args, "query")?,

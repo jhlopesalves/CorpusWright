@@ -1,7 +1,7 @@
 import init, { BrowserWorkspace } from "virtual:corpuswright-wasm";
 let workspace: BrowserWorkspace | undefined;
 let ready: Promise<unknown> | undefined;
-let chanceGeneration = 0;
+let keynessGeneration = 0;
 const yieldToWorker = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 function commandOf(name: string, args: Record<string, unknown>) {
   if (!workspace) throw Error("No corpus is open.");
@@ -16,15 +16,16 @@ scope.onmessage = async ({ data }) => {
     await ready;
     let answer: unknown;
     if (["loadPackage", "loadFiles", "build_analysis_corpus_command", "query_keyness_command", "cancel_keyness_command"].includes(command)) {
-      chanceGeneration++;
+      keynessGeneration++;
     }
-    if (command === "query_keyness_chance_command") {
-      const generation = ++chanceGeneration;
-      commandOf("begin_keyness_chance", args);
-      while (generation === chanceGeneration) {
+    if (command === "query_keyness_chance_command" || command === "query_keyness_command") {
+      const generation = ++keynessGeneration;
+      const chance = command === "query_keyness_chance_command";
+      commandOf(chance ? "begin_keyness_chance" : "begin_keyness", args);
+      while (generation === keynessGeneration) {
         const until = performance.now() + 12;
         do {
-          answer = commandOf("step_keyness_chance", {});
+          answer = commandOf(chance ? "step_keyness_chance" : "step_keyness", {});
           if (answer !== null) {
             scope.postMessage({id, answer});
             return;
