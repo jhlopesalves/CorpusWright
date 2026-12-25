@@ -104,6 +104,9 @@ type FigureAnswer = NgramsPlacesResult | NgramsTimeResult | NgramsNeighboursResu
 const isFigure = (tab: NgramsTab): boolean => ["frequency", "dispersion", "time", "neighbours"].includes(tab);
 const validQueries=(summary:NgramsSummaryResult):number[]=>summary.queries.flatMap((q,i)=>q.requiresAnnotation||q.invalidReason||q.noMatchingSubcorpus?[]:[i]);
 
+const plural = (count: number, name: string): string => `${number(count)} ${name}${count === 1 ? "" : "s"}`;
+const signed = (value: number): string => `${value < 0 ? "−" : "+"}${Math.abs(value).toFixed(1)}`;
+
 export class NgramsScreen {
   readonly #states: AnalysisStates;
   readonly #actions: NgramsActions;
@@ -399,7 +402,7 @@ class NgramsPage {
     switch (this.#settings.tab) {
       case "frequency": drawing = frequency(summary,width,this.#settings.measure==="rate"); caption = this.#settings.measure==="rate" ? "Occurrences per million tokens, with 95% intervals." : "Texts with the phrase, as a share of the texts."; break;
       case "dispersion": if (this.#data && "series" in this.#data) { drawing=dispersion(summary,this.#data,width); caption="Each mark gives a place in the corpus."; } break;
-      case "time": if(this.#data && "periodYears" in this.#data) { drawing=time(summary,this.#data,width,this.#settings.smoothing); caption=`Occurrences per million tokens, by date of the texts. Grey: tokens of each period. ${number(this.#data.undatedTexts)} texts without a year.`; } break;
+      case "time": if(this.#data && "periodYears" in this.#data) { drawing=time(summary,this.#data,width,this.#settings.smoothing); caption=`Occurrences per million tokens, by date of the texts. Grey: tokens of each period.${this.#data.undatedTexts ? ` ${plural(this.#data.undatedTexts, "text")} without a year.` : ""}`; } break;
     }
     if (!drawing) return;
     this.#drawing = drawing;
@@ -440,12 +443,12 @@ class NgramsPage {
       return [html("span",{style:`color:${colour(i)}`},q.text),...values,
         ...(more?[t?decimal(t.ratio):"",t?interval(t.low,t.high,decimal):""]:[]),...(pair?[p?decimal(p.expected):"",p?decimal(p.mi):"",p?decimal(p.logDice):""]:[])];
     })),html("h3",{class:"ngrams-heading"},`Occurrences by ${summary.multiCorpus?"corpus":"subcorpus"}`),
-    this.#table(["","Tokens",...queries.map(q=>q.text)],[
+    this.#table(["","Tokens",...queries.map((q,i)=>html("span",{style:`color:${colour(i)}`},q.text))],[
       ...(summary.multiCorpus?[{name:"All corpora",tokens:summary.rows.reduce((sum,row)=>sum+row.tokens,0),queries:queries.map(q=>q.stats)}]:[]),
       ...summary.rows].map(row=>[row.name,number(row.tokens),...row.queries.map((q,i)=>validQueries(summary).includes(i)?`${number(q.count)} (${rate(q.ratePerMillion)} per million)`:"")])));
   }
   #pager(offset:number,total:number,limit:number,change:(value:number)=>void):HTMLElement {
-    return html("p",{class:"ngrams-paging"},button("corpus-link","Previous",()=>change(offset-limit),{disabled:offset===0}),
+    return html("p",{class:"ngrams-paging",hidden:total<=limit},button("corpus-link","Previous",()=>change(offset-limit),{disabled:offset===0}),
       html("span",{},total?`${offset+1} to ${Math.min(offset+limit,total)} of ${number(total)}`:""),
       button("corpus-link","Next",()=>change(offset+limit),{disabled:offset+limit>=total}));
   }
@@ -453,7 +456,7 @@ class NgramsPage {
     const sortable=(key:NgramsSequenceSort,label:string)=>button("corpus-link",label,()=>{this.#settings.sequenceSort=key;this.#sequenceOffset=0;void this.#run();});
     const table=this.#table(["Sequence",sortable("count","Occurrences"),sortable("texts","Texts"),sortable("dp","DP"),...data.groups],
       data.rows.map(r=>[button("corpus-link",r.text,()=>this.#set(r.text)),number(r.count),number(r.texts),r.dp===null?"":r.dp.toFixed(2),...r.groupRates.map(v=>v?rate(v):"")]));
-    this.#view.replaceChildren(...(this.#state.group?[html("h3",{class:"ngrams-heading"},this.#state.primary??"")]:[]),table,html("p",{class:"ngrams-caption"},`${number(data.totalSequences)} sequences in ${this.#settings.minimum} texts or more. Subcorpora: occurrences per million tokens.`),
+    this.#view.replaceChildren(...(this.#state.group?[html("h3",{class:"ngrams-heading"},this.#state.primary??"")]:[]),table,html("p",{class:"ngrams-caption"},`${plural(data.totalSequences,"sequence")} in ${this.#settings.minimum} texts or more. Subcorpora: occurrences per million tokens.`),
       this.#pager(data.offset,data.totalSequences,data.limit,offset=>{this.#sequenceOffset=offset;void this.#run();}));
   }
   #forms(forms:NgramsQueryForms[]):void {
@@ -462,7 +465,7 @@ class NgramsPage {
       html("span",{class:"ngrams-word"},r.text),html("span",{},bar(r.count,max,i),number(r.count))],
       ()=>this.#openSide({index:i,title:r.text,filter:{form:r.text,neighbourKind:null,neighbourWord:null,after:true,wide:false}}),{title:`${number(r.texts)} texts`});
     const columns=forms.map((form,i)=>html("section",{},html("h3",{style:`color:${colour(i)}`},summary.queries[i].text),
-      ...(validQueries(summary).includes(i)?[...form.rows.map(row=>render(row,i,form.rows[0]?.count??1)),html("p",{class:"ngrams-caption"},`${number(form.totalForms)} forms`)]:[])));
+      ...(validQueries(summary).includes(i)?[...form.rows.map(row=>render(row,i,form.rows[0]?.count??1)),html("p",{class:"ngrams-caption"},plural(form.totalForms,"form"))]:[])));
     this.#view.replaceChildren(html("div",{class:"ngrams-forms"},...columns),
       this.#pager(this.#formsOffset,Math.max(0,...forms.map(f=>f.totalForms)),24,offset=>{this.#formsOffset=offset;void this.#run();}));
   }
@@ -485,7 +488,7 @@ class NgramsPage {
       const row=data.words.map(w=>{
         const left=w.focusShare>=w.otherShare;
         const value=settings.bars==="g2"?w.g2:Math.abs(w.logRatio);
-        const label=settings.bars==="g2"?w.g2.toFixed(1):w.logRatio.toFixed(1);
+        const label=settings.bars==="g2"?w.g2.toFixed(1):signed(w.logRatio);
         return button("ngrams-fly",[
           html("span",{},...(settings.bars==="share"?[w.focusCount?number(w.focusCount):"",bar(w.focusShare,max,focus)]:left?[label,bar(value,max,focus)]:[])),
           html("span",{class:"ngrams-word"},word(w.kind,w.word)),
@@ -495,7 +498,7 @@ class NgramsPage {
       this.#view.replaceChildren(html("div",{class:"ngrams-key"},html("span",{style:`color:${colour(focus)}`},summary.queries[focus]?.text??""),html("span"),html("span",{style:`color:${colour(other)}`},active.length===2?summary.queries[other].text:"the others together")),...row);
       if (!row.length) this.#view.append(html("p",{class:"ngrams-none"},"No word occurs beside these phrases in two texts or more."));
     }
-    this.#view.append(html("p",{class:"ngrams-caption"},active.length>1?(settings.bars==="share"?"Bars: share of the occurrences of each phrase. Numbers: occurrences.":settings.bars==="g2"?"G² of each word, on the side of the phrase that it follows more often.":"Log ratio of the two shares: +1 is twice as often, +2 is four times.")+" A word opens its lines.":"A word opens its lines."));
+    this.#view.append(html("p",{class:"ngrams-caption"},active.length>1?(settings.bars==="share"?"Bars: share of the occurrences of each phrase. Numbers: occurrences.":settings.bars==="g2"?`G² of each word, on the side of the phrase that it ${settings.after?"follows":"precedes"} more often.`:"Log ratio of the two shares: +1 is twice as often, +2 is four times.")+" A word opens its lines.":"A word opens its lines."));
     this.#drawing = this.#neighbourExport(data, summary);
   }
   #neighbourExport(data:NgramsNeighboursResult, summary:NgramsSummaryResult):SVGSVGElement {
@@ -535,7 +538,7 @@ class NgramsPage {
         const y=30+i*25,left=word.focusShare>=word.otherShare;
         const a=(bars==="share"?word.focusShare:left?value(word):0)/max*room;
         const b=(bars==="share"?word.otherShare:!left?value(word):0)/max*room;
-        const display=bars==="g2"?word.g2.toFixed(1):word.logRatio.toFixed(1);
+        const display=bars==="g2"?word.g2.toFixed(1):signed(word.logRatio);
         marks.push(text(centre,y+13,label(word.kind,word.word),"middle"));
         if(a)marks.push(rect(centre-92-a,y,a,focus),text(centre-96-a,y+13,bars==="share"?number(word.focusCount):display,"end"));
         if(b)marks.push(rect(centre+92,y,b,other),text(centre+96+b,y+13,bars==="share"?number(word.otherCount):display));

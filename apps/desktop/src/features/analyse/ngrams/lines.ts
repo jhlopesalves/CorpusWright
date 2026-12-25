@@ -58,17 +58,18 @@ export class NgramsLines {
         : this.#options.sort === "left" ? ["left1", "left2", "left3"] : [];
       this.#list.replaceChildren(...result.rows.map((item, index) => {
         const filter = this.#options.filter;
-        const style = { keys, caseSensitive: false, words: 3, markedTokens: item.markedTokens,
+        const style = { keys, caseSensitive: false, words: 0, markedTokens: item.markedTokens,
           filter: filter?.neighbourWord ? { word: filter.neighbourWord, side: filter.after ? "right" as const : "left" as const,
             as: "neighbour" as const, window: filter.wide ? 5 : 1 } : null };
         return button("line lines-grid ngrams-line", [...lineColumns(item.row, style),
           html("span", { class: "is-title", title: this.#options.multi ? `${item.corpusName}, ${item.title}` : item.title },
-            this.#options.multi ? `${item.corpusName}: ${item.title}` : item.title)],
+            this.#options.multi ? item.corpusName : item.title)],
           () => void this.#read(offset + index), { "aria-label": `${item.row.node}, ${this.#options.multi ? item.corpusName+", " : ""}${item.title}` });
       }));
       if (!result.totalLines) this.#list.append(html("p", { class: "ngrams-none" }, "No occurrences."));
       const pager = (label: string, step: number, disabled: boolean): HTMLButtonElement =>
         button("corpus-link", label, () => void this.show(this.#offset + step), { disabled });
+      this.#page.hidden = result.totalLines <= PAGE;
       this.#page.replaceChildren(pager("Previous", -PAGE, offset === 0),
         html("span", {}, result.totalLines ? `${offset + 1} to ${Math.min(offset + PAGE, result.totalLines)} of ${result.totalLines.toLocaleString("en-GB")}` : ""),
         pager("Next", PAGE, offset + PAGE >= result.totalLines));
@@ -83,11 +84,24 @@ export class NgramsLines {
     try {
       const item = await this.#pages.get(index);
       if (!this.element.isConnected) return;
+      const page = Math.floor(index / PAGE) * PAGE;
+      if (page !== this.#offset) await this.show(page);
+      this.#mark(index - page);
       this.#options.read(item, {
         row: item.row, hasPrevious: index > 0, hasNext: index + 1 < (this.#pages.total ?? 0),
         move: step => void this.#read(index + step),
       });
     } catch (error) { this.#options.report(String(error)); }
+  }
+
+  /** Marks the line whose text is open. */
+  #mark(place: number): void {
+    const lines = [...this.#list.children];
+    lines.forEach((line, index) => {
+      if (index === place) line.setAttribute("aria-current", "true");
+      else line.removeAttribute("aria-current");
+    });
+    lines[place]?.scrollIntoView({ block: "nearest" });
   }
 
   close(): void {

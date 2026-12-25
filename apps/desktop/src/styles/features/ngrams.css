@@ -114,8 +114,11 @@
 .ngrams-stage.is-open { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
 .ngrams-result { padding: 20px var(--corpus-gutter) 40px; }
 .ngrams-side { padding: 14px var(--corpus-gutter) 40px 26px; border-left: 1px solid var(--cw-corpus-line); }
-.ngrams-stage > .search-reader { grid-column: 1 / -1; position: relative; width: 100%; max-width: none; min-height: 350px; }
-.ngrams-stage > .search-reader article { max-height: 420px; }
+/* The text stands beside its lines. Lines that stood beside a figure take its place meanwhile. */
+.ngrams-stage:has(> .search-reader:not([hidden])) { grid-template-columns: minmax(0, 1fr) clamp(360px, 31vw, 500px); }
+.ngrams-stage.is-open:has(> .search-reader:not([hidden])) > .ngrams-result { display: none; }
+.ngrams-stage.is-open:has(> .search-reader:not([hidden])) > .ngrams-side { border-left: 0; padding-left: var(--corpus-gutter); }
+.ngrams-stage > .search-reader:not([hidden]) { position: sticky; top: 0; width: auto; height: var(--corpus-view-height); }
 .ngrams-say { font-family: var(--cw-font-reading); font-size: var(--cw-type-query-answer-size); padding-bottom: 18px; }
 .ngrams-figure { display: block; width: 100%; height: auto; overflow: visible; }
 .ngrams-figure text:not([fill]) { fill: var(--cw-corpus-ink); }
@@ -155,7 +158,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 36%); gap: 14px; align-items: center; width: 100%; min-height: 35px; padding: 0 10px; border-radius: 7px; text-align: left;
 }
 .ngrams-duo > section:last-child .ngrams-near { grid-template-columns: minmax(80px, 36%) minmax(0, 1fr); }
-.ngrams-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 26px 40px; }
+.ngrams-forms { margin-inline: -10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 26px 40px; }
 .ngrams-forms h3, .ngrams-lines h3 { font-family: var(--cw-font-reading); font-size: var(--cw-type-query-answer-size); overflow-wrap: anywhere; }
 .ngrams-view .ngrams-form { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .ngrams-lines h3 { display: flex; gap: 10px; justify-content: space-between; color: var(--ngrams-query); align-items: baseline; }
@@ -164,7 +167,10 @@
 .ngrams-view .ngrams-line { display: grid; width: 100%; text-align: left; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.12fr) minmax(60px, 150px); min-height: 32px; border-top: 1px solid var(--cw-corpus-line); }
 .ngrams-line .is-node { color: var(--ngrams-query); max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .ngrams-line .is-title { overflow: hidden; text-overflow: ellipsis; }
+.ngrams-line[aria-current] { background: var(--cw-corpus-wash); }
+.ngrams-forms .ngrams-caption { padding-inline: 10px; }
 .ngrams-paging { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding-top: 6px; }
+.ngrams-paging[hidden] { display: none; }
 .ngrams-scroll { max-width: 100%; overflow-x: auto; }
 .ngrams-scroll table { border-collapse: collapse; width: 100%; }
 .ngrams-scroll :is(th,td) { text-align: right; white-space: nowrap; padding: 6px 0 6px 20px; border-bottom: 1px solid var(--cw-corpus-line); }
@@ -175,6 +181,10 @@
 @container ngrams-view (max-width: 1180px) {
   .ngrams-stage.is-open { grid-template-columns: minmax(0, 1fr); }
   .ngrams-side { border-left: 0; border-top: 1px solid var(--cw-corpus-line); padding-left: var(--corpus-gutter); }
+}
+@container ngrams-view (max-width: 1000px) {
+  .ngrams-stage:has(> .search-reader:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .ngrams-stage > .search-reader:not([hidden]) { position: fixed; z-index: 120; inset: 0 0 0 auto; width: min(480px, 100%); height: auto; box-shadow: var(--cw-corpus-panel-shadow); }
 }
 @container ngrams-view (max-width: 860px) {
   .ngrams-top, .ngrams-legend.is-many { grid-template-columns: minmax(0, 1fr); gap: 12px; }

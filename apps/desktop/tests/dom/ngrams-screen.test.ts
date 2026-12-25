@@ -83,4 +83,22 @@ describe("N-grams screen",()=>{
     expect(calls.at(-1)?.[1].query.selection.ids).toEqual([1]);
     expect(one(".ngrams-figure").getAttribute("aria-label")).toBe("Places of each phrase in the corpus");
   });
+  it("shows the whole context of each line and marks the one whose text is open",async()=>{
+    HTMLElement.prototype.scrollIntoView=vi.fn();
+    const base=invoke.getMockImplementation()!;
+    const left=["one","two","three","four","five","six","seven"],right=["eight","nine","ten","eleven","twelve"];
+    const row={documentIndex:0,sourcePath:"a.txt",displayName:"a.txt",tokenIndex:7,nodeTokenLength:2,leftContext:left,node:"look at",
+      rightContext:right,leftText:left.join(" ")+" ",nodeText:"look at",rightText:" "+right.join(" ")};
+    const lines=[0,1].map(()=>({row,corpusId:"primary",corpusName:"Test",subcorpus:"",title:"A text",markedTokens:[]}));
+    invoke.mockImplementation((name,args)=>name==="query_ngrams_lines_command"
+      ? Promise.resolve({queryIndex:0,totalLines:2,offset:0,limit:24,rows:lines}) : base(name,args));
+    await enter("look at");
+    Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(b=>b.textContent==="Concordance")!.click();
+    await settle();
+    expect(one(".ngrams-line .is-left").textContent).toContain("one two three four");
+    expect(one(".ngrams-line .is-right").textContent).toContain("eleven twelve");
+    expect(one(".ngrams-paging").hidden).toBe(true);
+    root.querySelectorAll<HTMLButtonElement>(".ngrams-line")[1].click();await settle();
+    expect([...root.querySelectorAll(".ngrams-line")].map(line=>line.getAttribute("aria-current"))).toEqual([null,"true"]);
+  });
 });
