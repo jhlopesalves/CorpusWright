@@ -21,12 +21,11 @@ import {
   type Unit,
   type WordRow,
 } from "./lists";
-import { partOfSpeech, rateName, UNIT_HEADS, type RateBase } from "./names";
+import { partOfSpeech, rateName, UNIT_HEADS, type RateChoice } from "./names";
 
-/** The highest rate among the subcorpora is named when it is at least so many times that of the corpus. */
-const NOTABLE_RATIO = 1.35;
-/** Below so many occurrences the rates of the subcorpora say little. */
-const NOTABLE_FREQUENCY = 10;
+/** The size of the figure of the subcorpora, in the units of its own drawing. */
+const GROUPS_WIDTH = 96;
+const GROUPS_HEIGHT = 26;
 /** How long an answer may take before the list says that it is on its way. */
 const PATIENCE_MS = 300;
 
@@ -57,7 +56,7 @@ interface DrawnRow {
   counts: number[] | null;
 }
 
-type Heading = { key: Order["key"] | null; name: string; class?: string };
+type Heading = { key: Order["key"] | null; name: string; class?: string; note?: string };
 
 export class ListView {
   readonly element: HTMLElement;
@@ -76,7 +75,7 @@ export class ListView {
   #rows: DrawnRow[] = [];
   #documents = 0;
   #summary: ListSummary = { state: "waiting" };
-  #per: RateBase = "1000000";
+  #per: RateChoice = "none";
   #opened: { drawn: DrawnRow; element: HTMLTableRowElement; detail: RowDetail | null } | null = null;
   #loadingMore = false;
   #splitDrawn = false;
@@ -107,7 +106,7 @@ export class ListView {
   }
 
   /** Show the list that these settings and texts give. Nothing is asked when it is there already. */
-  show(settings: ListSettings, scope: ListQuestion["scope"], per: RateBase): void {
+  show(settings: ListSettings, scope: ListQuestion["scope"], per: RateChoice): void {
     this.#rate(per);
     const question: ListQuestion = { unit: this.#unit, settings: { ...settings }, scope, order: this.#order };
     const key = listKey(question);
@@ -234,10 +233,10 @@ export class ListView {
       { key: "token", name: UNIT_HEADS[this.#unit] },
       ...(this.#unit === "lemmas" ? [{ key: null, name: "Part of speech", class: "is-wide" }] : []),
       { key: "frequency", name: "Frequency" },
-      { key: null, name: rateName(this.#per).replace("per", "Per"), class: "is-number is-wide" },
+      ...(this.#per === "none" ? [] : [{ key: null, name: rateName(this.#per).replace("per", "Per"), class: "is-number is-wide" }]),
       { key: "range", name: "Texts", class: "is-wide" },
       { key: "dispersion", name: "DP", class: "is-wide" },
-      ...(this.#split ? [{ key: null, name: "Rate by subcorpus", class: "is-wide is-groups" }] : []),
+      ...(this.#split ? [{ key: null, name: "Occurrences by subcorpus", note: "Line: expected from the tokens", class: "is-wide is-groups" }] : []),
     ];
   }
 
@@ -245,7 +244,8 @@ export class ListView {
     const held = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-order]");
     const key = held && this.#head.contains(held) ? held.dataset.order : null;
     this.#head.replaceChildren(...this.#headings().map((heading) => html("th", { scope: "col", class: heading.class },
-      heading.key === null ? heading.name : html("button", { type: "button", "data-order": heading.key }, heading.name))));
+      heading.key === null ? heading.name : html("button", { type: "button", "data-order": heading.key }, heading.name),
+      heading.note ? html("small", {}, heading.note) : null)));
     this.#markOrder();
     if (key) this.#head.querySelector<HTMLElement>(`[data-order="${key}"]`)?.focus({ preventScroll: true });
   }
@@ -275,8 +275,7 @@ export class ListView {
     const element = html("tr", { "data-word": row.token },
       html("td", {}, opener),
       this.#unit === "lemmas" ? html("td", { class: "words-kind is-wide" }, partOfSpeech(row.upos!)) : null,
-      html("td", {}, html("span", { class: "words-bar" }, html("span", {}, whole(row.frequency)), bar)),
-      rateCell,
+      html("td", { class: "words-frequency" }, html("span", { class: "words-bar" }, html("span", {}, whole(row.frequency)), bar)),
       html("td", { class: "is-wide" }, `${whole(row.texts)} of ${whole(this.#documents)}`),
       html("td", { class: "is-wide" }, html("span", { class: "words-dispersion" },
         html("span", { class: `words-track is-tone-${tone}`, "aria-hidden": "true" }, dot), row.dispersion.toFixed(2))),
@@ -292,7 +291,7 @@ export class ListView {
     this.#body.style.setProperty("--most", String(most));
   }
 
-  #rate(per: RateBase): void {
+  #rate(per: RateChoice): void {
     if (per === this.#per) return;
     this.#per = per;
     if (this.#question === null) return;
@@ -301,37 +300,41 @@ export class ListView {
       this.#drawRate(drawn);
       this.#drawGroups(drawn);
     }
+    if (this.#opened) this.#opened.element.querySelector("td")!.colSpan = this.#headings().length;
     if (this.#opened?.detail) this.#drawDetail();
   }
 
-  #drawRate({ rate: cell, row }: DrawnRow): void {
+  /** The rate stands after the frequency when one is chosen, and has no cell otherwise. */
+  #drawRate({ rate: cell, row, element }: DrawnRow): void {
+    if (this.#per === "none") return cell.remove();
     cell.textContent = rate(row.share, Number(this.#per));
+    element.querySelector(".words-frequency")!.after(cell);
   }
 
-  /** One bar for each subcorpus, and the name of the one that stands out. */
-  #drawGroups({ row, groups, counts }: DrawnRow): void {
+  /** One bar for each subcorpus, with a line at the occurrences that its tokens would give it. */
+  #drawGroups({ groups, counts }: DrawnRow): void {
     if (!groups || !counts) return;
     const subcorpora = this.#subcorpora();
-    const shares = counts.map((count, index) => subcorpora[index].tokens === 0 ? 0 : count / subcorpora[index].tokens);
-    const highest = Math.max(...shares);
-    if (highest === 0) return;
-    const at = shares.indexOf(highest);
-    const notable = highest >= row.share * NOTABLE_RATIO;
-    const note = row.frequency < NOTABLE_FREQUENCY ? ""
-      : notable ? `Highest in ${subcorpora[at].name}` : "Similar across subcorpora";
-    const width = 66 / shares.length;
-    const values = subcorpora.map(({ name }, index) =>
-      `${name}: ${whole(counts[index])}, ${rate(shares[index], Number(this.#per))} ${rateName(this.#per)}`);
+    const tokens = subcorpora.reduce((sum, each) => sum + each.tokens, 0);
+    const occurrences = counts.reduce((sum, count) => sum + count, 0);
+    if (occurrences === 0) return;
+    const expected = subcorpora.map((each) => tokens === 0 ? 0 : occurrences * each.tokens / tokens);
+    const most = Math.max(...counts, ...expected);
+    const width = GROUPS_WIDTH / counts.length;
+    const values = subcorpora.map(({ name, tokens: own }, index) =>
+      `${name}: ${counted(counts[index], "occurrence", "occurrences")}, ${expected[index] < 10 ? expected[index].toFixed(1) : whole(expected[index])} expected, ${counted(own, "token", "tokens")}${
+        this.#per === "none" || own === 0 ? "" : `, ${rate(counts[index] / own, Number(this.#per))} ${rateName(this.#per)}`}`);
     groups.replaceChildren(html("span", { class: "words-groups", title: values.join("\n") },
-      svg("svg", { viewBox: "0 0 66 26", role: "img", "aria-label": values.join("; ") },
-        ...shares.map((share, index) => {
-          const height = Math.max(1, share / highest * 26);
-          return svg("rect", {
-            class: index === at && notable ? "is-highest" : null,
-            x: index * width, y: 26 - height, width: Math.max(1, width - 2), height,
-          });
-        })),
-      html("span", {}, note)));
+      svg("svg", { viewBox: `0 0 ${GROUPS_WIDTH} ${GROUPS_HEIGHT}`, role: "img", "aria-label": values.join("; ") },
+        ...counts.flatMap((count, index) => {
+          const height = count === 0 ? 0 : Math.max(1, count / most * (GROUPS_HEIGHT - 2));
+          const y = GROUPS_HEIGHT - expected[index] / most * (GROUPS_HEIGHT - 2);
+          const across = Math.max(1, width - 3);
+          return [
+            svg("rect", { x: index * width, y: GROUPS_HEIGHT - height, width: across, height }),
+            svg("line", { x1: index * width - 0.5, x2: index * width + across + 0.5, y1: y, y2: y }),
+          ];
+        }))));
   }
 
   #click(target: Element): void {
@@ -376,7 +379,8 @@ export class ListView {
     const lemmas = this.#unit === "partsOfSpeech";
     const upos = drawn.row.upos;
     const all = texts.documentsWithTerm;
-    const per = rateName(this.#per);
+    const per = this.#per;
+    const also = per === "none" ? "" : `, and the rate ${rateName(per)}`;
     element.querySelector("td")!.replaceChildren(html("div", { class: "words-detail-parts" },
       html("div", {},
         html("h3", {}, lemmas ? "Lemmas" : "Forms", html("small", {}, whole(totalForms))),
@@ -393,10 +397,11 @@ export class ListView {
         html("table", { class: "words-texts", "aria-label": "Texts" }, html("tbody", {}, ...texts.items.map((text) => html("tr", {},
           html("td", { class: "corpus-text", title: text.relativePath }, fileName(text.relativePath)),
           html("td", {}, whole(text.count)),
-          html("td", { title: counted(text.tokenCount, "token", "tokens") }, rate(text.ratePerMillion / 1_000_000, Number(this.#per))))))),
+          html("td", {}, counted(text.tokenCount, "token", "tokens")),
+          per === "none" ? null : html("td", {}, rate(text.ratePerMillion / 1_000_000, Number(per))))))),
         html("p", { class: "corpus-lead" }, all > texts.items.length
-          ? `The five texts with most occurrences, and the rate ${per}.`
-          : `Occurrences in each text, and the rate ${per}.`)),
+          ? `The five texts with most occurrences, with their tokens${also}.`
+          : `Occurrences and tokens of each text${also}.`)),
     ));
   }
 }
