@@ -148,6 +148,10 @@ def install_probe(variant: str, vcpkg: Path, static_triplet: str, sidecar_root: 
     )
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     config["bundle"]["resources"]["resources/ocr-packaging-probe/"] = "ocr-packaging-probe/"
+    if os.environ["OCR_PROBE_TARGET"] == "x86_64-apple-darwin":
+        # Both alternatives require the OCR library's deployment floor.
+        # This is a temporary probe setting, not a product compatibility change.
+        config["bundle"].setdefault("macOS", {})["minimumSystemVersion"] = "10.15"
     if variant == "sidecar":
         BINARIES.mkdir()
         target = os.environ["OCR_PROBE_TARGET"]
@@ -184,6 +188,8 @@ def trial(target: str, bundle: str, vcpkg: Path, static_triplet: str, sidecar_ro
             if variant != "baseline":
                 install_probe(variant, vcpkg, static_triplet, sidecar_root, models_root)
             run_env = dict(env)
+            if target == "x86_64-apple-darwin" and variant != "baseline":
+                run_env["MACOSX_DEPLOYMENT_TARGET"] = "10.15"
             if variant == "static":
                 run_env["OCR_STATIC_PREFIX"] = str(vcpkg / "installed" / static_triplet)
             start = time.perf_counter()

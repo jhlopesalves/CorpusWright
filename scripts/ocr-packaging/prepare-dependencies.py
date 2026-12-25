@@ -41,7 +41,8 @@ def prepare(root: Path, triplets: list[str]) -> None:
             raise ValueError(f"Pinned triplet is missing: {triplet}")
         settings = "\nset(VCPKG_BUILD_TYPE release)\n"
         if triplet == "x64-osx":
-            settings += "set(VCPKG_OSX_DEPLOYMENT_TARGET 10.13)\n"
+            # Tesseract 5.5.6 uses libc++ filesystem APIs from 10.15.
+            settings += "set(VCPKG_OSX_DEPLOYMENT_TARGET 10.15)\n"
         elif triplet == "arm64-osx":
             settings += "set(VCPKG_OSX_DEPLOYMENT_TARGET 11.0)\n"
         (overlay / f"{triplet}.cmake").write_text(

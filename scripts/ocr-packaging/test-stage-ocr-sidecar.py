@@ -44,6 +44,18 @@ class StageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "copyright"):
                 stage.bundled_licences(p, "x64-linux", p / "out", {"leptonica":"1.87.0"})
 
+    def test_windows_smoke_environment_case_insensitivity(self):
+        for key in ("SystemRoot", "SYSTEMROOT", "systemroot"):
+            with self.subTest(key=key):
+                env = stage.smoke_environment(
+                    {key: r"C:\Windows", "Path": r"C:\vcpkg\bin", "tessdata_prefix": "external"},
+                    windows=True,
+                )
+                self.assertEqual(env["PATH"], r"C:\Windows\System32")
+                self.assertNotIn("TESSDATA_PREFIX", env)
+                self.assertNotIn("Path", env)
+                self.assertEqual(env["OMP_THREAD_LIMIT"], "1")
+
     def test_windows_audit_system_only(self):
         with patch.object(stage, "find_dumpbin", return_value=Path("dumpbin")), patch.object(
             stage, "checked", side_effect=["  KERNEL32.dll\n  ADVAPI32.dll", "8664 machine (x64)"]

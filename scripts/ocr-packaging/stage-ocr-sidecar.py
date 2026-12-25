@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import ntpath
 from pathlib import Path
 import re
 import shutil
@@ -254,9 +255,10 @@ def audit_dependencies(
     return {"dependencies": dependencies, "audit": raw, "architecture": architecture, **extra}
 
 
-def smoke(binary: Path, output: Path) -> dict[str, str]:
+def smoke_environment(environ: dict[str, str], *, windows: bool) -> dict[str, str]:
+    # Windows environment keys are case-insensitive, unlike a copied dict.
+    env = {name.upper(): value for name, value in environ.items()} if windows else dict(environ)
     # Do not inherit host TESSDATA_PREFIX or dynamic loader overrides.
-    env = os.environ.copy()
     for name in (
         "TESSDATA_PREFIX", "LD_LIBRARY_PATH", "LD_PRELOAD", "DYLD_LIBRARY_PATH",
         "DYLD_FALLBACK_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES",
@@ -264,11 +266,16 @@ def smoke(binary: Path, output: Path) -> dict[str, str]:
         env.pop(name, None)
     # Absolute binary, model and image paths are used. On Windows, PATH must
     # contain only system directories, not the vcpkg installation.
-    if os.name == "nt":
-        env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
+    if windows:
+        env["PATH"] = ntpath.join(env["SYSTEMROOT"], "System32")
     else:
         env["PATH"] = "/usr/bin:/bin"
     env["OMP_THREAD_LIMIT"] = "1"
+    return env
+
+
+def smoke(binary: Path, output: Path) -> dict[str, str]:
+    env = smoke_environment(os.environ.copy(), windows=os.name == "nt")
     version = checked([binary.resolve(), "--version"], env=env)
     if not version.splitlines()[0].strip().startswith(f"tesseract {TESSERACT_VERSION}"):
         raise ValueError(f"Unexpected sidecar version: {version}")
