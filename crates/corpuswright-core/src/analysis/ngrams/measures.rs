@@ -43,19 +43,35 @@ pub fn rate_and_interval(
             high_per_million: None,
         };
     }
-    let mut sum_sq = 0.0f64;
-    for (kd, td) in all_base_docs {
-        let e = (kd as f64 - r * td as f64) / k;
-        sum_sq += e * e;
-    }
-    let n = base_doc_count as f64;
-    let variance = sum_sq * n / (n - 1.0);
+    let variance = log_rate_variance(total_count, base_tokens_sum, base_doc_count, all_base_docs)
+        .expect("positive count and exposure, at least two documents");
     let factor = (Z_95 * variance.sqrt()).exp();
     RateInterval {
         rate_per_million,
         low_per_million: Some(rate_per_million / factor),
         high_per_million: Some(rate_per_million * factor),
     }
+}
+
+/// Log-rate variance from text-level residuals, shared with unpaired Key words comparisons.
+pub(crate) fn log_rate_variance(
+    total_count: u64,
+    base_tokens_sum: u64,
+    base_doc_count: usize,
+    all_base_docs: impl Iterator<Item = (u64, u64)>,
+) -> Option<f64> {
+    if total_count == 0 || base_tokens_sum == 0 || base_doc_count < 2 {
+        return None;
+    }
+    let k = total_count as f64;
+    let r = k / base_tokens_sum as f64;
+    let mut sum_sq = 0.0f64;
+    for (kd, td) in all_base_docs {
+        let e = (kd as f64 - r * td as f64) / k;
+        sum_sq += e * e;
+    }
+    let n = base_doc_count as f64;
+    Some(sum_sq * n / (n - 1.0))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

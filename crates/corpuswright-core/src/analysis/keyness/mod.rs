@@ -1,0 +1,704 @@
+//! Corpus comparison with the text as the statistical unit.
+
+mod chance;
+mod model;
+
+pub use chance::{KeynessBand, KeynessChanceResult, KeynessShuffleResult, query_keyness_chance};
+mod shrink;
+
+use super::build::{AnalysisCorpus, AnalysisDocumentSelection};
+use super::distribution::selected_document_mask;
+use super::document_groups::query_document_groups;
+use super::frequency::{FrequencyTokenClass, token_matches_class};
+use super::ngrams::measures::{deviation_of_proportions, log_rate_variance};
+use super::shared::{StopwordLanguage, stopword_matches};
+use crate::CancellationToken;
+use crate::text::tokenisation::type_key;
+use model::{Cell, Exposure};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+const MIN_OCCURRENCES: u64 = 20;
+const MIN_TEXTS: usize = 5;
+const KEY_THRESHOLD: f64 = 0.01;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessQuery {
+    pub a: AnalysisDocumentSelection,
+    /// None compares with every text not in A.
+    pub b: Option<AnalysisDocumentSelection>,
+    pub token_class: FrequencyTokenClass,
+    pub language: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessGroup {
+    pub texts: usize,
+    #[ts(type = "number")]
+    pub tokens: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessSide {
+    #[ts(type = "number")]
+    pub occurrences: u64,
+    pub texts: usize,
+    pub rate_per_million: f64,
+    pub dp: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessRow {
+    pub word: String,
+    pub a: KeynessSide,
+    pub b: KeynessSide,
+    pub evidence: f64,
+    pub adjusted_p: f64,
+    pub is_key: bool,
+    pub is_stopword: bool,
+    /// Signed log2 rate ratio for the plot, with half an occurrence only for an absent type.
+    pub log2_ratio: f64,
+    /// Ratio A/B and its interval, absent if either count is zero.
+    pub ratio: Option<f64>,
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+    /// Posterior mean and interval on the log2 scale.
+    pub shrunken: f64,
+    pub shrunken_low: f64,
+    pub shrunken_high: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessResult {
+    pub a: KeynessGroup,
+    pub b: KeynessGroup,
+    pub words_compared: usize,
+    pub key_words: usize,
+    pub rows: Vec<KeynessRow>,
+}
+
+struct Word {
+    name: String,
+    cells: Vec<Cell>,
+    total: u64,
+}
+
+struct Prepared {
+    ids: Vec<usize>,
+    lengths: Vec<f64>,
+    a: Vec<bool>,
+    words: Vec<Word>,
+}
+
+impl Prepared {
+    fn new(
+        corpus: &AnalysisCorpus,
+        query: &KeynessQuery,
+        cancel: &CancellationToken,
+    ) -> Result<Self, String> {
+        Self::prepare(corpus, query, cancel, None)
+    }
+
+    fn prepare(
+        corpus: &AnalysisCorpus,
+        query: &KeynessQuery,
+        cancel: &CancellationToken,
+        chosen: Option<&str>,
+    ) -> Result<Self, String> {
+        let (a, na) = selected_document_mask(corpus, &query.a);
+        let b = query.b.as_ref().map_or_else(
+            || a.iter().map(|v| !v).collect::<Vec<_>>(),
+            |b| selected_document_mask(corpus, b).0,
+        );
+        if a.iter().zip(&b).any(|(&a, &b)| a && b) {
+            return Err("The two groups must not share texts.".into());
+        }
+        if na < 2 || b.iter().filter(|v| **v).count() < 2 {
+            return Err("Each group needs at least two texts.".into());
+        }
+        let mut ids = Vec::new();
+        let mut side = Vec::new();
+        let mut lengths = Vec::new();
+        let mut lookup = vec![None; corpus.document_count()];
+        for (id, &first) in a.iter().enumerate() {
+            if first || b[id] {
+                lookup[id] = Some(ids.len());
+                ids.push(id);
+                side.push(first);
+                lengths.push(corpus.documents[id].summary.token_count as f64);
+            }
+        }
+        let split = Split::new(&lengths, &side);
+        if split.a.tokens == 0 || split.b.tokens == 0 {
+            return Err("Each group needs tokens.".into());
+        }
+        let mut by_word = BTreeMap::<String, Vec<Cell>>::new();
+        for term in &corpus.surface_terms {
+            if cancel.is_cancelled() {
+                return Err("Key words request was cancelled.".into());
+            }
+            let key = type_key(&term.token, true);
+            if chosen.is_some_and(|word| key != word)
+                || !token_matches_class(&key, query.token_class)
+            {
+                continue;
+            }
+            let cells = by_word.entry(key).or_default();
+            for &(id, count) in &term.document_counts {
+                if let Some(index) = lookup[id] {
+                    cells.push(Cell { text: index, count });
+                }
+            }
+        }
+        let words = by_word
+            .into_iter()
+            .filter_map(|(name, mut cells)| {
+                let total = cells.iter().map(|c| c.count).sum();
+                if total < MIN_OCCURRENCES || cells.len() < MIN_TEXTS {
+                    return None;
+                }
+                cells.sort_unstable_by_key(|c| c.text);
+                let mut merged: Vec<Cell> = Vec::with_capacity(cells.len());
+                for cell in cells {
+                    if let Some(prior) = merged.last_mut().filter(|p| p.text == cell.text) {
+                        prior.count += cell.count;
+                    } else {
+                        merged.push(cell);
+                    }
+                }
+                (merged.len() >= MIN_TEXTS).then_some(Word {
+                    name,
+                    cells: merged,
+                    total,
+                })
+            })
+            .collect();
+        Ok(Self {
+            ids,
+            lengths,
+            a: side,
+            words,
+        })
+    }
+}
+
+/// One assignment of the same texts to two disjoint groups. Maps sparse cells to group-local
+/// offsets without building a word-by-text matrix.
+struct Split<'a> {
+    all: Exposure<'a>,
+    a_lengths: Vec<f64>,
+    b_lengths: Vec<f64>,
+    a: KeynessGroup,
+    b: KeynessGroup,
+    index: Vec<(bool, usize)>,
+}
+
+impl<'a> Split<'a> {
+    fn new(lengths: &'a [f64], side: &[bool]) -> Self {
+        let mut a_lengths = Vec::new();
+        let mut b_lengths = Vec::new();
+        let index = lengths
+            .iter()
+            .zip(side)
+            .map(|(&t, &first)| {
+                let dest = if first {
+                    &mut a_lengths
+                } else {
+                    &mut b_lengths
+                };
+                let i = dest.len();
+                dest.push(t);
+                (first, i)
+            })
+            .collect();
+        let group = |v: &[f64]| KeynessGroup {
+            texts: v.len(),
+            tokens: v.iter().sum::<f64>() as u64,
+        };
+        Self {
+            all: Exposure::new(lengths),
+            a: group(&a_lengths),
+            b: group(&b_lengths),
+            a_lengths,
+            b_lengths,
+            index,
+        }
+    }
+
+    fn partition(&self, word: &Word) -> (Vec<Cell>, Vec<Cell>, u64, u64) {
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        let mut count_a = 0;
+        for cell in &word.cells {
+            let (first, text) = self.index[cell.text];
+            let dest = if first {
+                count_a += cell.count;
+                &mut a
+            } else {
+                &mut b
+            };
+            dest.push(Cell {
+                text,
+                count: cell.count,
+            });
+        }
+        (a, b, count_a, word.total - count_a)
+    }
+
+    fn evidence(&self, word: &Word, a: &[Cell], b: &[Cell], ca: u64, cb: u64) -> f64 {
+        model::evidence(
+            [
+                &self.all,
+                &Exposure {
+                    lengths: &self.a_lengths,
+                    total: self.a.tokens as f64,
+                },
+                &Exposure {
+                    lengths: &self.b_lengths,
+                    total: self.b.tokens as f64,
+                },
+            ],
+            [&word.cells, a, b],
+            [ca, cb],
+        )
+    }
+}
+
+fn side_summary(cells: &[Cell], lengths: &[f64], count: u64, tokens: u64) -> KeynessSide {
+    KeynessSide {
+        occurrences: count,
+        texts: cells.len(),
+        rate_per_million: count as f64 / tokens as f64 * 1e6,
+        dp: deviation_of_proportions(
+            count,
+            tokens,
+            cells.iter().map(|c| (c.count, lengths[c.text] as u64)),
+        ),
+    }
+}
+
+fn variance(cells: &[Cell], lengths: &[f64], count: u64, tokens: u64) -> f64 {
+    if count == 0 {
+        return 2.0;
+    }
+    let mut cells = cells.iter().peekable();
+    log_rate_variance(
+        count,
+        tokens,
+        lengths.len(),
+        lengths.iter().enumerate().map(|(i, &t)| {
+            let count = if cells.peek().is_some_and(|cell| cell.text == i) {
+                cells.next().expect("checked cell").count
+            } else {
+                0
+            };
+            (count, t as u64)
+        }),
+    )
+    .unwrap_or(0.0)
+}
+
+fn plot_ratio(ca: u64, cb: u64, ta: u64, tb: u64) -> f64 {
+    ((ca as f64).max(0.5) / ta as f64 / ((cb as f64).max(0.5) / tb as f64)).log2()
+}
+
+fn row(word: &Word, split: &Split<'_>, lang: StopwordLanguage) -> (KeynessRow, shrink::Estimate) {
+    let (a, b, ca, cb) = split.partition(word);
+    let va = variance(&a, &split.a_lengths, ca, split.a.tokens);
+    let vb = variance(&b, &split.b_lengths, cb, split.b.tokens);
+    let evidence = split.evidence(word, &a, &b, ca, cb);
+    let log2 = plot_ratio(ca, cb, split.a.tokens, split.b.tokens);
+    let ratio = (ca != 0 && cb != 0).then(|| log2.exp2());
+    let factor = (1.96 * (va + vb).sqrt()).exp();
+    (
+        KeynessRow {
+            word: word.name.clone(),
+            a: side_summary(&a, &split.a_lengths, ca, split.a.tokens),
+            b: side_summary(&b, &split.b_lengths, cb, split.b.tokens),
+            evidence,
+            adjusted_p: 1.0,
+            is_key: false,
+            is_stopword: stopword_matches(&word.name, lang),
+            log2_ratio: log2,
+            ratio,
+            low: ratio.map(|v| v / factor),
+            high: ratio.map(|v| v * factor),
+            shrunken: 0.0,
+            shrunken_low: 0.0,
+            shrunken_high: 0.0,
+        },
+        shrink::Estimate {
+            log2_ratio: log2,
+            variance: (va + vb) / std::f64::consts::LN_2.powi(2),
+        },
+    )
+}
+
+/// Compare all eligible types, then correct and shrink over that same family.
+pub fn query_keyness(
+    corpus: &AnalysisCorpus,
+    query: &KeynessQuery,
+    cancel: &CancellationToken,
+) -> Result<KeynessResult, String> {
+    let prepared = Prepared::new(corpus, query, cancel)?;
+    let split = Split::new(&prepared.lengths, &prepared.a);
+    let lang = StopwordLanguage::from_subtag(query.language.as_deref());
+    let calculate = |word: &Word| {
+        if cancel.is_cancelled() {
+            Err("Key words request was cancelled.".to_string())
+        } else {
+            Ok(row(word, &split, lang))
+        }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let results: Result<Vec<_>, _> = {
+        use rayon::prelude::*;
+        prepared.words.par_iter().map(calculate).collect()
+    };
+    #[cfg(target_arch = "wasm32")]
+    let results: Result<Vec<_>, _> = prepared.words.iter().map(calculate).collect();
+    let (mut rows, estimates): (Vec<_>, Vec<_>) = results?.into_iter().unzip();
+    let adjusted = model::adjust(
+        &rows
+            .iter()
+            .map(|r| model::p_value(r.evidence))
+            .collect::<Vec<_>>(),
+    );
+    let posterior = shrink::shrink(&estimates);
+    for ((r, p), s) in rows.iter_mut().zip(adjusted).zip(posterior) {
+        r.adjusted_p = p;
+        r.is_key = p < KEY_THRESHOLD;
+        r.shrunken = s.mean;
+        r.shrunken_low = s.low;
+        r.shrunken_high = s.high;
+    }
+    if cancel.is_cancelled() {
+        return Err("Key words request was cancelled.".into());
+    }
+    rows.sort_unstable_by(|a, b| {
+        b.evidence
+            .total_cmp(&a.evidence)
+            .then_with(|| {
+                (b.a.occurrences + b.b.occurrences).cmp(&(a.a.occurrences + a.b.occurrences))
+            })
+            .then_with(|| a.word.cmp(&b.word))
+    });
+    Ok(KeynessResult {
+        a: split.a,
+        b: split.b,
+        words_compared: rows.len(),
+        key_words: rows.iter().filter(|r| r.is_key).count(),
+        rows,
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessWordQuery {
+    pub comparison: KeynessQuery,
+    pub word: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessTextRate {
+    pub id: usize,
+    pub title: String,
+    #[ts(type = "number")]
+    pub occurrences: u64,
+    #[ts(type = "number")]
+    pub tokens: u64,
+    pub rate_per_million: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessSubcorpusRate {
+    pub name: Option<String>,
+    pub path: Option<String>,
+    pub rate_per_million: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessWordResult {
+    pub word: String,
+    pub a: Vec<KeynessTextRate>,
+    pub b: Vec<KeynessTextRate>,
+    pub subcorpora: Vec<KeynessSubcorpusRate>,
+    pub shuffle: KeynessShuffleResult,
+}
+
+/// Return the chosen type's full text distribution, subcorpus rates and fixed-seed histogram.
+/// Only the requested word's sparse cells are collected, with a temporary per-text count vector.
+pub fn query_keyness_word(
+    corpus: &AnalysisCorpus,
+    query: &KeynessWordQuery,
+    cancel: &CancellationToken,
+) -> Result<KeynessWordResult, String> {
+    let key = type_key(&query.word, true);
+    let prepared = Prepared::prepare(corpus, &query.comparison, cancel, Some(&key))?;
+    let Some(word) = prepared.words.first() else {
+        return Err("The word is not among the compared types.".into());
+    };
+    let mut counts = vec![0_u64; corpus.document_count()];
+    for term in &corpus.surface_terms {
+        if type_key(&term.token, true) != key {
+            continue;
+        }
+        for &(id, count) in &term.document_counts {
+            counts[id] += count;
+        }
+    }
+    let mut a = Vec::new();
+    let mut b = Vec::new();
+    for (&id, &first) in prepared.ids.iter().zip(&prepared.a) {
+        let doc = &corpus.documents[id].summary;
+        let tokens = doc.token_count;
+        let occurrences = counts[id];
+        let item = KeynessTextRate {
+            id,
+            title: doc.relative_path.clone(),
+            occurrences,
+            tokens,
+            rate_per_million: if tokens == 0 {
+                0.0
+            } else {
+                occurrences as f64 / tokens as f64 * 1e6
+            },
+        };
+        if first {
+            a.push(item);
+        } else {
+            b.push(item);
+        }
+    }
+    let order = |a: &KeynessTextRate, b: &KeynessTextRate| {
+        b.rate_per_million
+            .total_cmp(&a.rate_per_million)
+            .then(b.tokens.cmp(&a.tokens))
+            .then(a.id.cmp(&b.id))
+    };
+    a.sort_unstable_by(order);
+    b.sort_unstable_by(order);
+    let subcorpora = query_document_groups(corpus)
+        .into_iter()
+        .map(|g| {
+            let count: u64 = g.document_ids.iter().map(|&id| counts[id]).sum();
+            KeynessSubcorpusRate {
+                name: g.name,
+                path: g.path,
+                rate_per_million: if g.token_count == 0 {
+                    0.0
+                } else {
+                    count as f64 / g.token_count as f64 * 1e6
+                },
+            }
+        })
+        .collect();
+    let shuffle = chance::word_shuffle(&prepared, word, cancel)?;
+    Ok(KeynessWordResult {
+        word: key,
+        a,
+        b,
+        subcorpora,
+        shuffle,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::analysis::test_support::corpus_for;
+
+    fn select(ids: Vec<usize>) -> AnalysisDocumentSelection {
+        AnalysisDocumentSelection {
+            all_documents: false,
+            ids,
+            excluded_ids: vec![],
+        }
+    }
+    #[test]
+    fn selected_texts_work_without_subcorpora_and_with_unequal_groups() {
+        let paths: Vec<String> = (0..9).map(|i| format!("/texts/{i}.txt")).collect();
+        let words: Vec<String> = (0..9)
+            .map(|i| {
+                let count = if i < 2 { 10 + i * 3 } else { 3 + i };
+                format!("{}{}", "word ".repeat(count), "the ".repeat(40 - count))
+            })
+            .collect();
+        let texts: Vec<_> = paths
+            .iter()
+            .zip(&words)
+            .map(|(p, w)| (p.as_str(), w.as_str()))
+            .collect();
+        let corpus = corpus_for(&texts);
+        assert!(query_document_groups(&corpus).is_empty());
+        let query = KeynessQuery {
+            a: select(vec![0, 1]),
+            b: None,
+            token_class: FrequencyTokenClass::IncludeSingles,
+            language: Some("en".into()),
+        };
+        let cancel = CancellationToken::new();
+        let result = query_keyness(&corpus, &query, &cancel).unwrap();
+        assert_eq!(result.a.texts, 2);
+        assert_eq!(result.b.texts, 7);
+        assert_eq!(result.words_compared, 2);
+        assert!(
+            result
+                .rows
+                .iter()
+                .find(|r| r.word == "the")
+                .unwrap()
+                .is_stopword
+        );
+        let selected = query_keyness_word(
+            &corpus,
+            &KeynessWordQuery {
+                comparison: query.clone(),
+                word: "word".into(),
+            },
+            &cancel,
+        )
+        .unwrap();
+        assert!(selected.subcorpora.is_empty());
+        assert_eq!(selected.a.len(), 2);
+        assert_eq!(selected.b.len(), 7);
+        let row = result.rows.iter().find(|r| r.word == "word").unwrap();
+        let expected_ratio = row.a.rate_per_million / row.b.rate_per_million;
+        assert!((row.ratio.unwrap() - expected_ratio).abs() < 1e-12);
+        let manual_variance = |side: &[KeynessTextRate]| {
+            let k = side.iter().map(|d| d.occurrences).sum::<u64>() as f64;
+            let t = side.iter().map(|d| d.tokens).sum::<u64>() as f64;
+            let r = k / t;
+            side.iter()
+                .map(|d| ((d.occurrences as f64 - r * d.tokens as f64) / k).powi(2))
+                .sum::<f64>()
+                * side.len() as f64
+                / (side.len() - 1) as f64
+        };
+        let factor =
+            (1.96 * (manual_variance(&selected.a) + manual_variance(&selected.b)).sqrt()).exp();
+        assert!((row.low.unwrap() - expected_ratio / factor).abs() < 1e-12);
+        assert!((row.high.unwrap() - expected_ratio * factor).abs() < 1e-12);
+        cancel.cancel();
+        assert!(query_keyness(&corpus, &query, &cancel).is_err());
+        assert!(query_keyness_chance(&corpus, &query, &cancel).is_err());
+    }
+
+    #[test]
+    fn compares_case_folded_types_and_reverses_direction() {
+        let text_a = "YES yes yes yes yes only only only only alpha alpha alpha common common";
+        let text_b = "no no no no no no common common alpha alpha alpha";
+        let corpus = corpus_for(&[
+            ("/fiction/a.txt", text_a),
+            ("/fiction/b.txt", text_a),
+            ("/fiction/c.txt", text_a),
+            ("/fiction/d.txt", text_a),
+            ("/fiction/e.txt", text_a),
+            ("/nonfiction/a.txt", text_b),
+            ("/nonfiction/b.txt", text_b),
+            ("/nonfiction/c.txt", text_b),
+            ("/nonfiction/d.txt", text_b),
+            ("/nonfiction/e.txt", text_b),
+        ]);
+        let groups = query_document_groups(&corpus);
+        let ids = |name: &str| {
+            groups
+                .iter()
+                .find(|g| g.name.as_deref() == Some(name))
+                .unwrap()
+                .document_ids
+                .clone()
+        };
+        let query = KeynessQuery {
+            a: select(ids("fiction")),
+            b: None,
+            token_class: FrequencyTokenClass::IncludeSingles,
+            language: Some("en".into()),
+        };
+        let cancel = CancellationToken::new();
+        let result = query_keyness(&corpus, &query, &cancel).unwrap();
+        let rev = query_keyness(
+            &corpus,
+            &KeynessQuery {
+                a: select(ids("nonfiction")),
+                b: Some(query.a.clone()),
+                ..query.clone()
+            },
+            &cancel,
+        )
+        .unwrap();
+        assert_eq!(result.words_compared, rev.words_compared);
+        let yes = result.rows.iter().find(|r| r.word == "yes").unwrap();
+        assert_eq!(yes.a.occurrences, 25);
+        assert_eq!(yes.a.texts, 5);
+        assert_eq!(yes.b.occurrences, 0);
+        assert_eq!(yes.ratio, None);
+        for r in &result.rows {
+            let other = rev.rows.iter().find(|s| s.word == r.word).unwrap();
+            assert!((r.evidence - other.evidence).abs() < 1e-8);
+            assert!((r.log2_ratio + other.log2_ratio).abs() < 1e-12);
+            assert!((r.shrunken + other.shrunken).abs() < 1e-8);
+            if let (Some(lo), Some(hi)) = (r.low, other.high) {
+                assert!((lo * hi - 1.0).abs() < 1e-10);
+            }
+        }
+        let detail = query_keyness_word(
+            &corpus,
+            &KeynessWordQuery {
+                comparison: query.clone(),
+                word: "YES".into(),
+            },
+            &cancel,
+        )
+        .unwrap();
+        assert_eq!(detail.a.len(), 5);
+        assert_eq!(detail.b.len(), 5);
+        assert_eq!(detail.shuffle.counts.iter().sum::<usize>(), 2000);
+        assert_eq!(
+            detail,
+            query_keyness_word(
+                &corpus,
+                &KeynessWordQuery {
+                    comparison: query.clone(),
+                    word: "yes".into()
+                },
+                &cancel
+            )
+            .unwrap()
+        );
+        let chance = query_keyness_chance(&corpus, &query, &cancel).unwrap();
+        assert_eq!(chance.key_words_by_chance.len(), 10);
+        assert_eq!(
+            chance,
+            query_keyness_chance(&corpus, &query, &cancel).unwrap()
+        );
+        let overlapping = KeynessQuery {
+            b: Some(query.a.clone()),
+            ..query.clone()
+        };
+        assert!(query_keyness(&corpus, &overlapping, &cancel).is_err());
+        let one = KeynessQuery {
+            a: select(vec![0]),
+            ..query
+        };
+        assert!(query_keyness(&corpus, &one, &cancel).is_err());
+    }
+}
