@@ -36,6 +36,9 @@
   --cw-type-prepare-text-title-size: calc(23px * var(--cw-font-scale));
   --cw-type-prepare-reading-size: calc(17.5px * var(--cw-font-scale));
   --cw-type-prepare-number-size: calc(12px * var(--cw-font-scale));
+  --cw-type-ngrams-query-size: calc(clamp(30px, 3.7vw, 54px) * var(--cw-font-scale));
+  --cw-type-ngrams-query-medium-size: calc(clamp(26px, 2.7vw, 39px) * var(--cw-font-scale));
+  --cw-type-ngrams-query-small-size: calc(clamp(20px, 2vw, 28px) * var(--cw-font-scale));
   --cw-type-query-title-size: calc(clamp(40px, 5.2vw, 74px) * var(--cw-font-scale));
   --cw-type-query-answer-size: calc(clamp(18px, 1.5vw, 22px) * var(--cw-font-scale));
   --cw-type-list-word-size: calc(23px * var(--cw-font-scale));

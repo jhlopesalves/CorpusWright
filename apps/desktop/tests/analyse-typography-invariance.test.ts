@@ -12,7 +12,7 @@ function ruleBody(selector: string): string {
 }
 
 for (const [id, classes, name] of [
-  ["corpus-view", "corpus-view", "Corpus"], ["words-view", "corpus-view words-view", "Words"], ["search-view", "corpus-view search-view", "Search"],
+  ["corpus-view", "corpus-view", "Corpus"], ["words-view", "corpus-view words-view", "Words"], ["search-view", "corpus-view search-view", "Search"], ["ngrams-view", "corpus-view ngrams-view", "N-grams"],
 ]) {
   assert(html.includes(`<section id="${id}" class="${classes} hidden" aria-label="${name}">`), `The ${name} view must keep its name`);
 }

@@ -16,6 +16,7 @@ import { initViewNavigation, renderViewNavigation } from "../../../app/view-navi
 import { CorpusScreen } from "../corpus/screen";
 import type { AnalysisScreenState } from "../states";
 import type { Build } from "../words/lists";
+import { NgramsScreen } from "../ngrams/screen";
 import { SearchScreen } from "../search/screen";
 import { WordsScreen } from "../words/screen";
 import {
@@ -41,12 +42,14 @@ const VIEW_SCROLLERS: Record<ViewId, HTMLElement[]> = {
   corpus: [dom.corpusView],
   words: [dom.wordsView],
   search: [dom.searchView],
+  ngrams: [dom.ngramsView],
 };
 
 const viewScrollPositions = new Map<ViewId, number[]>();
 let corpusScreen: CorpusScreen | null = null;
 let wordsScreen: WordsScreen | null = null;
 let searchScreen: SearchScreen | null = null;
+let ngramsScreen: NgramsScreen | null = null;
 
 export function pluralise(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
@@ -224,11 +227,28 @@ export function renderSearchView(): void {
   });
 }
 
+/** Bring N-grams up to date when it is open. */
+function renderNgramsView(): void {
+  if (state.activeView !== "ngrams") return;
+  ensureAnnotationCacheAvailability(state.analysisCorpus);
+  ngramsScreen ??= new NgramsScreen(dom.ngramsView, {
+    build: () => void handleBuildAnalysisCorpus(),
+    openPrepare: () => showView("prepare"),
+    annotate: () => void handleAnnotationLayerAction(),
+  });
+  ngramsScreen.render({
+    ...analysisScreenState(), run: currentAnalysisRun(), build: analysisBuild(),
+    scope: textChoice.scope, project: state.activeProject?.name ?? "",
+    annotation: currentAnnotationState().kind,
+  });
+}
+
 /** The three views follow the choice of texts. Words and Search ask their questions again. */
 function handleTextChoice(): void {
   if (state.activeView === "corpus") renderCorpusView();
   renderWordsView();
   renderSearchView();
+  renderNgramsView();
 }
 
 /** Render the view that is open. The others render when opened. */
@@ -242,7 +262,8 @@ export function renderAnalyseWorkbench(): void {
     renderWordsView();
     return;
   }
-  renderSearchView();
+  if (state.activeView === "ngrams") renderNgramsView();
+  else renderSearchView();
 }
 
 function showView(view: ViewId): void {
@@ -253,10 +274,12 @@ function showView(view: ViewId): void {
   dom.corpusView.classList.toggle("hidden", view !== "corpus");
   dom.wordsView.classList.toggle("hidden", view !== "words");
   dom.searchView.classList.toggle("hidden", view !== "search");
+  dom.ngramsView.classList.toggle("hidden", view !== "ngrams");
   dom.prepareWorkbench.setAttribute("aria-hidden", String(view !== "prepare"));
   dom.corpusView.setAttribute("aria-hidden", String(view !== "corpus"));
   dom.wordsView.setAttribute("aria-hidden", String(view !== "words"));
   dom.searchView.setAttribute("aria-hidden", String(view !== "search"));
+  dom.ngramsView.setAttribute("aria-hidden", String(view !== "ngrams"));
 
   const projectOpen = !dom.projectWorkspace.classList.contains("hidden");
   renderViewNavigation(projectOpen ? view : null);
@@ -276,6 +299,7 @@ export function resetWorkbench(): void {
   analysisReplaced();
   wordsScreen?.reset();
   searchScreen?.reset();
+  ngramsScreen?.reset();
   showView("prepare");
   viewScrollPositions.clear();
 }
@@ -291,6 +315,7 @@ export function refreshAnalyseWorkbench(): void {
 function handleSearchKeys(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (dom.projectWorkspace.classList.contains("hidden") || document.querySelector("dialog[open], [role='dialog']:not(.hidden, [hidden], #settings)")) return;
+  if (state.activeView === "ngrams" && ngramsScreen?.key(event)) { event.preventDefault(); return; }
   if ((event.target as Element | null)?.closest("input, select, textarea, [role='menu']")) return;
   if (event.key === "/") {
     event.preventDefault();

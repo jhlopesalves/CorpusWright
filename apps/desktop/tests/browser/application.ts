@@ -12,6 +12,7 @@ export const panes = {
   corpus: "#corpus-view",
   words: "#words-view",
   search: "#search-view",
+  ngrams: "#ngrams-view",
 };
 export type View = keyof typeof panes;
 

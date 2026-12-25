@@ -76,7 +76,7 @@
         </div>
         <div id="scope-anchor" class="app-menu-anchor scope-anchor" hidden>
           <button id="scope-button" class="frame-project frame-scope" type="button" aria-expanded="false" aria-controls="scope-menu" aria-describedby="scope-note"><span>Whole corpus</span></button>
-          <span id="scope-note" hidden>Texts described in Words and Search</span>
+          <span id="scope-note" hidden>Texts described in Words, Search and N-grams</span>
           <div id="scope-menu" class="app-menu" hidden></div>
         </div>
         <nav id="view-navigation" class="frame-views" aria-label="Views">
@@ -86,7 +86,7 @@
           <span class="frame-divider" aria-hidden="true"></span>
           <button class="frame-view" type="button" data-view="words" aria-controls="frequency-list-pane" disabled>Words</button>
           <button class="frame-view" type="button" data-view="search" aria-controls="concordance-pane" disabled>Search</button>
-          <button class="frame-view frame-view-planned" type="button" disabled>N-grams <small>Planned</small></button>
+          <button class="frame-view" type="button" data-view="ngrams" aria-controls="ngrams-view" disabled>N-grams</button>
           <span class="frame-divider" aria-hidden="true"></span>
           <button class="frame-view frame-view-planned" type="button" disabled>Export <small>Planned</small></button>
         </nav>
@@ -176,6 +176,7 @@
       <section id="corpus-view" class="corpus-view hidden" aria-label="Corpus"></section>
       <section id="words-view" class="corpus-view words-view hidden" aria-label="Words"></section>
       <section id="search-view" class="corpus-view search-view hidden" aria-label="Search"></section>
+      <section id="ngrams-view" class="corpus-view ngrams-view hidden" aria-label="N-grams"></section>
     </main>
 
     <footer id="status-bar">Ready</footer>

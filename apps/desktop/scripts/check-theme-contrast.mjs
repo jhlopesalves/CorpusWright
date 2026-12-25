@@ -20,6 +20,9 @@ const themesPath = path.join(desktopRoot, "src/styles/foundations/themes.css");
 const palettesPath = path.join(desktopRoot, "src/styles/foundations/figure-palettes.css");
 
 const corpusChecks = [
+  ...Array.from({length: 6}, (_, index) => ({
+    label: `N-grams query ${index + 1}`, fg: `--cw-corpus-ngrams-${index}`, bg: "--cw-corpus-surface", min: 4.5,
+  })),
   ...["ink", "text", "placeholder", "accent"].map(role => ({
     label: `corpus ${role} on the dark area`, fg: `--cw-corpus-field-${role}`, bg: "--cw-corpus-field", min: 4.5,
   })),

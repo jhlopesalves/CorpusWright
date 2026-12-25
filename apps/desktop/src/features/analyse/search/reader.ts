@@ -3,7 +3,7 @@ import { GenerationCounter } from "../../../app/generation";
 import type { ConcordanceExpansionResult, ConcordanceRow } from "../ipc";
 import { fileName, textAttribution, textTitle } from "../corpus/format";
 import { button, html, svg } from "../corpus/markup";
-import type { SearchAnswers } from "./asks";
+
 import { markOccurrences, nodeText, tidy } from "./line-text";
 
 /** The lines among which the reader moves. */
@@ -12,6 +12,11 @@ export interface Reading {
   hasPrevious: boolean;
   hasNext: boolean;
   move(step: 1 | -1): void;
+}
+
+export interface ReaderAnswers {
+  question: { caseSensitive: boolean };
+  read(row: ConcordanceRow): Promise<ConcordanceExpansionResult>;
 }
 
 export interface ReaderHost {
@@ -68,7 +73,7 @@ export class Reader {
     return !this.element.hidden;
   }
 
-  async open(reading: Reading, answers: SearchAnswers): Promise<void> {
+  async open(reading: Reading, answers: ReaderAnswers): Promise<void> {
     const request = this.#requests.next();
     const { row } = reading;
     this.#reading = reading;

@@ -35,7 +35,7 @@ describe("views in the bar", () => {
     await openProject();
     await view("words").click();
     expect(await $$(".frame-view-planned").map((button) => button.getText()))
-      .toEqual(["N-grams Planned", "Export Planned"]);
+      .toEqual(["Export Planned"]);
     for (const button of await $$(".frame-view-planned")) {
       await expect(button).toBeDisplayed();
       await expect(button).toBeDisabled();
@@ -49,13 +49,13 @@ describe("views in the bar", () => {
     await view("corpus").click();
     await expect($("h1=Analysis not built")).toBeDisplayed({ withinViewport: true });
     await expect($(panes.corpus).$("button=Build analysis")).toBeDisplayed({ withinViewport: true });
-    for (const name of ["words", "search"] as const) {
+    for (const name of ["words", "search", "ngrams"] as const) {
       await view(name).click();
       await expect($(panes[name]).$("h1=Analysis not built")).toBeDisplayed({ withinViewport: true });
       await expect($(panes[name]).$("button=Build analysis")).toBeDisplayed({ withinViewport: true });
     }
     await buildAnalysis(false);
-    for (const name of ["corpus", "words", "search"] as const) {
+    for (const name of ["corpus", "words", "search", "ngrams"] as const) {
       await view(name).click();
       await expect($(panes[name]).$(".corpus-stale p")).toHaveText("Settings changed since the last build.");
       await expect($(panes[name]).$("button=Rebuild analysis")).toBeDisplayed({ withinViewport: true });
