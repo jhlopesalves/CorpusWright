@@ -8,8 +8,9 @@ export const tidy = (text: string): string => text.replace(/\s+/g, " ");
 
 const same = (caseSensitive: boolean) => (word: string): string => typeKey(word, caseSensitive);
 
-/** `first` and `key` order the lines, the first key heavier. `filter` is the word that the lines were chosen by. */
-export type PieceRole = "plain" | "first" | "key" | "filter";
+/** The three keys order the lines, each with its own colour. `filter` is the word that the lines were chosen by. */
+export type PieceRole = "plain" | "key-1" | "key-2" | "key-3" | "filter";
+const KEY_ROLES = ["key-1", "key-2", "key-3"] as const;
 export interface Piece {
   role: PieceRole;
   text: string;
@@ -46,7 +47,7 @@ export function contextPieces(side: "left" | "right", row: ConcordanceRow, style
     if (at < 0) break;
     const key = keys.indexOf(`${side}${index + 1}` as LineKey);
     const role = filtered && index < filtered.window && fold(token) === word ? "filter"
-      : key === 0 ? "first" : key > 0 ? "key" : "plain";
+      : KEY_ROLES[key] ?? "plain";
     const beyond = left ? rest.slice(at + token.length) : rest.slice(0, at);
     add("plain", beyond);
     add(role, token);
