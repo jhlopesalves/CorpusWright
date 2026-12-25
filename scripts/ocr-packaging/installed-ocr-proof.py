@@ -19,6 +19,14 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def installed_resource(path: Path, install: Path) -> bool:
+    """Require an existing descendant of the installed directory by filesystem identity."""
+    # Windows may return a verbatim path from Rust and an ordinary path from Python.
+    # Resolve symlinks first, then compare directory identities rather than spelling.
+    root = install.resolve(strict=True)
+    return any(parent.samefile(root) for parent in path.resolve(strict=True).parents)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", required=True)
@@ -114,10 +122,8 @@ def main():
     assert all(x["words"] > 0 for x in evidence["ocrAccentPages"])
     assert {x["model"] for x in evidence["ocrModels"]} == {"eng", "por", "fra"}
     assert all(x["engine_version"] == "5.5.6" for x in evidence["ocrModels"])
-    assert all(
-        Path(evidence[k]).resolve().is_relative_to(install.resolve())
-        for k in ("pdfiumLibrary", "ocrResourceDirectory", "udpipeResourceDirectory")
-    )
+    for key in ("pdfiumLibrary", "ocrResourceDirectory", "udpipeResourceDirectory"):
+        assert installed_resource(Path(evidence[key]), install), (key, evidence[key])
     report = {
         "target": args.target,
         "machine": platform.machine(),
