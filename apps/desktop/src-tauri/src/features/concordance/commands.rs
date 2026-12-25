@@ -358,6 +358,15 @@ pub(crate) fn prepare_concordance_search(
             analysis_corpus.documents_signature(),
         ),
     };
+    let document_languages: Vec<Option<String>> = (0..analysis_records.len())
+        .map(|doc_id| {
+            analysis_corpus
+                .document_summary(doc_id)
+                .and_then(|summary| summary.language.clone())
+        })
+        .collect();
+    super::state::lock_index_context(index_context)
+        .set_document_languages(&context_key, document_languages);
     Ok(ConcordanceSearchRequest {
         analysis_records,
         project_root,
@@ -424,6 +433,15 @@ pub(crate) fn prepare_concordance_profile(
             analysis_corpus.documents_signature(),
         ),
     };
+    let document_languages: Vec<Option<String>> = (0..analysis_records.len())
+        .map(|doc_id| {
+            analysis_corpus
+                .document_summary(doc_id)
+                .and_then(|summary| summary.language.clone())
+        })
+        .collect();
+    super::state::lock_index_context(index_context)
+        .set_document_languages(&context_key, document_languages);
     Ok(ConcordanceProfileRequest {
         analysis_corpus,
         analysis_records,
@@ -567,6 +585,15 @@ pub(crate) fn prepare_concordance_collocations(
     let context_key = ConcordanceIndexContextKey {
         index: index.clone(),
     };
+    let document_languages: Vec<Option<String>> = (0..analysis_records.len())
+        .map(|doc_id| {
+            analysis_corpus
+                .document_summary(doc_id)
+                .and_then(|summary| summary.language.clone())
+        })
+        .collect();
+    super::state::lock_index_context(index_context)
+        .set_document_languages(&context_key, document_languages);
     let cache_key = ConcordanceCollocationCacheKey {
         index,
         project_root: project_root_key.map(ProjectRootIdentity::new),
