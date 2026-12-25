@@ -132,7 +132,7 @@
 .ngrams-expected { stroke: var(--cw-corpus-ink); stroke-width: 1.8; }
 .ngrams-even { fill: none; stroke-width: 1.4; stroke-dasharray: 5 4; opacity: .75; }
 .ngrams-group { display: inline-grid; }
-.ngrams-group small { color: var(--cw-corpus-soft); font-weight: var(--cw-weight-regular); }
+.ngrams-group small { min-width: min-content; white-space: normal; color: var(--cw-corpus-soft); font-weight: var(--cw-weight-regular); }
 .ngrams-token-bar { fill: var(--cw-corpus-soft); opacity: .5; }
 .ngrams-caption { padding-top: 12px; }
 .ngrams-none { font-family: var(--cw-font-reading); color: var(--cw-corpus-soft); font-size: var(--cw-type-query-answer-size); }
@@ -180,6 +180,7 @@
 .ngrams-scroll table { border-collapse: collapse; width: 100%; }
 .ngrams-scroll :is(th,td) { text-align: right; white-space: nowrap; padding: 6px 0 6px 20px; border-bottom: 1px solid var(--cw-corpus-line); }
 .ngrams-scroll th { color: var(--cw-corpus-soft); font-size: var(--cw-type-corpus-control-size); font-weight: var(--cw-weight-semibold); }
+.ngrams-scroll th { vertical-align: baseline; }
 .ngrams-scroll :is(th,td):first-child { text-align: left; padding-left: 0; }
 .ngrams-scroll td:first-child { font-family: var(--cw-font-reading); font-size: var(--cw-type-query-answer-size); }
 .ngrams-heading { padding: 26px 0 6px; }
