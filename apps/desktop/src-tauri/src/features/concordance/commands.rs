@@ -4,11 +4,10 @@ use crate::features::sources::concordance_document_from_record;
 use crate::runtime::config::DesktopRuntimeConfig;
 use crate::runtime::identity::{IndexIdentity, ProjectRootIdentity};
 use corpuswright_core::analysis::{
-    AnalysisCorpus, CompareExpressionsQuery, CompareExpressionsResult,
-    ConcordanceCollocationAggregate, ConcordanceCollocationQuery, ConcordanceCollocationResult,
-    ConcordanceDocument, ConcordanceExpansionQuery, ConcordanceExpansionResult, ConcordancePhase,
-    ConcordanceProfile, ConcordanceProfileQuery, ConcordanceProgress, ConcordanceQuery,
-    ConcordanceResult, cleaning_config_signature, compare_expressions,
+    AnalysisCorpus, ConcordanceCollocationAggregate, ConcordanceCollocationQuery,
+    ConcordanceCollocationResult, ConcordanceDocument, ConcordanceExpansionQuery,
+    ConcordanceExpansionResult, ConcordancePhase, ConcordanceProfile, ConcordanceProfileQuery,
+    ConcordanceProgress, ConcordanceQuery, ConcordanceResult, cleaning_config_signature,
     concordance_collocation_aggregation_signature, expand_concordance_context,
     query_concordance_collocations_from_aggregate, query_concordance_profile,
 };
@@ -205,32 +204,6 @@ where
             )
         }
     }
-}
-
-fn compare_expressions_for_records(
-    analysis_records: &[Option<DocumentRecord>],
-    project_root: Option<&Path>,
-    query: &CompareExpressionsQuery,
-    cleaning_config: &CleaningConfig,
-    cache: &ExtractionCache,
-) -> Result<CompareExpressionsResult, String> {
-    let mut documents = Vec::new();
-    for (document_index, record) in analysis_records.iter().enumerate() {
-        let Some(record) = record.as_ref() else {
-            continue;
-        };
-        if let Some(document) = concordance_document_from_record(
-            record,
-            document_index,
-            project_root,
-            cleaning_config,
-            cache,
-        ) {
-            documents.push(document);
-        }
-    }
-    compare_expressions(&documents, query, &TokenizationConfig::default())
-        .map_err(|error| error.to_string())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -497,47 +470,6 @@ impl ConcordanceProfileRequest {
     }
 }
 
-/// Owned input for comparing expressions across the analysed documents.
-pub(crate) struct CompareExpressionsRequest {
-    analysis_records: Vec<Option<DocumentRecord>>,
-    project_root: Option<PathBuf>,
-    query: CompareExpressionsQuery,
-    cleaning_config: CleaningConfig,
-    cache: ExtractionCache,
-}
-
-pub(crate) fn prepare_compare_expressions(
-    query: &CompareExpressionsQuery,
-    corpus_version: u64,
-    cleaning_config: &CleaningConfig,
-    corpus: &CorpusState,
-    analysis: &AnalysisState,
-    cache: &ExtractionCache,
-) -> Result<CompareExpressionsRequest, String> {
-    let analysis_corpus = analysis.corpus(cleaning_config)?;
-    let (analysis_records, project_root) =
-        corpus.analysis_records_and_root(&analysis_corpus, corpus_version)?;
-    Ok(CompareExpressionsRequest {
-        analysis_records,
-        project_root,
-        query: query.clone(),
-        cleaning_config: cleaning_config.clone(),
-        cache: cache.for_preparation(cleaning_config)?,
-    })
-}
-
-impl CompareExpressionsRequest {
-    pub(crate) fn run(self) -> Result<CompareExpressionsResult, String> {
-        compare_expressions_for_records(
-            &self.analysis_records,
-            self.project_root.as_deref(),
-            &self.query,
-            &self.cleaning_config,
-            &self.cache,
-        )
-    }
-}
-
 /// The outcome of preparing a collocation query: either the cache already holds
 /// the aggregate, or work remains to be done.
 pub(crate) enum ConcordanceCollocationPlan {
@@ -751,28 +683,6 @@ pub(crate) async fn search_concordance_command(
 }
 
 #[tauri::command]
-pub(crate) async fn compare_expressions_command(
-    query: CompareExpressionsQuery,
-    corpus_version: u64,
-    cleaning_config: CleaningConfig,
-    corpus: tauri::State<'_, CorpusState>,
-    analysis: tauri::State<'_, AnalysisState>,
-    cache: tauri::State<'_, ExtractionCache>,
-) -> Result<CompareExpressionsResult, String> {
-    let request = prepare_compare_expressions(
-        &query,
-        corpus_version,
-        &cleaning_config,
-        &corpus,
-        &analysis,
-        &cache,
-    )?;
-    tauri::async_runtime::spawn_blocking(move || request.run())
-        .await
-        .map_err(|error| format!("Compare expressions task failed: {error}"))?
-}
-
-#[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn query_concordance_collocations_command(
     query: ConcordanceCollocationQuery,
@@ -913,25 +823,6 @@ mod tests {
             mode,
         )?
         .run(report_progress)
-    }
-
-    fn compare_expressions_with_state(
-        query: &CompareExpressionsQuery,
-        corpus_version: u64,
-        cleaning_config: &CleaningConfig,
-        corpus: &CorpusState,
-        analysis: &AnalysisState,
-        cache: &ExtractionCache,
-    ) -> Result<CompareExpressionsResult, String> {
-        prepare_compare_expressions(
-            query,
-            corpus_version,
-            cleaning_config,
-            corpus,
-            analysis,
-            cache,
-        )?
-        .run()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1115,20 +1006,6 @@ mod tests {
         }
     }
 
-    fn compare_query(
-        expressions: &[&str],
-        selection: AnalysisDocumentSelection,
-    ) -> CompareExpressionsQuery {
-        CompareExpressionsQuery {
-            selection,
-            expressions: expressions.iter().map(|s| (*s).to_string()).collect(),
-            case_sensitive: false,
-            min_document_tokens: 1,
-            offset: 0,
-            limit: 50,
-        }
-    }
-
     fn picker_id_for(
         analysis_corpus: &corpuswright_core::analysis::AnalysisCorpus,
         name: &str,
@@ -1261,25 +1138,6 @@ mod tests {
                 assert!(b_colloc.rows.iter().any(|row| row.surface == "apple"));
                 assert!(b_colloc.rows.iter().all(|row| row.surface != "plum"));
 
-                let b_compare = compare_expressions_with_state(
-                    &compare_query(&["apple", "plum"], b_scope),
-                    corpus_version,
-                    &cleaning,
-                    &corpus,
-                    &analysis,
-                    &cache,
-                )
-                .unwrap();
-                assert_eq!(
-                    b_compare.selected_documents_total,
-                    b_freq.selected_document_count
-                );
-                assert_eq!(b_compare.selected_tokens_total, b_freq.scoped_total_tokens);
-                assert_eq!(b_compare.documents[0].document_id, b_id);
-                assert_eq!(b_compare.documents[0].display_name, "b.txt");
-                assert_eq!(b_compare.expressions[0].total_hits, 3);
-                assert_eq!(b_compare.expressions[1].total_hits, 0);
-
                 // Scope c.txt -> 2 lines from c.txt
                 let c_result = search_concordance_with_state(
                     &concordance_query("pear", c_scope.clone()),
@@ -1324,25 +1182,6 @@ mod tests {
                 assert_eq!(c_colloc.f_node, 2);
                 assert!(c_colloc.rows.iter().any(|row| row.surface == "plum"));
                 assert!(c_colloc.rows.iter().all(|row| row.surface != "apple"));
-
-                let c_compare = compare_expressions_with_state(
-                    &compare_query(&["apple", "plum"], c_scope),
-                    corpus_version,
-                    &cleaning,
-                    &corpus,
-                    &analysis,
-                    &cache,
-                )
-                .unwrap();
-                assert_eq!(
-                    c_compare.selected_documents_total,
-                    c_freq.selected_document_count
-                );
-                assert_eq!(c_compare.selected_tokens_total, c_freq.scoped_total_tokens);
-                assert_eq!(c_compare.documents[0].document_id, c_id);
-                assert_eq!(c_compare.documents[0].display_name, "c.txt");
-                assert_eq!(c_compare.expressions[0].total_hits, 0);
-                assert_eq!(c_compare.expressions[1].total_hits, 1);
 
                 // Wider context of line from b.txt -> b.txt
                 let expanded_b = expand_concordance_context_with_state(
@@ -1555,29 +1394,6 @@ mod tests {
                 assert!(colloc.rows.iter().any(|row| row.surface == "quince"));
                 assert!(colloc.rows.iter().all(|row| row.surface != "plum"));
 
-                let compare = compare_expressions_with_state(
-                    &compare_query(&["apple", "plum", "quince"], selection.clone()),
-                    corpus_version,
-                    &cleaning,
-                    &corpus,
-                    &analysis,
-                    &cache,
-                )
-                .unwrap();
-                assert_eq!(
-                    compare.selected_documents_total,
-                    freq.selected_document_count
-                );
-                assert_eq!(compare.selected_tokens_total, freq.scoped_total_tokens);
-                assert_eq!(
-                    compare
-                        .documents
-                        .iter()
-                        .map(|doc| (doc.document_id, doc.display_name.clone()))
-                        .collect::<Vec<_>>(),
-                    vec![(0, "b.txt".to_string()), (2, "d.txt".to_string())]
-                );
-                assert_eq!(compare.expressions[0].total_hits, 3);
                 assert_eq!(compare.expressions[1].total_hits, 0);
                 assert_eq!(compare.expressions[2].total_hits, 1);
 
@@ -1864,25 +1680,6 @@ mod tests {
                 assert!(colloc.rows.iter().any(|row| row.surface == "alpha"));
                 assert!(colloc.rows.iter().any(|row| row.surface == "gamma"));
                 assert!(colloc.rows.iter().all(|row| row.surface != "intruder"));
-
-                let compare = compare_expressions_with_state(
-                    &compare_query(&["alpha", "gamma"], AnalysisDocumentSelection::default()),
-                    corpus_version,
-                    &cleaning,
-                    &corpus,
-                    &analysis,
-                    &cache,
-                )
-                .unwrap();
-                assert_eq!(
-                    compare
-                        .documents
-                        .iter()
-                        .map(|doc| (doc.document_id, doc.display_name.clone()))
-                        .collect::<Vec<_>>(),
-                    expected_docs,
-                    "{mutation}/compare"
-                );
 
                 // Wider context for c.txt (index 2) stays on c.txt.
                 let expanded_c = expand_concordance_context_with_state(

@@ -458,10 +458,6 @@ impl Workspace {
                 .map_err(|error| error.to_string())?;
                 value(routed.result)
             }
-            "compare_expressions_command" => value(
-                compare_expressions(documents, &argument(args, "query")?, &tokens)
-                    .map_err(|error| error.to_string())?,
-            ),
             "expand_concordance_context_command" => {
                 let query: ConcordanceExpansionQuery = argument(args, "query")?;
                 let document = documents

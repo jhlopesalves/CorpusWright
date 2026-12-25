@@ -55,8 +55,6 @@ import type {
 } from "../../generated/CorpusOverview.js";
 import type { CorpusProfile as GeneratedCorpusProfile } from "../../generated/CorpusProfile.js";
 import type { CoverageTargetCrossing as GeneratedCoverageTargetCrossing } from "../../generated/CoverageTargetCrossing.js";
-import type { CompareExpressionsQuery as GeneratedCompareExpressionsQuery } from "../../generated/CompareExpressionsQuery.js";
-import type { CompareExpressionsResult as GeneratedCompareExpressionsResult } from "../../generated/CompareExpressionsResult.js";
 import type { ConcordanceContextFilterDirection as GeneratedConcordanceContextFilterDirection } from "../../generated/ConcordanceContextFilterDirection.js";
 import type { ConcordanceQuery as GeneratedConcordanceQuery } from "../../generated/ConcordanceQuery.js";
 import type { ConcordanceExpansionQuery as GeneratedConcordanceExpansionQuery } from "../../generated/ConcordanceExpansionQuery.js";
@@ -291,8 +289,6 @@ export type ConcordanceCollocationSortKey = GeneratedConcordanceCollocationSortK
 export type ConcordanceRow = GeneratedConcordanceRow;
 export type ConcordanceResult = GeneratedConcordanceResult;
 export type ConcordanceSortKey = GeneratedConcordanceSortKey;
-export type CompareExpressionsQuery = GeneratedCompareExpressionsQuery;
-export type CompareExpressionsResult = GeneratedCompareExpressionsResult;
 
 export interface AnalysisDocumentPageItem extends AnalysisDocumentSummary {
   selected: boolean;
@@ -462,18 +458,6 @@ export function queryConcordanceProfile(
   cleaningConfig: CleaningConfig,
 ): Promise<ConcordanceProfile> {
   return invoke<ConcordanceProfile>("query_concordance_profile_command", {
-    query,
-    corpusVersion,
-    cleaningConfig,
-  });
-}
-
-export function compareExpressions(
-  query: CompareExpressionsQuery,
-  corpusVersion: number,
-  cleaningConfig: CleaningConfig,
-): Promise<CompareExpressionsResult> {
-  return invoke<CompareExpressionsResult>("compare_expressions_command", {
     query,
     corpusVersion,
     cleaningConfig,

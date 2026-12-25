@@ -105,7 +105,6 @@ pub fn run() {
             features::analysis::commands::compute_corpus_overview_command,
             features::concordance::commands::search_concordance_command,
             features::concordance::commands::cancel_concordance_command,
-            features::concordance::commands::compare_expressions_command,
             features::concordance::commands::query_concordance_collocations_command,
             features::concordance::commands::query_concordance_profile_command,
             features::concordance::commands::expand_concordance_context_command,

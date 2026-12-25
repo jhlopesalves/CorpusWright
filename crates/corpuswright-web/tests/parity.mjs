@@ -55,7 +55,6 @@ function commands(language, query, variant) {
     ["search_concordance_command", { ...common, query: { ...search, query: language === "en" ? "can't" : "d'água" } }],
     ["query_concordance_profile_command", { ...common, query: { selection: all, query, intervals: 18 } }],
     ["query_concordance_collocations_command", { ...common, query: { selection: all, query, language, span: 4, minCooccurrence: 1, minCollocateFrequency: 1, limit: 20 } }],
-    ["compare_expressions_command", { ...common, query: { selection, expressions: [query, "café"], offset: 0, limit: 20 } }],
     ["expand_concordance_context_command", { ...common, query: { documentIndex: 0, tokenIndex: 0, nodeTokenLength: 1, windowTokens: 10 } }],
     ["parse_ngrams_input_command", { input: `${query}, café` }],
     ["query_ngrams_summary_command", { ...common, query: { input: `${query}, café`, selection: all } }],

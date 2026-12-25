@@ -8,7 +8,6 @@ mod annotation_build;
 mod build;
 mod collocation;
 pub mod commands;
-mod compare;
 pub mod concordance;
 mod corpus_profile;
 mod dispersion_reference;
@@ -58,10 +57,6 @@ pub use collocation::{
     aggregate_concordance_collocations_scan_provider,
     concordance_collocation_aggregation_signature, query_concordance_collocations_documents,
     query_concordance_collocations_from_aggregate,
-};
-pub use compare::{
-    CompareDocumentCell, CompareDocumentRow, CompareError, CompareExpressionSummary,
-    CompareExpressionsQuery, CompareExpressionsResult, compare_expressions,
 };
 pub(crate) use concordance::concordance_key;
 pub use concordance::{
