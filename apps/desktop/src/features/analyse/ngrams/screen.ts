@@ -491,10 +491,10 @@ class NgramsPage {
     const room = Math.max(20, centre - 110);
     const marks: SVGElement[] = [];
     const text = (x:number,y:number,label:string,anchor:"start"|"middle"|"end" = "start",fill?:string) =>
-      svg("text",{x,y,"text-anchor":anchor,fill},label);
+      svg("text",{x,y,"text-anchor":anchor,style:fill?`fill:${fill}`:null},label);
     const label = (kind:NgramsNeighbourKind,word:string) => kind==="word"?word:
       kind==="endOfSentence"?"end of sentence":kind==="startOfSentence"?"start of sentence":"punctuation";
-    const rect = (x:number,y:number,w:number,index:number) => svg("rect",{x,y,width:Math.max(0,w),height:15,fill:colour(index),rx:2});
+    const rect = (x:number,y:number,w:number,index:number) => svg("rect",{x,y,width:Math.max(0,w),height:15,style:`fill:${colour(index)}`,rx:2});
     let length:number;
     if (summary.queries.length === 1) {
       length = Math.max(data.before.length,data.after.length);
