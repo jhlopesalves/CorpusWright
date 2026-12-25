@@ -5,7 +5,7 @@ describe("runtime-generated synthetic corpus workflow", () => {
   it("keeps the views visible and opens the project menu from the keyboard", async () => {
     await browser.setWindowSize(1200, 800);
     await expect($("#view-navigation")).toBeDisplayed();
-    for (const view of ["prepare", "corpus", "words", "search"]) {
+    for (const view of ["prepare", "corpus", "words", "search", "ngrams"]) {
       const button = await $(`[data-view="${view}"]`);
       await expect(button).toBeDisplayed();
       await expect(button).toBeDisabled();

@@ -254,6 +254,10 @@
 
 /* The names of the project and of the chosen texts say more than the application's own. */
 @container frame-bar (max-width: 53.75rem) {
+  .scope-anchor:not([hidden]) ~ .frame-views .frame-view {
+    padding-inline: 6px;
+  }
+
   .frame-mark:has(~ .scope-anchor:not([hidden])) .frame-name {
     position: absolute;
     width: 1px;

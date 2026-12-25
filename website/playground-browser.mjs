@@ -156,9 +156,9 @@ try {
         await f.locator(".lines-list").focus();
         // Keyboard selection opens the adjoining reader, which credits its source.
         await f.locator(".lines-list").press("Enter");
-        await f.locator(".search-reader:not([hidden]) article:not([aria-busy])").waitFor({timeout:60000});
+        await f.locator("#search-view .search-reader:not([hidden]) article:not([aria-busy])").waitFor({timeout:60000});
         await page.keyboard.press("Escape");
-        await f.locator(".search-reader").waitFor({state:"hidden"});
+        await f.locator("#search-view .search-reader").waitFor({state:"hidden"});
         const collStart=now();
         await f.getByRole("tab",{name:"Collocates"}).click();
         await f.getByRole("button",{name:"Save SVG: collocates"}).waitFor({timeout:120000});
@@ -230,9 +230,9 @@ try {
         await nf.getByRole("tab",{name:"Concordance",exact:true}).click();
         await nf.locator(".ngrams-line").first().waitFor();
         await nf.locator(".ngrams-line").first().click();
-        await nf.locator(".search-reader:not([hidden]) article:not([aria-busy])").waitFor();
+        await nf.locator("#ngrams-view .search-reader:not([hidden]) article:not([aria-busy])").waitFor();
         await page.keyboard.press("Escape");
-        await nf.locator(".search-reader").waitFor({state:"hidden"});
+        await nf.locator("#ngrams-view .search-reader").waitFor({state:"hidden"});
         await nf.locator(".ngrams-help-button").click();
         await nf.locator(".ngrams-help:not([hidden])").waitFor();
         await page.keyboard.press("Escape");
@@ -365,9 +365,9 @@ try {
         await keyboardPage.keyboard.press("Enter");
         await kf.locator(".lines-list .is-node").first().waitFor();
         await keyboardPage.keyboard.press("ArrowDown");
-        await kf.locator(".search-reader:not([hidden]) article:not([aria-busy])").waitFor();
+        await kf.locator("#search-view .search-reader:not([hidden]) article:not([aria-busy])").waitFor();
         await keyboardPage.keyboard.press("Escape");
-        await kf.locator(".search-reader").waitFor({state:"hidden"});
+        await kf.locator("#search-view .search-reader").waitFor({state:"hidden"});
         await kf.locator("#settings-button").click();
         await kf.locator('button[data-setting="contrast"][data-value="high"]').click();
         assert.match(await kf.locator("html").getAttribute("data-theme"),/^high-contrast/);
