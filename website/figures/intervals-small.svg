@@ -1,0 +1,17 @@
+<svg role="img" aria-label="Occurrences of original and transmission, 208 each. From the texts, the intervals are 171 to 253 and 105 to 411. With independent occurrences, both would be 182 to 238." viewBox="0 0 358 268">
+<line class="grid" x1="2.0" x2="2.0" y1="6" y2="222"/>
+<text x="2.0" y="242" text-anchor="start">0</text>
+<line class="grid" x1="152.2" x2="152.2" y1="6" y2="222"/>
+<text x="152.2" y="242" text-anchor="middle">200</text>
+<line class="grid" x1="302.4" x2="302.4" y1="6" y2="222"/>
+<text x="302.4" y="242" text-anchor="middle">400</text>
+<text class="cited halo" x="0" y="30">original</text><text class="say halo" x="358" y="30" text-anchor="end">122 texts</text>
+<path class="curve" d="M130.6 60H191.9M130.6 53v14M191.9 53v14"/><circle class="dot" cx="158.2" cy="60" r="5"/>
+<text class="say halo" x="200.9" y="64">171 to 253</text>
+<path class="limit" stroke-opacity=".55" d="M138.4 86H181.0M138.4 81v10M181.0 81v10"/><text class="halo" x="190.0" y="90">182 to 238</text>
+<text class="cited halo" x="0" y="138">transmission</text><text class="say halo" x="358" y="138" text-anchor="end">28 texts</text>
+<path class="curve" d="M81.1 168H310.7M81.1 161v14M310.7 161v14"/><circle class="dot" cx="158.2" cy="168" r="5"/>
+<text class="say halo" x="72.1" y="172" text-anchor="end">105 to 411</text>
+<path class="limit" stroke-opacity=".55" d="M138.4 194H181.0M138.4 189v10M181.0 189v10"/><text class="halo" x="190.0" y="198">182 to 238</text>
+<line class="base" x1="0" x2="340" y1="222" y2="222"/><text x="340" y="264" text-anchor="end">Occurrences</text>
+</svg>

@@ -32,13 +32,15 @@
           ]
         ],
         [
-          "Corpus, Words and Search",
+          "Corpus, Words, Search and N-grams",
           [
             "corpus-profile",
             "frequency-list",
             "concordance",
             "collocates",
-            "dispersion-by-text"
+            "dispersion-by-text",
+            "phrases",
+            "recurrent-sequences"
           ]
         ],
         [
@@ -56,9 +58,11 @@
         ]
       ],
       "labels": {
-        "concordance": "Lines",
+        "concordance": "Concordance",
         "collocates": "Collocates",
-        "dispersion-by-text": "Dispersion by text"
+        "dispersion-by-text": "Dispersion by text",
+        "phrases": "Phrases",
+        "recurrent-sequences": "Recurrent sequences"
       },
       "formerNames": {
         "build-from-source": "source-build"
@@ -86,7 +90,8 @@
             "frequency",
             "dispersion",
             "concentration",
-            "collocation"
+            "collocation",
+            "n-grams"
           ]
         ],
         [

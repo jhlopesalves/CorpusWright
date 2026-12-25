@@ -39,7 +39,7 @@
 <header class="head axis"><h1>Guide</h1><p class="lede">Projects, corpus preparation, analysis and searches.</p></header>
 <div class="doc axis"><nav class="contents" aria-label="Contents"><details open><summary>Contents</summary><h2>Projects</h2><ul><li><a href="#new-project">New project</a></li><li><a href="#file-formats">File formats</a></li></ul>
 <h2>Prepare</h2><ul><li><a href="#texts">Texts</a></li><li><a href="#repeated-passages">Repeated passages</a></li><li><a href="#cleaning-rules">Cleaning rules</a></li><li><a href="#analysis">Analysis</a></li></ul>
-<h2>Corpus, Words and Search</h2><ul><li><a href="#corpus-profile">Corpus</a></li><li><a href="#frequency-list">Words</a></li><li><a href="#concordance">Lines</a></li><li><a href="#collocates">Collocates</a></li><li><a href="#dispersion-by-text">Dispersion by text</a></li></ul>
+<h2>Corpus, Words, Search and N-grams</h2><ul><li><a href="#corpus-profile">Corpus</a></li><li><a href="#frequency-list">Words</a></li><li><a href="#concordance">Concordance</a></li><li><a href="#collocates">Collocates</a></li><li><a href="#dispersion-by-text">Dispersion by text</a></li><li><a href="#phrases">Phrases</a></li><li><a href="#recurrent-sequences">Recurrent sequences</a></li></ul>
 <h2>Files</h2><ul><li><a href="#cleaned-corpus">Cleaned corpus</a></li></ul>
 <h2>Application</h2><ul><li><a href="#settings">Settings</a></li><li><a href="#source-build">Build from source</a></li></ul></details></nav><div class="text">
 <section id="new-project"><h2>New project</h2>
@@ -55,7 +55,7 @@
 <tr><th scope="row">Word <small>.docx</small></th><td>The body text. Headers, footers, notes, comments and tables of contents can be excluded.</td></tr>
 <tr><th scope="row">PDF <small>.pdf</small></th><td>The embedded text, or OCR for scanned pages. The result depends on the quality of the source and on the extraction chosen.</td></tr>
 </tbody></table>
-<p>When PDF files are added, they are grouped by what they contain, and each group has its extraction method: embedded text, or OCR of all pages. OCR does not recognise accented letters: scanned texts in Portuguese and French are extracted with errors in every word that has an accent. The extraction runs in the background, and each text is available as soon as it is ready.</p>
+<p>When PDF files are added, they are grouped by what they contain, and each group has its extraction method: embedded text, or OCR of all pages. OCR reads English, Portuguese and French, in the language of the project, and runs on the computer. OCR may replace an old or unusual spelling with a modern one. The extraction runs in the background, and each text is available as soon as it is ready.</p>
 </section>
 <section id="texts"><h2>Texts</h2>
 <p>The list gives each text with its number of tokens and a strip that represents it from start to end. Outlined segments are candidates for exclusion, and filled segments are excluded.</p>
@@ -102,10 +102,10 @@
 <button class="shot corpus" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/corpus-light.webp" width="2240" height="1412" loading="lazy" alt="The frequency spectrum beside its method."><img class="in-dark" src="assets/pictures/corpus-dark.webp" width="2240" height="1412" loading="lazy" alt="The frequency spectrum beside its method."></button>
 </section>
 <section id="frequency-list"><h2>Words</h2>
-<p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and its rate in each subcorpus. It is grouped by word, lemma, part of speech or stem. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
-<p>The list is filtered by part of a word, by its beginning, by exact form or by regular expression, and by minimum frequency. Stopwords can be hidden, and the rate is given per million, per 100,000 or per 10,000 tokens.</p>
+<p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and its occurrences in each subcorpus, with a line at the number expected from the tokens of the subcorpus. It is grouped by word, lemma, part of speech or stem. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
+<p>The list is filtered by part of a word, by its beginning, by exact form or by regular expression, and by minimum frequency. Stopwords can be hidden. A rate per 10,000, per 100,000 or per million tokens can be added to the frequency.</p>
 <p>A type in the list opens its search. A lemma or a stem opens under its row, with its forms and the five texts with most occurrences; a part of speech opens in the same way, with its lemmas.</p>
-<p>Words and Search describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to both.</p>
+<p>Words, Search and N-grams describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to the three.</p>
 <button class="shot words" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/words-light.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords."><img class="in-dark" src="assets/pictures/words-dark.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords."></button>
 </section>
 <section id="concordance"><h2>Search: concordance</h2>
@@ -120,8 +120,37 @@
 <button class="shot collocates" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/collocates-light.webp" width="2240" height="1440" loading="lazy" alt="Collocates of sort of, by frequency and log ratio, with the list ranked by G²."><img class="in-dark" src="assets/pictures/collocates-dark.webp" width="2240" height="1440" loading="lazy" alt="Collocates of sort of, by frequency and log ratio, with the list ranked by G²."></button>
 </section>
 <section id="dispersion-by-text"><h2>Search: dispersion</h2>
-<p>The figure gives the rate of the query in each text, by subcorpus. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
-<button class="shot spread" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/spread-light.webp" width="2240" height="1440" loading="lazy" alt="Rate of sort of in each text, by subcorpus."><img class="in-dark" src="assets/pictures/spread-dark.webp" width="2240" height="1440" loading="lazy" alt="Rate of sort of in each text, by subcorpus."></button>
+<p>The figure gives the occurrences of the query in each text, by subcorpus, or their rate. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table, with the tokens of each text. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
+<button class="shot spread" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/spread-light.webp" width="2240" height="1440" loading="lazy" alt="Occurrences of sort of in each text, by subcorpus."><img class="in-dark" src="assets/pictures/spread-dark.webp" width="2240" height="1440" loading="lazy" alt="Occurrences of sort of in each text, by subcorpus."></button>
+</section>
+<section id="phrases"><h2>N-grams: phrases</h2>
+<p>N-grams compares up to six words or phrases, separated by commas. Each one can contain the signs below. The list beside the field gives them with examples in the language of the project.</p>
+<table class="facts"><thead><tr><th scope="col">Query</th><th scope="col">Occurrences found</th></tr></thead><tbody>
+<tr><th scope="row">[bring] about</th><td>All the forms of the word: <em>bring about</em>, <em>brought about</em>, <em>bringing about</em>. Requires annotation.</td></tr>
+<tr><th scope="row">succeed in *ing</th><td>Any letters in the place of the asterisk.</td></tr>
+<tr><th scope="row">look * to</th><td>Any word between the two.</td></tr>
+<tr><th scope="row">make|do a mistake</th><td>Either word.</td></tr>
+<tr><th scope="row">[pick] ... up</th><td>Up to four words between the two, in the same sentence.</td></tr>
+<tr><th scope="row">. however</th><td>The beginning of a sentence. A separate full stop after the phrase finds the end.</td></tr>
+<tr><th scope="row">look at @fiction</th><td>Only the subcorpora whose names begin with <em>fiction</em>.</td></tr>
+</tbody></table>
+<p>Capital and lower-case letters are counted together. The words of a phrase have no punctuation between them, whereas Search also finds the phrase across punctuation.</p>
+<table class="facts"><thead><tr><th scope="col">View</th><th scope="col">Content</th></tr></thead><tbody>
+<tr><th scope="row">Frequency</th><td>Occurrences of each phrase, with 95% confidence intervals, in the whole corpus and by subcorpus, where a line gives the number expected from the tokens. A rate, or the share of the texts that contain each phrase, can be chosen.</td></tr>
+<tr><th scope="row">Dispersion</th><td>The places of the occurrences, from the first text to the last, and DP.</td></tr>
+<tr><th scope="row">Neighbouring words</th><td>The words before and after a phrase. With two or more phrases, the words that distinguish one from the others.</td></tr>
+<tr><th scope="row">Forms</th><td>The sequences that each query finds, with their frequencies.</td></tr>
+<tr><th scope="row">Concordance</th><td>One line for each occurrence, with its text beside it.</td></tr>
+<tr><th scope="row">Statistics</th><td>The values of the other views in one table, and the association between two words.</td></tr>
+</tbody></table>
+<p>A neighbouring word or a form opens its lines. The figures can be saved as SVG. In the Playground, corpora with dated texts also have a view by period, with the occurrences, their intervals and the number expected in each period.</p>
+<p>The measures are defined in <a href="concepts/overview.html#n-grams">N-grams</a>.</p>
+<button class="shot ngrams" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/ngrams-light.webp" width="2240" height="1440" loading="lazy" alt="Kind of and sort of compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens."><img class="in-dark" src="assets/pictures/ngrams-dark.webp" width="2240" height="1440" loading="lazy" alt="Kind of and sort of compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens."></button>
+</section>
+<section id="recurrent-sequences"><h2>N-grams: recurrent sequences</h2>
+<p>When the field is empty, the screen lists the sequences of two, three, four or five words that recur in the corpus, with their frequency, number of texts, DP and occurrences in each subcorpus. The list is ordered by any of the first three.</p>
+<p>By default, a sequence occurs in at least five texts, and those made only of stopwords are excluded. Each sequence opens as a phrase.</p>
+<button class="shot sequences" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/sequences-light.webp" width="2240" height="1440" loading="lazy" alt="Recurrent sequences of three words in British English: my hon friend, secretary of state, the secretary of. Each has its occurrences, texts, DP and occurrences by subcorpus."><img class="in-dark" src="assets/pictures/sequences-dark.webp" width="2240" height="1440" loading="lazy" alt="Recurrent sequences of three words in British English: my hon friend, secretary of state, the secretary of. Each has its occurrences, texts, DP and occurrences by subcorpus."></button>
 </section>
 <section id="cleaned-corpus"><h2>Cleaned corpus</h2>
 <p>The processed texts can be exported as plain text files. A record accompanies them, with the settings, the exclusions, the warnings and the SHA-256 checksums of the source and processed files.</p>
@@ -149,7 +178,7 @@ npm run tauri dev</code></pre>
       <p class="credit">Created and maintained by <a href="https://jhlopesalves.com/">Jhonatan H. Lopes</a></p>
     </div>
     <div class="parts">
-      <section><h2>Guide</h2><ul><li><a href="#new-project">Projects</a></li><li><a href="#texts">Preparation</a></li><li><a href="#corpus-profile">Corpus, Words and Search</a></li></ul></section>
+      <section><h2>Guide</h2><ul><li><a href="#new-project">Projects</a></li><li><a href="#texts">Preparation</a></li><li><a href="#corpus-profile">Corpus, Words, Search and N-grams</a></li></ul></section>
       <section><h2>Methods</h2><ul><li><a href="concepts/overview.html#frequency">Counts and distribution</a></li><li><a href="concepts/overview.html#lexical-diversity">Vocabulary</a></li><li><a href="concepts/overview.html#corpus-design">Design and interpretation</a></li><li><a href="concepts/overview.html#references">References</a></li></ul></section>
       <section><h2>About</h2><ul><li><a href="playground/">Playground</a></li><li><a href="about.html#origin">Origin</a></li><li><a href="about.html#contact">Contact</a></li><li><a href="about.html#citation">Citation</a></li><li><a href="about.html#corpus-credits">Corpus credits</a></li></ul></section>
       <section><h2>Source</h2><ul><li><a href="https://github.com/jhlopesalves/CorpusWright">Repository</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li></ul></section>
