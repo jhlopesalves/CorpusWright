@@ -15,7 +15,7 @@ const detail: KeynessWordResult = {
   word:"garden",a:[{id:0,title:"Reports",occurrences:5,tokens:100}],
   b:[{id:6,title:"Letters",occurrences:2,tokens:100}],
   subcorpora:[{name:"Reports",path:"reports",occurrences:5,tokens:100,texts:1,expectedOccurrences:3.5},{name:"Letters",path:"letters",occurrences:2,tokens:100,texts:1,expectedOccurrences:3.5}],
-  shuffle:{counts:[4,10,20,4],log2Extent:4,observed:3,atLeastAsLarge:0,shuffles:2000},
+  shuffle:{counts:[4,10,20,4],noneInA:0,allInA:0,log2Extent:4,observed:3,atLeastAsLarge:0,shuffles:2000},
 };
 async function openKeyness(size:number):Promise<void>{
   await startApplication(size);

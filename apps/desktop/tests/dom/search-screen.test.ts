@@ -669,6 +669,14 @@ describe("the collocates", () => {
     expect(words(".corpus-tick")).toEqual(ticks);
   });
 
+  it("mark the chosen one with a ring, and keep its colour", async () => {
+    await click(one(".collocates-rows [data-word='dear']"));
+    expect(all(".mark-ring")).toHaveLength(1);
+    expect(words(".mark-name")).toEqual(["dear"]);
+    press(root, "Escape");
+    expect(all(".mark-ring")).toHaveLength(0);
+  });
+
   it("have pale dots without a name below the critical value", () => {
     const { rows: known_ } = core.query_concordance_collocations_command({ query: lastQuery() as never });
     const weak = known_.filter(({ g2, logRatio }) => g2! < 10.83 && logRatio !== null);

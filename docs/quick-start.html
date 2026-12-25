@@ -18,7 +18,7 @@
 <link rel="icon" href="assets/icon-32.png">
 <link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=040cc80293">
-<link rel="stylesheet" href="assets/reading.css?v=61c0be82c9">
+<link rel="stylesheet" href="assets/reading.css?v=f5b7680c7f">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -39,7 +39,7 @@
 <header class="head axis"><h1>Guide</h1><p class="lede">Projects, corpus preparation, analysis and searches.</p></header>
 <div class="doc axis"><nav class="contents" aria-label="Contents"><details open><summary>Contents</summary><h2>Projects</h2><ul><li><a href="#new-project">New project</a></li><li><a href="#file-formats">File formats</a></li></ul>
 <h2>Prepare</h2><ul><li><a href="#texts">Texts</a></li><li><a href="#repeated-passages">Repeated passages</a></li><li><a href="#cleaning-rules">Cleaning rules</a></li><li><a href="#analysis">Analysis</a></li></ul>
-<h2>Corpus, Words, Search and N-grams</h2><ul><li><a href="#corpus-profile">Corpus</a></li><li><a href="#frequency-list">Words</a></li><li><a href="#concordance">Concordance</a></li><li><a href="#collocates">Collocates</a></li><li><a href="#dispersion-by-text">Dispersion by text</a></li><li><a href="#phrases">Phrases</a></li><li><a href="#recurrent-sequences">Recurrent sequences</a></li></ul>
+<h2>Corpus, Words, Search and N-grams</h2><ul><li><a href="#corpus-profile">Corpus</a></li><li><a href="#frequency-list">Words</a></li><li><a href="#key-words">Key words</a></li><li><a href="#concordance">Concordance</a></li><li><a href="#collocates">Collocates</a></li><li><a href="#dispersion-by-text">Dispersion by text</a></li><li><a href="#phrases">Phrases</a></li><li><a href="#recurrent-sequences">Recurrent sequences</a></li></ul>
 <h2>Files</h2><ul><li><a href="#cleaned-corpus">Cleaned corpus</a></li></ul>
 <h2>Application</h2><ul><li><a href="#settings">Settings</a></li><li><a href="#source-build">Build from source</a></li></ul></details></nav><div class="text">
 <section id="new-project"><h2>New project</h2>
@@ -108,6 +108,20 @@
 <p>Words, Search and N-grams describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to the three.</p>
 <button class="shot words" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/words-light.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords."><img class="in-dark" src="assets/pictures/words-dark.webp" width="2400" height="1542" loading="lazy" alt="The frequency list without stopwords."></button>
 </section>
+<section id="key-words"><h2>Words: key words</h2>
+<p>Key words are the words whose rates separate one group of texts from another. The two groups are chosen in the sentence at the top of the screen: a subcorpus, or the texts selected in the bar, against another subcorpus or all the other texts. Each group has at least two texts.</p>
+<table class="facts"><tbody>
+<tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area contains the ratios that result when the texts are shuffled between the groups.</td></tr>
+<tr><th scope="row">Texts</th><td>Every word compared, by the share of the texts that contain it in each group, and a list with the occurrences of each key word in every text.</td></tr>
+<tr><th scope="row">Table</th><td>The key words with their ratio, interval, evidence, occurrences, texts and DP in each group.</td></tr>
+<tr><th scope="row">Words</th><td>The key words with most evidence, placed by ratio and sized by occurrences.</td></tr>
+</tbody></table>
+<button class="shot keywords" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/keywords-light.webp" width="2400" height="1810" loading="lazy" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts."><img class="in-dark" src="assets/pictures/keywords-dark.webp" width="2400" height="1810" loading="lazy" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts."></button>
+<p>A word chosen in one view stays chosen in the others. Below the views are its occurrences in each text of the two groups and in each subcorpus, and it opens in Search. The figures can be saved as SVG.</p>
+<p>The ratio is the observed one or the shrunken one, and a rate can be added to the occurrences. Stopwords are included unless they are hidden. The comparison is made by word, without lemmas, stems or parts of speech.</p>
+<p>The model, the ratio and the shuffles are defined in <a href="concepts/overview.html#keyness">Key words</a>, in Methods. In the desktop application, Key words is available from version 0.1.0-beta.4.</p>
+<button class="shot keywords-texts" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/keywords-texts-light.webp" width="2400" height="1486" loading="lazy" alt="Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked."><img class="in-dark" src="assets/pictures/keywords-texts-dark.webp" width="2400" height="1486" loading="lazy" alt="Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked."></button>
+</section>
 <section id="concordance"><h2>Search: concordance</h2>
 <p>A search takes a word or a phrase. The concordance has one line for each occurrence, with the query aligned at the centre, a layout also called keyword in context (KWIC). The strip above the lines represents the corpus from start to end, with one mark per occurrence, or as density above 4,000 occurrences.</p>
 <p>Lines are sorted by left context, by right context or in corpus order, or by up to three positions chosen above them, from the third word on the left to the third on the right. The most frequent words on each side of the query filter the lines, and each line opens a longer passage of its text.</p>
@@ -120,7 +134,7 @@
 <button class="shot collocates" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/collocates-light.webp" width="2240" height="1440" loading="lazy" alt="Collocates of sort of, by frequency and log ratio, with the list ranked by G²."><img class="in-dark" src="assets/pictures/collocates-dark.webp" width="2240" height="1440" loading="lazy" alt="Collocates of sort of, by frequency and log ratio, with the list ranked by G²."></button>
 </section>
 <section id="dispersion-by-text"><h2>Search: dispersion</h2>
-<p>The figure gives the occurrences of the query in each text, by subcorpus, or their rate. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table, with the tokens of each text. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
+<p>The figure gives the occurrences of the query in each text, by subcorpus, or their rate. Each point is a text that contains the query, larger for longer texts, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table, with the tokens of each text. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
 <button class="shot spread" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/spread-light.webp" width="2240" height="1440" loading="lazy" alt="Occurrences of sort of in each text, by subcorpus."><img class="in-dark" src="assets/pictures/spread-dark.webp" width="2240" height="1440" loading="lazy" alt="Occurrences of sort of in each text, by subcorpus."></button>
 </section>
 <section id="phrases"><h2>N-grams: phrases</h2>

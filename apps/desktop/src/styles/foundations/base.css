@@ -12,7 +12,7 @@
   --cw-type-frame-title-size: calc(21px * var(--cw-font-scale));
   --cw-type-keyness-question-size: calc(clamp(27px, 3.3vw, 47px) * var(--cw-font-scale));
   --cw-type-keyness-against-size: calc(clamp(17px, 2vw, 29px) * var(--cw-font-scale));
-  --cw-type-keyness-selected-size: calc(25px * var(--cw-font-scale));
+  --cw-type-corpus-chosen-size: calc(25px * var(--cw-font-scale));
   --cw-type-keyness-poster-size: var(--cw-type-corpus-entry-size);
   --cw-type-corpus-title-size: calc(clamp(40px, 4.6vw, 68px) * var(--cw-font-scale));
   --cw-type-corpus-query-size: calc(34px * var(--cw-font-scale));

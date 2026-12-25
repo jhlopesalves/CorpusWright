@@ -300,6 +300,36 @@
   fill: currentColor;
 }
 
+/* The points of features/analyse/marks.ts. A word is strong or pale, a text is one strength, the chosen one has a ring. */
+.mark-word {
+  fill-opacity: 0.75;
+}
+
+.mark-word.is-pale {
+  fill-opacity: 0.3;
+}
+
+.mark-text {
+  fill-opacity: 0.45;
+}
+
+.mark-ring {
+  fill: none;
+  stroke: var(--cw-corpus-ink);
+  stroke-width: 2;
+}
+
+.corpus-plot .mark-name {
+  fill: var(--cw-corpus-ink);
+  font-family: var(--cw-font-reading);
+  font-size: var(--cw-type-corpus-chosen-size);
+  font-weight: var(--cw-weight-regular);
+  paint-order: stroke;
+  stroke: var(--cw-corpus-surface);
+  stroke-linejoin: round;
+  stroke-width: 6px;
+}
+
 .corpus-fit {
   fill: none;
   stroke: var(--cw-corpus-soft);

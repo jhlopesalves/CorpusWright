@@ -598,14 +598,6 @@
   fill: var(--cw-corpus-accent);
 }
 
-.search-word circle {
-  fill-opacity: 0.85;
-}
-
-.search-word.is-pale circle {
-  fill-opacity: 0.28;
-}
-
 .corpus-plot .search-name {
   fill: var(--cw-corpus-ink);
   font-family: var(--cw-font-reading);
@@ -613,14 +605,10 @@
   font-weight: var(--cw-weight-regular);
 }
 
-.search-word.is-chosen circle {
-  fill: var(--cw-corpus-exclusion);
-  fill-opacity: 1;
-}
-
-.search-word.is-chosen .search-name {
-  fill: var(--cw-corpus-exclusion);
-  font-weight: var(--cw-weight-medium);
+/* The larger name beside the ring stands for it. */
+.search-word.is-chosen .search-name,
+.search-word.is-behind .search-name {
+  visibility: hidden;
 }
 
 .collocates-side {
@@ -874,9 +862,9 @@
   font-size: var(--cw-type-corpus-word-size);
 }
 
+/* The colour is read by name, so that a file saved in the dark theme has the one of the light theme. */
 .search-dots {
-  fill: currentColor;
-  fill-opacity: 0.34;
+  fill: var(--cw-corpus-accent);
 }
 
 .search-dots circle {
