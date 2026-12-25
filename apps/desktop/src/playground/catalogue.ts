@@ -1,12 +1,15 @@
 /** The published catalogue, never a second source of corpus descriptions. */
+import type { Listing } from "./listing";
 export interface Resource { file: string; bytes: number; sha256: string }
 export interface Corpus {
   id: string;
   name: string;
-  language: "en" | "pt";
+  language: "en" | "pt" | "fr";
   version: string;
   status: "ready";
   description: string;
+  /** Absent from a catalogue published before the list had columns. */
+  list?: Listing;
   changes: string;
   source: { name: string; address: string | null };
   licence: { name: string; address: string | null };

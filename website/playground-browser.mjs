@@ -49,7 +49,7 @@ async function opened(page) {
 }
 async function landing(page) {
   await page.goto(address);
-  await page.locator(".playground-card button[data-corpus]").first().waitFor();
+  await page.locator(".corpus-item button[data-corpus]").first().waitFor();
 }
 async function enter(page, corpus, keyboard=false) {
   const start = now();
@@ -99,6 +99,9 @@ try {
       await landing(page);
       assert.equal(await page.locator("button[data-corpus]").count(),corpora.length);
       assert.ok(!requests.some(url => /\.wasm|\.zip|workbench\.html/.test(url)));
+      const about=page.locator(".corpus-name").first();
+      await about.click();
+      await page.locator(".corpus-details:not([hidden]) tfoot").filter({hasText:"Whole corpus"}).waitFor();
       if(engine==="chromium") {
         await shot(page,"catalogue-light-1440");
         await page.locator(".theme").click();
@@ -239,7 +242,8 @@ try {
       }
       diagnostics.length=0;
       await landing(page);
-      await page.locator("#own-language").selectOption("en");
+      await page.getByRole("tab",{name:"Texts from this computer"}).click();
+      await page.locator('[data-own-language="en"]').click();
       await page.locator("#own-files-button:not([disabled])").waitFor({timeout:120000});
       const selected=requests.length;
       await page.locator("#own-files").setInputFiles([
