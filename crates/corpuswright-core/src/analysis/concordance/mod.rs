@@ -1198,33 +1198,6 @@ struct ConcordanceDocumentStats {
     hit_count: u64,
 }
 
-pub(super) fn concordance_token_sequence_matches<'text>(
-    tokens: &[crate::text::tokenisation::Token<'text>],
-    query_keys: &[String],
-    case_sensitive: bool,
-) -> bool {
-    !query_keys.is_empty()
-        && tokens.windows(query_keys.len()).any(|window| {
-            window.iter().zip(query_keys).all(|(token, query_key)| {
-                concordance_key(token.surface, case_sensitive) == *query_key
-            })
-        })
-}
-
-pub(super) fn count_concordance_token_sequence_matches<'text>(
-    tokens: &[crate::text::tokenisation::Token<'text>],
-    query_keys: &[String],
-    case_sensitive: bool,
-) -> u64 {
-    if query_keys.is_empty() {
-        return 0;
-    }
-    tokens
-        .windows(query_keys.len())
-        .filter(|window| concordance_token_sequence_matches(window, query_keys, case_sensitive))
-        .count() as u64
-}
-
 fn compare_optional_context(left: Option<&str>, right: Option<&str>) -> Ordering {
     match (left, right) {
         (Some(left), Some(right)) => left.cmp(right),
