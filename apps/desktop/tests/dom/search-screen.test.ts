@@ -341,7 +341,7 @@ describe("a search that takes long", () => {
     await open("Collocates");
     expect(one(".collocates-side").textContent).toContain("Too many tokens.");
     refuse("expand_concordance_context_command");
-    await open("Lines");
+    await open("Concordance");
     expect(line(0).textContent).toContain("garden");
     await click(line(0));
     expect(one("[role='alert']", reader()).textContent).toContain("Too many tokens.");
@@ -562,7 +562,7 @@ describe("the collocates", () => {
     expect(rows()[0]).toEqual(["road", "25", "25", "104"]);
     expect(note()).toBe("G² is listed for words more frequent inside the window than outside. 1 collocate occurs only inside the window. It has no log ratio and is not in the chart.");
     const asks = asked("query_concordance_collocations_command").length;
-    await open("Lines");
+    await open("Concordance");
     await open("Collocates");
     expect(asked("query_concordance_collocations_command")).toHaveLength(asks);
   });

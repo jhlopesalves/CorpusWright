@@ -69,7 +69,7 @@ describe("the Search screen", () => {
 
   it("follows the text size and leaves the keys of Settings alone, with the panel beside the lines", async () => {
     await ask("garden");
-    await screen().$(".view-tabs").$("button=Lines").click();
+    await screen().$(".view-tabs").$("button=Concordance").click();
     await expect(line(0)).toBeDisplayed();
     await $("#settings-button").click();
     await line(0).click();
@@ -113,7 +113,7 @@ describe("the Search screen", () => {
 
   it("follows the texts chosen in the bar and on its strip", async () => {
     await ask("the");
-    await tab("Lines").click();
+    await tab("Concordance").click();
     await $(".search-part[aria-label^=Letters]").click();
     await expect($("#scope-button")).toHaveText("Letters");
     await expect(answer()).toHaveText(expect.stringContaining("in 6 of 6 texts."));
@@ -236,7 +236,7 @@ describe("the Search screen", () => {
       const fits = { overflow: 0, overlap: [], cut: [] };
       for (const width of [760, 1024, 1200, 1920]) {
         await browser.setViewport({ width, height: 800 });
-        await tab("Lines").click();
+        await tab("Concordance").click();
         expect({ width, at: "lines", ...await outside() }).toEqual({ width, at: "lines", ...fits });
         await line(0).click();
         await expect(reader()).toBeDisplayed();
