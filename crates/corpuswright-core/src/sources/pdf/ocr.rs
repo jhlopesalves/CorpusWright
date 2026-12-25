@@ -63,7 +63,7 @@ fn render_preset(quality: PdfOcrQuality, preview_mode: bool) -> OcrRenderPreset 
     preset
 }
 
-fn render_config_for_page(
+pub(super) fn render_config_for_page(
     page: &PdfPage<'_>,
     quality: PdfOcrQuality,
     page_number: usize,
