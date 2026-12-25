@@ -31,7 +31,7 @@ use corpuswright_core::analysis::{
     FrequencyRowQuery, FrequencyRowSelector, FrequencySortKey, FrequencySpectrumPoint,
     FrequencyTermItem, FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult,
     GroupFrequencyRow, KeynessBand, KeynessChanceResult, KeynessGroup, KeynessQuery, KeynessResult,
-    KeynessRow, KeynessShuffleResult, KeynessSide, KeynessSubcorpusRate, KeynessTextRate,
+    KeynessRow, KeynessShuffleResult, KeynessSide, KeynessSubcorpusCount, KeynessTextCount,
     KeynessWordQuery, KeynessWordResult, LengthHistogramBin, LexFrequencyRow, MattrWitness,
     MeanVocabularyGrowthPoint, NgramsBaseQuery, NgramsBreakdownRow, NgramsContrastNeighbour,
     NgramsFieldSegment, NgramsFormRow, NgramsFormsQuery, NgramsFormsResult, NgramsLineFilter,
@@ -1215,19 +1215,19 @@ fn main() {
         }],
         &[],
     );
-    export_type::<KeynessTextRate>(&out_dir, &[], &[]);
-    export_type::<KeynessSubcorpusRate>(&out_dir, &[], &[]);
+    export_type::<KeynessTextCount>(&out_dir, &[], &[]);
+    export_type::<KeynessSubcorpusCount>(&out_dir, &[], &[]);
     export_type::<KeynessShuffleResult>(&out_dir, &[], &[]);
     export_type::<KeynessWordResult>(
         &out_dir,
         &[
             TypeImport {
-                name: "KeynessTextRate",
-                file: "KeynessTextRate",
+                name: "KeynessTextCount",
+                file: "KeynessTextCount",
             },
             TypeImport {
-                name: "KeynessSubcorpusRate",
-                file: "KeynessSubcorpusRate",
+                name: "KeynessSubcorpusCount",
+                file: "KeynessSubcorpusCount",
             },
             TypeImport {
                 name: "KeynessShuffleResult",

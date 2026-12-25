@@ -1,1 +1,1 @@
-export type KeynessSide = { occurrences: number, texts: number, ratePerMillion: number, dp: number | null, };
+export type KeynessSide = { occurrences: number, texts: number, dp: number | null, };

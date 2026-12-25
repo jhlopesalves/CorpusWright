@@ -11,6 +11,7 @@ export interface Subcorpus {
   name: string;
   ids: readonly number[];
   tokens: number;
+  path?: string | null;
 }
 
 /** What a list or a search is asked about. */
@@ -70,6 +71,7 @@ export class TextChoice {
       name: group.name ?? TOP_FOLDER,
       ids: group.documentIds,
       tokens: group.tokenCount,
+      path: group.path,
     }));
     this.#tell();
   }

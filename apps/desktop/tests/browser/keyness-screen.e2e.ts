@@ -6,15 +6,15 @@ import type { KeynessWordResult } from "../../src/generated/KeynessWordResult.js
 const result: KeynessResult = {
   a:{texts:6,tokens:1400},b:{texts:6,tokens:900},wordsCompared:3,keyWords:3,
   rows:["garden","roads","dear"].map((word,i)=>({
-    word,a:{occurrences:25+i,texts:5,ratePerMillion:20000+i*100,dp:.25},b:{occurrences:i?4:0,texts:i?3:0,ratePerMillion:i?4000:0,dp:i?.2:null},
+    word,a:{occurrences:25+i,texts:5,dp:.25},b:{occurrences:i?4:0,texts:i?3:0,dp:i?.2:null},
     evidence:80-i*10,adjustedP:.001,isKey:true,isStopword:false,log2Ratio:i===1?-2:3,ratio:i?2**(i===1?-2:3):null,
     low:i?.1:null,high:i?3:null,shrunken:i===1?-1.8:2.6,shrunkenLow:-2,shrunkenHigh:4,
   })),
 };
 const detail: KeynessWordResult = {
-  word:"garden",a:[{id:0,title:"Reports",occurrences:5,tokens:100,ratePerMillion:50000}],
-  b:[{id:6,title:"Letters",occurrences:2,tokens:100,ratePerMillion:20000}],
-  subcorpora:[{name:"Reports",path:"reports",ratePerMillion:50000},{name:"Letters",path:"letters",ratePerMillion:20000}],
+  word:"garden",a:[{id:0,title:"Reports",occurrences:5,tokens:100}],
+  b:[{id:6,title:"Letters",occurrences:2,tokens:100}],
+  subcorpora:[{name:"Reports",path:"reports",occurrences:5,tokens:100,texts:1,expectedOccurrences:3.5},{name:"Letters",path:"letters",occurrences:2,tokens:100,texts:1,expectedOccurrences:3.5}],
   shuffle:{counts:[4,10,20,4],log2Extent:4,observed:3,atLeastAsLarge:0,shuffles:2000},
 };
 async function openKeyness(size:number):Promise<void>{

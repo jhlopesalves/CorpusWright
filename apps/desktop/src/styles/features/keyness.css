@@ -75,9 +75,6 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-by { min-width: 0; }
 .key-subcorpora { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: center; gap: 5px 10px; font-size: var(--cw-type-corpus-note-size); overflow-wrap: anywhere; }
 .key-sub-bar { min-width: 0; }
-.key-sub-bar i { display: block; height: 7px; background: var(--key-neutral); }
-.key-sub-bar i.a { background: var(--key-a); }
-.key-sub-bar i.b { background: var(--key-b); }
 .key-lines { padding-top: 16px; }
 .key-kwic { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 5px; font-family: var(--cw-font-reading); line-height: 1.5; }
 .key-kwic span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -112,8 +109,8 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
   .key-tools > .corpus-choice > button { flex: 1; min-width: 0; padding-inline: 4px; }
 }
 @media (max-width: 620px) {
-  .key-list-head, .key-list-row { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr); }
-  .key-list-head span:last-child, .key-list-rate { display: none; }
+  .key-list-head, .key-list-row { grid-template-columns: minmax(0,1fr) minmax(0,.8fr) minmax(0,1.05fr) minmax(0,1fr); gap: 4px; }
+  .key-list-head span:last-child { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) { .keyness * { animation: none; transition: none; } }
 .keyness .corpus-plot .key-interval-chosen { stroke-opacity: 1; stroke-width: 2.6; }
@@ -134,3 +131,9 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 @container analysis-view (max-width: 38.75rem) {
   .words-view .view-tabs [role="tablist"] { gap: 0 12px; }
 }
+.keyness .corpus-plot .key-poster { font-size: var(--cw-type-keyness-poster-size); }
+.keyness .corpus-plot .key-sky-target { fill: transparent; pointer-events: all; }
+.key-sub-bar .key-expected { stroke: var(--cw-corpus-ink); stroke-width: .8; }
+.key-list-occurrences { overflow-wrap: anywhere; }
+.key-summary p + p { padding-top: 6px; }
+.key-subcorpora small { display: block; color: var(--cw-corpus-soft); overflow-wrap: anywhere; }

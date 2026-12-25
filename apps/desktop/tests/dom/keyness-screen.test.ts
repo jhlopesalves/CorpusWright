@@ -9,19 +9,19 @@ import { createDefaultCleaningConfig } from "../../src/features/prepare/cleaning
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("../../src/app/system-ipc",()=>({invoke,listen:vi.fn()}));
 const groups: Subcorpus[]=[
-  {name:"Reports",ids:[0,1,2,3,4,5],tokens:600},
-  {name:"Letters",ids:[6,7,8,9,10,11],tokens:500},
-  {name:"Other",ids:[12,13],tokens:100},
+  {name:"Reports",ids:[0,1,2,3,4,5],tokens:600,path:"reports"},
+  {name:"Letters",ids:[6,7,8,9,10,11],tokens:500,path:"letters"},
+  {name:"Other",ids:[12,13],tokens:100,path:"other"},
 ];
 const list:ListSettings={query:"",include:"includeSingles",hideStopwords:false,caseSensitive:false,matchMode:"contains",upos:"",minimum:1};
 const row=(word:string,score:number,log2Ratio:number,stop=false):KeynessRow=>({
-  word,a:{occurrences:40,texts:6,ratePerMillion:6000,dp:.2},b:{occurrences:10,texts:5,ratePerMillion:1000,dp:.3},
+  word,a:{occurrences:40,texts:6,dp:.2},b:{occurrences:10,texts:5,dp:.3},
   evidence:score,adjustedP:.001,isKey:true,isStopword:stop,log2Ratio,ratio:2**log2Ratio,low:2**(log2Ratio-1),high:2**(log2Ratio+1),shrunken:log2Ratio*.89,shrunkenLow:log2Ratio-1,shrunkenHigh:log2Ratio+1,
 });
 const answer:KeynessResult={a:{texts:6,tokens:600},b:{texts:8,tokens:600},wordsCompared:3,keyWords:3,rows:[row("garden",82,3),row("road",64,-2),row("the",51,1,true)]};
 const detail=(word:string):KeynessWordResult=>({
-  word,a:[{id:0,title:"Garden",occurrences:4,tokens:80,ratePerMillion:50000}],b:[{id:6,title:"Roads",occurrences:2,tokens:80,ratePerMillion:25000}],
-  subcorpora:[{name:"Reports",path:"reports",ratePerMillion:50000},{name:"Letters",path:"letters",ratePerMillion:25000}],
+  word,a:[{id:0,title:"Garden",occurrences:4,tokens:80}],b:[{id:6,title:"Roads",occurrences:2,tokens:80}],
+  subcorpora:[{name:"reports",path:"reports",occurrences:4,tokens:80,texts:1,expectedOccurrences:3},{name:"letters",path:"letters",occurrences:2,tokens:80,texts:1,expectedOccurrences:3}],
   shuffle:{counts:[2,4,10,20,4],log2Extent:4,observed:3,atLeastAsLarge:2,shuffles:2000},
 });
 const config=createDefaultCleaningConfig();
@@ -115,4 +115,37 @@ it("offers forty groups without abbreviating their names",async()=>{
   open(WHOLE_CORPUS,many,list,80);await settle();
   expect(host.querySelectorAll('select[aria-label="Group"] option')).toHaveLength(40);
   expect(host.querySelectorAll('select[aria-label="Compared with"] option')).toHaveLength(40);
+});
+
+it("shows occurrences first and adds rates without moving the points or changing the question",async()=>{
+  open();await settle();
+  const read=()=>[host.querySelector(".key-stage")?.textContent,host.querySelector(".key-detail")?.textContent,host.querySelector(".key-caption")?.textContent].join(" ");
+  const noRates=()=>expect(read()).not.toMatch(/per (?:million|10,000|100,000)/i);
+  const rateControl=()=>[...host.querySelectorAll(".key-options label")].find(node=>node.firstElementChild?.textContent==="Rate")!.querySelector("select")!;
+  expect(rateControl().value).toBe("none");
+  expect(host.querySelector(".key-summary p")?.textContent).toBe("40 occurrences in Reports, 10 in the other texts.");
+  expect(host.querySelector(".key-stage")?.textContent).toContain("Occurrences in both groups");
+  const points=()=>[...host.querySelectorAll("circle[data-point-word]")].map(el=>[el.getAttribute("cx"),el.getAttribute("cy")]);
+  const coordinates=points();
+  const bars=()=>[...host.querySelectorAll(".key-detail .key-sky")].map(el=>el.getAttribute("height"));
+  const heights=bars();
+  noRates();
+  const n=asked("query_keyness_command").length;
+  const control=rateControl();control.value="10000";control.dispatchEvent(new Event("change"));
+  await settle();expect(points()).toEqual(coordinates);expect(bars()).toEqual(heights);expect(read()).toContain("per 10,000");
+  expect(asked("query_keyness_command")).toHaveLength(n);
+  click("Table");
+  expect([...host.querySelectorAll("thead th")].filter(el=>el.textContent==="Occurrences")).toHaveLength(2);
+  expect([...host.querySelectorAll("thead th")].filter(el=>el.textContent==="Per 10,000")).toHaveLength(2);
+  control.value="none";control.dispatchEvent(new Event("change"));await settle();
+  expect([...host.querySelectorAll("thead th")].filter(el=>el.textContent==="Per 10,000")).toHaveLength(0);
+  noRates();
+  click("Texts");await settle();
+  expect(host.querySelector(".key-list-occurrences")?.textContent).toContain("40 / 10");
+  noRates();
+  click("Words");await settle();noRates();
+  expect(host.querySelector(".key-caption")?.textContent).toContain("Size: its occurrences in proportion to the tokens of its side.");
+  expect(host.querySelector(".key-subcorpora")?.textContent).toContain("Reports");
+  expect(host.querySelector(".key-sub-bar rect.a")).not.toBeNull();
+  expect(host.querySelector(".key-sub-bar .key-expected")).not.toBeNull();
 });
