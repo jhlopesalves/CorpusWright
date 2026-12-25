@@ -306,6 +306,47 @@ fn syntax_elements_overlapping_matches_and_conservation_agree_with_reference_cou
 }
 
 #[test]
+fn periods_give_their_texts_and_the_interval_of_the_occurrences() {
+    let slice = build_test_slice(
+        "dated",
+        "Dated",
+        StopwordLanguage::English,
+        &[
+            ("a.txt", "One", "sea sea wind rain", Some(1901)),
+            ("b.txt", "One", "sea wind rain rain rain", Some(1905)),
+            ("c.txt", "Two", "wind rain", Some(1909)),
+            ("d.txt", "Two", "sea wind", Some(1912)),
+        ],
+        None,
+        true,
+    );
+    let time = query_ngrams_time(
+        &[slice],
+        &NgramsTimeQuery {
+            input: "sea, storm".to_string(),
+            selection: all_docs(),
+            period_years: 10,
+        },
+    );
+    let first = &time.bins[0];
+    assert_eq!((first.counts[0], first.texts[0]), (3, 2));
+    assert_eq!((first.base_texts[0], first.base_tokens[0]), (3, 11));
+    // Three texts of 4, 5 and 2 tokens, with 2, 1 and 0 occurrences.
+    let rate = 3.0 / 11.0;
+    let variance: f64 = [(2.0, 4.0), (1.0, 5.0), (0.0, 2.0)]
+        .iter()
+        .map(|&(count, tokens): &(f64, f64)| ((count - rate * tokens) / 3.0).powi(2))
+        .sum::<f64>()
+        * 3.0
+        / 2.0;
+    let factor = first.interval_factors[0].unwrap();
+    assert!((factor - (1.96 * variance.sqrt()).exp()).abs() < 1e-9);
+    // Without occurrences, or with a single text, there is no interval.
+    assert_eq!(first.interval_factors[1], None);
+    assert_eq!(time.bins[1].interval_factors[0], None);
+}
+
+#[test]
 fn different_scope_bases_suppress_two_query_share_sentence() {
     let slice = build_test_slice(
         "sample",
