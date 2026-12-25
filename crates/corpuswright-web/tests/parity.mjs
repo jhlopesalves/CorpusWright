@@ -111,6 +111,21 @@ const fixtures = [
   ], commands: commands("pt", "de", "De") },
 ];
 
+// Key words needs at least two texts per group and five texts for an eligible type.
+const keyness = { a: { allDocuments: false, ids: [0, 1, 2, 3, 4], excludedIds: [] },
+  b: null, tokenClass: "includeSingles", language: "en" };
+const keyCommon = { corpusVersion: 1, cleaningConfig };
+fixtures.push({ language: "en", texts: [
+  ...Array.from({ length: 5 }, (_, i) => [`a/${i}.txt`, ("YES yes alpha common the ").repeat(6+i)]),
+  ...Array.from({ length: 5 }, (_, i) => [`b/${i}.txt`, ("no beta common the ").repeat(5+i)]),
+], commands: [
+  ["build_analysis_corpus_command", { request: { ...keyCommon, indices: null, buildSignature: "parity-keyness" } }],
+  ["query_document_groups_command", keyCommon],
+  ["query_keyness_command", { ...keyCommon, query: keyness }],
+  ["query_keyness_chance_command", { ...keyCommon, query: keyness }],
+  ["query_keyness_word_command", { ...keyCommon, query: { comparison: keyness, word: "yes" } }],
+] });
+
 // Exercise a cold, prepared index in English; retain lazy indexing in
 // Portuguese so the same checks cover both paths.
 fixtures[0].commands.splice(1, 0, ["prepare_concordance_index", { corpusVersion: 1, cleaningConfig }]);

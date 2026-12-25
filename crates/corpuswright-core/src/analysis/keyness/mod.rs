@@ -534,6 +534,40 @@ mod tests {
         }
     }
     #[test]
+    fn identical_groups_have_no_key_word_and_chance_band_is_zero() {
+        let names: Vec<String> = (0..10).map(|i| format!("text{i}.txt")).collect();
+        let text = format!(
+            "{}{}",
+            "alpha beta gamma delta epsilon zeta eta theta ".repeat(8),
+            "filler ".repeat(1000)
+        );
+        let texts: Vec<_> = names
+            .iter()
+            .map(|name| (name.as_str(), text.as_str()))
+            .collect();
+        let corpus = corpus_for(&texts);
+        let query = KeynessQuery {
+            a: select((0..5).collect()),
+            b: None,
+            token_class: FrequencyTokenClass::IncludeSingles,
+            language: None,
+        };
+        let cancel = CancellationToken::new();
+        let result = query_keyness(&corpus, &query, &cancel).unwrap();
+        assert_eq!(result.words_compared, 9);
+        assert_eq!(result.key_words, 0);
+        assert!(result.rows.iter().all(|r| r.evidence < 1e-10));
+        assert!(result.rows.iter().all(|r| r.ratio == Some(1.0)));
+        let chance = query_keyness_chance(&corpus, &query, &cancel).unwrap();
+        assert!(chance.key_words_by_chance.iter().all(|&n| n == 0));
+        // Eight equally frequent words populate one band. The much more frequent
+        // filler lies outside the specified band range.
+        assert_eq!(chance.bands.len(), 1);
+        assert_eq!(chance.bands[0].q95, 0.0);
+        assert_eq!(chance.bands[0].q99, 0.0);
+    }
+
+    #[test]
     fn selected_texts_work_without_subcorpora_and_with_unequal_groups() {
         let paths: Vec<String> = (0..9).map(|i| format!("/texts/{i}.txt")).collect();
         let words: Vec<String> = (0..9)

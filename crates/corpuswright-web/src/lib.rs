@@ -552,6 +552,7 @@ impl Workspace {
         if name == "cancel_analysis_build_command"
             || name == "cancel_concordance_command"
             || name == "cancel_ngrams_command"
+            || name == "cancel_keyness_command"
         {
             return Ok(Value::Null);
         }
@@ -601,6 +602,21 @@ impl Workspace {
                 argument(args, "minimumFrequency")?,
             )),
             "query_document_groups_command" => value(query_document_groups(corpus)),
+            "query_keyness_command" => value(query_keyness(
+                corpus,
+                &argument(args, "query")?,
+                &cancellation,
+            )?),
+            "query_keyness_chance_command" => value(query_keyness_chance(
+                corpus,
+                &argument(args, "query")?,
+                &cancellation,
+            )?),
+            "query_keyness_word_command" => value(query_keyness_word(
+                corpus,
+                &argument(args, "query")?,
+                &cancellation,
+            )?),
             "query_frequency_list_command" => {
                 value(query_frequency_list(corpus, &argument(args, "query")?))
             }

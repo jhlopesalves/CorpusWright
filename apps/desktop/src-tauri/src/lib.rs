@@ -81,6 +81,7 @@ pub fn run() {
         .manage(PdfPageRangeCache::new())
         .manage(ConcordanceCollocationCache::new())
         .manage(features::ngrams::commands::NgramsState::new())
+        .manage(features::analysis::keyness::KeynessState::default())
         .manage(project::ProjectSourceInventoryState::new())
         .manage(project::suspension::Suspended::default())
         .invoke_handler(tauri::generate_handler![
@@ -120,6 +121,10 @@ pub fn run() {
             features::analysis::commands::query_corpus_profile_command,
             features::analysis::commands::query_vocabulary_map_command,
             features::analysis::commands::query_document_groups_command,
+            features::analysis::keyness::cancel_keyness_command,
+            features::analysis::keyness::query_keyness_command,
+            features::analysis::keyness::query_keyness_chance_command,
+            features::analysis::keyness::query_keyness_word_command,
             features::analysis::commands::query_group_frequencies_command,
             features::analysis::commands::query_annotated_group_frequencies_command,
             features::analysis::commands::query_term_forms_command,

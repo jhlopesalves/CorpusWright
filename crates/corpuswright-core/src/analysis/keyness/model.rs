@@ -27,13 +27,16 @@ impl<'a> Exposure<'a> {
 }
 
 fn alpha_grid() -> [f64; ALPHAS] {
-    std::array::from_fn(|i| {
-        if i == 0 {
-            1e-4
-        } else {
-            0.03 * (60.0_f64 / 0.03).powf((i - 1) as f64 / 14.0)
-        }
-    })
+    static GRID: std::sync::LazyLock<[f64; ALPHAS]> = std::sync::LazyLock::new(|| {
+        std::array::from_fn(|i| {
+            if i == 0 {
+                1e-4
+            } else {
+                0.03 * (60.0_f64 / 0.03).powf((i - 1) as f64 / 14.0)
+            }
+        })
+    });
+    *GRID
 }
 
 /// Log gamma via the Lanczos approximation (arguments here are positive).
@@ -59,6 +62,20 @@ fn log_gamma(x: f64) -> f64 {
     0.918_938_533_204_672_7 + (z + 0.5) * t.ln() - t + sum.ln()
 }
 
+/// Four independent sums reduce the cost of the repeated weighted denominator.
+/// Every exposure still contributes its exact weight.
+fn denominator(exposure: &Exposure<'_>, scale: f64) -> f64 {
+    let (chunks, tail) = exposure.lengths.as_chunks::<4>();
+    let mut lanes = [0.0; 4];
+    for chunk in chunks {
+        for lane in 0..4 {
+            let t = chunk[lane];
+            lanes[lane] += t / (1.0 + scale * t);
+        }
+    }
+    lanes.into_iter().sum::<f64>() + tail.iter().map(|t| t / (1.0 + scale * t)).sum::<f64>()
+}
+
 /// Maximum-likelihood rate for fixed alpha. The denominator includes zero counts.
 fn rate(exposure: &Exposure<'_>, cells: &[Cell], total: u64, alpha: f64) -> f64 {
     if total == 0 {
@@ -67,7 +84,7 @@ fn rate(exposure: &Exposure<'_>, cells: &[Cell], total: u64, alpha: f64) -> f64 
     let mut r = total as f64 / exposure.total;
     for _ in 0..RATE_ITERATIONS {
         let scale = alpha * r;
-        let denominator: f64 = exposure.lengths.iter().map(|t| t / (1.0 + scale * t)).sum();
+        let denominator = denominator(exposure, scale);
         let numerator: f64 = cells
             .iter()
             .map(|c| c.count as f64 / (1.0 + scale * exposure.lengths[c.text]))
@@ -89,7 +106,7 @@ fn rate(exposure: &Exposure<'_>, cells: &[Cell], total: u64, alpha: f64) -> f64 
     for _ in 0..128 {
         let mid = (lo + hi) * 0.5;
         let scale = alpha * mid;
-        let denom: f64 = exposure.lengths.iter().map(|t| t / (1.0 + scale * t)).sum();
+        let denom = denominator(exposure, scale);
         let num: f64 = cells
             .iter()
             .map(|c| c.count as f64 / (1.0 + scale * exposure.lengths[c.text]))
@@ -113,12 +130,24 @@ fn rate_likelihood(exposure: &Exposure<'_>, cells: &[Cell], count: u64, alpha: f
         return 0.0;
     }
     let scale = alpha * rate(exposure, cells, count, alpha);
-    let all: f64 = exposure.lengths.iter().map(|t| (scale * t).ln_1p()).sum();
-    let observed: f64 = cells
+    let shape = alpha.recip();
+    // Traverse the exposure once and reuse the same log for positive and zero terms.
+    // Cells are sorted by text; no dense matrix or duplicate logarithms are needed.
+    let mut positive = cells.iter().peekable();
+    let penalty: f64 = exposure
+        .lengths
         .iter()
-        .map(|c| c.count as f64 * (scale * exposure.lengths[c.text]).ln_1p())
+        .enumerate()
+        .map(|(i, &t)| {
+            let k = if positive.peek().is_some_and(|c| c.text == i) {
+                positive.next().expect("checked cell").count as f64
+            } else {
+                0.0
+            };
+            (shape + k) * (scale * t).ln_1p()
+        })
         .sum();
-    count as f64 * scale.ln() - observed - all / alpha
+    count as f64 * scale.ln() - penalty
 }
 
 /// The null likelihood and terms common to all alternative groupings. Cache these
