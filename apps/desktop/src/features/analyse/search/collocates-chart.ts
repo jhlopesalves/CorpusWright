@@ -4,6 +4,7 @@ import { text } from "../corpus/axes";
 import type { Drawing, FigurePoint } from "../corpus/figures";
 import { decimal, spread, whole } from "../corpus/format";
 import { svg } from "../corpus/markup";
+import { WORD_RADIUS, wordMark } from "../marks";
 import type { Measure } from "./asks";
 import { isSignificant, measureName, score } from "./measures";
 
@@ -131,10 +132,9 @@ export function drawCollocates(
   const words = new Map<string, SVGGElement>();
   const points = placed.map(({ row, x, y }, index): FigurePoint => {
     const name = labels.get(index);
-    words.set(row.surface, svg("g", {
-      class: isSignificant(row) ? "search-word" : "search-word is-pale", "font-size": name?.size,
-    },
-      svg("circle", { cx: x, cy: y, r: (name ? 2.6 : 2.2) * scale }),
+    const pale = !isSignificant(row);
+    words.set(row.surface, svg("g", { class: pale ? "search-word is-pale" : "search-word", "font-size": name?.size },
+      wordMark(x, y, pale, WORD_RADIUS[pale ? "pale" : "strong"] * scale),
       name ? svg("text", { class: "search-name has-halo", x: name.x, y: name.y }, row.surface) : null));
     return {
       x,

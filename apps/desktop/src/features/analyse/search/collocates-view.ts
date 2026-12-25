@@ -12,6 +12,7 @@ import { PointExplorer } from "../corpus/points";
 import { figureFile, measureWith, saveFigure, withFileColours } from "../corpus/save-figure";
 import { stepAlong } from "../corpus/points";
 import { numberField, picker, segments, tick } from "../fields";
+import { chosenMark, WORD_RADIUS } from "../marks";
 import {
   type CollocateOrder,
   type CollocateSettings,
@@ -67,6 +68,7 @@ export class CollocatesView {
   readonly #host: CollocatesHost;
   readonly #requests = new GenerationCounter<"search-collocates">();
   readonly #cards = new GenerationCounter<"search-collocate-lines">();
+  readonly #ring = svg("g", { "aria-hidden": "true" });
   readonly #svg = svg("svg", {
     class: "corpus-plot", role: "group", tabindex: 0,
     "aria-label": "Collocates by co-occurrence frequency and log ratio",
@@ -350,7 +352,7 @@ export class CollocatesView {
     this.#drawing = drawing;
     this.#save.hidden = drawing === null;
     this.#svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    this.#svg.replaceChildren(...drawing?.marks ?? []);
+    this.#svg.replaceChildren(...drawing?.marks ?? [], this.#ring);
     this.#points.refresh();
     this.#markChosen();
   }
@@ -363,8 +365,24 @@ export class CollocatesView {
   }
 
   #markChosen(): void {
-    this.#svg.querySelector(".is-chosen")?.classList.remove("is-chosen");
-    if (this.#word !== null) this.#drawing?.words.get(this.#word)?.classList.add("is-chosen");
+    this.#svg.querySelectorAll(".is-chosen, .is-behind").forEach((mark) => mark.classList.remove("is-chosen", "is-behind"));
+    this.#ring.replaceChildren();
+    const word = this.#word;
+    const point = this.#drawing?.points.find((each) => each.word === word);
+    if (word === null || !this.#drawing || !point) return;
+    this.#drawing.words.get(word)?.classList.add("is-chosen");
+    const scale = this.#host.textScale();
+    const wide = measureWith(getComputedStyle(this.#plot).fontFamily)(word, 25 * scale);
+    const mark = chosenMark(point.x, point.y, word, WORD_RADIUS.strong * scale, this.#drawing.width, wide);
+    this.#ring.append(...mark);
+    // The names in the way of the chosen one give it their place.
+    const start = Number(mark[1].getAttribute("x")) - (mark[1].getAttribute("text-anchor") === "end" ? wide : 0);
+    for (const [index, [left, top, width, height]] of this.#drawing.names) {
+      const other = this.#drawing.points[index];
+      if (other === point || left > start + wide + 4 || left + width < Math.min(start, point.x - 10)
+        || top > point.y + 12 * scale || top + height < point.y - 16 * scale) continue;
+      this.#drawing.words.get(other.word!)?.classList.add("is-behind");
+    }
   }
 
   #card(row: ConcordanceCollocateRow): HTMLElement {

@@ -1,8 +1,9 @@
-/** The occurrences of the query in each text, or their rate when it is chosen, by subcorpus. */
+/** The occurrences of a word or query in each text, or their rate, by group of texts. */
 import { evenTicks, text } from "../corpus/axes";
 import type { Drawing, FigurePoint } from "../corpus/figures";
-import { rate, spread, texts, whole } from "../corpus/format";
+import { rate, texts, whole } from "../corpus/format";
 import { svg } from "../corpus/markup";
+import { textMark, textRadius, textsBeside } from "../marks";
 import { rateName, type RateChoice } from "../words/names";
 
 export interface TextRate {
@@ -24,6 +25,8 @@ export interface TextGroup {
   rates: readonly TextRate[];
   /** All the selected texts. */
   texts: number;
+  /** The colour of a group that is compared with another. */
+  role?: "a" | "b";
 }
 
 export interface DispersionDrawing extends Drawing {
@@ -42,16 +45,18 @@ export function medianOf({ rates, texts: all }: TextGroup, value: (text: TextRat
 export function drawDispersion(
   groups: readonly TextGroup[],
   per: RateChoice,
-  { width, scale }: { width: number; scale: number },
+  { width, scale, row = 86 }: { width: number; scale: number; row?: number },
 ): DispersionDrawing {
   const value = (each: TextRate): number => per === "none" ? each.occurrences : each.rate * Number(per);
   const small = width < 620 * scale;
+  const narrow = width < 480 * scale;
   const named = groups.some(({ name }) => name !== "");
-  const left = (named ? small ? 118 : 190 : small ? 92 : 130) * scale;
+  const left = (named ? narrow ? 118 : small ? 160 : 190 : small ? 92 : 130) * scale;
+  const letters = narrow ? 12 : small ? 18 : Infinity;
   const right = width - 26 * scale;
-  const row = 74 * scale;
+  const deep = row * scale;
   const top = 26 * scale;
-  const height = groups.length * row + top + 8;
+  const height = groups.length * deep + top + 8;
   const most = Math.max(...groups.flatMap(({ rates }) => rates.map(value)), 0) * 1.04 || 1;
   const at = (amount: number): number => left + amount / most * (right - left);
   const marks: SVGElement[] = evenTicks(most, small ? 4 : 9).filter((tick) => per !== "none" || Number.isInteger(tick)).flatMap((tick) => [
@@ -61,25 +66,31 @@ export function drawDispersion(
   marks.push(text(0, 14 * scale, per === "none" ? "Occurrences" : rateName(per).replace("per", "Per")));
   const points: FigurePoint[] = [];
   const ids: number[] = [];
+  const { shrink, offsets } = textsBeside(groups.map(({ rates }) => rates.map((each) => ({
+    x: at(value(each)), radius: textRadius(each.tokens) * scale, name: each.title,
+  }))), deep * 0.45);
   groups.forEach((group, place) => {
-    const middle = top + (place + 0.5) * row;
+    const middle = top + (place + 0.5) * deep;
     const amount = `${whole(group.rates.length)} of ${texts(group.texts)}`;
     if (named) {
-      const name = small && group.name.length > 12 ? `${group.name.slice(0, 11)}…` : group.name;
-      marks.push(text(0, middle - 4 * scale, name, "start", "word"), text(0, middle + 16 * scale, amount));
+      const name = group.name.length > letters ? `${group.name.slice(0, letters - 1)}…` : group.name;
+      const title = text(0, middle - 4 * scale, name, "start", "word");
+      if (group.role) title.classList.add(group.role);
+      marks.push(title, text(0, middle + 16 * scale, amount));
     } else marks.push(text(0, middle + 4 * scale, amount));
     // The largest dots are drawn first, so that none hides a smaller one.
-    marks.push(svg("g", { class: "search-dots" }, ...[...group.rates]
-      .sort((one, other) => other.tokens - one.tokens)
-      .map((each) => {
+    marks.push(svg("g", { class: `search-dots${group.role ? ` ${group.role}` : ""}` }, ...group.rates
+      .map((each, index) => ({ each, offset: offsets[place][index] }))
+      .sort((one, other) => other.each.tokens - one.each.tokens)
+      .map(({ each, offset }) => {
         const x = at(value(each));
-        const y = middle + (spread(each.title) - 0.5) * row * 0.62;
+        const y = middle + offset;
         points.push({
           x, y, word: each.title,
           lines: [`${whole(each.occurrences)} in ${whole(each.tokens)} tokens${per === "none" ? "" : `, ${rate(each.rate, Number(per))} ${rateName(per)}`}`],
         });
         ids.push(each.id);
-        return svg("circle", { cx: x, cy: y, r: Math.max(2.6, Math.min(11, Math.sqrt(each.tokens) / 13)) * scale });
+        return textMark(x, y, textRadius(each.tokens) * scale * shrink);
       })));
     const median = at(medianOf(group, value));
     marks.push(svg("line", {
