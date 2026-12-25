@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { KeynessPage } from "../../src/features/analyse/keyness/screen";
+import { WHOLE_CORPUS, type Scope, type Subcorpus } from "../../src/features/analyse/scope/choice";
+import type { KeynessResult, KeynessWordResult } from "../../src/features/analyse/ipc";
+import type { KeynessRow } from "../../src/generated/KeynessRow";
+import type { ListSettings } from "../../src/features/analyse/words/lists";
+import { createDefaultCleaningConfig } from "../../src/features/prepare/cleaning/config";
+
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("../../src/app/system-ipc",()=>({invoke,listen:vi.fn()}));
+const groups: Subcorpus[]=[
+  {name:"Reports",ids:[0,1,2,3,4,5],tokens:600},
+  {name:"Letters",ids:[6,7,8,9,10,11],tokens:500},
+  {name:"Other",ids:[12,13],tokens:100},
+];
+const list:ListSettings={query:"",include:"includeSingles",hideStopwords:false,caseSensitive:false,matchMode:"contains",upos:"",minimum:1};
+const row=(word:string,score:number,log2Ratio:number,stop=false):KeynessRow=>({
+  word,a:{occurrences:40,texts:6,ratePerMillion:6000,dp:.2},b:{occurrences:10,texts:5,ratePerMillion:1000,dp:.3},
+  evidence:score,adjustedP:.001,isKey:true,isStopword:stop,log2Ratio,ratio:2**log2Ratio,low:2**(log2Ratio-1),high:2**(log2Ratio+1),shrunken:log2Ratio*.89,shrunkenLow:log2Ratio-1,shrunkenHigh:log2Ratio+1,
+});
+const answer:KeynessResult={a:{texts:6,tokens:600},b:{texts:8,tokens:600},wordsCompared:3,keyWords:3,rows:[row("garden",82,3),row("road",64,-2),row("the",51,1,true)]};
+const detail=(word:string):KeynessWordResult=>({
+  word,a:[{id:0,title:"Garden",occurrences:4,tokens:80,ratePerMillion:50000}],b:[{id:6,title:"Roads",occurrences:2,tokens:80,ratePerMillion:25000}],
+  subcorpora:[{name:"Reports",path:"reports",ratePerMillion:50000},{name:"Letters",path:"letters",ratePerMillion:25000}],
+  shuffle:{counts:[2,4,10,20,4],log2Extent:4,observed:3,atLeastAsLarge:2,shuffles:2000},
+});
+const config=createDefaultCleaningConfig();
+let page:KeynessPage;
+const search=vi.fn();
+const location=vi.fn();
+let host:HTMLElement;
+const settle=async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setTimeout(resolve));};
+const click=(name:string)=>{const button=[...host.querySelectorAll("button")].find(el=>el.textContent===name);if(!button)throw new Error(name);button.click();};
+const open=(scope:Scope=WHOLE_CORPUS,subcorpora=groups,settings=list,total=14)=>page.open({scope,subcorpora,list:settings,total});
+const chosen=()=>host.querySelector(".key-summary h2")?.textContent;
+const asked=(command:string)=>invoke.mock.calls.filter(([name])=>name===command);
+const choose=async(label:string,value:string)=>{const control=host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;control.value=value;control.dispatchEvent(new Event("change"));await settle();};
+beforeEach(()=>{
+  invoke.mockReset().mockImplementation(async(command:string,args:{query?:{word?:string}})=>{
+    if(command==="query_keyness_command")return answer;
+    if(command==="query_keyness_chance_command")return {bands:[{rate:10,q95:2,q99:3}],keyWordsByChance:[0,1],shuffles:300};
+    if(command==="query_keyness_word_command")return detail(args.query!.word!);
+    if(command==="search_concordance_command")return {rows:[{leftContext:["the"],node:"garden",rightContext:["grows"]}]};
+    if(command==="cancel_keyness_command")return null;
+    throw new Error(command);
+  });
+  search.mockClear();location.mockClear();
+  host=document.createElement("section");document.body.append(host);
+  page=new KeynessPage({config,corpusVersion:1,language:"en",ask:question=>question()},search,location);
+  host.append(page.question,page.element);
+});
+afterEach(()=>{page.close();host.remove();});
+it("uses the largest group and leaves the stored selection untouched",async()=>{
+  open();await settle();
+  expect(asked("query_keyness_command").at(-1)?.[1].query).toMatchObject({a:{ids:[0,1,2,3,4,5]},b:null,tokenClass:"includeSingles",language:"en"});
+  expect(chosen()).toBe("garden");
+  expect(host.querySelector(".key-band")).not.toBeNull();
+  click("Table");await settle();
+  expect(host.querySelectorAll("tbody tr")).toHaveLength(3);
+  expect(host.querySelector(".key-summary h2")?.textContent).toBe("garden");
+  click("road");await settle();expect(chosen()).toBe("road");
+  click("Texts");await settle();
+  expect(host.querySelector(".key-mini svg")).not.toBeNull();
+  click("Words");await settle();expect(chosen()).toBe("road");
+  click("Estimates");await settle();expect(chosen()).toBe("road");
+  click("Open in Search");expect(search).toHaveBeenCalledWith("road",false);
+  expect(WHOLE_CORPUS.selection.allDocuments).toBe(true);
+});
+it("does not repeat tests when stopwords are hidden",async()=>{
+  open();await settle();click("Table");
+  const number=asked("query_keyness_command").length;
+  open(WHOLE_CORPUS,groups,{...list,hideStopwords:true});await settle();
+  expect(asked("query_keyness_command")).toHaveLength(number);
+  expect(host.querySelectorAll("tbody tr")).toHaveLength(2);
+  expect(host.textContent).not.toContain("51");
+  open(WHOLE_CORPUS,groups,{...list,include:"alphabetic"});await settle();
+  expect(asked("query_keyness_command")).toHaveLength(number+1);
+});
+it("starts with selected texts and excludes overlapping comparisons",async()=>{
+  const ids=new Set([0,1,6,7]);
+  const scope:Scope={selection:{allDocuments:false,ids:[...ids],excludedIds:[]},subcorpus:null,ids,name:"4 texts"};
+  open(scope);await settle();
+  expect(host.querySelector<HTMLSelectElement>('select[aria-label="Group"]')!.value).toBe("selected");
+  expect([...host.querySelectorAll('select[aria-label="Compared with"] option')].map(e=>e.textContent)).toEqual(["the other texts","Other"]);
+  expect(asked("query_keyness_command").at(-1)?.[1].query.a.ids).toEqual([0,1,6,7]);
+  await choose("Compared with","g2");
+  expect(asked("query_keyness_command").at(-1)?.[1].query.b.ids).toEqual([12,13]);
+  expect(scope.ids).toEqual(ids);
+});
+it("never displays the numbers of a replaced comparison",async()=>{
+  let release:(r:KeynessResult)=>void=()=>{};
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  open();await settle();
+  await choose("Group","g1");expect(chosen()).toBe("garden");
+  release({...answer,rows:[row("stale",100,3)]});await settle();
+  expect(host.textContent).not.toContain("stale");
+});
+it("handles no subcorpora, one-text groups and a comparison with no key words",async()=>{
+  open(WHOLE_CORPUS,[]);await settle();
+  expect(host.textContent).toContain("This corpus has no subcorpora.");
+  expect(asked("query_keyness_command")).toHaveLength(0);
+  open(WHOLE_CORPUS,[{name:"Single",ids:[0],tokens:999},{name:"Rest",ids:[1,2],tokens:100}],list,3);await settle();
+  expect(host.textContent).toContain("Each group needs at least two texts.");
+  const noKeys={...answer,keyWords:0,rows:answer.rows.map(r=>({...r,isKey:false}))};
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>noKeys);
+  open(WHOLE_CORPUS,groups);await settle();click("Table");
+  expect(host.textContent).toContain("No word reaches the evidence required.");
+  const all=[...host.querySelectorAll("label")].find(el=>el.textContent==="Show all words")!.querySelector("input")!;
+  all.click();await settle();expect(host.querySelectorAll("tbody tr")).toHaveLength(3);
+  click("Words");expect(host.querySelector(".key-plot")).not.toBeNull();
+  click("Method");expect(host.querySelector(".key-method .katex")).not.toBeNull();
+});
+it("offers forty groups without abbreviating their names",async()=>{
+  const many=Array.from({length:40},(_,i)=>({name:`Subcorpus ${i} ${"long name ".repeat(5)}`,ids:[2*i,2*i+1],tokens:100-i}));
+  open(WHOLE_CORPUS,many,list,80);await settle();
+  expect(host.querySelectorAll('select[aria-label="Group"] option')).toHaveLength(40);
+  expect(host.querySelectorAll('select[aria-label="Compared with"] option')).toHaveLength(40);
+});

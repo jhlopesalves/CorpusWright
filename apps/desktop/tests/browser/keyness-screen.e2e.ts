@@ -1,0 +1,62 @@
+import { expect } from "@wdio/globals";
+import { buildAnalysis, openProject, project, startApplication, twelve, view } from "./application.js";
+import type { KeynessResult } from "../../src/generated/KeynessResult.js";
+import type { KeynessWordResult } from "../../src/generated/KeynessWordResult.js";
+
+const result: KeynessResult = {
+  a:{texts:6,tokens:1400},b:{texts:6,tokens:900},wordsCompared:3,keyWords:3,
+  rows:["garden","roads","dear"].map((word,i)=>({
+    word,a:{occurrences:25+i,texts:5,ratePerMillion:20000+i*100,dp:.25},b:{occurrences:i?4:0,texts:i?3:0,ratePerMillion:i?4000:0,dp:i?.2:null},
+    evidence:80-i*10,adjustedP:.001,isKey:true,isStopword:false,log2Ratio:i===1?-2:3,ratio:i?2**(i===1?-2:3):null,
+    low:i?.1:null,high:i?3:null,shrunken:i===1?-1.8:2.6,shrunkenLow:-2,shrunkenHigh:4,
+  })),
+};
+const detail: KeynessWordResult = {
+  word:"garden",a:[{id:0,title:"Reports",occurrences:5,tokens:100,ratePerMillion:50000}],
+  b:[{id:6,title:"Letters",occurrences:2,tokens:100,ratePerMillion:20000}],
+  subcorpora:[{name:"Reports",path:"reports",ratePerMillion:50000},{name:"Letters",path:"letters",ratePerMillion:20000}],
+  shuffle:{counts:[4,10,20,4],log2Extent:4,observed:3,atLeastAsLarge:0,shuffles:2000},
+};
+async function openKeyness(size:number):Promise<void>{
+  await startApplication(size);
+  await openProject(project.name,twelve);
+  await buildAnalysis(true,twelve);
+  for(const [command,value] of Object.entries({
+    cancel_keyness_command:null,query_keyness_command:result,query_keyness_word_command:detail,
+    query_keyness_chance_command:{bands:[{rate:10,q95:2,q99:3}],keyWordsByChance:[0,0],shuffles:300},
+  })){
+    const mock=await browser.tauri.mock(command);await mock.mockResolvedValue(value);
+  }
+  await view("words").click();
+  await $("#words-view").$("button=Key words").click();
+  await expect($(".key-summary h2")).toHaveText("garden");
+}
+describe("Key words",()=>{
+  for(const size of [12,16,20]){
+    it(`fits the four views at text size ${size}`,async()=>{
+      await browser.setViewport({width:1440,height:900});await openKeyness(size);
+      await expect($("#scope-anchor")).not.toBeDisplayed();
+      for(const width of [390,760,1024,1440,1920]){
+        await browser.setViewport({width,height:900});
+        for(const name of ["Estimates","Texts","Table","Words"]){
+          await $(".key-tools").$(`button=${name}`).click();
+          await expect($(".key-stage")).toBeDisplayed();
+          await expect($(".key-summary h2")).toHaveText("garden");
+          const overflow=await browser.execute(async()=>{
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            const pane=document.querySelector("#words-view")!;
+            return Math.max(document.documentElement.scrollWidth-document.documentElement.clientWidth,pane.scrollWidth-pane.clientWidth);
+          });
+          expect({width,name,overflow}).toEqual({width,name,overflow:0});
+        }
+      }
+      await $(".key-tools").$("button=Table").click();
+      await $(".key-table").$("button=roads").click();
+      await expect($(".key-summary h2")).toHaveText("roads");
+      await $(".key-tools").$("button=Estimates").click();
+      await expect($(".key-summary h2")).toHaveText("roads");
+      await $("#words-view").$("button=Types").click();
+      await expect($("#scope-anchor")).toBeDisplayed();
+    });
+  }
+});
