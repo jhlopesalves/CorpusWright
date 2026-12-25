@@ -38,32 +38,40 @@
 
 <main id="main" class="home" tabindex="-1">
 <header class="playground-head">
-  <div class="wrap axis">
+  <div class="wrap">
     <h1>Playground</h1>
-    <div>
-      <p class="lede">Built-in corpora, ready to search in the browser. Their texts cannot be changed.</p>
-      <p>Beta version. Preparation, PDF files and OCR are available in the desktop application.</p>
+    <div class="playground-tabs" role="tablist" aria-label="Texts">
+      <button type="button" role="tab" id="built-in-tab" aria-controls="built-in" aria-selected="true">Built-in corpora</button>
+      <button type="button" role="tab" id="own-texts-tab" aria-controls="own-texts" aria-selected="false" tabindex="-1">Texts from this computer</button>
     </div>
   </div>
 </header>
-<div class="wrap playground-list">
+<div class="wrap">
   <p id="playground-status" role="status">Loading</p>
-  <div id="playground-corpora"></div>
-  <p class="playground-note">Length of each strip: tokens, on one scale for all corpora. Divisions: subcorpora. Each corpus is downloaded once and kept in this browser.</p>
 </div>
-<section class="wrap own-texts" aria-labelledby="own-texts-title">
-  <h2 id="own-texts-title">Texts from this computer</h2>
-  <p>Plain text, HTML and Word files, up to 30 MB. The texts are read in the browser and are not uploaded.</p>
-  <label for="own-language">Language</label>
-  <select id="own-language"><option value="">Select</option><option value="en">English</option><option value="pt">Portuguese</option><option value="fr">French</option></select>
+<div class="wrap playground-panel" id="built-in" role="tabpanel" aria-labelledby="built-in-tab">
+  <div id="playground-corpora"></div>
+</div>
+<div class="wrap playground-panel own-texts" id="own-texts" role="tabpanel" aria-labelledby="own-texts-tab" hidden>
+  <h2 id="own-language-title">Language of the texts</h2>
+  <div class="own-languages" role="group" aria-labelledby="own-language-title">
+    <button type="button" data-own-language="en" aria-pressed="false">English</button>
+    <button type="button" data-own-language="pt" aria-pressed="false">Portuguese</button>
+    <button type="button" data-own-language="fr" aria-pressed="false">French</button>
+  </div>
+  <h2>Files</h2>
   <div id="own-drop" tabindex="0" aria-label="Drop files or a folder">
-    <button type="button" id="own-folder-button" disabled>Select folder</button>
-    <button type="button" id="own-files-button" disabled>Select files</button>
-    <input id="own-folder" type="file" webkitdirectory multiple hidden>
-    <input id="own-files" type="file" multiple accept=".txt,.html,.htm,.docx,.pdf" hidden>
+    <p>
+      <button type="button" id="own-folder-button" disabled>Select folder</button>
+      <button type="button" id="own-files-button" disabled>Select files</button>
+      <input id="own-folder" type="file" webkitdirectory multiple hidden>
+      <input id="own-files" type="file" multiple accept=".txt,.html,.htm,.docx,.pdf" hidden>
+    </p>
+    <p>Plain text, HTML and Word files, up to 30 MB. The texts are read in the browser and are not uploaded.</p>
+    <p>PDF files, OCR and preparation are available in the desktop application.</p>
   </div>
   <p id="own-status" role="status"></p>
-</section>
+</div>
 </main>
 
 <footer class="foot">
