@@ -4,8 +4,10 @@ import type { KeynessShuffleResult } from "../../../generated/KeynessShuffleResu
 import type { KeynessTextCount } from "../../../generated/KeynessTextCount";
 import type { KeynessChanceResult, KeynessResult } from "../ipc";
 import { fileName, spread, whole } from "../corpus/format";
+import { chosenMark, WORD_RADIUS, wordMark, wordsBeside } from "../marks";
 import { svg } from "../corpus/markup";
 import type { Drawing } from "../corpus/figures";
+import type { TextGroup } from "../search/dispersion-figure";
 
 export type KeynessView = "estimates" | "texts" | "table" | "words";
 export type RatioKind = "observed" | "shrunken";
@@ -27,15 +29,19 @@ export const interval = (row: KeynessRow): string => {
 };
 export const ratio = (row: KeynessRow): string => absent(row) ? "only here" : times(row.log2Ratio);
 export const CAPTIONS = {
-  estimates: "Stronger colour: the word is in more of the texts of its side. Ring: absent from one group, counted there as half an occurrence. Vertical lines: 95% intervals.",
-  texts: "All the words compared, by the share of texts that contain them. Size: occurrences. In grey, words that do not separate the groups.",
+  estimates: "Colour: key words. Grey: the other words compared.",
+  texts: "All the words compared, by the share of texts that contain them. In grey, words that do not separate the groups.",
   table: "Evidence: likelihood ratio of the negative binomial model. DP: Gries's deviation of proportions among the texts of each group. Shrunken: the ratio pulled towards 1 in proportion to its uncertainty.",
   words: "Place: how many times more frequent the word is on its side; the line in the middle is the same rate. Size: its occurrences in proportion to the tokens of its side.",
 };
 export interface Point { row: KeynessRow; x: number; y: number; radius: number; key: boolean }
-export interface KeyPlot { drawing: Drawing; points: Point[]; selected: SVGGElement; element: SVGSVGElement; interval?: (point: Point) => SVGElement | null; reference?: [number, number] }
+/** A word written beside its point, with the room that it takes. */
+interface Name { word: string; box: number[]; node: SVGElement }
+export interface KeyPlot { drawing: Drawing; points: Point[]; names: Name[]; selected: SVGGElement; element: SVGSVGElement; interval?: (point: Point) => SVGElement | null; reference?: [number, number] }
 
 type Labels = readonly [string, string];
+/** The texts outside the first group have a description and not a name. */
+const inSentence = (name: string): string => name === "The other texts" ? "the other texts" : name;
 const line = (x1: number, y1: number, x2: number, y2: number, cls = "key-grid"): SVGElement =>
   svg("line", { x1, y1, x2, y2, class: cls });
 const label = (x: number, y: number, text: string, anchor = "middle", cls = "key-axis"): SVGElement =>
@@ -46,6 +52,8 @@ const measure = (word: string, size: number): number => {
   ctx.font = `${size}px ${getComputedStyle(document.documentElement).getPropertyValue("--cw-font-reading")}`;
   return ctx.measureText(word).width;
 };
+/** The size of the text that the reader has chosen in Settings. */
+export const textScale = (): number => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--cw-font-scale")) || 1;
 const shortened = (text: string, width: number): string => {
   let result = text;
   while (result.length > 1 && measure(result, 13) > width) result = result.slice(0, -2) + "…";
@@ -55,94 +63,128 @@ function frame(width: number, height: number, marks: SVGElement[], points: Point
   const selected = svg("g", { class: "key-selected" });
   const element = svg("svg", { class: "key-plot corpus-plot", viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": name, tabindex: 0 },
     ...marks, selected);
-  return { element, drawing: { width, height, marks, points: [] }, points, selected };
+  return { element, drawing: { width, height, marks, points: [] }, points, names: [], selected };
 }
 const pointTitle=(row:KeynessRow,result:KeynessResult,groups:Labels,choice:RateChoice):string=>
-  `${row.word}: ${whole(row.a.occurrences)} occurrences in ${groups[0]}, ${whole(result.a.tokens)} tokens${optionalRate(row.a.occurrences,result.a.tokens,choice)}; ${whole(row.b.occurrences)} occurrences in ${groups[1]}, ${whole(result.b.tokens)} tokens${optionalRate(row.b.occurrences,result.b.tokens,choice)}`;
-function dots(points: Point[], marks: SVGElement[], result:KeynessResult, groups:Labels, choice:RateChoice, observed: boolean): void {
+  `${row.word}: ${whole(row.a.occurrences)} occurrences in ${groups[0]}, ${whole(result.a.tokens)} tokens${optionalRate(row.a.occurrences,result.a.tokens,choice)}; ${whole(row.b.occurrences)} occurrences in ${inSentence(groups[1])}, ${whole(result.b.tokens)} tokens${optionalRate(row.b.occurrences,result.b.tokens,choice)}`;
+function dots(points: Point[], marks: SVGElement[], result:KeynessResult, groups:Labels, choice:RateChoice): void {
   const rows = [...points].sort((a, b) => Number(a.key) - Number(b.key) || b.radius - a.radius);
   for (const p of rows) {
-    const s = side(p.row), strength = p.row[s].texts / Math.max(1, result[s].texts);
-    const opacity = p.key ? .16 + .74 * strength : .27;
-    const ring = observed && absent(p.row) && p.key;
-    marks.push(svg("circle", { class: `key-dot ${p.key ? s : "neutral"}`, "data-point-word":p.row.word, cx: p.x, cy: p.y, r: p.radius,
-      "fill-opacity": ring ? 0 : opacity, "stroke-opacity": ring ? opacity : 0, "stroke-width": 1.4 },svg("title",{},pointTitle(p.row,result,groups,choice))));
+    const mark = wordMark(p.x, p.y, !p.key, p.radius, p.key ? side(p.row) : "neutral");
+    mark.setAttribute("data-point-word", p.row.word);
+    mark.append(svg("title",{},pointTitle(p.row,result,groups,choice)));
+    marks.push(mark);
   }
 }
-function names(points: Point[], marks: SVGElement[], left: number, right: number, top: number, bottom: number, size: number,
-  intervals?: (point: Point) => SVGElement | null): void {
-  const rects: number[][] = [];
-  const room = right - left > 500 ? 17 : 8;
-  const best = (s: "a" | "b") => points.filter(p => p.key && side(p.row) === s).slice(0, 120);
+/** Where a name can stand beside its point: to the sides first, then above and below. */
+const BESIDE: ReadonlyArray<readonly [dx: number, dy: number, anchor: "start" | "end" | "middle"]> = [
+  [6, 5, "start"], [-6, 5, "end"], [4, -7, "start"], [-4, -7, "end"], [4, 17, "start"], [-4, 17, "end"], [0, -9, "middle"], [0, 20, "middle"],
+];
+/** The words with most evidence, each written where it covers fewest of the other key words. */
+function names(points: Point[], marks: SVGElement[], left: number, right: number, top: number, bottom: number, size: number): Name[] {
+  const written: Name[] = [];
+  const wide = right - left > 500, room = wide ? 16 : 8, covered = wide ? 1 : 2;
+  const keys = points.filter(p => p.key);
+  const best = (s: "a" | "b") => keys.filter(p => side(p.row) === s).slice(0, 140);
   const ordered = [best("a"), best("b")], counts = [0, 0];
-  for (let i = 0; i < 120; i++) for (let s = 0; s < 2; s++) {
+  for (let i = 0; i < 140; i++) for (let s = 0; s < 2; s++) {
     const p = ordered[s][i];
     if (!p || counts[s] >= room) continue;
-    const w = measure(p.row.word, size), gap = p.radius + 5;
-    for (const sign of [1, -1]) {
-      const x = p.x + sign * gap, lo = sign > 0 ? x : x - w, box = [lo - 2, p.y - size * .75, lo + w + 2, p.y + size * .45];
+    const w = measure(p.row.word, size);
+    let chosen: { over: number; x: number; y: number; anchor: string; box: number[] } | null = null;
+    for (const [dx, dy, anchor] of BESIDE) {
+      const x = p.x + dx + Math.sign(dx) * (p.radius - 1), y = p.y + dy + Math.sign(dy - 5) * Math.max(0, p.radius - 3);
+      const from = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
+      const box = [from - 2, y - size * .72, from + w + 2, y + size * .24];
       if (box[0] < left || box[2] > right || box[1] < top || box[3] > bottom ||
-          rects.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      rects.push(box); counts[s]++;
-      const iv = intervals?.(p);
-      if (iv) marks.push(iv);
-      marks.push(label(x, p.y + size * .25, p.row.word, sign > 0 ? "start" : "end", `key-name ${side(p.row)}`));
-      break;
+          written.some(({ box: b }) => box[0] - 5 < b[2] && box[2] + 5 > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      const over = keys.reduce((n, q) => n + Number(q !== p && q.x > box[0] - 2 && q.x < box[2] + 2 && q.y > box[1] + 1 && q.y < box[3] - 1), 0);
+      if (over <= covered && (!chosen || over < chosen.over)) chosen = { over, x, y, anchor, box };
     }
+    if (!chosen) continue;
+    const node = label(chosen.x, chosen.y, p.row.word, chosen.anchor, "key-name");
+    written.push({ word: p.row.word, box: chosen.box, node }); counts[s]++; marks.push(node);
   }
+  return written;
 }
+/** Words with few occurrences fill whole columns. They are spread within their own column, as in the map of the corpus. */
+const COLUMN_BELOW = 60;
 export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: KeynessChanceResult | null, kind: RatioKind,
   groups: Labels, choice:RateChoice, width: number, height: number): KeyPlot {
-  const left = 48, right = width - 12, top = 30, bottom = height - 76;
+  const narrow = width < 520, left = 54, right = width - 14, top = 30, under = choice === "none" ? 46 : 61,
+    // The room for a rate is always kept, so that adding one moves no point.
+    bottom = height - 61 - (narrow ? 24 : 6), deep = narrow ? 38 : 46;
   const totalTokens=result.a.tokens+result.b.tokens;
   const countOf = (r: KeynessRow) => r.a.occurrences + r.b.occurrences;
+  const valueOf = (r: KeynessRow) => kind === "observed" ? r.log2Ratio : r.shrunken;
+  // A word absent from one group has no ratio, and stands in a strip of its own.
+  const apart = (r: KeynessRow) => kind === "observed" && absent(r);
+  const strips = { a: rows.some(r => apart(r) && side(r) === "a"), b: rows.some(r => apart(r) && side(r) === "b") };
+  const upper = top + (strips.a ? deep + 14 : 0), lower = bottom - (strips.b ? deep + 14 : 0);
   const rmin = (rows.length ? rows.reduce((low,row)=>Math.min(low,countOf(row)),Infinity) : 4) * .88;
   const rmax = (rows.length ? rows.reduce((high,row)=>Math.max(high,countOf(row)),0) : 5) * 1.15;
-  const bounds = rows.map(r => r.log2Ratio);
-  const lo = Math.min(-3.2, ...bounds) * 1.05, hi = Math.max(3.2, ...bounds) * 1.05;
+  const [lo, hi] = rows.reduce(([low, high], row) => apart(row) ? [low, high] : [Math.min(low, valueOf(row)), Math.max(high, valueOf(row))], [-3.2, 3.2])
+    .map((v, i) => v + (i ? .35 : -.35));
   const x = (v: number) => left + Math.log(Math.max(rmin, v) / rmin) / Math.log(rmax / rmin) * (right - left);
-  const y = (v: number) => top + (hi - v) / (hi - lo) * (bottom - top);
-  const clampY = (v: number) => Math.max(top, Math.min(bottom, y(v)));
+  const y = (v: number) => upper + (hi - v) / (hi - lo) * (lower - upper);
+  const clampY = (v: number) => Math.max(upper, Math.min(lower, y(v)));
   const marks: SVGElement[] = [];
+  for (const s of ["a", "b"] as const) if (strips[s]) {
+    const from = s === "a" ? top : bottom - deep;
+    marks.push(svg("rect", { class: "key-strip", x: left, y: from, width: right - left, height: deep }),
+      label(right - 10, from + deep / 2 + 4.5, "only here", "end", `key-axis ${s}`));
+  }
   if (chance && kind === "observed" && chance.bands.length) {
     for (const key of ["q99", "q95"] as const) {
       const band = chance.bands, values = band.map(b => [Math.min(right, x(b.rate*totalTokens/1e6)), clampY(b[key])]);
-      const lower = [...band].reverse().map(b => [Math.min(right, x(b.rate*totalTokens/1e6)), clampY(-b[key])]);
-      const coords = [[left, values[0][1]], ...values, [right, values.at(-1)![1]], [right, lower[0][1]], ...lower, [left, lower.at(-1)![1]]];
+      const lowerEdge = [...band].reverse().map(b => [Math.min(right, x(b.rate*totalTokens/1e6)), clampY(-b[key])]);
+      const coords = [[left, values[0][1]], ...values, [right, values.at(-1)![1]], [right, lowerEdge[0][1]], ...lowerEdge, [left, lowerEdge.at(-1)![1]]];
       marks.push(svg("polygon", { class: "key-band", points: coords.map(p => p.map(v => v.toFixed(2)).join(",")).join(" ") }));
     }
-    marks.push(label(right,bottom-10,shortened("Grey: 95% and 99% of the ratios given by chance",right-left),"end"));
   }
   for (const n of [1, 2, 10, 100, 1000, 10000]) for (const s of n === 1 ? [1] : [1, -1]) {
     const yy = y(s * Math.log2(n));
-    if (yy < top || yy > bottom) continue;
-    marks.push(line(left, yy, right, yy, n === 1 ? "key-zero" : "key-grid"), label(left - 7, yy + 4, whole(n), "end"));
+    if (yy < upper + 5 || yy > lower - 5) continue;
+    marks.push(line(left, yy, right, yy, n === 1 ? "key-zero" : "key-grid"), label(left - 9, yy + 4.5, whole(n), "end"));
   }
   for (const n of [1, 10, 100, 1000, 10000, 100000, 1000000]) if (n >= rmin && n <= rmax) {
-    marks.push(line(x(n), top, x(n), bottom), label(x(n), bottom + 18, whole(n)));
-    if(choice!=="none")marks.push(label(x(n),bottom+35,`(${rate(proportional(n,totalTokens,Number(choice)))})`));
+    marks.push(line(x(n), upper, x(n), lower), label(x(n), bottom + 21, whole(n)));
+    if(choice!=="none")marks.push(label(x(n),bottom+37,`(${rate(proportional(n,totalTokens,Number(choice)))})`));
   }
+  const last = bottom + under;
   marks.push(label(left, 16, shortened(`Times more frequent in ${groups[0]}`, right-left), "start", "key-axis a"),
-    label(left, height-21, shortened(`Times more frequent in ${groups[1]}`, right-left), "start", "key-axis b"),
-    label(right,height-4,choice==="none"?"Occurrences in both groups":`Occurrences in both groups (${rateLabel(choice)})`,"end"));
-  const points = rows.map(row => ({ row, x: x(countOf(row)), y: clampY(kind === "observed" ? row.log2Ratio : row.shrunken), radius: row.isKey ? 3.4 : 1.8, key: row.isKey }));
-  dots(points,marks,result,groups,choice,kind==="observed");
-  const iv = (p: Point): SVGElement | null => {
+    label(left, last, shortened(`Times more frequent in ${inSentence(groups[1])}`, right-left), "start", "key-axis b"),
+    label(right, narrow ? last + 18 : last, choice==="none"?"Occurrences in both groups":`Occurrences in both groups (${rateLabel(choice)})`,"end"));
+  const placeOf = (row: KeynessRow) => {
+    const count = countOf(row), at = x(count);
+    return count >= COLUMN_BELOW ? at : at + (spread(row.word) - .5) * (x(count + 1) - at) * .9;
+  };
+  const points = rows.map(row => ({ row, x: placeOf(row), y: apart(row) ? 0 : clampY(valueOf(row)), radius: WORD_RADIUS[row.isKey ? "strong" : "pale"], key: row.isKey }));
+  for (const s of ["a", "b"] as const) {
+    const middle = s === "a" ? top + deep / 2 : bottom - deep / 2, room = deep / 2 - 3;
+    const mine = points.filter(p => apart(p.row) && side(p.row) === s), keys = mine.filter(p => p.key);
+    const offsets = wordsBeside(keys.map(p => ({ x: p.x, radius: p.radius + .3, name: p.row.word })), room);
+    keys.forEach((p, index) => { p.y = middle + offsets[index]; });
+    for (const p of mine) if (!p.key) p.y = middle + (spread(p.row.word) - .5) * 2 * (room - p.radius);
+  }
+  dots(points,marks,result,groups,choice);
+  const written = names(points, marks, left, right + (narrow ? 2 : 12), top, bottom, 17);
+  const plot=frame(width, height, marks, points, "Ratio of each word by its occurrences, over the ratios that chance gives");
+  plot.names = written;
+  plot.interval=(p: Point): SVGElement | null => {
     const row = p.row;
     if (kind === "observed" && (row.low === null || row.high === null)) return null;
-    const lo = kind === "observed" ? Math.log2(row.low!) : row.shrunkenLow;
-    const hi = kind === "observed" ? Math.log2(row.high!) : row.shrunkenHigh;
-    return line(p.x, clampY(lo), p.x, clampY(hi), `key-interval ${side(row)}`);
+    const low = kind === "observed" ? Math.log2(row.low!) : row.shrunkenLow, high = kind === "observed" ? Math.log2(row.high!) : row.shrunkenHigh;
+    return line(p.x, clampY(low), p.x, clampY(high), `key-interval ${side(row)}`);
   };
-  names(points, marks, left, right, top, bottom, 17, iv);
-  const plot=frame(width, height, marks, points, "Ratio of each word by its occurrences, over the ratios that chance gives");plot.interval=iv;return plot;
+  return plot;
 }
 export function textsPlot(result: KeynessResult, rows: KeynessRow[], groups: Labels, choice:RateChoice, width: number, height: number): KeyPlot {
-  const left = 46, right = width - 12, top = 36, bottom = height - 52, w = right - left, h = bottom - top;
+  const left = 46, right = width - 14, top = 36, bottom = height - 52, w = right - left, h = bottom - top;
   const marks: SVGElement[] = [];
   for (let n = 0; n <= 100; n += 25) {
     const x = left + w * n / 100, y = bottom - h * n / 100;
-    marks.push(line(x, top, x, bottom), line(left, y, right, y), label(x,bottom+19,`${n}%`), label(left-6,y+4,`${n}%`,"end"));
+    marks.push(line(x, top, x, bottom), line(left, y, right, y), label(n === 100 ? right + 6 : x,bottom+19,`${n}%`,n === 100 ? "end" : "middle"), label(left-6,y+4,`${n}%`,"end"));
   }
   marks.push(line(left, bottom, right, top, "key-diagonal"),
     label(left, 18, shortened(`${groups[0]}: share of the texts`, w), "start", "key-axis a"),
@@ -150,11 +192,11 @@ export function textsPlot(result: KeynessResult, rows: KeynessRow[], groups: Lab
   const points = rows.map(row => ({
     row, x: Math.max(left,Math.min(right,left+w*row.b.texts/result.b.texts+(spread(row.word)-.5)*Math.min(10,w/result.b.texts*.85))),
     y:Math.max(top,Math.min(bottom,bottom-h*row.a.texts/result.a.texts+(spread(row.word+"a")-.5)*Math.min(10,h/result.a.texts*.85))),
-    radius: Math.max(1.3, Math.min(9, .75 + Math.sqrt(Math.max(row.a.occurrences,row.b.occurrences)) / 13)),key:row.isKey,
+    radius:WORD_RADIUS[row.isKey?"strong":"pale"],key:row.isKey,
   }));
-  dots(points,marks,result,groups,choice,false);
-  names(points, marks, left, right, top, bottom, 17);
-  const plot=frame(width, height, marks, points, "Words by the share of texts that contain them in each group");plot.reference=[left,bottom];return plot;
+  dots(points,marks,result,groups,choice);
+  const written = names(points, marks, left, right, top - 6, bottom, 17);
+  const plot=frame(width, height, marks, points, "Words by the share of texts that contain them in each group");plot.names=written;plot.reference=[left,bottom];return plot;
 }
 
 /** Poster layout preserves the log-ratio coordinate; displacement is only perpendicular to it. */
@@ -210,6 +252,7 @@ export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labe
 export function highlight(plot: KeyPlot, word: string | null): void {
   const point=plot.points.find(p=>p.row.word===word);
   plot.selected.replaceChildren();
+  for(const {node} of plot.names)node.removeAttribute("visibility");
   plot.element.querySelectorAll("[data-key-word]").forEach(mark=>mark.classList.toggle("is-chosen",mark.getAttribute("data-key-word")===word));
   if(!point)return;
   const {x,y,row,radius}=point;
@@ -217,11 +260,15 @@ export function highlight(plot: KeyPlot, word: string | null): void {
     const iv=plot.interval?.(point);if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);}
     return;
   }
-  const right=x < plot.drawing.width*.73;
-  const iv=plot.interval?.(point);if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);}
+  const size=25*textScale(),wide=measure(row.word,size),ring=chosenMark(x,y,row.word,radius,plot.drawing.width,wide);
+  const before=ring[1].getAttribute("text-anchor")==="end",from=Number(ring[1].getAttribute("x"))-(before?wide:0);
+  const iv=plot.interval?.(point);
+  const taken=[[from-4,y-size*.65,from+wide+4,y+size*.5],[x-10,y-10,x+10,y+10]];
+  if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);const ends=[Number(iv.getAttribute("y1")),Number(iv.getAttribute("y2"))];taken.push([x-3,Math.min(...ends),x+3,Math.max(...ends)]);}
+  // The names in the way of the chosen one give it their place.
+  for(const {word:other,box,node} of plot.names)if(other===word||taken.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))node.setAttribute("visibility","hidden");
   if(plot.reference)plot.selected.append(line(plot.reference[0],y,x,y,"key-guide"),line(x,y,x,plot.reference[1],"key-guide"));
-  plot.selected.append(svg("circle",{cx:x,cy:y,r:radius+4,class:"key-ring"}),
-    label(x+(right?1:-1)*(radius+8),y+7,row.word,right?"start":"end",`key-selected-name ${side(row)}`));
+  plot.selected.append(...ring);
 }
 export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:string)=>void, ordered:()=>KeynessRow[]):void{
   const nearest=(e:PointerEvent)=>{const r=plot.element.getBoundingClientRect(), x=(e.clientX-r.left)*plot.drawing.width/r.width,y=(e.clientY-r.top)*plot.drawing.height/r.height;let best:Point|undefined,d=26**2;
@@ -245,37 +292,45 @@ export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:stri
   highlight(plot,current());
 }
 
-export function histogram(shuffle: KeynessShuffleResult, groups: Labels, word: string): SVGSVGElement {
-  const width=360,height=230,baseline=height-38,extent=shuffle.log2Extent,max=Math.max(1,...shuffle.counts),w=width/shuffle.counts.length;
-  const x=(value:number)=>width*(value+extent)/(2*extent);
-  const marks=shuffle.counts.map((count,i)=>svg("rect",{class:"key-shuffle",x:i*w+.5,y:baseline-count/max*(baseline-24),width:Math.max(.5,w-1),height:count/max*(baseline-24)}));
-  const ticks:SVGElement[]=[label(x(0),baseline+18,"1")];
+/** Ratios of the shuffles. Those that leave a group without the word have no ratio and stand outside the scale. */
+export function histogram(shuffle: KeynessShuffleResult, groups: Labels, row: KeynessRow, width: number): SVGSVGElement {
+  const height=264,baseline=height-44,extent=shuffle.log2Extent,alone=absent(row),edge=alone||shuffle.noneInA+shuffle.allInA>0?56:0;
+  const max=Math.max(1,...shuffle.counts,shuffle.noneInA,shuffle.allInA),w=(width-2*edge)/shuffle.counts.length,ends=[19,width-19] as const;
+  const x=(value:number)=>edge+(width-2*edge)*(value+extent)/(2*extent),tall=(count:number)=>count/max*(baseline-26);
+  const bar=(from:number,count:number):SVGElement=>svg("rect",{class:"key-shuffle",x:from,y:baseline-Math.max(tall(count),1.5),width:Math.max(.5,w-1),height:Math.max(tall(count),1.5)});
+  const marks:SVGElement[]=shuffle.counts.flatMap((count,i)=>count?[bar(edge+i*w+.5,count)]:[]);
+  for(const [place,count,name] of [[ends[0],shuffle.noneInA,"none"],[ends[1],shuffle.allInA,"all"]] as const)if(count)marks.push(bar(place-(w-1)/2,count),label(place,baseline+19,name));
+  if(edge)marks.push(line(edge-8,20,edge-8,baseline),line(width-edge+8,20,width-edge+8,baseline));
+  const ticks:SVGElement[]=[label(x(0),baseline+19,"1")];
   for(const sign of [-1,1]){let last=x(0);for(const n of [2,10,100,1000,10000]){
-    const p=x(sign*Math.log2(n));if(p>12&&p<width-12&&Math.abs(p-last)>43){ticks.push(label(p,baseline+18,whole(n)));last=p;}
+    const p=x(sign*Math.log2(n));if(p>edge+14&&p<width-edge-14&&Math.abs(p-last)>(n>=1000?50:34)){ticks.push(label(p,baseline+19,whole(n)));last=p;}
   }}
-  const position=x(shuffle.observed),observedSide=shuffle.observed<0?"b":"a";
+  const s=side(row),position=alone?ends[s==="a"?1:0]:x(shuffle.observed),before=position>width*.6,beside=position+(before?-9:9);
   return svg("svg",{class:"key-plot corpus-plot",viewBox:`0 0 ${width} ${height}`,role:"img","aria-label":"Ratios from 2,000 shuffles of the texts"},
-    ...marks,line(0,baseline,width,baseline,"key-zero"),line(position,12,position,baseline,`key-observed ${observedSide}`),
-    svg("circle",{class:observedSide,cx:position,cy:baseline,r:4}),
-    label(position+(position>width*.6?-8:8),24,word,position>width*.6?"end":"start",`key-name ${observedSide}`),
-    ...ticks,label(2,height-5,shortened(groups[1],width/2-8),"start","key-axis b"),label(width-2,height-5,shortened(groups[0],width/2-8),"end","key-axis a"));
+    ...marks,line(0,baseline,width,baseline,"key-zero"),line(position,14,position,baseline,`key-observed ${s}`),
+    svg("circle",{class:s,cx:position,cy:baseline,r:4.5}),
+    label(beside,28,row.word,before?"end":"start","key-name"),
+    ...(alone?[label(beside,47,"only here",before?"end":"start",`key-axis ${s}`)]:[]),
+    ...ticks,label(0,height-4,shortened(groups[1],width/2-8),"start","key-axis b"),label(width,height-4,shortened(groups[0],width/2-8),"end","key-axis a"));
 }
-/** Each bar represents one text; zero-rate texts retain their position. */
-export function skyline(a: readonly KeynessTextCount[], b: readonly KeynessTextCount[], groups:Labels, choice:RateChoice, tiny=false): SVGSVGElement {
-  const width=tiny?160:530,height=tiny?42:254,top=tiny?0:24,bottom=tiny?height:height-24;
+/** The occurrences in every text of the two groups, small enough for a list. Each bar is one text, from most to fewest. */
+export function skyline(a: readonly KeynessTextCount[], b: readonly KeynessTextCount[]): SVGSVGElement {
+  const width=160,height=42;
   const sorted=[a,b].map(g=>[...g].sort((p,q)=>q.occurrences-p.occurrences||q.tokens-p.tokens||p.id-q.id));
   const max=Math.max(1,...sorted.flat().map(t=>t.occurrences));
-  const peak=sorted.map(g=>g[0]?.occurrences??0),fraction=Math.max(.16,Math.min(.84,peak[0]/(peak[0]+peak[1]||1))),mid=top+(bottom-top)*fraction;
-  const unit=Math.min((mid-top)*max/(peak[0]||1e-9),(bottom-mid)*max/(peak[1]||1e-9),bottom-top);
-  const marks:SVGElement[]=[];
-  sorted.forEach((g,s)=>g.forEach((t,i)=>{
-    const h=t.occurrences/max*unit,w=width/g.length,x=i*w;
-    const tip=`${fileName(t.title)}: ${whole(t.occurrences)} occurrences in ${whole(t.tokens)} tokens${optionalRate(t.occurrences,t.tokens,choice)}`;
-    marks.push(svg("rect",{class:`key-sky ${s===0?"a":"b"}`,x,y:s===0?mid-h:mid,width:Math.max(.3,w-(w>3?1:0)),height:h}),
-      svg("rect",{class:"key-sky-target",x,y:s===0?top:mid,width:w,height:s===0?mid-top:bottom-mid},svg("title",{},tip)));
+  const peak=sorted.map(g=>g[0]?.occurrences??0),fraction=Math.max(.16,Math.min(.84,peak[0]/(peak[0]+peak[1]||1))),mid=height*fraction;
+  const unit=Math.min(mid*max/(peak[0]||1e-9),(height-mid)*max/(peak[1]||1e-9),height);
+  const marks=sorted.flatMap((g,s)=>g.map((t,i)=>{
+    const h=t.occurrences/max*unit,w=width/g.length;
+    return svg("rect",{class:`key-sky ${s===0?"a":"b"}`,x:i*w,y:s===0?mid-h:mid,width:Math.max(.3,w-(w>3?1:0)),height:h});
   }));
-  marks.push(line(0,mid,width,mid,"key-zero"));
-  if(!tiny)marks.push(label(width,13,shortened(`${groups[0]}: ${a.filter(t=>t.occurrences>0).length} of ${a.length} texts`,width),"end","key-axis a"),
-    label(width,height-6,shortened(`${groups[1]}: ${b.filter(t=>t.occurrences>0).length} of ${b.length} texts`,width),"end","key-axis b"));
-  return svg("svg",{class:"key-plot corpus-plot",viewBox:`0 0 ${width} ${height}`,role:tiny?null:"img","aria-hidden":tiny?"true":null,"aria-label":tiny?null:`Occurrences of the word in every text. ${groups[0]} and ${groups[1]}.`},...marks);
+  return svg("svg",{class:"key-plot corpus-plot",viewBox:`0 0 ${width} ${height}`,"aria-hidden":"true"},...marks,line(0,mid,width,mid,"key-zero"));
+}
+/** The texts of the two groups, for the figure of Dispersion. */
+export function textRows(a: readonly KeynessTextCount[], b: readonly KeynessTextCount[], groups: Labels): TextGroup[] {
+  const total=[...a,...b].reduce((sum,t)=>sum+t.occurrences,0);
+  return ([[a,"a"],[b,"b"]] as const).map(([texts,role],i)=>({
+    name:groups[i],role,texts:texts.length,
+    rates:texts.filter(t=>t.occurrences>0).map(t=>({id:t.id,title:fileName(t.title),subcorpus:groups[i],occurrences:t.occurrences,tokens:t.tokens,rate:t.occurrences/t.tokens,share:t.occurrences/total})),
+  }));
 }

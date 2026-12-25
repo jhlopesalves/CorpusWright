@@ -22,7 +22,7 @@ const answer:KeynessResult={a:{texts:6,tokens:600},b:{texts:8,tokens:600},wordsC
 const detail=(word:string):KeynessWordResult=>({
   word,a:[{id:0,title:"Garden",occurrences:4,tokens:80}],b:[{id:6,title:"Roads",occurrences:2,tokens:80}],
   subcorpora:[{name:"reports",path:"reports",occurrences:4,tokens:80,texts:1,expectedOccurrences:3},{name:"letters",path:"letters",occurrences:2,tokens:80,texts:1,expectedOccurrences:3}],
-  shuffle:{counts:[2,4,10,20,4],log2Extent:4,observed:3,atLeastAsLarge:2,shuffles:2000},
+  shuffle:{counts:[2,4,10,20,4],noneInA:0,allInA:0,log2Extent:4,observed:3,atLeastAsLarge:2,shuffles:2000},
 });
 const config=createDefaultCleaningConfig();
 let page:KeynessPage;
@@ -127,7 +127,7 @@ it("shows occurrences first and adds rates without moving the points or changing
   expect(host.querySelector(".key-stage")?.textContent).toContain("Occurrences in both groups");
   const points=()=>[...host.querySelectorAll("circle[data-point-word]")].map(el=>[el.getAttribute("cx"),el.getAttribute("cy")]);
   const coordinates=points();
-  const bars=()=>[...host.querySelectorAll(".key-detail .key-sky")].map(el=>el.getAttribute("height"));
+  const bars=()=>[...host.querySelectorAll(".key-detail .mark-text")].map(el=>el.getAttribute("cx"));
   const heights=bars();
   noRates();
   const n=asked("query_keyness_command").length;
@@ -148,6 +148,29 @@ it("shows occurrences first and adds rates without moving the points or changing
   expect(host.querySelector(".key-subcorpora")?.textContent).toContain("Reports");
   expect(host.querySelector(".key-sub-bar rect.a")).not.toBeNull();
   expect(host.querySelector(".key-sub-bar .key-expected")).not.toBeNull();
+});
+
+it("gives a word absent from one group a place of its own, without an invented ratio",async()=>{
+  const alone:KeynessRow={...row("yonder",90,9),b:{occurrences:0,texts:0,dp:null},ratio:null,low:null,high:null};
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows:[alone,...answer.rows]}));
+  open();await settle();
+  expect(chosen()).toBe("yonder");
+  const texts=()=>[...host.querySelectorAll(".key-stage text")].map(el=>el.textContent);
+  expect(host.querySelectorAll(".key-strip")).toHaveLength(1);
+  expect(texts()).toContain("only here");
+  expect(texts()).not.toContain("100");
+  expect(host.querySelector(".key-selected .key-interval")).toBeNull();
+  expect(host.querySelector(".key-selected .mark-ring")).not.toBeNull();
+  expect(host.querySelector(".key-side-host p")?.textContent).toBe("In 2,000 shuffles Reports never had all the occurrences of yonder.");
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("Only here: words absent from the other group, which have no ratio.");
+});
+
+it("marks the chosen word with a ring and gives its name the place of others",async()=>{
+  open();await settle();
+  expect(host.querySelectorAll(".key-stage .mark-ring")).toHaveLength(1);
+  expect(host.querySelector(".mark-name")?.textContent).toBe("garden");
+  expect([...host.querySelectorAll(".key-plot-host .key-name")].find(el=>el.textContent==="garden")?.getAttribute("visibility")).toBe("hidden");
+  expect(host.querySelectorAll(".key-interval")).toHaveLength(1);
 });
 
 it("restores a question, view and chosen word by name, without repeating the same model",async()=>{

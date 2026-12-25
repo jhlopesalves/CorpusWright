@@ -24,6 +24,7 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
   field-sizing: content;
   max-width: 100%;
   min-width: 0;
+  border-radius: 0;
   background: var(--cw-corpus-surface);
 }
 .key-versus option { font: var(--cw-weight-medium) var(--cw-type-control-size) var(--cw-font-chrome); color: var(--cw-corpus-ink); }
@@ -41,6 +42,7 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-texts { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: 24px; }
 .key-side-host, .key-plot-host { min-width: 0; }
 .key-side-host h3 { font: var(--cw-weight-regular) var(--cw-type-corpus-method-title-size)/1.2 var(--cw-font-reading); }
+.key-side-host i { font-style: italic; }
 .key-side-host > p:not(.key-caption) { font: var(--cw-weight-regular) var(--cw-type-search-text-size)/1.45 var(--cw-font-reading); padding-top: 8px; }
 .key-plot { display: block; width: 100%; max-width: 100%; height: auto; overflow: hidden; touch-action: manipulation; }
 .keyness .corpus-plot .key-grid { stroke: var(--cw-corpus-line); fill: none; }
@@ -50,21 +52,32 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .keyness .corpus-plot .key-axis { font: var(--cw-weight-medium) var(--cw-type-corpus-label-size) var(--cw-font-chrome); fill: var(--cw-corpus-soft); }
 .keyness .corpus-plot .a { fill: var(--key-a); }
 .keyness .corpus-plot .b { fill: var(--key-b); }
-.keyness .corpus-plot .neutral, .keyness .corpus-plot .key-shuffle { fill: var(--key-neutral); }
-.keyness .corpus-plot .key-dot.a, .keyness .corpus-plot .key-interval.a, .keyness .corpus-plot .key-observed.a { stroke: var(--key-a); }
-.keyness .corpus-plot .key-dot.b, .keyness .corpus-plot .key-interval.b, .keyness .corpus-plot .key-observed.b { stroke: var(--key-b); }
-.keyness .corpus-plot .key-interval { stroke-width: 1.4; stroke-opacity: .38; }
+.keyness .corpus-plot .neutral { fill: var(--cw-corpus-axis); }
+.keyness .corpus-plot .key-shuffle { fill: var(--key-neutral); }
+.keyness .corpus-plot .key-sky { fill-opacity: .75; }
+.keyness .corpus-plot .key-strip { fill: var(--cw-corpus-wash); }
+.keyness .corpus-plot .key-shuffle { fill-opacity: .45; }
+.keyness .corpus-plot .key-interval.a, .keyness .corpus-plot .key-observed.a { stroke: var(--key-a); }
+.keyness .corpus-plot .key-interval.b, .keyness .corpus-plot .key-observed.b { stroke: var(--key-b); }
 .keyness .corpus-plot .key-observed { stroke-width: 2.5; }
-.keyness .corpus-plot .key-name, .keyness .corpus-plot .key-selected-name {
+.keyness .corpus-plot .key-name {
+  fill: var(--cw-corpus-ink);
   font: var(--cw-weight-regular) var(--cw-type-corpus-entry-size) var(--cw-font-reading);
   paint-order: stroke;
   stroke: var(--cw-corpus-surface);
-  stroke-width: 4;
+  stroke-width: 3;
   stroke-linejoin: round;
 }
-.keyness .corpus-plot .key-selected-name { font-size: var(--cw-type-keyness-selected-size); stroke-width: 6; }
-.keyness .corpus-plot .key-ring { fill: none; stroke: var(--cw-corpus-ink); stroke-width: 1.7; }
-.keyness .corpus-plot .key-poster { font-family: var(--cw-font-reading); font-weight: var(--cw-weight-regular); cursor: pointer; }
+/* The edge breaks the lines of the scale behind a word. */
+.keyness .corpus-plot .key-poster {
+  font-family: var(--cw-font-reading);
+  font-weight: var(--cw-weight-regular);
+  cursor: pointer;
+  paint-order: stroke;
+  stroke: var(--cw-corpus-surface);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
 .keyness .corpus-plot .key-poster.is-chosen { text-decoration: underline; }
 .key-caption { color: var(--cw-corpus-soft); padding: 12px var(--corpus-gutter) 22px; font-size: var(--cw-type-corpus-note-size); line-height: 1.5; }
 .key-side-host .key-caption { padding-inline: 0; }
@@ -73,7 +86,7 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-summary p { font: var(--cw-weight-regular) var(--cw-type-search-text-size)/1.45 var(--cw-font-reading); padding-top: 10px; }
 .key-summary small, .key-list-row small { display: block; font: var(--cw-weight-medium) var(--cw-type-corpus-note-size)/1.4 var(--cw-font-chrome); color: var(--cw-corpus-soft); }
 .key-by { min-width: 0; }
-.key-subcorpora { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: center; gap: 5px 10px; font-size: var(--cw-type-corpus-note-size); overflow-wrap: anywhere; }
+.key-subcorpora { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) auto; align-items: center; gap: 5px 12px; font-size: var(--cw-type-corpus-note-size); overflow-wrap: anywhere; }
 .key-sub-bar { min-width: 0; }
 .key-lines { padding-top: 16px; }
 .key-kwic { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 5px; font-family: var(--cw-font-reading); line-height: 1.5; }
@@ -93,7 +106,9 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-table td { font-variant-numeric: tabular-nums; text-align: right; }
 .key-table td:nth-child(-n+2) { text-align: left; }
 .key-pages { display: flex; align-items: center; gap: 16px; padding: 8px 0; }
-.key-mini { min-width: 0; }
+/* The place of a figure is kept while its texts are read. */
+.key-mini { min-width: 0; aspect-ratio: 160 / 42; }
+.key-list-row .key-row-word { min-height: 0; }
 .key-mini svg { display: block; }
 @media (max-width: 1180px) {
   .key-detail { grid-template-columns: minmax(0, 34fr) minmax(0, 66fr); }
@@ -113,9 +128,9 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
   .key-list-head span:last-child { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) { .keyness * { animation: none; transition: none; } }
-.keyness .corpus-plot .key-interval-chosen { stroke-opacity: 1; stroke-width: 2.6; }
+.keyness .corpus-plot .key-interval-chosen { stroke-width: 2.4; }
 .keyness .corpus-plot .key-guide { stroke: var(--cw-corpus-axis); stroke-opacity: .5; }
-.key-sub-bar svg { width: 100%; height: 7px; display: block; }
+.key-sub-bar svg { width: 100%; height: 16px; display: block; }
 .key-sub-bar rect { fill: var(--key-neutral); }
 .key-sub-bar rect.a { fill: var(--key-a); }
 .key-sub-bar rect.b { fill: var(--key-b); }
@@ -132,8 +147,10 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
   .words-view .view-tabs [role="tablist"] { gap: 0 12px; }
 }
 .keyness .corpus-plot .key-poster { font-size: var(--cw-type-keyness-poster-size); }
-.keyness .corpus-plot .key-sky-target { fill: transparent; pointer-events: all; }
-.key-sub-bar .key-expected { stroke: var(--cw-corpus-ink); stroke-width: .8; }
+.key-sub-bar .key-expected { stroke: var(--cw-corpus-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.key-text-rows { min-width: 0; }
+.key-text-rows .key-caption, .key-by .key-caption { padding: 10px 0 0; }
+.keyness .corpus-plot .corpus-word { font-size: var(--cw-type-corpus-word-size); }
 .key-list-occurrences { overflow-wrap: anywhere; }
 .key-summary p + p { padding-top: 6px; }
 .key-subcorpora small { display: block; color: var(--cw-corpus-soft); overflow-wrap: anywhere; }
