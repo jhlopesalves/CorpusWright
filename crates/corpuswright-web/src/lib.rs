@@ -71,6 +71,9 @@ pub struct Workspace {
     ngrams_name: String,
     ngrams_dates_comparable: bool,
     ngrams_slice: Option<NgramsCorpusSlice>,
+    ngrams_extra: Vec<NgramsCorpusSlice>,
+    ngrams_combined: Vec<NgramsCorpusSlice>,
+    ngrams_group: Option<StopwordLanguage>,
 }
 
 fn argument<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T, String> {
@@ -100,6 +103,9 @@ impl Workspace {
             ngrams_name: String::new(),
             ngrams_dates_comparable: false,
             ngrams_slice: None,
+            ngrams_extra: Vec::new(),
+            ngrams_combined: Vec::new(),
+            ngrams_group: None,
         })
     }
 
@@ -146,10 +152,13 @@ impl Workspace {
         self.collocations = None;
         self.ngrams_sequence_cache.clear();
         self.ngrams_lemmas = None;
+        self.ngrams_extra.clear();
+        self.ngrams_group = None;
         self.ngrams_id.clear();
         self.ngrams_name.clear();
         self.ngrams_dates_comparable = false;
         self.ngrams_slice = None;
+        self.ngrams_combined.clear();
         Ok(())
     }
 
@@ -242,6 +251,9 @@ impl Workspace {
             ngrams_name: package.metadata["name"].as_str().unwrap_or_default().into(),
             ngrams_dates_comparable: false,
             ngrams_slice: None,
+            ngrams_extra: Vec::new(),
+            ngrams_combined: Vec::new(),
+            ngrams_group: None,
         };
         Ok(json!({"corpus": package.metadata, "credits": credits}))
     }
@@ -249,6 +261,7 @@ impl Workspace {
     pub fn set_ngram_dates(&mut self, comparable: bool) {
         self.ngrams_dates_comparable = self.package_sha.is_some() && comparable;
         self.ngrams_slice = None;
+        self.ngrams_combined.clear();
     }
 
     pub fn attach_ngram_lemmas(&mut self, bytes: &[u8]) -> Result<(), String> {
@@ -258,8 +271,162 @@ impl Workspace {
         let raw = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
         self.ngrams_lemmas = Some(Arc::new(NgramsLemmaMap::from_tsv(raw)?));
         self.ngrams_slice = None;
+        self.ngrams_combined.clear();
         self.ngrams_sequence_cache.clear();
         Ok(())
+    }
+
+    /// Builds only the surface index, text metadata and lemma families for an additional corpus.
+    pub fn add_ngram_package(
+        &mut self,
+        bytes: &[u8],
+        expected_sha: &str,
+        lemma_bytes: &[u8],
+        has_lemmas: bool,
+        expected_texts: usize,
+        expected_tokens: usize,
+    ) -> Result<Value, String> {
+        if self.package_sha.is_none() {
+            return Err("Open a built-in corpus first.".into());
+        }
+        let package = corpuswright_core::playground::CorpusPackage::read(bytes)?;
+        if package.sha256 != expected_sha {
+            return Err("Additional corpus identity does not match.".into());
+        }
+        let id = package.metadata["id"]
+            .as_str()
+            .ok_or("Missing corpus identifier.")?
+            .to_owned();
+        let name = package.metadata["name"].as_str().unwrap_or(&id).to_owned();
+        if id == self.ngrams_id || self.ngrams_extra.iter().any(|slice| slice.id == id) {
+            return Err("Corpus is already open.".into());
+        }
+        let config = CleaningConfig::default();
+        let language_code = package.metadata["language"]
+            .as_str()
+            .ok_or("Missing corpus language.")?;
+        if !matches!(language_code, "en" | "pt") {
+            return Err("Unsupported corpus group language.".into());
+        }
+        let language = StopwordLanguage::from_subtag(Some(language_code));
+        let mut credits = Vec::with_capacity(package.texts.len());
+        let mut documents = Vec::with_capacity(package.texts.len());
+        let mut metadata = HashMap::new();
+        for (index, text) in package.texts.into_iter().enumerate() {
+            let credit = text.credit;
+            credits.push(credit.clone());
+            let source = Source {
+                record: text.record,
+                original: CacheEntry {
+                    extracted_text: text.text,
+                    warnings: Vec::new(),
+                    page_count: None,
+                    page_texts: None,
+                },
+                credit: None,
+            };
+            let document = concordance_document(&source.record, index, source.resolve(&config))
+                .ok_or("A text is missing from the corpus.")?;
+            metadata.insert(
+                index,
+                (
+                    credit.title,
+                    Some(credit.subcorpus),
+                    NgramsCorpusSlice::parse_year(&credit.date),
+                ),
+            );
+            documents.push(document);
+        }
+        let lemmas = if has_lemmas {
+            let raw = std::str::from_utf8(lemma_bytes).map_err(|error| error.to_string())?;
+            Some(Arc::new(NgramsLemmaMap::from_tsv(raw)?))
+        } else {
+            None
+        };
+        let slice = NgramsCorpusSlice::from_documents(
+            id,
+            name,
+            language,
+            &documents,
+            &metadata,
+            lemmas,
+            false,
+            &TokenizationConfig::default(),
+        )?;
+        if slice.docs.len() != expected_texts || slice.total_tokens() != expected_tokens as u64 {
+            return Err("Corpus counts differ from its catalogue.".into());
+        }
+        self.ngrams_extra.push(slice);
+        self.ngrams_combined.clear();
+        value(credits)
+    }
+
+    pub fn activate_ngram_group(&mut self, language: &str) -> Result<(), String> {
+        if !matches!(language, "en" | "pt") {
+            return Err("Unsupported corpus group language.".into());
+        }
+        let group = StopwordLanguage::from_subtag(Some(language));
+        if self
+            .ngrams_extra
+            .iter()
+            .any(|slice| slice.language != group)
+            || (self.ngrams_extra.is_empty() && self.language.code() != language)
+        {
+            return Err("Additional corpora do not match the group.".into());
+        }
+        self.ngrams_group = Some(group);
+        self.ngrams_combined.clear();
+        Ok(())
+    }
+
+    pub fn read_ngram_context(
+        &self,
+        corpus_id: &str,
+        query: ConcordanceExpansionQuery,
+    ) -> Result<Value, String> {
+        if let Some(slice) = self.ngrams_extra.iter().find(|slice| slice.id == corpus_id) {
+            let meta = slice
+                .docs
+                .iter()
+                .find(|doc| doc.document_id == query.document_index)
+                .ok_or("Text not found.")?;
+            let text = slice
+                .texts
+                .document_text(query.document_index)
+                .ok_or("Text not found.")?;
+            let document = ConcordanceDocument {
+                document_index: query.document_index,
+                source_path: meta.source_path.clone(),
+                display_name: meta.display_name.clone(),
+                text,
+            };
+            return value(
+                expand_concordance_context(&document, &query, &TokenizationConfig::default())
+                    .map_err(|error| error.to_string())?,
+            );
+        }
+        if corpus_id != self.ngrams_id
+            && !self
+                .ngrams_slice
+                .as_ref()
+                .is_some_and(|slice| slice.id == corpus_id)
+        {
+            return Err("Corpus is not open.".into());
+        }
+        let document = self
+            .documents
+            .get(query.document_index)
+            .ok_or("Text not found.")?;
+        value(
+            expand_concordance_context(document, &query, &TokenizationConfig::default())
+                .map_err(|error| error.to_string())?,
+        )
+    }
+
+    pub fn clear_ngram_packages(&mut self) {
+        self.ngrams_combined.clear();
+        self.ngrams_extra.clear();
+        self.ngrams_group = None;
     }
 
     pub fn attach_annotation(&mut self, bytes: &[u8]) -> Result<Value, String> {
@@ -280,6 +447,7 @@ impl Workspace {
             corpus, &records, &languages, bytes,
         )?;
         self.ngrams_slice = None;
+        self.ngrams_combined.clear();
         value(corpus.overview())
     }
 
@@ -361,6 +529,9 @@ impl Workspace {
         self.collocations = None;
         self.ngrams_sequence_cache.clear();
         self.ngrams_slice = None;
+        self.ngrams_combined.clear();
+        self.ngrams_extra.clear();
+        self.ngrams_group = None;
         let overview = value(corpus.overview())?;
         self.corpus = Some(corpus);
         Ok(overview)
@@ -623,9 +794,30 @@ impl Workspace {
                         provider,
                     ));
                 }
-                let slices = std::slice::from_ref(
-                    self.ngrams_slice.as_ref().expect("prepared N-grams slice"),
-                );
+                let primary = self.ngrams_slice.as_ref().expect("prepared N-grams slice");
+                let group = self
+                    .ngrams_group
+                    .filter(|_| name != "query_ngrams_sequences_command");
+                let mut all_args;
+                let args = if group.is_some_and(|language| language != primary.language) {
+                    all_args = args.clone();
+                    all_args["query"]["selection"] = value(AnalysisDocumentSelection::default())?;
+                    &all_args
+                } else {
+                    args
+                };
+                let slices = if let Some(language) = group {
+                    if self.ngrams_combined.is_empty() {
+                        if primary.language == language {
+                            self.ngrams_combined.push(primary.clone());
+                        }
+                        self.ngrams_combined
+                            .extend(self.ngrams_extra.iter().cloned());
+                    }
+                    self.ngrams_combined.as_slice()
+                } else {
+                    std::slice::from_ref(primary)
+                };
                 match name {
                     "query_ngrams_summary_command" => {
                         value(query_ngrams_summary(slices, &argument(args, "query")?))
@@ -706,6 +898,47 @@ impl BrowserWorkspace {
         self.0
             .attach_ngram_lemmas(bytes)
             .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn add_ngram_package(
+        &mut self,
+        bytes: &[u8],
+        expected_sha: &str,
+        lemma_bytes: &[u8],
+        has_lemmas: bool,
+        expected_texts: usize,
+        expected_tokens: usize,
+    ) -> Result<String, JsValue> {
+        self.0
+            .add_ngram_package(
+                bytes,
+                expected_sha,
+                lemma_bytes,
+                has_lemmas,
+                expected_texts,
+                expected_tokens,
+            )
+            .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn activate_ngram_group(&mut self, language: &str) -> Result<(), JsValue> {
+        self.0
+            .activate_ngram_group(language)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn read_ngram_context(&self, corpus_id: &str, query: &str) -> Result<String, JsValue> {
+        let query =
+            serde_json::from_str(query).map_err(|error| JsValue::from_str(&error.to_string()))?;
+        self.0
+            .read_ngram_context(corpus_id, query)
+            .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn clear_ngram_packages(&mut self) {
+        self.0.clear_ngram_packages();
     }
 
     pub fn attach_annotation(&mut self, bytes: &[u8]) -> Result<String, JsValue> {

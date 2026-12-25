@@ -724,3 +724,88 @@ fn english_no_ends_a_sentence_unless_a_number_follows() {
         TokenBreak::Sentence
     );
 }
+
+#[test]
+fn multi_corpus_selection_belongs_to_the_open_corpus() {
+    let primary = build_test_slice(
+        "one",
+        "One",
+        StopwordLanguage::English,
+        &[
+            ("a.txt", "", "green tree", None),
+            ("b.txt", "", "green tree", None),
+        ],
+        None,
+        false,
+    );
+    let extra = build_test_slice(
+        "two",
+        "Two",
+        StopwordLanguage::English,
+        &[
+            ("a.txt", "", "green tree", None),
+            ("b.txt", "", "green tree green tree", None),
+        ],
+        None,
+        false,
+    );
+    let selection = AnalysisDocumentSelection {
+        all_documents: false,
+        ids: vec![0],
+        excluded_ids: vec![],
+    };
+    let slices = [primary, extra];
+    let summary = query_ngrams_summary(
+        &slices,
+        &NgramsBaseQuery {
+            input: "green tree".into(),
+            selection: selection.clone(),
+        },
+    );
+    assert_eq!(summary.queries[0].stats.count, 4);
+    assert_eq!(summary.queries[0].stats.base_texts, 3);
+    assert_eq!(summary.rows[0].tokens, 2);
+    assert_eq!(summary.rows[1].tokens, 6);
+    let places = query_ngrams_places(
+        &slices,
+        &NgramsPlacesQuery {
+            input: "green tree".into(),
+            selection,
+            bins: 64,
+        },
+    );
+    assert_eq!(places.series[0].iter().copied().sum::<u32>(), 4);
+    assert_eq!(places.parts.len(), 2);
+}
+
+#[test]
+fn incomplete_lemma_map_never_reports_partial_occurrences() {
+    let annotated = build_test_slice(
+        "one",
+        "One",
+        StopwordLanguage::English,
+        &[("a.txt", "", "brought it", None)],
+        Some(english_lemmas()),
+        false,
+    );
+    let unannotated = build_test_slice(
+        "two",
+        "Two",
+        StopwordLanguage::English,
+        &[("a.txt", "", "brought it", None)],
+        None,
+        false,
+    );
+    let summary = query_ngrams_summary(
+        &[annotated, unannotated],
+        &NgramsBaseQuery {
+            input: "[bring], brought, [bring] @one".into(),
+            selection: all_docs(),
+        },
+    );
+    assert!(summary.queries[0].requires_annotation);
+    assert_eq!(summary.queries[0].stats.count, 0);
+    assert_eq!(summary.queries[1].stats.count, 2);
+    assert!(!summary.queries[2].requires_annotation);
+    assert_eq!(summary.queries[2].stats.count, 1);
+}
