@@ -1,6 +1,7 @@
 """Regression tests for strict portable OCR staging checks."""
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -9,7 +10,47 @@ spec = spec_from_file_location("stage", Path(__file__).with_name("stage-ocr-side
 stage = module_from_spec(spec)
 spec.loader.exec_module(stage)
 
+dependency_spec = spec_from_file_location("prepare", Path(__file__).with_name("prepare-dependencies.py"))
+prepare = module_from_spec(dependency_spec)
+dependency_spec.loader.exec_module(prepare)
+
+
 class StageTests(unittest.TestCase):
+    def test_codec_free_ports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            lept = p / "ports/leptonica"
+            tess = p / "ports/tesseract"
+            lept.mkdir(parents=True)
+            tess.mkdir()
+            (lept / "vcpkg.json").write_text(json.dumps({
+                "dependencies": ["zlib", "libjpeg-turbo", {"name": "vcpkg-cmake", "host": True}],
+                "features": {"gif": {}}, "default-features": ["gif"],
+            }))
+            (lept / "portfile.cmake").write_text(
+                "vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS)\n"
+                "vcpkg_cmake_configure(\n    OPTIONS\n        ${FEATURE_OPTIONS}\n"
+                "        -DCMAKE_REQUIRE_FIND_PACKAGE_ZLIB=TRUE\n"
+                "    MAYBE_UNUSED_VARIABLES\n        CMAKE_REQUIRE_FIND_PACKAGE_GIF\n)\n"
+            )
+            (tess / "portfile.cmake").write_text("        -DLEPT_TIFF_RESULT=ON\n")
+            ports = prepare.codec_free_ports(p)
+            manifest = json.loads((ports / "leptonica/vcpkg.json").read_text())
+            self.assertEqual(manifest["dependencies"], [{"name": "vcpkg-cmake", "host": True}])
+            self.assertEqual(manifest["default-features"], [])
+            port = (ports / "leptonica/portfile.cmake").read_text()
+            for codec in ("ZLIB", "PNG", "GIF", "JPEG", "TIFF", "WEBP", "OPENJPEG"):
+                self.assertIn(f"-DENABLE_{codec}=OFF", port)
+            self.assertNotIn("CMAKE_REQUIRE_FIND_PACKAGE", port)
+            tess_port = (ports / "tesseract/portfile.cmake").read_text()
+            for feature in ("TIFF", "ARCHIVE", "CURL"):
+                self.assertIn(f"-DDISABLE_{feature}=ON", tess_port)
+
+    def test_reject_codec_banner(self):
+        with patch.object(stage, "checked", return_value="tesseract 5.5.6\n leptonica-1.87.0\n libjpeg 6b"):
+            with self.assertRaisesRegex(ValueError, "Unexpected codec"):
+                stage.smoke(Path("tesseract"), Path("output"))
+
     def test_bad_model_sha_and_length(self):
         for data in (b"", b"\0" * stage.MODEL_FILES["por.traineddata"][0]):
             with self.subTest(size=len(data)), self.assertRaisesRegex(ValueError, "expected"):

@@ -1,4 +1,4 @@
-name: OCR packaging comparison
+name: OCR PNM packaging trial
 
 on:
   push:
@@ -88,18 +88,16 @@ jobs:
         run: node scripts/check-pdfium.cjs
       - name: Test OCR packaging utilities
         run: python scripts/ocr-packaging/test-stage-ocr-sidecar.py
-      - name: Build pinned static OCR libraries and CLI
+      - name: Build pinned codec-free OCR CLI
         shell: bash
         id: native-ocr
-        continue-on-error: true
-        run: python scripts/ocr-packaging/prepare-dependencies.py "$RUNNER_TEMP/ocr-vcpkg" "${{ matrix.static-triplet }}" "${{ matrix.sidecar-triplet }}"
+        run: python scripts/ocr-packaging/prepare-dependencies.py "$RUNNER_TEMP/ocr-vcpkg" "${{ matrix.sidecar-triplet }}"
       - name: Stage and verify the three pinned models
         shell: bash
         run: python scripts/ocr-packaging/stage-ocr-sidecar.py models --output "$RUNNER_TEMP/ocr-models"
       - name: Stage and audit the standalone executable
         shell: bash
         id: sidecar
-        continue-on-error: true
         run: |
           python scripts/ocr-packaging/stage-ocr-sidecar.py sidecar \
             --vcpkg-root "$RUNNER_TEMP/ocr-vcpkg" \
@@ -107,7 +105,9 @@ jobs:
             --triplet "${{ matrix.sidecar-triplet }}" \
             --model-cache "$RUNNER_TEMP/ocr-models" \
             --output "$RUNNER_TEMP/ocr-sidecar"
-      - name: Build baseline, static-linked and sidecar packages; run both supplied pages
+      - name: Install pinned fixture decoder
+        run: python -m pip install Pillow==13.0.0
+      - name: Build standalone package and run both supplied pages through PNM stdin
         shell: bash
         run: |
           python scripts/ocr-packaging/package-trial.py \

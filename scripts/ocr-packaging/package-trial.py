@@ -179,7 +179,7 @@ def trial(target: str, bundle: str, vcpkg: Path, static_triplet: str, sidecar_ro
     base_dependencies: set[str] = set()
     base_size = 0
     base_binary = 0
-    for variant in ("baseline", "static", "sidecar"):
+    for variant in ("sidecar",):
         working = Path(tempfile.mkdtemp(prefix="ocr-bundle-"))
         variant_dir = out / variant
         variant_dir.mkdir(exist_ok=False)
@@ -228,10 +228,7 @@ def trial(target: str, bundle: str, vcpkg: Path, static_triplet: str, sidecar_ro
                     if not sidecar.is_file():
                         raise ValueError("Sidecar is not next to packaged application")
                     record["sidecar_bytes"] = sidecar.stat().st_size
-                record["added_dependencies"] = sorted(set(libs) - base_dependencies)
-                record["non_system_added_dependencies"] = [n for n in record["added_dependencies"] if not system_library(n)]
-                record["installer_delta_bytes"] = record["installer_bytes"] - base_size
-                record["executable_delta_bytes"] = record["executable_bytes"] - base_binary
+                record["sidecar_audit"] = stage.audit_dependencies(sidecar, {"deb":"x64-linux", "nsis":"x64-windows-static", "dmg":"x64-osx" if target.startswith("x86_64") else "arm64-osx"}[bundle])
                 record["page_measurements"] = measure(binary, model.parent, HERE / "fixtures", variant_dir)
             record["status"] = "passed"
         except Exception as error:
@@ -267,5 +264,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = trial(args.target, args.bundle, args.vcpkg.resolve(), args.static_triplet, args.sidecar_root.resolve(), args.models_root.resolve(), args.output.resolve())
     print(json.dumps(result, indent=2))
-    if len(result["variants"]) != 3 or any(v["status"] != "passed" for v in result["variants"].values()):
+    if len(result["variants"]) != 1 or any(v["status"] != "passed" for v in result["variants"].values()):
         raise SystemExit(1)

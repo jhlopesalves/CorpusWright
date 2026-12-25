@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 
 REVISION = "93b43bed9b476f9a4d0b49137cb3f419073f2dfe"
@@ -12,6 +14,46 @@ TRIPLETS = frozenset(("x64-linux", "x64-osx", "arm64-osx", "x64-windows-static",
 
 def run(command: list[str | Path], cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
     subprocess.run([str(s) for s in command], cwd=cwd, env=env, check=True)
+
+
+def codec_free_ports(root: Path) -> Path:
+    """Derive the two release ports from the pinned sources without codecs."""
+    ports = root / "ocr-release-ports"
+    ports.mkdir()
+    for name in ("leptonica", "tesseract"):
+        shutil.copytree(root / "ports" / name, ports / name)
+    lept = ports / "leptonica"
+    manifest = lept / "vcpkg.json"
+    config = json.loads(manifest.read_text(encoding="utf-8"))
+    config["dependencies"] = [
+        dep for dep in config["dependencies"]
+        if isinstance(dep, dict) and dep.get("host") is True
+    ]
+    config["default-features"] = []
+    config.pop("features")
+    manifest.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    port = lept / "portfile.cmake"
+    source = port.read_text(encoding="utf-8")
+    start = source.index("vcpkg_check_features(")
+    end = source.index("vcpkg_cmake_configure(", start)
+    source = source[:start] + source[end:]
+    flags = "\n".join(
+        f"        -DENABLE_{codec}=OFF"
+        for codec in ("ZLIB", "PNG", "GIF", "JPEG", "TIFF", "WEBP", "OPENJPEG")
+    )
+    source = source.replace("        ${FEATURE_OPTIONS}", flags)
+    source = "\n".join(
+        line for line in source.splitlines()
+        if "CMAKE_REQUIRE_FIND_PACKAGE_" not in line
+        and "MAYBE_UNUSED_VARIABLES" not in line
+    ) + "\n"
+    port.write_text(source, encoding="utf-8")
+    tess = ports / "tesseract" / "portfile.cmake"
+    source = tess.read_text(encoding="utf-8")
+    source = source.replace("-DLEPT_TIFF_RESULT=ON",
+                            "-DLEPT_TIFF_RESULT=1\n        -DDISABLE_TIFF=ON\n        -DDISABLE_ARCHIVE=ON\n        -DDISABLE_CURL=ON")
+    tess.write_text(source, encoding="utf-8")
+    return ports
 
 
 def prepare(root: Path, triplets: list[str]) -> None:
@@ -48,9 +90,10 @@ def prepare(root: Path, triplets: list[str]) -> None:
         (overlay / f"{triplet}.cmake").write_text(
             original.read_text(encoding="utf-8") + settings, encoding="utf-8"
         )
+    ports = codec_free_ports(root)
     for triplet in dict.fromkeys(triplets):
         run([binary, "install", f"tesseract[core]:{triplet}",
-             f"--overlay-triplets={overlay}", "--clean-after-build", "--no-print-usage"], root, env)
+             f"--overlay-triplets={overlay}", f"--overlay-ports={ports}", "--clean-after-build", "--no-print-usage"], root, env)
 
 
 if __name__ == "__main__":

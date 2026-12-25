@@ -105,6 +105,10 @@ def installed_packages(installed: Path, triplet: str) -> dict[str, str]:
             raise ValueError(f"{package}: expected {required}, installed {result.get(package)}")
     if "curl" in result or "libarchive" in result:
         raise ValueError("Unexpected network/archive feature dependencies in offline build")
+    third_party = set(result) - {"tesseract", "leptonica", "vcpkg-cmake",
+                                 "vcpkg-cmake-config", "vcpkg-cmake-get-vars"}
+    if third_party:
+        raise ValueError(f"Unexpected dependencies in codec-free build: {sorted(third_party)}")
     return dict(sorted(result.items()))
 
 
@@ -279,6 +283,10 @@ def smoke(binary: Path, output: Path) -> dict[str, str]:
     version = checked([binary.resolve(), "--version"], env=env)
     if not version.splitlines()[0].strip().startswith(f"tesseract {TESSERACT_VERSION}"):
         raise ValueError(f"Unexpected sidecar version: {version}")
+    if not re.search(r"\bleptonica-1[.]87[.]0\b", version):
+        raise ValueError(f"Unexpected Leptonica version: {version}")
+    if re.search(r"\b(?:libjpeg|libpng|libtiff|libwebp|libgif|libopenjp2|zlib|libarchive|libcurl)\b", version, re.I):
+        raise ValueError(f"Unexpected codec or network library in version banner: {version}")
     langs = checked(
         [binary.resolve(), "--tessdata-dir", (output / "tessdata").resolve(), "--list-langs"],
         env=env,
