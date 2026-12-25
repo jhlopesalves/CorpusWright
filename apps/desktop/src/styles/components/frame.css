@@ -306,3 +306,39 @@
     padding: 0 6px;
   }
 }
+
+/* Phone-width workbenches keep the project controls and all available views on two rows. */
+@container frame-bar (max-width: 480px) {
+  .frame-bar-content {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+  }
+
+  .frame-bar-content > .app-menu-anchor {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .frame-bar .frame-project {
+    width: 100%;
+  }
+
+  .frame-views {
+    order: 1;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    height: 44px;
+    margin-left: 0;
+  }
+
+  .frame-bar .frame-view {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    padding-inline: 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+}

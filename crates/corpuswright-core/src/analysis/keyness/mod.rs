@@ -50,7 +50,6 @@ pub struct KeynessSide {
     #[ts(type = "number")]
     pub occurrences: u64,
     pub texts: usize,
-    pub rate_per_million: f64,
     pub dp: Option<f64>,
 }
 
@@ -279,7 +278,6 @@ fn side_summary(cells: &[Cell], lengths: &[f64], count: u64, tokens: u64) -> Key
     KeynessSide {
         occurrences: count,
         texts: cells.len(),
-        rate_per_million: count as f64 / tokens as f64 * 1e6,
         dp: deviation_of_proportions(
             count,
             tokens,
@@ -414,23 +412,27 @@ pub struct KeynessWordQuery {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct KeynessTextRate {
+pub struct KeynessTextCount {
     pub id: usize,
     pub title: String,
     #[ts(type = "number")]
     pub occurrences: u64,
     #[ts(type = "number")]
     pub tokens: u64,
-    pub rate_per_million: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct KeynessSubcorpusRate {
+pub struct KeynessSubcorpusCount {
     pub name: Option<String>,
     pub path: Option<String>,
-    pub rate_per_million: f64,
+    #[ts(type = "number")]
+    pub occurrences: u64,
+    #[ts(type = "number")]
+    pub tokens: u64,
+    pub texts: usize,
+    pub expected_occurrences: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -438,13 +440,13 @@ pub struct KeynessSubcorpusRate {
 #[ts(export)]
 pub struct KeynessWordResult {
     pub word: String,
-    pub a: Vec<KeynessTextRate>,
-    pub b: Vec<KeynessTextRate>,
-    pub subcorpora: Vec<KeynessSubcorpusRate>,
+    pub a: Vec<KeynessTextCount>,
+    pub b: Vec<KeynessTextCount>,
+    pub subcorpora: Vec<KeynessSubcorpusCount>,
     pub shuffle: KeynessShuffleResult,
 }
 
-/// Return the chosen type's full text distribution, subcorpus rates and fixed-seed histogram.
+/// Return the chosen type's text counts, subcorpus counts and expected counts, and fixed-seed histogram.
 /// Only the requested word's sparse cells are collected, with a temporary per-text count vector.
 pub fn query_keyness_word(
     corpus: &AnalysisCorpus,
@@ -471,16 +473,11 @@ pub fn query_keyness_word(
         let doc = &corpus.documents[id].summary;
         let tokens = doc.token_count;
         let occurrences = counts[id];
-        let item = KeynessTextRate {
+        let item = KeynessTextCount {
             id,
             title: doc.relative_path.clone(),
             occurrences,
             tokens,
-            rate_per_million: if tokens == 0 {
-                0.0
-            } else {
-                occurrences as f64 / tokens as f64 * 1e6
-            },
         };
         if first {
             a.push(item);
@@ -488,26 +485,28 @@ pub fn query_keyness_word(
             b.push(item);
         }
     }
-    let order = |a: &KeynessTextRate, b: &KeynessTextRate| {
-        b.rate_per_million
-            .total_cmp(&a.rate_per_million)
+    let order = |a: &KeynessTextCount, b: &KeynessTextCount| {
+        b.occurrences
+            .cmp(&a.occurrences)
             .then(b.tokens.cmp(&a.tokens))
             .then(a.id.cmp(&b.id))
     };
     a.sort_unstable_by(order);
     b.sort_unstable_by(order);
+    let total_occurrences: u64 = counts.iter().sum();
+    let total_tokens: u64 = corpus.documents.iter().map(|d| d.summary.token_count).sum();
     let subcorpora = query_document_groups(corpus)
         .into_iter()
         .map(|g| {
             let count: u64 = g.document_ids.iter().map(|&id| counts[id]).sum();
-            KeynessSubcorpusRate {
+            KeynessSubcorpusCount {
                 name: g.name,
                 path: g.path,
-                rate_per_million: if g.token_count == 0 {
-                    0.0
-                } else {
-                    count as f64 / g.token_count as f64 * 1e6
-                },
+                occurrences: count,
+                tokens: g.token_count,
+                texts: g.document_ids.len(),
+                expected_occurrences: total_occurrences as f64 * g.token_count as f64
+                    / total_tokens as f64,
             }
         })
         .collect();
@@ -533,6 +532,104 @@ mod tests {
             excluded_ids: vec![],
         }
     }
+    #[test]
+    fn text_counts_order_and_expected_whole_corpus_counts() {
+        let long = "word ".repeat(7) + &"filler ".repeat(1000);
+        let short = "word ".repeat(3) + &"filler ".repeat(10);
+        let middle = "word ".repeat(6) + &"filler ".repeat(100);
+        let outside = "word ".repeat(12) + &"filler ".repeat(50);
+        let corpus = corpus_for(&[
+            ("/a/long.txt", &long),
+            ("/a/short.txt", &short),
+            ("/a/middle.txt", &middle),
+            ("/b/one.txt", &middle),
+            ("/b/two.txt", &middle),
+            ("/b/three.txt", &middle),
+            ("/outside/one.txt", &outside),
+            ("/outside/two.txt", &outside),
+        ]);
+        let groups = query_document_groups(&corpus);
+        let select_group = |name: &str| {
+            select(
+                groups
+                    .iter()
+                    .find(|g| g.name.as_deref() == Some(name))
+                    .unwrap()
+                    .document_ids
+                    .clone(),
+            )
+        };
+        let query = KeynessQuery {
+            a: select_group("a"),
+            b: Some(select_group("b")),
+            token_class: FrequencyTokenClass::IncludeSingles,
+            language: Some("en".into()),
+        };
+        let cancel = CancellationToken::new();
+        let detail = query_keyness_word(
+            &corpus,
+            &KeynessWordQuery {
+                comparison: query,
+                word: "word".into(),
+            },
+            &cancel,
+        )
+        .unwrap();
+        assert_eq!(
+            detail
+                .a
+                .iter()
+                .map(|text| text.occurrences)
+                .collect::<Vec<_>>(),
+            [7, 6, 3]
+        );
+        assert!(
+            detail.a[0].occurrences as f64 / (detail.a[0].tokens as f64)
+                < detail.a[2].occurrences as f64 / (detail.a[2].tokens as f64)
+        );
+        let observed: u64 = detail
+            .subcorpora
+            .iter()
+            .map(|group| group.occurrences)
+            .sum();
+        let expected: f64 = detail
+            .subcorpora
+            .iter()
+            .map(|group| group.expected_occurrences)
+            .sum();
+        assert_eq!(observed, 58);
+        assert!((expected - 58.0).abs() < 1e-12);
+        assert_eq!(
+            detail
+                .subcorpora
+                .iter()
+                .map(|group| group.texts)
+                .sum::<usize>(),
+            8
+        );
+        assert_eq!(
+            detail
+                .subcorpora
+                .iter()
+                .map(|group| group.tokens)
+                .sum::<u64>(),
+            corpus
+                .documents
+                .iter()
+                .map(|text| text.summary.token_count)
+                .sum::<u64>()
+        );
+        assert_eq!(
+            detail
+                .subcorpora
+                .iter()
+                .find(|group| group.name.as_deref() == Some("outside"))
+                .unwrap()
+                .occurrences,
+            24
+        );
+    }
+
     #[test]
     fn identical_groups_have_no_key_word_and_chance_band_is_zero() {
         let names: Vec<String> = (0..10).map(|i| format!("text{i}.txt")).collect();
@@ -615,9 +712,10 @@ mod tests {
         assert_eq!(selected.a.len(), 2);
         assert_eq!(selected.b.len(), 7);
         let row = result.rows.iter().find(|r| r.word == "word").unwrap();
-        let expected_ratio = row.a.rate_per_million / row.b.rate_per_million;
+        let expected_ratio = (row.a.occurrences as f64 / result.a.tokens as f64)
+            / (row.b.occurrences as f64 / result.b.tokens as f64);
         assert!((row.ratio.unwrap() - expected_ratio).abs() < 1e-12);
-        let manual_variance = |side: &[KeynessTextRate]| {
+        let manual_variance = |side: &[KeynessTextCount]| {
             let k = side.iter().map(|d| d.occurrences).sum::<u64>() as f64;
             let t = side.iter().map(|d| d.tokens).sum::<u64>() as f64;
             let r = k / t;
@@ -706,6 +804,29 @@ mod tests {
         assert_eq!(detail.a.len(), 5);
         assert_eq!(detail.b.len(), 5);
         assert_eq!(detail.shuffle.counts.iter().sum::<usize>(), 2000);
+        let observed: u64 = detail.subcorpora.iter().map(|g| g.occurrences).sum();
+        let expected: f64 = detail
+            .subcorpora
+            .iter()
+            .map(|g| g.expected_occurrences)
+            .sum();
+        assert_eq!(observed, yes.a.occurrences + yes.b.occurrences);
+        assert!((expected - observed as f64).abs() < 1e-12);
+        assert_eq!(
+            detail.subcorpora.iter().map(|g| g.tokens).sum::<u64>(),
+            result.a.tokens + result.b.tokens
+        );
+        assert_eq!(
+            detail.subcorpora.iter().map(|g| g.texts).sum::<usize>(),
+            result.a.texts + result.b.texts
+        );
+        for texts in [&detail.a, &detail.b] {
+            assert!(
+                texts
+                    .windows(2)
+                    .all(|pair| pair[0].occurrences >= pair[1].occurrences)
+            );
+        }
         assert_eq!(
             detail,
             query_keyness_word(

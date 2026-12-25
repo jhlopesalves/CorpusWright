@@ -300,8 +300,12 @@ describe("the tabs", () => {
     expect(named("Lemmas").getAttribute("aria-selected")).toBe("true");
     expect(named("Types").tabIndex).toBe(-1);
     press(named("Lemmas"), "End");
+    expect(document.activeElement!.textContent).toBe("Key words");
+    press(named("Key words"), "ArrowLeft");
     expect(document.activeElement!.textContent).toBe("Parts of speech");
     press(named("Parts of speech"), "ArrowRight");
+    expect(document.activeElement!.textContent).toBe("Key words");
+    press(named("Key words"), "ArrowRight");
     expect(document.activeElement!.textContent).toBe("Types");
   });
 
