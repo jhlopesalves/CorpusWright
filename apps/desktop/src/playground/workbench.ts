@@ -8,6 +8,7 @@ import { initSettingsPanel } from "../features/settings/panel";
 import { invoke } from "./system-ipc";
 import { CorpusScreen } from "../features/analyse/corpus/screen";
 import { WordsScreen } from "../features/analyse/words/screen";
+import { NgramsScreen, ngramsTab } from "../features/analyse/ngrams/screen";
 import { SearchScreen, type Tab } from "../features/analyse/search/screen";
 import { fileName,setTextAttributions,textAttribution } from "../features/analyse/corpus/format";
 import { readTexts,type TextSize } from "../features/analyse/corpus/answers";
@@ -37,6 +38,7 @@ let changingRoute = false;
 let own = false;
 let savedSearch = {query:"",tab:"lines"};
 let savedWords = "types";
+let savedNgrams = {query:"",tab:"sequences"};
 let ready = false;
 const config = createDefaultCleaningConfig();
 const choice = new TextChoice();
@@ -46,11 +48,12 @@ function post(message: unknown) { window.parent.postMessage(message, location.or
 function locationChanged(next: Route) {
   route = next;
   if(next.view==="search")savedSearch={query:next.query,tab:next.tab};
+  if(next.view==="ngrams")savedNgrams={query:next.query,tab:next.tab};
   if(next.view==="words")savedWords=next.tab||"types";
   if (!changingRoute) post({kind:"route",route:next});
 }
 function openView(view: View) {
-  locationChanged({...route,view,query:view==="search"?savedSearch.query:"",tab:view==="search"?savedSearch.tab:view==="words"?savedWords:""});
+  locationChanged({...route,view,query:view==="search"?savedSearch.query:view==="ngrams"?savedNgrams.query:"",tab:view==="search"?savedSearch.tab:view==="words"?savedWords:view==="ngrams"?savedNgrams.tab:""});
   render();
 }
 function searchFor(query:string, caseSensitive=false) {
@@ -92,9 +95,13 @@ const searchScreen=new SearchScreen(dom.searchView,{
   build:()=>post({kind:"close"}),texts,chooseSubcorpus,chooseScope:scope=>choice.restore(scope),cancel:()=>void invoke("cancel_concordance_command"),
   location(query,tab){locationChanged({...route,view:"search",query,tab});}
 });
+const ngramsScreen=new NgramsScreen(dom.ngramsView,{
+  build:()=>post({kind:"close"}), annotate:()=>void loadAnnotation(),
+  location(query,tab){locationChanged({...route,view:"ngrams",query,tab});}
+});
 function render() {
   renderViewNavigation(ready ? route.view : null);
-  for (const view of ["corpus","words","search"] as const) {
+  for (const view of ["corpus","words","search","ngrams"] as const) {
     const element = document.getElementById(view+"-view")!;
     element.classList.toggle("hidden",view!==route.view);
     element.setAttribute("aria-hidden",String(view!==route.view));
@@ -103,6 +110,7 @@ function render() {
   if(route.view==="corpus") corpusScreen.render({...state(),name,description:item?.description??null,subcorpus:scope.subcorpus,whole:scope.ids===null});
   if(route.view==="words") wordsScreen.render({...state(),run,build:build(),scope,subcorpora,annotation:annot,languages:[language]});
   if(route.view==="search") searchScreen.render({...state(),run,build:build(),scope,subcorpora,project:name});
+  if(route.view==="ngrams") ngramsScreen.render({...state(),run,build:build(),scope,project:name,annotation:annot.kind,local:own});
 }
 async function loadAnnotation() {
   if(own||!item||!corpus||annot.kind==="ready"||annot.kind==="download") return;
@@ -124,6 +132,7 @@ function applyRoute(next: Route) {
   if(format(route)===format(next)&&ready) return;
   changingRoute=true;route=next;
   try {
+    if(next.view==="ngrams") ngramsScreen.setQuery(next.query,ngramsTab(next.tab));
     if(next.view==="search") searchScreen.search(next.query,false,["lines","collocates","dispersion"].includes(next.tab)?next.tab as Tab:"lines");
     if(next.view==="words"&&["types","lemmas","partsOfSpeech","stems"].includes(next.tab)) wordsScreen.select(next.tab as Unit);
     render();
@@ -181,7 +190,7 @@ initSettingsPanel({version:"0.1.0",about:false,sample:async()=>null});
 new ScopeControl({anchor:dom.scopeAnchor,button:dom.scopeButton,menu:dom.scopeMenu},choice,texts,message=>{dom.statusBar.textContent=message;});
 choice.onChange(render);
 document.getElementById("playground-close")!.addEventListener("click",()=>{operation?.abort();annotating?.abort();post({kind:"close"});});
-document.addEventListener("keydown",event=>{if(route.view==="search"&&!event.defaultPrevented)searchScreen.key(event);});
+document.addEventListener("keydown",event=>{if(!event.defaultPrevented){if(route.view==="search")searchScreen.key(event);else if(route.view==="ngrams"&&ngramsScreen.key(event))event.preventDefault();}});
 window.addEventListener("message",event=>{
   if(event.origin!==location.origin||event.source!==window.parent) return;
   if(event.data.kind==="prepareLocal") void (async()=>{
