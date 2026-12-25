@@ -11,6 +11,7 @@ import type { Reading } from "../search/reader";
 const PAGE = 24;
 export interface LinesOptions {
   title: string;
+  multi?: boolean;
   index: number;
   sort: "order" | "left" | "right";
   filter: NgramsLineFilter | null;
@@ -61,8 +62,9 @@ export class NgramsLines {
           filter: filter?.neighbourWord ? { word: filter.neighbourWord, side: filter.after ? "right" as const : "left" as const,
             as: "neighbour" as const, window: filter.wide ? 5 : 1 } : null };
         return button("line lines-grid ngrams-line", [...lineColumns(item.row, style),
-          html("span", { class: "is-title", title: item.title }, item.title)],
-          () => void this.#read(offset + index), { "aria-label": `${item.row.node}, ${item.title}` });
+          html("span", { class: "is-title", title: this.#options.multi ? `${item.corpusName}, ${item.title}` : item.title },
+            this.#options.multi ? `${item.corpusName}: ${item.title}` : item.title)],
+          () => void this.#read(offset + index), { "aria-label": `${item.row.node}, ${this.#options.multi ? item.corpusName+", " : ""}${item.title}` });
       }));
       if (!result.totalLines) this.#list.append(html("p", { class: "ngrams-none" }, "No occurrences."));
       const pager = (label: string, step: number, disabled: boolean): HTMLButtonElement =>

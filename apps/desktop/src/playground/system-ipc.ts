@@ -44,6 +44,7 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
     requests.set(id,{resolve:value=>resolve(value as T),reject});
     const bytes = args?.bytes;
     const transfers: ArrayBuffer[] = bytes instanceof ArrayBuffer ? [bytes] : [];
+    if(args?.lemmas instanceof ArrayBuffer) transfers.push(args.lemmas);
     if(command==="loadFiles") for(const file of args?.files as Array<{bytes:ArrayBuffer}>)transfers.push(file.bytes);
     connect().postMessage({id,command,args:args??{}}, transfers);
   });

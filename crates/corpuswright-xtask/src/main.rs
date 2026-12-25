@@ -48,6 +48,7 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         "browser-test" => run_named("frontend browser tests", npm(&["run", "test:browser"])),
         "package-linux" => package_linux(&args[1..]),
         "annotate-playground" => annotate_playground(&args[1..]),
+        "playground-lemmas" => playground_lemmas(&args[1..]),
         "website-check" => run_named("website", npm(&["run", "check:website"])),
         "release-preflight" => preflight(),
         "help" | "--help" | "-h" => {
@@ -56,6 +57,24 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         }
         unknown => bail!("unknown xtask command `{unknown}`; run `cargo xtask help`"),
     }
+}
+
+fn playground_lemmas(args: &[String]) -> Result<()> {
+    if args.len() != 2 {
+        bail!("Usage: cargo xtask playground-lemmas ANNOTATION OUTPUT");
+    }
+    let bytes = fs::read(&args[0])?;
+    let lemmas = corpuswright_core::annotation::cache::packaged_ngram_lemmas(&bytes)
+        .map_err(|error| anyhow!(error))?;
+    let tsv = lemmas.to_tsv();
+    fs::write(&args[1], &tsv)?;
+    println!(
+        "{} forms, {} bytes, SHA-256 {}",
+        lemmas.len(),
+        tsv.len(),
+        sha256_hex(tsv.as_bytes())
+    );
+    Ok(())
 }
 
 fn annotate_playground(args: &[String]) -> Result<()> {
@@ -81,6 +100,7 @@ fn print_help() {
          cargo xtask browser-test\n\
          cargo xtask package-linux [--install-smoke]\n\
          cargo xtask annotate-playground PACKAGE OUTPUT MODEL_DIR CORE_REVISION\n\
+         cargo xtask playground-lemmas ANNOTATION OUTPUT\n\
          cargo xtask website-check\n\
          cargo xtask release-preflight"
     );

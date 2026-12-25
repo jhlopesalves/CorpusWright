@@ -183,6 +183,24 @@ pub fn selection_mask(
     allowed
 }
 
+/// The text selection belongs to the first (open) corpus. Other corpora have independent IDs.
+pub fn selection_masks(
+    slices: &[NgramsCorpusSlice],
+    selection: &AnalysisDocumentSelection,
+) -> Vec<Vec<bool>> {
+    slices
+        .iter()
+        .enumerate()
+        .map(|(index, slice)| {
+            if index == 0 {
+                selection_mask(slice, selection)
+            } else {
+                vec![true; slice.docs.len()]
+            }
+        })
+        .collect()
+}
+
 /// Computes which documents match `@` filters across all open slices.
 ///
 /// Returns `(per_slice_masks, matched_any_scope)`. When `scope_filters` is empty, every selected
@@ -195,8 +213,7 @@ pub fn resolve_scope_masks(
     let multi = slices.len() > 1;
     let mut matched_any = scope_filters.is_empty();
     let mut masks = Vec::with_capacity(slices.len());
-    for slice in slices {
-        let mut mask = selection_mask(slice, selection);
+    for (slice, mut mask) in slices.iter().zip(selection_masks(slices, selection)) {
         if !scope_filters.is_empty() {
             let corpus_id_slug = scope_slug(&slice.id);
             let corpus_name_slug = scope_slug(&slice.name);
@@ -322,7 +339,7 @@ pub fn match_slice(
         }
     }
 
-    let requires_annotation = query.uses_lemma && slice.lemmas.is_none();
+    let requires_annotation = query.uses_lemma && slice.lemmas.is_none() && base_texts > 0;
     if query.invalid_reason.is_some()
         || requires_annotation
         || no_matching_scope

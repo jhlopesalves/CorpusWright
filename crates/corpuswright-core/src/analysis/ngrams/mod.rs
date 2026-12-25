@@ -354,11 +354,21 @@ fn run_queries(
         .map(|query| {
             let (masks, matched_any) = resolve_scope_masks(slices, selection, &query.scope_filters);
             let no_match = !query.scope_filters.is_empty() && !matched_any;
-            slices
+            let mut hits: Vec<_> = slices
                 .iter()
                 .zip(masks)
                 .map(|(slice, mask)| match_slice(query, slice, mask, no_match))
-                .collect()
+                .collect();
+            // An incomplete lemma family must never appear to be a complete count.
+            if hits.iter().any(|hit| hit.requires_annotation) {
+                for hit in &mut hits {
+                    hit.starts.clear();
+                    hit.ends.clear();
+                    hit.by_doc.clear();
+                    hit.is_simple_pair = false;
+                }
+            }
+            hits
         })
         .collect()
 }
@@ -519,10 +529,16 @@ pub fn query_ngrams_summary(
     let rows = if multi_corpus {
         slices
             .iter()
+            .zip(matcher::selection_masks(slices, &query.selection))
             .enumerate()
-            .map(|(slice_idx, slice)| NgramsBreakdownRow {
+            .map(|(slice_idx, (slice, selected))| NgramsBreakdownRow {
                 name: slice.name.clone(),
-                tokens: slice.total_tokens(),
+                tokens: slice
+                    .docs
+                    .iter()
+                    .filter(|doc| selected[doc.store_index])
+                    .map(|doc| doc.token_count as u64)
+                    .sum(),
                 queries: (0..parsed.queries.len())
                     .map(|q_idx| {
                         compute_rate_point(
@@ -582,10 +598,7 @@ pub fn query_ngrams_places(
     let bins = query.bins.clamp(64, 4096);
     let parsed = parse_ngrams_input(&query.input);
     let all_hits = run_queries(slices, &parsed, &query.selection);
-    let selected_masks: Vec<Vec<bool>> = slices
-        .iter()
-        .map(|slice| matcher::selection_mask(slice, &query.selection))
-        .collect();
+    let selected_masks = matcher::selection_masks(slices, &query.selection);
     let total_tokens: u64 = slices
         .iter()
         .zip(&selected_masks)

@@ -601,6 +601,23 @@ pub fn load_annotation_layer_cache(
     AnnotationLayerCacheLoad::Ready(layer)
 }
 
+/// Derives a compact N-grams map from an existing validated annotation envelope.
+pub fn packaged_ngram_lemmas(bytes: &[u8]) -> Result<crate::analysis::NgramsLemmaMap, String> {
+    let envelope: AnnotationLayerCacheEnvelope = serde_json::from_slice(bytes)
+        .map_err(|error| format!("Failed to parse annotation: {error}"))?;
+    validate_annotation_cache_envelope(&envelope, None)
+        .map_err(|error| format!("Invalid annotation: {error:?}"))?;
+    let layer = AnnotationLayer {
+        documents: envelope.layer.documents,
+        lemma_table: LemmaTable::try_from(envelope.layer.lemma_table)?,
+        languages_used: envelope.layer.languages_used,
+    };
+    Ok(crate::analysis::NgramsLemmaMap::from_annotation_layer(
+        &layer,
+        &envelope.layer.surface_terms,
+    ))
+}
+
 /// Attaches a downloaded annotation only after validating its complete corpus identity.
 pub fn attach_packaged_annotation(
     corpus: &mut AnalysisCorpus,
@@ -717,6 +734,41 @@ mod tests {
                 languages_used: layer.languages_used.clone(),
             },
         }
+    }
+
+    #[test]
+    fn compact_lemmas_use_validated_annotation_counts_and_round_trip() {
+        use crate::analysis::{AnnotatedTermCount, NgramsLemmaMap};
+        use crate::annotation::UniversalPos;
+        let mut layer = sample_layer();
+        let go = layer.lemma_table.intern("go");
+        let went = layer.lemma_table.intern("went");
+        let form = |lemma_id, count| AnnotatedTermCount {
+            surface_term_id: 0,
+            lemma_id,
+            upos: UniversalPos::Verb,
+            count,
+        };
+        layer.documents.push(AnnotationLayerDocument {
+            analysis_document_index: 0,
+            source_path: "a.txt".into(),
+            relative_path: "a.txt".into(),
+            term_counts: vec![form(go, 3), form(went, 1)],
+        });
+        let mut envelope = cache_envelope_for(&empty_manifest(), &layer);
+        envelope.layer.surface_terms = vec!["went".into()];
+        envelope.manifest.corpus.surface_term_count = 1;
+        envelope.manifest.corpus.surface_terms_hash_sha256 =
+            sha256_hex(&serde_json::to_vec(&envelope.layer.surface_terms).unwrap());
+        let bytes = serde_json::to_vec(&envelope).unwrap();
+        let compact = packaged_ngram_lemmas(&bytes).unwrap();
+        assert_eq!(compact.to_tsv(), "went\tgo\n");
+        assert_eq!(
+            NgramsLemmaMap::from_tsv(&compact.to_tsv()).unwrap(),
+            compact
+        );
+        envelope.layer.surface_terms[0] = "other".into();
+        assert!(packaged_ngram_lemmas(&serde_json::to_vec(&envelope).unwrap()).is_err());
     }
 
     #[test]
