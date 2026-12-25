@@ -16,6 +16,7 @@ mod document_groups;
 mod frequency;
 mod group_frequency;
 mod input;
+pub mod keyness;
 pub mod ngrams;
 mod overview;
 mod overview_distribution;
@@ -86,6 +87,7 @@ pub use distribution::{
 };
 
 pub use document_groups::{DocumentGroup, query_document_groups};
+pub use keyness::*;
 
 pub use frequency::{
     AnnotatedFrequencyMode, AnnotatedFrequencyQuery, AnnotatedFrequencyResult, FrequencyGroupMode,
