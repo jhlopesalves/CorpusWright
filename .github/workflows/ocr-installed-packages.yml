@@ -61,6 +61,9 @@ jobs:
         with:
           target: ${{ matrix.rust-targets }}
           triplet: ${{ matrix.ocr-triplet }}
+      - name: Verify Windows CLI path compatibility
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p corpuswright-core --lib sources::pdf::tesseract::tests::windows_cli_path_removes_verbatim_prefix_from_regular_drive_paths -- --exact
       - name: Build dedicated release-format smoke package
         working-directory: apps/desktop
         env:

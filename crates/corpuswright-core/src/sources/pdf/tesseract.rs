@@ -275,9 +275,9 @@ impl Tesseract {
         let mut command = Command::new(&self.executable);
         command
             .arg("stdin")
-            .arg(&output)
+            .arg(tesseract_cli_path(&output))
             .arg("--tessdata-dir")
-            .arg(&self.tessdata)
+            .arg(tesseract_cli_path(&self.tessdata))
             .args(["-l", &self.identity.model, "--oem", "1", "--psm", "3"])
             .args(["--dpi", &dpi.to_string(), "-c", method.argument()])
             .args(["-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1"])
@@ -321,6 +321,20 @@ impl Tesseract {
             identity: self.identity.clone(),
             words,
         })
+    }
+}
+
+/// Keep canonical paths for Rust's file checks, but pass the compatible
+/// spelling to Tesseract's file APIs. On Windows its model loader appends
+/// a slash to the directory, which fails for ordinary verbatim drive paths.
+fn tesseract_cli_path(path: &Path) -> &Path {
+    #[cfg(windows)]
+    {
+        dunce::simplified(path)
+    }
+    #[cfg(not(windows))]
+    {
+        path
     }
 }
 
@@ -461,6 +475,25 @@ mod tests {
             "A ação não é fácil. O português tem acentuação. A manhã começou com emoção. O coração está tranquilo. A árvore cresceu à margem do rio. A avó trouxe açúcar e café."
         );
         assert_eq!(selected.recognition.words.len(), 31);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_cli_path_removes_verbatim_prefix_from_regular_drive_paths() {
+        let model_dir = Path::new(r"\\?\D:\installed application\ocr\tessdata");
+        let output = Path::new(r"\\?\D:\temporary output\result");
+        assert_eq!(
+            tesseract_cli_path(model_dir),
+            Path::new(r"D:\installed application\ocr\tessdata")
+        );
+        assert_eq!(
+            tesseract_cli_path(output),
+            Path::new(r"D:\temporary output\result")
+        );
+        // Reserved names must not be naively stripped into a path with a
+        // different meaning. The path normaliser leaves those untouched.
+        let reserved = Path::new(r"\\?\D:\COM");
+        assert_eq!(tesseract_cli_path(reserved), reserved);
     }
 
     #[test]
