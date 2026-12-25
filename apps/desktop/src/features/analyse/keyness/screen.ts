@@ -1,0 +1,318 @@
+/** The comparison, its four views and the word shared by them. */
+import katex from "katex";
+import "katex/dist/katex.min.css";
+import type { KeynessRow } from "../../../generated/KeynessRow";
+import type { AnalysisDocumentSelection, ConcordanceRow, FrequencyTokenClass, KeynessChanceResult, KeynessQuery, KeynessResult, KeynessWordResult } from "../ipc";
+import { cancelKeyness, queryKeyness, queryKeynessChance, queryKeynessWord, searchConcordance } from "../ipc";
+import { button, html, svg } from "../corpus/markup";
+import { whole } from "../corpus/format";
+import { figureFile, saveFigure } from "../corpus/save-figure";
+import { picker, segments, tick } from "../fields";
+import type { Scope, Subcorpus } from "../scope/choice";
+import type { Build, ListSettings } from "../words/lists";
+import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interval, rate, ratio, side, skyline, textsPlot, times, wordsPlot, type KeyPlot, type KeynessView, type RatioKind } from "./figures";
+
+const VIEWS: ReadonlyArray<readonly [KeynessView,string]> = [["estimates","Estimates"],["texts","Texts"],["table","Table"],["words","Words"]];
+const METHODS: Record<KeynessView, string> = {
+  estimates:"The unit is the text. The occurrences of a word in each text follow a negative binomial distribution, with the tokens of the text as exposure. Evidence is the likelihood ratio between one rate for all the texts and one rate for each group. The words shown are below 1% after correction for the number of words compared (Benjamini and Hochberg). Ratio: the rate in one group divided by the rate in the other, with a 95% interval from the variation between texts. A word absent from one group has no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words of similar rate, and is kept from widening as the rate grows. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 and fitted to all the words (Stephens 2017).",
+  texts:"The unit is the text. Each point gives the share of texts containing the word in each group. The small figures show its rate in every text. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from the variation between texts.",
+  table:CAPTIONS.table+" The words shown are below 1% after correction for the number of words compared (Benjamini and Hochberg). Words with fewer than 20 occurrences or in fewer than five texts are left out. The method finds differences between the texts collected and does not explain them.",
+  words:CAPTIONS.words+" The words shown are below 1% after correction for the number of words compared (Benjamini and Hochberg). A word absent from one group has no interval.",
+};
+interface Group { id: string; name: string; ids: number[]; tokens: number }
+export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null }
+interface ChoiceState { scope: Scope; subcorpora: readonly Subcorpus[]; total: number; list: ListSettings }
+const selected = (ids: number[]): AnalysisDocumentSelection => ({allDocuments:false,ids,excludedIds:[]});
+const FORMULAS: Record<KeynessView, readonly string[]> = {
+  estimates:[String.raw`k_d\sim \mathrm{NB}(rt_d,\alpha),\quad \mathrm{Var}(k_d)=rt_d+\alpha(rt_d)^2`,String.raw`2(L_1-L_0),\quad R e^{\pm1.96s}`,String.raw`s^2=v_A+v_B,\quad v=\frac{n}{n-1}\sum_d\left(\frac{k_d-rt_d}{K}\right)^2`],
+  texts:[String.raw`\frac{\#\{d:k_d>0\}}{n},\quad 10^6\frac{k_d}{t_d}`],
+  table:[String.raw`2(L_1-L_0),\quad R=\frac{r_A}{r_B},\quad DP=\frac{1}{2}\sum_d\left|\frac{k_d}{K}-\frac{t_d}{\sum t_d}\right|`],
+  words:[String.raw`R=\frac{r_A}{r_B},\quad 10^6r`],
+};
+const OTHER = "rest";
+const OWN = "selected";
+const titleCase=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
+const sameIds=(a: readonly number[],b: readonly number[])=>a.length===b.length&&a.every((id,i)=>id===b[i]);
+export const overlap=(a:readonly number[],b:readonly number[]):boolean=>{const ids=new Set(a);return b.some(id=>ids.has(id));};
+const decimal=(value:number|null)=>value===null?"":value.toFixed(2);
+type Sort = "evidence" | "ratio" | "shrunk" | "ra" | "rb" | "ta" | "tb";
+const PAGE=40;
+
+export class KeynessPage {
+  readonly question = html("div",{class:"keyness key-question"});
+  readonly element = html("div",{class:"keyness keyness-content"});
+  readonly #build:Build;
+  readonly #search:(word:string,caseSensitive:boolean)=>void;
+  readonly #location?:(location:KeynessLocation)=>void;
+  readonly #a=html("select",{class:"a","aria-label":"Group"});
+  readonly #b=html("select",{class:"b","aria-label":"Compared with"});
+  readonly #versus=html("div",{class:"key-versus"});
+  readonly #legend=html("div",{class:"key-legend",role:"status"});
+  readonly #stage=html("div",{class:"key-stage"});
+  readonly #detail=html("section",{class:"key-detail"});
+  readonly #caption=html("p",{class:"key-caption"});
+  readonly #plotHost=html("div",{class:"key-plot-host"});
+  readonly #sideHost=html("div",{class:"key-side-host"});
+  readonly #method=html("div",{class:"key-method",hidden:true});
+  readonly #methodButton:HTMLButtonElement;
+  readonly #ratioField;
+  readonly #views;
+  readonly #save:HTMLButtonElement;
+  readonly #tools;
+  readonly #resize:ResizeObserver;
+  #groups:Group[]=[];
+  #scope:Scope|null=null;
+  #aId="";
+  #bId=OTHER;
+  #total=0;
+  #include:FrequencyTokenClass="alphabetic";
+  #hide=false;
+  #view:KeynessView="estimates";
+  #kind:RatioKind="observed";
+  #comparison:KeynessQuery|null=null;
+  #result:KeynessResult|null=null;
+  #chance:KeynessChanceResult|null=null;
+  #chosen:string|null=null;
+  #word:KeynessWordResult|null=null;
+  #lines:ConcordanceRow[]=[];
+  #details=new Map<string,KeynessWordResult>();
+  #revision=0;#wordRevision=0;#listRevision=0;
+  #queryKey="";
+  #active=false;
+  #plot:KeyPlot|null=null;
+  #page=0;#order:Sort="evidence";#ascending=false;#listSide:"a"|"b"="a";
+  #listOrder:"evidence"|"ratio"|"frequency"="evidence";
+  #allWords=false;
+  #pending:KeynessLocation|null=null;
+  #renderFrame=0;
+  #width=0;
+  #message="";
+  constructor(build:Build,search:(word:string,caseSensitive:boolean)=>void,location?:(location:KeynessLocation)=>void){
+    this.#build=build;this.#search=search;this.#location=location;
+    this.#a.addEventListener("change",()=>{this.#aId=this.#a.value;if(!this.#allowedB().some(g=>g.id===this.#bId))this.#bId=OTHER;this.#ask();});
+    this.#b.addEventListener("change",()=>{this.#bId=this.#b.value;this.#ask();});
+    this.#versus.append(this.#a,html("span",{},"against"),this.#b);
+    this.question.append(this.#versus,this.#legend);
+    this.#methodButton=button("key-link","Method",()=>{this.#method.hidden=!this.#method.hidden;this.#methodButton.setAttribute("aria-expanded",String(!this.#method.hidden));},{"aria-expanded":"false"});
+    this.#views=segments("View",VIEWS,this.#view,view=>{this.#view=view;this.#page=0;this.#announce();this.#render();});
+    this.#ratioField=picker("Ratio",[["observed","observed"],["shrunken","shrunken"]] as const,this.#kind,kind=>{this.#kind=kind;this.#render();});
+    this.#save=button("key-link","Save SVG",()=>{
+      const plot=this.#plot, title=`${this.#name(this.#aId)} against ${this.#name(this.#bId)}`,caption=this.#caption.textContent??"";
+      if(plot)void saveFigure("Key words: "+this.#view,()=>figureFile(this.element,plot.drawing,{title,caption},1)).catch(error=>{this.#message=String(error);this.#render();});
+    });
+    this.#tools=html("div",{class:"key-tools"},this.#views.element,html("div",{class:"key-options"},this.#ratioField.element,this.#methodButton,this.#save));
+    this.element.append(this.#tools,this.#method,this.#stage,this.#caption,this.#detail);
+    this.#resize=new ResizeObserver(()=>{const width=this.element.clientWidth;if(this.#active&&width>0&&width!==this.#width){this.#width=width;cancelAnimationFrame(this.#renderFrame);this.#renderFrame=requestAnimationFrame(()=>this.#render());}});
+    this.#resize.observe(this.element);
+  }
+  open(state:ChoiceState):void{
+    this.#active=true;this.#total=state.total;
+    const groups=state.subcorpora.map((g,i)=>({id:`g${i}`,name:g.name,ids:[...g.ids],tokens:g.tokens}));
+    if(state.scope.ids!==null&&state.scope.subcorpus===null)groups.unshift({id:OWN,name:"Selected texts",ids:[...state.scope.ids],tokens:0});
+    const changed=groups.length!==this.#groups.length||groups.some((g,i)=>!this.#groups[i]||g.name!==this.#groups[i].name||!sameIds(g.ids,this.#groups[i].ids));
+    this.#groups=groups;
+    if(this.#scope!==state.scope||changed||!groups.some(g=>g.id===this.#aId)){
+      const preferred=state.scope.subcorpus!==null?`g${state.scope.subcorpus}`:state.scope.ids!==null?OWN:groups.filter(g=>g.id!==OWN).reduce<Group|null>((best,g)=>!best||g.tokens>best.tokens?g:best,null)?.id;
+      this.#aId=preferred??groups[0]?.id??"";this.#bId=OTHER;
+    }
+    this.#scope=state.scope;this.#include=state.list.include;this.#hide=state.list.hideStopwords;
+    if(this.#pending){const p=this.#pending;this.#pending=null;
+      const a=groups.find(g=>g.id===p.a||g.name===p.a);
+      if(a){this.#aId=a.id;const b=groups.find(g=>g.id===p.b||g.name===p.b);this.#bId=b&&!overlap(a.ids,b.ids)?b.id:OTHER;this.#view=p.view;this.#chosen=p.word;}
+    }
+    this.#ask();
+  }
+  suspend():void{if(this.#active){this.#active=false;this.#listRevision++;}}
+  close():void{this.#active=false;this.#revision++;this.#wordRevision++;this.#listRevision++;this.#resize.disconnect();cancelAnimationFrame(this.#renderFrame);void cancelKeyness().catch(()=>{});}
+  restore(location:KeynessLocation):void{this.#pending=location;}
+  #name(id:string):string{return id===OTHER?"the other texts":this.#groups.find(g=>g.id===id)?.name??"";}
+  #labels():readonly[string,string]{return [this.#name(this.#aId),titleCase(this.#name(this.#bId))];}
+  #allowedB():Group[]{const a=this.#groups.find(g=>g.id===this.#aId);return this.#groups.filter(g=>a&&g.id!==a.id&&!overlap(a.ids,g.ids));}
+  #menus():void{
+    const wantedA=this.#groups.map(g=>[g.id,g.name] as const), wantedB=[[OTHER,"the other texts"] as const,...this.#allowedB().filter(g=>g.id!==OWN).map(g=>[g.id,g.name] as const)];
+    const change=(node:HTMLSelectElement,items:ReadonlyArray<readonly[string,string]>,value:string)=>{
+      const key=JSON.stringify(items);if(node.dataset.options!==key){node.replaceChildren(...items.map(([id,name])=>html("option",{value:id},name)));node.dataset.options=key;}node.value=value;
+    };
+    change(this.#a,wantedA,this.#aId);change(this.#b,wantedB,this.#bId);
+  }
+  #announce():void{this.#location?.({a:this.#name(this.#aId),b:this.#bId===OTHER?OTHER:this.#name(this.#bId),view:this.#view,word:this.#chosen});}
+  #ask():void{
+    const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
+    this.#menus();this.#versus.hidden=!a;
+    const query=a?{a:selected(a.ids),b:b?selected(b.ids):null,tokenClass:this.#include,language:this.#build.language}:null;
+    const key=JSON.stringify([query,this.#total]);
+    if(key===this.#queryKey){this.#render();return;}
+    this.#queryKey=key;const revision=++this.#revision;this.#wordRevision++;this.#listRevision++;
+    this.#comparison=query;this.#result=null;this.#chance=null;this.#word=null;this.#lines=[];this.#details.clear();this.#page=0;
+    this.#message=!a?"Key words compares two groups of texts. This corpus has no subcorpora.":a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
+    const valid=!!query&&a!.ids.length>=2&&(b?b.ids.length:this.#total-a!.ids.length)>=2;
+    this.#render();const cancelled=cancelKeyness().catch(()=>{});
+    if(!valid)return;
+    this.#announce();
+    void cancelled.then(()=>revision===this.#revision?this.#build.ask(()=>queryKeyness(query!,this.#build.config)):Promise.reject(new Error("Comparison replaced"))).then(result=>{
+      if(revision!==this.#revision)return;
+      this.#result=result;this.#message="";
+      const shown=this.#rows(), first=shown.find(r=>r.isKey)??shown[0];
+      if(!shown.some(r=>r.word===this.#chosen))this.#chosen=first?.word??null;
+      this.#render();this.#announce();this.#readWord();
+      void this.#build.ask(()=>queryKeynessChance(query!,this.#build.config)).then(chance=>{
+        if(revision===this.#revision){this.#chance=chance;this.#render();}
+      },error=>{if(revision===this.#revision){this.#message=String(error);this.#render();}});
+    },error=>{if(revision===this.#revision){this.#message=String(error);this.#render();}});
+  }
+  #rows():KeynessRow[]{return this.#result?.rows.filter(r=>!this.#hide||!r.isStopword)??[];}
+  #keys():KeynessRow[]{return this.#rows().filter(r=>r.isKey);}
+  #pick(word:string):void{
+    if(word===this.#chosen)return;
+    this.#chosen=word;this.#word=null;this.#lines=[];this.#wordRevision++;this.#listRevision++;
+    const row=this.#rows().find(r=>r.word===word);
+    if(row&&this.#view==="texts"&&row.isKey&&this.#listSide!==side(row)){this.#listSide=side(row);this.#page=0;this.#render();}
+    else {if(this.#plot)highlight(this.#plot,word);this.#markChoice();this.#renderDetail();this.#renderShuffle();}
+    this.#announce();this.#readWord();
+  }
+  #markChoice():void{this.#stage.querySelectorAll<HTMLElement>("[data-key-row]").forEach(node=>node.setAttribute("aria-selected",String(node.dataset.keyRow===this.#chosen)));this.#stage.querySelectorAll<HTMLElement>("button[data-key-pick]").forEach(node=>node.setAttribute("aria-pressed",String(node.dataset.keyPick===this.#chosen)));}
+  #remember(word:string,detail:KeynessWordResult):void{
+    this.#details.delete(word);this.#details.set(word,detail);
+    // Keep the current list and selected word, not a table of every word by every text.
+    while(this.#details.size>PAGE*2){
+      const remove=[...this.#details.keys()].find(key=>key!==this.#chosen);
+      if(remove===undefined)break;
+      this.#details.delete(remove);
+    }
+  }
+  #readWord():void{
+    const word=this.#chosen,query=this.#comparison;if(!word||!query)return;
+    const revision=this.#revision,serial=++this.#wordRevision;this.#listRevision++;
+    const alive=()=>revision===this.#revision&&serial===this.#wordRevision;
+    const request=this.#details.has(word)?Promise.resolve(this.#details.get(word)!):this.#build.ask(()=>queryKeynessWord({comparison:query,word},this.#build.config));
+    void request.then(detail=>{
+      if(!alive())return;
+      this.#word=detail;this.#remember(word,detail);this.#renderDetail();this.#renderShuffle();
+      if(this.#view==="texts")void this.#previews();
+      const row=this.#rows().find(r=>r.word===word);
+      const selection=selected((row&&side(row)==="b"?detail.b:detail.a).map(t=>t.id));
+      return this.#build.ask(()=>searchConcordance({query:word,selection,contextFilter:null,contextFilterDirection:"both",caseSensitive:false,sortKeys:["filePosition"],windowTokens:7,offset:0,limit:3,includeRows:true,includeDistribution:false,distributionOffset:0,distributionLimit:0},this.#build.corpusVersion,this.#build.config)).then(lines=>{
+        if(alive()){this.#lines=lines.rows??[];this.#renderDetail();}
+      });
+    }).catch(error=>{if(alive()){this.#message=String(error);this.#renderDetail();}});
+  }
+  #render():void{
+    if(!this.#active)return;
+    this.#views.set(this.#view);this.#ratioField.element.hidden=this.#view!=="estimates";
+    if(this.#method.dataset.view!==this.#view){
+      this.#method.dataset.view=this.#view;
+      this.#method.replaceChildren(html("p",{},METHODS[this.#view]),...FORMULAS[this.#view].map(formula=>{
+        const box=html("div",{class:"key-formula"});box.innerHTML=katex.renderToString(formula,{displayMode:true,throwOnError:false});return box;
+      }));
+    }this.#save.hidden=this.#view==="table";this.#save.disabled=!this.#result;
+    const r=this.#result;this.#legend.replaceChildren();
+    if(!r){this.#legend.textContent=this.#message;this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
+    this.#tools.hidden=false;
+    this.#legend.append(...([r.a,r.b] as const).map((g,i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(g.tokens)} tokens in ${whole(g.texts)} texts`)));
+    if(this.#message)this.#legend.append(html("p",{role:"status"},this.#message));
+    const rows=this.#rows();
+    if(this.#chosen&&!rows.some(row=>row.word===this.#chosen)){this.#chosen=(rows.find(row=>row.isKey)??rows[0])?.word??null;this.#word=null;this.#lines=[];this.#readWord();}
+    const previous=this.#plot;
+    const plotFocus=previous?.element===document.activeElement;
+    this.#plot=null;this.#listRevision++;
+    this.#stage.replaceChildren();this.#stage.className=`key-stage key-${this.#view}`;
+    if(this.#view==="table"){this.#stage.append(this.#table());this.#caption.textContent=CAPTIONS.table;}
+    else {
+      this.#plotHost.replaceChildren();this.#sideHost.replaceChildren();
+      this.#stage.append(this.#plotHost);
+      if(this.#view!=="words")this.#stage.append(this.#sideHost);
+      const width=Math.max(280,this.#plotHost.clientWidth||Math.min(900,this.element.clientWidth||900));
+      const height=this.#view==="estimates"?Math.max(420,Math.min(620,window.innerHeight*.62)):this.#view==="texts"?Math.max(350,Math.min(640,width)):width<760?760:Math.max(430,Math.min(600,window.innerHeight*.62));
+      this.#plot=this.#view==="estimates"?estimatePlot(r,rows,this.#chance,this.#kind,this.#labels(),width,height):this.#view==="texts"?textsPlot(r,rows,this.#labels(),width,height):wordsPlot(rows,this.#labels(),width,height,width<760);
+      bindPlot(this.#plot,()=>this.#chosen,word=>this.#pick(word),()=>this.#keys());this.#plotHost.append(this.#plot.element);
+      if(plotFocus)this.#plot.element.focus({preventScroll:true});
+      if(previous&&this.#view==="estimates"&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&previous.element.getAttribute("aria-label")===this.#plot.element.getAttribute("aria-label")){
+        const old=new Map(previous.points.map(p=>[p.row.word,p]));
+        for(const mark of this.#plot.element.querySelectorAll<SVGCircleElement>("circle[data-point-word]")){
+          const from=old.get(mark.dataset.pointWord??"");if(!from)continue;
+          const x=Number(mark.getAttribute("cx")),y=Number(mark.getAttribute("cy"));
+          if((x!==from.x||y!==from.y)&&typeof mark.animate==="function")mark.animate([{transform:`translate(${from.x-x}px,${from.y-y}px)`},{transform:"translate(0,0)"}],{duration:800,easing:"cubic-bezier(.2,.8,.2,1)"});
+        }
+      }
+      if(this.#view==="estimates"){this.#renderShuffle();const values=this.#chance?.keyWordsByChance??[],mean=values.reduce((sum,n)=>sum+n,0)/Math.max(1,values.length);
+        this.#caption.textContent=`${whole(this.#keys().length)} key words among ${whole(r.wordsCompared)}. ${values.length?`In ${values.length} shuffles of the texts, chance gave ${mean?rate(mean)+" on average":"none"}. `:""}${CAPTIONS.estimates} ${this.#kind==="observed"?"Grey area: ratios of words of that rate when the texts are shuffled between the groups.":"Shrunken ratios: pulled towards 1 in proportion to their uncertainty."}`;
+      }else if(this.#view==="texts"){this.#sideHost.append(this.#list());this.#caption.textContent=CAPTIONS.texts;void this.#previews();}
+      else this.#caption.textContent=`${CAPTIONS.words} ${whole(this.#plot.points.length)} of ${whole(this.#keys().length)} key words, those with most evidence.`;
+    }
+    this.#markChoice();this.#renderDetail();
+  }
+  #renderShuffle():void{
+    if(this.#view!=="estimates"||!this.#result)return;
+    const chosen=this.#result.rows.find(r=>r.word===this.#chosen),shuffle=this.#word?.shuffle;
+    this.#sideHost.replaceChildren(html("h3",{},"Chance"));
+    if(!chosen)return;
+    if(!shuffle){this.#sideHost.append(html("p",{},"Loading the shuffles"));return;}
+    this.#sideHost.append(html("p",{},html("b",{class:side(chosen)},chosen.word),`: ${whole(shuffle.atLeastAsLarge)} of ${whole(shuffle.shuffles)} shuffles gave a ratio at least as large.`),
+      histogram(shuffle,this.#labels()),html("p",{class:"key-caption"},"The texts, dealt again to two groups of the same sizes."));
+  }
+  #sorted(rows:KeynessRow[]):KeynessRow[]{
+    const r=this.#result!;
+    const value=(x:KeynessRow)=>({evidence:x.evidence,ratio:Math.abs(x.log2Ratio),shrunk:Math.abs(x.shrunken),ra:x.a.ratePerMillion,rb:x.b.ratePerMillion,ta:x.a.texts/r.a.texts,tb:x.b.texts/r.b.texts})[this.#order];
+    return [...rows].sort((x,y)=>(this.#ascending?1:-1)*(value(x)-value(y))||y.evidence-x.evidence||x.word.localeCompare(y.word));
+  }
+  #pagination(total:number):HTMLElement{
+    const pages=Math.max(1,Math.ceil(total/PAGE));const prev=button("key-link","Previous",()=>{this.#page--;this.#render();}),next=button("key-link","Next",()=>{this.#page++;this.#render();});
+    prev.disabled=this.#page<=0;next.disabled=this.#page+1>=pages;
+    return html("div",{class:"key-pages"},prev,html("span",{},`${this.#page+1} of ${pages}`),next);
+  }
+  #table():HTMLElement{
+    const rows=this.#sorted(this.#allWords?this.#rows():this.#keys()),r=this.#result!,head=(key:Sort,name:string,attrs:Record<string,string|number>={})=>html("th",{...attrs,"aria-sort":this.#order===key?(this.#ascending?"ascending":"descending"):null},button("key-head",name,()=>{this.#ascending=this.#order===key?!this.#ascending:false;this.#order=key;this.#page=0;this.#render();}));
+    const fixed=(name:string)=>html("th",{rowspan:2},name);
+    const top=html("tr",{},fixed("Word"),fixed("More in"),head("ratio","Ratio",{rowspan:2}),fixed("95% interval"),head("shrunk","Shrunken",{rowspan:2}),head("evidence","Evidence",{rowspan:2}),html("th",{colspan:3,class:"a"},this.#labels()[0]),html("th",{colspan:3,class:"b"},this.#labels()[1]));
+    const columns=html("tr",{},head("ra","Per million"),head("ta","Texts"),html("th",{},"DP"),head("rb","Per million"),head("tb","Texts"),html("th",{},"DP"));
+    const cell=(n:string,cls?:string)=>html("td",{class:cls},n);
+    const body=html("tbody",{},...rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>html("tr",{"data-key-row":row.word,"aria-selected":String(row.word===this.#chosen)},
+      html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word))),cell(this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(times(row.shrunken)),cell(whole(row.evidence)),
+      cell(rate(row.a.ratePerMillion)),cell(`${whole(row.a.texts)} (${Math.round(100*row.a.texts/r.a.texts)}%)`),cell(decimal(row.a.dp)),
+      cell(rate(row.b.ratePerMillion)),cell(`${whole(row.b.texts)} (${Math.round(100*row.b.texts/r.b.texts)}%)`),cell(decimal(row.b.dp)))));
+    const all=tick("Show all words",this.#allWords,value=>{this.#allWords=value;this.#page=0;this.#render();});
+    return html("div",{class:"key-table-wrap"},all.element,html("div",{class:"key-table-scroll",tabindex:0,role:"region","aria-label":"Table"},html("table",{class:"words-table key-table","aria-label":"Key words"},html("thead",{},top,columns),body)),
+      rows.length?this.#pagination(rows.length):html("p",{},"No word reaches the evidence required."));
+  }
+  #list():HTMLElement{
+    const keys=this.#keys(),rows=keys.filter(r=>side(r)===this.#listSide);
+    if(this.#listOrder==="ratio")rows.sort((a,b)=>Math.abs(b.log2Ratio)-Math.abs(a.log2Ratio)||b.evidence-a.evidence);
+    if(this.#listOrder==="frequency")rows.sort((a,b)=>b[this.#listSide].ratePerMillion-a[this.#listSide].ratePerMillion||b.evidence-a.evidence);
+    const bar=segments("More in",(["a","b"] as const).map((s,i)=>[s,`More in ${this.#labels()[i]} (${whole(keys.filter(r=>side(r)===s).length)})`] as const),this.#listSide,s=>{this.#listSide=s;this.#page=0;this.#render();});
+    const order=picker("Order",[["evidence","evidence"],["ratio","ratio"],["frequency","frequency"]] as const,this.#listOrder,value=>{this.#listOrder=value;this.#page=0;this.#render();});
+    const cells=rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>{
+      const data=this.#details.get(row.word),p=row[this.#listSide],q=row[this.#listSide==="a"?"b":"a"];
+      return button("key-list-row",[html("span",{class:"key-row-word"},row.word),html("span",{class:"key-mini","data-key-mini":row.word},data?skyline(data.a,data.b,this.#labels(),true):null),html("span",{},ratio(row),html("small",{},interval(row))),html("span",{class:"key-list-rate"},rate(p.ratePerMillion),html("small",{},`/ ${rate(q.ratePerMillion)}`))],()=>this.#pick(row.word),{"data-key-pick":row.word,"aria-pressed":String(row.word===this.#chosen)});
+    });
+    return html("div",{class:"key-list"},html("div",{class:"key-list-controls"},bar.element,order.element),
+      html("div",{class:"key-list-head"},...["Word","Every text","Ratio, 95% interval","Per million"].map(t=>html("span",{},t))),...cells,
+      rows.length?this.#pagination(rows.length):html("p",{},"No word reaches the evidence required."));
+  }
+  async #previews():Promise<void>{
+    if(!this.#comparison||!this.#active||this.#view!=="texts"||!this.#word)return;
+    const revision=++this.#listRevision,query=this.#comparison;
+    for(const node of this.#sideHost.querySelectorAll<HTMLElement>("[data-key-mini]")){
+      if(revision!==this.#listRevision)return;
+      const word=node.dataset.keyMini!;
+      try{
+        let detail=this.#details.get(word);
+        if(!detail){detail=await this.#build.ask(()=>queryKeynessWord({comparison:query,word},this.#build.config));if(revision!==this.#listRevision)return;this.#remember(word,detail);}
+        node.replaceChildren(skyline(detail.a,detail.b,this.#labels(),true));
+      }catch{if(revision!==this.#listRevision)return;}
+    }
+  }
+  #renderDetail():void{
+    const row=this.#rows().find(r=>r.word===this.#chosen);this.#detail.hidden=!row;
+    this.#detail.replaceChildren();if(!row)return;
+    const s=side(row),other=s==="a"?"b":"a",label=this.#labels()[s==="a"?0:1],data=this.#word;
+    const summary=html("div",{class:"key-summary"},html("h2",{class:s},row.word),html("p",{},absent(row)?`Only in ${label}, ${rate(row[s].ratePerMillion)} per million tokens.`:`${ratio(row)} times more frequent in ${label}, ${rate(row[s].ratePerMillion)} per million tokens against ${rate(row[other].ratePerMillion)}.`,absent(row)?null:html("small",{},`95% interval: ${interval(row)}.`)));
+    this.#detail.append(summary);
+    if(!data){this.#detail.append(html("p",{role:"status"},this.#message||"Loading the texts"));return;}
+    this.#detail.append(skyline(data.a,data.b,this.#labels()));
+    const max=Math.max(1,...data.subcorpora.map(g=>g.ratePerMillion));
+    const groups=html("div",{class:"key-subcorpora"},...data.subcorpora.flatMap(g=>{const group=this.#groups.find(x=>x.name===g.name);const cls=group?.id===this.#aId?"a":group?.id===this.#bId||this.#bId===OTHER&&group?.id!==this.#aId?"b":"neutral";
+      return [html("span",{},g.name??"Other texts"),html("span",{class:"key-sub-bar"},svg("svg",{viewBox:"0 0 100 7",preserveAspectRatio:"none","aria-hidden":"true"},svg("rect",{class:cls,width:g.ratePerMillion/max*100,height:7}))),html("span",{},rate(g.ratePerMillion))];}));
+    const concordance=html("div",{class:"key-lines"},...this.#lines.map(line=>html("div",{class:"key-kwic"},html("span",{},line.leftText??line.leftContext.join(" ")),html("b",{class:s},line.nodeText??line.node),html("span",{},line.rightText??line.rightContext.join(" ")))),button("key-link","Open in Search",()=>this.#search(row.word,false)));
+    this.#detail.append(html("div",{class:"key-by"},groups,concordance));
+  }
+}

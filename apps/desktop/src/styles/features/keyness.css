@@ -1,0 +1,136 @@
+/* Key words: comparison question, plots, text distributions and the chosen word. */
+body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
+.keyness, .keyness .corpus-file {
+  --key-a: var(--cw-corpus-accent);
+  --key-b: var(--cw-corpus-exclusion);
+  --key-neutral: var(--cw-corpus-soft);
+  color: var(--cw-corpus-ink);
+  min-width: 0;
+}
+.key-question {
+  padding: 24px var(--corpus-gutter) 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 24px;
+}
+.key-versus { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .32em; font: var(--cw-weight-regular) var(--cw-type-keyness-question-size)/1.28 var(--cw-font-reading); }
+.key-versus span { color: var(--cw-corpus-soft); font-size: var(--cw-type-keyness-against-size); }
+.key-versus select {
+  border: 0;
+  border-bottom: 2px solid var(--cw-corpus-line);
+  padding: 0 8px 2px 0;
+  font: inherit;
+  field-sizing: content;
+  max-width: 100%;
+  min-width: 0;
+  background: var(--cw-corpus-surface);
+}
+.key-versus option { font: var(--cw-weight-medium) var(--cw-type-control-size) var(--cw-font-chrome); color: var(--cw-corpus-ink); }
+.keyness .a { color: var(--key-a); }
+.keyness .b { color: var(--key-b); }
+.key-legend { font: var(--cw-weight-regular) var(--cw-type-search-text-size)/1.38 var(--cw-font-reading); overflow-wrap: anywhere; }
+.key-legend p { margin: 0; }
+.key-legend b { font-weight: var(--cw-weight-regular); }
+.key-tools { display: flex; padding: 16px var(--corpus-gutter) 0; gap: 6px 24px; justify-content: space-between; flex-wrap: wrap; align-items: center; }
+.key-options { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; }
+.key-link { min-height: 38px; color: var(--cw-corpus-accent); font-weight: var(--cw-weight-semibold); }
+.key-method { padding: 16px var(--corpus-gutter); max-width: 95ch; line-height: 1.55; }
+.key-stage { min-width: 0; padding: 26px var(--corpus-gutter) 0; }
+.key-estimates { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); gap: 24px clamp(24px, 3.4vw, 58px); }
+.key-texts { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: 24px; }
+.key-side-host, .key-plot-host { min-width: 0; }
+.key-side-host h3 { font: var(--cw-weight-regular) var(--cw-type-corpus-method-title-size)/1.2 var(--cw-font-reading); }
+.key-side-host > p:not(.key-caption) { font: var(--cw-weight-regular) var(--cw-type-search-text-size)/1.45 var(--cw-font-reading); padding-top: 8px; }
+.key-plot { display: block; width: 100%; max-width: 100%; height: auto; overflow: hidden; touch-action: manipulation; }
+.keyness .corpus-plot .key-grid { stroke: var(--cw-corpus-line); fill: none; }
+.keyness .corpus-plot .key-zero { stroke: var(--cw-corpus-axis); }
+.keyness .corpus-plot .key-diagonal { stroke: var(--cw-corpus-axis); stroke-dasharray: 2 5; }
+.keyness .corpus-plot .key-band { fill: var(--key-neutral); fill-opacity: .13; stroke: none; }
+.keyness .corpus-plot .key-axis { font: var(--cw-weight-medium) var(--cw-type-corpus-label-size) var(--cw-font-chrome); fill: var(--cw-corpus-soft); }
+.keyness .corpus-plot .a { fill: var(--key-a); }
+.keyness .corpus-plot .b { fill: var(--key-b); }
+.keyness .corpus-plot .neutral, .keyness .corpus-plot .key-shuffle { fill: var(--key-neutral); }
+.keyness .corpus-plot .key-dot.a, .keyness .corpus-plot .key-interval.a, .keyness .corpus-plot .key-observed.a { stroke: var(--key-a); }
+.keyness .corpus-plot .key-dot.b, .keyness .corpus-plot .key-interval.b, .keyness .corpus-plot .key-observed.b { stroke: var(--key-b); }
+.keyness .corpus-plot .key-interval { stroke-width: 1.4; stroke-opacity: .38; }
+.keyness .corpus-plot .key-observed { stroke-width: 2.5; }
+.keyness .corpus-plot .key-name, .keyness .corpus-plot .key-selected-name {
+  font: var(--cw-weight-regular) var(--cw-type-corpus-entry-size) var(--cw-font-reading);
+  paint-order: stroke;
+  stroke: var(--cw-corpus-surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.keyness .corpus-plot .key-selected-name { font-size: var(--cw-type-keyness-selected-size); stroke-width: 6; }
+.keyness .corpus-plot .key-ring { fill: none; stroke: var(--cw-corpus-ink); stroke-width: 1.7; }
+.keyness .corpus-plot .key-poster { font-family: var(--cw-font-reading); font-weight: var(--cw-weight-regular); cursor: pointer; }
+.keyness .corpus-plot .key-poster.is-chosen { text-decoration: underline; }
+.key-caption { color: var(--cw-corpus-soft); padding: 12px var(--corpus-gutter) 22px; font-size: var(--cw-type-corpus-note-size); line-height: 1.5; }
+.key-side-host .key-caption { padding-inline: 0; }
+.key-detail { display: grid; grid-template-columns: minmax(0,24fr) minmax(0,46fr) minmax(0,30fr); gap: 16px clamp(20px,3vw,48px); border-top: 1px solid var(--cw-corpus-line); padding: 26px var(--corpus-gutter) 30px; }
+.key-summary h2 { font: var(--cw-weight-regular) var(--cw-type-corpus-title-size)/1.08 var(--cw-font-reading); overflow-wrap: anywhere; }
+.key-summary p { font: var(--cw-weight-regular) var(--cw-type-search-text-size)/1.45 var(--cw-font-reading); padding-top: 10px; }
+.key-summary small, .key-list-row small { display: block; font: var(--cw-weight-medium) var(--cw-type-corpus-note-size)/1.4 var(--cw-font-chrome); color: var(--cw-corpus-soft); }
+.key-by { min-width: 0; }
+.key-subcorpora { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: center; gap: 5px 10px; font-size: var(--cw-type-corpus-note-size); overflow-wrap: anywhere; }
+.key-sub-bar { min-width: 0; }
+.key-sub-bar i { display: block; height: 7px; background: var(--key-neutral); }
+.key-sub-bar i.a { background: var(--key-a); }
+.key-sub-bar i.b { background: var(--key-b); }
+.key-lines { padding-top: 16px; }
+.key-kwic { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 5px; font-family: var(--cw-font-reading); line-height: 1.5; }
+.key-kwic span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key-kwic span:first-child { text-align: right; }
+.key-kwic b { overflow-wrap: anywhere; }
+.key-list-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.key-list-head, .key-list-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr); gap: 10px; align-items: center; padding: 8px 0; width: 100%; text-align: left; border-bottom: 1px solid var(--cw-corpus-line); }
+.key-list-head { font-size: var(--cw-type-corpus-note-size); color: var(--cw-corpus-soft); }
+.key-list-row { min-height: 54px; overflow-wrap: anywhere; }
+.key-list-row[aria-pressed=true], .key-table tr[aria-selected=true] td { background: var(--cw-corpus-accent-wash); }
+.key-row-word { font: var(--cw-weight-regular) var(--cw-type-corpus-group-size) var(--cw-font-reading); overflow-wrap: anywhere; min-height: 38px; text-align: left; }
+.key-table-scroll { max-width: 100%; overflow: auto; }
+.key-table { min-width: 900px; }
+.key-table th { white-space: normal; }
+.key-table th button { min-height: 38px; height: auto; }
+.key-table td { font-variant-numeric: tabular-nums; text-align: right; }
+.key-table td:nth-child(-n+2) { text-align: left; }
+.key-pages { display: flex; align-items: center; gap: 16px; padding: 8px 0; }
+.key-mini { min-width: 0; }
+.key-mini svg { display: block; }
+@media (max-width: 1180px) {
+  .key-detail { grid-template-columns: minmax(0, 34fr) minmax(0, 66fr); }
+  .key-by { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; }
+}
+@media (max-width: 1000px) {
+  .key-question, .key-estimates, .key-texts { grid-template-columns: minmax(0,1fr); }
+  .key-estimates .key-side-host { border-top: 1px solid var(--cw-corpus-line); padding-top: 24px; }
+}
+@media (max-width: 760px) {
+  .key-detail, .key-by { grid-template-columns: minmax(0,1fr); }
+  .key-tools > .corpus-choice { flex: 1 1 100%; display: flex; flex-wrap: wrap; }
+  .key-tools > .corpus-choice > button { flex: 1; min-width: 0; padding-inline: 4px; }
+}
+@media (max-width: 620px) {
+  .key-list-head, .key-list-row { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr); }
+  .key-list-head span:last-child, .key-list-rate { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .keyness * { animation: none; transition: none; } }
+.keyness .corpus-plot .key-interval-chosen { stroke-opacity: 1; stroke-width: 2.6; }
+.keyness .corpus-plot .key-guide { stroke: var(--cw-corpus-axis); stroke-opacity: .5; }
+.key-sub-bar svg { width: 100%; height: 7px; display: block; }
+.key-sub-bar rect { fill: var(--key-neutral); }
+.key-sub-bar rect.a { fill: var(--key-a); }
+.key-sub-bar rect.b { fill: var(--key-b); }
+.key-formula { overflow-x: auto; max-width: 100%; }
+.key-method p { margin-bottom: 12px; }
+.words-view .view-tabs [role="tablist"] { flex-wrap: wrap; }
+.words-view.keyness-open .field-choice,
+.words-view.keyness-open .field-value { min-width: 0; max-width: 100%; }
+.words-view.keyness-open .field-value select { max-width: min(17em, 100%); }
+.key-list-controls .corpus-choice { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+.key-list-controls .corpus-choice-item { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.key-tools > .corpus-choice { max-width: 100%; }
+@container analysis-view (max-width: 38.75rem) {
+  .words-view .view-tabs [role="tablist"] { gap: 0 12px; }
+}
