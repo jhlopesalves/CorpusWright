@@ -152,6 +152,7 @@ function primaryStatus() {
   dom.statusBar.textContent=item?`${name}: ${item.analysis.tokens.toLocaleString("en-GB")} tokens`:name;
 }
 async function clearGroup() {
+  if(groupLoading)leaveCover();
   groupDownload?.abort();groupDownload=null;group=undefined;groupLoading=undefined;groupMissing=false;
   for(const id of creditsByCorpus.keys())if(id!==item?.id)creditsByCorpus.delete(id);
   primaryStatus();
@@ -182,6 +183,7 @@ async function loadGroup(target:CorpusGroup,retry=false) {
   groupDownload?.abort();const controller=new AbortController();groupDownload=controller;
   const signal=controller.signal;
   group=undefined;groupLoading=target;groupMissing=false;
+  showCover(groupTitle(target));sayOnCover("Loading");
   if(lemmas==="loading"){lemmaDownload?.abort();lemmas="missing";}
   for(const id of creditsByCorpus.keys())if(id!==primary.id)creditsByCorpus.delete(id);
   const current=()=>!signal.aborted&&groupDownload===controller&&route.view==="ngrams"&&route.group===target;
@@ -198,7 +200,9 @@ async function loadGroup(target:CorpusGroup,retry=false) {
     if(!candidates.length)throw Error("No corpus in this language.");
     const total=candidates.reduce((sum,c)=>sum+(c.id===primary.id?0:c.package.bytes)+(c.analysis.lemmas?.bytes??0),0);
     let completed=0;
-    const progress=(read:number,_assetSize:number)=>{if(current())dom.statusBar.textContent=`Download: ${mb(completed+read)} of ${mb(total)}`;};
+    const progress=(read:number,size:number)=>{
+      if(current())sayOnCover(read<size?`Downloading ${((completed+read)/1e6).toFixed(1)} of ${mb(total)}`:"Building the analysis",(completed+read)/total);
+    };
     const fetchMap=async(c:Corpus)=>{
       let map:ArrayBuffer|null=null;
       try{map=await unpackLemmas(c,signal,progress);}catch{if(current())groupMissing=true;}
@@ -224,7 +228,7 @@ async function loadGroup(target:CorpusGroup,retry=false) {
     }
     if(!current())return;
     await invoke("activateNgramGroup",{language:target});if(!current())return;
-    group=target;groupLoading=undefined;ngramsRun++;
+    group=target;groupLoading=undefined;ngramsRun++;leaveCover();
     dom.statusBar.textContent=`${groupTitle(target)}: ${candidates.reduce((sum,c)=>sum+c.analysis.tokens,0).toLocaleString("en-GB")} tokens`;
     ngramsScreen.setQuery(route.query,ngramsTab(route.tab));render();
   }catch{
@@ -332,7 +336,7 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
     const groups=await queryDocumentGroups(config);
     choice.receive(groups.map(group=>({...group,name:item!.analysis.subcorpora.find(g=>g.folder===group.name)?.name??group.name})),corpus.documentCount);
     dom.statusBar.textContent=`${name}: ${item.analysis.tokens.toLocaleString("en-GB")} tokens`;
-    applyRoute(address);render();leaveCover();post({kind:"opened",id:item.id});
+    applyRoute(address);render();if(!groupLoading)leaveCover();post({kind:"opened",id:item.id});
   } catch(error) {
     if(!signal.aborted){building=false;notice=String(error);render();post({kind:"failed",message:"The corpus could not be downloaded. Try again"});}
   }
@@ -364,7 +368,7 @@ const scopeControl=new ScopeControl({anchor:dom.scopeAnchor,button:dom.scopeButt
 choice.onChange(render);
 function leave(){operation?.abort();annotating?.abort();lemmaDownload?.abort();groupDownload?.abort();post({kind:"close"});}
 document.getElementById("playground-close")!.addEventListener("click",leave);
-initCover(leave);
+initCover(()=>groupLoading?selectGroup(undefined):leave());
 document.addEventListener("keydown",event=>{if(!event.defaultPrevented){if(route.view==="search")searchScreen.key(event);else if(route.view==="ngrams"&&ngramsScreen.key(event))event.preventDefault();}});
 window.addEventListener("message",event=>{
   if(event.origin!==location.origin||event.source!==window.parent) return;

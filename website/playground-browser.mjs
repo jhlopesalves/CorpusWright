@@ -189,7 +189,7 @@ try {
           if(corpus.analysis.datesComparable) {
             await f.getByRole("tab",{name:"Time",exact:true}).click();
             await f.getByRole("tab",{name:"Time",selected:true}).waitFor();
-            await f.locator(".ngrams-stage").getByText(/texts without a year/).waitFor();
+            await f.locator(".ngrams-stage").getByText(/by date of the texts/).waitFor();
           } else assert.equal(await f.getByRole("tab",{name:"Time",exact:true}).count(),0);
         }
         await f.locator('[data-view="words"]').click();
@@ -381,7 +381,7 @@ try {
             await route.continue().catch(()=>{});
           });
           await choose("en");
-          await gf.getByRole("button",{name:"Cancel",exact:true}).click();
+          await gf.locator("#playground-cover").getByRole("button",{name:"Cancel",exact:true}).click();
           await gf.locator("#app-menu-project").filter({hasText:fixture.name}).waitFor();
           await groupField.waitFor();
           await groupPage.unroute("**/"+extra.package.file);
