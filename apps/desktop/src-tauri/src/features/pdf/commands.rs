@@ -408,14 +408,11 @@ pub(crate) fn extract_pdf_page_range_command(
     }
 
     let engine = if pdf_text_source != PdfTextSource::EmbeddedText {
-        project_root
+        let root = project_root
             .as_ref()
-            .filter(|root| root.join(".corpuswright/project.json").is_file())
-            .map(|root| {
-                let language = project::project_language_for_root(root)?;
-                Tesseract::bundled(language).map_err(|error| error.to_string())
-            })
-            .transpose()?
+            .ok_or_else(|| "Project language upgrade required.".to_string())?;
+        let language = project::project_language_for_root(root)?;
+        Some(Tesseract::bundled(language).map_err(|error| error.to_string())?)
     } else {
         None
     };

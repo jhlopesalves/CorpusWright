@@ -77,6 +77,13 @@ impl Tesseract {
     /// corresponding model directory. The resource-directory candidate also
     /// permits explicit development staging without searching PATH.
     pub fn bundled(language: ProjectLanguage) -> anyhow::Result<Self> {
+        let (binary, data) = Self::bundled_paths(language).ok_or_else(|| {
+            anyhow::anyhow!("Bundled Tesseract executable or language model is missing")
+        })?;
+        Self::new(&binary, &data, language)
+    }
+
+    pub(super) fn bundled_paths(language: ProjectLanguage) -> Option<(PathBuf, PathBuf)> {
         let name = if cfg!(windows) {
             "ocr-tesseract.exe"
         } else {
@@ -85,6 +92,13 @@ impl Tesseract {
         let adjacent = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(|parent| parent.join(name)));
+        let staged_name = match (std::env::consts::OS, std::env::consts::ARCH) {
+            ("windows", "x86_64") => Some("ocr-tesseract-x86_64-pc-windows-msvc.exe"),
+            ("linux", "x86_64") => Some("ocr-tesseract-x86_64-unknown-linux-gnu"),
+            ("macos", "x86_64") => Some("ocr-tesseract-x86_64-apple-darwin"),
+            ("macos", "aarch64") => Some("ocr-tesseract-aarch64-apple-darwin"),
+            _ => None,
+        };
         for directory in ocr::ocr_resource_candidates() {
             let data = directory.join("tessdata");
             if !data
@@ -94,14 +108,23 @@ impl Tesseract {
                 continue;
             }
             if let Some(binary) = adjacent.as_ref().filter(|path| path.is_file()) {
-                return Self::new(binary, &data, language);
+                return Some((binary.clone(), data));
             }
             let binary = directory.join(name);
             if binary.is_file() {
-                return Self::new(&binary, &data, language);
+                return Some((binary, data));
+            }
+            // Development staging uses Tauri's target-suffixed sidecar.
+            if let Some(staged) = staged_name
+                && let Some(tauri) = directory.parent().and_then(Path::parent)
+            {
+                let binary = tauri.join("binaries").join(staged);
+                if binary.is_file() {
+                    return Some((binary, data));
+                }
             }
         }
-        anyhow::bail!("Bundled Tesseract executable or language model is missing")
+        None
     }
 
     /// Render only the requested page under the existing PDFium lock, then
@@ -113,6 +136,17 @@ impl Tesseract {
         quality: PdfOcrQuality,
         cancel: &AtomicBool,
     ) -> anyhow::Result<RecognisedPdfPage> {
+        self.recognise_pdf_page_with_preview(bytes, page_index, quality, cancel, false)
+    }
+
+    pub(super) fn recognise_pdf_page_with_preview(
+        &self,
+        bytes: &[u8],
+        page_index: usize,
+        quality: PdfOcrQuality,
+        cancel: &AtomicBool,
+        preview: bool,
+    ) -> anyhow::Result<RecognisedPdfPage> {
         ensure_not_cancelled(cancel)?;
         let pdfium = ocr::init_pdfium()?;
         let (image, render_warning) = {
@@ -122,7 +156,7 @@ impl Tesseract {
             let document = pdfium.load_pdf_from_byte_slice(bytes, None)?;
             let page = document.pages().get(page_index.try_into()?)?;
             let (configuration, warning) =
-                ocr::render_config_for_page(&page, quality, page_index + 1, false);
+                ocr::render_config_for_page(&page, quality, page_index + 1, preview);
             let bitmap = page.render_with_config(&configuration)?;
             (bitmap.as_image()?.into_luma8(), warning)
         };
