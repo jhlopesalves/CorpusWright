@@ -271,7 +271,7 @@ export async function openFilesFromPicker(): Promise<void> {
 }
 
 export async function extractProjectPdfSources(paths: string[], profile: ProjectSourcePdfProfile | null = null,
-  quality: PdfOcrQuality = state.activeCleaningConfig.pdf_ocr_quality): Promise<void> {
+  quality: PdfOcrQuality = "Balanced"): Promise<void> {
   const project = state.activeProject;
   if (!project) return;
   await startExtraction(project, paths, effectiveCleaningConfig(), profile, quality, async () => {

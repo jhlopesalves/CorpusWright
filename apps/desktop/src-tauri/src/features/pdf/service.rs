@@ -61,6 +61,8 @@ pub(crate) struct PdfIntakePageTiming {
 pub(crate) struct MaterializedPageOcr {
     pub(crate) page_index: usize,
     pub(crate) identity: OcrModelIdentity,
+    #[serde(default)]
+    pub(crate) render_quality: Option<PdfOcrQuality>,
     pub(crate) words: Vec<OcrWordConfidence>,
 }
 
@@ -466,6 +468,7 @@ pub(crate) fn extract_materialized_ocr_page(
         metadata: Some(MaterializedPageOcr {
             page_index,
             identity: page.recognition.identity,
+            render_quality: Some(PdfOcrQuality::Balanced),
             words: page.recognition.words,
         }),
         timing: PdfIntakePageTiming {

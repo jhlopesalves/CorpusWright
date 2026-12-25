@@ -112,7 +112,6 @@ export function cleaning(config: CleaningConfig, sources: ProjectSource[], count
       Object.fromEntries(Object.entries(values).map(([value, label]) => [`option:${key}=${value}`, label])))}</div>`;
   if (kinds.has("pdf")) html += heading("PDF extraction")
     + option("pdf_text_source", "Text source", { EmbeddedText: "Embedded text", ForceOcr: "Full OCR all pages" })
-    + option("pdf_ocr_quality", "OCR quality", { Fast: "Fast", Balanced: "Balanced", HighQuality: "High quality" })
     + option("pdf_embedded_text_strategy", "Reading order", { PdfiumFlat: "As stored", PdfiumVisualSingleColumn: "Single column", PdfiumVisualColumnsExperimental: "Multiple columns (experimental)" });
   if (kinds.has("docx")) html += heading("Word extraction")
     + option("table_extraction_strategy", "Tables", { TabSeparated: "Tab-separated", FlattenParagraphs: "Paragraphs", Ignore: "Excluded" })
