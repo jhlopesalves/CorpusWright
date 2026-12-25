@@ -15,7 +15,7 @@ describe("the menus of Words and Search", () => {
       await view("search").click();
       await $(".search-view .ask-query").setValue("the");
       await browser.keys("Enter");
-      for (const [name, tab, menus] of [["words", "Lemmas", 3], ["words", "Types", 3], ["search", "Lines", 1],
+      for (const [name, tab, menus] of [["words", "Lemmas", 3], ["words", "Types", 3], ["search", "Concordance", 1],
         ["search", "Collocates", 1], ["search", "Dispersion", 1]] as const) {
         await view(name).click();
         await $(`.${name}-view`).$(`button=${tab}`).click();

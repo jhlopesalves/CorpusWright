@@ -1,5 +1,6 @@
 /** The text of a line: its two contexts cut and marked, and the occurrences of a query in a longer text. */
 import type { ConcordanceRow } from "../ipc";
+import { html } from "../corpus/markup";
 import { typeKey } from "../type-key";
 import type { LineFilter, LineKey } from "./asks";
 
@@ -8,8 +9,9 @@ export const tidy = (text: string): string => text.replace(/\s+/g, " ");
 
 const same = (caseSensitive: boolean) => (word: string): string => typeKey(word, caseSensitive);
 
-/** `first` and `key` order the lines, the first key heavier. `filter` is the word that the lines were chosen by. */
-export type PieceRole = "plain" | "first" | "key" | "filter";
+/** The three keys order the lines, each with its own colour. `filter` is the word that the lines were chosen by. */
+export type PieceRole = "plain" | "key-1" | "key-2" | "key-3" | "filter";
+const KEY_ROLES = ["key-1", "key-2", "key-3"] as const;
 export interface Piece {
   role: PieceRole;
   text: string;
@@ -21,6 +23,8 @@ export interface LineStyle {
   caseSensitive: boolean;
   /** Words shown on each side, or 0 for all that fit. */
   words: number;
+  /** Additional forms supplied by the core for a lemma neighbour. */
+  markedTokens?: readonly string[];
 }
 
 /**
@@ -35,7 +39,7 @@ export function contextPieces(side: "left" | "right", row: ConcordanceRow, style
   let rest = tidy((left ? row.leftText : row.rightText)
     ?? (left ? `${row.leftContext.join(" ")} ` : ` ${row.rightContext.join(" ")}`));
   const filtered = filter && (filter.side === "both" || filter.side === side) ? filter : null;
-  const word = filtered && fold(filtered.word);
+  const marked = new Set(filtered ? [filtered.word, ...(style.markedTokens ?? [])].map(fold) : []);
   const reach = Math.max(3, filtered?.window ?? 0, words);
   const pieces: Piece[] = [];
   const add = (role: PieceRole, text: string): void => {
@@ -45,8 +49,8 @@ export function contextPieces(side: "left" | "right", row: ConcordanceRow, style
     const at = left ? rest.lastIndexOf(token) : rest.indexOf(token);
     if (at < 0) break;
     const key = keys.indexOf(`${side}${index + 1}` as LineKey);
-    const role = filtered && index < filtered.window && fold(token) === word ? "filter"
-      : key === 0 ? "first" : key > 0 ? "key" : "plain";
+    const role = filtered && index < filtered.window && marked.has(fold(token)) ? "filter"
+      : KEY_ROLES[key] ?? "plain";
     const beyond = left ? rest.slice(at + token.length) : rest.slice(0, at);
     add("plain", beyond);
     add(role, token);
@@ -104,4 +108,12 @@ export function markOccurrences(
   }
   if (written < text.length) parts.push({ marked: false, text: text.slice(written) });
   return parts;
+}
+
+/** The three shared columns of a concordance line. */
+export function lineColumns(row: ConcordanceRow, style: LineStyle): HTMLElement[] {
+  const side = (name: "left" | "right"): HTMLElement => html("span", { class: `is-${name}` },
+    html("span", {}, ...contextPieces(name, row, style).map(({ role, text }) =>
+      role === "plain" ? text : html("em", { class: `is-${role}` }, text))));
+  return [side("left"), html("span", { class: "is-node" }, nodeText(row)), side("right")];
 }

@@ -1,17 +1,23 @@
 /** The text beside a line, with the occurrence in the middle and the others marked. */
 import { GenerationCounter } from "../../../app/generation";
 import type { ConcordanceExpansionResult, ConcordanceRow } from "../ipc";
-import { fileName, textAttribution, textTitle } from "../corpus/format";
+import { fileName, textAttribution, textTitle, type TextAttribution } from "../corpus/format";
 import { button, html, svg } from "../corpus/markup";
-import type { SearchAnswers } from "./asks";
+
 import { markOccurrences, nodeText, tidy } from "./line-text";
 
 /** The lines among which the reader moves. */
 export interface Reading {
   row: ConcordanceRow;
+  source?: {title: string; project: string; subcorpus: string; credit?: TextAttribution};
   hasPrevious: boolean;
   hasNext: boolean;
   move(step: 1 | -1): void;
+}
+
+export interface ReaderAnswers {
+  question: { caseSensitive: boolean };
+  read(row: ConcordanceRow): Promise<ConcordanceExpansionResult>;
 }
 
 export interface ReaderHost {
@@ -68,14 +74,16 @@ export class Reader {
     return !this.element.hidden;
   }
 
-  async open(reading: Reading, answers: SearchAnswers): Promise<void> {
+  async open(reading: Reading, answers: ReaderAnswers): Promise<void> {
     const request = this.#requests.next();
     const { row } = reading;
     this.#reading = reading;
     this.element.hidden = false;
-    this.#title.textContent = textTitle(row.sourcePath, fileName(row.displayName));
-    const credit = textAttribution(row.sourcePath);
-    this.#about.textContent = this.#host.subcorpus(row.documentIndex);
+    this.#title.textContent = reading.source?.title ?? textTitle(row.sourcePath, fileName(row.displayName));
+    const credit = reading.source ? reading.source.credit : textAttribution(row.sourcePath);
+    this.#about.textContent = reading.source
+      ? [reading.source.project, reading.source.subcorpus].filter(Boolean).join(", ")
+      : this.#host.subcorpus(row.documentIndex);
     if (credit) {
       this.#about.append(document.createElement("br"), document.createTextNode(credit.credit));
       if (credit.link.startsWith("https://") || credit.link.startsWith("http://")) {
@@ -149,7 +157,10 @@ export class Reader {
     const line = tidy(`${row.leftText ?? `${row.leftContext.join(" ")} `}${row.nodeText ?? row.node}${
       row.rightText ?? ` ${row.rightContext.join(" ")}`}`).trim();
     try {
-      await navigator.clipboard.writeText(`${line}\n${textTitle(row.sourcePath, fileName(row.displayName))}, ${this.#host.project()}${textAttribution(row.sourcePath)?.credit ? "\n"+textAttribution(row.sourcePath)!.credit : ""}`);
+      const title=reading.source?.title ?? textTitle(row.sourcePath, fileName(row.displayName));
+      const project=reading.source?.project ?? this.#host.project();
+      const credit=reading.source ? reading.source.credit : textAttribution(row.sourcePath);
+      await navigator.clipboard.writeText(`${line}\n${title}, ${project}${credit?.credit ? "\n"+credit.credit : ""}`);
       if (this.#reading === reading) this.#copy.textContent = "Copied";
     } catch {
       if (this.#reading === reading) this.#copy.textContent = "Clipboard unavailable";

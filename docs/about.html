@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About: CorpusWright</title>
-<meta name="description" content="Origin, author, contact, citation and licences.">
+<meta name="description" content="Origin, history, author, contributing, citation and licences.">
 <link rel="canonical" href="https://jhlopesalves.com/CorpusWright/about.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CorpusWright">
 <meta property="og:title" content="About: CorpusWright">
-<meta property="og:description" content="Origin, author, contact, citation and licences.">
+<meta property="og:description" content="Origin, history, author, contributing, citation and licences.">
 <meta property="og:url" content="https://jhlopesalves.com/CorpusWright/about.html">
 <meta property="og:image" content="https://jhlopesalves.com/CorpusWright/assets/social-preview.png">
 <meta property="og:image:alt" content="CorpusWright, with the map of a corpus: each type by frequency and dispersion.">
 <meta name="twitter:card" content="summary_large_image">
-<script src="assets/theme-init.js"></script>
+<script src="assets/theme-init.js?v=cc1d7cb7eb"></script>
 <link rel="icon" href="assets/icon-32.png">
 <link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/reading.css">
+<link rel="stylesheet" href="assets/site.css?v=040cc80293">
+<link rel="stylesheet" href="assets/reading.css?v=61c0be82c9">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -36,20 +36,38 @@
 </header>
 
 <main id="main" class="wrap" tabindex="-1">
-<header class="head axis"><h1>About</h1><p class="lede">Origin, author, contact, citation and licences.</p></header>
+<header class="head axis"><h1>About</h1><p class="lede">Origin, history, author, contributing, citation and licences.</p></header>
 <section class="matter axis" id="origin">
   <h2><span id="what-it-is"></span>Origin</h2>
   <div class="story">
-    <p>As an undergraduate on an <em lang="pt-BR">iniciação científica</em> project, I was given eight to twelve months to clean a corpus one file at a time. Automating the preparation in Python reduced the manual cleaning workload to days, but the resulting corpus still required systematic examination. I began CorpusWright to keep corpus preparation, descriptive statistics and inspection of the underlying text in the same research workflow.</p>
-    <p>Cleaning changes the text that is counted. Aggregate results therefore need to remain traceable to the texts and contexts from which they were calculated.</p>
+    <p>CorpusWright began in February 2024, in an undergraduate research project at the <span lang="pt-BR">Universidade Federal de Minas Gerais</span>. The project allowed eight to twelve months for cleaning its corpus by hand, one text at a time. With a script in Python, it took days.</p>
+    <p>The cleaned corpus still had to be analysed in other software. Yet each cleaning decision alters the tokens of the corpus, and with them every frequency and derived measure. CorpusWright brings preparation, descriptive statistics and concordancing into a single workflow, in which the decisions of preparation are recorded and each result can be traced to the occurrences from which it was computed.</p>
+    <p>CorpusWright is open-source software. The code and its tests are on <a href="https://github.com/jhlopesalves/CorpusWright">GitHub</a>, and every measure is defined in <a href="concepts/overview.html">Methods</a>.</p>
   </div>
 </section>
-<ol class="years">
-  <li class="axis"><b>February 2024</b><p>CorpuScript, a text-cleaning tool in Python.</p></li>
-  <li class="axis"><b>October 2024</b><p>CorpuScript presented at the <span lang="pt-BR">Encontro de Linguística de Corpus</span>, Universidade de Brasília, and at the <span lang="pt-BR">Semana do Conhecimento</span>, UFMG. <a href="https://www.elc-ebralc.net.br/_files/ugd/75f182_29b728735a1a48b99531566f48678cdc.pdf">Expanded abstract</a></p></li>
-  <li class="axis"><b>2025</b><p>New core in Rust, desktop interface in Tauri and TypeScript, and the name CorpusWright.</p></li>
-  <li class="axis"><b>2026</b><p>Frequency and dispersion, concordance and collocates. Packages for Windows, macOS and Ubuntu.</p></li>
-</ol>
+
+<section id="history">
+  <h2>History</h2>
+  <ol class="years">
+    <li class="axis"><b>February 2024</b><div><p>First version, a Python script for cleaning texts.</p></div></li>
+    <li class="axis"><b>September 2024</b><div><p>CorpuScript 0.1. The script gains an interface, and the same cleaning rules apply to all the texts of a corpus.</p>
+      <figure class="corpuscript"><button class="shot corpuscript" type="button" aria-label="Enlarge the picture"><img src="assets/pictures/corpuscript.webp" width="1440" height="900" alt="CorpuScript with fourteen novels. A list of files, a summary with 173,337 words, the processed text of Night and Day, and a window with thirteen cleaning options: three are active."></button><figcaption class="caption">CorpuScript as it was in October 2024, with fourteen novels in the public domain.</figcaption></figure></div></li>
+    <li class="axis"><b>October 2024</b><div><p>CorpuScript is presented at the <span lang="pt-BR">Encontro de Linguística de Corpus</span>, in Brasília, and at the <span lang="pt-BR">Semana do Conhecimento</span>, UFMG. The paper was written with Ana Eliza P. Bocorny, Deise P. Dutra, Carolina G. F. Marques, Gustavo L. Teixeira and Danilo D. Costa.</p>
+      <p class="to"><a href="https://www.elc-ebralc.net.br/_files/ugd/75f182_29b728735a1a48b99531566f48678cdc.pdf">CorpuScript: an automated text-cleaning tool for corpus linguistics</a> <small>PDF, p. 163</small></p></div></li>
+    <li class="axis"><b>November 2024</b><div><p>Third presentation, at the <span lang="pt-BR">Semana de Eventos da Faculdade de Letras</span>, UFMG. CorpuScript is renamed CorpusAid.</p></div></li>
+    <li class="axis"><b>2025</b><div><p>The application is rewritten, with the core in Rust and the interface in TypeScript.</p></div></li>
+    <li class="axis"><b>12 June 2026</b><div><p>First public release, under the name CorpusWright. PDF, Word and HTML files, and passages repeated across the texts.</p>
+      <p class="to"><a href="https://github.com/jhlopesalves/CorpusWright/releases/tag/v0.1.0-alpha.1">0.1.0-alpha.1</a></p></div></li>
+    <li class="axis"><b>29 June 2026</b><div><p>Concordance and collocates.</p>
+      <p class="to"><a href="https://github.com/jhlopesalves/CorpusWright/releases/tag/v0.1.0-alpha.8">0.1.0-alpha.8</a></p>
+      <figure class="concordance-2026"><button class="shot concordance-2026" type="button" aria-label="Enlarge the picture"><img src="assets/pictures/concordance-2026.webp" width="1440" height="1000" alt="Concordance of seed in a corpus of eight short texts: three lines with the sort keys in colour, and below them the collocates, with frequency, association and position."></button><figcaption class="caption">The concordance in October 2026, with eight short texts.</figcaption></figure></div></li>
+    <li class="axis"><b>22 December 2026</b><div><p>The vocabulary of a corpus by frequency and dispersion, in one figure. First package for Ubuntu, beside those for Windows and macOS.</p>
+      <p class="to"><a href="https://github.com/jhlopesalves/CorpusWright/releases/tag/v0.1.0-alpha.9">0.1.0-alpha.9</a></p></div></li>
+    <li class="axis"><b>24 December 2026</b><div><p>First beta, with the present interface: Prepare, Corpus, Words and Search. The Playground opens the same screens in the browser.</p>
+      <p class="to"><a href="https://github.com/jhlopesalves/CorpusWright/releases/tag/v0.1.0-beta.1">0.1.0-beta.1</a> <a href="playground/">Playground</a></p>
+      <figure class="search"><button class="shot search" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/search-light.webp" width="2240" height="1440" alt="Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings."><img class="in-dark" src="assets/pictures/search-dark.webp" width="2240" height="1440" alt="Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings."></button><figcaption class="caption">The concordance of the beta, with a corpus of 522 texts.</figcaption></figure></div></li>
+  </ol>
+</section>
 
 <section class="matter axis" id="author">
   <h2><span id="maintainer"></span>Author</h2>
@@ -61,10 +79,10 @@
 </section>
 
 <section class="matter axis" id="contact">
-  <h2>Contact</h2>
+  <h2>Contributing and contact</h2>
   <div>
-    <p>A report of a fault includes the version, the operating system and the steps that reproduce it.</p>
-    <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/issues"><span>Faults and requests</span><small>GitHub</small></a></li><li><a href="mailto:jhlopesalves@gmail.com"><span>Email</span><small>jhlopesalves@gmail.com</small></a></li></ul>
+    <p>Faults, requests and corrections to the documentation are recorded in Issues. A report gives the version, the operating system and the steps that reproduce the fault. The contributing guide describes the structure of the code, the build and the checks.</p>
+    <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/issues"><span>Issues</span><small>GitHub</small></a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/CONTRIBUTING.md"><span>Contributing guide</span><small>GitHub</small></a></li><li><a href="mailto:jhlopesalves@gmail.com"><span>Email</span><small>jhlopesalves@gmail.com</small></a></li></ul>
   </div>
 </section>
 
@@ -93,7 +111,7 @@
     <p>CorpusWright is free software under the MIT licence. The components distributed with it keep their own licences.</p>
     <ul class="links"><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/LICENSE"><span>MIT licence</span><small>GitHub</small></a></li><li><a href="https://github.com/jhlopesalves/CorpusWright/blob/main/THIRD_PARTY_NOTICES.md"><span>Third-party notices</span><small>GitHub</small></a></li></ul>
     <h3 id="corpus-credits">Corpus credits</h3>
-    <p>The measures and examples of this site come from British English, a corpus of 522 texts. The pictures of Prepare show fourteen public-domain books from Project Gutenberg. The MIT licence does not cover these texts.</p>
+    <p>The measures and examples of this site come from British English, a corpus of 522 texts. The pictures of Prepare and of CorpuScript show public-domain books from Project Gutenberg. The MIT licence does not cover these texts.</p>
     <table class="credits">
       <thead><tr><th scope="col">Subcorpus</th><th scope="col">Texts</th><th scope="col">Source</th><th scope="col">Licence</th></tr></thead>
       <tbody>
@@ -126,6 +144,6 @@
 </footer>
 
 <dialog aria-label="Enlarged picture"><button class="quiet" type="button">Close</button><div></div></dialog>
-<script src="assets/site.js"></script>
+<script src="assets/site.js?v=81fe510897"></script>
 </body>
 </html>

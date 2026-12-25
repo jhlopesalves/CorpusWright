@@ -136,6 +136,14 @@ pub(super) fn annotate(
     if !corpus.overview().annotation_available || report.documents_annotated != records.len() {
         bail!("The attached annotation does not cover every packaged text.");
     }
+    let compact = corpuswright_core::annotation::cache::packaged_ngram_lemmas(&raw)
+        .map_err(|error| anyhow!(error))?;
+    let restored = corpuswright_core::analysis::NgramsLemmaMap::from_tsv(&compact.to_tsv())
+        .map_err(|error| anyhow!(error))?;
+    if Some(restored) != corpuswright_core::analysis::NgramsLemmaMap::from_analysis_corpus(&corpus)
+    {
+        bail!("Compact lemmas differ from the full attached annotation.");
+    }
     let gzip_name = format!("{file_name}.gz");
     let gzip_path = output.join(&gzip_name);
     // Node is already required by the repository. Its standard zlib produces a

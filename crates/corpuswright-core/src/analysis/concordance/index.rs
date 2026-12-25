@@ -1,4 +1,5 @@
 use crate::analysis::concordance_key;
+use crate::analysis::shared::{StopwordLanguage, abbreviation_matches};
 use crate::sources::decode::DECODE_POLICY_VERSION;
 use crate::support::Instant;
 use crate::text::tokenisation::{TokenizationConfig, TokenizationManifest, tokenize, visit_tokens};
@@ -13,10 +14,136 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 /// Increment when the layout of the store or the rule of the keys changes: the store holds keys.
-pub const INDEX_SCHEMA_VERSION: u32 = 5;
-pub const SURFACE_INDEX_CACHE_FILE_VERSION: u32 = 2;
+pub const INDEX_SCHEMA_VERSION: u32 = 7;
+pub const SURFACE_INDEX_CACHE_FILE_VERSION: u32 = 3;
 
 const SURFACE_INDEX_CACHE_MAGIC: &[u8; 8] = b"CWIIDX02";
+
+/// Boundary mark stored between a word token and the next word token in two bits.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TokenBreak {
+    #[default]
+    Nothing = 0,
+    Punctuation = 1,
+    Sentence = 2,
+}
+
+impl TokenBreak {
+    #[inline]
+    fn from_bits(bits: u8) -> Self {
+        match bits & 0b11 {
+            1 => Self::Punctuation,
+            2 => Self::Sentence,
+            _ => Self::Nothing,
+        }
+    }
+}
+
+fn has_empty_line(gap: &str) -> bool {
+    let mut saw_newline = false;
+    for ch in gap.chars() {
+        if ch == '\n' {
+            if saw_newline {
+                return true;
+            }
+            saw_newline = true;
+        } else if ch != ' ' && ch != '\t' && ch != '\r' {
+            saw_newline = false;
+        }
+    }
+    false
+}
+
+fn is_single_letter(word: &str) -> bool {
+    let mut chars = word.chars();
+    matches!((chars.next(), chars.next()), (Some(ch), None) if ch.is_alphabetic())
+}
+
+fn has_spaced_hyphen(gap: &str) -> bool {
+    let chars: Vec<char> = gap.chars().collect();
+    for index in 0..chars.len() {
+        if chars[index] == '-' {
+            let left_space = index > 0 && chars[index - 1].is_whitespace();
+            let right_space = index + 1 < chars.len() && chars[index + 1].is_whitespace();
+            if left_space && right_space {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Classifies the text between two consecutive word tokens.
+///
+/// Order matters: sentence boundaries win over punctuation, and a single full stop
+/// directly joining two tokens (`3.5`, `example.org`) is punctuation rather than a
+/// sentence end. A full stop after a single letter or a language abbreviation does
+/// not end a sentence unless another sentence-ending mark or empty line follows.
+pub(crate) fn classify_token_break(
+    gap: &str,
+    prev_surface: &str,
+    next_surface: &str,
+    language: StopwordLanguage,
+) -> TokenBreak {
+    if gap == " " || gap == "-" {
+        return TokenBreak::Nothing;
+    }
+    if has_empty_line(gap) {
+        return TokenBreak::Sentence;
+    }
+    let has_other_sentence_mark = gap.chars().any(|ch| matches!(ch, '!' | '?' | '…'));
+    if has_other_sentence_mark || gap.contains("...") {
+        return TokenBreak::Sentence;
+    }
+    if gap.contains('.') && gap != "." {
+        let rest_after_abbr_dot = if let Some(rest) = gap.strip_prefix('.') {
+            let abbreviation = if language == StopwordLanguage::English
+                && prev_surface.eq_ignore_ascii_case("no")
+            {
+                !next_surface.is_empty() && next_surface.chars().all(char::is_numeric)
+            } else {
+                abbreviation_matches(prev_surface, language)
+            };
+            (is_single_letter(prev_surface) || abbreviation).then_some(rest)
+        } else {
+            None
+        };
+        let ends_sentence = match rest_after_abbr_dot {
+            Some(rest) => rest.contains('.'),
+            None => true,
+        };
+        if ends_sentence {
+            return TokenBreak::Sentence;
+        }
+    }
+    if gap == "."
+        || gap.chars().any(|ch| {
+            matches!(
+                ch,
+                ',' | ';'
+                    | ':'
+                    | '('
+                    | ')'
+                    | '['
+                    | ']'
+                    | '{'
+                    | '}'
+                    | '–'
+                    | '—'
+                    | '―'
+                    | '/'
+                    | '\\'
+                    | '|'
+            )
+        })
+        || gap.contains("--")
+        || has_spaced_hyphen(gap)
+    {
+        return TokenBreak::Punctuation;
+    }
+    TokenBreak::Nothing
+}
 const SURFACE_INDEX_CHECKSUM_BYTES: usize = 32;
 const SURFACE_INDEX_MAX_MANIFEST_BYTES: u64 = 1_048_576;
 const SURFACE_INDEX_MAX_RETAINED_FILES: usize = 2;
@@ -326,6 +453,9 @@ pub trait IndexStore {
     fn total_indexed_tokens(&self) -> usize;
     fn total_indexed_documents(&self) -> usize;
     fn estimated_resident_bytes(&self) -> u64;
+    fn token_break_after(&self, _position: u32) -> TokenBreak {
+        TokenBreak::Nothing
+    }
     fn indexed_terms<'store>(&'store self) -> Box<dyn Iterator<Item = &'store str> + 'store>;
     fn indexed_exact_terms<'store>(&'store self) -> Box<dyn Iterator<Item = &'store str> + 'store>;
     fn indexed_documents<'store>(
@@ -402,6 +532,8 @@ pub struct InMemoryIndexStore {
     /// surfaces are their own key.
     surface_to_exact: Vec<u32>,
     token_surface_ids: Vec<u32>,
+    /// Two bits per word token describing the boundary after it (`TokenBreak`).
+    packed_token_breaks: Vec<u8>,
     postings_offsets: Vec<u64>,
     postings_positions: Vec<u32>,
     #[serde(skip)]
@@ -450,6 +582,14 @@ impl SurfaceIndexBuilder {
         &mut self,
         document: &SurfaceIndexDocumentInput<'_>,
     ) -> Result<(), SurfaceIndexError> {
+        self.add_document_with_language(document, None)
+    }
+
+    pub fn add_document_with_language(
+        &mut self,
+        document: &SurfaceIndexDocumentInput<'_>,
+        language: Option<&str>,
+    ) -> Result<(), SurfaceIndexError> {
         if self.cancellation.is_cancelled() {
             return Err(SurfaceIndexError::Cancelled);
         }
@@ -484,8 +624,10 @@ impl SurfaceIndexBuilder {
                     token_count: self.store.token_surface_ids.len() as u64,
                 }
             })?;
+        let stopword_lang = StopwordLanguage::from_subtag(language);
         let tokenization_started = Instant::now();
         let mut tokens_seen = 0usize;
+        let mut prev_word: Option<(usize, usize, usize)> = None;
         let tokenization_config = self.tokenization_config;
         visit_tokens(
             document.prepared_text,
@@ -504,15 +646,32 @@ impl SurfaceIndexBuilder {
                         token_count: self.store.token_surface_ids.len() as u64 + 1,
                     });
                 }
+                if let Some((prev_start, prev_end, prev_pos)) = prev_word {
+                    let gap = &document.prepared_text[prev_end..token.byte_start];
+                    let prev_surface = &document.prepared_text[prev_start..prev_end];
+                    let brk = classify_token_break(gap, prev_surface, token.surface, stopword_lang);
+                    if brk != TokenBreak::Nothing {
+                        self.store.set_token_break(prev_pos, brk);
+                    }
+                }
                 let surface_symbol_id = self.store.intern_surface(token.surface)?;
+                let pos = self.store.token_surface_ids.len();
                 try_reserve(&mut self.store.token_surface_ids, 1, "token surface ids")?;
                 self.store.token_surface_ids.push(surface_symbol_id);
+                if pos.is_multiple_of(4) {
+                    try_reserve(&mut self.store.packed_token_breaks, 1, "token breaks")?;
+                    self.store.packed_token_breaks.push(0);
+                }
+                prev_word = Some((token.byte_start, token.byte_end, pos));
                 if self.store.token_surface_ids.len().is_multiple_of(4_096) {
                     self.enforce_resident_limit()?;
                 }
                 Ok(())
             },
         )?;
+        if let Some((_, _, last_pos)) = prev_word {
+            self.store.set_token_break(last_pos, TokenBreak::Sentence);
+        }
         self.stats.tokenization_elapsed += tokenization_started.elapsed();
 
         let token_count =
@@ -788,12 +947,61 @@ impl InMemoryIndexStore {
         Ok(())
     }
 
+    #[inline]
+    fn set_token_break(&mut self, position: usize, brk: TokenBreak) {
+        let byte_idx = position >> 2;
+        let shift = (position & 3) * 2;
+        self.packed_token_breaks[byte_idx] =
+            (self.packed_token_breaks[byte_idx] & !(0b11 << shift)) | ((brk as u8) << shift);
+    }
+
+    #[inline]
+    pub fn token_break_bytes(&self) -> usize {
+        self.packed_token_breaks.len()
+    }
+
+    #[inline]
+    pub fn token_surface_ids(&self) -> &[u32] {
+        &self.token_surface_ids
+    }
+
+    #[inline]
+    pub fn normalised_symbols(&self) -> &[String] {
+        &self.normalised_symbols
+    }
+
+    #[inline]
+    pub fn surface_to_normalised(&self) -> &[u32] {
+        &self.surface_to_normalised
+    }
+
+    #[inline]
+    pub fn postings_by_symbol_id(&self, normalised_id: u32) -> &[u32] {
+        let idx = normalised_id as usize;
+        if idx + 1 >= self.postings_offsets.len() {
+            return &[];
+        }
+        let start = self.postings_offsets[idx] as usize;
+        let end = self.postings_offsets[idx + 1] as usize;
+        &self.postings_positions[start..end]
+    }
+
+    #[inline]
+    pub fn posting_count_for_symbol_id(&self, normalised_id: u32) -> usize {
+        let idx = normalised_id as usize;
+        if idx + 1 >= self.postings_offsets.len() {
+            return 0;
+        }
+        (self.postings_offsets[idx + 1] - self.postings_offsets[idx]) as usize
+    }
+
     /// Bytes occupied by compact numeric arrays. This includes vocabulary-sized
-    /// maps as well as the two corpus-sized `u32` arrays.
+    /// maps as well as the two corpus-sized `u32` arrays and 2-bit boundary marks.
     pub fn fixed_array_bytes(&self) -> u64 {
         (self.surface_to_normalised.len() * std::mem::size_of::<u32>()
             + self.surface_to_exact.len() * std::mem::size_of::<u32>()
             + self.token_surface_ids.len() * std::mem::size_of::<u32>()
+            + self.packed_token_breaks.len()
             + self.postings_offsets.len() * std::mem::size_of::<u64>()
             + self.postings_positions.len() * std::mem::size_of::<u32>()) as u64
     }
@@ -940,6 +1148,7 @@ impl InMemoryIndexStore {
     fn has_valid_internal_references(&self) -> bool {
         if self.surface_to_normalised.len() != self.surface_symbols.len()
             || self.surface_to_exact.len() != self.surface_symbols.len()
+            || self.packed_token_breaks.len() != self.token_surface_ids.len().div_ceil(4)
             || self.postings_offsets.len() != self.normalised_symbols.len().saturating_add(1)
             || self.postings_positions.len() != self.token_surface_ids.len()
             || self
@@ -1035,6 +1244,15 @@ impl IndexStore for InMemoryIndexStore {
 
     fn estimated_resident_bytes(&self) -> u64 {
         InMemoryIndexStore::estimated_resident_bytes(self)
+    }
+
+    #[inline]
+    fn token_break_after(&self, position: u32) -> TokenBreak {
+        let pos = position as usize;
+        let Some(&byte) = self.packed_token_breaks.get(pos >> 2) else {
+            return TokenBreak::Sentence;
+        };
+        TokenBreak::from_bits(byte >> ((pos & 3) * 2))
     }
 
     fn indexed_terms<'store>(&'store self) -> Box<dyn Iterator<Item = &'store str> + 'store> {
@@ -1580,6 +1798,9 @@ pub fn write_surface_index_cache(
     for &value in &store.token_surface_ids {
         write_cache_u32(&mut writer, value)?;
     }
+    writer
+        .write_all(&store.packed_token_breaks)
+        .map_err(cache_io_error)?;
     for &value in &store.postings_offsets {
         write_cache_u64(&mut writer, value)?;
     }
@@ -1681,9 +1902,11 @@ fn read_surface_index_cache(
     {
         return Err(CacheReadFailure::Invalid);
     }
+    let break_bytes = token_count.div_ceil(4);
     let fixed_bytes = surface_map_count
         .checked_mul(8)
         .and_then(|value| value.checked_add(token_count.checked_mul(4)?))
+        .and_then(|value| value.checked_add(break_bytes))
         .and_then(|value| value.checked_add(offset_count.checked_mul(8)?))
         .and_then(|value| value.checked_add(position_count.checked_mul(4)?))
         .ok_or(CacheReadFailure::Invalid)?;
@@ -1761,6 +1984,11 @@ fn read_surface_index_cache(
     )?;
     read_cache_u32_vec(&mut reader, &mut store.surface_to_exact, surface_map_count)?;
     read_cache_u32_vec(&mut reader, &mut store.token_surface_ids, token_count)?;
+    reserve_cache_vec(&mut store.packed_token_breaks, break_bytes)?;
+    store.packed_token_breaks.resize(break_bytes as usize, 0);
+    reader
+        .read_exact(&mut store.packed_token_breaks)
+        .map_err(|_| CacheReadFailure::Invalid)?;
     read_cache_u64_vec(&mut reader, &mut store.postings_offsets, offset_count)?;
     read_cache_u32_vec(&mut reader, &mut store.postings_positions, position_count)?;
     reader

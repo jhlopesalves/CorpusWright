@@ -39,6 +39,10 @@
   --cw-corpus-wash: #f2f5f8;
   --cw-corpus-hold: #e6edf5;
   --cw-corpus-accent: #0a5cbd;
+  --cw-corpus-node: #006cd6;
+  --cw-corpus-key-1: #173f7a;
+  --cw-corpus-key-2: #4b59a8;
+  --cw-corpus-key-3: #24729c;
   --cw-corpus-accent-wash: #e6f0fc;
   --cw-corpus-exclusion: #a84e06;
   --cw-corpus-exclusion-wash: #fdeedd;
@@ -68,6 +72,10 @@
   --cw-corpus-wash: #1b2733;
   --cw-corpus-hold: #263647;
   --cw-corpus-accent: #8fc3ff;
+  --cw-corpus-node: #6db3ff;
+  --cw-corpus-key-1: #c3d8ff;
+  --cw-corpus-key-2: #aeb6f3;
+  --cw-corpus-key-3: #8cc8ea;
   --cw-corpus-accent-wash: #1e3650;
   --cw-corpus-exclusion: #f2a65c;
   --cw-corpus-exclusion-wash: #402d1a;
@@ -128,6 +136,10 @@
   --cw-corpus-wash: #e5e5e5;
   --cw-corpus-hold: #d9d9d9;
   --cw-corpus-accent: #003c9e;
+  --cw-corpus-node: #003c9e;
+  --cw-corpus-key-1: #000000;
+  --cw-corpus-key-2: #000000;
+  --cw-corpus-key-3: #000000;
   --cw-corpus-accent-wash: #e5e5e5;
   --cw-corpus-exclusion: #7a3300;
   --cw-corpus-exclusion-wash: #e5e5e5;
@@ -157,6 +169,10 @@
   --cw-corpus-wash: #333333;
   --cw-corpus-hold: #444444;
   --cw-corpus-accent: #ffe45e;
+  --cw-corpus-node: #ffe45e;
+  --cw-corpus-key-1: #ffffff;
+  --cw-corpus-key-2: #ffffff;
+  --cw-corpus-key-3: #ffffff;
   --cw-corpus-accent-wash: #333333;
   --cw-corpus-exclusion: #ffb765;
   --cw-corpus-exclusion-wash: #333333;
@@ -175,4 +191,38 @@
   --cw-corpus-dispersion-7: #9e96ed;
   --cw-corpus-dispersion-8: #aa8be1;
   --cw-corpus-dispersion-9: #c08fdd;
+}
+
+/* Query colours for the six simultaneous N-grams expressions. */
+[data-theme="wright-light"] {
+  --cw-corpus-ngrams-0: #0a5cbd;
+  --cw-corpus-ngrams-1: #b0500a;
+  --cw-corpus-ngrams-2: #0f766e;
+  --cw-corpus-ngrams-3: #7a3fb5;
+  --cw-corpus-ngrams-4: #b3266a;
+  --cw-corpus-ngrams-5: #5f6b1c;
+}
+[data-theme="wright-dark"] {
+  --cw-corpus-ngrams-0: #8fc3ff;
+  --cw-corpus-ngrams-1: #f2a65c;
+  --cw-corpus-ngrams-2: #5fd0c2;
+  --cw-corpus-ngrams-3: #c9a4f4;
+  --cw-corpus-ngrams-4: #f29ac0;
+  --cw-corpus-ngrams-5: #c6d16a;
+}
+[data-theme="high-contrast-light"] {
+  --cw-corpus-ngrams-0: #003c9e;
+  --cw-corpus-ngrams-1: #7a3300;
+  --cw-corpus-ngrams-2: #00594f;
+  --cw-corpus-ngrams-3: #482175;
+  --cw-corpus-ngrams-4: #871947;
+  --cw-corpus-ngrams-5: #35500a;
+}
+[data-theme="high-contrast-dark"] {
+  --cw-corpus-ngrams-0: #b9daff;
+  --cw-corpus-ngrams-1: #ffcc85;
+  --cw-corpus-ngrams-2: #94f2e3;
+  --cw-corpus-ngrams-3: #d7b9ff;
+  --cw-corpus-ngrams-4: #ffbddb;
+  --cw-corpus-ngrams-5: #e5ef9e;
 }

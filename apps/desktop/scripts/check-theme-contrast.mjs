@@ -20,6 +20,9 @@ const themesPath = path.join(desktopRoot, "src/styles/foundations/themes.css");
 const palettesPath = path.join(desktopRoot, "src/styles/foundations/figure-palettes.css");
 
 const corpusChecks = [
+  ...Array.from({length: 6}, (_, index) => ({
+    label: `N-grams query ${index + 1}`, fg: `--cw-corpus-ngrams-${index}`, bg: "--cw-corpus-surface", min: 4.5,
+  })),
   ...["ink", "text", "placeholder", "accent"].map(role => ({
     label: `corpus ${role} on the dark area`, fg: `--cw-corpus-field-${role}`, bg: "--cw-corpus-field", min: 4.5,
   })),
@@ -36,6 +39,12 @@ const corpusChecks = [
   ...["ink", "soft", "accent"].map(role => ({
     label: `corpus ${role} on a chosen control`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-accent-wash", min: 4.5,
   })),
+  ...["node", "key-1", "key-2", "key-3"].flatMap(role => [
+    { label: `corpus ${role} on the page`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-surface", min: 4.5 },
+    { label: `corpus ${role} on a hovered line`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-wash", min: 4.5 },
+    // The picked line gives its node the accent, which is darker.
+    { label: `corpus ${role} on the picked line`, fg: role === "node" ? "--cw-corpus-accent" : `--cw-corpus-${role}`, bg: "--cw-corpus-accent-wash", min: 4.5 },
+  ]),
   { label: "word that filters the lines", fg: "--cw-corpus-exclusion", bg: "--cw-corpus-exclusion-wash", min: 4.5 },
   ...["ink", "soft"].map(role => ({
     label: `corpus ${role} on a pressed heading`, fg: `--cw-corpus-${role}`, bg: "--cw-corpus-hold", min: 4.5,

@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { addressWithVersion } from "./build.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = resolve(process.argv[2] ?? join(ROOT,"target/site-playground"));
 function run(command, args, cwd=ROOT) {
@@ -20,6 +21,12 @@ cpSync(join(ROOT,"target/playground-runtime"),join(output,"playground/runtime"),
 const landing = join(output,"playground/index.html");
 const html=readFileSync(landing,"utf8");
 if(!html.includes("<!-- playground-runtime -->")) throw Error("Playground entry missing");
-writeFileSync(landing,html.replace("<!-- playground-runtime -->", '<script type="module" src="runtime/catalogue.js"></script>'));
+// One mark for the scripts of the Playground, so that a browser never joins files of two versions.
+const runtime = (name) => join(output,"playground/runtime",name);
+const contents = Buffer.concat(["catalogue.js","workbench.js","playground-workbench.html"].map(name => readFileSync(runtime(name))));
+const workbench = readFileSync(runtime("playground-workbench.html"),"utf8");
+if(!workbench.includes('src="./workbench.js"')) throw Error("Workbench entry missing");
+writeFileSync(runtime("playground-workbench.html"),workbench.replace('src="./workbench.js"',`src="${addressWithVersion("./workbench.js",contents)}"`));
+writeFileSync(landing,html.replace("<!-- playground-runtime -->", `<script type="module" src="${addressWithVersion("runtime/catalogue.js",contents)}"></script>`));
 for (const path of ["catalogue.js","playground-workbench.html"]) readFileSync(join(output,"playground/runtime",path));
 console.log("Website and browser runtime staged.");

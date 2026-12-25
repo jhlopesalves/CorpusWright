@@ -7,18 +7,18 @@
   <title>CorpusWright Playground</title>
 </head>
 <body>
-  <div id="app">
-    <header class="frame-bar">
+  <div id="app" inert>
+    <header class="frame-bar" tabindex="-1">
       <div class="frame-bar-content">
         <a class="frame-mark playground-mark" href="/CorpusWright/" target="_top" aria-label="CorpusWright Home"><img src="/icoico.png" alt="" width="26" height="26"><span class="frame-name">CorpusWright</span></a>
-        <button id="playground-close" class="frame-project" type="button" aria-pressed="true" title="Close Playground">Playground</button>
+        <button id="playground-close" class="frame-project" type="button" title="Close Playground">Playground</button>
         <div class="app-menu-anchor">
           <button class="frame-project" id="app-menu-button" type="button" aria-expanded="false" aria-controls="app-menu"><span id="app-menu-project">Corpus</span></button>
           <div id="app-menu" class="app-menu" hidden></div>
         </div>
         <div id="scope-anchor" class="app-menu-anchor scope-anchor" hidden>
           <button id="scope-button" class="frame-project frame-scope" type="button" aria-expanded="false" aria-controls="scope-menu" aria-describedby="scope-note"><span>Whole corpus</span></button>
-          <span id="scope-note" hidden>Texts described in Words and Search</span><div id="scope-menu" class="app-menu" hidden></div>
+          <span id="scope-note" hidden>Texts described in Words, Search and N-grams</span><div id="scope-menu" class="app-menu" hidden></div>
         </div>
         <nav id="view-navigation" class="frame-views" aria-label="Views">
           <button class="frame-view" type="button" data-view="corpus" aria-controls="corpus-view" disabled>Corpus</button>
@@ -26,7 +26,7 @@
           <button class="frame-view" type="button" data-view="words" aria-controls="words-view" disabled>Words</button>
           <span class="frame-divider" aria-hidden="true"></span>
           <button class="frame-view" type="button" data-view="search" aria-controls="search-view" disabled>Search</button>
-          <button class="frame-view frame-view-planned" type="button" disabled>N-grams <small>Planned</small></button>
+          <button class="frame-view" type="button" data-view="ngrams" aria-controls="ngrams-view" disabled>N-grams</button>
           <span class="frame-divider" aria-hidden="true"></span>
           <button class="frame-view frame-view-planned" type="button" disabled>Export <small>Planned</small></button>
         </nav>
@@ -40,6 +40,7 @@
       <section id="corpus-view" class="corpus-view" aria-label="Corpus"></section>
       <section id="words-view" class="corpus-view words-view hidden" aria-label="Words"></section>
       <section id="search-view" class="corpus-view search-view hidden" aria-label="Search"></section>
+      <section id="ngrams-view" class="corpus-view ngrams-view hidden" aria-label="N-grams"></section>
     </main>
     <footer id="status-bar" role="status">Loading</footer>
     <aside id="settings" role="dialog" aria-labelledby="settings-title" hidden>
@@ -51,6 +52,14 @@
       <div id="settings-body" role="tabpanel" aria-labelledby="settings-appearance"></div>
     </aside>
     <dialog id="playground-text" aria-labelledby="playground-text-title"><header><h2 id="playground-text-title"></h2><button type="button" aria-label="Close text">Close</button></header><p id="playground-text-credit"></p><article class="corpus-text" tabindex="0"></article></dialog>
+  </div>
+  <div id="playground-cover">
+    <div>
+      <h1 tabindex="-1"></h1>
+      <p id="playground-cover-description"></p>
+      <progress max="1" aria-labelledby="playground-cover-status"></progress>
+      <p class="cover-foot"><span id="playground-cover-status" role="status">Loading</span> <button type="button">Cancel</button></p>
+    </div>
   </div>
   <script type="module" src="/src/playground/workbench.ts"></script>
 </body>

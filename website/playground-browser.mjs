@@ -49,7 +49,7 @@ async function opened(page) {
 }
 async function landing(page) {
   await page.goto(address);
-  await page.locator(".playground-card button[data-corpus]").first().waitFor();
+  await page.locator(".corpus-item button[data-corpus]").first().waitFor();
 }
 async function enter(page, corpus, keyboard=false) {
   const start = now();
@@ -57,7 +57,7 @@ async function enter(page, corpus, keyboard=false) {
   if (keyboard) { await trigger.focus(); await trigger.press("Enter"); }
   else await trigger.click();
   await opened(page);
-  assert.equal(await frame(page).locator("#playground-close").getAttribute("aria-pressed"),"true");
+  await frame(page).locator("#playground-cover").waitFor({state:"hidden"});
   assert.equal(await frame(page).locator("#playground-close").innerText(),"Playground");
   await frame(page).locator("#status-bar").filter({hasText:corpus.analysis.tokens.toLocaleString("en-GB")}).waitFor({timeout:120000});
   return seconds(start);
@@ -99,6 +99,9 @@ try {
       await landing(page);
       assert.equal(await page.locator("button[data-corpus]").count(),corpora.length);
       assert.ok(!requests.some(url => /\.wasm|\.zip|workbench\.html/.test(url)));
+      const about=page.locator(".corpus-name").first();
+      await about.click();
+      await page.locator(".corpus-details:not([hidden]) tfoot").filter({hasText:"Whole corpus"}).waitFor();
       if(engine==="chromium") {
         await shot(page,"catalogue-light-1440");
         await page.locator(".theme").click();
@@ -153,9 +156,9 @@ try {
         await f.locator(".lines-list").focus();
         // Keyboard selection opens the adjoining reader, which credits its source.
         await f.locator(".lines-list").press("Enter");
-        await f.locator(".search-reader:not([hidden]) article:not([aria-busy])").waitFor({timeout:60000});
+        await f.locator("#search-view .search-reader:not([hidden]) article:not([aria-busy])").waitFor({timeout:60000});
         await page.keyboard.press("Escape");
-        await f.locator(".search-reader").waitFor({state:"hidden"});
+        await f.locator("#search-view .search-reader").waitFor({state:"hidden"});
         const collStart=now();
         await f.getByRole("tab",{name:"Collocates"}).click();
         await f.getByRole("button",{name:"Save SVG: collocates"}).waitFor({timeout:120000});
@@ -171,6 +174,24 @@ try {
         const exported = await readFile(await saved.path(), "utf8");
         assert.match(exported, /<svg[\s>]/);
         assert.ok(exported.includes("</svg>"));
+        // Compact lemmas are independent of the full Words annotation.
+        if(corpus.analysis.lemmas) {
+          const since=requests.length;
+          await f.locator('[data-view="ngrams"]').click();
+          const field=f.getByRole("textbox",{name:"Phrases"});
+          await field.fill(corpus.language==="pt"?"[ser]":"[be]");
+          await field.press("Enter");
+          await f.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor({timeout:120000});
+          const compactLegend=await f.locator(".ngrams-legend p").allTextContents();
+          assert.ok(compactLegend[0].includes("occurrences")||compactLegend[0].includes("occurrence"));
+          assert.ok(requests.slice(since).some(url=>url.endsWith(corpus.analysis.lemmas.file)));
+          assert.ok(!requests.slice(since).some(url=>url.endsWith(corpus.analysis.annotation.file)));
+          if(corpus.analysis.datesComparable) {
+            await f.getByRole("tab",{name:"Time",exact:true}).click();
+            await f.getByRole("tab",{name:"Time",selected:true}).waitFor();
+            await f.locator(".ngrams-stage").getByText(/by date of the texts/).waitFor();
+          } else assert.equal(await f.getByRole("tab",{name:"Time",exact:true}).count(),0);
+        }
         await f.locator('[data-view="words"]').click();
         if(engine==="chromium"&&corpus.id==="british-english") {
           await f.locator(".words-table tbody tr").first().waitFor();
@@ -193,7 +214,7 @@ try {
         // The child posts its route to the containing document. Wait for the
         // address to be committed before testing browser history or reloading.
         await page.waitForURL(url => url.hash === dispersionHash);
-        await f.getByRole("tab",{name:"Lines"}).click();
+        await f.getByRole("tab",{name:"Concordance"}).click();
         await page.waitForURL(url => url.hash === linesHash);
         await f.locator(".lines-list .is-node").first().waitFor();
         await page.goBack();
@@ -209,6 +230,38 @@ try {
         await frame(page).locator(".lines-list .is-node").first().waitFor({timeout:120000});
         const searchReload=seconds(reloadStart);
         assert.ok(!requests.slice(beforeReload).some(url=>url.endsWith(corpus.package.file)));
+        // N-grams uses the same real index and the same text choice.
+        const nf=frame(page);
+        await nf.locator('[data-view="ngrams"]').click();
+        const phrases=nf.getByRole("textbox",{name:"Phrases"});
+        await phrases.fill(query+", "+query);
+        await phrases.press("Enter");
+        await nf.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor({timeout:120000});
+        const phraseRows=await nf.locator(".ngrams-legend p").allTextContents();
+        assert.equal(phraseRows.length,2);
+        assert.equal(phraseRows[0],phraseRows[1]);
+        await nf.getByRole("tab",{name:"Dispersion",exact:true}).click();
+        await nf.getByRole("img",{name:"Places of each phrase in the corpus"}).waitFor();
+        const ngramSvg=page.waitForEvent("download");
+        await nf.getByRole("button",{name:"Save SVG",exact:true}).click();
+        assert.match(await readFile(await (await ngramSvg).path(),"utf8"),/<svg[\s>]/);
+        await nf.getByRole("tab",{name:"Concordance",exact:true}).click();
+        await nf.locator(".ngrams-line").first().waitFor();
+        await nf.locator(".ngrams-line").first().click();
+        await nf.locator("#ngrams-view .search-reader:not([hidden]) article:not([aria-busy])").waitFor();
+        await page.keyboard.press("Escape");
+        await nf.locator("#ngrams-view .search-reader").waitFor({state:"hidden"});
+        await nf.locator(".ngrams-help-button").click();
+        await nf.locator(".ngrams-help:not([hidden])").waitFor();
+        await page.keyboard.press("Escape");
+        await nf.locator(".ngrams-help").waitFor({state:"hidden"});
+        await nf.getByRole("tab",{name:"Statistics",exact:true}).click();
+        await nf.locator(".ngrams-scroll table").first().waitFor();
+        await page.setViewportSize({width:390,height:844});
+        await noOverflow(page);
+        await page.setViewportSize({width:1440,height:900});
+        await nf.locator('[data-view="search"]').click();
+        await nf.locator(".lines-list .is-node").first().waitFor();
         const memory=engine==="chromium" ? await page.evaluate(()=>performance.memory?.usedJSHeapSize??null) : null;
         timings.push({engine,corpus:corpus.id,openWithLocalDownload:open,openAfterTransfer,reopen,searchReload,firstSearch,collocates,lemmas,jsHeapBytes:memory,baselineProcessTreeRssBytes:baselineRss,peakProcessTreeRssBytes:peakRss,peakProcessTreeRssIncreaseBytes:peakRss-baselineRss,texts:corpus.analysis.texts,tokens:corpus.analysis.tokens,types:corpus.analysis.types});
         await writeFile(join(output,"timings.json"),JSON.stringify(timings,null,2));
@@ -239,7 +292,8 @@ try {
       }
       diagnostics.length=0;
       await landing(page);
-      await page.locator("#own-language").selectOption("en");
+      await page.getByRole("tab",{name:"Texts from this computer"}).click();
+      await page.locator('[data-own-language="en"]').click();
       await page.locator("#own-files-button:not([disabled])").waitFor({timeout:120000});
       const selected=requests.length;
       await page.locator("#own-files").setInputFiles([
@@ -283,7 +337,119 @@ try {
         await storagePage.unroute("**/"+fixture.package.file);
         await landing(storagePage);
         await enter(storagePage,fixture);
+        if(fixture.analysis.lemmas) {
+          const pattern="**/"+fixture.analysis.lemmas.file;
+          await storagePage.route(pattern, route=>route.fulfill({body:"corrupt"}));
+          const sf=frame(storagePage);
+          await sf.locator('[data-view="ngrams"]').click();
+          const field=sf.getByRole("textbox",{name:"Phrases"});
+          await field.fill("[be], the");await field.press("Enter");
+          const retry=sf.getByRole("button",{name:"Try again",exact:true});
+          await retry.waitFor();
+          await sf.locator(".ngrams-legend p").filter({hasText:/the.*occurrence/}).waitFor();
+          await storagePage.unroute(pattern);
+          await retry.click();
+          await sf.locator(".ngrams-legend p").filter({hasText:/\[be\].*occurrence/}).waitFor();
+          assert.equal(await retry.count(),0);
+          const directHash=`#${fixture.id}/ngrams/${encodeURIComponent("[be], the")}/statistics`;
+          await storagePage.goto(address+directHash);
+          await opened(storagePage);
+          await sf.getByRole("tab",{name:"Statistics",selected:true}).waitFor();
+          await sf.locator(".ngrams-scroll table").first().waitFor();
+        }
         await noStorage.close();
+        const extra=corpora.find(c=>c.id==="fixture-en-extra");
+        if(extra) {
+          const groupContext=await browser.newContext();
+          const groupPage=await groupContext.newPage();
+          await landing(groupPage);await enter(groupPage,fixture);
+          const gf=frame(groupPage);
+          await gf.locator("#app-menu-button").click();
+          assert.equal(await gf.locator("[data-ngram-group]").count(),0);
+          await gf.locator("#app-menu-button").click();
+          await gf.locator('[data-view="ngrams"]').click();
+          const groupField=gf.getByRole("textbox",{name:"Phrases"});
+          await groupField.fill("the");await groupField.press("Enter");
+          await gf.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor();
+          const choose=async language=>{
+            await gf.locator("#app-menu-button").click();
+            await gf.locator(`[data-ngram-group="${language}"]`).click();
+          };
+          // A cancelled transfer leaves the original corpus and its query open.
+          await groupPage.route("**/"+extra.package.file, async route=>{
+            await new Promise(resolve=>setTimeout(resolve,1500));
+            await route.continue().catch(()=>{});
+          });
+          await choose("en");
+          await gf.locator("#playground-cover").getByRole("button",{name:"Cancel",exact:true}).click();
+          await gf.locator("#app-menu-project").filter({hasText:fixture.name}).waitFor();
+          await groupField.waitFor();
+          await groupPage.unroute("**/"+extra.package.file);
+          await choose("en");
+          await gf.locator("#app-menu-project").filter({hasText:"All English corpora"}).waitFor();
+          await gf.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor();
+          await gf.getByRole("tab",{name:"Statistics",exact:true}).click();
+          await gf.getByRole("row",{name:/All corpora/}).waitFor();
+          const total=fixture.analysis.tokens+extra.analysis.tokens;
+          assert.match(await gf.getByRole("row",{name:/All corpora/}).innerText(),new RegExp(total.toLocaleString("en-GB")));
+          assert.equal(await gf.getByRole("tab",{name:"Time",exact:true}).count(),0);
+          await gf.locator("#scope-button").click();
+          await gf.locator('#scope-menu [data-scope="0"]').click();
+          const selected=fixture.analysis.subcorpora[0].tokens+extra.analysis.tokens;
+          await gf.getByRole("row",{name:new RegExp("All corpora.*"+selected.toLocaleString("en-GB"),"s")}).waitFor();
+          await groupField.fill("extra @fixture-en-extra");await groupField.press("Enter");
+          await gf.getByRole("tab",{name:"Concordance",exact:true}).click();
+          await gf.locator(".ngrams-line").first().click();
+          const groupReader=gf.locator("#ngrams-view .search-reader:not([hidden])");
+          await groupReader.locator("article:not([aria-busy])").waitFor();
+          assert.match(await groupReader.locator("header").innerText(),/Invented text from Fixture en extra/);
+          assert.match(await groupReader.locator("article").innerText(),/extra garden|extra fox|extra tree/);
+          await groupPage.keyboard.press("Escape");
+          await groupPage.waitForURL(url=>url.hash.endsWith("/concordance/en"));
+          await gf.locator('[data-view="search"]').click();
+          await gf.locator("#app-menu-project").filter({hasText:fixture.name}).waitFor();
+          // The history has to hold the search before it can be left.
+          await groupPage.waitForURL(url=>url.hash.includes("/search"));
+          await groupPage.goBack();
+          await gf.locator("#app-menu-project").filter({hasText:"All English corpora"}).waitFor();
+          await gf.locator(".ngrams-line").first().waitFor();
+          await choose("pt");
+          await gf.locator("#app-menu-project").filter({hasText:"All Portuguese corpora"}).waitFor();
+          await groupField.fill("café");await groupField.press("Enter");
+          await gf.getByRole("tab",{name:"Statistics",exact:true}).click();
+          await gf.locator(".ngrams-scroll table").first().waitFor();
+          assert.match(await gf.locator(".ngrams-legend").innerText(),/occurrences/);
+          await gf.locator('[data-view="corpus"]').click();
+          await gf.locator("#app-menu-project").filter({hasText:fixture.name}).waitFor();
+          await gf.locator('[data-view="ngrams"]').click();
+          await groupField.fill("the");await groupField.press("Enter");
+          await gf.getByRole("tab",{name:"Statistics",exact:true}).click();
+          await gf.locator(".ngrams-scroll table").first().waitFor();
+          assert.equal(await gf.getByRole("row",{name:/All corpora/}).count(),0);
+          await groupContext.close();
+          // A missing lemma map must not yield partial group counts.
+          const missingContext=await browser.newContext();
+          const missingPage=await missingContext.newPage();
+          await missingPage.route("**/"+extra.analysis.lemmas.file, route=>route.fulfill({body:"corrupt"}));
+          await landing(missingPage);await enter(missingPage,fixture);
+          const mf=frame(missingPage);
+          await mf.locator('[data-view="ngrams"]').click();
+          const mixed=mf.getByRole("textbox",{name:"Phrases"});
+          await mixed.fill("[be], the");await mixed.press("Enter");
+          await mf.locator("#app-menu-button").click();
+          await mf.locator('[data-ngram-group="en"]').click();
+          const again=mf.getByRole("button",{name:"Try again",exact:true});
+          await again.waitFor();
+          await mf.locator(".ngrams-legend p").filter({hasText:/the.*occurrence/}).waitFor();
+          assert.doesNotMatch(await mf.locator(".ngrams-legend p").first().innerText(),/occurrences?/);
+          await mf.getByRole("tab",{name:"Neighbouring words",exact:true}).click();
+          await mf.locator(".ngrams-duo").waitFor();
+          await missingPage.unroute("**/"+extra.analysis.lemmas.file);
+          await again.click();
+          await mf.locator(".ngrams-legend p").filter({hasText:/\[be\].*occurrence/}).waitFor();
+          assert.equal(await again.count(),0);
+          await missingContext.close();
+        }
         const cached=await browser.newContext();
         const first=await cached.newPage(), second=await cached.newPage();
         await Promise.all([landing(first),landing(second)]);
@@ -329,9 +495,9 @@ try {
         await keyboardPage.keyboard.press("Enter");
         await kf.locator(".lines-list .is-node").first().waitFor();
         await keyboardPage.keyboard.press("ArrowDown");
-        await kf.locator(".search-reader:not([hidden]) article:not([aria-busy])").waitFor();
+        await kf.locator("#search-view .search-reader:not([hidden]) article:not([aria-busy])").waitFor();
         await keyboardPage.keyboard.press("Escape");
-        await kf.locator(".search-reader").waitFor({state:"hidden"});
+        await kf.locator("#search-view .search-reader").waitFor({state:"hidden"});
         await kf.locator("#settings-button").click();
         await kf.locator('button[data-setting="contrast"][data-value="high"]').click();
         assert.match(await kf.locator("html").getAttribute("data-theme"),/^high-contrast/);

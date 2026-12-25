@@ -80,6 +80,7 @@ pub fn run() {
         .manage(ExtractionCache::new())
         .manage(PdfPageRangeCache::new())
         .manage(ConcordanceCollocationCache::new())
+        .manage(features::ngrams::commands::NgramsState::new())
         .manage(project::ProjectSourceInventoryState::new())
         .manage(project::suspension::Suspended::default())
         .invoke_handler(tauri::generate_handler![
@@ -104,10 +105,18 @@ pub fn run() {
             features::analysis::commands::compute_corpus_overview_command,
             features::concordance::commands::search_concordance_command,
             features::concordance::commands::cancel_concordance_command,
-            features::concordance::commands::compare_expressions_command,
             features::concordance::commands::query_concordance_collocations_command,
             features::concordance::commands::query_concordance_profile_command,
             features::concordance::commands::expand_concordance_context_command,
+            features::ngrams::commands::parse_ngrams_input_command,
+            features::ngrams::commands::cancel_ngrams_command,
+            features::ngrams::commands::query_ngrams_summary_command,
+            features::ngrams::commands::query_ngrams_places_command,
+            features::ngrams::commands::query_ngrams_neighbours_command,
+            features::ngrams::commands::query_ngrams_forms_command,
+            features::ngrams::commands::query_ngrams_lines_command,
+            features::ngrams::commands::query_ngrams_time_command,
+            features::ngrams::commands::query_ngrams_sequences_command,
             features::analysis::commands::query_corpus_profile_command,
             features::analysis::commands::query_vocabulary_map_command,
             features::analysis::commands::query_document_groups_command,

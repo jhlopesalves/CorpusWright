@@ -1,23 +1,26 @@
 /** The website opens a second entry of the application only when a corpus is chosen. */
-import { type Corpus, mb, number, readCatalogue, resourceUrl } from "./catalogue";
+import { type Corpus, readCatalogue } from "./catalogue";
+import { CorpusList } from "./corpus-list";
 import { stored } from "./storage";
 import { format, initial, parse, type Route } from "./route";
 
-const list=document.getElementById("playground-corpora")!;
 const status=document.getElementById("playground-status")!;
-const EXAMPLES: Record<string, string[]> = {
-  "british-english": ["sort of", "whilst", "rather"],
-  oanc: ["you know"], amalgum: ["you can"], "us-presidents": ["freedom"],
-  carolina: ["por outro lado"], machado: ["olhos"],
-};
+const list=new CorpusList(document.getElementById("playground-corpora")!,{
+  open:id=>{opener=id;location.hash=format(initial(id));},
+  kept:corpus=>stored(corpus.id+":texts",corpus.package),
+});
+// The same mark of the contents as this script, so that both are of one version.
+const workbenchAddress=new URL("./runtime/playground-workbench.html"+new URL(import.meta.url).search,location.href).href;
 let catalogue: Corpus[]=[];
 let frame: HTMLIFrameElement | null=null;
 let current: Route | null=null;
-let opener: HTMLElement | null=null;
+/** The corpus whose button takes the focus back when the corpus is closed. */
+let opener: string | null=null;
 let initialized=false;
 let localReady=false, localActive=false;
 let localRoute=initial("local");
-const localLanguage=document.getElementById("own-language") as HTMLSelectElement;
+let localLanguage="";
+const languageButtons=[...document.querySelectorAll<HTMLButtonElement>("[data-own-language]")];
 const localStatus=document.getElementById("own-status")!;
 const fileButton=document.getElementById("own-files-button") as HTMLButtonElement;
 const folderButton=document.getElementById("own-folder-button") as HTMLButtonElement;
@@ -26,16 +29,19 @@ const folderInput=document.getElementById("own-folder") as HTMLInputElement;
 const drop=document.getElementById("own-drop")!;
 function localButtons(enabled:boolean){fileButton.disabled=folderButton.disabled=!enabled;}
 function prepareLocal(){
-  if(!localLanguage.value)return;
   if(frame)close(false);
   localActive=true;localReady=false;localButtons(false);
   localRoute=initial("local");
   localStatus.textContent="Loading";
-  frame=element("iframe");frame.id="playground-frame";frame.className="is-preparing";frame.title="Texts from this computer";
-  frame.src=new URL("./runtime/playground-workbench.html",location.href).href;
+  frame=element("iframe");frame.id="playground-frame";frame.className="is-own is-preparing";frame.title="Texts from this computer";
+  frame.src=workbenchAddress;
   document.body.append(frame);
 }
-localLanguage.addEventListener("change",()=>{if(localLanguage.value)prepareLocal();else{close(false);localButtons(false);}});
+function chooseLanguage(language:string){
+  localLanguage=language;
+  for(const button of languageButtons)button.setAttribute("aria-pressed",String(button.dataset.ownLanguage===language));
+}
+for(const button of languageButtons)button.addEventListener("click",()=>{prepareLocal();chooseLanguage(button.dataset.ownLanguage!);});
 fileButton.addEventListener("click",()=>filesInput.click());
 folderButton.addEventListener("click",()=>folderInput.click());
 async function localFiles(files: Array<{file:File;name:string}>) {
@@ -51,7 +57,7 @@ async function localFiles(files: Array<{file:File;name:string}>) {
   frame.classList.remove("is-preparing");
   document.body.classList.add("playground-opened");
   current=localRoute;history.pushState(null,"",format(localRoute));
-  frame.contentWindow?.postMessage({kind:"loadLocal",language:localLanguage.value,files:packed,rejected,route:localRoute},location.origin,packed.map(f=>f.bytes));
+  frame.contentWindow?.postMessage({kind:"loadLocal",language:localLanguage,files:packed,rejected,route:localRoute},location.origin,packed.map(f=>f.bytes));
 }
 function fromInput(input:HTMLInputElement){void localFiles(Array.from(input.files??[],file=>({file,name:file.webkitRelativePath||file.name})));input.value="";}
 filesInput.addEventListener("change",()=>fromInput(filesInput));
@@ -76,72 +82,8 @@ function element<K extends keyof HTMLElementTagNameMap>(tag:K, text?:string, cla
   if(className) node.className=className;
   return node;
 }
-function link(text:string,address:string|null):HTMLElement {
-  if(!address)return element("span",text);
-  const a=element("a",text); const url=new URL(address,location.href);
-  if(url.protocol==="https:"||url.protocol==="http:"){a.href=url.href;a.target="_blank";a.rel="noopener noreferrer";}
-  return a;
-}
-function details(item:Corpus):HTMLElement {
-  const d=element("details"), summary=element("summary","Source and licence");
-  const dl=element("dl"); const entry=(key:string,value:Node|string)=>{
-    dl.append(element("dt",key),typeof value==="string"?element("dd",value):element("dd"));
-    if(typeof value!=="string") dl.lastElementChild!.append(value);
-  };
-  entry("Source",link(item.source.name,item.source.address));
-  entry("Licence",link(item.licence.name,item.licence.address));
-  entry("Changes",item.changes); entry("Citation",item.citation);
-  const buttons=element("p",undefined,"playground-links"), copy=element("button","Copy citation");
-  copy.type="button";copy.addEventListener("click",()=>void navigator.clipboard.writeText(item.citation).then(()=>{copy.textContent="Copied";},()=>{}));
-  buttons.append(copy,link("Licence notice",resourceUrl(item.analysis.notice).href),link("Credits of the texts",resourceUrl(item.analysis.credits).href),
-    link("Annotation licence notice",resourceUrl(item.analysis.annotation.notice).href));
-  if(item.id==="oanc") buttons.append(link("OANC agreement",resourceUrl("oanc/AGREEMENT.txt").href));
-  d.append(summary,dl,buttons);return d;
-}
-function card(item:Corpus, max:number):HTMLElement {
-  const article=element("article",undefined,"playground-card");
-  const info=element("div"), name=element("h3",item.name);info.append(name,element("p",item.description));
-  const examples=EXAMPLES[item.id];
-  if(examples){
-    const row=element("p","Examples: ","playground-links");
-    for(const query of examples){
-      const button=element("button",query);
-      button.type="button";
-      button.addEventListener("click",()=>{
-        opener=button;
-        location.hash=format({...initial(item.id),view:"search",query,tab:"lines"});
-      });
-      row.append(button);
-    }
-    info.append(row);
-  }
-  const stats=element("div",undefined,"playground-size");
-  stats.append(element("p",`${number(item.analysis.texts)} texts, ${number(item.analysis.tokens)} tokens, ${number(item.analysis.types)} types`));
-  const strip=element("div",undefined,"playground-strip"), groups=item.analysis.subcorpora,
-    bar=element("div",undefined,"playground-strip-inner");bar.style.setProperty("--strip-width",`${100*item.analysis.tokens/max}%`);
-  for(const group of groups){
-    const part=element("span");part.style.setProperty("--strip-tokens",String(group.tokens));
-    part.title=`${group.name}: ${number(group.tokens)} tokens`;bar.append(part);
-  }
-  strip.setAttribute("role","img");strip.setAttribute("aria-label",groups.map(g=>`${g.name}: ${number(g.tokens)} tokens`).join("; "));
-  strip.append(bar);stats.append(strip);
-  const actions=element("div",undefined,"playground-open");const open=element("button","Open");
-  open.type="button";open.dataset.corpus=item.id;open.addEventListener("click",()=>{opener=open;location.hash=format(initial(item.id));});
-  const size=element("small",`Download: ${mb(item.package.bytes)}`);actions.append(open,size);
-  void stored(item.id+":texts",item.package).then(exists=>{if(exists)size.textContent="In this browser";});
-  article.append(info,stats,actions,details(item));return article;
-}
-function draw():void{
-  const max=Math.max(...catalogue.map(item=>item.analysis.tokens));
-  for(const [language,label] of [["en","English"],["pt","Portuguese"]] as const){
-    const section=element("section",undefined,"playground-language"), heading=element("h2",label),
-      cards=element("div",undefined,"playground-cards");
-    for(const corpus of catalogue.filter(item=>item.language===language))cards.append(card(corpus,max));
-    section.append(heading,cards);list.append(section);
-  }
-}
 function close(restoreFocus=true) {
-  frame?.remove();frame=null;current=null;localReady=false;localActive=false;localButtons(false);document.body.classList.remove("playground-opened");
+  frame?.remove();frame=null;current=null;localReady=false;localActive=false;localButtons(false);chooseLanguage("");document.body.classList.remove("playground-opened");
   try {
     const theme=localStorage.getItem("theme");
     if(theme==="light"||theme==="dark"){
@@ -149,7 +91,7 @@ function close(restoreFocus=true) {
       document.querySelector(".theme")?.setAttribute("aria-pressed",String(theme==="dark"));
     }
   } catch {}
-  if(restoreFocus){opener?.focus();opener=null;}
+  if(restoreFocus&&opener){list.focus(opener);opener=null;}
 }
 function navigate() {
   if(!initialized)return;
@@ -160,7 +102,7 @@ function navigate() {
   if(frame&&current?.id===route.id){current=route;frame.contentWindow?.postMessage({kind:"route",route},location.origin);return;}
   close(false);current=route;status.textContent="";
   frame=element("iframe");frame.id="playground-frame";frame.title=`CorpusWright Playground: ${corpus.name}`;
-  frame.src=new URL("./runtime/playground-workbench.html",location.href).href;
+  frame.src=workbenchAddress;
   document.body.append(frame);document.body.classList.add("playground-opened");
   frame.focus();
 }
@@ -182,13 +124,26 @@ window.addEventListener("message",event=>{
     if(next.id===current.id&&format(next)!==format(current)){current=next;history.pushState(null,"",format(next));}
   }
   if(event.data.kind==="failed"){close();status.textContent="The corpus could not be downloaded. Try again";location.hash="";}
-  if(event.data.kind==="opened"&&!localActive) {
-    const opened=catalogue.find(c=>c.id===current!.id)!;
-    void stored(opened.id+":texts",opened.package).then(exists=>{
-    const button=document.querySelector<HTMLButtonElement>(`button[data-corpus="${opened.id}"]`);
-    if(exists&&button?.nextElementSibling)button.nextElementSibling.textContent="In this browser";
-    });
-  }
 });
 window.addEventListener("pageshow",()=>{if(initialized)navigate();});
-readCatalogue().then(items=>{catalogue=items;draw();initialized=true;status.textContent="";navigate();},()=>{status.textContent="The corpus could not be downloaded. Try again";});
+readCatalogue().then(items=>{catalogue=items;list.show(items);initialized=true;status.textContent="";navigate();},()=>{status.textContent="The corpus could not be downloaded. Try again";});
+
+/** The two tabs of the page: the built-in corpora, and the texts of the visitor. */
+const tabs=[...document.querySelectorAll<HTMLButtonElement>(".playground-tabs [role=tab]")];
+function selectTab(chosen:HTMLButtonElement){
+  for(const tab of tabs){
+    const selected=tab===chosen;
+    tab.setAttribute("aria-selected",String(selected));
+    tab.tabIndex=selected?0:-1;
+    document.getElementById(tab.getAttribute("aria-controls")!)!.hidden=!selected;
+  }
+}
+tabs.forEach((tab,index)=>{
+  tab.addEventListener("click",()=>selectTab(tab));
+  tab.addEventListener("keydown",event=>{
+    if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
+    event.preventDefault();
+    const next=tabs[(index+(event.key==="ArrowRight"?1:tabs.length-1))%tabs.length];
+    selectTab(next);next.focus();
+  });
+});

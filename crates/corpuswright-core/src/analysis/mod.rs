@@ -8,7 +8,6 @@ mod annotation_build;
 mod build;
 mod collocation;
 pub mod commands;
-mod compare;
 pub mod concordance;
 mod corpus_profile;
 mod dispersion_reference;
@@ -17,6 +16,7 @@ mod document_groups;
 mod frequency;
 mod group_frequency;
 mod input;
+pub mod ngrams;
 mod overview;
 mod overview_distribution;
 mod shared;
@@ -57,10 +57,6 @@ pub use collocation::{
     aggregate_concordance_collocations_scan_provider,
     concordance_collocation_aggregation_signature, query_concordance_collocations_documents,
     query_concordance_collocations_from_aggregate,
-};
-pub use compare::{
-    CompareDocumentCell, CompareDocumentRow, CompareError, CompareExpressionSummary,
-    CompareExpressionsQuery, CompareExpressionsResult, compare_expressions,
 };
 pub(crate) use concordance::concordance_key;
 pub use concordance::{
@@ -103,6 +99,21 @@ pub use group_frequency::{
     GroupFrequencyResult, GroupFrequencyRow, query_annotated_group_frequencies,
     query_group_frequencies,
 };
+pub use ngrams::{
+    DEFAULT_MAX_SEQUENCE_CACHE_BYTES, LemmaFamilyIndex, MAX_NGRAMS_GAP_WORDS, MAX_NGRAMS_QUERIES,
+    NgramsBaseQuery, NgramsBreakdownRow, NgramsContrastNeighbour, NgramsCorpusSlice,
+    NgramsDocumentMeta, NgramsFieldSegment, NgramsFormRow, NgramsFormsQuery, NgramsFormsResult,
+    NgramsLemmaMap, NgramsLineFilter, NgramsLineItem, NgramsLineSort, NgramsLinesQuery,
+    NgramsLinesResult, NgramsNeighbourKind, NgramsNeighboursQuery, NgramsNeighboursResult,
+    NgramsPairAssociation, NgramsParsedField, NgramsPlacesQuery, NgramsPlacesResult,
+    NgramsQueryForms, NgramsQuerySummary, NgramsRatePoint, NgramsRatioToFirst, NgramsSegmentRole,
+    NgramsSequenceCache, NgramsSequenceQuery, NgramsSequenceResult, NgramsSequenceRow,
+    NgramsSequenceSort, NgramsShareInterval, NgramsSingleNeighbour, NgramsStripPart,
+    NgramsSummaryResult, NgramsTextProvider, NgramsTimeBin, NgramsTimeQuery, NgramsTimeResult,
+    ParsedNgramsInput, ParsedNgramsQuery, VecDocumentTextProvider, parse_ngrams_input,
+    query_ngrams_forms, query_ngrams_lines, query_ngrams_neighbours, query_ngrams_places,
+    query_ngrams_summary, query_ngrams_time,
+};
 
 pub use overview::{
     CorpusOverview, CorpusOverviewBalance, CorpusOverviewBuild, CorpusOverviewContext,
@@ -124,6 +135,7 @@ pub use overview_distribution::{
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
     query_overview_distribution, query_overview_distribution_evidence,
 };
+pub use shared::StopwordLanguage;
 
 pub use term_forms::{
     FrequencyRowQuery, FrequencyRowSelector, TermForm, TermForms, TermTopDocuments,

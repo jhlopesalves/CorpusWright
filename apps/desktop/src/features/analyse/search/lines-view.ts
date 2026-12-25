@@ -12,7 +12,7 @@ import { picker, segments, type Field } from "../fields";
 import { VirtualRows } from "../virtual-rows";
 import { LINES_PER_PAGE, type LineFilter, type LineKey, type SearchAnswers } from "./asks";
 import { LinePages } from "./line-pages";
-import { contextPieces, nodeText, wordAt, type LineStyle } from "./line-text";
+import { lineColumns, nodeText, wordAt, type LineStyle } from "./line-text";
 import type { Reading } from "./reader";
 
 type Words = "0" | "3" | "5" | "10" | "15";
@@ -286,11 +286,8 @@ export class LinesView {
       keys: this.keys, filter: this.#filter,
       caseSensitive: this.#answers!.question.caseSensitive, words: Number(this.#settings.words),
     };
-    const side = (name: "left" | "right"): HTMLElement => html("span", { class: `is-${name}` },
-      html("span", {}, ...contextPieces(name, line, style).map(({ role, text }) =>
-        role === "plain" ? text : html("em", { class: `is-${role}` }, text))));
     element.classList.toggle("begins-group", this.#beginsGroup(index));
-    element.replaceChildren(side("left"), html("span", { class: "is-node" }, nodeText(line)), side("right"),
+    element.replaceChildren(...lineColumns(line, style),
       html("span", { class: "is-title", title: textTitle(line.sourcePath, line.displayName) }, textTitle(line.sourcePath, fileName(line.displayName))));
   }
 
@@ -339,6 +336,8 @@ export class LinesView {
       const control = this.#places.get(key)!;
       const place = keys.indexOf(key);
       control.setAttribute("aria-pressed", String(place >= 0));
+      if (place >= 0) control.dataset.key = String(place + 1);
+      else delete control.dataset.key;
       control.setAttribute("aria-label", place >= 0 ? `Sort key ${place + 1}: ${spoken}` : spoken);
       control.title = spoken[0].toUpperCase() + spoken.slice(1);
       control.replaceChildren(name, ...(place >= 0 ? [html("b", {}, String(place + 1))] : []));
