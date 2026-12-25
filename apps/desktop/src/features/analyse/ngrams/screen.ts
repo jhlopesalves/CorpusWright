@@ -20,7 +20,8 @@ import { button, html, svg } from "../corpus/markup";
 import { picker, tabs } from "../fields";
 import { saveFigure, figureFile } from "../corpus/save-figure";
 import { Reader, type Reading } from "../search/reader";
-import { bar, colour, dispersion, frequency, number, percent, rate, time } from "./figures";
+import { RATES, rateName, type RateChoice } from "../words/names";
+import { amount, bar, colour, dispersion, frequency, number, percent, rate, rateText, time } from "./figures";
 import { NgramsLines } from "./lines";
 
 export type NgramsTab = "frequency" | "dispersion" | "time" | "neighbours" | "forms" | "concordance" | "statistics" | "sequences";
@@ -50,16 +51,16 @@ const HELP = {
     ["parler @fiction, parler @science", "one subcorpus, or one corpus"],
   ],
 };
-const RATE_METHOD = "Interval: the rate divided and multiplied by exp(1.96 s), where s is its relative standard error. The error comes from the variation between texts, because occurrences in one text are not independent. A phrase without occurrences has no interval.";
+const INTERVAL = "Interval: the occurrences divided and multiplied by exp(1.96 s), where s is their relative standard error. The error comes from the variation between texts, because occurrences in one text are not independent. A phrase without occurrences has no interval.";
 const BOUNDARIES = "A sequence does not cross punctuation. Search crosses it. The lemma of a form is its most frequent lemma in the annotation, for all its occurrences.";
 const METHODS: Record<NgramsTab, string> = {
-  frequency: RATE_METHOD + " For two phrases in the same texts, the interval of the division comes from the ratio of their rates, compared text by text.",
+  frequency: INTERVAL + " Expected: the occurrences that a subcorpus would have if the phrase were spread evenly over the tokens. For two phrases in the same texts, the interval of the division comes from the ratio of their rates, compared text by text.",
   dispersion: "The marks give the places of occurrences in the corpus. The width is the number of tokens. DP compares each text's share of the occurrences with its share of the tokens.",
-  time: "Occurrences per million tokens in each period. Smoothing: the mean of the period and its neighbours, weighted by tokens. Grey bars: tokens of each period. Periods with fewer than 1,500 tokens are left out, and the line stops there.",
+  time: INTERVAL + " Expected: the occurrences that a period would have if the phrase were spread evenly over the tokens. Grey bars: tokens of each period. With a rate, periods with fewer than 1,500 tokens are left out, and smoothing gives the mean of the period and its neighbours, weighted by tokens.",
   neighbours: "Next word: the word beside the phrase, or the end of the sentence. Up to 5: lemmas within five words and the same sentence, without stopwords, counted once for each occurrence of the phrase. The words are chosen by G², the log-likelihood ratio, against equal shares. It orders them; it is not a test of each one. Log ratio: the binary logarithm of the two shares, with 0.5 added to each count. A word in one text only is not shown.",
   forms: "The sequences of words that each query finds.",
   concordance: "The lines are shown in pages, in corpus order or by the three words of the left or right context.",
-  statistics: RATE_METHOD + " Ratio: the rate of the phrase divided by the rate of the first one. Its interval compares the two phrases text by text. MI is the binary logarithm of observed over expected; logDice is 14 plus the binary logarithm of the Dice coefficient. Both are given for two words side by side, and expected assumes that they are independent.",
+  statistics: INTERVAL + " Expected, in a subcorpus: the occurrences that it would have if the phrase were spread evenly over the tokens. Ratio: the rate of the phrase divided by the rate of the first one. Its interval compares the two phrases text by text. MI is the binary logarithm of observed over expected; logDice is 14 plus the binary logarithm of the Dice coefficient. Both are given for two words side by side, and their expected number assumes that they are independent.",
   sequences: "Consecutive words of one text. A sequence does not cross punctuation or the end of a paragraph. DP is Gries's deviation of proportions, not normalised: 0 is an even distribution over the texts, 1 is concentration.",
 };
 
@@ -83,7 +84,8 @@ export interface NgramsActions extends AnalysisStateActions {
 }
 interface Settings {
   tab: NgramsTab;
-  measure: "rate" | "range";
+  measure: "occurrences" | "range";
+  per: RateChoice;
   after: boolean;
   wide: boolean;
   focus: number;
@@ -96,8 +98,8 @@ interface Settings {
   stop: boolean;
   sequenceSort: NgramsSequenceSort;
 }
-const defaults = (): Settings => ({ tab: "frequency", measure: "rate", after: true, wide: true, focus: 0,
-  bars: "share", period: 10, smoothing: 1, sort: "order", length: 3, minimum: 5, stop: false, sequenceSort: "count" });
+const defaults = (): Settings => ({ tab: "frequency", measure: "occurrences", per: "none", after: true, wide: true, focus: 0,
+  bars: "share", period: 10, smoothing: 0, sort: "order", length: 3, minimum: 5, stop: false, sequenceSort: "count" });
 
 type SideFilter = { index: number | null; filter: NgramsLineFilter; title: string };
 type FigureAnswer = NgramsPlacesResult | NgramsTimeResult | NgramsNeighboursResult;
@@ -347,9 +349,13 @@ class NgramsPage {
     this.#view.setAttribute("aria-labelledby", `ngrams-panel-tab-${settings.tab}`);
     const control = <T extends string>(label: string, options: ReadonlyArray<readonly [T,string]>, value: T, change: (value: T) => void): HTMLElement =>
       picker(label, options, value, v => { change(v); void this.#run(); }).element;
+    const ratePicker = (): HTMLElement => control("Rate", RATES, settings.per, v => { settings.per = v; });
     const controls: HTMLElement[] = [];
     switch (settings.tab) {
-      case "frequency": controls.push(control("Measure", [["rate","per million tokens"],["range","share of the texts"]],settings.measure,v=>{settings.measure=v;})); break;
+      case "frequency": controls.push(control("Measure", [["occurrences","occurrences"],["range","share of the texts"]],settings.measure,v=>{settings.measure=v;}));
+        if (settings.measure === "occurrences") controls.push(ratePicker());
+        break;
+      case "statistics": controls.push(ratePicker()); break;
       case "neighbours": {
         const queries = this.#summary?.queries ?? [];
         const active=this.#summary?validQueries(this.#summary):[];
@@ -360,12 +366,12 @@ class NgramsPage {
         if (active.length > 1) controls.push(control("Bars", [["share","share"],["g2","G²"],["ratio","log ratio"]],settings.bars,v=>{settings.bars=v;}));
         break;
       }
-      case "time": controls.push(control("Period", [["5","5 years"],["10","10 years"],["20","20 years"]],String(settings.period),v=>{settings.period=Number(v);}),
-        control("Smoothing", [["0","none"],["1","1 period"],["2","2 periods"]],String(settings.smoothing),v=>{settings.smoothing=Number(v);})); break;
+      case "time": controls.push(control("Period", [["5","5 years"],["10","10 years"],["20","20 years"]],String(settings.period),v=>{settings.period=Number(v);}), ratePicker());
+        if (settings.per !== "none") controls.push(control("Smoothing", [["0","none"],["1","1 period"],["2","2 periods"]],String(settings.smoothing),v=>{settings.smoothing=Number(v);})); break;
       case "concordance": controls.push(control("Sort", [["order","corpus order"],["right","right context"],["left","left context"]],settings.sort,v=>{settings.sort=v;})); break;
       case "sequences": controls.push(control("Length", ["2","3","4","5"].map(n=>[n,`${n} words`]),String(settings.length),v=>{settings.length=Number(v);this.#sequenceOffset=0;}),
         control("Minimum", ["1","2","5","10","20"].map(n=>[n,`${n} texts`]),String(settings.minimum),v=>{settings.minimum=Number(v);this.#sequenceOffset=0;}),
-        control("Stopwords only", [["exclude","exclude"],["retain","retain"]],settings.stop?"retain":"exclude",v=>{settings.stop=v==="retain";this.#sequenceOffset=0;})); break;
+        control("Stopwords only", [["exclude","exclude"],["retain","retain"]],settings.stop?"retain":"exclude",v=>{settings.stop=v==="retain";this.#sequenceOffset=0;}), ratePicker()); break;
     }
     if (isFigure(settings.tab)) controls.push(button("corpus-link", "Save SVG", () => this.#save(), { "aria-label": "Save SVG" }));
     controls.push(button("corpus-link", "Method", () => {
@@ -390,7 +396,7 @@ class NgramsPage {
     if (summary.omittedQueries) this.#legend.append(html("small", {}, `${number(summary.omittedQueries)} further ${summary.omittedQueries === 1 ? "query" : "queries"} not counted.`));
     if (summary.queries.length === 1 && !summary.queries[0].requiresAnnotation) {
       const q = summary.queries[0].stats;
-      this.#legend.append(html("small", {}, `${rate(q.ratePerMillion)} per million tokens${q.dp === null ? "" : `, DP ${q.dp.toFixed(2)}`}`));
+      this.#legend.append(html("small", {}, [plural(q.baseTokens, "token"), rateText(q.ratePerMillion, this.#settings.per), q.dp === null ? "" : `DP ${q.dp.toFixed(2)}`].filter(Boolean).join(", ")));
     }
   }
   #redraw(): void {
@@ -400,9 +406,16 @@ class NgramsPage {
     let drawing: SVGSVGElement | null = null;
     let caption = "";
     switch (this.#settings.tab) {
-      case "frequency": drawing = frequency(summary,width,this.#settings.measure==="rate"); caption = this.#settings.measure==="rate" ? "Occurrences per million tokens, with 95% intervals." : "Texts with the phrase, as a share of the texts."; break;
+      case "frequency": {
+        const { measure, per } = this.#settings;
+        drawing = frequency(summary, width, { of: measure, per });
+        caption = measure === "range" ? "Texts with the phrase, as a share of the texts."
+          : per === "none" ? `Occurrences, with 95% intervals.${summary.rows.length ? ` Upright line: occurrences expected from the tokens of each ${summary.multiCorpus ? "corpus" : "subcorpus"}. The ${summary.multiCorpus ? "corpora are" : "subcorpora are"} on a scale of their own.` : ""}`
+          : `Occurrences ${rateName(per)} tokens, with 95% intervals. The first column gives the occurrences.`;
+        break;
+      }
       case "dispersion": if (this.#data && "series" in this.#data) { drawing=dispersion(summary,this.#data,width); caption="Each mark gives a place in the corpus."; } break;
-      case "time": if(this.#data && "periodYears" in this.#data) { drawing=time(summary,this.#data,width,this.#settings.smoothing); caption=`Occurrences per million tokens, by date of the texts. Grey: tokens of each period.${this.#data.undatedTexts ? ` ${plural(this.#data.undatedTexts, "text")} without a year.` : ""}`; } break;
+      case "time": if(this.#data && "periodYears" in this.#data) { const { per, smoothing } = this.#settings; drawing=time(summary,this.#data,width,smoothing,per); caption=`${per === "none" ? "Occurrences, with 95% intervals, by date of the texts. Broken line: occurrences expected from the tokens of each period." : `Occurrences ${rateName(per)} tokens${smoothing ? "" : ", with 95% intervals"}, by date of the texts.`} Grey: tokens of each period.${this.#data.undatedTexts ? ` ${plural(this.#data.undatedTexts, "text")} without a year.` : ""}`; } break;
     }
     if (!drawing) return;
     this.#drawing = drawing;
@@ -433,19 +446,23 @@ class NgramsPage {
     const queries=summary.queries;
     const more = queries.length>1;
     const pair = queries.some(q=>q.pair);
-    const columns=["Phrase","Occurrences","Per million","95% interval","Texts","Share of texts","DP",
+    const per=this.#settings.per;
+    const base=per==="none"?0:Number(per)/1e6;
+    const columns=["Phrase","Occurrences","95% interval",...(per==="none"?[]:[rateName(per).replace("per","Per"),"95% interval"]),"Texts","Share of texts","DP",
       ...(more?["Ratio to the first","95% interval"]:[]),...(pair?["Expected","MI","logDice"]:[])];
     this.#view.replaceChildren(this.#table(columns,queries.map((q,i)=>{
       const s=q.stats,t=q.ratioToFirst,p=q.pair;
       const invalid=q.requiresAnnotation||q.invalidReason||q.noMatchingSubcorpus;
-      const values=invalid?["","","","","",""]:[number(s.count),rate(s.ratePerMillion),interval(s.lowPerMillion,s.highPerMillion,rate),
-        number(s.texts),percent(s.baseTexts?s.texts/s.baseTexts:0),s.dp===null?"":decimal(s.dp)];
+      const occurrences=(perMillion:number|null)=>perMillion===null?null:s.count*perMillion/s.ratePerMillion;
+      const values=invalid?Array<string>(per==="none"?5:7).fill(""):[number(s.count),interval(occurrences(s.lowPerMillion),occurrences(s.highPerMillion),amount),
+        ...(per==="none"?[]:[rate(s.ratePerMillion*base),interval(s.lowPerMillion,s.highPerMillion,v=>rate(v*base))]),
+        `${number(s.texts)} of ${number(s.baseTexts)}`,percent(s.baseTexts?s.texts/s.baseTexts:0),s.dp===null?"":decimal(s.dp)];
       return [html("span",{style:`color:${colour(i)}`},q.text),...values,
         ...(more?[t?decimal(t.ratio):"",t?interval(t.low,t.high,decimal):""]:[]),...(pair?[p?decimal(p.expected):"",p?decimal(p.mi):"",p?decimal(p.logDice):""]:[])];
     })),html("h3",{class:"ngrams-heading"},`Occurrences by ${summary.multiCorpus?"corpus":"subcorpus"}`),
     this.#table(["","Tokens",...queries.map((q,i)=>html("span",{style:`color:${colour(i)}`},q.text))],[
       ...(summary.multiCorpus?[{name:"All corpora",tokens:summary.rows.reduce((sum,row)=>sum+row.tokens,0),queries:queries.map(q=>q.stats)}]:[]),
-      ...summary.rows].map(row=>[row.name,number(row.tokens),...row.queries.map((q,i)=>validQueries(summary).includes(i)?`${number(q.count)} (${rate(q.ratePerMillion)} per million)`:"")])));
+      ...summary.rows].map(row=>[row.name,number(row.tokens),...row.queries.map((q,i)=>validQueries(summary).includes(i)?q.baseTokens?`${number(q.count)} (${[...(row.name==="All corpora"?[]:[`${amount(summary.queries[i].stats.count*q.baseTokens/summary.queries[i].stats.baseTokens)} expected`]),...(per==="none"?[]:[rateText(q.ratePerMillion,per)])].join(", ")})`.replace(" ()",""):"":"")])));
   }
   #pager(offset:number,total:number,limit:number,change:(value:number)=>void):HTMLElement {
     return html("p",{class:"ngrams-paging",hidden:total<=limit},button("corpus-link","Previous",()=>change(offset-limit),{disabled:offset===0}),
@@ -453,10 +470,11 @@ class NgramsPage {
       button("corpus-link","Next",()=>change(offset+limit),{disabled:offset+limit>=total}));
   }
   #sequences(data:NgramsSequenceResult):void {
+    const per=this.#settings.per;
     const sortable=(key:NgramsSequenceSort,label:string)=>button("corpus-link",label,()=>{this.#settings.sequenceSort=key;this.#sequenceOffset=0;void this.#run();});
-    const table=this.#table(["Sequence",sortable("count","Occurrences"),sortable("texts","Texts"),sortable("dp","DP"),...data.groups],
-      data.rows.map(r=>[button("corpus-link",r.text,()=>this.#set(r.text)),number(r.count),number(r.texts),r.dp===null?"":r.dp.toFixed(2),...r.groupRates.map(v=>v?rate(v):"")]));
-    this.#view.replaceChildren(...(this.#state.group?[html("h3",{class:"ngrams-heading"},this.#state.primary??"")]:[]),table,html("p",{class:"ngrams-caption"},`${plural(data.totalSequences,"sequence")} in ${this.#settings.minimum} texts or more. Subcorpora: occurrences per million tokens.`),
+    const table=this.#table(["Sequence",sortable("count","Occurrences"),sortable("texts","Texts"),sortable("dp","DP"),...data.groups.map((name,g)=>html("span",{class:"ngrams-group"},name,html("small",{},plural(data.groupTokens[g],"token"))))],
+      data.rows.map(r=>[button("corpus-link",r.text,()=>this.#set(r.text)),number(r.count),number(r.texts),r.dp===null?"":r.dp.toFixed(2),...r.groupCounts.map((count,g)=>per==="none"||!count?number(count):`${number(count)} (${rate(count/data.groupTokens[g]*Number(per))})`)]));
+    this.#view.replaceChildren(...(this.#state.group?[html("h3",{class:"ngrams-heading"},this.#state.primary??"")]:[]),table,html("p",{class:"ngrams-caption"},`${plural(data.totalSequences,"sequence")} in ${this.#settings.minimum} texts or more. ${data.groups.length?`Subcorpora: occurrences${per==="none"?"":`, and in brackets ${rateName(per)} tokens`}.`:""}`),
       this.#pager(data.offset,data.totalSequences,data.limit,offset=>{this.#sequenceOffset=offset;void this.#run();}));
   }
   #forms(forms:NgramsQueryForms[]):void {
