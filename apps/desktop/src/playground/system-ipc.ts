@@ -38,7 +38,7 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
     }, 1000);
     return undefined as T;
   }
-  if (command.startsWith("cancel_")) return undefined as T;
+  if (command.startsWith("cancel_") && command !== "cancel_keyness_command") return undefined as T;
   const id = ++next;
   return new Promise<T>((resolve,reject) => {
     requests.set(id,{resolve:value=>resolve(value as T),reject});

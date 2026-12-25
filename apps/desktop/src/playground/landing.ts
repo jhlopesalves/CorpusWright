@@ -121,7 +121,7 @@ window.addEventListener("message",event=>{
   if(event.data.kind==="open") location.hash=format(initial(event.data.id));
   if(event.data.kind==="route"){
     const next=event.data.route as Route;
-    if(next.id===current.id&&format(next)!==format(current)){current=next;history.pushState(null,"",format(next));}
+    if(next.id===current.id&&format(next)!==format(current)){current=next;if(event.data.replace===true)history.replaceState(null,"",format(next));else history.pushState(null,"",format(next));}
   }
   if(event.data.kind==="failed"){close();status.textContent="The corpus could not be downloaded. Try again";location.hash="";}
 });

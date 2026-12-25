@@ -149,3 +149,22 @@ it("shows occurrences first and adds rates without moving the points or changing
   expect(host.querySelector(".key-sub-bar rect.a")).not.toBeNull();
   expect(host.querySelector(".key-sub-bar .key-expected")).not.toBeNull();
 });
+
+it("restores a question, view and chosen word by name, without repeating the same model",async()=>{
+  page.restore({a:"Reports",b:"Letters",view:"table",word:"road"});
+  open();await settle();
+  expect(chosen()).toBe("road");
+  expect(host.querySelector("table.key-table")).not.toBeNull();
+  expect(asked("query_keyness_command").at(-1)?.[1].query.b.ids).toEqual([6,7,8,9,10,11]);
+  const count=asked("query_keyness_command").length;
+  page.restore({a:"Reports",b:"Letters",view:"words",word:"garden"});
+  open();await settle();
+  expect(chosen()).toBe("garden");
+  expect(host.querySelector(".key-poster")).not.toBeNull();
+  expect(asked("query_keyness_command")).toHaveLength(count);
+  page.restore({a:"Reports",b:"Missing",view:"words",word:"road"});
+  open();await settle();
+  expect(chosen()).toBe("garden");
+  expect(host.querySelector(".key-plot-host")?.textContent).toContain("Occurrences in both groups");
+  expect(asked("query_keyness_command").at(-1)?.[1].query.b).toBeNull();
+});

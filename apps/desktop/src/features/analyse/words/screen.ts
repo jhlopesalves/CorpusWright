@@ -45,7 +45,7 @@ export interface WordsScreenActions extends AnalysisStateActions {
   /** Start the annotation, or cancel the one that is running. */
   annotate(): void;
   unitChanged?(unit: WordsTab): void;
-  keynessLocation?(location: KeynessLocation): void;
+  keynessLocation?(location: KeynessLocation, replace?: boolean): void;
 }
 
 const TYPING_MS = 220;
@@ -79,6 +79,7 @@ export class WordsScreen {
   #settings = initialSettings();
   #page: WordsPage | null = null;
   #run: number | null = null;
+  #pendingKeyness: KeynessLocation | null | undefined;
 
   constructor(root: HTMLElement, actions: WordsScreenActions) {
     this.#root = root;
@@ -94,11 +95,20 @@ export class WordsScreen {
     this.#page?.close(); this.#page = null;
     this.#settings = initialSettings();
     this.#run = null;
+    this.#pendingKeyness = undefined;
   }
 
   select(unit: WordsTab): void {
     if (this.#page) this.#page.select(unit);
     else this.#settings.unit = unit;
+  }
+
+  restoreKeyness(location: KeynessLocation | null): void {
+    this.#settings.list.include = location?.include ?? "alphabetic";
+    this.#settings.list.hideStopwords = location?.hideStopwords ?? false;
+    if (this.#page) this.#page.restoreKeyness(location);
+    else this.#pendingKeyness = location;
+    this.select("keyWords");
   }
 
   render(state: WordsScreenState): void {
@@ -115,6 +125,10 @@ export class WordsScreen {
       const page = new WordsPage(this.#root, this.#settings, state, this.#actions);
       this.#states.replace("page", ...page.elements);
       this.#page = page;
+      if (this.#pendingKeyness !== undefined) {
+        page.restoreKeyness(this.#pendingKeyness);
+        this.#pendingKeyness = undefined;
+      }
       this.#run = state.run;
     }
     this.#page.render(state);
@@ -241,6 +255,8 @@ class WordsPage {
   }
 
   select(unit: WordsTab): void { this.#open(unit); }
+
+  restoreKeyness(location: KeynessLocation | null): void { this.#keyness.restore(location); }
 
   close(): void { this.#keyness.close(); this.#scroller.classList.remove("keyness-open"); }
 
