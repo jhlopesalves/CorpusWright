@@ -57,6 +57,14 @@ function commands(language, query, variant) {
     ["query_concordance_collocations_command", { ...common, query: { selection: all, query, language, span: 4, minCooccurrence: 1, minCollocateFrequency: 1, limit: 20 } }],
     ["compare_expressions_command", { ...common, query: { selection, expressions: [query, "café"], offset: 0, limit: 20 } }],
     ["expand_concordance_context_command", { ...common, query: { documentIndex: 0, tokenIndex: 0, nodeTokenLength: 1, windowTokens: 10 } }],
+    ["parse_ngrams_input_command", { input: `${query}, café` }],
+    ["query_ngrams_summary_command", { ...common, query: { input: `${query}, café`, selection: all } }],
+    ["query_ngrams_places_command", { ...common, query: { input: `${query}, café`, selection, bins: 64 } }],
+    ["query_ngrams_neighbours_command", { ...common, query: { input: `${query}, café`, selection: all, after: true, wide: true, focus: 0 } }],
+    ["query_ngrams_forms_command", { ...common, query: { input: `${query}|café`, selection: all, offset: 0, limit: 20 } }],
+    ["query_ngrams_lines_command", { ...common, query: { input: query, selection: all, queryIndex: 0, filter: null, sort: "right", offset: 0, limit: 20 } }],
+    ["query_ngrams_time_command", { ...common, query: { input: query, selection: all, periodYears: 10 } }],
+    ["query_ngrams_sequences_command", { ...common, query: { selection: all, length: 2, minimumTexts: 1, includeStopwordsOnly: true, sort: "count", offset: 0, limit: 20 } }],
   ];
 }
 

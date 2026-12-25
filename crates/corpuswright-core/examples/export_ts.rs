@@ -32,13 +32,21 @@ use corpuswright_core::analysis::{
     FrequencyPage, FrequencyQuery, FrequencyRowQuery, FrequencyRowSelector, FrequencySortKey,
     FrequencySpectrumPoint, FrequencyTermItem, FrequencyTokenClass, GroupFrequencyQuery,
     GroupFrequencyResult, GroupFrequencyRow, LengthHistogramBin, LexFrequencyRow, MattrWitness,
-    MeanVocabularyGrowthPoint, OverviewDistributionBin, OverviewDistributionEvidencePage,
-    OverviewDistributionEvidenceQuery, OverviewDistributionEvidenceRow, OverviewDistributionMetric,
-    OverviewDistributionQuery, OverviewDistributionResult, OverviewDistributionScale,
-    OverviewDistributionWitness, OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint,
-    OverviewQqReference, PosFrequencyRow, ProfileType, ProfileTypeList, RankFrequencyPoint,
-    SortDirection, TermDistributionItem, TermDistributionPage, TermForm, TermForms,
-    TermTopDocuments, UniversalType, VocabularyGrowthPoint, VocabularyMap,
+    MeanVocabularyGrowthPoint, NgramsBaseQuery, NgramsBreakdownRow, NgramsContrastNeighbour,
+    NgramsFieldSegment, NgramsFormRow, NgramsFormsQuery, NgramsFormsResult, NgramsLineFilter,
+    NgramsLineItem, NgramsLineSort, NgramsLinesQuery, NgramsLinesResult, NgramsNeighbourKind,
+    NgramsNeighboursQuery, NgramsNeighboursResult, NgramsPairAssociation, NgramsParsedField,
+    NgramsPlacesQuery, NgramsPlacesResult, NgramsQueryForms, NgramsQuerySummary, NgramsRatePoint,
+    NgramsRatioToFirst, NgramsSegmentRole, NgramsSequenceQuery, NgramsSequenceResult,
+    NgramsSequenceRow, NgramsSequenceSort, NgramsShareInterval, NgramsSingleNeighbour,
+    NgramsStripPart, NgramsSummaryResult, NgramsTimeBin, NgramsTimeQuery, NgramsTimeResult,
+    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
+    OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
+    OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
+    PosFrequencyRow, ProfileType, ProfileTypeList, RankFrequencyPoint, SortDirection,
+    TermDistributionItem, TermDistributionPage, TermForm, TermForms, TermTopDocuments,
+    UniversalType, VocabularyGrowthPoint, VocabularyMap,
 };
 use corpuswright_core::corpus::preview::{
     CombinedPreview, FilePreview, PreviewWarning, PreviewWarningKind,
@@ -1698,6 +1706,249 @@ fn main() {
     );
     export_type::<AnnotationCacheBuildReport>(&out_dir, &[], &[]);
     export_type::<AnnotationCacheBuildError>(&out_dir, &[], &[]);
+
+    export_type::<NgramsSegmentRole>(&out_dir, &[], &[]);
+    export_type::<NgramsFieldSegment>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsSegmentRole",
+            file: "NgramsSegmentRole",
+        }],
+        &[],
+    );
+    export_type::<NgramsParsedField>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsFieldSegment",
+            file: "NgramsFieldSegment",
+        }],
+        &[],
+    );
+    export_type::<NgramsNeighbourKind>(&out_dir, &[], &[]);
+    export_type::<NgramsRatePoint>(&out_dir, &[], &[]);
+    export_type::<NgramsRatioToFirst>(&out_dir, &[], &[]);
+    export_type::<NgramsShareInterval>(&out_dir, &[], &[]);
+    export_type::<NgramsPairAssociation>(&out_dir, &[], &[]);
+    export_type::<NgramsQuerySummary>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "NgramsRatePoint",
+                file: "NgramsRatePoint",
+            },
+            TypeImport {
+                name: "NgramsRatioToFirst",
+                file: "NgramsRatioToFirst",
+            },
+            TypeImport {
+                name: "NgramsPairAssociation",
+                file: "NgramsPairAssociation",
+            },
+        ],
+        &[],
+    );
+    export_type::<NgramsBreakdownRow>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsRatePoint",
+            file: "NgramsRatePoint",
+        }],
+        &[],
+    );
+    export_type::<NgramsBaseQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<NgramsSummaryResult>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "NgramsFieldSegment",
+                file: "NgramsFieldSegment",
+            },
+            TypeImport {
+                name: "NgramsQuerySummary",
+                file: "NgramsQuerySummary",
+            },
+            TypeImport {
+                name: "NgramsShareInterval",
+                file: "NgramsShareInterval",
+            },
+            TypeImport {
+                name: "NgramsBreakdownRow",
+                file: "NgramsBreakdownRow",
+            },
+        ],
+        &[],
+    );
+    export_type::<NgramsPlacesQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<NgramsStripPart>(&out_dir, &[], &[]);
+    export_type::<NgramsPlacesResult>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsStripPart",
+            file: "NgramsStripPart",
+        }],
+        &[],
+    );
+    export_type::<NgramsNeighboursQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<NgramsSingleNeighbour>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsNeighbourKind",
+            file: "NgramsNeighbourKind",
+        }],
+        &[],
+    );
+    export_type::<NgramsContrastNeighbour>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsNeighbourKind",
+            file: "NgramsNeighbourKind",
+        }],
+        &[],
+    );
+    export_type::<NgramsNeighboursResult>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "NgramsSingleNeighbour",
+                file: "NgramsSingleNeighbour",
+            },
+            TypeImport {
+                name: "NgramsContrastNeighbour",
+                file: "NgramsContrastNeighbour",
+            },
+        ],
+        &[],
+    );
+    export_type::<NgramsFormsQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<NgramsFormRow>(&out_dir, &[], &[]);
+    export_type::<NgramsQueryForms>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsFormRow",
+            file: "NgramsFormRow",
+        }],
+        &[],
+    );
+    export_type::<NgramsFormsResult>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsQueryForms",
+            file: "NgramsQueryForms",
+        }],
+        &[],
+    );
+    export_type::<NgramsLineSort>(&out_dir, &[], &[]);
+    export_type::<NgramsLineFilter>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsNeighbourKind",
+            file: "NgramsNeighbourKind",
+        }],
+        &[],
+    );
+    export_type::<NgramsLinesQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "AnalysisDocumentSelection",
+                file: "AnalysisDocumentSelection",
+            },
+            TypeImport {
+                name: "NgramsLineFilter",
+                file: "NgramsLineFilter",
+            },
+            TypeImport {
+                name: "NgramsLineSort",
+                file: "NgramsLineSort",
+            },
+        ],
+        &[],
+    );
+    export_type::<NgramsLineItem>(
+        &out_dir,
+        &[TypeImport {
+            name: "ConcordanceRow",
+            file: "ConcordanceRow",
+        }],
+        &[],
+    );
+    export_type::<NgramsLinesResult>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsLineItem",
+            file: "NgramsLineItem",
+        }],
+        &[],
+    );
+    export_type::<NgramsTimeQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<NgramsTimeBin>(&out_dir, &[], &[]);
+    export_type::<NgramsTimeResult>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsTimeBin",
+            file: "NgramsTimeBin",
+        }],
+        &[],
+    );
+    export_type::<NgramsSequenceSort>(&out_dir, &[], &[]);
+    export_type::<NgramsSequenceQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "AnalysisDocumentSelection",
+                file: "AnalysisDocumentSelection",
+            },
+            TypeImport {
+                name: "NgramsSequenceSort",
+                file: "NgramsSequenceSort",
+            },
+        ],
+        &[],
+    );
+    export_type::<NgramsSequenceRow>(&out_dir, &[], &[]);
+    export_type::<NgramsSequenceResult>(
+        &out_dir,
+        &[TypeImport {
+            name: "NgramsSequenceRow",
+            file: "NgramsSequenceRow",
+        }],
+        &[],
+    );
 
     eprintln!("Done.");
 }

@@ -14,6 +14,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Component, PathBuf};
+use std::sync::Arc;
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -21,6 +22,7 @@ use wasm_bindgen::prelude::*;
 struct Source {
     record: DocumentRecord,
     original: CacheEntry,
+    credit: Option<corpuswright_core::playground::TextCredit>,
 }
 impl Source {
     fn resolve(&self, config: &CleaningConfig) -> AnalysisInputResolution {
@@ -63,6 +65,8 @@ pub struct Workspace {
         ConcordanceCollocationAggregationSignature,
         ConcordanceCollocationAggregate,
     )>,
+    ngrams_sequence_cache: NgramsSequenceCache,
+    ngrams_lemmas: Option<Arc<NgramsLemmaMap>>,
 }
 
 fn argument<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T, String> {
@@ -86,6 +90,8 @@ impl Workspace {
             corpus_version: None,
             package_sha: None,
             collocations: None,
+            ngrams_sequence_cache: NgramsSequenceCache::new(),
+            ngrams_lemmas: None,
         })
     }
 
@@ -124,11 +130,14 @@ impl Workspace {
                 page_count: None,
                 page_texts: None,
             },
+            credit: None,
         });
         self.corpus = None;
         self.documents.clear();
         self.search = ConcordanceSearchContext::default();
         self.collocations = None;
+        self.ngrams_sequence_cache.clear();
+        self.ngrams_lemmas = None;
         Ok(())
     }
 
@@ -192,6 +201,7 @@ impl Workspace {
             .texts
             .into_iter()
             .map(|text| {
+                let credit = text.credit.clone();
                 credits.push(text.credit);
                 Source {
                     record: text.record,
@@ -201,6 +211,7 @@ impl Workspace {
                         page_count: None,
                         page_texts: None,
                     },
+                    credit: Some(credit),
                 }
             })
             .collect();
@@ -213,6 +224,8 @@ impl Workspace {
             corpus_version: None,
             package_sha: Some(package.sha256),
             collocations: None,
+            ngrams_sequence_cache: NgramsSequenceCache::new(),
+            ngrams_lemmas: None,
         };
         Ok(json!({"corpus": package.metadata, "credits": credits}))
     }
@@ -313,6 +326,7 @@ impl Workspace {
         self.corpus_version = Some(request.corpus_version);
         self.search = ConcordanceSearchContext::default();
         self.collocations = None;
+        self.ngrams_sequence_cache.clear();
         let overview = value(corpus.overview())?;
         self.corpus = Some(corpus);
         Ok(overview)
@@ -322,7 +336,18 @@ impl Workspace {
         if name == "build_analysis_corpus_command" {
             return self.build(argument(args, "request")?, built_at.into());
         }
-        if name == "cancel_analysis_build_command" || name == "cancel_concordance_command" {
+        if name == "parse_ngrams_input_command" {
+            let input: String = argument(args, "input")?;
+            let parsed = parse_ngrams_input(&input);
+            return value(NgramsParsedField {
+                segments: parsed.segments,
+                omitted_queries: parsed.omitted_queries,
+            });
+        }
+        if name == "cancel_analysis_build_command"
+            || name == "cancel_concordance_command"
+            || name == "cancel_ngrams_command"
+        {
             return Ok(Value::Null);
         }
         if name == "get_analysis_build_status_command" {
@@ -351,8 +376,16 @@ impl Workspace {
         let resolve = |index: usize| documents.get(index).cloned();
         match name {
             "prepare_concordance_index" => {
+                let lang_code = self.language.code();
                 self.search
-                    .index_for_provider(documents.len(), &tokens, &cancellation, resolve, |_| {})
+                    .index_for_provider_with_languages(
+                        documents.len(),
+                        &tokens,
+                        &cancellation,
+                        resolve,
+                        |_| Some(lang_code),
+                        |_| {},
+                    )
                     .map_err(|error| error.to_string())?;
                 Ok(Value::Null)
             }
@@ -488,6 +521,101 @@ impl Workspace {
                     &self.collocations.as_ref().expect("aggregate exists").1,
                     &query,
                 ))
+            }
+            "query_ngrams_summary_command"
+            | "query_ngrams_places_command"
+            | "query_ngrams_neighbours_command"
+            | "query_ngrams_forms_command"
+            | "query_ngrams_lines_command"
+            | "query_ngrams_time_command"
+            | "query_ngrams_sequences_command" => {
+                let lang_code = self.language.code();
+                let (index, _) = self
+                    .search
+                    .index_for_provider_with_languages(
+                        documents.len(),
+                        &tokens,
+                        &cancellation,
+                        resolve,
+                        |_| Some(lang_code),
+                        |_| {},
+                    )
+                    .map_err(|error| error.to_string())?;
+                let stop_lang = StopwordLanguage::from_subtag(Some(lang_code));
+                let provider: Arc<dyn NgramsTextProvider> =
+                    Arc::new(VecDocumentTextProvider(Arc::new(documents.to_vec())));
+                let credits_by_path: HashMap<&str, &corpuswright_core::playground::TextCredit> =
+                    self.sources
+                        .iter()
+                        .filter_map(|source| {
+                            source
+                                .credit
+                                .as_ref()
+                                .map(|credit| (credit.file.as_str(), credit))
+                        })
+                        .collect();
+                let mut subcorpus_labels = HashMap::new();
+                let mut title_labels = HashMap::new();
+                let mut doc_dates = HashMap::new();
+                let mut has_credits = false;
+                for doc in documents {
+                    if let Some(credit) = credits_by_path.get(doc.source_path.as_str()) {
+                        has_credits = true;
+                        if !credit.subcorpus.is_empty() {
+                            subcorpus_labels.insert(doc.document_index, credit.subcorpus.clone());
+                        }
+                        if !credit.title.is_empty() {
+                            title_labels.insert(doc.document_index, credit.title.clone());
+                        }
+                        doc_dates.insert(
+                            doc.document_index,
+                            NgramsCorpusSlice::parse_year(&credit.date),
+                        );
+                    }
+                }
+                let slice = NgramsCorpusSlice::from_analysis_and_index(
+                    self.package_sha
+                        .clone()
+                        .unwrap_or_else(|| corpus.documents_signature().to_string()),
+                    String::new(),
+                    stop_lang,
+                    corpus,
+                    &index,
+                    has_credits.then_some(&subcorpus_labels),
+                    has_credits.then_some(&title_labels),
+                    has_credits.then_some(&doc_dates),
+                    false,
+                    self.ngrams_lemmas.clone(),
+                    provider,
+                );
+                let slices = [slice];
+                match name {
+                    "query_ngrams_summary_command" => {
+                        value(query_ngrams_summary(&slices, &argument(args, "query")?))
+                    }
+                    "query_ngrams_places_command" => {
+                        value(query_ngrams_places(&slices, &argument(args, "query")?))
+                    }
+                    "query_ngrams_neighbours_command" => {
+                        value(query_ngrams_neighbours(&slices, &argument(args, "query")?))
+                    }
+                    "query_ngrams_forms_command" => {
+                        value(query_ngrams_forms(&slices, &argument(args, "query")?))
+                    }
+                    "query_ngrams_lines_command" => value(query_ngrams_lines(
+                        &slices,
+                        &argument(args, "query")?,
+                        &tokens,
+                    )),
+                    "query_ngrams_time_command" => {
+                        value(query_ngrams_time(&slices, &argument(args, "query")?))
+                    }
+                    "query_ngrams_sequences_command" => value(
+                        self.ngrams_sequence_cache
+                            .query(&slices[0], &argument(args, "query")?),
+                    ),
+                    _ => unreachable!(),
+                }
             }
             _ => Err(format!("Command unavailable: {name}")),
         }

@@ -1,0 +1,1 @@
+export type NgramsRatePoint = { count: number, texts: number, baseTexts: number, baseTokens: number, ratePerMillion: number, lowPerMillion: number | null, highPerMillion: number | null, dp: number | null, };
