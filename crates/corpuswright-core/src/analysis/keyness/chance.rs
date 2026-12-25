@@ -148,64 +148,116 @@ fn shuffled_evidence(word: &Word, split: &Split<'_>, base: &model::Baseline) -> 
     ))
 }
 
-fn shuffles(
-    prepared: &Prepared,
-    cancel: &CancellationToken,
-) -> Result<KeynessChanceResult, String> {
-    let na = prepared.a.iter().filter(|v| **v).count();
-    let mut deal = Deal::new(prepared.ids.len(), na);
-    let total_tokens = prepared.lengths.iter().sum::<f64>();
-    let word_bands: Vec<_> = prepared
-        .words
-        .iter()
-        .map(|w| band(w.total as f64 / total_tokens * 1e6))
-        .collect();
-    let mut band_sizes = [0; BANDS];
-    for &idx in word_bands.iter().flatten() {
-        band_sizes[idx] += 1;
-    }
-    let mut observations: [Vec<f64>; BANDS] =
-        std::array::from_fn(|i| Vec::with_capacity(band_sizes[i] * SHUFFLES));
-    let mut false_keys = Vec::with_capacity(WHOLE_TESTS);
-    let all = model::Exposure::new(&prepared.lengths);
-    let fit = |word: &Word| {
-        if cancel.is_cancelled() {
-            Err("Key words request was cancelled.".to_string())
-        } else {
-            Ok(model::baseline(&all, &word.cells, word.total))
-        }
-    };
-    #[cfg(not(target_arch = "wasm32"))]
-    let fitted: Result<Vec<_>, _> = {
-        use rayon::prelude::*;
-        prepared.words.par_iter().map(fit).collect()
-    };
-    #[cfg(target_arch = "wasm32")]
-    let fitted: Result<Vec<_>, _> = prepared.words.iter().map(fit).collect();
-    let fitted = fitted?;
+/// The same permutation calculation, resumable between bounded batches of words.
+pub struct KeynessChanceWork {
+    prepared: Prepared,
+    deal: Deal,
+    word_bands: Vec<Option<usize>>,
+    band_sizes: [usize; BANDS],
+    observations: [Vec<f64>; BANDS],
+    false_keys: Vec<usize>,
+    fitted: Vec<model::Baseline>,
+    assignment: Vec<bool>,
+    p: Vec<f64>,
+    iteration: usize,
+    offset: usize,
+}
 
-    for iteration in 0..SHUFFLES {
+impl KeynessChanceWork {
+    pub fn new(
+        corpus: &AnalysisCorpus,
+        query: &KeynessQuery,
+        cancel: &CancellationToken,
+    ) -> Result<Self, String> {
+        let prepared = Prepared::new(corpus, query, cancel)?;
+        let na = prepared.a.iter().filter(|v| **v).count();
+        let deal = Deal::new(prepared.ids.len(), na);
+        let total_tokens = prepared.lengths.iter().sum::<f64>();
+        let word_bands: Vec<_> = prepared
+            .words
+            .iter()
+            .map(|w| band(w.total as f64 / total_tokens * 1e6))
+            .collect();
+        let mut band_sizes = [0; BANDS];
+        for &idx in word_bands.iter().flatten() {
+            band_sizes[idx] += 1;
+        }
+        let observations = std::array::from_fn(|i| Vec::with_capacity(band_sizes[i] * SHUFFLES));
+        let capacity = prepared.words.len();
+        Ok(Self {
+            prepared,
+            deal,
+            word_bands,
+            band_sizes,
+            observations,
+            false_keys: Vec::with_capacity(WHOLE_TESTS),
+            fitted: Vec::with_capacity(capacity),
+            assignment: Vec::new(),
+            p: Vec::with_capacity(capacity),
+            iteration: 0,
+            offset: 0,
+        })
+    }
+
+    /// Fit or evaluate at most `limit` words. Return the complete result only once.
+    pub fn step(
+        &mut self,
+        limit: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Option<KeynessChanceResult>, String> {
         if cancel.is_cancelled() {
             return Err("Key words request was cancelled.".into());
         }
-        let assignment = deal.next();
-        let split = Split::new(&prepared.lengths, &assignment);
+        if self.iteration == SHUFFLES {
+            return Err("The Key words shuffles have finished.".into());
+        }
+        let words = &self.prepared.words;
+        let limit = limit.max(1);
+        if self.fitted.len() < words.len() {
+            let start = self.fitted.len();
+            let end = start.saturating_add(limit).min(words.len());
+            let all = model::Exposure::new(&self.prepared.lengths);
+            let fit = |word: &Word| {
+                if cancel.is_cancelled() {
+                    Err("Key words request was cancelled.".to_string())
+                } else {
+                    Ok(model::baseline(&all, &word.cells, word.total))
+                }
+            };
+            #[cfg(not(target_arch = "wasm32"))]
+            let fitted: Result<Vec<_>, _> = {
+                use rayon::prelude::*;
+                words[start..end].par_iter().map(fit).collect()
+            };
+            #[cfg(target_arch = "wasm32")]
+            let fitted: Result<Vec<_>, _> = words[start..end].iter().map(fit).collect();
+            self.fitted.extend(fitted?);
+            return Ok(None);
+        }
+        if self.offset == 0 {
+            self.assignment = self.deal.next();
+        }
+        let split = Split::new(&self.prepared.lengths, &self.assignment);
         if split.a.tokens == 0 || split.b.tokens == 0 {
             return Err("A shuffled group has no tokens.".into());
         }
-        for (word, idx) in prepared.words.iter().zip(&word_bands) {
-            if let Some(i) = idx.filter(|i| band_sizes[*i] >= 6) {
+        let end = self.offset.saturating_add(limit).min(words.len());
+        for (word, idx) in words[self.offset..end]
+            .iter()
+            .zip(&self.word_bands[self.offset..end])
+        {
+            if let Some(i) = idx.filter(|i| self.band_sizes[*i] >= 6) {
                 let ca = word
                     .cells
                     .iter()
-                    .filter(|c| assignment[c.text])
+                    .filter(|c| self.assignment[c.text])
                     .map(|c| c.count)
                     .sum();
-                observations[i]
+                self.observations[i]
                     .push(plot_ratio(ca, word.total - ca, split.a.tokens, split.b.tokens).abs());
             }
         }
-        if iteration < WHOLE_TESTS {
+        if self.iteration < WHOLE_TESTS {
             let evaluate = |(word, base): (&Word, &model::Baseline)| {
                 if cancel.is_cancelled() {
                     Err("Key words request was cancelled.".to_string())
@@ -216,23 +268,55 @@ fn shuffles(
             #[cfg(not(target_arch = "wasm32"))]
             let p: Result<Vec<_>, _> = {
                 use rayon::prelude::*;
-                prepared
-                    .words
+                words[self.offset..end]
                     .par_iter()
-                    .zip(&fitted)
+                    .zip(&self.fitted[self.offset..end])
                     .map(evaluate)
                     .collect()
             };
             #[cfg(target_arch = "wasm32")]
-            let p: Result<Vec<_>, _> = prepared.words.iter().zip(&fitted).map(evaluate).collect();
-            false_keys.push(
-                model::adjust(&p?)
-                    .iter()
-                    .filter(|&&p| p < KEY_THRESHOLD)
-                    .count(),
-            );
+            let p: Result<Vec<_>, _> = words[self.offset..end]
+                .iter()
+                .zip(&self.fitted[self.offset..end])
+                .map(evaluate)
+                .collect();
+            self.p.extend(p?);
+        }
+        self.offset = end;
+        if end == words.len() {
+            if self.iteration < WHOLE_TESTS {
+                self.false_keys.push(
+                    model::adjust(&self.p)
+                        .iter()
+                        .filter(|&&p| p < KEY_THRESHOLD)
+                        .count(),
+                );
+                self.p.clear();
+            }
+            self.iteration += 1;
+            self.offset = 0;
+        }
+        if self.iteration == SHUFFLES {
+            Ok(Some(finish(
+                std::mem::take(&mut self.observations),
+                std::mem::take(&mut self.false_keys),
+            )))
+        } else {
+            Ok(None)
         }
     }
+
+    /// Whole-model fits are expensive; subsequent shuffles only compute ratios.
+    pub fn browser_batch(&self) -> usize {
+        if self.iteration < WHOLE_TESTS {
+            256
+        } else {
+            usize::MAX
+        }
+    }
+}
+
+fn finish(observations: [Vec<f64>; BANDS], false_keys: Vec<usize>) -> KeynessChanceResult {
     let mut bands: Vec<_> = observations
         .into_iter()
         .enumerate()
@@ -256,11 +340,11 @@ fn shuffles(
         b.q95 = lo;
         b.q99 = hi;
     }
-    Ok(KeynessChanceResult {
+    KeynessChanceResult {
         bands,
         key_words_by_chance: false_keys,
         shuffles: SHUFFLES,
-    })
+    }
 }
 
 /// Run the slower comparison-wide permutation analysis separately from the first answer.
@@ -269,7 +353,12 @@ pub fn query_keyness_chance(
     query: &KeynessQuery,
     cancel: &CancellationToken,
 ) -> Result<KeynessChanceResult, String> {
-    shuffles(&Prepared::new(corpus, query, cancel)?, cancel)
+    let mut work = KeynessChanceWork::new(corpus, query, cancel)?;
+    loop {
+        if let Some(answer) = work.step(usize::MAX, cancel)? {
+            return Ok(answer);
+        }
+    }
 }
 
 pub(super) fn word_shuffle(

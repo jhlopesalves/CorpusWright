@@ -3,7 +3,9 @@
 mod chance;
 mod model;
 
-pub use chance::{KeynessBand, KeynessChanceResult, KeynessShuffleResult, query_keyness_chance};
+pub use chance::{
+    KeynessBand, KeynessChanceResult, KeynessChanceWork, KeynessShuffleResult, query_keyness_chance,
+};
 mod shrink;
 
 use super::build::{AnalysisCorpus, AnalysisDocumentSelection};
@@ -845,6 +847,21 @@ mod tests {
             chance,
             query_keyness_chance(&corpus, &query, &cancel).unwrap()
         );
+        let mut stepped = KeynessChanceWork::new(&corpus, &query, &cancel).unwrap();
+        let mut steps = 0;
+        let incremental = loop {
+            steps += 1;
+            if let Some(result) = stepped.step(2, &cancel).unwrap() {
+                break result;
+            }
+        };
+        assert!(steps > 300);
+        assert_eq!(incremental, chance);
+        let mut stopped = KeynessChanceWork::new(&corpus, &query, &cancel).unwrap();
+        assert_eq!(stopped.step(1, &cancel).unwrap(), None);
+        let stop = CancellationToken::new();
+        stop.cancel();
+        assert!(stopped.step(1, &stop).is_err());
         let overlapping = KeynessQuery {
             b: Some(query.a.clone()),
             ..query.clone()

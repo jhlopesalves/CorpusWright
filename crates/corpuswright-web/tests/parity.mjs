@@ -175,6 +175,19 @@ for (const fixture of fixtures) {
     }
     assert.ok("ok" in expected[index], `${command}: native rejected ${JSON.stringify(expected[index])}`);
     compare(actual, expected[index], `${fixture.language}: ${command}`);
+    if (command === "query_keyness_chance_command") {
+      const ask = (name, input) => JSON.parse(workspace.command(name, JSON.stringify(input), "2026-12-24T00:00:00Z"));
+      ask("begin_keyness_chance", args);
+      assert.equal(ask("step_keyness_chance", {}), null);
+      ask("cancel_keyness_command", {});
+      assert.throws(() => ask("step_keyness_chance", {}));
+      ask("begin_keyness_chance", args);
+      let answer = null, steps = 0;
+      while (answer === null && steps++ < 100_000) answer = ask("step_keyness_chance", {});
+      assert.ok(steps >= 300 && answer !== null);
+      assert.deepEqual(answer, actual.ok);
+      assert.throws(() => ask("step_keyness_chance", {}));
+    }
   }
   console.log(`${fixture.language}: ${fixture.texts.length} texts, ${fixture.commands.length} whole command responses agree`);
   console.log(JSON.stringify(expected[0].ok.totals));
