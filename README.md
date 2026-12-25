@@ -65,11 +65,16 @@ Text length, vocabulary, frequency and dispersion of the whole corpus, and the s
 
 ### Words
 
-Frequency list by word, lemma, part of speech or stem, with range, Gries's DP and the occurrences in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.
+Frequency list by word, lemma, part of speech or stem, with range, Gries's DP and the occurrences in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese. The key words of one group of texts against another are given with the ratio of their rates, its 95% interval and their occurrences in every text.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/words-dark.webp">
   <img src="docs/assets/pictures/words-light.webp" width="100%" alt="The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and occurrences by subcorpus.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/keywords-dark.webp">
+  <img src="docs/assets/pictures/keywords-light.webp" width="100%" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.">
 </picture>
 
 ### Search
@@ -101,6 +106,7 @@ Up to six words or phrases compared by frequency, with 95% confidence intervals,
 | Dispersion | Unnormalised deviation of proportions | Gries, 2008; Lijffijt & Gries, 2012 |
 | Lexical diversity | Moving-average type-token ratio and measure of textual lexical diversity | Covington & McFall, 2010; McCarthy & Jarvis, 2010 |
 | Collocation | Association within a context window | Evert, 2008; Hardie, 2014 |
+| Key words | Negative binomial likelihood ratio between two groups of texts, and ratio of rates, observed or shrunken | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
 | N-grams | Confidence intervals from the variation between texts, and association between adjacent words | Evert, 2006; Williams, 2000; Rychlý, 2008 |
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |
 | Vocabulary | Frequency spectrum, rank and frequency, and vocabulary growth over all orders of the texts | Baayen, 2001; Clauset, Shalizi & Newman, 2009; Colwell, Mao & Chang, 2004 |

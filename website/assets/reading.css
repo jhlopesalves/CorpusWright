@@ -138,6 +138,10 @@
 .text .shot {
   margin-top: 32px;
 }
+
+.text .shot + p {
+  margin-top: 1.6rem;
+}
 .text code {
   font:
     500 0.82em/1.5 ui-monospace,

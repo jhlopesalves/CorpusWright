@@ -36,6 +36,7 @@
           [
             "corpus-profile",
             "frequency-list",
+            "key-words",
             "concordance",
             "collocates",
             "dispersion-by-text",
@@ -62,7 +63,8 @@
         "collocates": "Collocates",
         "dispersion-by-text": "Dispersion by text",
         "phrases": "Phrases",
-        "recurrent-sequences": "Recurrent sequences"
+        "recurrent-sequences": "Recurrent sequences",
+        "key-words": "Key words"
       },
       "formerNames": {
         "build-from-source": "source-build"
@@ -91,7 +93,8 @@
             "dispersion",
             "concentration",
             "collocation",
-            "n-grams"
+            "n-grams",
+            "keyness"
           ]
         ],
         [
