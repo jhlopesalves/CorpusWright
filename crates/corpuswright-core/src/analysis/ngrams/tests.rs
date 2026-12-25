@@ -71,107 +71,107 @@ fn english_lemmas() -> BTreeMap<String, String> {
 fn sentence_breaks_respect_en_pt_fr_abbreviations_decimals_quotes_and_paragraphs() {
     // English
     assert_eq!(
-        classify_token_break(". ", "Mr", StopwordLanguage::English),
+        classify_token_break(". ", "Mr", "word", StopwordLanguage::English),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "Dr", StopwordLanguage::English),
+        classify_token_break(". ", "Dr", "word", StopwordLanguage::English),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "Prof", StopwordLanguage::English),
+        classify_token_break(". ", "Prof", "word", StopwordLanguage::English),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "etc", StopwordLanguage::English),
+        classify_token_break(". ", "etc", "word", StopwordLanguage::English),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break("., ", "etc", StopwordLanguage::English),
+        classify_token_break("., ", "etc", "word", StopwordLanguage::English),
         TokenBreak::Punctuation
     );
     assert_eq!(
-        classify_token_break(". ", "J", StopwordLanguage::English),
+        classify_token_break(". ", "J", "word", StopwordLanguage::English),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(".", "3", StopwordLanguage::English),
+        classify_token_break(".", "3", "word", StopwordLanguage::English),
         TokenBreak::Punctuation
     );
     assert_eq!(
-        classify_token_break(".", "example", StopwordLanguage::English),
+        classify_token_break(".", "example", "word", StopwordLanguage::English),
         TokenBreak::Punctuation
     );
     assert_eq!(
-        classify_token_break(".” ", "said", StopwordLanguage::English),
+        classify_token_break(".” ", "said", "word", StopwordLanguage::English),
         TokenBreak::Sentence
     );
     assert_eq!(
-        classify_token_break("... ", "wait", StopwordLanguage::English),
+        classify_token_break("... ", "wait", "word", StopwordLanguage::English),
         TokenBreak::Sentence
     );
     assert_eq!(
-        classify_token_break("… ", "wait", StopwordLanguage::English),
+        classify_token_break("… ", "wait", "word", StopwordLanguage::English),
         TokenBreak::Sentence
     );
     assert_eq!(
-        classify_token_break("\n\n", "heading", StopwordLanguage::English),
+        classify_token_break("\n\n", "heading", "word", StopwordLanguage::English),
         TokenBreak::Sentence
     );
     assert_eq!(
-        classify_token_break("\n  \t \n", "heading", StopwordLanguage::English),
+        classify_token_break("\n  \t \n", "heading", "word", StopwordLanguage::English),
         TokenBreak::Sentence
     );
     assert_eq!(
-        classify_token_break("\n", "line", StopwordLanguage::English),
+        classify_token_break("\n", "line", "word", StopwordLanguage::English),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(" - ", "one", StopwordLanguage::English),
+        classify_token_break(" - ", "one", "word", StopwordLanguage::English),
         TokenBreak::Punctuation
     );
     assert_eq!(
-        classify_token_break("-", "well", StopwordLanguage::English),
+        classify_token_break("-", "well", "word", StopwordLanguage::English),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(" — ", "one", StopwordLanguage::English),
+        classify_token_break(" — ", "one", "word", StopwordLanguage::English),
         TokenBreak::Punctuation
     );
     assert_eq!(
-        classify_token_break(", ", "one", StopwordLanguage::English),
+        classify_token_break(", ", "one", "word", StopwordLanguage::English),
         TokenBreak::Punctuation
     );
 
     // Portuguese
     assert_eq!(
-        classify_token_break(". ", "Sr", StopwordLanguage::Portuguese),
+        classify_token_break(". ", "Sr", "word", StopwordLanguage::Portuguese),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "Sra", StopwordLanguage::Portuguese),
+        classify_token_break(". ", "Sra", "word", StopwordLanguage::Portuguese),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "V", StopwordLanguage::Portuguese),
+        classify_token_break(". ", "V", "word", StopwordLanguage::Portuguese),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "casa", StopwordLanguage::Portuguese),
+        classify_token_break(". ", "casa", "word", StopwordLanguage::Portuguese),
         TokenBreak::Sentence
     );
 
     // French
     assert_eq!(
-        classify_token_break(". ", "M", StopwordLanguage::French),
+        classify_token_break(". ", "M", "word", StopwordLanguage::French),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "Mme", StopwordLanguage::French),
+        classify_token_break(". ", "Mme", "word", StopwordLanguage::French),
         TokenBreak::Nothing
     );
     assert_eq!(
-        classify_token_break(". ", "maison", StopwordLanguage::French),
+        classify_token_break(". ", "maison", "word", StopwordLanguage::French),
         TokenBreak::Sentence
     );
 }
@@ -684,4 +684,38 @@ fn filtered_lines_mark_the_neighbour_word() {
     for item in &lines.rows {
         assert_eq!(item.marked_tokens, ["child", "children"]);
     }
+}
+
+#[test]
+fn english_no_ends_a_sentence_unless_a_number_follows() {
+    let slices = [build_test_slice(
+        "test",
+        "Test",
+        StopwordLanguage::English,
+        &[(
+            "a.txt",
+            "",
+            "No. I do not know. No. 5 is missing. no. really.",
+            None,
+        )],
+        None,
+        false,
+    )];
+    let result = query_ngrams_summary(
+        &slices,
+        &NgramsBaseQuery {
+            input: "no ., . i, no 5, . 5, . really".to_string(),
+            selection: all_docs(),
+        },
+    );
+    let counts: Vec<_> = result.queries.iter().map(|q| q.stats.count).collect();
+    assert_eq!(counts, [2, 1, 1, 0, 1]);
+    assert_eq!(
+        classify_token_break(". ", "No", "5", StopwordLanguage::English),
+        TokenBreak::Nothing
+    );
+    assert_eq!(
+        classify_token_break(". ", "No", "I", StopwordLanguage::English),
+        TokenBreak::Sentence
+    );
 }

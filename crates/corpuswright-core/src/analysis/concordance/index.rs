@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 /// Increment when the layout of the store or the rule of the keys changes: the store holds keys.
-pub const INDEX_SCHEMA_VERSION: u32 = 6;
+pub const INDEX_SCHEMA_VERSION: u32 = 7;
 pub const SURFACE_INDEX_CACHE_FILE_VERSION: u32 = 3;
 
 const SURFACE_INDEX_CACHE_MAGIC: &[u8; 8] = b"CWIIDX02";
@@ -83,6 +83,7 @@ fn has_spaced_hyphen(gap: &str) -> bool {
 pub(crate) fn classify_token_break(
     gap: &str,
     prev_surface: &str,
+    next_surface: &str,
     language: StopwordLanguage,
 ) -> TokenBreak {
     if gap == " " || gap == "-" {
@@ -97,8 +98,14 @@ pub(crate) fn classify_token_break(
     }
     if gap.contains('.') && gap != "." {
         let rest_after_abbr_dot = if let Some(rest) = gap.strip_prefix('.') {
-            (is_single_letter(prev_surface) || abbreviation_matches(prev_surface, language))
-                .then_some(rest)
+            let abbreviation = if language == StopwordLanguage::English
+                && prev_surface.eq_ignore_ascii_case("no")
+            {
+                !next_surface.is_empty() && next_surface.chars().all(char::is_numeric)
+            } else {
+                abbreviation_matches(prev_surface, language)
+            };
+            (is_single_letter(prev_surface) || abbreviation).then_some(rest)
         } else {
             None
         };
@@ -642,7 +649,7 @@ impl SurfaceIndexBuilder {
                 if let Some((prev_start, prev_end, prev_pos)) = prev_word {
                     let gap = &document.prepared_text[prev_end..token.byte_start];
                     let prev_surface = &document.prepared_text[prev_start..prev_end];
-                    let brk = classify_token_break(gap, prev_surface, stopword_lang);
+                    let brk = classify_token_break(gap, prev_surface, token.surface, stopword_lang);
                     if brk != TokenBreak::Nothing {
                         self.store.set_token_break(prev_pos, brk);
                     }
