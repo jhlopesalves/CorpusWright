@@ -174,6 +174,24 @@ try {
         const exported = await readFile(await saved.path(), "utf8");
         assert.match(exported, /<svg[\s>]/);
         assert.ok(exported.includes("</svg>"));
+        // Compact lemmas are independent of the full Words annotation.
+        if(corpus.analysis.lemmas) {
+          const since=requests.length;
+          await f.locator('[data-view="ngrams"]').click();
+          const field=f.getByRole("textbox",{name:"Phrases"});
+          await field.fill(corpus.language==="pt"?"[ser]":"[be]");
+          await field.press("Enter");
+          await f.getByRole("img",{name:"Frequency of each phrase in each part of the corpus"}).waitFor({timeout:120000});
+          const compactLegend=await f.locator(".ngrams-legend p").allTextContents();
+          assert.ok(compactLegend[0].includes("occurrences")||compactLegend[0].includes("occurrence"));
+          assert.ok(requests.slice(since).some(url=>url.endsWith(corpus.analysis.lemmas.file)));
+          assert.ok(!requests.slice(since).some(url=>url.endsWith(corpus.analysis.annotation.file)));
+          if(corpus.analysis.datesComparable) {
+            await f.getByRole("tab",{name:"Time",exact:true}).click();
+            await f.getByRole("tab",{name:"Time",selected:true}).waitFor();
+            await f.locator(".ngrams-stage").getByText(/texts without a year/).waitFor();
+          } else assert.equal(await f.getByRole("tab",{name:"Time",exact:true}).count(),0);
+        }
         await f.locator('[data-view="words"]').click();
         if(engine==="chromium"&&corpus.id==="british-english") {
           await f.locator(".words-table tbody tr").first().waitFor();
@@ -319,6 +337,26 @@ try {
         await storagePage.unroute("**/"+fixture.package.file);
         await landing(storagePage);
         await enter(storagePage,fixture);
+        if(fixture.analysis.lemmas) {
+          const pattern="**/"+fixture.analysis.lemmas.file;
+          await storagePage.route(pattern, route=>route.fulfill({body:"corrupt"}));
+          const sf=frame(storagePage);
+          await sf.locator('[data-view="ngrams"]').click();
+          const field=sf.getByRole("textbox",{name:"Phrases"});
+          await field.fill("[be], the");await field.press("Enter");
+          const retry=sf.getByRole("button",{name:"Try again",exact:true});
+          await retry.waitFor();
+          await sf.locator(".ngrams-legend p").filter({hasText:/the.*occurrence/}).waitFor();
+          await storagePage.unroute(pattern);
+          await retry.click();
+          await sf.locator(".ngrams-legend p").filter({hasText:/\[be\].*occurrence/}).waitFor();
+          assert.equal(await retry.count(),0);
+          const directHash=`#${fixture.id}/ngrams/${encodeURIComponent("[be], the")}/statistics`;
+          await storagePage.goto(address+directHash);
+          await opened(storagePage);
+          await sf.getByRole("tab",{name:"Statistics",selected:true}).waitFor();
+          await sf.locator(".ngrams-scroll table").first().waitFor();
+        }
         await noStorage.close();
         const cached=await browser.newContext();
         const first=await cached.newPage(), second=await cached.newPage();

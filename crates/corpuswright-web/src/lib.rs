@@ -67,6 +67,9 @@ pub struct Workspace {
     )>,
     ngrams_sequence_cache: NgramsSequenceCache,
     ngrams_lemmas: Option<Arc<NgramsLemmaMap>>,
+    ngrams_id: String,
+    ngrams_name: String,
+    ngrams_dates_comparable: bool,
     ngrams_slice: Option<NgramsCorpusSlice>,
 }
 
@@ -93,6 +96,9 @@ impl Workspace {
             collocations: None,
             ngrams_sequence_cache: NgramsSequenceCache::new(),
             ngrams_lemmas: None,
+            ngrams_id: String::new(),
+            ngrams_name: String::new(),
+            ngrams_dates_comparable: false,
             ngrams_slice: None,
         })
     }
@@ -140,6 +146,9 @@ impl Workspace {
         self.collocations = None;
         self.ngrams_sequence_cache.clear();
         self.ngrams_lemmas = None;
+        self.ngrams_id.clear();
+        self.ngrams_name.clear();
+        self.ngrams_dates_comparable = false;
         self.ngrams_slice = None;
         Ok(())
     }
@@ -229,9 +238,28 @@ impl Workspace {
             collocations: None,
             ngrams_sequence_cache: NgramsSequenceCache::new(),
             ngrams_lemmas: None,
+            ngrams_id: package.metadata["id"].as_str().unwrap_or_default().into(),
+            ngrams_name: package.metadata["name"].as_str().unwrap_or_default().into(),
+            ngrams_dates_comparable: false,
             ngrams_slice: None,
         };
         Ok(json!({"corpus": package.metadata, "credits": credits}))
+    }
+
+    pub fn set_ngram_dates(&mut self, comparable: bool) {
+        self.ngrams_dates_comparable = self.package_sha.is_some() && comparable;
+        self.ngrams_slice = None;
+    }
+
+    pub fn attach_ngram_lemmas(&mut self, bytes: &[u8]) -> Result<(), String> {
+        if self.package_sha.is_none() {
+            return Err("Lemma lists are available only for built-in corpora.".into());
+        }
+        let raw = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+        self.ngrams_lemmas = Some(Arc::new(NgramsLemmaMap::from_tsv(raw)?));
+        self.ngrams_slice = None;
+        self.ngrams_sequence_cache.clear();
+        Ok(())
     }
 
     pub fn attach_annotation(&mut self, bytes: &[u8]) -> Result<Value, String> {
@@ -578,17 +606,19 @@ impl Workspace {
                         }
                     }
                     self.ngrams_slice = Some(NgramsCorpusSlice::from_analysis_and_index(
-                        self.package_sha
-                            .clone()
-                            .unwrap_or_else(|| corpus.documents_signature().to_string()),
-                        String::new(),
+                        if self.ngrams_id.is_empty() {
+                            corpus.documents_signature().to_string()
+                        } else {
+                            self.ngrams_id.clone()
+                        },
+                        self.ngrams_name.clone(),
                         stop_lang,
                         corpus,
                         &index,
                         has_credits.then_some(&subcorpus_labels),
                         has_credits.then_some(&title_labels),
                         has_credits.then_some(&doc_dates),
-                        false,
+                        self.ngrams_dates_comparable,
                         self.ngrams_lemmas.clone(),
                         provider,
                     ));
@@ -665,6 +695,16 @@ impl BrowserWorkspace {
         self.0
             .load_package(bytes, expected_sha)
             .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn set_ngram_dates(&mut self, comparable: bool) {
+        self.0.set_ngram_dates(comparable);
+    }
+
+    pub fn attach_ngram_lemmas(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        self.0
+            .attach_ngram_lemmas(bytes)
             .map_err(|error| JsValue::from_str(&error))
     }
 

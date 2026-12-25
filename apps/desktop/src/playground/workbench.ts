@@ -18,7 +18,7 @@ import { ScopeControl } from "../features/analyse/scope/control";
 import type { AnnotationScreenState } from "../features/analyse/annotation/control";
 import type { Unit } from "../features/analyse/words/lists";
 import type { Corpus, Credit } from "./catalogue";
-import { mb } from "./catalogue";
+import { mb, readCatalogue } from "./catalogue";
 import { download } from "./storage";
 import { type Route, type View, initial, format } from "./route";
 
@@ -33,6 +33,8 @@ let annot: AnnotationScreenState = {kind:"unavailable"};
 let run = 0;
 let operation: AbortController | null = null;
 let annotating: AbortController | null = null;
+let lemmaDownload: AbortController | null = null;
+let lemmas: "missing" | "loading" | "ready" | "failed" = "missing";
 let allTexts: Promise<TextSize[]> | null = null;
 let changingRoute = false;
 let own = false;
@@ -96,7 +98,7 @@ const searchScreen=new SearchScreen(dom.searchView,{
   location(query,tab){locationChanged({...route,view:"search",query,tab});}
 });
 const ngramsScreen=new NgramsScreen(dom.ngramsView,{
-  build:()=>post({kind:"close"}), annotate:()=>void loadAnnotation(),
+  build:()=>post({kind:"close"}), annotate:()=>void loadLemmas(true),
   location(query,tab){locationChanged({...route,view:"ngrams",query,tab});}
 });
 function render() {
@@ -110,7 +112,35 @@ function render() {
   if(route.view==="corpus") corpusScreen.render({...state(),name,description:item?.description??null,subcorpus:scope.subcorpus,whole:scope.ids===null});
   if(route.view==="words") wordsScreen.render({...state(),run,build:build(),scope,subcorpora,annotation:annot,languages:[language]});
   if(route.view==="search") searchScreen.render({...state(),run,build:build(),scope,subcorpora,project:name});
-  if(route.view==="ngrams") ngramsScreen.render({...state(),run,build:build(),scope,project:name,annotation:annot.kind,local:own});
+  if(route.view==="ngrams") {
+    ngramsScreen.render({...state(),run,build:build(),scope,project:name,
+      annotation:annot.kind==="ready"?"ready":lemmas,local:own,playground:!own,
+      dated:item?.analysis.datesComparable===true});
+    if (ready && lemmas==="missing") void loadLemmas();
+  }
+}
+async function loadLemmas(retry=false) {
+  if(own||!item||!ready||lemmas==="ready"||lemmas==="loading") return;
+  const selected=item;
+  lemmaDownload?.abort(); lemmaDownload=new AbortController();
+  const signal=lemmaDownload.signal;
+  lemmas="loading";render();
+  try {
+    let asset=selected.analysis.lemmas;
+    if(!asset && retry) {
+      const updated=(await readCatalogue()).find(c=>c.id===selected.id&&c.package.sha256===selected.package.sha256);
+      asset=updated?.analysis.lemmas;
+    }
+    if(!asset) throw Error("The lemma list is unavailable.");
+    const compressed=await download(selected.id+":lemmas",asset,signal,()=>{});
+    const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const bytes=await new Response(stream).arrayBuffer();
+    if(bytes.byteLength!==asset.uncompressedBytes) throw Error("Lemma list size does not match.");
+    if(signal.aborted||selected!==item) return;
+    await invoke("attachNgramLemmas",{bytes});
+    if(signal.aborted||selected!==item) return;
+    lemmas="ready";render();
+  } catch { if(!signal.aborted&&selected===item){lemmas="failed";render();} }
 }
 async function loadAnnotation() {
   if(own||!item||!corpus||annot.kind==="ready"||annot.kind==="download") return;
@@ -141,6 +171,7 @@ function applyRoute(next: Route) {
 }
 async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
   operation?.abort(); operation=new AbortController(); const signal=operation.signal;
+  lemmaDownload?.abort(); lemmas="missing";
   own=false;item=selected;name=selected.name;language=selected.language;ready=false;route={...initial(item.id)};
   dom.appMenuProject.textContent=name;
   dom.appMenu.replaceChildren(...catalogue.map(c=>{
@@ -151,7 +182,7 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
     const bytes=await download(item.id+":texts",item.package,signal,(read,total)=>{
       dom.statusBar.textContent=`Download: ${mb(read)} of ${mb(total)}`;post({kind:"progress",read,total});
     });
-    const packageData=await invoke<{credits:Credit[]}>("loadPackage",{bytes,sha256:item.package.sha256});
+    const packageData=await invoke<{credits:Credit[]}>("loadPackage",{bytes,sha256:item.package.sha256,datesComparable:item.analysis.datesComparable===true});
     setTextAttributions(new Map(packageData.credits.map(credit=>[credit.file,credit])));
     corpus=await invoke<CorpusOverview>("build_analysis_corpus_command",{request:{indices:null,corpusVersion:1,buildSignature:item.package.sha256,cleaningConfig:config}});
     if(corpus.documentCount!==item.analysis.texts||corpus.totalTokens!==item.analysis.tokens||corpus.totalTypes!==item.analysis.types) throw Error("Corpus counts differ from its catalogue.");
@@ -189,7 +220,7 @@ initAppearance();initThemeToggle();initAppChrome();initViewNavigation(view=>{if(
 initSettingsPanel({version:"0.1.0",about:false,sample:async()=>null});
 new ScopeControl({anchor:dom.scopeAnchor,button:dom.scopeButton,menu:dom.scopeMenu},choice,texts,message=>{dom.statusBar.textContent=message;});
 choice.onChange(render);
-document.getElementById("playground-close")!.addEventListener("click",()=>{operation?.abort();annotating?.abort();post({kind:"close"});});
+document.getElementById("playground-close")!.addEventListener("click",()=>{operation?.abort();annotating?.abort();lemmaDownload?.abort();post({kind:"close"});});
 document.addEventListener("keydown",event=>{if(!event.defaultPrevented){if(route.view==="search")searchScreen.key(event);else if(route.view==="ngrams"&&ngramsScreen.key(event))event.preventDefault();}});
 window.addEventListener("message",event=>{
   if(event.origin!==location.origin||event.source!==window.parent) return;

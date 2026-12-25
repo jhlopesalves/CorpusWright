@@ -13,6 +13,7 @@ scope.onmessage = async ({ data }) => {
       workspace?.free();
       workspace = new BrowserWorkspace("en");
       answer = JSON.parse(workspace.load_package(new Uint8Array(args.bytes as ArrayBuffer), args.sha256 as string));
+      workspace.set_ngram_dates(args.datesComparable === true);
     } else if (command === "prepareLocal") {
       answer = null;
     } else if (command === "loadFiles") {
@@ -30,6 +31,9 @@ scope.onmessage = async ({ data }) => {
       answer={accepted,rejected};
     } else if (command === "readText") {
       answer = workspace!.read_text(args.path as string);
+    } else if (command === "attachNgramLemmas") {
+      workspace!.attach_ngram_lemmas(new Uint8Array(args.bytes as ArrayBuffer));
+      answer = null;
     } else if (command === "attachAnnotation") {
       answer = JSON.parse(workspace!.attach_annotation(new Uint8Array(args.bytes as ArrayBuffer)));
     } else {

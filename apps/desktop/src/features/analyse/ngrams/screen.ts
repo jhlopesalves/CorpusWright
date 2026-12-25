@@ -71,6 +71,7 @@ export interface NgramsState extends AnalysisScreenState {
   annotation: string;
   dated?: boolean;
   local?: boolean;
+  playground?: boolean;
 }
 export interface NgramsActions extends AnalysisStateActions {
   annotate(): void;
@@ -367,8 +368,8 @@ class NgramsPage {
     this.#legend.classList.toggle("is-many", summary.queries.length > 2);
     this.#legend.replaceChildren(...summary.queries.map((q,i) => html("p", {},
       html("b", { style: `color:${colour(i)}` }, q.text), " ",
-      q.requiresAnnotation ? html("small", {}, this.#state.local ? "Lemmas and parts of speech are available in the desktop application." : "Lemmas require annotation",
-        this.#state.local ? null : button("corpus-link", "Annotate corpus", this.#actions.annotate))
+      q.requiresAnnotation ? html("small", {}, this.#state.local ? "Lemmas and parts of speech are available in the desktop application." : this.#state.playground && this.#state.annotation==="loading" ? "Downloading lemmas" : "Lemmas require annotation",
+        this.#state.local || (this.#state.playground && this.#state.annotation==="loading") ? null : button("corpus-link", this.#state.playground ? "Try again" : "Annotate corpus", this.#actions.annotate))
       : q.noMatchingSubcorpus ? html("small", {}, "No subcorpus with this name")
       : q.invalidReason ? html("small", {}, q.invalidReason)
       : `${number(q.stats.count)} ${q.stats.count === 1 ? "occurrence" : "occurrences"}${summary.queries.length > 2 ? "" : ` in ${number(q.stats.texts)} of ${number(q.stats.baseTexts)} texts`}`)));

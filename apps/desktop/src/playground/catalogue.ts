@@ -21,6 +21,8 @@ export interface Corpus {
     types: number;
     subcorpora: Array<{ name: string; folder?: string; tokens: number; texts: number }>;
     annotation: Resource & { notice: string; uncompressedBytes: number };
+    lemmas?: Resource & { uncompressedBytes: number };
+    datesComparable?: boolean;
     notice: string;
     credits: string;
   };

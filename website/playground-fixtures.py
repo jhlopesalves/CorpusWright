@@ -1,5 +1,6 @@
 """Create exclusively invented corpora for the browser checks."""
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -58,7 +59,7 @@ for language, samples in {
             sample = (original + " ") * 8 + background
             path = f"texts/group-{index}/text.txt"
             archive.writestr(path, sample)
-            writer.writerow([path, f"Group {index}", f"Sample {index}", "", "", "", "CC0", len(sample.split()), "", "Invented text.", ""])
+            writer.writerow([path, f"Group {index}", f"Sample {index}", "", "2020" if language == "en" and index == 0 else "", "", "CC0", len(sample.split()), "", "Invented text.", ""])
         archive.writestr("texts.csv", credit.getvalue())
     (output / "texts.csv").write_text(credit.getvalue(), encoding="utf-8")
     (output / "NOTICE.txt").write_text("Invented texts for tests.", encoding="utf-8")
@@ -67,6 +68,14 @@ for language, samples in {
         analysis = json.loads((Path(temporary) / "analysis.json").read_text())
         annotation = output / "annotation-layer.v2.json.gz"
         annotation.write_bytes((Path(temporary) / annotation.name).read_bytes())
+        raw = Path(temporary) / "annotation.json"
+        raw.write_bytes(gzip.decompress(annotation.read_bytes()))
+        lemmas_raw = Path(temporary) / "ngrams-lemmas.tsv"
+        subprocess.run([str(tool), "playground-lemmas", str(raw), str(lemmas_raw)], check=True)
+        lemmas = output / "ngrams-lemmas.tsv.gz"
+        lemmas.write_bytes(gzip.compress(lemmas_raw.read_bytes(), mtime=0))
+        analysis["lemmas"] = {**resource(lemmas), "uncompressedBytes": lemmas_raw.stat().st_size}
+    analysis["datesComparable"] = language == "en"
     analysis["annotation"].update(resource(annotation), notice=f"{identifier}/NOTICE.txt")
     analysis.update(notice=f"{identifier}/NOTICE.txt", credits=f"{identifier}/texts.csv")
     # Only one of them has the facts of the list, so that a catalogue without them is tested too.
