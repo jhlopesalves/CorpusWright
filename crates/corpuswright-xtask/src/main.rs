@@ -581,6 +581,10 @@ fn preflight() -> Result<()> {
         node(&["scripts/compose-release-body.cjs"]),
     )?;
     run_named(
+        "release matrix regression tests",
+        node(&["--test", "scripts/compose-release-body.test.cjs"]),
+    )?;
+    run_named(
         "public repository policy regression tests",
         node(&["--test", "scripts/check-public-repository-policy.test.cjs"]),
     )?;
