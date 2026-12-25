@@ -90,7 +90,7 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-list-row[aria-pressed=true], .key-table tr[aria-selected=true] td { background: var(--cw-corpus-accent-wash); }
 .key-row-word { font: var(--cw-weight-regular) var(--cw-type-corpus-group-size) var(--cw-font-reading); overflow-wrap: anywhere; min-height: 38px; text-align: left; }
 .key-table-scroll { max-width: 100%; overflow: auto; }
-.key-table { min-width: 900px; }
+.words-table.key-table { min-width: 900px; }
 .key-table th { white-space: normal; }
 .key-table th button { min-height: 38px; height: auto; }
 .key-table td { font-variant-numeric: tabular-nums; text-align: right; }

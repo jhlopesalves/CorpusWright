@@ -42,12 +42,20 @@ describe("Key words",()=>{
           await $(".key-tools").$(`button=${name}`).click();
           await expect($(".key-stage")).toBeDisplayed();
           await expect($(".key-summary h2")).toHaveText("garden");
-          const overflow=await browser.execute(async()=>{
+          const geometry=await browser.execute(async()=>{
             await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
             const pane=document.querySelector("#words-view")!;
-            return Math.max(document.documentElement.scrollWidth-document.documentElement.clientWidth,pane.scrollWidth-pane.clientWidth);
+            const boxes=[...document.querySelector(".frame-bar-content")!.children]
+              .filter(element=>element.getClientRects().length>0).map(element=>element.getBoundingClientRect());
+            const intersects=(a:DOMRect,b:DOMRect)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5
+              && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5;
+            return {
+              pageOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+              paneOverflow:pane.scrollWidth-pane.clientWidth,
+              headerOverlap:boxes.some((a,i)=>boxes.slice(i+1).some(b=>intersects(a,b))),
+            };
           });
-          expect({width,name,overflow}).toEqual({width,name,overflow:0});
+          expect({width,name,...geometry}).toEqual({width,name,pageOverflow:0,paneOverflow:0,headerOverlap:false});
         }
       }
       await $(".key-tools").$("button=Table").click();
