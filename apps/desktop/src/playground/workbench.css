@@ -21,24 +21,30 @@
   --cw-frame-focus: #8fc3ff;
 }
 .playground-mark { color: var(--cw-frame-name); text-decoration: none; }
-#playground-close { flex: 0 0 auto; }
-#playground-close::after { display: none; }
-.frame-bar #playground-close[aria-pressed="true"] {
-  border-radius: 5px;
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--cw-frame-bar) 70%, var(--cw-frame-current-line)),
-    color-mix(in srgb, var(--cw-frame-bar) 82%, var(--cw-frame-current-line)));
-  color: var(--cw-frame-view-active);
-  box-shadow: 0 2px 5px color-mix(in srgb, var(--cw-frame-bar) 70%, transparent);
-}
-[data-theme^="high-contrast"] .frame-bar #playground-close[aria-pressed="true"] {
-  border-radius: 5px;
-  background: transparent;
-  box-shadow: none;
-  text-decoration: underline;
-  text-underline-offset: 5px;
+/* The Playground has one ground, green where a project is navy. */
+[data-surface=playground]:not([data-own-texts=true], [data-theme^=high-contrast]) {
+  --cw-corpus-field: #123c32;
+  --cw-corpus-field-text: #c4dbd4;
+  --cw-corpus-field-placeholder: #9fc2b7;
+  --cw-corpus-field-line: #3a6a60;
+  --cw-corpus-field-accent: #a9dccb;
+  --cw-corpus-map-grid: #28544a;
 }
 .frame-bar:focus { outline: 0; }
+/* The way back to the page of corpora: a name with an arrow, as the menus beside it. */
+.frame-bar #playground-close { flex: 0 0 auto; }
+#playground-close::after { display: none; }
+#playground-close::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 0 2px;
+  border: solid;
+  border-width: 0 0 1.6px 1.6px;
+  transform: rotate(45deg);
+}
+
 /* While a corpus opens. */
 #playground-cover {
   position: fixed;
@@ -103,15 +109,23 @@
 #playground-text { width: min(850px, 95vw); max-height: 88vh; padding: 1.5rem; background: var(--cw-surface); color: var(--cw-text); }
 #playground-text header { display:flex; justify-content:space-between; align-items:start; gap:1rem; }
 #playground-text article { max-height: 58vh; overflow:auto; white-space:pre-wrap; line-height:1.65; }
+/* The way back takes room that a project does not need, so the planned views go sooner. */
+@container frame-bar (max-width: 66rem) {
+  .frame-view-planned, .frame-divider { display: none; }
+}
 @media(max-width:950px) {
-  .frame-bar-content { flex-wrap:wrap; height:auto; overflow:visible; padding:6px 10px; gap:4px; }
-  #view-navigation { width:100%; order:3; justify-content:flex-start; overflow-x:auto; }
+  .frame-bar-content { flex-wrap:wrap; height:auto; padding:6px 10px 0; gap:4px; }
+  /* The views begin a second row, with the settings and the theme at its end. */
+  #view-navigation { flex:1 1 calc(100% - 110px); min-width:0; order:3; justify-content:flex-start; overflow-x:auto; margin-left:0; }
+  #settings-button, #theme-toggle { order:4; }
   #view-navigation .frame-view-planned { display:inline-flex; align-items:center; gap:3px; flex:0 0 auto; }
   .frame-mark .frame-name { display:none; }
-  .frame-bar .frame-project { max-width:130px; }
+  .frame-bar .frame-project { max-width:150px; }
+  .frame-bar #playground-close { max-width:none; }
 }
 @media(max-width:430px) {
-  .frame-bar-content { padding:4px 5px; }
-  #playground-close { font-size:12px; }
-  #app-menu-button { max-width:100px; }
+  .frame-bar-content { padding:4px 5px 0; }
+  .app-menu-anchor { min-width:0; }
+  .frame-bar .frame-project { max-width:104px; }
+  #playground-close::before { margin:0 6px 0 0; }
 }
