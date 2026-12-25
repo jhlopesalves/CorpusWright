@@ -81,7 +81,12 @@ pub struct KeynessChanceResult {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct KeynessShuffleResult {
+    /// Shuffles by ratio, without those that leave a group with no occurrence.
     pub counts: Vec<usize>,
+    /// Shuffles in which the first group has none of the occurrences.
+    pub none_in_a: usize,
+    /// Shuffles in which the first group has all of the occurrences.
+    pub all_in_a: usize,
     pub log2_extent: f64,
     pub observed: f64,
     pub at_least_as_large: usize,
@@ -369,15 +374,22 @@ pub(super) fn word_shuffle(
     let na = prepared.a.iter().filter(|v| **v).count();
     let mut deal = Deal::new(prepared.ids.len(), na);
     let split = Split::new(&prepared.lengths, &prepared.a);
-    let ca = word
+    let observed_a: u64 = word
         .cells
         .iter()
         .filter(|c| prepared.a[c.text])
         .map(|c| c.count)
         .sum();
-    let observed = plot_ratio(ca, word.total - ca, split.a.tokens, split.b.tokens);
+    let observed = plot_ratio(
+        observed_a,
+        word.total - observed_a,
+        split.a.tokens,
+        split.b.tokens,
+    );
     let total: u64 = prepared.lengths.iter().sum::<f64>() as u64;
     let mut values = Vec::with_capacity(WORD_SHUFFLES);
+    let (mut none_in_a, mut all_in_a) = (0, 0);
+    let mut at_least_as_large = 0;
     for _ in 0..WORD_SHUFFLES {
         if cancel.is_cancelled() {
             return Err("Key words request was cancelled.".into());
@@ -399,12 +411,27 @@ pub(super) fn word_shuffle(
             .filter(|c| a[c.text])
             .map(|c| c.count)
             .sum();
-        values.push(plot_ratio(ca, word.total - ca, ta, total - ta));
+        let value = plot_ratio(ca, word.total - ca, ta, total - ta);
+        at_least_as_large += usize::from(value.abs() >= observed.abs() - 1e-9);
+        // Without occurrences in one group there is no ratio, and the shuffle has no place on the scale.
+        if ca == 0 {
+            none_in_a += 1;
+        } else if ca == word.total {
+            all_in_a += 1;
+        } else {
+            values.push(value);
+        }
     }
+    let has_ratio = observed_a > 0 && observed_a < word.total;
+    let smallest = if has_ratio {
+        observed.abs() * 1.12
+    } else {
+        0.0
+    };
     let extent = values
         .iter()
         .map(|v| v.abs())
-        .fold((observed.abs() * 1.12).max(2.2), f64::max);
+        .fold(smallest.max(2.2), f64::max);
     let mut counts = vec![0; HISTOGRAM_BINS];
     for &v in &values {
         let i = (((v + extent) / (2.0 * extent) * HISTOGRAM_BINS as f64).floor() as usize)
@@ -415,10 +442,9 @@ pub(super) fn word_shuffle(
         counts,
         log2_extent: extent,
         observed,
-        at_least_as_large: values
-            .iter()
-            .filter(|v| v.abs() >= observed.abs() - 1e-9)
-            .count(),
+        none_in_a,
+        all_in_a,
+        at_least_as_large,
         shuffles: WORD_SHUFFLES,
     })
 }

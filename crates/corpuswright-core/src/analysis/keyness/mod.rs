@@ -861,7 +861,19 @@ mod tests {
         .unwrap();
         assert_eq!(detail.a.len(), 5);
         assert_eq!(detail.b.len(), 5);
-        assert_eq!(detail.shuffle.counts.iter().sum::<usize>(), 2000);
+        // The word is in five texts of ten. A shuffle has no ratio when those five are dealt together.
+        let shuffle = &detail.shuffle;
+        assert!(shuffle.none_in_a > 0 && shuffle.all_in_a > 0);
+        assert_eq!(
+            shuffle.counts.iter().sum::<usize>() + shuffle.none_in_a + shuffle.all_in_a,
+            2000
+        );
+        assert_eq!(
+            shuffle.at_least_as_large,
+            shuffle.none_in_a + shuffle.all_in_a
+        );
+        // The scale is that of the ratios that exist: at most four of the five texts against one.
+        assert!(shuffle.log2_extent < 3.0);
         let observed: u64 = detail.subcorpora.iter().map(|g| g.occurrences).sum();
         let expected: f64 = detail
             .subcorpora
