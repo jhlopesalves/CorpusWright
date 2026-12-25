@@ -34,10 +34,10 @@
     <section class="function axis words">
       <div>
         <h2>Words</h2>
-        <p>Frequency list by word, lemma, part of speech or stem, with range, Gries&rsquo;s DP and the rate in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.</p>
+        <p>Frequency list by word, lemma, part of speech or stem, with range, Gries&rsquo;s DP and the occurrences in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.</p>
         <ul class="links"><li><a href="#dispersion"><span>Frequency and dispersion</span><small>Methods</small></a></li></ul>
       </div>
-      {{picture words|The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and rate by subcorpus.}}
+      {{picture words|The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and occurrences by subcorpus.}}
     </section>
 
     <section class="function axis search">
@@ -49,17 +49,25 @@
       {{picture search|Concordance of sort of, sorted by left context: 683 occurrences in 113 of 522 texts, most of them in meetings.}}
     </section>
 
+    <section class="function axis ngrams">
+      <div>
+        <h2>N-grams</h2>
+        <p>Up to six words or phrases compared by frequency, with 95% confidence intervals, by dispersion and by neighbouring words. Without a query, the recurrent sequences of two to five words.</p>
+        <ul class="links"><li><a href="#phrases"><span>Phrases</span><small>Guide</small></a></li><li><a href="#n-grams"><span>Intervals and association</span><small>Methods</small></a></li></ul>
+      </div>
+      {{picture ngrams|Kind of and sort of compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens.}}
+    </section>
+
     <section class="function axis">
       <div>
         <h2>Playground</h2>
-        <p>Built-in corpora, open in the browser without an account or an installation. Corpus, Words and Search are those of the desktop application.</p>
+        <p>Built-in corpora, open in the browser without an account or an installation. Corpus, Words, Search and N-grams are those of the desktop application.</p>
         <ul class="links"><li><a href="#playground"><span>Open Playground</span></a></li></ul>
       </div>
       {{picture playground|The Playground with the works of Machado de Assis. Concordance of olhos: 3,965 occurrences in 210 of 246 texts.}}
     </section>
 
     <div class="planned">
-      <section class="axis"><h2>N-grams<small>Planned</small></h2><p>Recurrent sequences of words, by frequency and dispersion.</p></section>
       <section class="axis"><h2>Export<small>Planned</small></h2><p>Frequency lists, collocates and concordance lines, with the record of the analysis.</p></section>
     </div>
   </div>
@@ -79,6 +87,7 @@
       </table>
       <div class="notes">
         <p>Public {{stage}}. Interfaces, project formats and behaviour may change between releases.</p>
+        <p>macOS 10.15 or later, on Apple silicon or Intel. Windows on x64. Ubuntu 22.04 or 24.04 on x86_64.</p>
         <p>The macOS packages are not notarised and the Windows installer is not signed. Both systems may show a warning before the first launch.</p>
         <p>Corpus files are processed on the computer and are not uploaded.</p>
       </div>

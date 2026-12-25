@@ -10,7 +10,6 @@ import { syncDecisionsWithActiveRules } from "../cleaning/finder-decisions";
 import { extractProjectPdfSources, loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
 import { listen } from "../ipc";
 import { extractionActive, pendingExtractionPaths, cancelExtraction } from "../corpus/extraction";
-import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality";
 import { clearProjectSourceSelection, loadProjectSourcesForActiveProject,
   rememberSelectedProjectSource, removeSelectedProjectSources, restorableCount, restoreProjectSources } from "../sources";
 import { Inspection, inventory } from "./inspection";
@@ -339,7 +338,7 @@ export function initPreparation() {
     if (!owner.current) return;
     revision++; scanId++; countId++; queryId++; scanBusy = false;
     await extractProjectPdfSources(paths, ocr ? "force_ocr" : null,
-      ocr ? reader.quality as PdfOcrQuality : state.activeCleaningConfig.pdf_ocr_quality);
+      "Balanced");
   }
 
   async function action(value: string, control?: HTMLElement) {
@@ -427,7 +426,6 @@ export function initPreparation() {
         if (String(config[name as keyof CleaningConfig]) === value) return;
         return apply({ ...config, [name]: name === "extract_html" ? value === "true" : value }, true);
       }
-      case "quality": reader.quality = arg; reader.header(source, texts, false); return;
       case "disable": return apply({ ...config, [field]: false });
       case "drop": return apply({ ...config, remove_patterns: config.remove_patterns.filter((_, n) => n !== i) });
       case "forget": return apply({ ...config, removal_rules: config.removal_rules.filter((_, n) => n !== i) });

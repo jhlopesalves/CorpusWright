@@ -56,19 +56,14 @@ it("saves each stored method and starts extraction outside the dialogue", async 
   const { done, sent } = await extract(sources, () => new Promise<void>(resolve => { finish = resolve; }));
   expect(el("#source-import-title").textContent).toBe("PDF handling");
   expect(el('[data-method="group-ocr_required"]').textContent).toContain("OCR of all pages, stored");
-  button('[data-quality="HighQuality"]').click();
+  expect(document.querySelector("[data-quality]")).toBeNull();
   button("#confirm-source-import-extract-btn").click();
   await vi.waitFor(() => expect(sent()).toMatchObject({
     rootPath: "/project", paths: ["/project/scan.pdf", "/project/plain.pdf"], profileOverride: null, ocrQuality: "Balanced",
   }));
   expect(el<HTMLDialogElement>("#source-import-modal").open).toBe(false);
   expect(el("#prep-extraction").hidden).toBe(false);
-  expect(invoke).toHaveBeenCalledWith("update_project_source_pdf_handling_command", {
-    rootPath: "/project", overrides: [
-      { path: "/project/scan.pdf", pdfProfile: "force_ocr", ocrQuality: "HighQuality" },
-      { path: "/project/plain.pdf", pdfProfile: "standard", ocrQuality: "HighQuality" },
-    ],
-  });
+  expect(invoke.mock.calls.some(([command]) => command === "update_project_source_pdf_handling_command")).toBe(false);
   const count = invoke.mock.calls.filter(([command]) => command === "query_project_sources_command").length;
   emit("pdf-intake-source-ready", { rootPath: "/project", sourcePath: "/project/scan.pdf", failed: false, warnings: 1 });
   await vi.waitFor(() => expect(invoke.mock.calls.filter(([command]) => command === "query_project_sources_command").length).toBeGreaterThan(count));
@@ -134,7 +129,7 @@ it("groups 500 PDFs, changes a group and a file, restores recommendations, and s
   const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
   const sources = Array.from({ length: 500 }, (_, index) =>
     pdf(`text-${index}.pdf`, index < 250 ? "standard" : "force_ocr", index < 250 ? "embedded_text" : "ocr_required"));
-  const done = showPdfDialogue({ candidates: sources, duplicate_count: 2, ignored_count: 1 }, false, "Balanced", "en");
+  const done = showPdfDialogue({ candidates: sources, duplicate_count: 2, ignored_count: 1 }, false);
   expect(el("#source-import-modal .pdf-lead").textContent).toBe("500 files: 500 PDF. Skipped: 2 already in the project, 1 in an unsupported format.");
   expect(document.querySelectorAll(".pdf-file-row")).toHaveLength(2);
   const change = (selector: string, value: string) => {
@@ -142,11 +137,11 @@ it("groups 500 PDFs, changes a group and a file, restores recommendations, and s
     select.dispatchEvent(new Event("change", { bubbles: true }));
   };
   change('[data-method="group-ocr_required"]', "standard");
-  expect(el(".pdf-ocr").hidden).toBe(true);
+  expect(document.querySelector("#pdf-warning")).toBeNull();
   button('[data-group="embedded_text"]').click();
   expect(document.querySelectorAll(".pdf-one")).toHaveLength(250);
   change('[data-method="file-0"]', "force_ocr");
-  expect(el(".pdf-ocr").hidden).toBe(false);
+  expect(document.querySelector("#pdf-warning")).not.toBeNull();
   expect(el('[data-method="group-embedded_text"]').textContent).toContain("Different for each file");
   button("#source-import-reset-pdf-handling").click();
   expect(button("#source-import-reset-pdf-handling").hidden).toBe(true);
@@ -156,33 +151,49 @@ it("groups 500 PDFs, changes a group and a file, restores recommendations, and s
   expect(result?.pdfHandlingOverrides.filter(item => item.pdfProfile === "force_ocr")).toHaveLength(250);
   expect(result?.extractTextNow).toBe(false);
   const textOnly = { ...pdf("text.txt", null), kind: "txt" as const };
-  expect(await showPdfDialogue({ candidates: [textOnly], duplicate_count: 0, ignored_count: 0 }, false, "Balanced", "en"))
+  expect(await showPdfDialogue({ candidates: [textOnly], duplicate_count: 0, ignored_count: 0 }, false))
     .toEqual({ pdfHandlingOverrides: [], extractTextNow: false });
   expect(el<HTMLDialogElement>("#source-import-modal").open).toBe(false);
 });
 
-it.each([["pt", true], ["fr", true], ["en", false], [null, false]] as const)(
-  "warns that OCR loses accents only while a file uses it (%s)", async (language, warned) => {
-    const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
-    const done = showPdfDialogue({ candidates: [pdf("scan.pdf", "force_ocr", "ocr_required")], duplicate_count: 0, ignored_count: 0 },
-      false, "Balanced", language);
-    expect(document.querySelector("#pdf-warning") !== null).toBe(warned);
-    expect(button("#confirm-source-import-extract-btn").getAttribute("aria-describedby")).toBe(warned ? "pdf-warning" : null);
-    const select = el<HTMLSelectElement>('[data-method="group-ocr_required"]');
-    select.value = "no_automatic_ocr";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(document.querySelector("#pdf-warning")).toBeNull();
-    button("#cancel-source-import-btn").click();
-    await done;
-  });
+it("warns about spelling changes only while a file uses OCR", async () => {
+  const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
+  const done = showPdfDialogue({ candidates: [pdf("scan.pdf", "force_ocr", "ocr_required")], duplicate_count: 0, ignored_count: 0 },
+    false);
+  expect(document.querySelector("#pdf-warning")).not.toBeNull();
+  expect(document.querySelector("#pdf-warning")?.textContent).toBe("OCR may replace an old or unusual spelling with a modern one.");
+  expect(button("#confirm-source-import-extract-btn").getAttribute("aria-describedby")).toBe("pdf-warning");
+  const select = el<HTMLSelectElement>('[data-method="group-ocr_required"]');
+  select.value = "no_automatic_ocr";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(document.querySelector("#pdf-warning")).toBeNull();
+  button("#cancel-source-import-btn").click();
+  await done;
+});
 
 it("offers the order by layout only to the files that already have it", async () => {
   const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
   const done = showPdfDialogue({ candidates: [pdf("old.pdf", "layout_heavy", "embedded_text"), pdf("scan.pdf", "force_ocr", "ocr_required")],
-    duplicate_count: 0, ignored_count: 0 }, true, "Balanced", "en");
+    duplicate_count: 0, ignored_count: 0 }, true);
   const offered = (selector: string) => [...el<HTMLSelectElement>(selector).options].map(option => option.value);
   expect(offered('[data-method="group-embedded_text"]')).toContain("layout_heavy");
   expect(offered('[data-method="group-ocr_required"]')).not.toContain("layout_heavy");
   button("#cancel-source-import-btn").click();
   await done;
+});
+
+it("keeps a stored legacy OCR quality unchanged unless its method is changed", async () => {
+  const { showPdfDialogue } = await import("../../src/features/prepare/corpus/pdf-dialog");
+  const source = { ...pdf("legacy.pdf", "force_ocr", "ocr_required"), ocr_quality: "HighQuality" as const };
+  const review = { candidates: [source], duplicate_count: 0, ignored_count: 0 };
+  const done = showPdfDialogue(review, true);
+  expect(document.querySelector("[data-quality]")).toBeNull();
+  button("#confirm-source-import-btn").click();
+  expect(await done).toEqual({ pdfHandlingOverrides: [], extractTextNow: false });
+  const imported = showPdfDialogue(review, false);
+  button("#confirm-source-import-btn").click();
+  expect(await imported).toEqual({
+    pdfHandlingOverrides: [{ path: source.path, pdfProfile: "force_ocr", ocrQuality: "Balanced" }],
+    extractTextNow: false,
+  });
 });

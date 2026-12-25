@@ -166,7 +166,7 @@ export async function registerFilesForActiveProject(selected: string[]): Promise
       return;
     }
 
-    const choice = await showPdfDialogue(review, false, state.activeCleaningConfig.pdf_ocr_quality, project.language);
+    const choice = await showPdfDialogue(review, false);
     if (!choice || state.activeProject !== project) {
       dom.statusBar.textContent = "Source import cancelled.";
       return;
@@ -216,7 +216,7 @@ export async function registerFolderForActiveProject(selected: string): Promise<
       return;
     }
 
-    const choice = await showPdfDialogue(review, false, state.activeCleaningConfig.pdf_ocr_quality, project.language);
+    const choice = await showPdfDialogue(review, false);
     if (!choice || state.activeProject !== project) {
       dom.statusBar.textContent = "Source import cancelled.";
       return;
@@ -271,7 +271,7 @@ export async function openFilesFromPicker(): Promise<void> {
 }
 
 export async function extractProjectPdfSources(paths: string[], profile: ProjectSourcePdfProfile | null = null,
-  quality: PdfOcrQuality = state.activeCleaningConfig.pdf_ocr_quality): Promise<void> {
+  quality: PdfOcrQuality = "Balanced"): Promise<void> {
   const project = state.activeProject;
   if (!project) return;
   await startExtraction(project, paths, effectiveCleaningConfig(), profile, quality, async () => {
@@ -293,7 +293,7 @@ export async function openSourcePdfHandlingDialog(_mode: "re-extract" | "change-
     const audits = await invoke<PdfAuditResult[]>("audit_pdf_files_command", { paths });
     if (state.activeProject !== project) return;
     const choice = await showPdfDialogue({ candidates: selected, duplicate_count: 0, ignored_count: 0 },
-      true, state.activeCleaningConfig.pdf_ocr_quality, project.language, audits);
+      true, audits);
     if (!choice || state.activeProject !== project) {
       dom.statusBar.textContent = "Action cancelled.";
       return;

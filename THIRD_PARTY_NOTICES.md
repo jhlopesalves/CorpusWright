@@ -22,25 +22,13 @@ licences.
   release asset, archive checksum and extracted-library checksum for Windows
   x64, Linux x64, macOS x64 and macOS arm64
 
-## Ocrs pre-trained OCR models
+## Tesseract OCR
 
-- **Component:** Ocrs text-detection and text-recognition RTen models
-- **Source:** `https://github.com/robertknight/ocrs`, release `ocrs-v0.12.2`
-  (commit `2dbc1f840e47d45630ef6060499138bf597a9f65`)
-- **Training source:** `https://github.com/robertknight/ocrs-models`; the model
-  card identifies HierText and synthetic training data
-- **Licence:** Creative Commons Attribution-ShareAlike 4.0 International
-  (CC BY-SA 4.0)
-- **Attribution:** Ocrs pre-trained models by Robert Knight
-- **Detection model SHA-256:**
-  `f15cfb56bd02c4bf478a20343986504a1f01e1665c2b3a0ad66340f054b1b5ca`
-- **Recognition model SHA-256:**
-  `e484866d4cce403175bd8d00b128feb08ab42e208de30e42cd9889d8f1735a6e`
-- **Locations:** `apps/desktop/src-tauri/resources/ocr/text-detection.rten`
-  and `apps/desktop/src-tauri/resources/ocr/text-recognition.rten`
-- **Reproducibility manifest:** `third-party/ocr-models.json` records the
-  authoritative URLs, S3 version identifiers, ETags, sizes, checksums and
-  exact upstream refs
+- **Engine:** [Tesseract 5.5.6](https://github.com/tesseract-ocr/tesseract/tree/5.5.6), Apache-2.0
+- **Image library:** [Leptonica 1.87.0](https://github.com/DanBloomberg/leptonica/tree/1.87.0), BSD-2-Clause; built without optional image codecs
+- **Models:** [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd), Apache-2.0; English, Portuguese and French
+- **Reproducibility manifest:** `third-party/ocr-models.json` records the pinned model revision, sizes and SHA-256 checksums
+- **Package notices:** `ocr/tesseract-notices/` contains the engine, model, library and applicable runtime licence notices.
 
 ## UDPipe Universal Dependencies 2.1 models
 

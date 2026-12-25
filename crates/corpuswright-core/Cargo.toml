@@ -9,7 +9,7 @@ publish = false
 
 [features]
 default = ["native-annotation", "native-extraction"]
-native-extraction = ["dep:lopdf", "dep:pdfium-render", "dep:ocrs", "dep:rten", "dep:rten-tensor", "dep:image", "dep:ndarray", "dep:anyhow", "dep:lingua"]
+native-extraction = ["dep:lopdf", "dep:pdfium-render", "dep:image", "dep:anyhow", "dep:lingua", "dep:dunce"]
 fuzzing = []
 native-annotation = ["dep:udpipe-rs"]
 
@@ -30,11 +30,7 @@ quick-xml = "0.41.0"
 lopdf = { version = "0.42.0", optional = true }
 rayon = { workspace = true }
 pdfium-render = { version = "0.9.1", optional = true }
-ocrs = { version = "0.12.2", optional = true }
-rten = { version = "0.24.0", optional = true }
-rten-tensor = { version = "0.24.0", optional = true }
 image = { version = "0.25.10", optional = true }
-ndarray = { version = "0.17.2", optional = true }
 anyhow = { version = "1.0.103", optional = true }
 ts-rs = "10"
 lingua = { version = "1", default-features = false, features = ["english", "portuguese", "french"], optional = true }
@@ -42,6 +38,9 @@ udpipe-rs = { version = "0.2.0", optional = true }
 similar = "2.7"
 
 tempfile = "3.10"
+
+[target.'cfg(windows)'.dependencies]
+dunce = { version = "1.0.5", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 zip = "9.10.1"

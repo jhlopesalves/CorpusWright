@@ -419,12 +419,20 @@ def add_mixed_fixtures(directory: Path):
             f"Researchers study {subject} with several different methods.\n",
             encoding="utf-8",
         )
-    image = Image.new("L", (1200, 500), 255)
-    draw = ImageDraw.Draw(image)
+    # A one-page scan can finish before WebDriver opens the preceding text.
+    # Use real multipage recognition to exercise progressive reading and
+    # cancellation while the application is still doing work, without sleeps
+    # or a mocked OCR engine.
     font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 40)
-    draw.text((40, 80), "Synthetic scanned text for testing.\nAmber quartz appears on this page.",
-              font=font, fill=0, spacing=20)
-    image.convert("RGB").save(directory / "scanned.pdf", "PDF", resolution=150)
+    pages = []
+    for number in range(1, 25):
+        image = Image.new("RGB", (1200, 500), "white")
+        draw = ImageDraw.Draw(image)
+        draw.text((40, 80), f"Synthetic scanned text for testing.\n"
+                  f"Amber quartz appears on page {number}.", font=font, fill="black", spacing=20)
+        pages.append(image)
+    pages[0].save(directory / "scanned.pdf", "PDF", resolution=150,
+                  save_all=True, append_images=pages[1:])
 
 
 def settings_workflow(window: NativeWindow):

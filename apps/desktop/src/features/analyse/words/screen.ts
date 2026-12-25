@@ -23,7 +23,7 @@ import {
   RATES,
   TYPE_CLASSES,
   UNITS,
-  type RateBase,
+  type RateChoice,
 } from "./names";
 
 export type WordsTab = Unit | "keyWords";
@@ -61,7 +61,7 @@ const PLACEHOLDERS: Record<Unit, string> = {
 interface WordsSettings {
   unit: WordsTab;
   list: ListSettings;
-  per: RateBase;
+  per: RateChoice;
 }
 
 const initialSettings = (): WordsSettings => ({
@@ -69,7 +69,7 @@ const initialSettings = (): WordsSettings => ({
   list: {
     query: "", matchMode: "contains", include: "alphabetic", upos: "", minimum: 1, hideStopwords: false, caseSensitive: false,
   },
-  per: "1000000",
+  per: "none",
 });
 
 export class WordsScreen {
@@ -161,7 +161,7 @@ class WordsPage {
     include: Field<ListSettings["include"]>;
     upos: Field<string>;
     minimum: Field<number>;
-    per: Field<RateBase>;
+    per: Field<RateChoice>;
     stopwords: Field<boolean>;
   };
   readonly #panel = html("div", { id: PANEL, role: "tabpanel", tabindex: -1 });

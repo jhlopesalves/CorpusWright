@@ -163,12 +163,24 @@ pub fn preview_file_with_config(
         let pdf_options =
             PdfExtractionOptions::raw_from_record_and_cleaning_config(record, cleaning_config);
         if let Some(cache) = cache {
-            if let Some(entry) = cache.try_get(record, Some(pdf_options), cleaning_config) {
+            if let Some(entry) = cache
+                .persisted_original(record, cleaning_config)
+                .or_else(|| cache.try_get(record, Some(pdf_options), cleaning_config))
+            {
                 (
                     limit_text(entry.extracted_text, options.max_chars_per_file, false),
                     entry.warnings,
                 )
             } else {
+                if cache.bound_project().is_some()
+                    && pdf_options.text_source
+                        != crate::preparation::cleaning::PdfTextSource::EmbeddedText
+                {
+                    return Err(PreviewError::Io {
+                        path: record.source_path.clone(),
+                        message: crate::sources::cache::missing_materialised_ocr_message(),
+                    });
+                }
                 let bytes =
                     std::fs::read(&record.source_path).map_err(|error| PreviewError::Io {
                         path: record.source_path.clone(),
@@ -680,6 +692,63 @@ mod tests {
             scope,
             enabled: true,
         }
+    }
+
+    #[test]
+    fn cold_project_preview_uses_persisted_ocr_without_recognition() {
+        use crate::preparation::cleaning::PdfTextSource;
+        use crate::preparation::exclusions::project_context::ProjectPreparation;
+        use std::collections::BTreeSet;
+        use std::sync::Arc;
+
+        let temporary = tempdir().unwrap();
+        let path = temporary.path().join("legacy.pdf");
+        // Deliberately invalid PDF: a successful preview can only have used
+        // the stored original text.
+        fs::write(&path, b"not a PDF").unwrap();
+        let record = DocumentRecord {
+            source_path: path,
+            relative_path: "legacy.pdf".into(),
+            document_type: DocumentType::Pdf,
+            size_bytes: 9,
+            extraction_route: None,
+            pdf_profile: None,
+            ocr_quality: None,
+        };
+        let cache = ExtractionCache::new();
+        let entry = CacheEntry {
+            extracted_text: "legacy recognised text".to_string(),
+            warnings: Vec::new(),
+            page_count: Some(1),
+            page_texts: Some(vec!["legacy recognised text".to_string()]),
+        };
+        let root = temporary.path().to_path_buf();
+        cache.bind_preparation_project(
+            ProjectPreparation::new(
+                root.clone(),
+                false,
+                vec![record.clone()],
+                BTreeSet::new(),
+                Some(Arc::new(move |_, _| Some(entry.clone()))),
+            )
+            .unwrap(),
+        );
+        let config = CleaningConfig {
+            pdf_text_source: PdfTextSource::ForceOcr,
+            ..CleaningConfig::default()
+        };
+        let preview =
+            preview_file_with_config(&record, &unbounded_options(), &config, Some(&cache)).unwrap();
+        assert_eq!(preview.text, "legacy recognised text");
+        assert!(cache.is_empty());
+        cache.bind_preparation_project(
+            ProjectPreparation::new(root, false, vec![record.clone()], BTreeSet::new(), None)
+                .unwrap(),
+        );
+        assert!(matches!(
+            preview_file_with_config(&record, &unbounded_options(), &config, Some(&cache)),
+            Err(PreviewError::Io { message, .. }) if message.contains("not materialised")
+        ));
     }
 
     fn unbounded_options() -> PreviewOptions {

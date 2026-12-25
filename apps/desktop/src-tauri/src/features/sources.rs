@@ -26,6 +26,8 @@ pub(crate) struct PersistedProjectSourceText {
     modified_time_secs: Option<u64>,
     pdf_options: PdfExtractionOptions,
     entry: CacheEntry,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    ocr_metadata: Vec<crate::features::pdf::service::MaterializedPageOcr>,
 }
 
 pub(crate) fn project_source_text_cache_matches_record(
@@ -207,6 +209,7 @@ pub(crate) fn persist_project_source_text_cache(
     record: &DocumentRecord,
     pdf_options: PdfExtractionOptions,
     entry: &CacheEntry,
+    ocr_metadata: &[crate::features::pdf::service::MaterializedPageOcr],
 ) -> Result<(), String> {
     let source_id = project_source_id_for_record(project_root, record);
     let cache_path = project_source_text_cache_path(project_root, &source_id);
@@ -222,6 +225,7 @@ pub(crate) fn persist_project_source_text_cache(
         modified_time_secs: modified_time_secs(&record.source_path),
         pdf_options,
         entry: entry.clone(),
+        ocr_metadata: ocr_metadata.to_vec(),
     };
     let json = serde_json::to_string_pretty(&persisted)
         .map_err(|error| format!("Could not serialise extracted source text: {error}"))?;
@@ -316,7 +320,7 @@ mod tests {
             page_texts: Some(vec!["Synthetic extracted text".to_string()]),
         };
 
-        persist_project_source_text_cache(&root, &record, options, &entry).unwrap();
+        persist_project_source_text_cache(&root, &record, options, &entry, &[]).unwrap();
 
         let cache = ExtractionCache::new();
         hydrate_project_source_text_cache(&root, std::slice::from_ref(&record), &cache);
@@ -325,6 +329,69 @@ mod tests {
             .unwrap();
 
         assert_eq!(hydrated.extracted_text, "Synthetic extracted text");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn source_text_keeps_legacy_content_and_new_ocr_metadata() {
+        use crate::features::pdf::service::MaterializedPageOcr;
+        use corpuswright_core::sources::pdf::tesseract::{OcrModelIdentity, OcrWordConfidence};
+
+        let root = unique_temp_dir("ocr-provenance");
+        fs::create_dir_all(&root).unwrap();
+        let mut record = project_pdf_record(&root, "scan.pdf");
+        record.pdf_profile = Some(ProjectSourcePdfProfile::ForceOcr);
+        record.extraction_route = Some(ProjectSourceExtractionRoute::ForceOcr);
+        record.ocr_quality =
+            Some(corpuswright_core::preparation::cleaning::PdfOcrQuality::HighQuality);
+        let config = CleaningConfig::default();
+        let options = PdfExtractionOptions::raw_from_record_and_cleaning_config(&record, &config);
+        let original = CacheEntry {
+            extracted_text: "portugues".into(),
+            warnings: vec![],
+            page_count: Some(1),
+            page_texts: Some(vec!["portugues".into()]),
+        };
+        persist_project_source_text_cache(&root, &record, options, &original, &[]).unwrap();
+        let id = project_source_id_for_record(&root, &record);
+        let path = project_source_text_cache_path(&root, &id);
+        let before = fs::read(&path).unwrap();
+        // Reading a legacy entry does not re-extract or rewrite it.
+        assert_eq!(
+            read_project_source_text_cache(&root, &record, &config),
+            Some(original)
+        );
+        assert_eq!(fs::read(&path).unwrap(), before);
+
+        let new_text = CacheEntry {
+            extracted_text: "português".into(),
+            warnings: vec![],
+            page_count: Some(1),
+            page_texts: Some(vec!["português".into()]),
+        };
+        let provenance = vec![MaterializedPageOcr {
+            page_index: 0,
+            render_quality: Some(corpuswright_core::preparation::cleaning::PdfOcrQuality::Balanced),
+            identity: OcrModelIdentity {
+                engine: "tesseract".into(),
+                engine_version: "5.5.6".into(),
+                model: "por".into(),
+                model_sha256: "a".repeat(64),
+            },
+            words: vec![OcrWordConfidence {
+                text: "português".into(),
+                block: 1,
+                paragraph: 1,
+                line: 1,
+                word: 1,
+                confidence_millionths: 99_123_456,
+            }],
+        }];
+        persist_project_source_text_cache(&root, &record, options, &new_text, &provenance).unwrap();
+        let stored: PersistedProjectSourceText =
+            serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(stored.ocr_metadata, provenance);
+        assert_eq!(stored.entry, new_text);
         let _ = fs::remove_dir_all(root);
     }
 
@@ -417,7 +484,7 @@ mod tests {
             page_texts: Some(vec!["NOTICE\nbody".into()]),
         };
         let pdf_options = PdfExtractionOptions::raw_from_record_and_cleaning_config(pdf, &config);
-        persist_project_source_text_cache(&root, pdf, pdf_options, &entry).unwrap();
+        persist_project_source_text_cache(&root, pdf, pdf_options, &entry, &[]).unwrap();
         cache.insert_extracted(pdf, Some(pdf_options), &config, entry);
         let mut set = PreparationExclusionSet::default();
         for record in &records {

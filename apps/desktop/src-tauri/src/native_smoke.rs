@@ -62,9 +62,67 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
     verify_resources(&ocr_dir, &udpipe_dir)?;
     corpuswright_core::sources::pdf::ocr::set_ocr_resource_dir(ocr_dir.clone())
         .map_err(|error| format!("configure installed OCR resources: {error}"))?;
+    use corpuswright_core::sources::pdf::tesseract::Tesseract;
+    use corpuswright_core::text::language::ProjectLanguage;
+    let models = [
+        ProjectLanguage::En,
+        ProjectLanguage::Pt,
+        ProjectLanguage::Fr,
+    ]
+    .into_iter()
+    .map(|language| {
+        Tesseract::bundled(language)
+            .map(|engine| engine.identity().clone())
+            .map_err(|error| format!("load installed OCR model: {error}"))
+    })
+    .collect::<Result<Vec<_>, _>>()?;
     let pdfium_path = corpuswright_core::sources::pdf::ocr::pdfium_library_path_for_dir(&ocr_dir);
     corpuswright_core::sources::pdf::ocr::init_pdfium()
         .map_err(|error| format!("load installed PDFium library: {error}"))?;
+
+    let accent_dir = required_env_path("CORPUSWRIGHT_NATIVE_SMOKE_OCR_FIXTURES")?;
+    let mut accent_pages = Vec::new();
+    for (language, pdf, expected) in [
+        (
+            ProjectLanguage::Pt,
+            "pt-accents.pdf",
+            "A ação não é fácil. O português tem acentuação. A manhã começou com emoção. O coração está tranquilo.",
+        ),
+        (
+            ProjectLanguage::Fr,
+            "fr-accents.pdf",
+            "L'été à Paris est agréable. Le français a des accents. La forêt s'étend jusqu'à la rivière. Élise préfère écrire en français.",
+        ),
+    ] {
+        let pdf = fs::read(accent_dir.join(pdf))
+            .map_err(|error| format!("read synthetic accent page: {error}"))?;
+        let engine = Tesseract::bundled(language).map_err(|error| error.to_string())?;
+        let page = engine
+            .recognise_pdf_page(
+                &pdf,
+                0,
+                corpuswright_core::preparation::cleaning::PdfOcrQuality::Balanced,
+                &AtomicBool::new(false),
+            )
+            .map_err(|error| format!("installed OCR accent page: {error}"))?;
+        let text = page
+            .recognition
+            .text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if text != expected || page.recognition.words.is_empty() {
+            return Err(format!(
+                "installed OCR accent page differs for {}",
+                language.code()
+            ));
+        }
+        accent_pages.push(json!({
+            "language": language.code(),
+            "words": page.recognition.words.len(),
+            "model": page.recognition.identity,
+        }));
+    }
 
     let scan = scan_directory(&corpus_dir).map_err(|error| format!("scan failed: {error:?}"))?;
     if scan.files.is_empty() {
@@ -215,6 +273,8 @@ fn run(app: &AppHandle) -> Result<serde_json::Value, String> {
         "exportedFiles": exported.files_exported,
         "pdfiumLibrary": pdfium_path,
         "ocrResourceDirectory": ocr_dir,
+        "ocrModels": models,
+        "ocrAccentPages": accent_pages,
         "udpipeResourceDirectory": udpipe_dir,
     }))
 }
@@ -236,8 +296,9 @@ fn verify_resources(ocr_dir: &Path, udpipe_dir: &Path) -> Result<(), String> {
     };
     for path in [
         ocr_dir.join(pdfium),
-        ocr_dir.join("text-detection.rten"),
-        ocr_dir.join("text-recognition.rten"),
+        ocr_dir.join("tessdata/eng.traineddata"),
+        ocr_dir.join("tessdata/por.traineddata"),
+        ocr_dir.join("tessdata/fra.traineddata"),
         udpipe_dir.join("english-ud-2.1-20180111.udpipe"),
     ] {
         if !path.is_file() {

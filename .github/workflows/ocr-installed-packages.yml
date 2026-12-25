@@ -1,0 +1,86 @@
+name: Installed OCR package validation
+
+on:
+  push:
+    branches: [ocr-accents]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installed-ocr:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows NSIS
+            platform: windows-latest
+            ocr-triplet: x64-windows-static
+            rust-targets: x86_64-pc-windows-msvc
+            pdfium_platform: windows-x64
+            args: --bundles nsis
+          - label: macOS Intel DMG
+            platform: macos-15-intel
+            ocr-triplet: x64-osx
+            rust-targets: x86_64-apple-darwin
+            pdfium_platform: macos-x64
+            args: --target x86_64-apple-darwin --bundles dmg
+          - label: macOS Apple Silicon DMG
+            platform: macos-15
+            ocr-triplet: arm64-osx
+            rust-targets: aarch64-apple-darwin
+            pdfium_platform: macos-arm64
+            args: --target aarch64-apple-darwin --bundles dmg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Activate pinned Rust toolchain
+        shell: bash
+        run: |
+          rustc --version
+          cargo --version
+          rustup target add "${{ matrix.rust-targets }}"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Ensure platform PDFium library
+        run: node scripts/fetch-pdfium.cjs "${{ matrix.pdfium_platform }}" --output-dir apps/desktop/src-tauri/resources/ocr
+      - name: Build and stage offline OCR
+        uses: ./.github/actions/stage-ocr
+        with:
+          target: ${{ matrix.rust-targets }}
+          triplet: ${{ matrix.ocr-triplet }}
+      - name: Verify Windows CLI path compatibility
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p corpuswright-core --lib sources::pdf::tesseract::tests::windows_cli_path_removes_verbatim_prefix_from_regular_drive_paths -- --exact
+      - name: Build dedicated release-format smoke package
+        working-directory: apps/desktop
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+        run: npm run tauri build -- ${{ matrix.args }} --features native-smoke
+      - name: Check native-smoke compilation
+        run: cargo check --locked -p corpuswright-desktop --features native-smoke
+      - name: Install release-format package and exercise actual application
+        shell: bash
+        run: python scripts/ocr-packaging/installed-ocr-proof.py --target "${{ matrix.rust-targets }}" --out "$RUNNER_TEMP/installed-ocr-evidence"
+      - name: Retain native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-ocr-${{ matrix.rust-targets }}
+          path: |
+            ${{ runner.temp }}/installed-ocr-evidence/proof.json
+            ${{ runner.temp }}/installed-ocr-evidence/result.json
+            ${{ runner.temp }}/installed-ocr-evidence/app.log
+          if-no-files-found: warn

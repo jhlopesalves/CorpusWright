@@ -53,8 +53,10 @@ export const PARTS_OF_SPEECH: ReadonlyArray<readonly [string, string]> = [
 
 /** A rate per so many tokens, and how it is said. */
 export type RateBase = "1000000" | "100000" | "10000";
-export const RATES: ReadonlyArray<readonly [RateBase, string]> = [
-  ["1000000", "per million"], ["100000", "per 100,000"], ["10000", "per 10,000"],
+/** Occurrences are always shown. A rate is only added to them when it is chosen. */
+export type RateChoice = "none" | RateBase;
+export const RATES: ReadonlyArray<readonly [RateChoice, string]> = [
+  ["none", "none"], ["10000", "per 10,000"], ["100000", "per 100,000"], ["1000000", "per million"],
 ];
 export const rateName = (base: RateBase): string => RATES.find(([id]) => id === base)![1];
 

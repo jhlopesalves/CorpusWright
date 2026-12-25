@@ -1,6 +1,4 @@
 import type { PdfAuditResult } from "../../../generated/PdfAuditResult";
-import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality";
-import type { ProjectLanguage } from "../../../generated/ProjectLanguage";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { ProjectSourceImportReview } from "../../../generated/ProjectSourceImportReview";
 import type { ProjectSourcePdfProfile } from "../../../generated/ProjectSourcePdfProfile";
@@ -14,7 +12,6 @@ type Item = {
   group: Group;
   baseline: Profile;
   selected: Profile;
-  quality: PdfOcrQuality;
   audit?: PdfAuditResult;
 };
 
@@ -35,9 +32,6 @@ const methods: [Profile, string][] = [
   ["force_ocr", "OCR of all pages"],
   ["no_automatic_ocr", "Embedded text only (no automatic OCR)"],
 ];
-/** Languages whose words the recognition model cannot write: it knows no letter with a diacritic. */
-const accented: ProjectLanguage[] = ["pt", "fr"];
-const qualities: [PdfOcrQuality, string][] = [["Fast", "Fast"], ["Balanced", "Balanced"], ["HighQuality", "High"]];
 const canonical = (profile: ProjectSourcePdfProfile): Profile => profile === "ocr_rescue" ? "force_ocr" : profile;
 
 function detection(source: ProjectSource, audit?: PdfAuditResult): Group {
@@ -70,17 +64,15 @@ function methodPicker(items: Item[], id: string, label: string, stored: boolean)
   </select></span>`;
 }
 
-export function showPdfDialogue(review: ProjectSourceImportReview, stored: boolean, defaultQuality: PdfOcrQuality,
-  language: ProjectLanguage | null, audits: PdfAuditResult[] = []): Promise<ImportSourcesChoice | null> {
+export function showPdfDialogue(review: ProjectSourceImportReview, stored: boolean, audits: PdfAuditResult[] = []): Promise<ImportSourcesChoice | null> {
   const dialog = document.querySelector<HTMLDialogElement>("#source-import-modal")!;
   const items: Item[] = review.candidates.filter(source => source.kind === "pdf").map(source => {
     const audit = audits.find(result => result.path === source.path);
     const group = detection(source, audit);
     const baseline = source.pdf_profile ? canonical(source.pdf_profile) : group === "ocr_required" ? "force_ocr" : "standard";
-    return { source, group, baseline, selected: baseline, quality: source.ocr_quality ?? defaultQuality, audit };
+    return { source, group, baseline, selected: baseline, audit };
   });
   if (!items.length) return Promise.resolve({ pdfHandlingOverrides: [], extractTextNow: false });
-  let quality: PdfOcrQuality | null = null;
   const expanded = new Set<Group>();
   const title = stored ? "PDF handling" : "Files to add";
   let completed = false;
@@ -92,9 +84,8 @@ export function showPdfDialogue(review: ProjectSourceImportReview, stored: boole
       [...Object.entries(focus.dataset)].map(([key, value]) => `[data-${key}="${value}"]`)[0] : undefined;
     const scroll = dialog.querySelector(".pdf-file-list")?.scrollTop ?? 0;
     const ocr = items.filter(item => item.selected === "force_ocr");
-    const unreadable = ocr.length > 0 && language !== null && accented.includes(language);
-    const effectiveQuality = new Set(ocr.map(item => quality ?? item.quality));
-    const changed = items.some(item => item.selected !== item.baseline || (quality !== null && quality !== item.quality));
+    const spellingWarning = ocr.length > 0;
+    const changed = items.some(item => item.selected !== item.baseline);
     dialog.innerHTML = `<form method="dialog">
       <h2 id="source-import-title">${title}</h2>
       <p class="pdf-lead">${stored ? plural(items.length, "selected file") + "." : escape(importSummary(review))}</p>
@@ -106,9 +97,8 @@ export function showPdfDialogue(review: ProjectSourceImportReview, stored: boole
         return `<div class="pdf-file-row"><button class="pdf-fold" type="button" data-group="${id}" aria-expanded="${open}"><b>${label}</b><small>${plural(members.length, "file")}</small></button>${methodPicker(members, "group-" + id, "Method for " + label.toLowerCase(), stored)}</div>
           ${open ? members.map(item => `<div class="pdf-file-row pdf-one"><span><b>${escape(item.source.file_name)}</b>${stored && item.audit ? `<small>${item.audit.page_count === null ? "Page count unknown." : plural(item.audit.page_count, "page") + "."} ${item.audit.embedded_text_detected ? "Embedded text." : item.audit.page_count === null ? "Contents not determined." : "No embedded text."}</small>` : ""}</span>${methodPicker([item], "file-" + items.indexOf(item), "Method for " + item.source.file_name, stored)}</div>`).join("") : ""}`;
       }).join("")}</div>
-      <div class="pdf-ocr"${ocr.length ? "" : " hidden"}><span id="pdf-quality-label">OCR quality<small>For ${plural(ocr.length, "file")}. Higher quality takes longer.</small></span><div class="pdf-segment" role="group" aria-labelledby="pdf-quality-label">${qualities.map(([key, label]) => `<button type="button" data-quality="${key}" aria-pressed="${effectiveQuality.size === 1 && effectiveQuality.has(key)}">${label}</button>`).join("")}</div></div>
-      ${unreadable ? '<p id="pdf-warning" class="pdf-warning">OCR does not recognise accented letters. Words with accents are extracted incorrectly.</p>' : ""}
-      <footer><p>Source files are not modified.</p><button id="cancel-source-import-btn" class="pdf-plain" type="button">Cancel</button><button id="confirm-source-import-btn" class="pdf-plain" type="button">${stored ? "Save" : "Add only"}</button><button id="confirm-source-import-extract-btn" class="pdf-primary" type="button"${unreadable ? ' aria-describedby="pdf-warning"' : ""}>${stored ? "Save and extract again" : "Add and extract text"}</button></footer></form>`;
+      ${spellingWarning ? '<p id="pdf-warning" class="pdf-warning">OCR may replace an old or unusual spelling with a modern one.</p>' : ""}
+      <footer><p>Source files are not modified.</p><button id="cancel-source-import-btn" class="pdf-plain" type="button">Cancel</button><button id="confirm-source-import-btn" class="pdf-plain" type="button">${stored ? "Save" : "Add only"}</button><button id="confirm-source-import-extract-btn" class="pdf-primary" type="button"${spellingWarning ? ' aria-describedby="pdf-warning"' : ""}>${stored ? "Save and extract again" : "Add and extract text"}</button></footer></form>`;
     dialog.querySelector<HTMLElement>(".pdf-file-list")!.scrollTop = scroll;
     if (selector) dialog.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   }
@@ -124,9 +114,8 @@ export function showPdfDialogue(review: ProjectSourceImportReview, stored: boole
       if (previous?.isConnected) previous.focus({ preventScroll: true });
       resolve(extract === null ? null : {
         extractTextNow: extract,
-        pdfHandlingOverrides: items.filter(item => !stored || item.selected !== item.baseline ||
-          (quality !== null && quality !== item.quality)).map(item => ({
-          path: item.source.path, pdfProfile: item.selected, ocrQuality: quality ?? item.quality,
+        pdfHandlingOverrides: items.filter(item => !stored || item.selected !== item.baseline).map(item => ({
+          path: item.source.path, pdfProfile: item.selected, ocrQuality: "Balanced",
         })),
       });
     }
@@ -137,14 +126,13 @@ export function showPdfDialogue(review: ProjectSourceImportReview, stored: boole
       if (button.id === "confirm-source-import-btn") return finish(false);
       if (button.id === "confirm-source-import-extract-btn") return finish(true);
       if (button.id === "source-import-reset-pdf-handling") {
-        items.forEach(item => { item.selected = item.baseline; }); quality = null;
+        items.forEach(item => { item.selected = item.baseline; });
         render(); dialog.querySelector<HTMLElement>(".pdf-fold")?.focus(); return;
       }
       if (button.dataset.group) {
         const group = button.dataset.group as Group;
         if (expanded.has(group)) expanded.delete(group); else expanded.add(group);
       }
-      if (button.dataset.quality) quality = button.dataset.quality as PdfOcrQuality;
       render();
     };
     dialog.onchange = event => {
