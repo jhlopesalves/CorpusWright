@@ -127,16 +127,17 @@ describe("views in the bar", () => {
     await browser.keys(["Shift", "Tab"]);
     await expect($("#settings-button")).toBeFocused();
     await browser.keys(["Shift", "Tab"]);
-    await expect(view("search")).toBeFocused();
+    await expect(view("ngrams")).toBeFocused();
 
     for (const [key, name] of [
-      ["ArrowRight", "search"],
+      ["ArrowRight", "ngrams"],
+      ["ArrowLeft", "search"],
       ["ArrowLeft", "words"],
       ["ArrowLeft", "corpus"],
       ["ArrowRight", "words"],
       ["Home", "prepare"],
       ["ArrowLeft", "prepare"],
-      ["End", "search"],
+      ["End", "ngrams"],
     ] as const) {
       await browser.keys(key);
       await expect(view(name)).toBeFocused();

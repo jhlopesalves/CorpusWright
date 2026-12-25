@@ -55,10 +55,10 @@ export function frequency(summary: NgramsSummaryResult, width: number, asRate: b
       const group = svg("g", {}, svg("title", {},
         `${queries[i].text}, ${row.name}: ${number(q.count)} occurrences in ${number(q.texts)} texts, ${rate(q.ratePerMillion)} per million`));
       if (!asRate || q.lowPerMillion !== null) group.append(svg("line", {
-        x1: x(low), x2: x(high(q)), y1: y, y2: y, stroke: colour(i),
+        x1: x(low), x2: x(high(q)), y1: y, y2: y, style: `stroke:${colour(i)}`,
         "stroke-width": asRate ? 5 : 2.5, opacity: 0.42, "stroke-linecap": "round",
       }));
-      group.append(svg("circle", { cx: x(estimate(q)), cy: y, r: j ? 4.5 : 6, fill: colour(i) }),
+      group.append(svg("circle", { cx: x(estimate(q)), cy: y, r: j ? 4.5 : 6, style: `fill:${colour(i)}` }),
         svg("text", { class: "ngrams-axis", x: x(high(q)) + 8, y: y + 4 }, valueText(estimate(q), asRate)));
       marks.push(group);
     });
@@ -73,13 +73,13 @@ export function dispersion(summary: NgramsSummaryResult, places: NgramsPlacesRes
   places.series.forEach((series, i) => {
     const q = summary.queries[i];
     const y = i * band;
-    marks.push(svg("text", { x: 0, y: y + 18, fill: colour(i), class: "ngrams-serif" }, q.text),
+    marks.push(svg("text", { x: 0, y: y + 18, style: `fill:${colour(i)}`, class: "ngrams-serif" }, q.text),
       svg("text", { x: width, y: y + 18, "text-anchor": "end", class: "ngrams-axis" },
         `${number(q.stats.count)}${q.stats.dp === null ? "" : `, DP ${q.stats.dp.toFixed(2)}`}`),
       svg("rect", { x: 0, y: y + 27, width, height: 43, class: "ngrams-wash" }));
     series.forEach((count, bin) => {
       if (count) marks.push(svg("rect", { x: bin * width / places.bins, y: y + 27,
-        width: Math.max(1, width / places.bins), height: 43, fill: colour(i), opacity: Math.min(1, 0.45 + 0.12 * count) }));
+        width: Math.max(1, width / places.bins), height: 43, style: `fill:${colour(i)}`, opacity: Math.min(1, 0.45 + 0.12 * count) }));
     });
     places.parts.forEach(part => marks.push(svg("line", { x1: part.from * width, x2: part.from * width,
       y1: y + 27, y2: y + 70, class: "ngrams-divide", "stroke-width": 3 })));
@@ -124,9 +124,9 @@ export function time(summary: NgramsSummaryResult, data: NgramsTimeResult, width
   });
   series.forEach((values, i) => {
     const path = values.map((v, j) => v === null ? "" : `${j && values[j - 1] !== null ? "L" : "M"}${x(j)} ${y(v)}`).join(" ");
-    marks.push(svg("path", { d: path, stroke: colour(i), "stroke-width": 2.6, fill: "none" }));
+    marks.push(svg("path", { d: path, style: `stroke:${colour(i)}`, "stroke-width": 2.6, fill: "none" }));
     values.forEach((v, j) => {
-      if (v !== null) marks.push(svg("circle", { cx: x(j), cy: y(v), r: 3.8, fill: colour(i) },
+      if (v !== null) marks.push(svg("circle", { cx: x(j), cy: y(v), r: 3.8, style: `fill:${colour(i)}` },
         svg("title", {}, `${summary.queries[i].text}, ${bins[j].year}: ${rate(v)} per million`)));
     });
   });
