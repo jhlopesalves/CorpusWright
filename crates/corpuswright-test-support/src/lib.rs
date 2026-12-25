@@ -264,6 +264,7 @@ pub fn accent_ocr_pdf_bytes(language: &str) -> io::Result<Vec<u8>> {
     let png = match language {
         "pt" => include_bytes!("../fixtures/pt-accents.png").as_slice(),
         "fr" => include_bytes!("../fixtures/fr-accents.png").as_slice(),
+        "pt-grey" => include_bytes!("../fixtures/pt-grey-border.png").as_slice(),
         _ => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -275,7 +276,7 @@ pub fn accent_ocr_pdf_bytes(language: &str) -> io::Result<Vec<u8>> {
         .map_err(io::Error::other)?
         .to_luma8();
     let (width, height) = raster.dimensions();
-    // The original synthetic raster was 1600 × 460 at 300 pixels per inch.
+    // All invented accent and border rasters represent 300 pixels per inch.
     let page_width = width as f32 * 72.0 / 300.0;
     let page_height = height as f32 * 72.0 / 300.0;
     let mut doc = Document::with_version("1.5");
@@ -399,7 +400,7 @@ mod tests {
 
     #[test]
     fn accent_fixtures_are_image_only_and_deterministic() {
-        for language in ["pt", "fr"] {
+        for language in ["pt", "fr", "pt-grey"] {
             let bytes = accent_ocr_pdf_bytes(language).unwrap();
             assert_eq!(bytes, accent_ocr_pdf_bytes(language).unwrap());
             let document = Document::load_mem(&bytes).unwrap();
