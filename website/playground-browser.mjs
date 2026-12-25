@@ -408,6 +408,8 @@ try {
           await groupPage.waitForURL(url=>url.hash.endsWith("/concordance/en"));
           await gf.locator('[data-view="search"]').click();
           await gf.locator("#app-menu-project").filter({hasText:fixture.name}).waitFor();
+          // The history has to hold the search before it can be left.
+          await groupPage.waitForURL(url=>url.hash.includes("/search"));
           await groupPage.goBack();
           await gf.locator("#app-menu-project").filter({hasText:"All English corpora"}).waitFor();
           await gf.locator(".ngrams-line").first().waitFor();
