@@ -2,6 +2,11 @@ name: Prepare native-window validation
 
 on:
   workflow_dispatch:
+    inputs:
+      long_scan:
+        description: Measure a 100-page scan without enforcing a performance threshold
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +54,31 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/prepare-native-evidence"
           xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- /usr/bin/python3 apps/desktop/scripts/verify-prepare-native.py \
             target/debug/corpuswright-desktop "${HOME}/cw-prepare-mixed" "${RUNNER_TEMP}/prepare-native-evidence"
+      - name: Build optimised desktop for the optional long-scan measurement
+        if: inputs.long_scan
+        run: |
+          npm --prefix apps/desktop run tauri build -- --no-bundle
+          test -x target/release/corpuswright-desktop
+      - name: Measure actual 100-page extraction and cancellation
+        if: inputs.long_scan
+        env:
+          NO_AT_BRIDGE: "0"
+          CORPUSWRIGHT_OCR_DIR: ${{ github.workspace }}/apps/desktop/src-tauri/resources/ocr
+          CORPUSWRIGHT_UDPIPE_MODEL_DIR: ${{ github.workspace }}/apps/desktop/src-tauri/resources/udpipe
+        run: |
+          mkdir -p "${RUNNER_TEMP}/long-scan-evidence"
+          xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- /usr/bin/python3 apps/desktop/scripts/measure-ocr-native.py \
+            target/release/corpuswright-desktop "${RUNNER_TEMP}/long-scan-evidence"
+      - name: Retain long-scan measurements
+        if: always() && inputs.long_scan
+        uses: actions/upload-artifact@v4
+        with:
+          name: long-scan-evidence
+          path: |
+            ${{ runner.temp }}/long-scan-evidence/long-scan-report.json
+            ${{ runner.temp }}/long-scan-evidence/driver.log
+            ${{ runner.temp }}/long-scan-evidence/*.png
+          if-no-files-found: warn
       - name: Retain native-window evidence
         if: always()
         uses: actions/upload-artifact@v4
