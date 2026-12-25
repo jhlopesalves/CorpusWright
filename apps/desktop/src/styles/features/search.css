@@ -396,9 +396,13 @@
 
 .line > .is-node {
   overflow: hidden;
-  color: var(--cw-corpus-accent);
+  color: var(--cw-corpus-node);
   font-weight: var(--cw-weight-medium);
   text-align: center;
+}
+
+.line.is-picked > .is-node {
+  color: var(--cw-corpus-accent);
 }
 
 .line > .is-title {
@@ -415,9 +419,13 @@
   font-style: normal;
 }
 
-.line em.is-first {
-  font-weight: var(--cw-weight-medium);
-}
+/* Each key that orders the lines has one colour, on its heading and on its words. */
+.line em.is-key-1 { color: var(--cw-corpus-key-1); font-weight: var(--cw-weight-medium); }
+.line em.is-key-2 { color: var(--cw-corpus-key-2); }
+.line em.is-key-3 { color: var(--cw-corpus-key-3); }
+.lines-place[data-key="1"] b { background: var(--cw-corpus-key-1); }
+.lines-place[data-key="2"] b { background: var(--cw-corpus-key-2); }
+.lines-place[data-key="3"] b { background: var(--cw-corpus-key-3); }
 
 .line em.is-filter,
 .collocate-line em.is-filter,

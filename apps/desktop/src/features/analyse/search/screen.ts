@@ -44,7 +44,7 @@ export interface SearchScreenActions extends AnalysisStateActions {
 
 export type Tab = "lines" | "collocates" | "dispersion";
 const TABS: ReadonlyArray<readonly [Tab, string]> = [
-  ["lines", "Lines"], ["collocates", "Collocates"], ["dispersion", "Dispersion"],
+  ["lines", "Concordance"], ["collocates", "Collocates"], ["dispersion", "Dispersion"],
 ];
 const PANEL = "search-panel";
 /** How long a search may take before the screen says how far it is. */

@@ -339,6 +339,8 @@ export class LinesView {
       const control = this.#places.get(key)!;
       const place = keys.indexOf(key);
       control.setAttribute("aria-pressed", String(place >= 0));
+      if (place >= 0) control.dataset.key = String(place + 1);
+      else delete control.dataset.key;
       control.setAttribute("aria-label", place >= 0 ? `Sort key ${place + 1}: ${spoken}` : spoken);
       control.title = spoken[0].toUpperCase() + spoken.slice(1);
       control.replaceChildren(name, ...(place >= 0 ? [html("b", {}, String(place + 1))] : []));

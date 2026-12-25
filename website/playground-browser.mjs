@@ -196,7 +196,7 @@ try {
         // The child posts its route to the containing document. Wait for the
         // address to be committed before testing browser history or reloading.
         await page.waitForURL(url => url.hash === dispersionHash);
-        await f.getByRole("tab",{name:"Lines"}).click();
+        await f.getByRole("tab",{name:"Concordance"}).click();
         await page.waitForURL(url => url.hash === linesHash);
         await f.locator(".lines-list .is-node").first().waitFor();
         await page.goBack();
