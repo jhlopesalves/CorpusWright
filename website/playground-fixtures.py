@@ -69,8 +69,13 @@ for language, samples in {
         annotation.write_bytes((Path(temporary) / annotation.name).read_bytes())
     analysis["annotation"].update(resource(annotation), notice=f"{identifier}/NOTICE.txt")
     analysis.update(notice=f"{identifier}/NOTICE.txt", credits=f"{identifier}/texts.csv")
+    # Only one of them has the facts of the list, so that a catalogue without them is tested too.
+    listing = {"list": {
+        "contents": "Invented texts about a garden.", "medium": ["written"],
+        "period": {"text": "2026", "years": [[2026, 2026]]},
+    }} if language == "en" else {}
     corpora.append({
-        **metadata, "name": f"Fixture {language}", "version": "1", "description": "Invented texts.",
+        **metadata, **listing, "name": f"Fixture {language}", "version": "1", "description": "Invented texts.",
         "changes": "None.", "source": {"name": "Invented", "address": None},
         "licence": {"name": "CC0", "address": None}, "citation": "Invented texts.",
         "package": resource(package), "analysis": analysis,
