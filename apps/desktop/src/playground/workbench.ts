@@ -19,6 +19,7 @@ import type { Unit } from "../features/analyse/words/lists";
 import type { Corpus, Credit } from "./catalogue";
 import { mb } from "./catalogue";
 import { download } from "./storage";
+import { initCover, leaveCover, sayOnCover, showCover } from "./cover";
 import { type Route, type View, initial, format } from "./route";
 
 let item: Corpus | null = null;
@@ -138,10 +139,13 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
     const button=document.createElement("button");button.className="app-menu-item";button.type="button";button.textContent=c.name;button.addEventListener("click",()=>post({kind:"open",id:c.id}));return button;
   }));
   building=true;render();
+  showCover(name,item.description);sayOnCover("Loading");
   try {
     const bytes=await download(item.id+":texts",item.package,signal,(read,total)=>{
-      dom.statusBar.textContent=`Download: ${mb(read)} of ${mb(total)}`;post({kind:"progress",read,total});
+      if(read<total)sayOnCover(`Downloading ${(read/1e6).toFixed(1)} of ${mb(total)}`,read/total);
+      post({kind:"progress",read,total});
     });
+    sayOnCover("Building the analysis");
     const packageData=await invoke<{credits:Credit[]}>("loadPackage",{bytes,sha256:item.package.sha256});
     setTextAttributions(new Map(packageData.credits.map(credit=>[credit.file,credit])));
     corpus=await invoke<CorpusOverview>("build_analysis_corpus_command",{request:{indices:null,corpusVersion:1,buildSignature:item.package.sha256,cleaningConfig:config}});
@@ -151,7 +155,7 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
     const groups=await queryDocumentGroups(config);
     choice.receive(groups.map(group=>({...group,name:item!.analysis.subcorpora.find(g=>g.folder===group.name)?.name??group.name})),corpus.documentCount);
     dom.statusBar.textContent=`${name}: ${item.analysis.tokens.toLocaleString("en-GB")} tokens`;
-    applyRoute(address);render();document.getElementById("playground-close")!.focus();post({kind:"opened",id:item.id});
+    applyRoute(address);render();leaveCover();post({kind:"opened",id:item.id});
   } catch(error) {
     if(!signal.aborted){building=false;notice=String(error);render();post({kind:"failed",message:"The corpus could not be downloaded. Try again"});}
   }
@@ -164,6 +168,7 @@ async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;
   document.getElementById("playground-close")!.setAttribute("title","Close texts from this computer");
   dom.appMenuButton.parentElement!.hidden=true;
   setTextAttributions(new Map());annot={kind:"unavailable"};render();
+  showCover(name);sayOnCover("Building the analysis");
   try{
     const result=await invoke<{accepted:number;rejected:string[]}>("loadFiles",{files:data.files,language});
     const rejected=[...data.rejected,...result.rejected];
@@ -172,7 +177,7 @@ async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;
     building=false;ready=true;run++;allTexts=null;choice.reset();
     choice.receive(await queryDocumentGroups(config),corpus.documentCount);
     dom.statusBar.textContent=rejected.length?`Files left out: ${rejected.join(", ")}`:`${corpus.documentCount} texts`;
-    applyRoute(data.route);render();post({kind:"opened",id:"local"});
+    applyRoute(data.route);render();leaveCover();post({kind:"opened",id:"local"});
   }catch(error){post({kind:"localFailed",message:String(error)});}
 }
 
@@ -180,7 +185,9 @@ initAppearance();initThemeToggle();initAppChrome();initViewNavigation(view=>{if(
 initSettingsPanel({version:"0.1.0",about:false,sample:async()=>null});
 new ScopeControl({anchor:dom.scopeAnchor,button:dom.scopeButton,menu:dom.scopeMenu},choice,texts,message=>{dom.statusBar.textContent=message;});
 choice.onChange(render);
-document.getElementById("playground-close")!.addEventListener("click",()=>{operation?.abort();annotating?.abort();post({kind:"close"});});
+function leave(){operation?.abort();annotating?.abort();post({kind:"close"});}
+document.getElementById("playground-close")!.addEventListener("click",leave);
+initCover(leave);
 document.addEventListener("keydown",event=>{if(route.view==="search"&&!event.defaultPrevented)searchScreen.key(event);});
 window.addEventListener("message",event=>{
   if(event.origin!==location.origin||event.source!==window.parent) return;

@@ -7,11 +7,11 @@
   <title>CorpusWright Playground</title>
 </head>
 <body>
-  <div id="app">
-    <header class="frame-bar">
+  <div id="app" inert>
+    <header class="frame-bar" tabindex="-1">
       <div class="frame-bar-content">
         <a class="frame-mark playground-mark" href="/CorpusWright/" target="_top" aria-label="CorpusWright Home"><img src="/icoico.png" alt="" width="26" height="26"><span class="frame-name">CorpusWright</span></a>
-        <button id="playground-close" class="frame-project" type="button" aria-pressed="true" title="Close Playground">Playground</button>
+        <button id="playground-close" class="frame-project" type="button" title="Close Playground">Playground</button>
         <div class="app-menu-anchor">
           <button class="frame-project" id="app-menu-button" type="button" aria-expanded="false" aria-controls="app-menu"><span id="app-menu-project">Corpus</span></button>
           <div id="app-menu" class="app-menu" hidden></div>
@@ -51,6 +51,14 @@
       <div id="settings-body" role="tabpanel" aria-labelledby="settings-appearance"></div>
     </aside>
     <dialog id="playground-text" aria-labelledby="playground-text-title"><header><h2 id="playground-text-title"></h2><button type="button" aria-label="Close text">Close</button></header><p id="playground-text-credit"></p><article class="corpus-text" tabindex="0"></article></dialog>
+  </div>
+  <div id="playground-cover">
+    <div>
+      <h1 tabindex="-1"></h1>
+      <p id="playground-cover-description"></p>
+      <progress max="1" aria-labelledby="playground-cover-status"></progress>
+      <p class="cover-foot"><span id="playground-cover-status" role="status">Loading</span> <button type="button">Cancel</button></p>
+    </div>
   </div>
   <script type="module" src="/src/playground/workbench.ts"></script>
 </body>
