@@ -285,25 +285,9 @@ fn positions(text: &str, chosen: &[SpeakerLabel], after: &str) -> Vec<(usize, us
     found
 }
 
-/// The paragraphs of a text: which of the given labels begins each one, that label as it is written,
-/// and the rest of the paragraph.
-pub fn label_paragraphs<'text>(
-    text: &'text str,
-    labels: &[SpeakerLabel],
-) -> Vec<(Option<usize>, &'text str, &'text str)> {
-    let mut found = positions(text, labels, "").into_iter().peekable();
-    paragraphs(text)
-        .into_iter()
-        .map(
-            |(start, paragraph)| match found.next_if(|(labelled, _, _)| *labelled == start) {
-                Some((_, end, label)) => {
-                    let (beginning, rest) = paragraph.split_at(end - start);
-                    (Some(label), beginning, rest)
-                }
-                None => (None, "", paragraph),
-            },
-        )
-        .collect()
+/// Every place of a text that begins with one of the given labels: start, end and which label.
+pub fn label_positions(text: &str, labels: &[SpeakerLabel]) -> Vec<(usize, usize, usize)> {
+    positions(text, labels, "")
 }
 
 /// Counts chosen labels in a text, in the order in which they were given.

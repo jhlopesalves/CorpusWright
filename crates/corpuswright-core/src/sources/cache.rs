@@ -24,7 +24,9 @@ use crate::preparation::cleaning::{
     CleaningConfig, PdfEmbeddedTextStrategy, PdfOcrQuality, PdfTextSource, TableExtractionStrategy,
 };
 use crate::preparation::exclusions::project_context::ProjectPreparation;
-use crate::preparation::exclusions::{PreparationExclusionReport, ResolvedPreparationExclusions};
+use crate::preparation::exclusions::{
+    PreparationExclusionReport, ResolvedPreparationExclusions, SourceSpeakerLabels,
+};
 use crate::preparation::inspection::{PreparationLineRange, exclude_original_lines};
 use crate::sources::pdf::PdfExtractionOptions;
 use crate::sources::structured_document::StructuredDocument;
@@ -347,6 +349,14 @@ impl ExtractionCache {
             "Load the project before reviewing preparation exclusions.".to_string()
         })?;
         project.report(config, self)
+    }
+
+    /// The speaker labels that are not counted, by text, in the decisions of this operation.
+    pub fn speaker_labels(&self) -> Vec<SourceSpeakerLabels> {
+        self.prepared
+            .as_ref()
+            .map(|prepared| prepared.resolved.report.speaker_labels.clone())
+            .unwrap_or_default()
     }
 
     /// The excluded lines and the speaker labels of a text. A decision is applied only to precisely

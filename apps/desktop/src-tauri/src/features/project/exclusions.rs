@@ -13,15 +13,17 @@ use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::preparation::exclusions::project_context::exclusions_file_lock;
 use corpuswright_core::preparation::exclusions::{
-    PreparationExclusionReport, PreparationExclusionSet, load_exclusions, resolve_exclusions,
+    PreparationExclusionReport, PreparationExclusionSet, SourceSpeakerLabels, load_exclusions,
+    resolve_exclusions,
 };
-use corpuswright_core::preparation::inspection::PreparationExclusions;
+use corpuswright_core::preparation::inspection::{PreparationExclusions, PreparationLineRange};
 use corpuswright_core::project::sources::{
     ProjectSourceKind, load_project_source_manifest, stable_project_source_id,
 };
 use corpuswright_core::sources::cache::{
     DocumentTextMode, ExtractionCache, document_text_for_record,
 };
+use corpuswright_core::text::speaker_labels::SpeakerLabel;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -63,7 +65,7 @@ pub(crate) fn replace_prepare_exclusions_command(
 ) -> Result<PreparationExclusionReport, String> {
     update_exclusions(
         root_path,
-        Some(exclusions),
+        Decisions::Lines(exclusions),
         cleaning_config,
         &cache,
         &analysis,
@@ -90,7 +92,7 @@ pub(crate) fn clear_prepare_exclusions_command(
 ) -> Result<PreparationExclusionReport, String> {
     update_exclusions(
         root_path,
-        None,
+        Decisions::NoLines,
         cleaning_config,
         &cache,
         &analysis,
@@ -102,10 +104,52 @@ pub(crate) fn clear_prepare_exclusions_command(
     )
 }
 
+/// Replace the speaker labels of the given texts that are not counted. The excluded lines stay.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command(async)]
+pub(crate) fn replace_speaker_labels_command(
+    root_path: String,
+    labels: Vec<SourceSpeakerLabels>,
+    cleaning_config: CleaningConfig,
+    cache: tauri::State<'_, ExtractionCache>,
+    analysis: tauri::State<'_, AnalysisState>,
+    annotation: tauri::State<'_, AnnotationBuildState>,
+    page_cache: tauri::State<'_, PdfPageRangeCache>,
+    collocation_cache: tauri::State<'_, ConcordanceCollocationCache>,
+    index_context: tauri::State<'_, ConcordanceIndexContextState>,
+    window: Window,
+) -> Result<PreparationExclusionReport, String> {
+    update_exclusions(
+        root_path,
+        Decisions::Labels(labels),
+        cleaning_config,
+        &cache,
+        &analysis,
+        &annotation,
+        &page_cache,
+        &collocation_cache,
+        &index_context,
+        &window,
+    )
+}
+
+/// What a command changes in the decisions of a project.
+enum Decisions {
+    Lines(Vec<PreparationExclusions>),
+    Labels(Vec<SourceSpeakerLabels>),
+    NoLines,
+}
+
+/// The new decision for one text.
+enum Replacement {
+    Lines(Vec<PreparationLineRange>),
+    Labels(Vec<SpeakerLabel>),
+}
+
 #[allow(clippy::too_many_arguments)]
 fn update_exclusions(
     root_path: String,
-    replacements: Option<Vec<PreparationExclusions>>,
+    decisions: Decisions,
     config: CleaningConfig,
     cache: &ExtractionCache,
     analysis: &AnalysisState,
@@ -126,6 +170,21 @@ fn update_exclusions(
         if config.prepare_exclusions_digest != old_digest {
             return Err("Preparation exclusions changed. Read the current exclusions before replacing or clearing them.".into());
         }
+        let replacements = match decisions {
+            Decisions::Lines(texts) => Some(
+                texts
+                    .into_iter()
+                    .map(|text| (text.source_path, Replacement::Lines(text.ranges)))
+                    .collect(),
+            ),
+            Decisions::Labels(texts) => Some(
+                texts
+                    .into_iter()
+                    .map(|text| (text.source_path, Replacement::Labels(text.labels)))
+                    .collect(),
+            ),
+            Decisions::NoLines => None,
+        };
         match replacements {
             Some(replacements) => {
                 let inventory = load_project_source_manifest(&root)?;
@@ -139,7 +198,7 @@ fn update_exclusions(
                     original_text(record, &config, cache)
                 })?;
             }
-            None => set.entries.clear(),
+            None => set.clear_ranges()?,
         }
         let new_digest = set.digest();
         let version = if old_digest != new_digest {
@@ -171,54 +230,58 @@ fn update_exclusions(
     cache.preparation_report(&config)
 }
 
-/// The decision set after replacing the ranges of the given texts. A text whose
-/// ranges are empty loses its decisions, including those found through its checksum.
+/// The decision set after replacing the lines or the labels of the given texts. A text left with
+/// neither loses its entry, including one found through its checksum.
 fn replaced_exclusions(
     root: &Path,
     records: &[DocumentRecord],
     present_ids: &BTreeSet<String>,
     mut set: PreparationExclusionSet,
-    replacements: Vec<PreparationExclusions>,
+    replacements: Vec<(PathBuf, Replacement)>,
     mut original: impl FnMut(&DocumentRecord) -> Result<String, String>,
 ) -> Result<PreparationExclusionSet, String> {
     let resolved = resolve_exclusions(root, records, present_ids, &set, &mut original)?;
-    let mut entries: BTreeMap<_, _> = std::mem::take(&mut set.entries)
-        .into_iter()
-        .map(|entry| (entry.source_id.clone(), entry))
-        .collect();
     let by_path: BTreeMap<_, _> = records
         .iter()
         .map(|record| (canonical_or_original(record.source_path.clone()), record))
         .collect();
     let mut seen = BTreeSet::new();
-    for replacement in replacements {
-        let path = canonical_or_original(replacement.source_path);
+    for (path, replacement) in replacements {
+        let path = canonical_or_original(path);
         if !seen.insert(path.clone()) {
             return Err(
                 "A text occurs more than once in the exclusion replacement request.".into(),
             );
         }
         let id = stable_project_source_id(root, &path);
-        if let Some(old_entry) = resolved.entry_for(&path) {
-            entries.remove(&old_entry.source_id);
+        // A moved text keeps its decisions under its new identity.
+        if let Some(old_entry) = resolved.entry_for(&path)
+            && old_entry.source_id != id
+        {
+            set.entries.retain(|entry| entry.source_id != id);
+            for entry in &mut set.entries {
+                if entry.source_id == old_entry.source_id {
+                    entry.source_id = id.clone();
+                }
+            }
         }
-        if replacement.ranges.is_empty() {
-            entries.remove(&id);
+        let nothing = match &replacement {
+            Replacement::Lines(ranges) => ranges.is_empty(),
+            Replacement::Labels(labels) => labels.is_empty(),
+        };
+        let decided = set.entries.iter().any(|entry| entry.source_id == id);
+        if nothing && !decided {
             continue;
         }
         let record = by_path
             .get(&path)
             .ok_or_else(|| format!("Text is not registered in this project: {}", path.display()))?;
-        let mut replaced = PreparationExclusionSet::default();
-        replaced.replace(id, &original(record)?, replacement.ranges)?;
-        entries.extend(
-            replaced
-                .entries
-                .into_iter()
-                .map(|entry| (entry.source_id.clone(), entry)),
-        );
+        let original = original(record)?;
+        match replacement {
+            Replacement::Lines(ranges) => set.replace(id, &original, ranges)?,
+            Replacement::Labels(labels) => set.replace_labels(id, &original, labels)?,
+        }
     }
-    set.entries = entries.into_values().collect();
     set.canonicalise()?;
     Ok(set)
 }
@@ -236,22 +299,31 @@ fn original_text(
 mod tests {
     use super::*;
     use corpuswright_core::corpus::scan_directory;
-    use corpuswright_core::preparation::inspection::PreparationLineRange;
+    use corpuswright_core::text::speaker_labels::SpeakerLabelForm;
 
-    fn chosen(path: &Path, ranges: &[(usize, usize)]) -> PreparationExclusions {
-        PreparationExclusions {
-            source_path: path.to_path_buf(),
-            ranges: ranges
-                .iter()
-                .map(|&(start, end)| PreparationLineRange { start, end })
-                .collect(),
-        }
+    fn chosen(path: &Path, ranges: &[(usize, usize)]) -> (PathBuf, Replacement) {
+        let ranges = ranges
+            .iter()
+            .map(|&(start, end)| PreparationLineRange { start, end })
+            .collect();
+        (path.to_path_buf(), Replacement::Lines(ranges))
+    }
+
+    fn speakers(path: &Path, names: &[&str]) -> (PathBuf, Replacement) {
+        let labels = names
+            .iter()
+            .map(|name| SpeakerLabel {
+                form: SpeakerLabelForm::Colon,
+                name: name.to_string(),
+            })
+            .collect();
+        (path.to_path_buf(), Replacement::Labels(labels))
     }
 
     fn replace(
         root: &Path,
         set: &PreparationExclusionSet,
-        replacements: Vec<PreparationExclusions>,
+        replacements: Vec<(PathBuf, Replacement)>,
     ) -> Result<PreparationExclusionSet, String> {
         let records = scan_directory(root).unwrap().files;
         let ids = records
@@ -261,6 +333,55 @@ mod tests {
         replaced_exclusions(root, &records, &ids, set.clone(), replacements, |record| {
             std::fs::read_to_string(&record.source_path).map_err(|error| error.to_string())
         })
+    }
+
+    #[test]
+    fn lines_and_labels_of_a_text_change_apart_and_move_with_it() {
+        let root = std::env::temp_dir().join(format!(
+            "corpuswright-replace-labels-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        let a = root.join("a.txt");
+        std::fs::write(&a, "notice\nAnn: one\nBob: two").unwrap();
+        let none = PreparationExclusionSet::default();
+        let lines = replace(&root, &none, vec![chosen(&a, &[(0, 0)])]).unwrap();
+        let both = replace(&root, &lines, vec![speakers(&a, &["Bob", "Ann"])]).unwrap();
+        assert_eq!(both.entries.len(), 1);
+        assert_eq!(
+            (both.entries[0].ranges.len(), both.entries[0].labels.len()),
+            (1, 2)
+        );
+        let labels = replace(&root, &both, vec![chosen(&a, &[])]).unwrap();
+        assert_eq!(
+            (
+                labels.entries[0].ranges.len(),
+                labels.entries[0].labels.len()
+            ),
+            (0, 2)
+        );
+        assert_eq!(
+            replace(&root, &both, vec![speakers(&a, &[])])
+                .unwrap()
+                .digest(),
+            lines.digest()
+        );
+
+        let moved = root.join("moved.txt");
+        std::fs::rename(&a, &moved).unwrap();
+        let after = replace(&root, &both, vec![chosen(&moved, &[(1, 1)])]).unwrap();
+        assert_eq!(after.entries.len(), 1);
+        assert_eq!(
+            after.entries[0].source_id,
+            stable_project_source_id(&root, &moved)
+        );
+        assert_eq!(
+            (after.entries[0].ranges.len(), after.entries[0].labels.len()),
+            (1, 2)
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

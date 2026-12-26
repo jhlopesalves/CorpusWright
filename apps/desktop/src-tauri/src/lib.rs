@@ -146,6 +146,9 @@ pub fn run() {
             features::processing::commands::cleaning_rule_effect_command,
             features::processing::commands::preparation_blocks_command,
             features::processing::literals::preparation_literal_counts_command,
+            features::processing::speakers::speaker_labels_command,
+            features::processing::speakers::speaker_label_places_command,
+            features::processing::speakers::written_speaker_labels_command,
             features::processing::commands::preparation_text_summaries_command,
             features::processing::commands::cancel_repeated_artifacts_command,
             features::files::save_config_file_command,
@@ -175,6 +178,7 @@ pub fn run() {
             features::project::exclusions::read_prepare_exclusions_command,
             features::project::exclusions::replace_prepare_exclusions_command,
             features::project::exclusions::clear_prepare_exclusions_command,
+            features::project::exclusions::replace_speaker_labels_command,
             features::project::save_repeated_artifact_decisions_command
         ])
         .run(tauri::generate_context!())
