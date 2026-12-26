@@ -44,20 +44,6 @@
 <p>Words, Search and N-grams describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to the three.</p>
 {{picture words|The frequency list without stopwords.}}
 </section>
-<section id="key-words"><h2>Words: key words</h2>
-<p>Key words are the words whose rates separate one group of texts from another. The two groups are chosen in the sentence at the top of the screen: a subcorpus, or the texts selected in the bar, against another subcorpus or all the other texts. Each group has at least two texts.</p>
-<table class="facts"><tbody>
-<tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area contains the ratios that result when the texts are shuffled between the groups.</td></tr>
-<tr><th scope="row">Texts</th><td>Every word compared, by the share of the texts that contain it in each group, and a list with the occurrences of each key word in every text.</td></tr>
-<tr><th scope="row">Table</th><td>The key words with their ratio, interval, evidence, occurrences, texts and DP in each group.</td></tr>
-<tr><th scope="row">Words</th><td>The key words with most evidence, placed by ratio and sized by occurrences.</td></tr>
-</tbody></table>
-{{picture keywords|Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.}}
-<p>A word chosen in one view stays chosen in the others. Below the views are its occurrences in each text of the two groups and in each subcorpus, and it opens in Search. The figures can be saved as SVG.</p>
-<p>The ratio is the observed one or the shrunken one, and a rate can be added to the occurrences. Stopwords are included unless they are hidden. The comparison is made by word, without lemmas, stems or parts of speech.</p>
-<p>The model, the ratio and the shuffles are defined in <a href="#keyness">Key words</a>, in Methods. In the desktop application, Key words is available from version 0.1.0-beta.4.</p>
-{{picture keywords-texts|Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked.}}
-</section>
 <section id="concordance"><h2>Search: concordance</h2>
 <p>A search takes a word or a phrase. The concordance has one line for each occurrence, with the query aligned at the centre, a layout also called keyword in context (KWIC). The strip above the lines represents the corpus from start to end, with one mark per occurrence, or as density above 4,000 occurrences.</p>
 <p>Lines are sorted by left context, by right context or in corpus order, or by up to three positions chosen above them, from the third word on the left to the third on the right. The most frequent words on each side of the query filter the lines, and each line opens a longer passage of its text.</p>
@@ -101,6 +87,31 @@
 <p>When the field is empty, the screen lists the sequences of two, three, four or five words that recur in the corpus, with their frequency, number of texts, DP and occurrences in each subcorpus. The list is ordered by any of the first three.</p>
 <p>By default, a sequence occurs in at least five texts, and those made only of stopwords are excluded. Each sequence opens as a phrase.</p>
 {{picture sequences|Recurrent sequences of three words in British English: my hon friend, secretary of state, the secretary of. Each has its occurrences, texts, DP and occurrences by subcorpus.}}
+</section>
+<section id="key-words"><h2>Keyness: key words</h2>
+<p>Keyness compares two groups of texts, chosen in the sentence at the top of the screen: a subcorpus, or the texts selected in Words or Search, against another subcorpus or all the other texts. Subcorpora come from the folders of the texts. Each group has at least two texts.</p>
+<p>Key words are the words whose rates separate one group from the other. They have four views:</p>
+<table class="facts"><tbody>
+<tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area contains the ratios that result when the texts are shuffled between the groups.</td></tr>
+<tr><th scope="row">Texts</th><td>Every word compared, by the share of the texts that contain it in each group, and a list with the occurrences of each key word in every text.</td></tr>
+<tr><th scope="row">Table</th><td>The key words with their ratio, interval, evidence, occurrences, texts and DP in each group.</td></tr>
+<tr><th scope="row">Words</th><td>The key words with most evidence, placed by ratio and sized by occurrences.</td></tr>
+</tbody></table>
+{{picture keywords|Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.}}
+<p>A word chosen in one view stays chosen in the others. Below the views are its occurrences in each text of the two groups and in each subcorpus, and it opens in Search. The figures can be saved as SVG.</p>
+<p>The ratio is the observed one or the shrunken one, and a rate can be added to the occurrences. Stopwords are included unless they are hidden. The comparison is made by word, without lemmas or stems.</p>
+<p>The model, the ratio and the shuffles are defined in <a href="#keyness">Key words</a>, in Methods. The Keyness screen is available in the Playground, and in the desktop application from version 0.1.0-beta.5. In version 0.1.0-beta.4, Key words is part of Words.</p>
+{{picture keywords-texts|Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked.}}
+</section>
+<section id="key-parts-of-speech"><h2>Keyness: key parts of speech</h2>
+<p>The same two groups are compared by part of speech. This requires annotation, available for English, French and Portuguese in the desktop application. In the Playground, the built-in corpora are annotated, and a folder opened there is not.</p>
+<table class="facts"><tbody>
+<tr><th scope="row">Differences</th><td>For each part of speech, the occurrences of the first group above or below those expected at the rate of the second, and the ratio of the rates, with 95% intervals.</td></tr>
+<tr><th scope="row">Table</th><td>The occurrences in each group, the number expected, the difference, the ratio and its interval.</td></tr>
+</tbody></table>
+{{picture keyness-parts|Fiction against Non-fiction books by part of speech. Fiction has 18,870 pronouns and 12,186 verbs above the number expected, and 14,441 nouns below it. Beside the bars, the ratio of the rates and the pronouns of every text.}}
+<p>For the part of speech chosen, a figure gives its occurrences in every text. Below are the words that make most of the difference, up to 12 for each group, with the key words in the stronger colour. Each word opens in Key words.</p>
+<p>The calculation is given in <a href="#keyness-parts">Key parts of speech</a>, in Methods.</p>
 </section>
 <section id="cleaned-corpus"><h2>Cleaned corpus</h2>
 <p>The processed texts can be exported as plain text files. A record accompanies them, with the settings, the exclusions, the warnings and the SHA-256 checksums of the source and processed files.</p>

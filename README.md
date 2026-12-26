@@ -32,7 +32,7 @@ Cleaning changes the text that is counted. CorpusWright keeps the preparation, t
 
 The [Playground](https://jhlopesalves.com/CorpusWright/playground/) opens built-in corpora in the browser, without an account or an installation. Its page lists them, with the contents, the size, the source, the licence and the citation of each. Some licences exclude commercial use.
 
-It is CorpusWright itself: the same core and the same Corpus, Words, Search and N-grams. Each corpus has its map of frequency and dispersion, its frequency list by word, lemma, part of speech or stem, and its concordance lines, collocates and recurrent sequences.
+It is CorpusWright itself: the same core and the same Corpus, Words, Search and N-grams. Each corpus has its map of frequency and dispersion, its frequency list by word, lemma, part of speech or stem, its concordance lines, collocates and recurrent sequences, and the key words and key parts of speech of its subcorpora.
 
 <a href="https://jhlopesalves.com/CorpusWright/playground/#machado/search/olhos/lines"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/playground-dark.webp">
@@ -65,16 +65,11 @@ Text length, vocabulary, frequency and dispersion of the whole corpus, and the s
 
 ### Words
 
-Frequency list by word, lemma, part of speech or stem, with range, Gries's DP and the occurrences in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese. The key words of one group of texts against another are given with the ratio of their rates, its 95% interval and their occurrences in every text.
+Frequency list by word, lemma, part of speech or stem, with range, Gries's DP and the occurrences in each subcorpus. Lemmas and parts of speech are available for English, French and Portuguese.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/words-dark.webp">
   <img src="docs/assets/pictures/words-light.webp" width="100%" alt="The frequency list without stopwords: yeah, time, people, uh, hon, government. Each type has its frequency, number of texts, DP and occurrences by subcorpus.">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/keywords-dark.webp">
-  <img src="docs/assets/pictures/keywords-light.webp" width="100%" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.">
 </picture>
 
 ### Search
@@ -95,6 +90,20 @@ Up to six words or phrases compared by frequency, with 95% confidence intervals,
   <img src="docs/assets/pictures/ngrams-light.webp" width="100%" alt="Kind of and sort of compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens.">
 </picture>
 
+### Keyness
+
+Two groups of texts compared by their words and by their parts of speech. Each difference is given with the ratio of the rates, its 95% interval and the occurrences in every text.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/keywords-dark.webp">
+  <img src="docs/assets/pictures/keywords-light.webp" width="100%" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/keyness-parts-dark.webp">
+  <img src="docs/assets/pictures/keyness-parts-light.webp" width="100%" alt="Fiction against Non-fiction books by part of speech. Fiction has 18,870 pronouns and 12,186 verbs above the number expected, and 14,441 nouns below it. Beside the bars, the ratio of the rates and the pronouns of every text.">
+</picture>
+
 ### Planned
 
 **Export.** Frequency lists, collocates and concordance lines, with the record of the analysis.
@@ -107,6 +116,7 @@ Up to six words or phrases compared by frequency, with 95% confidence intervals,
 | Lexical diversity | Moving-average type-token ratio and measure of textual lexical diversity | Covington & McFall, 2010; McCarthy & Jarvis, 2010 |
 | Collocation | Association within a context window | Evert, 2008; Hardie, 2014 |
 | Key words | Negative binomial likelihood ratio between two groups of texts, and ratio of rates, observed or shrunken | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
+| Key parts of speech | Occurrences above or below those expected, and ratio of rates with a jackknife interval over the texts | Efron & Stein, 1981; Benjamini & Hochberg, 1995 |
 | N-grams | Confidence intervals from the variation between texts, and association between adjacent words | Evert, 2006; Williams, 2000; Rychlý, 2008 |
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |
 | Vocabulary | Frequency spectrum, rank and frequency, and vocabulary growth over all orders of the texts | Baayen, 2001; Clauset, Shalizi & Newman, 2009; Colwell, Mao & Chang, 2004 |

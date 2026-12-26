@@ -1,5 +1,5 @@
 <section id="scope"><h2>Scope</h2>
-<p>This page defines each measure in Corpus, Words, Search and N-grams, with its formula, an example and its limits. Most of the measures are descriptive and summarise the texts of a corpus. N-grams and Key words also treat the texts as a sample. Both give confidence intervals, and Key words tests the difference between two groups of texts.</p>
+<p>This page defines each measure in Corpus, Words, Search, N-grams and Keyness, with its formula, an example and its limits. Most of the measures are descriptive and summarise the texts of a corpus. N-grams and Keyness also treat the texts as a sample. Both give confidence intervals, and Keyness tests the difference between two groups of texts.</p>
 <p>A hypothesis suggested by a corpus is not confirmed by the same corpus. Confirmation requires other data, or a plan fixed before the analysis (<a href="#references">Simmons, Nelson &amp; Simonsohn, 2011</a>).</p>
 <p>Unless another source is given, the examples come from British English, a corpus of {{D}} texts in six subcorpora, with {{N}} tokens and {{V}} types.</p>
 </section>
@@ -166,7 +166,7 @@ $$\mathrm{logDice}=14+\log_2\frac{2O}{f_1+f_2}$$
 <section id="keyness"><h2>Key words</h2>
 <p>Key words are the words whose rates in two groups of texts differ by more than the variation among the texts explains. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
 <h3>Model</h3>
-<p>The unit is the text. The frequency of a word varies from text to text more than it would if its occurrences were independent (<a href="#references">Church &amp; Gale, 1995</a>). The $f_i$ occurrences among the $N_i$ tokens of text $i$ therefore follow a negative binomial distribution, with rate $r$ and variation between texts $\alpha$:</p>
+<p>The frequency of a word varies from text to text more than it would if its occurrences were independent (<a href="#references">Church &amp; Gale, 1995</a>). The $f_i$ occurrences among the $N_i$ tokens of text $i$ therefore follow a negative binomial distribution, with rate $r$ and variation between texts $\alpha$:</p>
 $$f_i\sim\mathrm{NB}(rN_i,\alpha)$$
 $$\mathrm{Var}(f_i)=rN_i+\alpha\,(rN_i)^2$$
 <p>When $\alpha$ is zero, the occurrences are independent and the distribution is that of Poisson.</p>
@@ -203,6 +203,33 @@ $$s^2=s_A^2+s_B^2$$
 <p>Key words describe a difference between two groups and depend on both. Against another group, the same texts have other key words. The test does not identify the origin of a difference, which can be the text type, the topic, the author, the period or the conventions of a transcription.</p>
 <p>Between very different groups, most words are key. Court decisions differ from the other texts of Carolina in 4,604 of the 7,370 words compared, and the ratio then distinguishes them better than the test. With few texts in a group, the intervals and p-values are approximate.</p>
 <p>A key word can still be concentrated in a few texts of its group. The table gives its DP inside each group, because frequency and dispersion are separate properties of a key word (<a href="#references">Gries, 2021</a>).</p>
+</section>
+
+<section id="keyness-parts"><h2>Key parts of speech</h2>
+<p>The parts of speech of two groups of texts are compared with another method, because there are few of them and together they cover every token. A contraction counts once in each of its parts, here and in the tokens of the groups.</p>
+<h3>Difference from the number expected</h3>
+<p>With $f_A$ occurrences among the $N_A$ tokens of the first group, and $f_B$ among $N_B$ in the second, the number expected is that of the first group at the rate of the second:</p>
+$$E=N_A\,\frac{f_B}{N_B}$$
+$$d=f_A-E$$
+<p>Over all the parts of speech, the differences $d$ sum to zero. A group with more pronouns than expected therefore has fewer occurrences of other parts of speech, and no difference is read in isolation.</p>
+<h3>Interval of the ratio</h3>
+<p>The ratio of the rates is $f_A/E$. Its error comes from the variation between texts. In each group, the logarithm of the rate is calculated again without one text at a time, a method known as the jackknife (<a href="#references">Efron &amp; Stein, 1981</a>). With $l_i$ as the logarithm without text $i$, $\bar l$ as the mean of these values and $D$ texts in the group:</p>
+$$s^2=\frac{D-1}{D}\sum_{i=1}^{D}(l_i-\bar l)^2$$
+<p>The variances of the two groups are added, and the 95% interval uses Student's $t$ with the degrees of freedom of Welch and Satterthwaite:</p>
+$$\frac{f_A}{E}\,e^{\pm t\sqrt{s_A^2+s_B^2}}$$
+<p>The interval of the difference is that of the ratio, for the occurrences observed in the first group. The test uses the same error and the same distribution. Key parts of speech are those below 1% after the correction of Benjamini and Hochberg for the number of parts of speech compared. As with words, at least 20 occurrences in at least five texts are needed.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Part of speech</th><th scope="col">Fiction</th><th scope="col">Expected</th><th scope="col">Difference</th><th scope="col">Ratio</th><th scope="col">95% interval</th></tr></thead><tbody>
+<tr><td>Pronoun</td><td>55,564</td><td>36,694</td><td>+18,870</td><td>1.51</td><td>1.36&nbsp;to&nbsp;1.69</td></tr>
+<tr><td>Auxiliary</td><td>26,491</td><td>25,341</td><td>+1,150</td><td>1.05</td><td>0.98&nbsp;to&nbsp;1.12</td></tr>
+<tr><td>Noun</td><td>70,060</td><td>84,501</td><td>−14,441</td><td>1.21</td><td>1.15&nbsp;to&nbsp;1.26</td></tr>
+</tbody></table></div>
+<p>Fiction in British English, with the number expected at the rate of Non-fiction books. The ratio is that of the group with the higher rate, which for nouns is Non-fiction books. Pronouns and nouns are key. The interval for auxiliaries includes 1.</p>
+<p>The method was tested on 22 subcorpora of three corpora, divided at random into halves, so that no difference between the halves is real. Between 4.6% and 5.7% of the differences passed a limit of 5%, also when one text had up to 60% of the tokens of its half.</p>
+<h3>Words of a part of speech</h3>
+<p>The difference of a part of speech is the sum of the differences of its words, each calculated in the same way. The words with the largest differences are listed for each group. A word is marked as key by the test of <a href="#keyness">Key words</a>, which compares all its occurrences, whatever their part of speech.</p>
+<h3>Interpretation of key parts of speech</h3>
+<p>With few parts of speech and many tokens, most of them are key when the groups are of different text types. The ratio and its interval then say more than the test.</p>
+<p>The annotation is automatic, and its errors are not part of the interval. Speech, verse and old spelling can have more of them than edited prose, so a small difference between such groups can come from the annotation.</p>
 </section>
 
 <section id="lexical-diversity"><h2>Lexical diversity</h2>
@@ -282,7 +309,7 @@ $$H=-\sum_{i=1}^{V}p_i\log_2 p_i$$
 <section id="reproducibility"><h2>Reproducibility</h2>
 <p>The same files, settings and version reproduce the counts. The thin curve of vocabulary growth also requires the same file paths, because they determine the order of the texts.</p>
 <p>The export of the cleaned corpus includes a record with the settings, the exclusions, the checksums of the source and processed files and the version of the tokeniser. It does not include the settings of a search. The description of a published result comprises:</p>
-<ul class="steps"><li>Version of CorpusWright</li><li>Texts selected, exclusions and cleaning rules</li><li>Unit counted: word, lemma, part of speech or stem</li><li>For collocates, the measure, window, side and minimum frequencies</li><li>For key words, the two groups compared</li><li>For N-grams, the query as written</li><li>For lemmas and parts of speech, the annotation model</li></ul>
+<ul class="steps"><li>Version of CorpusWright</li><li>Texts selected, exclusions and cleaning rules</li><li>Unit counted: word, lemma, part of speech or stem</li><li>For collocates, the measure, window, side and minimum frequencies</li><li>For key words and key parts of speech, the two groups compared</li><li>For N-grams, the query as written</li><li>For lemmas and parts of speech, the annotation model</li></ul>
 </section>
 
 <section id="references"><h2>References</h2>
@@ -293,6 +320,7 @@ $$H=-\sum_{i=1}^{V}p_i\log_2 p_i$$
 <li>Clauset, A., Shalizi, C. R., &amp; Newman, M. E. J. (2009). Power-law distributions in empirical data. <em>SIAM Review</em>, 51(4), 661–703. <a href="https://doi.org/10.1137/070710111">doi:10.1137/070710111</a></li>
 <li>Colwell, R. K., Mao, C. X., &amp; Chang, J. (2004). Interpolating, extrapolating, and comparing incidence-based species accumulation curves. <em>Ecology</em>, 85(10), 2717–2727. <a href="https://doi.org/10.1890/03-0557">doi:10.1890/03-0557</a></li>
 <li>Covington, M. A., &amp; McFall, J. D. (2010). Cutting the Gordian knot: the moving-average type-token ratio (MATTR). <em>Journal of Quantitative Linguistics</em>, 17(2), 94–100. <a href="https://doi.org/10.1080/09296171003643098">doi:10.1080/09296171003643098</a></li>
+<li>Efron, B., &amp; Stein, C. (1981). The jackknife estimate of variance. <em>The Annals of Statistics</em>, 9(3), 586–596. <a href="https://doi.org/10.1214/aos/1176345462">doi:10.1214/aos/1176345462</a></li>
 <li>Evert, S. (2006). How random is a corpus? The library metaphor. <em>Zeitschrift für Anglistik und Amerikanistik</em>, 54(2), 177–190. <a href="https://doi.org/10.1515/zaa-2006-0208">doi:10.1515/zaa-2006-0208</a></li>
 <li>Evert, S. (2008). Corpora and collocations. In A. Lüdeling &amp; M. Kytö (Eds.), <em>Corpus Linguistics: An International Handbook</em> (Vol. 2, pp. 1212–1248). Mouton de Gruyter. <a href="https://www.stephanie-evert.de/PUB/Evert2007HSK_extended_manuscript.pdf">Extended manuscript</a></li>
 <li>Gries, S. Th. (2008). Dispersions and adjusted frequencies in corpora. <em>International Journal of Corpus Linguistics</em>, 13(4), 403–437. <a href="https://doi.org/10.1075/ijcl.13.4.02gri">doi:10.1075/ijcl.13.4.02gri</a></li>
