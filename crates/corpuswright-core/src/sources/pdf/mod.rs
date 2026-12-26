@@ -7,6 +7,8 @@ pub mod audit;
 pub mod ocr;
 pub mod quality;
 #[cfg(feature = "native-extraction")]
+pub mod recognition;
+#[cfg(feature = "native-extraction")]
 pub mod tesseract;
 
 use crate::corpus::{DocumentRecord, DocumentType};
