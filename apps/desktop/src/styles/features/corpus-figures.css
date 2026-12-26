@@ -302,15 +302,15 @@
 
 /* The points of features/analyse/marks.ts. A word is strong or pale, a text is one strength, the chosen one has a ring. */
 .mark-word {
-  fill-opacity: 0.75;
+  fill-opacity: 0.5;
 }
 
 .mark-word.is-pale {
-  fill-opacity: 0.3;
+  fill-opacity: 0.2;
 }
 
 .mark-text {
-  fill-opacity: 0.45;
+  fill-opacity: 0.36;
 }
 
 .mark-ring {

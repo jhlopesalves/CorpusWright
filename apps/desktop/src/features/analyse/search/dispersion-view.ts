@@ -162,7 +162,7 @@ export class DispersionView {
   get #caption(): string {
     const parts = this.#groups && this.#groups[0]?.name !== "" ? "the subcorpus" : "the corpus";
     const { per } = this.#state;
-    return `${per === "none" ? "Occurrences" : `Occurrences ${rateName(per)} tokens`}, one dot per text that contains the query. Larger dots are longer texts. The vertical mark is the median of all texts in ${parts}, including those without the query.`;
+    return `${per === "none" ? "Occurrences" : `Occurrences ${rateName(per)} tokens`}, one dot per text that contains the query. ${per === "none" ? "Texts with the same number are spread around it. " : ""}The vertical mark is the median of all texts in ${parts}, including those without the query.`;
   }
 
   #drawFigure(): void {

@@ -2,6 +2,10 @@ import { ipcRejection } from "../app/ipc-error";
 let worker: Worker | null = null;
 let next = 0;
 const requests = new Map<number, { resolve(value: unknown): void; reject(error: unknown): void }>();
+/** The names of the subcorpora of a built-in corpus, by folder. The engine knows only the folders. */
+let subcorpora: ReadonlyMap<string, string> = new Map();
+export function nameSubcorpora(names: ReadonlyMap<string, string>): void { subcorpora = names; }
+const named = (groups: Array<{ name: string | null }>) => groups.map(group => ({...group,name:subcorpora.get(group.name ?? "") ?? group.name}));
 function connect(): Worker {
   if (!worker) {
     worker = new Worker(new URL("./worker.ts", import.meta.url), {type:"module"});
@@ -41,7 +45,7 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
   if (command.startsWith("cancel_") && command !== "cancel_keyness_command") return undefined as T;
   const id = ++next;
   return new Promise<T>((resolve,reject) => {
-    requests.set(id,{resolve:value=>resolve(value as T),reject});
+    requests.set(id,{resolve:value=>resolve((command==="query_document_groups_command"?named(value as Array<{name:string|null}>):value) as T),reject});
     const bytes = args?.bytes;
     const transfers: ArrayBuffer[] = bytes instanceof ArrayBuffer ? [bytes] : [];
     if(args?.lemmas instanceof ArrayBuffer) transfers.push(args.lemmas);

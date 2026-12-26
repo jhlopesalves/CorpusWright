@@ -4,6 +4,7 @@ import type { TextSize } from "./answers";
 import { dispersionBars, textsHoldingHalf } from "./derived";
 import { counted, percent, spread, texts, whole } from "./format";
 import { button, html, svg } from "./markup";
+import { textMark } from "../marks";
 import { TOP_FOLDER, type PartId } from "./profile";
 
 const WIDTH = 300;
@@ -33,7 +34,7 @@ export function drawSubcorpora(
       html("b", {}, group.name ?? TOP_FOLDER),
       svg("svg", { "aria-hidden": "true" }, ...group.documentIds.flatMap((id) => {
         const size = byId.get(id);
-        return size ? [svg("circle", { cx: at(size.tokens), cy: 23 + (spread(size.path) - 0.5) * 32, r: 3.4 })] : [];
+        return size ? [textMark(at(size.tokens), 23 + (spread(size.path) - 0.5) * 32)] : [];
       })),
       html("small", {}, html("span", {}, texts(group.documentIds.length)), html("span", {}, counted(group.tokenCount, "token", "tokens"))),
     ], () => choose(index), { "data-group": index, "aria-pressed": "false" })))),

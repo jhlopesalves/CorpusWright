@@ -5,7 +5,7 @@ import { initViewNavigation, renderViewNavigation } from "../app/view-navigation
 import { dom } from "../app/dom";
 import { createDefaultCleaningConfig } from "../app/cleaning-defaults";
 import { initSettingsPanel } from "../features/settings/panel";
-import { invoke } from "./system-ipc";
+import { invoke, nameSubcorpora } from "./system-ipc";
 import { CorpusScreen } from "../features/analyse/corpus/screen";
 import { WordsScreen } from "../features/analyse/words/screen";
 import { NgramsScreen, ngramsTab } from "../features/analyse/ngrams/screen";
@@ -348,8 +348,8 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
     if(corpus.documentCount!==item.analysis.texts||corpus.totalTokens!==item.analysis.tokens||corpus.totalTypes!==item.analysis.types) throw Error("Corpus counts differ from its catalogue.");
     await invoke("prepare_concordance_index",{corpusVersion:1,cleaningConfig:config});
     run++; ngramsRun++; building=false;ready=true;annot={kind:"missing"};allTexts=null;choice.reset();
-    const groups=await queryDocumentGroups(config);
-    choice.receive(groups.map(group=>({...group,name:item!.analysis.subcorpora.find(g=>g.folder===group.name)?.name??group.name})),corpus.documentCount);
+    nameSubcorpora(new Map(item.analysis.subcorpora.map(group=>[group.folder??group.name,group.name])));
+    choice.receive(await queryDocumentGroups(config),corpus.documentCount);
     dom.statusBar.textContent=`${name}: ${item.analysis.tokens.toLocaleString("en-GB")} tokens`;
     applyRoute(address);render();if(!groupLoading)leaveCover();post({kind:"opened",id:item.id});
   } catch(error) {
@@ -372,6 +372,7 @@ async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;
     if(!result.accepted){post({kind:"localFailed",message:`Files left out: ${rejected.join(", ")}`});return;}
     corpus=await invoke<CorpusOverview>("build_analysis_corpus_command",{request:{indices:null,corpusVersion:1,buildSignature:"local",cleaningConfig:config}});
     building=false;ready=true;run++;ngramsRun++;allTexts=null;choice.reset();
+    nameSubcorpora(new Map());
     choice.receive(await queryDocumentGroups(config),corpus.documentCount);
     dom.statusBar.textContent=rejected.length?`Files left out: ${rejected.join(", ")}`:`${corpus.documentCount} texts`;
     applyRoute(data.route);render();leaveCover();post({kind:"opened",id:"local"});
