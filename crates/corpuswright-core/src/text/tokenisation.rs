@@ -1,5 +1,6 @@
 //! Shared Unicode tokenisation for Prepare and Analyse.
 
+use super::speaker_labels::{LABEL_END, LABEL_START};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use unicode_normalization::UnicodeNormalization;
@@ -122,6 +123,8 @@ pub enum TokenKind {
     Number,
     Punctuation,
     Other,
+    /// A word or a sign of a speaker label. It is shown and never counted.
+    SpeakerLabel,
 }
 
 /// One surface token with offsets into the original, unnormalised input.
@@ -247,7 +250,43 @@ fn emit_token_boundary<'text, E>(
 /// The only cross-boundary look-ahead retained is the current word component
 /// plus a possible ASCII hyphen, which is sufficient for arbitrarily long
 /// tailored hyphen chains.
+///
+/// The words of a speaker label, which [`super::speaker_labels`] places between two marks, are of
+/// the kind [`TokenKind::SpeakerLabel`]. The marks themselves are not tokens.
 pub fn visit_tokens<'text, E>(
+    text: &'text str,
+    document_id: u32,
+    config: &TokenizationConfig,
+    mut visitor: impl FnMut(Token<'text>) -> Result<(), E>,
+) -> Result<(), E> {
+    if !text.contains(LABEL_START) {
+        return visit_plain_tokens(text, document_id, config, visitor);
+    }
+    let with_marks = TokenizationConfig {
+        include_punctuation: true,
+        ..*config
+    };
+    let mut in_label = false;
+    visit_plain_tokens(text, document_id, &with_marks, |mut token| {
+        if token.surface.starts_with(LABEL_START) {
+            in_label = true;
+            return Ok(());
+        }
+        if token.surface.starts_with(LABEL_END) {
+            in_label = false;
+            return Ok(());
+        }
+        if token.kind == TokenKind::Punctuation && !config.include_punctuation {
+            return Ok(());
+        }
+        if in_label {
+            token.kind = TokenKind::SpeakerLabel;
+        }
+        visitor(token)
+    })
+}
+
+fn visit_plain_tokens<'text, E>(
     text: &'text str,
     document_id: u32,
     config: &TokenizationConfig,

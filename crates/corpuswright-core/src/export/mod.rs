@@ -7,12 +7,12 @@
 pub mod manifest;
 
 use crate::corpus::{DocumentRecord, DocumentType};
-use crate::export::manifest::{ExportManifest, ManifestFileRecord};
+use crate::export::manifest::{ExportManifest, ExportSpeakerLabels, ManifestFileRecord};
 use crate::preparation::cleaning::{CleaningConfig, PdfEmbeddedTextStrategy, PdfTextSource};
 use crate::preparation::exclusions::ExportPreparationExclusions;
 use crate::sources::cache::{
-    CacheEntry, DocumentTextMode, ExtractionCache, document_text_from_cache_entry,
-    preparation_cache, raw_document_entry,
+    CacheEntry, DocumentTextMode, ExtractionCache, SpeakerLabelOutcome,
+    document_text_from_cache_entry, preparation_cache, raw_document_entry,
 };
 use crate::sources::decode::{
     DECODE_POLICY_VERSION, DecodeStrategy, SourceEncoding, decode_source_bytes,
@@ -25,6 +25,17 @@ use std::path::{Component, Path, PathBuf};
 use ts_rs::TS;
 
 pub use crate::export::manifest::ManifestFileRecord as ExportedFileRecord;
+
+fn speaker_labels_record(files: &[ManifestFileRecord]) -> Option<ExportSpeakerLabels> {
+    let labels = files
+        .iter()
+        .filter_map(|file| file.speaker_labels_not_counted)
+        .collect::<Vec<_>>();
+    (!labels.is_empty()).then(|| ExportSpeakerLabels {
+        labels: labels.iter().sum(),
+        texts: labels.len(),
+    })
+}
 
 /// Configuration options for exporting a corpus.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -261,6 +272,10 @@ pub fn export_corpus(
                 message,
             })?;
             let applied_exclusion_ranges = document.applied_exclusion_ranges;
+            let speaker_labels_not_counted = match document.speaker_labels {
+                SpeakerLabelOutcome::Marked { labels, .. } if labels > 0 => Some(labels),
+                _ => None,
+            };
             for message in document.warnings {
                 file_warnings.push(message.clone());
                 warnings.push(ExportWarning {
@@ -325,6 +340,7 @@ pub fn export_corpus(
                     .prepare_exclusions_digest
                     .as_ref()
                     .map(|_| applied_exclusion_ranges),
+                speaker_labels_not_counted,
                 processed_char_count: processed_text.chars().count(),
                 source_hash_sha256,
                 processed_hash_sha256,
@@ -380,6 +396,7 @@ pub fn export_corpus(
                     .filter(|file| file.applied_exclusion_ranges.unwrap_or(0) > 0)
                     .count(),
             }),
+        speaker_labels_not_counted: speaker_labels_record(&exported_files),
         decode_policy_version: DECODE_POLICY_VERSION,
         tokenization: crate::text::tokenisation::TokenizationManifest::default(),
         type_key_version: Some(crate::text::tokenisation::TYPE_KEY_VERSION),

@@ -409,6 +409,7 @@ pub fn preview_processed_files(
                     page_texts: None,
                     cleaning_report: Some(crate::preparation::cleaning::CleaningReport::default()),
                     applied_exclusion_ranges: 0,
+                    speaker_labels: Default::default(),
                 },
             };
             let source_read = limit_text(document.text, preview_options.max_chars_per_file, false);

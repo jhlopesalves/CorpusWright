@@ -2,6 +2,7 @@ use crate::analysis::concordance_key;
 use crate::analysis::shared::{StopwordLanguage, abbreviation_matches};
 use crate::sources::decode::DECODE_POLICY_VERSION;
 use crate::support::Instant;
+use crate::text::speaker_labels::LABEL_START;
 use crate::text::tokenisation::{TokenizationConfig, TokenizationManifest, tokenize, visit_tokens};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -89,7 +90,8 @@ pub(crate) fn classify_token_break(
     if gap == " " || gap == "-" {
         return TokenBreak::Nothing;
     }
-    if has_empty_line(gap) {
+    // A change of speaker ends the sentence, whatever is around the label.
+    if has_empty_line(gap) || gap.contains(LABEL_START) {
         return TokenBreak::Sentence;
     }
     let has_other_sentence_mark = gap.chars().any(|ch| matches!(ch, '!' | '?' | '…'));

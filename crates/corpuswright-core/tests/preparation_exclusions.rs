@@ -331,7 +331,7 @@ fn canonical_digest_and_damaged_or_newer_files_fail_closed() {
     assert!(load_exclusions(dir.path(), true).is_err());
     atomic_write(
         &exclusions_path(dir.path()),
-        b"{\"version\":2,\"entries\":[]}",
+        b"{\"version\":3,\"entries\":[]}",
     )
     .unwrap();
     assert!(
@@ -538,4 +538,96 @@ fn changed_pdf_extraction_becomes_pending_and_applies_again_when_restored() {
         cache.preparation_report(&normal).unwrap().texts_not_applied,
         0
     );
+}
+
+/// A project whose decisions are saved and bound to its cache, as the application does.
+fn bind(root: &Path, records: &[DocumentRecord], cache: &ExtractionCache) {
+    cache.bind_preparation_project(
+        ProjectPreparation::new(
+            root.to_path_buf(),
+            true,
+            records.to_vec(),
+            ids(root, records),
+            None,
+        )
+        .unwrap(),
+    );
+}
+
+#[test]
+fn speaker_labels_stay_in_the_texts_and_leave_every_count() {
+    use corpuswright_core::text::speaker_labels::{SpeakerLabel, SpeakerLabelForm};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("sources");
+    std::fs::create_dir(&root).unwrap();
+    let interview = "Interview\nPaul: Yes, Paul was there.\nMildred: He was.\nPaul: Good.\n";
+    std::fs::write(root.join("a.txt"), interview).unwrap();
+    std::fs::write(root.join("b.txt"), "Paul: This text has no decision.\n").unwrap();
+    let records = scan_directory(&root).unwrap().files;
+    let record = &records[0];
+    let source = stable_project_source_id(&root, &record.source_path);
+    let names = ["Paul", "Mildred"].map(|name| SpeakerLabel {
+        form: SpeakerLabelForm::Colon,
+        name: name.to_string(),
+    });
+
+    let mut set = PreparationExclusionSet::default();
+    set.replace(source.clone(), interview, vec![range(0, 0)])
+        .unwrap();
+    let lines_only = set.clone();
+    assert_eq!(lines_only.version, 1);
+    set.replace_labels(source.clone(), interview, names.to_vec())
+        .unwrap();
+    assert_eq!(set.version, 2, "earlier versions refuse a set with labels");
+    assert_eq!(set.entries[0].ranges, [range(0, 0)]);
+    assert_ne!(set.digest(), lines_only.digest());
+
+    let mut config = CleaningConfig {
+        lowercase: true,
+        join_line_breaks: true,
+        ..Default::default()
+    };
+    config.prepare_exclusions_digest = set.digest();
+    save_exclusions(&root, &set).unwrap();
+    assert_eq!(load_exclusions(&root, true).unwrap(), set);
+    let cache = ExtractionCache::new();
+    bind(&root, &records, &cache);
+
+    let count = |record| {
+        count_words_for_record(record, &config, Some(&cache))
+            .unwrap()
+            .count
+    };
+    // yes paul was there he was good
+    assert_eq!(count(record), 7);
+    assert_eq!(count(&records[1]), 6);
+    let report = cache.preparation_report(&config).unwrap();
+    assert_eq!(report.speaker_labels.len(), 1);
+    assert_eq!(report.applied.len(), 1);
+
+    let out = dir.path().join("export");
+    let export = export_corpus(
+        &records,
+        &out,
+        &config,
+        &ExportOptions::default(),
+        None,
+        Some(&cache),
+    )
+    .unwrap();
+    let written = std::fs::read_to_string(&export.manifest.files[0].output_path)
+        .or_else(|_| std::fs::read_to_string(out.join("texts/a.txt")))
+        .unwrap();
+    assert_eq!(
+        written.trim(),
+        "paul: yes, paul was there. mildred: he was. paul: good."
+    );
+    let record_of_labels = export.manifest.speaker_labels_not_counted.unwrap();
+    assert_eq!((record_of_labels.labels, record_of_labels.texts), (3, 1));
+
+    // Without labels the set and its identity are those of the lines alone.
+    set.replace_labels(source, interview, Vec::new()).unwrap();
+    assert_eq!(set.digest(), lines_only.digest());
+    set.clear_ranges().unwrap();
+    assert_eq!(set.digest(), None);
 }

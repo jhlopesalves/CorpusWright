@@ -5,6 +5,7 @@ pub mod exclusions;
 pub mod inspection;
 pub mod repeated_artifacts;
 pub mod repeated_passages;
+pub mod speaker_labels;
 
 /// Map reliable PDF pages to zero-based half-open ranges in the original flat
 /// extraction. The extractor trims each non-empty page and inserts a blank line

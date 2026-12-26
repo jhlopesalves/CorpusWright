@@ -660,6 +660,16 @@ pub fn sentence_chunks(tokens: &[Token<'_>], max_word_tokens: usize) -> Vec<Rang
 
     while index < tokens.len() {
         let token = &tokens[index];
+        // A speaker label ends the sentence and stays out of every chunk.
+        if token.kind == TokenKind::SpeakerLabel {
+            if chunk_start < index {
+                chunks.push(chunk_start..index);
+            }
+            index += 1;
+            chunk_start = index;
+            words_in_chunk = 0;
+            continue;
+        }
         if token.counts_as_word() {
             if words_in_chunk == max_word_tokens {
                 chunks.push(chunk_start..index);

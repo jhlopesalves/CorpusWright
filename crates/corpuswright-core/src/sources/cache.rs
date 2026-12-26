@@ -28,6 +28,7 @@ use crate::preparation::exclusions::{PreparationExclusionReport, ResolvedPrepara
 use crate::preparation::inspection::{PreparationLineRange, exclude_original_lines};
 use crate::sources::pdf::PdfExtractionOptions;
 use crate::sources::structured_document::StructuredDocument;
+use crate::text::speaker_labels::{LABEL_END, LABEL_START, SpeakerLabel, mark_labels, mark_pages};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -191,6 +192,35 @@ pub struct DocumentText {
     pub page_texts: Option<Vec<String>>,
     pub cleaning_report: Option<crate::preparation::cleaning::CleaningReport>,
     pub applied_exclusion_ranges: usize,
+    pub speaker_labels: SpeakerLabelOutcome,
+}
+
+/// What became of the speaker labels that a person left out of the counts of a text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum SpeakerLabelOutcome {
+    #[default]
+    None,
+    /// The processed text again, with the labels between marks, and how many there are.
+    Marked { text: String, labels: usize },
+    /// The cleaning rules changed the text in such a way that the labels cannot be told apart with
+    /// certainty. They are counted, and the application says so.
+    NotApplied,
+}
+
+impl DocumentText {
+    /// The text that is counted and shown in the analysis. Speaker labels that are not counted are
+    /// between marks.
+    pub fn into_analysis_text(self) -> String {
+        match self.speaker_labels {
+            SpeakerLabelOutcome::Marked { text, .. } => text,
+            // A file that already has the marks, which Unicode keeps out of files, is read as a
+            // text without labels.
+            _ if self.text.contains([LABEL_START, LABEL_END]) => {
+                self.text.replace([LABEL_START, LABEL_END], "\u{FFFD}")
+            }
+            _ => self.text,
+        }
+    }
 }
 
 /// Thread-safe, size-limited cache for extracted text.
@@ -319,27 +349,29 @@ impl ExtractionCache {
         project.report(config, self)
     }
 
-    /// Only apply a decision to precisely the original extraction that it identifies.
-    pub fn ranges_for_original(
+    /// The excluded lines and the speaker labels of a text. A decision is applied only to precisely
+    /// the original extraction that it identifies.
+    pub fn decisions_for_original(
         &self,
         record: &DocumentRecord,
         original: &str,
         config: &CleaningConfig,
-    ) -> Result<Vec<PreparationLineRange>, String> {
+    ) -> Result<(Vec<PreparationLineRange>, Vec<SpeakerLabel>), String> {
         let scoped = self.for_preparation(config)?;
         let Some(prepared) = &scoped.prepared else {
-            return Ok(Vec::new());
+            return Ok(Default::default());
         };
         let Some(entry) = prepared.resolved.entry_for(&record.source_path) else {
-            return Ok(Vec::new());
+            return Ok(Default::default());
         };
         if entry.extraction_sha256 != crate::support::hash::sha256_hex(original.as_bytes()) {
-            return Ok(Vec::new());
+            return Ok(Default::default());
         }
-        crate::preparation::exclusions::merge_ranges(
+        let ranges = crate::preparation::exclusions::merge_ranges(
             entry.ranges.clone(),
             Some(original.lines().count()),
-        )
+        )?;
+        Ok((ranges, entry.labels.clone()))
     }
 
     pub(crate) fn persisted_original(
@@ -695,6 +727,7 @@ pub(crate) fn clean_document_entry(
         page_texts,
         cleaning_report,
         applied_exclusion_ranges: 0,
+        speaker_labels: SpeakerLabelOutcome::None,
     }
 }
 
@@ -747,19 +780,130 @@ pub fn document_text_from_cache_entry(
             raw_entry.clone(),
         )
     };
-    let ranges = scoped.ranges_for_original(record, &original.text, cleaning_config)?;
-    if ranges.is_empty() {
-        return Ok(clean_document_entry(
-            record,
-            cleaning_config,
-            mode,
-            raw_entry,
-        ));
+    let (ranges, labels) =
+        scoped.decisions_for_original(record, &original.text, cleaning_config)?;
+    let marked = (!labels.is_empty()).then(|| {
+        (
+            mark_document(&original, &labels),
+            mark_entry(&raw_entry, &labels),
+        )
+    });
+    let mut result = processed_document(record, cleaning_config, &original, raw_entry, &ranges)?;
+    if let Some((original, raw_entry)) = marked {
+        let marked = processed_document(record, cleaning_config, &original, raw_entry, &ranges)?;
+        result.speaker_labels = label_outcome(&result.text, &marked.text);
     }
-    let retained = exclude_original_lines(record, &original, &ranges, &raw_entry.extracted_text)?;
-    let mut result = clean_document_entry(record, cleaning_config, mode, retained);
+    Ok(result)
+}
+
+/// Processes a text that belongs to no project, leaving out of the counts the labels given.
+pub fn document_text_with_labels(
+    record: &DocumentRecord,
+    cleaning_config: &CleaningConfig,
+    raw_entry: CacheEntry,
+    labels: &[SpeakerLabel],
+) -> DocumentText {
+    let marked = (!labels.is_empty()).then(|| mark_entry(&raw_entry, labels));
+    let mut result = clean_document_entry(
+        record,
+        cleaning_config,
+        DocumentTextMode::Processed,
+        raw_entry,
+    );
+    if let Some(entry) = marked {
+        let marked =
+            clean_document_entry(record, cleaning_config, DocumentTextMode::Processed, entry);
+        result.speaker_labels = label_outcome(&result.text, &marked.text);
+    }
+    result
+}
+
+fn processed_document(
+    record: &DocumentRecord,
+    cleaning_config: &CleaningConfig,
+    original: &DocumentText,
+    raw_entry: CacheEntry,
+    ranges: &[PreparationLineRange],
+) -> Result<DocumentText, String> {
+    let entry = if ranges.is_empty() {
+        raw_entry
+    } else {
+        exclude_original_lines(record, original, ranges, &raw_entry.extracted_text)?
+    };
+    let mut result =
+        clean_document_entry(record, cleaning_config, DocumentTextMode::Processed, entry);
     result.applied_exclusion_ranges = ranges.len();
     Ok(result)
+}
+
+fn mark_document(original: &DocumentText, labels: &[SpeakerLabel]) -> DocumentText {
+    DocumentText {
+        text: mark_labels(&original.text, labels).0,
+        warnings: Vec::new(),
+        page_count: original.page_count,
+        page_texts: original
+            .page_texts
+            .as_ref()
+            .map(|pages| mark_pages(pages, labels)),
+        cleaning_report: None,
+        applied_exclusion_ranges: 0,
+        speaker_labels: SpeakerLabelOutcome::None,
+    }
+}
+
+fn mark_entry(entry: &CacheEntry, labels: &[SpeakerLabel]) -> CacheEntry {
+    CacheEntry {
+        extracted_text: mark_labels(&entry.extracted_text, labels).0,
+        warnings: Vec::new(),
+        page_count: entry.page_count,
+        page_texts: entry
+            .page_texts
+            .as_ref()
+            .map(|pages| mark_pages(pages, labels)),
+    }
+}
+
+/// The cleaning rules receive the text twice, with marks and without them. The marks are trusted
+/// only when both results have the same signs in the same order and every mark is still in its pair.
+/// Spaces may differ, because a rule that breaks lines by width counts the marks as signs.
+fn label_outcome(processed: &str, marked: &str) -> SpeakerLabelOutcome {
+    let mut text = String::with_capacity(marked.len());
+    let mut labels = 0;
+    let mut open = false;
+    let mut rest = processed;
+    let not_a_space = |text: &str| text.find(|character: char| !character.is_whitespace());
+    for character in marked.chars() {
+        match character {
+            LABEL_START if !open => {
+                let next = not_a_space(rest).unwrap_or(rest.len());
+                text.push_str(&rest[..next]);
+                rest = &rest[next..];
+                open = true;
+            }
+            LABEL_END if open => {
+                open = false;
+                labels += 1;
+            }
+            LABEL_START | LABEL_END => return SpeakerLabelOutcome::NotApplied,
+            _ if character.is_whitespace() => continue,
+            _ => {
+                let next = not_a_space(rest).unwrap_or(rest.len());
+                if !rest[next..].starts_with(character) {
+                    return SpeakerLabelOutcome::NotApplied;
+                }
+                let end = next + character.len_utf8();
+                text.push_str(&rest[..end]);
+                rest = &rest[end..];
+                continue;
+            }
+        }
+        text.push(character);
+    }
+    if open || not_a_space(rest).is_some() {
+        return SpeakerLabelOutcome::NotApplied;
+    }
+    text.push_str(rest);
+    SpeakerLabelOutcome::Marked { text, labels }
 }
 
 /// Validate the active project's exclusion digest before a processing operation.
@@ -1558,5 +1702,63 @@ mod tests {
 
         assert_eq!(processed_without.text, "HEADER\nBODY");
         assert!(processed_without.page_texts.is_none());
+    }
+
+    fn interview() -> (DocumentRecord, CacheEntry, Vec<SpeakerLabel>) {
+        let dir = tempdir().unwrap();
+        let text =
+            "Interview\n\nPaul: Yes,  Paul was there.\nMildred: I don't-\nthink so.\n\nPaul: ok.";
+        let record = text_record(dir.path(), "interview.txt", text);
+        let entry = extract_text_from_record(&record, None, &CleaningConfig::default()).unwrap();
+        let labels = ["Paul", "Mildred"].map(|name| SpeakerLabel {
+            form: crate::text::speaker_labels::SpeakerLabelForm::Colon,
+            name: name.to_string(),
+        });
+        (record, entry, labels.to_vec())
+    }
+
+    fn analysed(config: &CleaningConfig) -> String {
+        let (record, entry, labels) = interview();
+        document_text_with_labels(&record, config, entry, &labels)
+            .into_analysis_text()
+            .replace(LABEL_START, "<")
+            .replace(LABEL_END, ">")
+    }
+
+    #[test]
+    fn labels_survive_the_rules_that_change_them_or_their_lines() {
+        assert_eq!(
+            analysed(&CleaningConfig {
+                lowercase: true,
+                join_line_breaks: true,
+                normalize_whitespace_line_endings: true,
+                ..Default::default()
+            }),
+            "interview\n\n<paul:> yes, paul was there. <mildred:> i don't-think so.\n\n<paul:> ok."
+        );
+    }
+
+    #[test]
+    fn a_rule_that_hides_a_label_leaves_every_label_counted() {
+        let config = CleaningConfig {
+            replace_patterns: vec![crate::preparation::cleaning::ReplacementRule {
+                pattern: "\nPaul".to_string(),
+                replacement: "\nP".to_string(),
+            }],
+            ..Default::default()
+        };
+        let (record, entry, labels) = interview();
+        let document = document_text_with_labels(&record, &config, entry, &labels);
+        assert_eq!(document.speaker_labels, SpeakerLabelOutcome::NotApplied);
+        assert!(document.into_analysis_text().contains("\nP: Yes"));
+    }
+
+    #[test]
+    fn marks_already_in_a_file_do_not_hide_its_words() {
+        let (record, mut entry, _) = interview();
+        entry.extracted_text = format!("one {LABEL_START}two three");
+        let text = document_text_with_labels(&record, &CleaningConfig::default(), entry, &[])
+            .into_analysis_text();
+        assert_eq!(text, "one \u{FFFD}two three");
     }
 }

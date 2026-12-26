@@ -21,6 +21,11 @@ pub struct ManifestFileRecord {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub applied_exclusion_ranges: Option<usize>,
+    /// Speaker labels that stay in the text and are not counted by the application.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub speaker_labels_not_counted: Option<usize>,
     pub processed_char_count: usize,
     pub source_hash_sha256: String,
     pub processed_hash_sha256: String,
@@ -37,6 +42,14 @@ pub struct ManifestFileRecord {
     pub page_count: Option<usize>,
 }
 
+/// Speaker labels that stay in the exported texts and are not counted by the application.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ExportSpeakerLabels {
+    pub labels: usize,
+    pub texts: usize,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 pub struct ExportManifest {
@@ -50,6 +63,10 @@ pub struct ExportManifest {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub preparation_exclusions: Option<ExportPreparationExclusions>,
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub speaker_labels_not_counted: Option<ExportSpeakerLabels>,
     #[serde(default = "crate::sources::decode::decode_policy_version")]
     pub decode_policy_version: u32,
     #[serde(default)]
