@@ -831,6 +831,7 @@ dependencies = [
  "ts-rs",
  "udpipe-rs",
  "unicode-normalization",
+ "unicode-properties",
  "unicode-segmentation",
  "web-time",
  "zip",

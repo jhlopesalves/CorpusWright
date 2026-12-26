@@ -9,7 +9,7 @@ publish = false
 
 [features]
 default = ["native-annotation", "native-extraction"]
-native-extraction = ["dep:lopdf", "dep:pdfium-render", "dep:image", "dep:anyhow", "dep:lingua", "dep:dunce"]
+native-extraction = ["dep:lopdf", "dep:pdfium-render", "dep:image", "dep:anyhow", "dep:lingua", "dep:dunce", "dep:unicode-properties"]
 fuzzing = []
 native-annotation = ["dep:udpipe-rs"]
 
@@ -24,6 +24,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2 = "0.10"
 unicode-normalization = "0.1.25"
+unicode-properties = { version = "0.1.4", default-features = false, features = ["general-category"], optional = true }
 unicode-segmentation = "=1.13.3"
 html2text = "0.13"
 quick-xml = "0.41.0"

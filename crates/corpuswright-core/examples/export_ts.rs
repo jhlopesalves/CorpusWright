@@ -98,6 +98,10 @@ use corpuswright_core::sources::decode::{DecodeStrategy, SourceEncoding};
 use corpuswright_core::sources::pdf::audit::{
     PdfAuditQuality, PdfAuditResult, PdfAuditSuggestedProfile,
 };
+use corpuswright_core::sources::pdf::recognition::{
+    FileRecognition, PageDetail, PageOrigin, PageRecognition, PdfKind, PdfRecognition,
+    RecognitionReason,
+};
 use corpuswright_core::sources::pdf::{
     PdfPageExtractionMethod, PdfPageRangePage, PdfPageRangeResult,
 };
@@ -196,6 +200,56 @@ fn main() {
             name: "PdfPageRangePage",
             file: "PdfPageRangePage",
         }],
+        &[],
+    );
+    export_type::<PdfKind>(&out_dir, &[], &[]);
+    export_type::<PageOrigin>(&out_dir, &[], &[]);
+    export_type::<RecognitionReason>(&out_dir, &[], &[]);
+    export_type::<PageDetail>(&out_dir, &[], &[]);
+    export_type::<PageRecognition>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PageOrigin",
+                file: "PageOrigin",
+            },
+            TypeImport {
+                name: "PageDetail",
+                file: "PageDetail",
+            },
+        ],
+        &[],
+    );
+    export_type::<PdfRecognition>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PdfKind",
+                file: "PdfKind",
+            },
+            TypeImport {
+                name: "RecognitionReason",
+                file: "RecognitionReason",
+            },
+            TypeImport {
+                name: "PageRecognition",
+                file: "PageRecognition",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileRecognition>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PdfRecognition",
+                file: "PdfRecognition",
+            },
+            TypeImport {
+                name: "PdfKind",
+                file: "PdfKind",
+            },
+        ],
         &[],
     );
     export_type::<PdfAuditQuality>(&out_dir, &[], &[]);

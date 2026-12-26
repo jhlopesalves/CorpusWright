@@ -1,0 +1,1 @@
+export type RecognitionReason = "password" | "cannot_read" | "cannot_open" | "no_pages" | "no_content" | "too_few_letters" | "unmapped_characters" | "insufficient_lines" | "ambiguous_columns" | "wide_pages" | "missing_pdfium";
