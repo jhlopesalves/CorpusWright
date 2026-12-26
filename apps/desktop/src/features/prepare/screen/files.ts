@@ -6,7 +6,7 @@ import { state } from "../../../app/state";
 import { effectiveCleaningConfig } from "../cleaning/effective-config";
 import { invoke, listen } from "../ipc";
 import { startExtraction } from "../corpus/extraction";
-import { batches, evidence, glyph, isExtracted, kinds, labels, stateLabels, type Batch, type BatchKind, type Method } from "./file-kinds";
+import { batches, currentProfile, evidence, glyph, isExtracted, kinds, labels, stateLabels, type Batch, type BatchKind, type Method } from "./file-kinds";
 import { difficulty, facing, methodCard, reading, type TrialEvent } from "./file-trial";
 import { draw, escape, number, plural } from "./view";
 
@@ -279,7 +279,7 @@ export class FilesScreen {
       } else if (key === "accept") {
         const method = this.method(b);
         const live = b.files.filter(f => !f.source.file_intake?.set_aside);
-        const changed = live.filter(f => isExtracted(f) && f.source.pdf_profile !== method).length;
+        const changed = live.filter(f => isExtracted(f) && currentProfile(f) !== method).length;
         if (changed && !window.confirm(`${plural(changed, "text")} will be extracted again. Their exclusions may no longer apply.`)) return;
         await invoke("accept_project_file_batch_command", { rootPath: this.root, ids: live.map(f => f.source.id), profile: method });
         await this.reload(); this.next();
@@ -337,7 +337,7 @@ export class FilesScreen {
     const recommend = b.kind === "digital1" || b.kind === "digital2" || b.kind === "damaged";
     const blocked = this.busy || this.running || Boolean(this.recognising);
     const selected = def.methods.length && this.view === "trial" && b.state !== "aside";
-    const different = b.files.filter(f => isExtracted(f) && f.source.pdf_profile !== method).length;
+    const different = b.files.filter(f => isExtracted(f) && currentProfile(f) !== method).length;
     const needsAccept = b.state === "check" && def.methods.length || b.state !== "aside" && def.methods.length && this.methods.has(b.kind) && b.profile !== method;
     draw(this.pane, `<div class="files-layout"><nav class="files-batches" aria-label="File batches">${all.map(batch => `<button class="files-batch" data-action="batch:${batch.kind}" aria-current="${batch.kind === b.kind}">${glyph(batch.kind)}<span><b>${kinds[batch.kind].name}</b><small>${plural(batch.files.length, "file")}${batch.pages ? ", " + plural(batch.pages, "page") : ""}</small></span><em data-state="${batch.state}">${stateLabels[batch.state]}</em></button>`).join("")}</nav>
       <section class="files-detail"><h2>${def.name}</h2><p class="files-about">${def.description}</p>

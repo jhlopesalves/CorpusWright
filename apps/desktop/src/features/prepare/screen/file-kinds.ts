@@ -18,6 +18,12 @@ export const kinds: Record<BatchKind, { name: string; short: string; description
 };
 export const labels: Record<Method, string> = { standard: "Embedded text", force_ocr: "OCR", by_page_origin: "By kind of page" };
 export const isExtracted = (f: FileBatchSource) => ["processed", "processed_with_warnings", "text_extracted", "text_extracted_with_warnings"].includes(f.source.status);
+export function currentProfile(file: FileBatchSource): ProjectSourcePdfProfile {
+  const source = file.source;
+  if (source.pdf_profile) return source.pdf_profile;
+  if (["force_ocr", "ocr_if_needed", "ocr_required"].includes(source.extraction_route)) return "force_ocr";
+  return source.extraction_route === "by_page_origin" ? "by_page_origin" : "standard";
+}
 export function kindOf(file: FileBatchSource): BatchKind | null {
   if (file.source.kind !== "pdf") return file.source.kind === "unknown" ? "unreadable" : "plain";
   const r = file.recognition;
@@ -37,7 +43,7 @@ export function batches(records: Iterable<FileBatchSource>): Batch[] {
     const files = grouped.get(kind);
     if (!files?.length) return [];
     const live = files.filter(f => !f.source.file_intake?.set_aside);
-    const profiles = new Set(live.map(f => f.source.file_intake?.accepted_profile ?? (!f.source.file_intake?.awaiting_extraction && isExtracted(f) ? f.source.pdf_profile : null)));
+    const profiles = new Set(live.map(f => f.source.file_intake?.accepted_profile ?? (!f.source.file_intake?.awaiting_extraction && isExtracted(f) ? currentProfile(f) : null)));
     const profile = profiles.size === 1 ? [...profiles][0] : null;
     const pending = live.filter(f => f.source.file_intake?.awaiting_extraction);
     const explicit = live.some(f => f.source.file_intake?.accepted_profile);

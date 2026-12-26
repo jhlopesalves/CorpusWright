@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { FileBatchSource } from "../../src/generated/FileBatchSource";
 import type { PdfKind } from "../../src/generated/PdfKind";
 import type { TrialEvent } from "../../src/features/prepare/screen/file-trial";
+import { batches, currentProfile } from "../../src/features/prepare/screen/file-kinds";
 import { FilesScreen } from "../../src/features/prepare/screen/files";
 import { state, type ActiveProject } from "../../src/app/state";
 import { createDefaultCleaningConfig } from "../../src/features/prepare/cleaning/config";
@@ -170,4 +171,17 @@ it("shows an empty project and reports unavailable OCR without implying zero mis
   expect(el(".files-detail").textContent).toContain("OCR unavailable.");
   expect(el(".files-key").textContent).not.toContain("Different in the OCR");
   files.close();
+});
+
+
+it("uses the existing route for legacy texts and reopens a batch receiving an extracted file", () => {
+  const accepted = fixture(0, "digital1");
+  accepted.source.file_intake!.accepted_profile = "standard";
+  const moved = fixture(1, "digital2");
+  moved.source.status = "text_extracted";
+  moved.source.extraction_route = "embedded_text";
+  moved.source.file_intake = undefined;
+  moved.recognition!.moved_to = "digital1";
+  expect(currentProfile(moved)).toBe("standard");
+  expect(batches([accepted, moved])[0].state).toBe("check");
 });
