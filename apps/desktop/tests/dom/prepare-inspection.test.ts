@@ -13,7 +13,7 @@ it("serialises quick edits using the last saved digest and ignores late project 
   const items = [0, 3].map(start => ({ places: [{ text: 0, start, end: start }] }));
   const mock = vi.mocked(invoke);
   mock.mockImplementation(async (_, request) => ({
-    digest: String(mock.mock.calls.length), applied: request!.exclusions, textsNotApplied: 0,
+    digest: String(mock.mock.calls.length), applied: request!.exclusions, speakerLabels: [], textsNotApplied: 0,
   }));
   await Promise.all(items.map(item => inspection.change(paths, items, new Set([item]), true)));
   expect(mock.mock.calls[1][1]).toMatchObject({

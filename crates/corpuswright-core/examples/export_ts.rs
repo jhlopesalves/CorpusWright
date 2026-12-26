@@ -56,7 +56,9 @@ use corpuswright_core::corpus::search::{SearchHit, SearchResult};
 use corpuswright_core::corpus::{
     CorpusSummary, DocumentRecord, DocumentType, DocumentTypeCounts, ScanReport,
 };
-use corpuswright_core::export::manifest::{ExportManifest, ManifestFileRecord};
+use corpuswright_core::export::manifest::{
+    ExportManifest, ExportSpeakerLabels, ManifestFileRecord,
+};
 use corpuswright_core::export::{ExportReport, ExportWarning, ExportWarningKind};
 use corpuswright_core::preparation::cleaning::{
     CleaningConfig, CleaningCount, CleaningOperation, CleaningReport, PdfEmbeddedTextStrategy,
@@ -66,7 +68,7 @@ use corpuswright_core::preparation::cleaning::{
 };
 use corpuswright_core::preparation::exclusions::{
     ExportPreparationExclusions, PreparationExclusionReport, PreparationExclusionSet,
-    StoredPreparationExclusion,
+    SourceSpeakerLabels, StoredPreparationExclusion,
 };
 use corpuswright_core::preparation::inspection::{
     CleaningRuleEffect, PreparationBlock, PreparationBlockKind, PreparationExclusions,
@@ -85,6 +87,9 @@ use corpuswright_core::preparation::repeated_artifacts::{
 use corpuswright_core::preparation::repeated_passages::{
     PassageKind, PassagePlace, PassagePosition, PassageReason, PassageScanConfig, RepeatedLine,
     RepeatedPassage, RepeatedPassageReport,
+};
+use corpuswright_core::preparation::speaker_labels::{
+    SpeakerLabelPlace, SpeakerLabelPlaces, TextSpeakerLabels, WrittenSpeakerLabels,
 };
 use corpuswright_core::project::batch::{
     FileBatchSource, FileExtractionPlan, FileExtractionSummary, FileIntakeDecision,
@@ -113,6 +118,9 @@ use corpuswright_core::sources::pdf::{
 };
 use corpuswright_core::text::language::{
     DetectedLanguage, DocumentLanguage, LanguageResolution, ProjectLanguage,
+};
+use corpuswright_core::text::speaker_labels::{
+    CountedSpeakerLabel, SpeakerLabel, SpeakerLabelForm,
 };
 use corpuswright_core::text::tokenisation::{
     TokenizationConfig, TokenizationManifest, UnicodeNormalizationForm,
@@ -1616,9 +1624,14 @@ fn main() {
         ],
         &[],
     );
+    export_type::<ExportSpeakerLabels>(&out_dir, &[], &[]);
     export_type::<ExportManifest>(
         &out_dir,
         &[
+            TypeImport {
+                name: "ExportSpeakerLabels",
+                file: "ExportSpeakerLabels",
+            },
             TypeImport {
                 name: "ExportPreparationExclusions",
                 file: "ExportPreparationExclusions",
@@ -1856,12 +1869,80 @@ fn main() {
         &[],
     );
 
-    export_type::<StoredPreparationExclusion>(
+    export_type::<SpeakerLabelForm>(&out_dir, &[], &[]);
+    export_type::<SpeakerLabel>(
         &out_dir,
         &[TypeImport {
-            name: "PreparationLineRange",
-            file: "PreparationLineRange",
+            name: "SpeakerLabelForm",
+            file: "SpeakerLabelForm",
         }],
+        &[],
+    );
+    export_type::<CountedSpeakerLabel>(
+        &out_dir,
+        &[TypeImport {
+            name: "SpeakerLabel",
+            file: "SpeakerLabel",
+        }],
+        &[],
+    );
+    export_type::<SourceSpeakerLabels>(
+        &out_dir,
+        &[TypeImport {
+            name: "SpeakerLabel",
+            file: "SpeakerLabel",
+        }],
+        &[],
+    );
+    export_type::<TextSpeakerLabels>(
+        &out_dir,
+        &[TypeImport {
+            name: "CountedSpeakerLabel",
+            file: "CountedSpeakerLabel",
+        }],
+        &[],
+    );
+    export_type::<SpeakerLabelPlace>(&out_dir, &[], &[]);
+    export_type::<SpeakerLabelPlaces>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "SpeakerLabel",
+                file: "SpeakerLabel",
+            },
+            TypeImport {
+                name: "SpeakerLabelPlace",
+                file: "SpeakerLabelPlace",
+            },
+        ],
+        &[],
+    );
+    export_type::<WrittenSpeakerLabels>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "CountedSpeakerLabel",
+                file: "CountedSpeakerLabel",
+            },
+            TypeImport {
+                name: "SourceSpeakerLabels",
+                file: "SourceSpeakerLabels",
+            },
+        ],
+        &[],
+    );
+    export_type::<StoredPreparationExclusion>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PreparationLineRange",
+                file: "PreparationLineRange",
+            },
+            TypeImport {
+                name: "SpeakerLabel",
+                file: "SpeakerLabel",
+            },
+        ],
         &[],
     );
     export_type::<PreparationExclusionSet>(
@@ -1878,6 +1959,10 @@ fn main() {
             TypeImport {
                 name: "PreparationExclusionSet",
                 file: "PreparationExclusionSet",
+            },
+            TypeImport {
+                name: "SourceSpeakerLabels",
+                file: "SourceSpeakerLabels",
             },
             TypeImport {
                 name: "PreparationExclusions",

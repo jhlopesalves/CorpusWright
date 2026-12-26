@@ -3,3 +3,4 @@
 pub(crate) mod commands;
 pub(crate) mod literals;
 pub(crate) mod project;
+pub(crate) mod speakers;

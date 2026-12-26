@@ -349,6 +349,7 @@ mod tests {
     use crate::CancellationToken;
     use crate::preparation::inspection::PreparationLineRange;
     use crate::project::recognition::recognise_project_sources;
+    use crate::text::speaker_labels::{SpeakerLabel, SpeakerLabelForm};
     use corpuswright_test_support::{RecognitionFixturePage as P, recognition_pdf_bytes};
 
     #[test]
@@ -420,6 +421,10 @@ mod tests {
             source_id: id.clone(),
             extraction_sha256: "a".repeat(64),
             ranges: vec![PreparationLineRange { start: 0, end: 1 }],
+            labels: vec![SpeakerLabel {
+                name: "Ana".into(),
+                form: SpeakerLabelForm::Colon,
+            }],
             not_applied: false,
         };
         let mut set = load_exclusions(root, false).unwrap();

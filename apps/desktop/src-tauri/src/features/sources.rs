@@ -8,7 +8,7 @@ use corpuswright_core::corpus::{DocumentRecord, DocumentType};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::project::sources::stable_project_source_id;
 use corpuswright_core::sources::cache::{
-    CacheEntry, DocumentTextMode, ExtractionCache, document_text_for_record,
+    CacheEntry, DocumentText, DocumentTextMode, ExtractionCache, document_text_for_record,
     document_text_from_cache_entry,
 };
 use corpuswright_core::sources::pdf::PdfExtractionOptions;
@@ -104,12 +104,12 @@ pub(crate) fn analysis_document_text(
                 entry,
                 Some(cache),
             )
-            .map(|document| document.text);
+            .map(DocumentText::into_analysis_text);
         }
     }
 
     document_text_for_record(record, cleaning_config, mode, Some(cache))
-        .map(|document| document.text)
+        .map(DocumentText::into_analysis_text)
 }
 
 pub(crate) fn resolve_analysis_input_for_record(

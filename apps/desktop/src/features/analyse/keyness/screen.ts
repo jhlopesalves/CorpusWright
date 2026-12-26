@@ -1,4 +1,5 @@
 /** The comparison, its four views and the word shared by them. */
+import { labelNodes } from "../../../shared/speaker-labels";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import type { KeynessRow } from "../../../generated/KeynessRow";
@@ -387,7 +388,7 @@ export class KeynessPage {
         svg("rect",{class:cls,y:4,width:observed,height:8}),svg("line",{class:"key-expected",x1:expected,x2:expected,y1:0,y2:16}))),
         html("span",{},whole(g.occurrences),this.#rate==="none"?null:html("small",{},optionalRate(g.occurrences,g.tokens,this.#rate).trim()))];
     }));
-    const concordance=html("div",{class:"key-lines"},...this.#lines.map(line=>html("div",{class:"key-kwic"},html("span",{},line.leftText??line.leftContext.join(" ")),html("b",{class:s},line.nodeText??line.node),html("span",{},line.rightText??line.rightContext.join(" ")))),button("key-link","Open in Search",()=>this.#search(row.word,false)));
+    const concordance=html("div",{class:"key-lines"},...this.#lines.map(line=>html("div",{class:"key-kwic"},html("span",{},...labelNodes(line.leftText??line.leftContext.join(" "))),html("b",{class:s},...labelNodes(line.nodeText??line.node)),html("span",{},...labelNodes(line.rightText??line.rightContext.join(" "))))),button("key-link","Open in Search",()=>this.#search(row.word,false)));
     this.#detail.append(html("div",{class:"key-by"},html("div",{},groups,html("p",{class:"key-caption"},"Line: expected from the tokens")),concordance));
   }
 }

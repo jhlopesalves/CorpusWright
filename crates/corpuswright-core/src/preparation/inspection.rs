@@ -122,7 +122,10 @@ pub struct PreparationTextSummary {
     pub source_path: PathBuf,
     pub lines: usize,
     pub before: usize,
+    /// Tokens that are counted after the exclusions and the cleaning rules.
     pub after: usize,
+    /// Tokens of speaker labels, which stay in the processed text and are not counted.
+    pub speakers: usize,
     pub spans: Vec<PreparationLineRange>,
 }
 
@@ -228,12 +231,26 @@ pub fn preparation_text_summaries(
                 config,
                 cache,
             )?;
-            let cleaned = inspection_text(record, &raw, &cut, config, cache)?;
+            // Persisted decisions follow the route of the analysis. Transient ones have no labels.
+            let transient = !ranges_for(&exclusions, &record.source_path).is_empty();
+            let (after, speakers) = if transient {
+                (
+                    words(&inspection_text(record, &raw, &cut, config, cache)?),
+                    0,
+                )
+            } else {
+                let cleaned =
+                    document_text_for_record(record, config, DocumentTextMode::Processed, cache)?;
+                let all = words(&cleaned.text);
+                let counted = words(&cleaned.into_analysis_text());
+                (counted, all - counted)
+            };
             Ok(PreparationTextSummary {
                 source_path: record.source_path.clone(),
                 lines: original.len(),
                 before: words(&raw.text),
-                after: words(&cleaned),
+                after,
+                speakers,
                 spans: excluded_ranges(&cut),
             })
         })
@@ -293,7 +310,7 @@ fn combined_cut(
 ) -> Result<Vec<bool>, String> {
     let mut combined = ranges.to_vec();
     if let Some(cache) = cache {
-        combined.extend(cache.ranges_for_original(record, original, config)?);
+        combined.extend(cache.decisions_for_original(record, original, config)?.0);
     }
     cut_lines(original.lines().count(), &combined)
 }

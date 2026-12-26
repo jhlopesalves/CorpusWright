@@ -1,9 +1,11 @@
-//! Project-local decisions expressed in the line coordinates of original extractions.
+//! Project-local decisions about original extractions: the lines that are excluded, and the speaker
+//! labels that stay visible and are not counted.
 pub mod project_context;
 use super::inspection::PreparationLineRange;
 use crate::corpus::DocumentRecord;
 use crate::project::sources::{PROJECT_METADATA_DIR, stable_project_source_id};
 use crate::support::hash::sha256_hex;
+use crate::text::speaker_labels::{SPEAKER_RULE_VERSION, SpeakerLabel};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Write;
@@ -11,6 +13,8 @@ use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
 pub const EXCLUSIONS_VERSION: u32 = 1;
+/// A set with speaker labels, which earlier versions of the application refuse to open.
+pub const EXCLUSIONS_WITH_LABELS_VERSION: u32 = 2;
 pub const EXCLUSIONS_FILE: &str = "prepare-exclusions.json";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -20,6 +24,9 @@ pub struct StoredPreparationExclusion {
     pub source_id: String,
     pub extraction_sha256: String,
     pub ranges: Vec<PreparationLineRange>,
+    /// Speaker labels of this text that are not counted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<SpeakerLabel>,
     /// An unavailable or changed original extraction leaves the decision pending.
     pub not_applied: bool,
 }
@@ -49,7 +56,18 @@ pub struct PreparationExclusionReport {
     pub digest: Option<String>,
     /// Current source paths with successfully resolved original-text decisions.
     pub applied: Vec<crate::preparation::inspection::PreparationExclusions>,
+    /// Current source paths with the speaker labels that are not counted.
+    pub speaker_labels: Vec<SourceSpeakerLabels>,
     pub texts_not_applied: usize,
+}
+
+/// The speaker labels of one text that are not counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct SourceSpeakerLabels {
+    pub source_path: PathBuf,
+    pub labels: Vec<SpeakerLabel>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -92,7 +110,7 @@ pub fn merge_ranges(
 impl PreparationExclusionSet {
     /// Sort and validate the on-disk decision set, independent of extraction availability.
     pub fn canonicalise(&mut self) -> Result<(), String> {
-        if self.version != EXCLUSIONS_VERSION {
+        if ![EXCLUSIONS_VERSION, EXCLUSIONS_WITH_LABELS_VERSION].contains(&self.version) {
             return Err(format!(
                 "Unsupported preparation exclusions version: {}.",
                 self.version
@@ -131,11 +149,29 @@ impl PreparationExclusionSet {
                 ));
             }
             entry.ranges = merge_ranges(std::mem::take(&mut entry.ranges), None)?;
-            if entry.ranges.is_empty() {
+            entry.labels.sort();
+            entry.labels.dedup();
+            if entry
+                .labels
+                .iter()
+                .any(|label| label.name.trim().is_empty())
+            {
+                return Err(format!("Empty speaker label for {}.", entry.source_id));
+            }
+            if entry.ranges.is_empty() && entry.labels.is_empty() {
                 return Err(format!("Empty exclusion entry for {}.", entry.source_id));
             }
         }
+        self.version = if self.has_labels() {
+            EXCLUSIONS_WITH_LABELS_VERSION
+        } else {
+            EXCLUSIONS_VERSION
+        };
         Ok(())
+    }
+
+    fn has_labels(&self) -> bool {
+        self.entries.iter().any(|entry| !entry.labels.is_empty())
     }
 
     /// A digest of the canonical decisions, excluding the derived applicability flags.
@@ -151,12 +187,15 @@ impl PreparationExclusionSet {
         for entry in &mut canonical.entries {
             entry.not_applied = false;
         }
-        Some(sha256_hex(
-            &serde_json::to_vec(&canonical).expect("exclusion decisions are serialisable"),
-        ))
+        let mut decisions =
+            serde_json::to_vec(&canonical).expect("exclusion decisions are serialisable");
+        if self.has_labels() {
+            decisions.extend(SPEAKER_RULE_VERSION.to_le_bytes());
+        }
+        Some(sha256_hex(&decisions))
     }
 
-    /// Replace a source's decisions against its current original extraction.
+    /// Replace the excluded lines of a source, against its current original extraction.
     pub fn replace(
         &mut self,
         source_id: String,
@@ -164,15 +203,57 @@ impl PreparationExclusionSet {
         ranges: Vec<PreparationLineRange>,
     ) -> Result<(), String> {
         let ranges = merge_ranges(ranges, Some(original.lines().count()))?;
-        self.entries.retain(|entry| entry.source_id != source_id);
-        if !ranges.is_empty() {
-            self.entries.push(StoredPreparationExclusion {
+        self.replace_with(source_id, original, |entry| entry.ranges = ranges)
+    }
+
+    /// Replace the speaker labels of a source that are not counted. Its excluded lines stay when
+    /// they belong to the same extraction.
+    pub fn replace_labels(
+        &mut self,
+        source_id: String,
+        original: &str,
+        labels: Vec<SpeakerLabel>,
+    ) -> Result<(), String> {
+        self.replace_with(source_id, original, |entry| entry.labels = labels)
+    }
+
+    fn replace_with(
+        &mut self,
+        source_id: String,
+        original: &str,
+        change: impl FnOnce(&mut StoredPreparationExclusion),
+    ) -> Result<(), String> {
+        let extraction_sha256 = sha256_hex(original.as_bytes());
+        let previous = self
+            .entries
+            .iter()
+            .position(|entry| entry.source_id == source_id)
+            .map(|index| self.entries.remove(index));
+        let mut entry = match previous {
+            Some(entry) if entry.extraction_sha256 == extraction_sha256 => entry,
+            // Line numbers mean nothing in another extraction. The names of labels do.
+            previous => StoredPreparationExclusion {
                 source_id,
-                extraction_sha256: sha256_hex(original.as_bytes()),
-                ranges,
+                extraction_sha256,
+                ranges: Vec::new(),
+                labels: previous.map(|entry| entry.labels).unwrap_or_default(),
                 not_applied: false,
-            });
+            },
+        };
+        entry.not_applied = false;
+        change(&mut entry);
+        if !entry.ranges.is_empty() || !entry.labels.is_empty() {
+            self.entries.push(entry);
         }
+        self.canonicalise()
+    }
+
+    /// Remove every excluded line and keep the speaker labels.
+    pub fn clear_ranges(&mut self) -> Result<(), String> {
+        for entry in &mut self.entries {
+            entry.ranges.clear();
+        }
+        self.entries.retain(|entry| !entry.labels.is_empty());
         self.canonicalise()
     }
 }
@@ -311,6 +392,7 @@ pub fn resolve_exclusions(
                 set,
                 digest: None,
                 applied: Vec::new(),
+                speaker_labels: Vec::new(),
                 texts_not_applied: 0,
             },
             by_path: HashMap::new(),
@@ -363,6 +445,7 @@ pub fn resolve_exclusions(
     }
     let mut by_path = HashMap::new();
     let mut applied = Vec::new();
+    let mut speaker_labels = Vec::new();
     for entry in &mut set.entries {
         entry.not_applied = true;
         let resolved_id = if present_ids.contains(&entry.source_id) {
@@ -386,14 +469,23 @@ pub fn resolve_exclusions(
         {
             merge_ranges(entry.ranges.clone(), Some(*line_count))?;
             entry.not_applied = false;
-            applied.push(crate::preparation::inspection::PreparationExclusions {
-                source_path: record.source_path.clone(),
-                ranges: entry.ranges.clone(),
-            });
+            if !entry.ranges.is_empty() {
+                applied.push(crate::preparation::inspection::PreparationExclusions {
+                    source_path: record.source_path.clone(),
+                    ranges: entry.ranges.clone(),
+                });
+            }
+            if !entry.labels.is_empty() {
+                speaker_labels.push(SourceSpeakerLabels {
+                    source_path: record.source_path.clone(),
+                    labels: entry.labels.clone(),
+                });
+            }
         }
         by_path.insert(record.source_path.clone(), entry.clone());
     }
     applied.sort_by(|a, b| a.source_path.cmp(&b.source_path));
+    speaker_labels.sort_by(|a, b| a.source_path.cmp(&b.source_path));
     let digest = set.digest();
     let texts_not_applied = set.entries.iter().filter(|entry| entry.not_applied).count();
     Ok(ResolvedPreparationExclusions {
@@ -401,6 +493,7 @@ pub fn resolve_exclusions(
             set,
             digest,
             applied,
+            speaker_labels,
             texts_not_applied,
         },
         by_path,

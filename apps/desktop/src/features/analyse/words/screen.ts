@@ -366,11 +366,12 @@ class WordsPage {
     const { languages } = this.#state;
     const where = scope.name === null ? "" : ` in ${scope.name}`;
     const model = `Automatic annotation: UDPipe, ${modelNames(languages)} ${languages.length === 1 ? "model" : "models"}.`;
+    const contractions = "A contraction counts once in each of its parts.";
     const small = {
       types: shown < totalRows ? `${whole(shown)} shown` : "",
-      lemmas: `${model} Each lemma is counted by part of speech.`,
+      lemmas: `${model} Each lemma is counted by part of speech. ${contractions}`,
       stems: `Snowball algorithm, ${languages.map(languageName).join(", ")}.`,
-      partsOfSpeech: model,
+      partsOfSpeech: `${model} ${contractions}`,
     }[unit];
     return [`${whole(totalRows)} ${totalRows === 1 ? one : many}${where}.`, small];
   }

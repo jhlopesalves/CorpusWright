@@ -8,6 +8,7 @@
 //! header. The Rust crate supplies model filenames and downloads; the shim owns the tagging call.
 
 pub mod cache;
+mod contractions;
 
 use crate::support::Instant;
 use crate::text::tokenisation::{Token, TokenKind};
@@ -26,7 +27,7 @@ use std::time::Duration;
 use ts_rs::TS;
 
 pub const ANNOTATION_SENTENCE_CHUNK_WORD_CAP: usize = 512;
-pub const ANNOTATION_PIPELINE_VERSION: u32 = 2;
+pub const ANNOTATION_PIPELINE_VERSION: u32 = 3;
 
 // ---------------------------------------------------------------------------
 // Closed UPOS enum (u8-backed, not String)
@@ -140,6 +141,35 @@ pub struct AnnotatedToken {
     /// Additional morphological features from the FEATS column.
     #[serde(default)]
     pub features: HashMap<String, String>,
+    /// The other parts of a contraction: *o* in *do*, which is *de* + *o*. The lemma, the part of
+    /// speech and the features above are those of its first part.
+    #[serde(default)]
+    pub further_parts: Vec<AnnotatedPart>,
+}
+
+/// One part of a contraction, after the first.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AnnotatedPart {
+    pub lemma: String,
+    pub upos: UniversalPos,
+    #[serde(default)]
+    pub features: HashMap<String, String>,
+}
+
+impl AnnotatedToken {
+    /// The lemma and the part of speech of every part, in order. Most tokens have one.
+    pub fn parts(&self) -> impl Iterator<Item = (u8, &str, UniversalPos)> {
+        std::iter::once((self.lemma.as_str(), self.upos))
+            .chain(
+                self.further_parts
+                    .iter()
+                    .map(|part| (part.lemma.as_str(), part.upos)),
+            )
+            .zip(0_u8..)
+            .map(|((lemma, upos), index)| (index, lemma, upos))
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -630,6 +660,16 @@ pub fn sentence_chunks(tokens: &[Token<'_>], max_word_tokens: usize) -> Vec<Rang
 
     while index < tokens.len() {
         let token = &tokens[index];
+        // A speaker label ends the sentence and stays out of every chunk.
+        if token.kind == TokenKind::SpeakerLabel {
+            if chunk_start < index {
+                chunks.push(chunk_start..index);
+            }
+            index += 1;
+            chunk_start = index;
+            words_in_chunk = 0;
+            continue;
+        }
         if token.counts_as_word() {
             if words_in_chunk == max_word_tokens {
                 chunks.push(chunk_start..index);
@@ -658,6 +698,19 @@ pub fn sentence_chunks(tokens: &[Token<'_>], max_word_tokens: usize) -> Vec<Rang
     }
 
     chunks
+}
+
+/// The lemma that the model gives to a word, or the word itself when it gives none.
+///
+/// The Portuguese collection has a mistake in the lemma of *esta*, written `$2e`, and the model
+/// repeats it in other words that end in *-sta*.
+fn readable_lemma(surface: &str, lemma: &str) -> String {
+    match lemma {
+        "$2e" => "este".to_string(),
+        "" | "_" => surface.to_string(),
+        _ if lemma.starts_with("$2") => surface.to_string(),
+        _ => lemma.to_string(),
+    }
 }
 
 fn align_tagged_words(
@@ -692,11 +745,7 @@ fn align_tagged_words(
                 ),
             });
         }
-        let lemma = if word.lemma.is_empty() || word.lemma == "_" {
-            word.surface.clone()
-        } else {
-            word.lemma.clone()
-        };
+        let lemma = readable_lemma(&word.surface, &word.lemma);
 
         annotated.push(AnnotatedToken {
             surface: word.surface.clone(),
@@ -704,10 +753,46 @@ fn align_tagged_words(
             upos: UniversalPos::from_upos_str(&word.upostag),
             token_index: token_index as u32,
             features: parse_features(&word.feats),
+            further_parts: Vec::new(),
         });
     }
 
     Ok(annotated)
+}
+
+/// Gives each token the annotations of its parts, which follow one another in `words`.
+fn join_parts(
+    tokens: &[&str],
+    parts: &[Vec<String>],
+    words: Vec<AnnotatedToken>,
+) -> Result<Vec<AnnotatedToken>, AnnotationError> {
+    let mut words = words.into_iter();
+    tokens
+        .iter()
+        .zip(parts)
+        .enumerate()
+        .map(|(token_index, (surface, parts))| {
+            let first = words
+                .next()
+                .ok_or_else(|| AnnotationError::AlignmentFailed {
+                    reason: format!("no annotation for token {token_index}: \"{surface}\""),
+                })?;
+            Ok(AnnotatedToken {
+                surface: (*surface).to_string(),
+                token_index: token_index as u32,
+                further_parts: words
+                    .by_ref()
+                    .take(parts.len() - 1)
+                    .map(|word| AnnotatedPart {
+                        lemma: word.lemma,
+                        upos: word.upos,
+                        features: word.features,
+                    })
+                    .collect(),
+                ..first
+            })
+        })
+        .collect()
 }
 
 /// Manages loaded UDPipe models keyed by language.
@@ -775,7 +860,7 @@ impl ModelManager {
     }
 
     /// Tag pre-tokenised canonical surfaces and return one annotation per
-    /// canonical token. Range entries, count mismatches, and surface mismatches
+    /// canonical token, with every part of a contraction. Range entries, count mismatches, and surface mismatches
     /// are hard runtime errors because they prove token identity changed.
     pub fn tag_and_align(
         &self,
@@ -802,15 +887,53 @@ impl ModelManager {
             .ok_or_else(|| AnnotationError::ModelNotFound {
                 language: language.to_string(),
             })?;
-        let tag_started = Instant::now();
-        let tagged = model.tag_pretokenized_words(tokens);
-        record_tag_timing(tag_started.elapsed());
-        let (words, range_count) = tagged?;
+        let mut tag = |parts: &[Vec<String>]| {
+            let words = parts
+                .iter()
+                .flatten()
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            let tag_started = Instant::now();
+            let tagged = model.tag_pretokenized_words(&words);
+            record_tag_timing(tag_started.elapsed());
+            let (tagged, range_count) = tagged?;
 
-        let alignment_started = Instant::now();
-        let aligned = align_tagged_words(tokens, &words, range_count);
-        record_alignment_timing(alignment_started.elapsed());
-        aligned
+            let alignment_started = Instant::now();
+            let aligned = align_tagged_words(&words, &tagged, range_count)
+                .and_then(|annotated| join_parts(tokens, parts, annotated));
+            record_alignment_timing(alignment_started.elapsed());
+            aligned
+        };
+
+        let mut parts = tokens
+            .iter()
+            .map(|token| {
+                contractions::parts(language, token).unwrap_or_else(|| vec![(*token).to_string()])
+            })
+            .collect::<Vec<_>>();
+        let annotated = tag(&parts)?;
+
+        // A few contractions are spelt as another word. Their neighbours, now annotated, tell which
+        // of the two stands here, and the sentence is read again only if one of them does.
+        let mut read_again = false;
+        for (index, token) in tokens.iter().enumerate() {
+            let previous = index
+                .checked_sub(1)
+                .and_then(|previous| annotated[previous].parts().last())
+                .map(|(_, _, upos)| upos);
+            let next = annotated.get(index + 1).map(|next| next.upos);
+            if parts[index].len() > 1
+                && contractions::is_another_word(language, token, previous, next)
+            {
+                parts[index] = vec![(*token).to_string()];
+                read_again = true;
+            }
+        }
+        if read_again {
+            tag(&parts)
+        } else {
+            Ok(annotated)
+        }
     }
 }
 
@@ -1068,6 +1191,82 @@ mod tests {
             assert_eq!(token.token_index, index as u32);
             assert!(!token.lemma.is_empty(), "lemma missing at {index}");
         }
+    }
+
+    /// Every part of every token, as `lemma/POS` joined by `+`.
+    fn annotated_parts(language: &str, sentence: &str) -> String {
+        let mut manager = ModelManager::new(default_model_dir());
+        manager
+            .load_model(language)
+            .expect("bundled UDPipe model should load");
+        let tokens = sentence.split(' ').collect::<Vec<_>>();
+        let annotated = manager
+            .tag_and_align(language, &tokens)
+            .expect("the sentence should be annotated");
+        assert_eq!(annotated.len(), tokens.len());
+        annotated
+            .iter()
+            .zip(tokens)
+            .map(|(annotated, token)| {
+                assert_eq!(annotated.surface, token);
+                annotated
+                    .parts()
+                    .map(|(_, lemma, upos)| format!("{lemma}/{}", upos.as_upos_str()))
+                    .collect::<Vec<_>>()
+                    .join("+")
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn a_mistake_of_the_portuguese_collection_does_not_reach_the_lemmas() {
+        assert_eq!(readable_lemma("esta", "$2e"), "este");
+        assert_eq!(readable_lemma("besta", "$2be"), "besta");
+        assert_eq!(readable_lemma("US$", "US$"), "US$");
+        assert_eq!(readable_lemma("casas", "casa"), "casa");
+        assert_eq!(readable_lemma("casas", "_"), "casas");
+    }
+
+    #[test]
+    fn a_contraction_is_annotated_in_its_parts() {
+        assert_eq!(
+            annotated_parts("pt", "Ele falou do livro na escola ."),
+            "ele/PRON falar/VERB de/ADP+o/DET livro/NOUN em/ADP+o/DET escola/NOUN ./PUNCT"
+        );
+        assert_eq!(
+            annotated_parts("en", "She doesn’t know the answer ."),
+            "she/PRON do/AUX+not/PART know/VERB the/DET answer/NOUN ./PUNCT"
+        );
+        assert_eq!(
+            annotated_parts("en", "They are gonna leave ."),
+            "they/PRON be/AUX go/VERB+to/PART leave/VERB ./PUNCT"
+        );
+        assert_eq!(
+            annotated_parts("fr", "Il parle de l'histoire du pays ."),
+            "il/PRON parler/VERB de/ADP le/DET+histoire/NOUN de/ADP+le/DET pays/NOUN ./PUNCT"
+        );
+    }
+
+    #[test]
+    fn a_form_with_two_readings_is_read_again_when_its_neighbour_says_so() {
+        let nos_as_pronoun = annotated_parts("pt", "Ela nos disse a verdade .");
+        assert_eq!(
+            nos_as_pronoun
+                .split(' ')
+                .nth(1)
+                .unwrap()
+                .matches('+')
+                .count(),
+            0
+        );
+        assert!(nos_as_pronoun.split(' ').nth(1).unwrap().ends_with("/PRON"));
+        assert_eq!(
+            annotated_parts("pt", "Ela mora nos arredores da cidade .")
+                .split(' ')
+                .nth(2),
+            Some("em/ADP+o/DET")
+        );
     }
 
     #[test]

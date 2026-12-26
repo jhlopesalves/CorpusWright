@@ -1,9 +1,12 @@
 import type { PreparationBlock } from "../../../generated/PreparationBlock";
 import type { ProjectSource } from "../../../generated/ProjectSource";
+import type { SpeakerLabelPlace } from "../../../generated/SpeakerLabelPlace";
+import type { SpeakerLabelPlaces } from "../../../generated/SpeakerLabelPlaces";
 import { sourceReasonDescriptions } from "../sources";
 import { hasText, type Inspection } from "./inspection";
 import { candidate, type Material, type Passages } from "./passages";
 import { unavailable, type Texts } from "./texts";
+import type { Speakers } from "./speakers";
 import { choice, draw, escape, icon, number, plural, search } from "./view";
 import { RowHeights } from "./row-heights";
 
@@ -46,6 +49,12 @@ export class Reader {
   private article: HTMLElement;
   private controls: HTMLElement;
   private scroll = 0;
+  /** The speaker labels of the open text, by line. */
+  private places = new Map<number, SpeakerLabelPlace>();
+  private labels: SpeakerLabelPlaces["labels"] = [];
+  private speakers: Speakers | null = null;
+  /** What the Speakers tab puts above the text. */
+  extra: ((path: string) => string) | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -55,8 +64,27 @@ export class Reader {
     new ResizeObserver(() => this.paint(true)).observe(this.article);
   }
 
+  /** Shows in grey the labels that are not counted. */
+  show(speakers: Speakers, found: SpeakerLabelPlaces | null) {
+    this.speakers = speakers;
+    this.labels = found?.labels ?? [];
+    this.places = new Map((found?.places ?? []).map(place => [place.line, place]));
+    this.paint(true);
+  }
+
+  /** The label with the focus, at its first place after the lines on the screen. */
+  goToLabel() {
+    const focused = this.rows.flatMap((row, index) => {
+      const place = this.places.get(row.at);
+      return place && this.speakers?.isFocused(this.labels[place.label]) ? [index] : [];
+    });
+    const first = this.heights.rowAt(this.article.scrollTop);
+    if (focused.length) this.jump(focused.find(index => index >= first) ?? focused[0]);
+  }
+
   close() {
     this.path = "";
+    this.places = new Map();
     this.targetLine = undefined;
     this.blocks = [];
     this.rows = [];
@@ -78,6 +106,7 @@ export class Reader {
       this.cursor = -1;
       this.hits = [];
       this.expanded.clear();
+      this.places = new Map();
       this.blocks = [];
       this.rows = [];
       this.article.replaceChildren();
@@ -111,7 +140,7 @@ export class Reader {
     const summary = texts.summaries.get(source.path);
     const facts = [escape(texts.place(source.path))];
     if (summary) facts.push(plural(summary.lines, "line"), plural(summary.before, "token"),
-      summary.before === summary.after ? "" : number(summary.after) + " retained");
+      summary.before === summary.after + summary.speakers ? "" : number(summary.after + summary.speakers) + " retained");
     let html = `<div class="prep-title"><h2>${escape(source.file_name)}</h2><p title="${escape(source.path)}">${facts.filter(Boolean).join(", ")}</p>${
       source.status.endsWith("with_warnings") ? `<p>Extracted with warnings. ${escape(sourceReasonDescriptions(source).join(" "))}</p>` : ""}${icon("close", "Close text")}</div>`;
     if (extracting) html += '<div class="prep-scan"><p>Extracting text</p></div>';
@@ -120,7 +149,7 @@ export class Reader {
         ? `<button class="primary-btn" data-action="ocr">${source.status === "needs_ocr" ? "Run OCR" : "Extract text"}</button>` : ""}</div>`;
     } else html += `<div class="prep-bar">${choice("View", this.processed ? "processed" : "original", { original: "Original text", processed: "Processed text" })}
       <span class="prep-find">${search("find", "Find in text", this.query)}<small role="status">${this.found()}</small></span>
-      ${icon("prev", "Previous")}${icon("forward", "Next")}</div>`;
+      ${icon("prev", "Previous")}${icon("forward", "Next")}</div>${this.extra?.(source.path) ?? ""}`;
     draw(this.controls, html);
     this.steps();
   }
@@ -263,6 +292,31 @@ export class Reader {
     this.article.querySelector(`[data-row="${index}"]`)?.scrollIntoView({ block: "center" });
   }
 
+  /** The text of a row with the occurrences of the search. */
+  private highlighted(content: string, row: number) {
+    const lower = content.toLowerCase(), query = this.query.toLowerCase();
+    let start = 0;
+    let text = "";
+    for (let j = lower.indexOf(query); j >= 0; j = lower.indexOf(query, start)) {
+      const hit = this.hits[this.cursor];
+      text += escape(content.slice(start, j)) + `<mark class="${hit?.row === row && hit.offset === j ? "current" : ""}">${escape(content.slice(j, j + query.length))}</mark>`;
+      start = j + query.length;
+    }
+    return text + escape(content.slice(start));
+  }
+
+  /** The text of a row with its speaker label. In the processed text only unchanged lines have
+   * the place of the original. */
+  private labelled(row: Row) {
+    const place = this.places.get(row.at);
+    const label = place && this.labels[place.label];
+    if (!place || !label || (this.processed && row.kind !== "kept")) return escape(row.text);
+    const kind = [this.speakers?.isChosen(this.path, label) ? "speaker-label" : "",
+      this.speakers?.isFocused(label) ? "is-focused" : ""].filter(Boolean).join(" ");
+    if (!kind) return escape(row.text);
+    return `${escape(row.text.slice(0, place.start))}<span class="${kind}">${escape(row.text.slice(place.start, place.end))}</span>${escape(row.text.slice(place.end))}`;
+  }
+
   private paint(force = false) {
     const el = this.article;
     if (!el.clientHeight || !this.rows.length) {
@@ -289,18 +343,7 @@ export class Reader {
       const note = ({ label, action, excluded }: Partial<Note>) => label
         ? `<div class="prep-reason"><span>${excluded ? "<b>Excluded.</b> " : ""}${escape(label)}</span>${action ? `<button data-action="${action}">${action.startsWith("restore") ? "Restore" : action.startsWith("retain") ? "Retain" : "Exclude"}</button>` : ""}</div>` : "";
       const heading = note(row) + (row.extra ?? []).map(note).join("");
-      let text = escape(row.text);
-      if (this.query) {
-        const lower = row.text.toLowerCase(), query = this.query.toLowerCase();
-        let start = 0;
-        text = "";
-        for (let j = lower.indexOf(query); j >= 0; j = lower.indexOf(query, start)) {
-          const hit = this.hits[this.cursor];
-          text += escape(row.text.slice(start, j)) + `<mark class="${hit?.row === from + i && hit.offset === j ? "current" : ""}">${escape(row.text.slice(j, j + query.length))}</mark>`;
-          start = j + query.length;
-        }
-        text += escape(row.text.slice(start));
-      }
+      const text = this.query ? this.highlighted(row.text, from + i) : this.labelled(row);
       return `<section class="${row.kind}${row.first ? " first" : ""}${row.last ? " last" : ""}" data-row="${from + i}">${heading}<p class="file-card-body${row.text.trim() ? "" : " blank"}" data-line="${row.at + 1}" title="${escape(row.replacement ?? "")}">${text}</p></section>`;
     }).join("");
     draw(el, spacer(this.heights.offset(from), "before") + body

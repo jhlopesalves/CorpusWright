@@ -24,7 +24,17 @@
 <tr><th scope="row">3,500</th><td>2: <em>3</em>, <em>500</em></td></tr>
 <tr><th scope="row">09:30</th><td>2: <em>09</em>, <em>30</em></td></tr>
 </tbody></table></div>
-<p>Another definition of the word gives other counts for the same corpus. Lemmas and parts of speech come from annotation, which is a separate step.</p>
+<p>Another definition of the word gives other counts for the same corpus.</p>
+<h3>Speaker labels</h3>
+<p>In transcripts and plays, a label at the beginning of a paragraph names whoever speaks. A label left out of the counts stays visible in the text and is not a token. The window of collocates passes over it, and no n-gram crosses it. In British English, the labels of Meetings and Parliament are left out: {{lab}} tokens in {{labt}} texts.</p>
+<h3>Lemmas and parts of speech</h3>
+<p>Lemmas and parts of speech come from automatic annotation, which is a separate step. A contraction is one token and is annotated in its parts: the Portuguese <em>do</em> is the preposition <em>de</em> and the determiner <em>o</em>, and <em>doesn't</em> is <em>do</em> and <em>not</em>. It counts once in the lemma and in the part of speech of each part. The parts of speech therefore add up to more than the tokens, and rates are still calculated from the tokens.</p>
+<p>The table gives the tokens annotated correctly in sentences that were also annotated by hand. The sentences come from the collections from which each model learned, and were not used to train it. Texts of other kinds can have more errors.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Language</th><th scope="col">Tokens compared</th><th scope="col">Part of speech</th><th scope="col">Lemma</th></tr></thead><tbody>
+<tr><th scope="row">English</th><td>21,696</td><td>93.6%</td><td>98.7%</td></tr>
+<tr><th scope="row">French</th><td>8,184</td><td>95.9%</td><td>97.4%</td></tr>
+<tr><th scope="row">Portuguese</th><td>8,116</td><td>95.8%</td><td>97.8%</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="frequency"><h2>Frequency</h2>
@@ -115,7 +125,7 @@ $$O=\begin{pmatrix}c&W-c\\F-c&N-W-F+c\end{pmatrix}$$
 <p>An n-gram is a sequence of $n$ consecutive words. The N-grams screen counts the sequences that a query describes and lists those that recur in a corpus.</p>
 <h3>Limits of a sequence</h3>
 <p>A sequence has no punctuation between its words and does not pass from one sentence or paragraph to the next. The sign <code>...</code> admits up to four words between two others, with or without punctuation, in the same sentence. The end of a sentence is found by a rule, with lists of abbreviations for the three languages.</p>
-<p>A word in square brackets stands for all the forms of a lemma. Each form belongs to one lemma only, the one that it has most often in the annotation. The {{left}} occurrences of <em>left</em> in British English are therefore counted with <em>leave</em>, including those that name a side.</p>
+<p>A word in square brackets stands for all the forms of a lemma. Each form belongs to the lemma that it has most often in the annotation, and a contraction to the lemma of each of its parts. The {{left}} occurrences of <em>left</em> in British English are therefore counted with <em>leave</em>, including those that name a side.</p>
 <h3>Interval of a frequency</h3>
 <p>Occurrences in the same text are not independent, because a corpus is a collection of texts and not of separate words (<a href="#references">Evert, 2006</a>). The 95% confidence interval of a frequency is calculated from the variation between texts (<a href="#references">Williams, 2000</a>). With $f_i$ occurrences among the $N_i$ tokens of text $i$, and $r=f/N$ in the $D$ texts:</p>
 $$f\,e^{\pm1.96\,s}$$
