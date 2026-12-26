@@ -54,7 +54,7 @@ describe("the Prepare screen", () => {
   });
 
   it("shows the tools of the current tab only, on the line of the tabs", async () => {
-    for (const [name, settings] of [["texts", false], ["repeated", false], ["cleaning", true]] as const) {
+    for (const [name, settings] of [["texts", false], ["repeated", false], ["cleaning", true], ["speakers", false]] as const) {
       await tab(name).click();
       await expect($$('#preparation [data-action="load"], #preparation [data-action="save"]')).toBeElementsArrayOfSize(settings ? 2 : 0);
       const tops = await browser.execute(() => [...document.querySelectorAll<HTMLElement>("#preparation .prep-tabs > *")].map(part => {
@@ -105,8 +105,8 @@ describe("the Prepare screen", () => {
     await expect(tab("repeated")).toBeFocused();
     await expect(tab("repeated")).toHaveAttribute("aria-selected", "true");
     await browser.keys("End");
-    await expect(tab("cleaning")).toBeFocused();
-    await expect(tab("cleaning")).toHaveAttribute("aria-selected", "true");
+    await expect(tab("speakers")).toBeFocused();
+    await expect(tab("speakers")).toHaveAttribute("aria-selected", "true");
     await browser.keys("Home");
     await browser.setViewport({ width: 760, height: 800 });
     await expect($(".prep-reader.open")).toBeDisplayed();
@@ -123,7 +123,7 @@ describe("the Prepare screen", () => {
       for (const width of [760, 1024, 1200, 1920]) {
         await browser.setViewport({ width, height: 800 });
         if (width < 1000 && await $(".prep-reader.open").isDisplayed()) await $("#preparation [data-action=close]").click();
-        for (const name of ["texts", "repeated", "cleaning"]) {
+        for (const name of ["texts", "repeated", "cleaning", "speakers"]) {
           await tab(name).click();
           const overflow = await browser.execute(() => {
             const panels = [...document.querySelectorAll<HTMLElement>("#preparation, #preparation #file-list, .prep-reader")];
