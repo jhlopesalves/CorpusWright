@@ -2,8 +2,10 @@
 use super::state::AnalysisState;
 use crate::runtime::sync::lock_recover;
 use corpuswright_core::analysis::{
-    KeynessChanceResult, KeynessQuery, KeynessResult, KeynessWordQuery, KeynessWordResult,
-    query_keyness, query_keyness_chance, query_keyness_word,
+    KeynessChanceResult, KeynessPartQuery, KeynessPartResult, KeynessPartsQuery,
+    KeynessPartsResult, KeynessQuery, KeynessResult, KeynessWordQuery, KeynessWordResult,
+    query_keyness, query_keyness_chance, query_keyness_part, query_keyness_parts,
+    query_keyness_word,
 };
 use corpuswright_core::{CancellationToken, CleaningConfig};
 use std::sync::Mutex;
@@ -76,4 +78,28 @@ pub(crate) async fn query_keyness_word_command(
     tauri::async_runtime::spawn_blocking(move || query_keyness_word(&corpus, &query, &cancel))
         .await
         .map_err(|error| format!("Key word query failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_keyness_parts_command(
+    query: KeynessPartsQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<KeynessPartsResult, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_keyness_parts(&corpus, &query))
+        .await
+        .map_err(|error| format!("Key parts of speech query failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_keyness_part_command(
+    query: KeynessPartQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+) -> Result<KeynessPartResult, String> {
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_keyness_part(&corpus, &query))
+        .await
+        .map_err(|error| format!("Key part of speech query failed: {error}"))?
 }

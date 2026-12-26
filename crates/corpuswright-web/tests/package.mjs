@@ -34,5 +34,12 @@ const lemmas = JSON.parse(engine.command("query_annotated_frequency_command", JS
 }), time));
 assert.equal(lemmas.cache.state, "ready");
 assert.equal(lemmas.lexRows.find(row => row.lemma === "open" && row.upos === "VERB").raw, 2);
+// The parts of speech of two groups are refused where a group has a single text.
+const group = ids => ({ allDocuments: false, ids, excludedIds: [] });
+const comparison = { a: group([0]), b: group([1]) };
+for (const [command, query] of [["query_keyness_parts_command", comparison], ["query_keyness_part_command", { comparison, upos: "VERB" }]]) {
+  assert.throws(() => engine.command(command, JSON.stringify({ corpusVersion: 1, cleaningConfig, query }), time),
+    error => /at least two texts/.test(String(error)));
+}
 engine.free();
 console.log("Portable annotation: package checksum, text attribution, corpus identity and real model lemma verified.");

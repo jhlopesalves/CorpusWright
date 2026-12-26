@@ -30,18 +30,20 @@ use corpuswright_core::analysis::{
     FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage, FrequencyQuery,
     FrequencyRowQuery, FrequencyRowSelector, FrequencySortKey, FrequencySpectrumPoint,
     FrequencyTermItem, FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult,
-    GroupFrequencyRow, KeynessBand, KeynessChanceResult, KeynessGroup, KeynessQuery, KeynessResult,
-    KeynessRow, KeynessShuffleResult, KeynessSide, KeynessSubcorpusCount, KeynessTextCount,
-    KeynessWordQuery, KeynessWordResult, LengthHistogramBin, LexFrequencyRow, MattrWitness,
-    MeanVocabularyGrowthPoint, NgramsBaseQuery, NgramsBreakdownRow, NgramsContrastNeighbour,
-    NgramsFieldSegment, NgramsFormRow, NgramsFormsQuery, NgramsFormsResult, NgramsLineFilter,
-    NgramsLineItem, NgramsLineSort, NgramsLinesQuery, NgramsLinesResult, NgramsNeighbourKind,
-    NgramsNeighboursQuery, NgramsNeighboursResult, NgramsPairAssociation, NgramsParsedField,
-    NgramsPlacesQuery, NgramsPlacesResult, NgramsQueryForms, NgramsQuerySummary, NgramsRatePoint,
-    NgramsRatioToFirst, NgramsSegmentRole, NgramsSequenceQuery, NgramsSequenceResult,
-    NgramsSequenceRow, NgramsSequenceSort, NgramsShareInterval, NgramsSingleNeighbour,
-    NgramsStripPart, NgramsSummaryResult, NgramsTimeBin, NgramsTimeQuery, NgramsTimeResult,
-    OverviewDistributionBin, OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
+    GroupFrequencyRow, KeynessBand, KeynessChanceResult, KeynessGroup, KeynessPartQuery,
+    KeynessPartResult, KeynessPartWord, KeynessPartsGroup, KeynessPartsQuery, KeynessPartsResult,
+    KeynessPartsRow, KeynessQuery, KeynessResult, KeynessRow, KeynessShuffleResult, KeynessSide,
+    KeynessSubcorpusCount, KeynessTextCount, KeynessWordQuery, KeynessWordResult,
+    LengthHistogramBin, LexFrequencyRow, MattrWitness, MeanVocabularyGrowthPoint, NgramsBaseQuery,
+    NgramsBreakdownRow, NgramsContrastNeighbour, NgramsFieldSegment, NgramsFormRow,
+    NgramsFormsQuery, NgramsFormsResult, NgramsLineFilter, NgramsLineItem, NgramsLineSort,
+    NgramsLinesQuery, NgramsLinesResult, NgramsNeighbourKind, NgramsNeighboursQuery,
+    NgramsNeighboursResult, NgramsPairAssociation, NgramsParsedField, NgramsPlacesQuery,
+    NgramsPlacesResult, NgramsQueryForms, NgramsQuerySummary, NgramsRatePoint, NgramsRatioToFirst,
+    NgramsSegmentRole, NgramsSequenceQuery, NgramsSequenceResult, NgramsSequenceRow,
+    NgramsSequenceSort, NgramsShareInterval, NgramsSingleNeighbour, NgramsStripPart,
+    NgramsSummaryResult, NgramsTimeBin, NgramsTimeQuery, NgramsTimeResult, OverviewDistributionBin,
+    OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
     OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
     OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
     OverviewEcdfPoint, OverviewHistogramRule, OverviewQqPoint, OverviewQqReference,
@@ -49,6 +51,7 @@ use corpuswright_core::analysis::{
     TermDistributionItem, TermDistributionPage, TermForm, TermForms, TermTopDocuments,
     UniversalType, VocabularyGrowthPoint, VocabularyMap,
 };
+use corpuswright_core::annotation::UniversalPos;
 use corpuswright_core::corpus::preview::{
     CombinedPreview, FilePreview, PreviewWarning, PreviewWarningKind,
 };
@@ -1240,6 +1243,71 @@ fn main() {
             TypeImport {
                 name: "KeynessShuffleResult",
                 file: "KeynessShuffleResult",
+            },
+        ],
+        &[],
+    );
+    export_type::<UniversalPos>(&out_dir, &[], &[]);
+    export_type::<KeynessPartsQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "AnalysisDocumentSelection",
+            file: "AnalysisDocumentSelection",
+        }],
+        &[],
+    );
+    export_type::<KeynessPartsGroup>(&out_dir, &[], &[]);
+    export_type::<KeynessPartsRow>(
+        &out_dir,
+        &[TypeImport {
+            name: "UniversalPos",
+            file: "UniversalPos",
+        }],
+        &[],
+    );
+    export_type::<KeynessPartsResult>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "KeynessPartsGroup",
+                file: "KeynessPartsGroup",
+            },
+            TypeImport {
+                name: "KeynessPartsRow",
+                file: "KeynessPartsRow",
+            },
+        ],
+        &[],
+    );
+    export_type::<KeynessPartQuery>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "KeynessPartsQuery",
+                file: "KeynessPartsQuery",
+            },
+            TypeImport {
+                name: "UniversalPos",
+                file: "UniversalPos",
+            },
+        ],
+        &[],
+    );
+    export_type::<KeynessPartWord>(&out_dir, &[], &[]);
+    export_type::<KeynessPartResult>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "KeynessPartWord",
+                file: "KeynessPartWord",
+            },
+            TypeImport {
+                name: "KeynessTextCount",
+                file: "KeynessTextCount",
+            },
+            TypeImport {
+                name: "UniversalPos",
+                file: "UniversalPos",
             },
         ],
         &[],
