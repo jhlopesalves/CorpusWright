@@ -476,6 +476,7 @@ pub(super) fn add_document_annotations(
                 surface_term_id,
                 lemma_id,
                 upos: *upos,
+                part: 0,
                 count: *count,
             }
         })

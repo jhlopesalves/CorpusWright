@@ -17,6 +17,7 @@ fn fake_annotation(surface: &str, token_index: u32) -> AnnotatedToken {
         upos: UniversalPos::Noun,
         token_index,
         features: HashMap::new(),
+        further_parts: Vec::new(),
     }
 }
 
@@ -1228,6 +1229,7 @@ fn annotation_identity_mismatch_is_error_not_skip() {
         upos: UniversalPos::Noun,
         token_index: 0,
         features: HashMap::new(),
+        further_parts: Vec::new(),
     }];
 
     let result = resolve_annotated_tokens_to_local_counts(0, &annotated, &surface_lookup);
@@ -1252,6 +1254,7 @@ fn annotation_surface_lookup_uses_raw_surface_terms_not_frequency_keys() {
             upos: UniversalPos::Noun,
             token_index: 0,
             features: HashMap::new(),
+            further_parts: Vec::new(),
         },
         AnnotatedToken {
             surface: "beta".to_string(),
@@ -1259,6 +1262,7 @@ fn annotation_surface_lookup_uses_raw_surface_terms_not_frequency_keys() {
             upos: UniversalPos::Noun,
             token_index: 1,
             features: HashMap::new(),
+            further_parts: Vec::new(),
         },
     ];
 
@@ -1271,12 +1275,14 @@ fn annotation_surface_lookup_uses_raw_surface_terms_not_frequency_keys() {
                 surface_term_id: upper_id,
                 lemma: "beta".to_string(),
                 upos: UniversalPos::Noun,
+                part: 0,
                 count: 1,
             },
             LocalAnnotatedTermCount {
                 surface_term_id: lower_id,
                 lemma: "beta".to_string(),
                 upos: UniversalPos::Noun,
+                part: 0,
                 count: 1,
             },
         ]
@@ -1296,6 +1302,7 @@ fn annotation_local_counts_group_duplicates_by_surface_lemma_and_upos() {
             upos: UniversalPos::Noun,
             token_index: 0,
             features: HashMap::new(),
+            further_parts: Vec::new(),
         },
         AnnotatedToken {
             surface: "alpha".to_string(),
@@ -1303,6 +1310,7 @@ fn annotation_local_counts_group_duplicates_by_surface_lemma_and_upos() {
             upos: UniversalPos::Noun,
             token_index: 1,
             features: HashMap::new(),
+            further_parts: Vec::new(),
         },
         AnnotatedToken {
             surface: "Alpha".to_string(),
@@ -1310,6 +1318,7 @@ fn annotation_local_counts_group_duplicates_by_surface_lemma_and_upos() {
             upos: UniversalPos::Noun,
             token_index: 2,
             features: HashMap::new(),
+            further_parts: Vec::new(),
         },
         AnnotatedToken {
             surface: "Alpha".to_string(),
@@ -1317,6 +1326,7 @@ fn annotation_local_counts_group_duplicates_by_surface_lemma_and_upos() {
             upos: UniversalPos::Verb,
             token_index: 3,
             features: HashMap::new(),
+            further_parts: Vec::new(),
         },
     ];
 
@@ -1326,18 +1336,21 @@ fn annotation_local_counts_group_duplicates_by_surface_lemma_and_upos() {
             surface_term_id: upper_id,
             lemma: "alpha".to_string(),
             upos: UniversalPos::Noun,
+            part: 0,
             count: 2,
         },
         LocalAnnotatedTermCount {
             surface_term_id: upper_id,
             lemma: "alpha".to_string(),
             upos: UniversalPos::Verb,
+            part: 0,
             count: 1,
         },
         LocalAnnotatedTermCount {
             surface_term_id: lower_id,
             lemma: "alpha".to_string(),
             upos: UniversalPos::Noun,
+            part: 0,
             count: 1,
         },
     ];
@@ -3088,4 +3101,40 @@ fn test_mixed_en_pt_round_trips_explicit() {
     .unwrap();
 
     assert!(corpus_cached.overview().annotation_available);
+}
+
+#[test]
+fn a_contraction_counts_once_in_each_of_its_parts() {
+    let corpus = corpus_for(&[("a.txt", "do do")]);
+    let surface_lookup = build_surface_term_lookup(&corpus).unwrap();
+    let contraction = |token_index| AnnotatedToken {
+        surface: "do".to_string(),
+        lemma: "de".to_string(),
+        upos: UniversalPos::Adp,
+        token_index,
+        features: HashMap::new(),
+        further_parts: vec![crate::annotation::AnnotatedPart {
+            lemma: "o".to_string(),
+            upos: UniversalPos::Det,
+            features: HashMap::new(),
+        }],
+    };
+
+    let counts = resolve_annotated_tokens_to_local_counts(
+        0,
+        &[contraction(0), contraction(1)],
+        &surface_lookup,
+    )
+    .unwrap();
+
+    assert_eq!(
+        counts
+            .iter()
+            .map(|count| (count.lemma.as_str(), count.upos, count.part, count.count))
+            .collect::<Vec<_>>(),
+        [
+            ("de", UniversalPos::Adp, 0, 2),
+            ("o", UniversalPos::Det, 1, 2)
+        ]
+    );
 }

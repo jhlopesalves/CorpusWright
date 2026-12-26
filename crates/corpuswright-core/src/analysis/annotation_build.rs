@@ -32,7 +32,15 @@ pub struct AnnotatedTermCount {
     pub surface_term_id: u32,
     pub lemma_id: u32,
     pub upos: UniversalPos,
+    /// The place of this part in a contraction: in *do*, *de* is 0 and *o* is 1. A token counts
+    /// once in each of its parts, so the counts can add up to more than the tokens.
+    #[serde(default, skip_serializing_if = "is_first_part")]
+    pub part: u8,
     pub count: u64,
+}
+
+fn is_first_part(part: &u8) -> bool {
+    *part == 0
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -716,10 +724,11 @@ pub(super) struct LocalAnnotatedTermCount {
     pub(super) surface_term_id: u32,
     pub(super) lemma: String,
     pub(super) upos: UniversalPos,
+    pub(super) part: u8,
     pub(super) count: u64,
 }
 
-type LocalAnnotatedTermCountAccumulator = HashMap<(u32, String, UniversalPos), u64>;
+type LocalAnnotatedTermCountAccumulator = HashMap<(u32, String, UniversalPos, u8), u64>;
 
 struct WorkerAnnotationDocument {
     analysis_document_index: usize,
@@ -2260,15 +2269,11 @@ fn remap_cached_annotation_document(
             surface_term_id,
             lemma,
             upos: count.upos,
+            part: count.part,
             count: count.count,
         });
     }
-    term_counts.sort_by(|left, right| {
-        left.surface_term_id
-            .cmp(&right.surface_term_id)
-            .then_with(|| left.lemma.cmp(&right.lemma))
-            .then_with(|| left.upos.as_upos_str().cmp(right.upos.as_upos_str()))
-    });
+    sort_local_annotated_term_counts(&mut term_counts);
 
     Some(WorkerAnnotationDocument {
         analysis_document_index: new_analysis_document_index,
@@ -3215,7 +3220,7 @@ pub(super) fn resolve_annotated_tokens_to_local_counts(
     annotated_tokens: &[AnnotatedToken],
     surface_term_lookup: &HashMap<String, u32>,
 ) -> Result<Vec<LocalAnnotatedTermCount>, AnnotationLayerBuildError> {
-    let mut counts = HashMap::<(u32, &str, UniversalPos), u64>::new();
+    let mut counts = HashMap::<(u32, &str, UniversalPos, u8), u64>::new();
     for annotated_token in annotated_tokens {
         let Some(&surface_term_id) = surface_term_lookup.get(&annotated_token.surface) else {
             return Err(AnnotationLayerBuildError::AlignmentOrIdentityMismatch {
@@ -3226,27 +3231,27 @@ pub(super) fn resolve_annotated_tokens_to_local_counts(
                 ),
             });
         };
-        let key = (
-            surface_term_id,
-            annotated_token.lemma.as_str(),
-            annotated_token.upos,
-        );
-        let count = counts.entry(key).or_default();
-        *count = count.checked_add(1).ok_or_else(|| {
-            AnnotationLayerBuildError::AlignmentOrIdentityMismatch {
-                analysis_document_index,
-                reason: "annotated token count overflowed u64".to_string(),
-            }
-        })?;
+        for (part, lemma, upos) in annotated_token.parts() {
+            let count = counts
+                .entry((surface_term_id, lemma, upos, part))
+                .or_default();
+            *count = count.checked_add(1).ok_or_else(|| {
+                AnnotationLayerBuildError::AlignmentOrIdentityMismatch {
+                    analysis_document_index,
+                    reason: "annotated token count overflowed u64".to_string(),
+                }
+            })?;
+        }
     }
 
     let mut terms = counts
         .into_iter()
         .map(
-            |((surface_term_id, lemma, upos), count)| LocalAnnotatedTermCount {
+            |((surface_term_id, lemma, upos, part), count)| LocalAnnotatedTermCount {
                 surface_term_id,
                 lemma: lemma.to_string(),
                 upos,
+                part,
                 count,
             },
         )
@@ -3271,18 +3276,17 @@ fn accumulate_annotated_tokens_to_local_counts(
                 ),
             });
         };
-        let key = (
-            surface_term_id,
-            annotated_token.lemma.clone(),
-            annotated_token.upos,
-        );
-        let count = accumulator.entry(key).or_default();
-        *count = count.checked_add(1).ok_or_else(|| {
-            AnnotationLayerBuildError::AlignmentOrIdentityMismatch {
-                analysis_document_index,
-                reason: "annotated token count overflowed u64".to_string(),
-            }
-        })?;
+        for (part, lemma, upos) in annotated_token.parts() {
+            let count = accumulator
+                .entry((surface_term_id, lemma.to_string(), upos, part))
+                .or_default();
+            *count = count.checked_add(1).ok_or_else(|| {
+                AnnotationLayerBuildError::AlignmentOrIdentityMismatch {
+                    analysis_document_index,
+                    reason: "annotated token count overflowed u64".to_string(),
+                }
+            })?;
+        }
     }
 
     Ok(())
@@ -3294,10 +3298,11 @@ fn finish_accumulated_local_counts(
     let mut terms = accumulator
         .into_iter()
         .map(
-            |((surface_term_id, lemma, upos), count)| LocalAnnotatedTermCount {
+            |((surface_term_id, lemma, upos, part), count)| LocalAnnotatedTermCount {
                 surface_term_id,
                 lemma,
                 upos,
+                part,
                 count,
             },
         )
@@ -3312,6 +3317,7 @@ fn sort_local_annotated_term_counts(terms: &mut [LocalAnnotatedTermCount]) {
             .cmp(&right.surface_term_id)
             .then_with(|| left.lemma.cmp(&right.lemma))
             .then_with(|| left.upos.as_upos_str().cmp(right.upos.as_upos_str()))
+            .then_with(|| left.part.cmp(&right.part))
     });
 }
 
@@ -3339,6 +3345,7 @@ fn reduce_annotation_documents(
                 surface_term_id: local_count.surface_term_id,
                 lemma_id: lemma_table.intern(&local_count.lemma),
                 upos: local_count.upos,
+                part: local_count.part,
                 count: local_count.count,
             })
             .collect::<Vec<_>>();

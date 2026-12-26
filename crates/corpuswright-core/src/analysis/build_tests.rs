@@ -651,6 +651,7 @@ fn some_path_cache_still_ready() {
                 surface_term_id,
                 lemma_id,
                 upos: UniversalPos::Det,
+                part: 0,
                 count: 1,
             }],
         }],

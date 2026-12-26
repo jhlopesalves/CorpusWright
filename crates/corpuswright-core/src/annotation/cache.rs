@@ -747,6 +747,7 @@ mod tests {
             surface_term_id: 0,
             lemma_id,
             upos: UniversalPos::Verb,
+            part: 0,
             count,
         };
         layer.documents.push(AnnotationLayerDocument {

@@ -775,16 +775,24 @@ fn collect_neighbours_for_hit(
         if stopword_matches(surface_key, slice.language) {
             continue;
         }
-        if surface_key.chars().filter(|c| c.is_alphabetic()).count() < 2 {
+        let is_short = |word: &str| word.chars().filter(|c| c.is_alphabetic()).count() < 2;
+        if is_short(surface_key) {
             continue;
         }
-        let label = slice
+        let lemmas = slice
             .lemma_index
             .as_ref()
-            .and_then(|li| li.lemma_for_symbol_id(norm_id))
-            .unwrap_or(surface_key);
-        if seen.insert(label.to_string()) {
-            out.push((NgramsNeighbourKind::Word, label.to_string()));
+            .map(|li| li.lemmas_for_symbol_id(norm_id))
+            .filter(|lemmas| !lemmas.is_empty())
+            .unwrap_or(std::slice::from_ref(surface_key));
+        for label in lemmas {
+            // In a contraction, the grammatical part is left out: *l'homme* is a neighbour as *homme*.
+            if lemmas.len() > 1 && (is_short(label) || stopword_matches(label, slice.language)) {
+                continue;
+            }
+            if seen.insert(label.to_string()) {
+                out.push((NgramsNeighbourKind::Word, label.to_string()));
+            }
         }
     }
 }

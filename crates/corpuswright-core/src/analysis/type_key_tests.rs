@@ -268,8 +268,9 @@ fn lemmas_are_compared_by_their_key_and_the_forms_stay_as_written() {
     assert_eq!(frequency_tokens(&lemmas), [("don't", 2)]);
 }
 
-/// The two digests were recorded from the code that compared the two apostrophes as different
-/// types. A change here discards every annotation that has been saved.
+/// The first digest was recorded from the code that compared the two apostrophes as different types,
+/// and the second when contractions began to be annotated in their parts, which discards on purpose
+/// the annotations saved before. Any other change here discards every annotation that has been saved.
 #[test]
 fn the_identity_of_an_annotation_does_not_depend_on_the_keys() {
     let corpus = corpus_for(&TEXTS);
@@ -298,7 +299,7 @@ fn the_identity_of_an_annotation_does_not_depend_on_the_keys() {
     );
     assert_eq!(
         sha256_hex(&serde_json::to_vec(&manifest).unwrap()),
-        "f9d479016e1367540b70585fc718ce6e8d4f87fbaa9c4f11e1633e3a7e7588d7"
+        "0f737bfa056964da10a45c4f680ed3e62c25a1907ce8fff86bf824b90917bcca"
     );
 }
 

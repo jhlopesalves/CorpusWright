@@ -136,7 +136,7 @@ describe("the Words screen", () => {
     await browser.execute(() => (window as unknown as { annotationOutcome: { resolve(value: unknown): void } }).annotationOutcome.resolve({
       documentsAnnotated: 8, totalAnnotatedTermCountRows: 1, languagesUsed: ["en"], cacheRoot: "", reusedExisting: false, cacheWritten: true,
     }));
-    await expect($(".ask-answer small")).toHaveText("Automatic annotation: UDPipe, English EWT model. Each lemma is counted by part of speech.");
+    await expect($(".ask-answer small")).toHaveText("Automatic annotation: UDPipe, English EWT model. Each lemma is counted by part of speech. A contraction counts once in each of its parts.");
     await expect(rows()).toBeElementsArrayOfSize({ gte: 20 });
   });
 

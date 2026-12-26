@@ -338,15 +338,15 @@ describe("lemmas, stems and parts of speech", () => {
   it("name their method in the small line", async () => {
     await open("Lemmas");
     expect(answer()).toBe(`${new Set(Object.values(ANNOTATION).map(String)).size} lemmas.`);
-    expect(small()).toBe("Automatic annotation: UDPipe, English EWT model. Each lemma is counted by part of speech.");
+    expect(small()).toBe("Automatic annotation: UDPipe, English EWT model. Each lemma is counted by part of speech. A contraction counts once in each of its parts.");
     await open("Stems");
     expect(small()).toBe("Snowball algorithm, English.");
     await open("Parts of speech");
-    expect(small()).toBe("Automatic annotation: UDPipe, English EWT model.");
+    expect(small()).toBe("Automatic annotation: UDPipe, English EWT model. A contraction counts once in each of its parts.");
     await render({ languages: ["pt"] });
-    expect(small()).toBe("Automatic annotation: UDPipe, Portuguese Bosque model.");
+    expect(small()).toBe("Automatic annotation: UDPipe, Portuguese Bosque model. A contraction counts once in each of its parts.");
     await render({ languages: ["en", "pt", "fr"] });
-    expect(small()).toBe("Automatic annotation: UDPipe, English EWT, Portuguese Bosque and French Sequoia models.");
+    expect(small()).toBe("Automatic annotation: UDPipe, English EWT, Portuguese Bosque and French Sequoia models. A contraction counts once in each of its parts.");
   });
 
   it("open under their row with their forms and the texts with most occurrences", async () => {
