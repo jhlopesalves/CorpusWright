@@ -690,6 +690,19 @@ pub fn sentence_chunks(tokens: &[Token<'_>], max_word_tokens: usize) -> Vec<Rang
     chunks
 }
 
+/// The lemma that the model gives to a word, or the word itself when it gives none.
+///
+/// The Portuguese collection has a mistake in the lemma of *esta*, written `$2e`, and the model
+/// repeats it in other words that end in *-sta*.
+fn readable_lemma(surface: &str, lemma: &str) -> String {
+    match lemma {
+        "$2e" => "este".to_string(),
+        "" | "_" => surface.to_string(),
+        _ if lemma.starts_with("$2") => surface.to_string(),
+        _ => lemma.to_string(),
+    }
+}
+
 fn align_tagged_words(
     tokens: &[&str],
     words: &[TaggedWord],
@@ -722,11 +735,7 @@ fn align_tagged_words(
                 ),
             });
         }
-        let lemma = if word.lemma.is_empty() || word.lemma == "_" {
-            word.surface.clone()
-        } else {
-            word.lemma.clone()
-        };
+        let lemma = readable_lemma(&word.surface, &word.lemma);
 
         annotated.push(AnnotatedToken {
             surface: word.surface.clone(),
@@ -1201,6 +1210,15 @@ mod tests {
     }
 
     #[test]
+    fn a_mistake_of_the_portuguese_collection_does_not_reach_the_lemmas() {
+        assert_eq!(readable_lemma("esta", "$2e"), "este");
+        assert_eq!(readable_lemma("besta", "$2be"), "besta");
+        assert_eq!(readable_lemma("US$", "US$"), "US$");
+        assert_eq!(readable_lemma("casas", "casa"), "casa");
+        assert_eq!(readable_lemma("casas", "_"), "casas");
+    }
+
+    #[test]
     fn a_contraction_is_annotated_in_its_parts() {
         assert_eq!(
             annotated_parts("pt", "Ele falou do livro na escola ."),
@@ -1209,6 +1227,10 @@ mod tests {
         assert_eq!(
             annotated_parts("en", "She doesn’t know the answer ."),
             "she/PRON do/AUX+not/PART know/VERB the/DET answer/NOUN ./PUNCT"
+        );
+        assert_eq!(
+            annotated_parts("en", "They are gonna leave ."),
+            "they/PRON be/AUX go/VERB+to/PART leave/VERB ./PUNCT"
         );
         assert_eq!(
             annotated_parts("fr", "Il parle de l'histoire du pays ."),
