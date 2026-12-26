@@ -142,3 +142,32 @@ it("cancels an unfinished trial and ignores late replies", async () => {
   await Promise.resolve();
   expect(document.querySelector(".files-reading")).toBeNull();
 });
+
+it("shows an empty project and reports unavailable OCR without implying zero mismatches", async () => {
+  let records: FileBatchSource[] = [];
+  invoke.mockImplementation(async (cmd, args) => {
+    if (cmd === "get_project_files_command") return records;
+    if (cmd === "project_file_extraction_count_command") return 0;
+    if (cmd === "recognise_project_files_command") return [];
+    if (cmd === "run_file_trial_command") {
+      const p = trial(args.requestId, "0", 71, 1);
+      p.reading!.embedded = { ...p.reading!.ocr!, method: "embedded", mean_confidence: null, marked_count: 0 };
+      p.reading!.ocr = null;
+      p.reading!.ocr_error = "OCR unavailable.";
+      return [p];
+    }
+    if (cmd === "file_trial_image_command") return [1, 2, 3];
+    return null;
+  });
+  const files = new FilesScreen(el("#prep-files-pane"), el(".prep-file-strip"), vi.fn(), vi.fn(async () => {}));
+  await files.open("/project");
+  await vi.waitFor(() => expect(files.status).toBe("No files."));
+  expect(document.querySelectorAll(".files-batch")).toHaveLength(0);
+  files.close();
+  records = [fixture(0, "digital1")];
+  await files.open("/project");
+  await vi.waitFor(() => expect(el(".files-count")?.textContent).toContain("Comparison incomplete"));
+  expect(el(".files-detail").textContent).toContain("OCR unavailable.");
+  expect(el(".files-key").textContent).not.toContain("Different in the OCR");
+  files.close();
+});

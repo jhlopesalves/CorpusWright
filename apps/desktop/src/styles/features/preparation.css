@@ -398,6 +398,7 @@
 }
 
 /* File intake: batch strip, recognition evidence and extraction trials. */
+#preparation[data-prepare-tab=files] .prep-tools { display: none; }
 #preparation[data-prepare-tab=files] h1 { font-size: var(--cw-type-ngrams-query-size); }
 #preparation .prep-file-strip { display: flex; align-items: start; gap: 4px; padding: 6px var(--gutter) 0; }
 #preparation .prep-file-strip[hidden], #preparation .prep-files[hidden], #preparation .prep-stage[hidden] { display: none; }
@@ -466,4 +467,6 @@
   #preparation .files-list li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #preparation .files-list li span:nth-child(2) { grid-row: 2; }
   #preparation .files-list select { grid-column: 2; grid-row: 2; }
+  #preparation .files-footer p { flex-basis: 100%; }
+  #preparation .files-footer .primary-btn { flex: 1; text-align: center; }
 }

@@ -189,6 +189,7 @@ export class FilesScreen {
     this.stopTrial();
     this.trialSignature = signature;
     const requestId = this.trialId = this.request();
+    this.render();
     const rootPath = this.root;
     await this.trialWork;
     if (this.trialId !== requestId || !this.active) return;
@@ -322,6 +323,7 @@ export class FilesScreen {
     const all = batches(this.records.values());
     if (!all.some(b => b.kind === this.kind)) {
       this.kind = all[0]?.kind ?? null;
+      this.scroll = 0;
       this.view = this.kind && kinds[this.kind].methods.length ? "trial" : "files";
     }
     const b = this.batch();
