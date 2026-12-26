@@ -496,7 +496,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">â€
 </div>
 <figcaption>Occurrences in British English. Thick line: 95% interval from the variation between texts. Thin line: the interval that would result if all occurrences were independent.</figcaption></figure>
 <p>The words <em>original</em> and <em>transmission</em> both occur 208 times. The first occurs in 122 texts, and its interval is from 171 to 253. The second occurs in 28, and its interval is from 105 to 411.</p>
-<p>The formula was tested on British English with 360 pairs of words and 600 random samples of its texts. The intervals contained the rate of the corpus in 93.6% to 94.9% of the cases, according to the number of texts in which the pair occurs.</p>
+<p>The formula was tested on British English with 6,000 pairs of words and 600 random samples of its texts. The intervals contained the rate of the corpus in 94.0% to 95.9% of the cases, according to the number of texts in which the pair occurs.</p>
 <p>The interval describes the variation expected among corpora of the same kind and size, collected in the same way. It does not correct the choice of texts, discussed in <a href="#corpus-design">Corpus design</a>. A phrase without occurrences has no interval.</p>
 <h3>Ratio of two rates</h3>
 <p>Two phrases are compared by the ratio of their rates. Both come from the same texts, so the interval of the ratio is calculated from their differences in each text:</p>
@@ -538,7 +538,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">â€
 <p>It is compared with the chi-squared distribution with one degree of freedom. Thousands of words are tested at once, and some would pass any fixed limit by chance. The p-values are therefore corrected for the number of words (<a href="#references">Benjamini &amp; Hochberg, 1995</a>), and the key words are those below 1% after the correction.</p>
 <p>GÂ², a common statistic for key words, takes the occurrences as independent and overestimates the differences of words concentrated in a few texts (<a href="#references">Lijffijt et al., 2016</a>). The two statistics were compared on three corpora. The texts of each subcorpus were divided at random into halves, eight times, so that no difference between the halves is real. At <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>&lt;</mo><mn>0.001</mn></mrow><annotation encoding="application/x-tex">p&lt;0.001</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7335em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&lt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.001</span></span></span></span>, 0.1% of the words are expected to pass:</p>
 <div class="scroll"><table><thead><tr><th scope="col">Corpus</th><th scope="col">GÂ²</th><th scope="col">Negative binomial</th></tr></thead><tbody>
-<tr><td>British English</td><td>14.4%</td><td>0.24%</td></tr>
+<tr><td>British English</td><td>13.8%</td><td>0.22%</td></tr>
 <tr><td>Carolina</td><td>10.2%</td><td>0.19%</td></tr>
 <tr><td>Machado de Assis</td><td>7.1%</td><td>0.19%</td></tr>
 </tbody></table></div>
