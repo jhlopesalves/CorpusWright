@@ -89,7 +89,7 @@ use corpuswright_core::preparation::repeated_passages::{
     RepeatedPassage, RepeatedPassageReport,
 };
 use corpuswright_core::preparation::speaker_labels::{
-    SpeakerParagraph, SpeakerTextView, TextSpeakerLabels, WrittenSpeakerLabels,
+    SpeakerLabelPlace, SpeakerLabelPlaces, TextSpeakerLabels, WrittenSpeakerLabels,
 };
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
@@ -1755,8 +1755,8 @@ fn main() {
         }],
         &[],
     );
-    export_type::<SpeakerParagraph>(&out_dir, &[], &[]);
-    export_type::<SpeakerTextView>(
+    export_type::<SpeakerLabelPlace>(&out_dir, &[], &[]);
+    export_type::<SpeakerLabelPlaces>(
         &out_dir,
         &[
             TypeImport {
@@ -1764,8 +1764,8 @@ fn main() {
                 file: "SpeakerLabel",
             },
             TypeImport {
-                name: "SpeakerParagraph",
-                file: "SpeakerParagraph",
+                name: "SpeakerLabelPlace",
+                file: "SpeakerLabelPlace",
             },
         ],
         &[],

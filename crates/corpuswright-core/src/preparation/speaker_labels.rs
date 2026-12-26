@@ -9,7 +9,7 @@ use crate::sources::cache::{
     preparation_cache,
 };
 use crate::text::speaker_labels::{
-    CountedSpeakerLabel, SpeakerLabel, SpeakerLabelForm, count_chosen, label_paragraphs,
+    CountedSpeakerLabel, SpeakerLabel, SpeakerLabelForm, count_chosen, label_positions,
     recurring_labels, same_form,
 };
 use rayon::prelude::*;
@@ -38,10 +38,13 @@ pub struct TextSpeakerLabels {
 pub fn speaker_labels_of_texts(
     records: &[DocumentRecord],
     config: &CleaningConfig,
-    chosen: &[SourceSpeakerLabels],
     cache: Option<&ExtractionCache>,
 ) -> Result<Vec<TextSpeakerLabels>, String> {
     let scoped = preparation_cache(cache, config)?;
+    let chosen = scoped
+        .as_ref()
+        .map(ExtractionCache::speaker_labels)
+        .unwrap_or_default();
     let chosen = chosen
         .iter()
         .map(|text| (text.source_path.as_path(), text.labels.as_slice()))
@@ -94,35 +97,44 @@ fn original_text(
         .map(|document| document.text)
 }
 
-/// One paragraph of a text, with the label that begins it.
+/// Where a label is in the original text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SpeakerParagraph {
-    /// Position of the label in the list that was asked for.
-    pub label: Option<usize>,
-    /// The label as it is written, with its signs and its time.
-    pub beginning: String,
-    pub text: String,
+pub struct SpeakerLabelPlace {
+    /// Position of the label in the list of the same answer.
+    pub label: usize,
+    /// Line of the original text, from 0.
+    pub line: usize,
+    /// Where the label begins and ends in its line, in the units of JavaScript strings.
+    pub start: usize,
+    pub end: usize,
 }
 
-/// The paragraphs of a text. The labels found by the rule and those chosen come apart.
+/// The labels of a text, found by the rule or chosen, and every place where they are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SpeakerTextView {
+pub struct SpeakerLabelPlaces {
     pub labels: Vec<SpeakerLabel>,
-    pub paragraphs: Vec<SpeakerParagraph>,
+    pub places: Vec<SpeakerLabelPlace>,
 }
 
-pub fn speaker_text_view(
+pub fn speaker_label_places(
     record: &DocumentRecord,
     config: &CleaningConfig,
-    chosen: Vec<SpeakerLabel>,
     cache: Option<&ExtractionCache>,
-) -> Result<SpeakerTextView, String> {
+) -> Result<SpeakerLabelPlaces, String> {
+    let scoped = preparation_cache(cache, config)?;
+    let cache = scoped.as_ref();
     let text = document_text_for_record(record, config, DocumentTextMode::Original, cache)?.text;
-    let mut labels = chosen;
+    let mut labels = cache
+        .map(ExtractionCache::speaker_labels)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|text| text.source_path == record.source_path)
+        .map(|text| text.labels)
+        .unwrap_or_default();
     if let Some(found) = recurring_labels(&text) {
         for label in found.labels {
             if !labels.contains(&label.label) {
@@ -130,15 +142,23 @@ pub fn speaker_text_view(
             }
         }
     }
-    let paragraphs = label_paragraphs(&text, &labels)
-        .into_iter()
-        .map(|(label, beginning, text)| SpeakerParagraph {
-            label,
-            beginning: beginning.to_string(),
-            text: text.trim_start().to_string(),
-        })
-        .collect();
-    Ok(SpeakerTextView { labels, paragraphs })
+    let mut places = Vec::new();
+    let mut found = label_positions(&text, &labels).into_iter().peekable();
+    let mut line_start = 0;
+    for (line, content) in text.split('\n').enumerate() {
+        let line_end = line_start + content.len();
+        let units = |end: usize| text[line_start..end].encode_utf16().count();
+        while let Some((start, end, label)) = found.next_if(|(start, _, _)| *start <= line_end) {
+            places.push(SpeakerLabelPlace {
+                label,
+                line,
+                start: units(start),
+                end: units(end),
+            });
+        }
+        line_start = line_end + 1;
+    }
+    Ok(SpeakerLabelPlaces { labels, places })
 }
 
 /// A choice for a label written by the person, in one text and in the whole project.
