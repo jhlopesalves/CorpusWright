@@ -17,6 +17,7 @@ import { candidate, Passages, type Material } from "./passages";
 import { coverage, type Item } from "./ranges";
 import { originalLines, Reader } from "./reader";
 import { cleaning, convertMarkup, loadSettings, rules, saveSettings, type InlineMarkup } from "./rules";
+import { FilesScreen } from "./files";
 import { Texts } from "./texts";
 import { draw, number, plural } from "./view";
 
@@ -33,6 +34,17 @@ export function initPreparation() {
   let passages = new Passages();
   let session: Inspection;
   let tab = "texts";
+  let requestedTab: string | null = null;
+  const stage = root.querySelector<HTMLElement>(".prep-stage")!;
+  const filePane = root.querySelector<HTMLElement>("#prep-files-pane")!;
+  const strip = root.querySelector<HTMLElement>(".prep-file-strip")!;
+  const files = new FilesScreen(filePane, strip, header, reload);
+  function selectTab(next: string) {
+    if (tab === "files" && next !== "files") files.close();
+    tab = next;
+    if (next === "files" && state.activeProject)
+      void files.open(state.activeProject.rootPath).catch(fail);
+  }
   let draft = "";
   let selection = "";
   let revision = 0;
@@ -108,20 +120,32 @@ export function initPreparation() {
     build.disabled = updating || session.hasPending || applying > 0 || !session.paths.length || extractionActive();
     build.textContent = status === "stale" ? "Rebuild analysis" : "Build analysis";
     const config = state.activeCleaningConfig;
-    const counts = [texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
+    if (tab === "files") {
+      root.querySelector(".prep-top p")!.textContent = files.status;
+      root.querySelector(".prep-top small span")!.textContent = files.detail;
+      build.hidden = false;
+      build.disabled = !files.extractionCount || files.blocked || extractionActive();
+      build.textContent = "Extract " + plural(files.extractionCount, "file");
+      undo.hidden = true;
+    }
+    const counts = [files.size || texts.sources.length, texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
       rules.filter(([key]) => config[key]).length + config.remove_patterns.length + config.removal_rules.length];
-    root.querySelectorAll<HTMLElement>('[role="tab"]').forEach((button, index) => {
+    root.querySelectorAll<HTMLElement>('.prep-tabs [role="tab"]').forEach((button, index) => {
       const active = button.dataset.action === "tab:" + tab;
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
-      if (active) list.setAttribute("aria-labelledby", button.id);
+      if (active && tab !== "files") list.setAttribute("aria-labelledby", button.id);
       button.querySelector("small")!.textContent = counts[index] ? number(counts[index]) : "";
     });
   }
 
   function render() {
     if (!session?.current) return;
+    root.dataset.prepareTab = tab;
+    stage.hidden = tab === "files";
+    filePane.hidden = strip.hidden = tab !== "files";
     header();
+    if (tab === "files") { draw(tools, ""); return; }
     draw(tools, tab === "texts" ? texts.tools() : tab === "repeated" ? passages.tools(texts.groups)
       : '<button class="prep-plain" data-action="load">Load settings</button><button class="prep-plain" data-action="save">Save settings</button>');
     const group = passages.group && texts.groups.get(passages.group === "." ? "" : passages.group);
@@ -247,7 +271,7 @@ export function initPreparation() {
     const project = state.activeProject;
     const same = project && session?.project === project;
     if (!same) {
-      tab = "texts"; draft = ""; expanded = false; positions.clear();
+      files.reset(); tab = "texts"; draft = ""; expanded = false; positions.clear();
       reader.close(); passages = new Passages(); texts = new Texts([]);
       list.replaceChildren(); tools.replaceChildren(); markup = [];
       root.querySelector("h1")!.textContent = project?.name ?? "";
@@ -261,6 +285,8 @@ export function initPreparation() {
     const sources = await inventory(project);
     if (id !== loadId || state.activeProject !== project) return;
     session = new Inspection(project, sources);
+    if (requestedTab) { selectTab(requestedTab); requestedTab = null; }
+    else if (!same && !sources.length && state.activeView === "prepare") selectTab("files");
     const previous = texts;
     texts = new Texts(sources, project.rootPath);
     if (same) {
@@ -354,10 +380,11 @@ export function initPreparation() {
     const source = texts.sources[texts.index.get(reader.path)!];
     switch (key) {
       case "tab":
-        positions.set(tab, list.scrollTop); tab = arg; render(); list.scrollTop = positions.get(tab) ?? 0;
+        positions.set(tab, list.scrollTop); selectTab(arg); render(); list.scrollTop = positions.get(tab) ?? 0;
         return countRules();
       case "build":
         if (build.disabled) return;
+        if (tab === "files") return files.extract();
         document.querySelector<HTMLButtonElement>('[data-view="corpus"]')!.click();
         return handleBuildAnalysisCorpus();
       case "load": {
@@ -488,7 +515,7 @@ export function initPreparation() {
   root.onkeydown = event => {
     const target = event.target as HTMLElement;
     if (target.getAttribute("role") === "tab") {
-      const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      const tabs = [...target.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
       const index = tabs.indexOf(target as HTMLButtonElement);
       const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
         : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
@@ -515,11 +542,20 @@ export function initPreparation() {
   };
   document.addEventListener("selectionchange", offer);
   root.querySelector(".prep-reader")!.addEventListener("scroll", () => { if (!pick.hidden) offer(); }, true);
+  window.addEventListener("corpuswright:files-open", () => {
+    requestedTab = "files";
+    files.close();
+    if (session?.current) { selectTab("files"); requestedTab = null; render(); }
+  });
+  window.addEventListener("corpuswright:texts-open", () => {
+    requestedTab = "texts";
+    if (session?.current) { selectTab("texts"); requestedTab = null; render(); }
+  });
   window.addEventListener("corpuswright:prepare-loaded", () => void load().catch(fail));
   window.addEventListener("corpuswright:prepare-open", event => {
     const source = (event as CustomEvent<ProjectSource>).detail;
     clearProjectSourceSelection(); rememberSelectedProjectSource(source);
-    tab = "texts"; texts.filter = ""; texts.candidates = false;
+    selectTab("texts"); texts.filter = ""; texts.candidates = false;
     for (const [key, group] of texts.groups) if (group.paths.includes(source.path)) {
       texts.expanded.add(key); texts.limits.set(key, Math.max(100, group.paths.indexOf(source.path) + 1));
     }
@@ -529,8 +565,11 @@ export function initPreparation() {
     root.querySelector<HTMLElement>('[data-action="processed"]')?.focus();
   });
   new MutationObserver(() => {
-    if (state.activeView !== "prepare") countId++;
-    else if (session?.current) { header(); void countRules().catch(fail); }
+    if (state.activeView !== "prepare") { countId++; files.close(); }
+    else if (session?.current) {
+      if (tab === "files") void files.open(session.project.rootPath).catch(fail);
+      header(); void countRules().catch(fail);
+    }
   }).observe(root.parentElement!, { attributes: true, attributeFilter: ["aria-hidden"] });
   void listen<RepeatedArtifactScanProgress>("repeated-passage-scan-progress", ({ payload }) => {
     if (session?.current && scanBusy) {

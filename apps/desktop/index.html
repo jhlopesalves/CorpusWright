@@ -149,8 +149,10 @@
               <button class="primary-btn" data-action="build">Build analysis</button>
             </div>
           </header>
+          <div class="prep-file-strip" hidden aria-label="File batches"></div>
           <div class="prep-tabs">
             <div role="tablist" aria-label="Preparation">
+              <button role="tab" id="prep-tab-files" aria-controls="prep-files-pane" aria-selected="false" tabindex="-1" data-action="tab:files">Files <small></small></button>
               <button role="tab" id="prep-tab-texts" aria-controls="file-list" aria-selected="true" tabindex="0" data-action="tab:texts">Texts <small></small></button>
               <button role="tab" id="prep-tab-repeated" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:repeated">Repeated passages <small></small></button>
               <button role="tab" id="prep-tab-cleaning" aria-controls="file-list" aria-selected="false" tabindex="-1" data-action="tab:cleaning">Cleaning rules <small></small></button>
@@ -163,6 +165,7 @@
             <button type="button" class="prep-plain">Cancel</button>
           </div>
           <div class="prep-alert" hidden><span role="alert"></span><button data-action="dismiss" aria-label="Close error">×</button></div>
+          <div id="prep-files-pane" class="prep-files" role="tabpanel" aria-labelledby="prep-tab-files" hidden></div>
           <div class="prep-stage">
             <div id="file-list" role="tabpanel" aria-labelledby="prep-tab-texts"></div>
             <aside class="prep-reader" aria-label="The text">

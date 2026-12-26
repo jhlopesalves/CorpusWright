@@ -4,16 +4,13 @@ import { dom } from "../../../app/dom";
 import { refreshAnalyseWorkbench } from "../../analyse/workbench";
 import { state } from "../../../app/state";
 import {
-  confirmFilesForActiveProjectSources, confirmFolderForActiveProjectSources,
   fastImportFilesToActiveProject, fastImportFolderToActiveProject,
   clearProjectSourceSelection, loadProjectSourcesForActiveProject,
-  selectedProjectSources, reviewFilesForActiveProjectSources,
-  reviewFolderForActiveProjectSources, sourceHasExtractedText,
-  type ProjectSourceFastImportResult, type ProjectSourceImportResult,
+  selectedProjectSources,
+  type ProjectSourceFastImportResult,
 } from "../sources";
 import type { PdfOcrQuality } from "../../../generated/PdfOcrQuality";
 import type { PdfAuditResult } from "../../../generated/PdfAuditResult";
-import type { ProjectSourceImportReview } from "../../../generated/ProjectSourceImportReview";
 import type { ProjectSourcePdfProfile } from "../../../generated/ProjectSourcePdfProfile";
 import type { ProjectCorpusLoadResult } from "./types";
 import { effectiveCleaningConfig } from "../cleaning/effective-config";
@@ -27,40 +24,6 @@ export function clearStateForLoad(): void {
   state.projectCorpusFileCount = 0;
   clearProjectSourceSelection();
   state.currentCorpusRoot = null;
-}
-
-function importCompletionMessage(review: ProjectSourceImportReview, update: ProjectSourceImportResult): string {
-  const importedSources = review.candidates;
-  const readyCount = importedSources.filter((source) => source.status === "ready_to_process").length;
-  const needsOcrCount = importedSources.filter((source) => source.status === "needs_ocr").length;
-  const extractedCount = importedSources.filter(sourceHasExtractedText).length;
-  const failedCount = importedSources.filter((source) => source.status === "failed").length;
-  const unprocessedCount = importedSources.filter((source) => source.status === "unprocessed").length;
-  const parts: string[] = [];
-
-  if (readyCount > 0) {
-    parts.push(`${readyCount.toLocaleString()} ready to process`);
-  }
-  if (needsOcrCount > 0) {
-    parts.push(`${needsOcrCount.toLocaleString()} need OCR`);
-  }
-  if (extractedCount > 0) {
-    parts.push(`${extractedCount.toLocaleString()} text extracted`);
-  }
-  if (unprocessedCount > 0) {
-    parts.push(`${unprocessedCount.toLocaleString()} unprocessed`);
-  }
-  if (failedCount > 0) {
-    parts.push(`${failedCount.toLocaleString()} failed`);
-  }
-
-  const importedLabel = `${update.addedCount.toLocaleString()} source${update.addedCount === 1 ? "" : "s"}`;
-  const duplicateLabel = update.duplicateCount > 0
-    ? ` (${update.duplicateCount.toLocaleString()} duplicate${update.duplicateCount === 1 ? "" : "s"} skipped)`
-    : "";
-  return parts.length > 0
-    ? `Imported ${importedLabel}: ${parts.join(", ")}.${duplicateLabel}`
-    : `Imported ${importedLabel}.${duplicateLabel}`;
 }
 
 interface ProjectSourceImportProgress {
@@ -99,12 +62,6 @@ function fastImportCompletionMessage(result: ProjectSourceFastImportResult): str
     : `Imported ${sourceLabel}.`;
 }
 
-function importedPdfPathsForReview(review: ProjectSourceImportReview, update: ProjectSourceImportResult): string[] {
-  if (update.addedCount === 0) return [];
-  return review.candidates
-    .filter((source) => source.kind === "pdf" && source.status !== "failed")
-    .map((source) => source.path);
-}
 
 export async function loadCorpusFromProjectSources(preserveSelection = false): Promise<void> {
   const project = state.activeProject;
@@ -144,104 +101,38 @@ export async function loadCorpusFromProjectSources(preserveSelection = false): P
   }
 }
 
-export async function registerFilesForActiveProject(selected: string[]): Promise<void> {
+async function registerPaths(paths: string[], fast: () => Promise<ProjectSourceFastImportResult | null>) {
   const project = state.activeProject;
   if (!project || extractionActive() || decisionPending) return;
   decisionPending = true;
-
   try {
     dom.statusBar.textContent = "Inspecting selected source files…";
-    const fastImport = await withProjectSourceImportProgress(
-      () => fastImportFilesToActiveProject(selected),
-    );
-    if (state.activeProject !== project) return;
-    if (fastImport?.imported) {
+    const result = await withProjectSourceImportProgress(fast);
+    if (state.activeProject !== project || !result) return;
+    if (result.imported) {
+      window.dispatchEvent(new Event(result.requiresPdfHandling ? "corpuswright:files-open" : "corpuswright:texts-open"));
       await loadProjectSourcesForActiveProject(0);
       await loadCorpusFromProjectSources();
-      dom.statusBar.textContent = fastImportCompletionMessage(fastImport);
+      dom.statusBar.textContent = fastImportCompletionMessage(result);
       return;
     }
-    const review = await reviewFilesForActiveProjectSources(selected);
-    if (!review || state.activeProject !== project) {
-      return;
-    }
-
-    const choice = await showPdfDialogue(review, false);
-    if (!choice || state.activeProject !== project) {
-      dom.statusBar.textContent = "Source import cancelled.";
-      return;
-    }
-
-    dom.statusBar.textContent = "Importing source files…";
-    const update = await confirmFilesForActiveProjectSources(
-      selected,
-      choice.pdfHandlingOverrides,
-    );
+    // Compatibility with an older native command that only identifies PDF input.
+    const update = await invoke<import("../../../generated/FileRegistration").FileRegistration>("register_project_files_command", { rootPath: project.rootPath, paths });
     if (state.activeProject !== project) return;
-    if (update) {
-      await loadProjectSourcesForActiveProject(0);
-      await loadCorpusFromProjectSources();
-      const importedPdfPaths = importedPdfPathsForReview(review, update);
-      if (choice.extractTextNow && importedPdfPaths.length) {
-        void extractProjectPdfSources(importedPdfPaths);
-      } else dom.statusBar.textContent = importCompletionMessage(review, update);
-    } else {
-      await loadCorpusFromProjectSources();
-    }
+    window.dispatchEvent(new Event("corpuswright:files-open"));
+    await loadProjectSourcesForActiveProject(0);
+    await loadCorpusFromProjectSources();
+    dom.statusBar.textContent = fastImportCompletionMessage({ imported: true, requiresPdfHandling: true, addedCount: update.added_count, duplicateCount: update.duplicate_count, ignoredCount: update.ignored_count });
   } catch (error) {
     dom.statusBar.textContent = `Error importing source files: ${error}`;
     console.error(error);
   } finally { decisionPending = false; }
 }
-
+export async function registerFilesForActiveProject(selected: string[]): Promise<void> {
+  return registerPaths(selected, () => fastImportFilesToActiveProject(selected));
+}
 export async function registerFolderForActiveProject(selected: string): Promise<void> {
-  const project = state.activeProject;
-  if (!project || extractionActive() || decisionPending) return;
-  decisionPending = true;
-
-  try {
-    dom.statusBar.textContent = "Inspecting source folder…";
-    const fastImport = await withProjectSourceImportProgress(
-      () => fastImportFolderToActiveProject(selected),
-    );
-    if (state.activeProject !== project) return;
-    if (fastImport?.imported) {
-      await loadProjectSourcesForActiveProject(0);
-      await loadCorpusFromProjectSources();
-      dom.statusBar.textContent = fastImportCompletionMessage(fastImport);
-      return;
-    }
-    const review = await reviewFolderForActiveProjectSources(selected);
-    if (!review || state.activeProject !== project) {
-      return;
-    }
-
-    const choice = await showPdfDialogue(review, false);
-    if (!choice || state.activeProject !== project) {
-      dom.statusBar.textContent = "Source import cancelled.";
-      return;
-    }
-
-    dom.statusBar.textContent = "Importing source folder…";
-    const update = await confirmFolderForActiveProjectSources(
-      selected,
-      choice.pdfHandlingOverrides,
-    );
-    if (state.activeProject !== project) return;
-    if (update) {
-      await loadProjectSourcesForActiveProject(0);
-      await loadCorpusFromProjectSources();
-      const importedPdfPaths = importedPdfPathsForReview(review, update);
-      if (choice.extractTextNow && importedPdfPaths.length) {
-        void extractProjectPdfSources(importedPdfPaths);
-      } else dom.statusBar.textContent = importCompletionMessage(review, update);
-    } else {
-      await loadCorpusFromProjectSources();
-    }
-  } catch (error) {
-    dom.statusBar.textContent = `Error importing source folder: ${error}`;
-    console.error(error);
-  } finally { decisionPending = false; }
+  return registerPaths([selected], () => fastImportFolderToActiveProject(selected));
 }
 
 export async function openDirectoryFromPicker(): Promise<void> {
@@ -293,7 +184,7 @@ export async function openSourcePdfHandlingDialog(_mode: "re-extract" | "change-
     const audits = await invoke<PdfAuditResult[]>("audit_pdf_files_command", { paths });
     if (state.activeProject !== project) return;
     const choice = await showPdfDialogue({ candidates: selected, duplicate_count: 0, ignored_count: 0 },
-      true, audits);
+      audits);
     if (!choice || state.activeProject !== project) {
       dom.statusBar.textContent = "Action cancelled.";
       return;

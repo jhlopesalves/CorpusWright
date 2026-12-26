@@ -23,6 +23,11 @@ interface PublishedSource {
   failed: boolean;
   warnings: number;
 }
+interface BatchExtraction {
+  total: number;
+  run: () => Promise<{ extracted: number; failures: string[] }>;
+  event: string;
+}
 interface Job {
   project: ActiveProject;
   paths: Set<string>;
@@ -119,10 +124,10 @@ export function initExtraction() {
 }
 
 export function startExtraction(project: ActiveProject, paths: string[], cleaningConfig: CleaningConfig,
-  profileOverride: ProjectSourcePdfProfile | null, ocrQuality: PdfOcrQuality, refresh: () => Promise<void>): Promise<void> {
+  profileOverride: ProjectSourcePdfProfile | null, ocrQuality: PdfOcrQuality, refresh: () => Promise<void>, batch?: BatchExtraction): Promise<void> {
   if (active || !paths.length || state.activeProject !== project) return Promise.resolve();
   const job: Job = {
-    project, paths: new Set(paths), total: paths.length, completed: 0, warnings: 0, failed: 0,
+    project, paths: new Set(paths), total: batch?.total ?? paths.length, completed: 0, warnings: 0, failed: 0,
     cancelled: false, invoked: false, start: Date.now(), dirty: false, refresh, refreshing: null, refreshError: null, done: Promise.resolve(),
   };
   active = job;
@@ -132,6 +137,7 @@ export function startExtraction(project: ActiveProject, paths: string[], cleanin
   job.done = (async () => {
     const unlisten: UnlistenFn[] = [];
     let error: unknown = null;
+    let failures: string[] = [];
     try {
       unlisten.push(await listen<Progress>("pdf-intake-materialization-progress", ({ payload }) => {
         if (!job.cancelled) show(job, payload);
@@ -146,9 +152,25 @@ export function startExtraction(project: ActiveProject, paths: string[], cleanin
         queueRefresh(job);
         change();
       }));
+      if (batch) unlisten.push(await listen<{ completed: number; total: number; file_name: string; extracted: number; failed: number }>(batch.event, ({payload}) => {
+        if (active !== job || state.activeProject !== project) return;
+        job.completed = payload.extracted;
+        job.failed = payload.failed;
+        if (!job.cancelled) {
+          show(job);
+          panel().querySelector<HTMLElement>(".pdf-run-title")!.textContent = `Extracting text: ${number(payload.completed)} of ${number(payload.total)} files.`;
+          panel().querySelector<HTMLElement>(".pdf-run-detail")!.textContent = payload.file_name;
+          panel().querySelector<HTMLProgressElement>("progress")!.value = payload.completed / Math.max(1, payload.total);
+        }
+      }));
       if (!job.cancelled) {
         job.invoked = true;
-        await invoke("prepare_project_pdf_sources_command", {
+        if (batch) {
+          const summary = await batch.run();
+          job.completed = summary.extracted;
+          job.failed = summary.failures.length;
+          failures = summary.failures;
+        } else await invoke("prepare_project_pdf_sources_command", {
           rootPath: project.rootPath, paths, cleaningConfig, profileOverride, ocrQuality,
         });
         // A final inventory read is authoritative even if a progress event was delayed.
@@ -171,10 +193,11 @@ export function startExtraction(project: ActiveProject, paths: string[], cleanin
       const cancelled = job.cancelled && (error === null || /cancelled/i.test(String(error)));
       const message = cancelled ? `Extraction cancelled. ${number(job.completed)} of ${number(job.total)} files extracted.`
         : error ? `Extraction stopped. ${number(job.completed)} of ${number(job.total)} files extracted. ${String(error)}`
-        : `Text extracted from ${plural(job.total, "file")}.${job.warnings ? " " + number(job.warnings) + " with warnings." : ""}`;
+        : `Text extracted from ${plural(batch ? job.completed : job.total, "file")}.${job.failed ? " " + plural(job.failed, "file") + " failed." : ""}${job.warnings ? " " + number(job.warnings) + " with warnings." : ""}`;
       root.querySelector<HTMLElement>(".pdf-run-title")!.textContent = message;
       // The summary counts the warnings, which stay with each text.
       for (const line of [".pdf-run-detail", ".pdf-run-warning"]) root.querySelector<HTMLElement>(line)!.textContent = "";
+      if (failures.length) root.querySelector<HTMLElement>(".pdf-run-warning")!.textContent = failures.join("\n");
       root.querySelector<HTMLProgressElement>("progress")!.hidden = true;
       const button = root.querySelector<HTMLButtonElement>("button")!;
       button.textContent = "Close";
