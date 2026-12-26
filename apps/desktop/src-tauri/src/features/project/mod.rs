@@ -4,6 +4,8 @@ pub(crate) mod intake;
 pub(crate) mod recognition;
 pub(crate) mod settings;
 pub(crate) mod suspension;
+pub(crate) mod trial;
+pub(crate) mod trial_worker;
 use crate::runtime::sync::write_recover;
 use corpuswright_core::corpus::{ScanReport, load_files, scan_directory};
 use corpuswright_core::preparation::cleaning::PdfOcrQuality;

@@ -12,6 +12,8 @@ pub mod quality;
 pub mod recognition;
 #[cfg(feature = "native-extraction")]
 pub mod tesseract;
+#[cfg(feature = "native-extraction")]
+pub mod trial;
 
 use crate::corpus::{DocumentRecord, DocumentType};
 use crate::preparation::cleaning::{

@@ -107,6 +107,7 @@ use corpuswright_core::sources::pdf::recognition::{
     FileRecognition, PageDetail, PageOrigin, PageRecognition, PdfKind, PdfRecognition,
     RecognitionReason,
 };
+use corpuswright_core::sources::pdf::trial::{TrialBounds, TrialPage, TrialReading, TrialWord};
 use corpuswright_core::sources::pdf::{
     PdfPageExtractionMethod, PdfPageRangePage, PdfPageRangeResult,
 };
@@ -309,6 +310,37 @@ fn main() {
         &[],
     );
     export_type::<FileExtractionSummary>(&out_dir, &[], &[]);
+    export_type::<TrialBounds>(&out_dir, &[], &[]);
+    export_type::<TrialWord>(
+        &out_dir,
+        &[TypeImport {
+            name: "TrialBounds",
+            file: "TrialBounds",
+        }],
+        &[],
+    );
+    export_type::<TrialReading>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "TrialWord",
+                file: "TrialWord",
+            },
+            TypeImport {
+                name: "PdfPageExtractionMethod",
+                file: "PdfPageExtractionMethod",
+            },
+        ],
+        &[],
+    );
+    export_type::<TrialPage>(
+        &out_dir,
+        &[TypeImport {
+            name: "TrialReading",
+            file: "TrialReading",
+        }],
+        &[],
+    );
     export_type::<PdfAuditQuality>(&out_dir, &[], &[]);
     export_type::<PdfAuditSuggestedProfile>(&out_dir, &[], &[]);
     export_type::<PdfAuditResult>(

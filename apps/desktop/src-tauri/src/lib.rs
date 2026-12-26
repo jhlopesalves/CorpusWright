@@ -84,6 +84,7 @@ pub fn run() {
         .manage(features::analysis::keyness::KeynessState::default())
         .manage(project::ProjectSourceInventoryState::new())
         .manage(project::recognition::FileRecognitionState::default())
+        .manage(project::trial::FileTrialState::default())
         .manage(project::suspension::Suspended::default())
         .invoke_handler(tauri::generate_handler![
             features::corpus::commands::scan_directory_command,
@@ -92,6 +93,10 @@ pub fn run() {
             features::pdf::commands::audit_pdf_files_command,
             project::recognition::recognise_project_files_command,
             project::files::get_project_files_command,
+            project::trial::run_file_trial_command,
+            project::trial::cancel_file_trial_command,
+            project::trial::file_trial_image_command,
+            project::trial::file_trial_memory_command,
             project::files::register_project_files_command,
             project::files::accept_project_file_batch_command,
             project::files::set_project_files_aside_command,
@@ -189,4 +194,9 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// Render one preparation-trial page without constructing the desktop window.
+pub fn run_trial_renderer() -> Result<(), String> {
+    project::trial_worker::child_main()
 }
