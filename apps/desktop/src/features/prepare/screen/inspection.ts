@@ -6,6 +6,10 @@ import type { PreparationRule } from "../../../generated/PreparationRule";
 import type { PreparationTextSummary } from "../../../generated/PreparationTextSummary";
 import type { ProjectSourcePage } from "../../../generated/ProjectSourcePage";
 import type { ProjectSource } from "../../../generated/ProjectSource";
+import type { SourceSpeakerLabels } from "../../../generated/SourceSpeakerLabels";
+import type { SpeakerLabelPlaces } from "../../../generated/SpeakerLabelPlaces";
+import type { TextSpeakerLabels } from "../../../generated/TextSpeakerLabels";
+import type { WrittenSpeakerLabels } from "../../../generated/WrittenSpeakerLabels";
 import type { RepeatedPassageReport } from "../../../generated/RepeatedPassageReport";
 import { state } from "../../../app/state";
 import { effectiveCleaningConfig } from "../cleaning/effective-config";
@@ -44,6 +48,7 @@ export class Inspection {
   private digest: string | null = null;
   private writes = Promise.resolve();
   private editVersion = 0;
+  private labelWrites = 0;
   private pending: { paths: string[]; items: Item[]; chosen: Set<Item>; exclude: boolean }[] = [];
 
   get projected(): Decisions {
@@ -56,7 +61,7 @@ export class Inspection {
     return result;
   }
 
-  get hasPending() { return this.pending.length > 0; }
+  get hasPending() { return this.pending.length > 0 || this.labelWrites > 0; }
   async settle() {
     // An edit can be queued while the previous write is still settling.
     let waiting: Promise<void>;
@@ -116,6 +121,24 @@ export class Inspection {
     return operation;
   }
 
+  /** Replaces the speaker labels of some texts that are not counted, after the edits before it. */
+  changeLabels(labels: SourceSpeakerLabels[]) {
+    this.editVersion++;
+    this.labelWrites++;
+    const operation = this.writes.then(async () => {
+      if (!this.current || !labels.length) return [];
+      const cleaningConfig = effectiveCleaningConfig();
+      if (this.digest) cleaningConfig.prepare_exclusions_digest = this.digest;
+      else delete cleaningConfig.prepare_exclusions_digest;
+      this.accept(await invoke<PreparationExclusionReport>("replace_speaker_labels_command", {
+        rootPath: this.project.rootPath, cleaningConfig, labels,
+      }));
+      return labels.map(entry => entry.sourcePath);
+    }).finally(() => { this.labelWrites--; });
+    this.writes = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
   // The project-bound cache resolves persisted exclusions by extraction hash.
   // Sending the same ranges as transient decisions would bypass that guard.
   private request(sourcePaths = this.paths) {
@@ -129,6 +152,24 @@ export class Inspection {
   blocks(sourcePath: string) {
     return invoke<PreparationBlock[]>("preparation_blocks_command", {
       corpusVersion: this.version, cleaningConfig: effectiveCleaningConfig(), sourcePath, ranges: [],
+    });
+  }
+
+  speakerLabels(sourcePaths = this.paths) {
+    return invoke<TextSpeakerLabels[]>("speaker_labels_command", {
+      corpusVersion: this.version, cleaningConfig: effectiveCleaningConfig(), sourcePaths,
+    });
+  }
+
+  labelPlaces(sourcePath: string) {
+    return invoke<SpeakerLabelPlaces>("speaker_label_places_command", {
+      corpusVersion: this.version, cleaningConfig: effectiveCleaningConfig(), sourcePath,
+    });
+  }
+
+  writtenLabels(sourcePath: string, written: string) {
+    return invoke<WrittenSpeakerLabels[]>("written_speaker_labels_command", {
+      corpusVersion: this.version, cleaningConfig: effectiveCleaningConfig(), sourcePaths: this.paths, sourcePath, written,
     });
   }
 

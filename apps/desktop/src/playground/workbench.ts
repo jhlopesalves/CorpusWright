@@ -1,3 +1,5 @@
+import type { CountedSpeakerLabel } from "../generated/CountedSpeakerLabel";
+import { labelNames, labelNodes } from "../shared/speaker-labels";
 import "./workbench.css";
 import { FONT_OPTIONS, initAppearance } from "../app/appearance";
 import { initThemeToggle, initAppChrome, closeAppMenu } from "../app/theme";
@@ -102,7 +104,7 @@ async function openText(path:string):Promise<boolean> {
   if(credit?.link?.startsWith("https://")||credit?.link?.startsWith("http://")){
     const a=document.createElement("a");a.href=credit.link;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Source";p.append(" ",a);
   }
-  dialog.querySelector("article")!.textContent=await invoke<string>("readText",{path});
+  dialog.querySelector("article")!.replaceChildren(...labelNodes(await invoke<string>("readText",{path})));
   dialog.showModal();return true;
 }
 const corpusScreen=new CorpusScreen(dom.corpusView,{build:()=>post({kind:"close"}),search:searchFor,openText,chooseSubcorpus});
@@ -357,6 +359,41 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
   }
 }
 
+const speakerBar=document.getElementById("speaker-bar")!;
+const speakerButton=speakerBar.querySelector("button")!;
+type FoundLabels={path:string;labels:CountedSpeakerLabel[]};
+let speakers:FoundLabels[]=[];
+let speakersCounted=true;
+/** Says which speaker labels the texts of the person have, and offers to leave them out. */
+function showSpeakers() {
+  speakerBar.hidden=!own||!speakers.length;
+  if(speakerBar.hidden)return;
+  const counts=new Map<string,number>();
+  for(const text of speakers)for(const {label,count} of text.labels)counts.set(label.name,(counts.get(label.name)??0)+count);
+  const names=labelNames([...counts].sort((a,b)=>b[1]-a[1]).map(([label])=>label));
+  speakerBar.querySelector("p")!.textContent=speakersCounted
+    ?`Speaker labels found in ${speakers.length} of ${corpus!.documentCount} texts: ${names}.`:`Not counted: ${names}.`;
+  speakerButton.textContent=speakersCounted?"Leave them out of every count":"Count them";
+}
+async function buildLocal() {
+  corpus=await invoke<CorpusOverview>("build_analysis_corpus_command",{request:{indices:null,corpusVersion:1,
+    buildSignature:speakersCounted?"local":"local, speaker labels not counted",cleaningConfig:config}});
+  run++;ngramsRun++;allTexts=null;
+  return corpus;
+}
+async function changeSpeakers() {
+  speakerButton.disabled=true;
+  try{
+    await invoke("count_speaker_labels",{count:!speakersCounted});
+    speakersCounted=!speakersCounted;
+    building=true;render();
+    const built=await buildLocal();
+    choice.receive(await queryDocumentGroups(config),built.documentCount);
+  }catch(error){notice=String(error);}
+  finally{building=false;speakerButton.disabled=false;showSpeakers();render();}
+}
+speakerButton.addEventListener("click",()=>void changeSpeakers());
+
 async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;bytes:ArrayBuffer}>;rejected:string[];route:Route}){
   wordsScreen.reset();savedWords="types";savedKeyness=undefined;
   own=true;item=null;name="Texts from this computer";language=data.language;route=initial("local");ready=false;building=true;
@@ -370,11 +407,12 @@ async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;
     const result=await invoke<{accepted:number;rejected:string[]}>("loadFiles",{files:data.files,language});
     const rejected=[...data.rejected,...result.rejected];
     if(!result.accepted){post({kind:"localFailed",message:`Files left out: ${rejected.join(", ")}`});return;}
-    corpus=await invoke<CorpusOverview>("build_analysis_corpus_command",{request:{indices:null,corpusVersion:1,buildSignature:"local",cleaningConfig:config}});
-    building=false;ready=true;run++;ngramsRun++;allTexts=null;choice.reset();
+    speakers=await invoke<FoundLabels[]>("find_speaker_labels");speakersCounted=true;
+    const built=await buildLocal();
+    building=false;ready=true;choice.reset();showSpeakers();
     nameSubcorpora(new Map());
-    choice.receive(await queryDocumentGroups(config),corpus.documentCount);
-    dom.statusBar.textContent=rejected.length?`Files left out: ${rejected.join(", ")}`:`${corpus.documentCount} texts`;
+    choice.receive(await queryDocumentGroups(config),built.documentCount);
+    dom.statusBar.textContent=rejected.length?`Files left out: ${rejected.join(", ")}`:`${built.documentCount} texts`;
     applyRoute(data.route);render();leaveCover();post({kind:"opened",id:"local"});
   }catch(error){post({kind:"localFailed",message:String(error)});}
 }

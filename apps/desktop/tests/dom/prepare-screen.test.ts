@@ -171,7 +171,7 @@ it("separates the counts of a subcorpus and marks the whole row of the open text
     kind: "notice", reason: "legal_vocabulary", place: "start", words: 6, line: "Copyright notice", forms: 1,
     occurrences: 3, texts: 3, places: [0, 1, 2].map(text => ({ text, start: 0, end: 0 })),
   }] } as Parameters<Passages["load"]>[0]);
-  list.summaries.set(sources[0].path, { sourcePath: sources[0].path, lines: 9, before: 5, after: 3, spans: [{ start: 0, end: 0 }] });
+  list.summaries.set(sources[0].path, { sourcePath: sources[0].path, lines: 9, before: 5, after: 3, speakers: 0, spans: [{ start: 0, end: 0 }] });
   const box = document.createElement("div");
   box.innerHTML = list.render(passages, sources[0].path, new Set());
   expect(box.querySelector(".prep-group small")!.textContent).toBe("2 texts, 2 with candidates, 1 with exclusions");
@@ -241,7 +241,7 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
   let failNextRead = false;
   let holdNextRead = false;
   let rejectLate: ((error: Error) => void) | undefined;
-  const report = () => ({ set: { version: 1, entries: [] }, digest, applied: stored, textsNotApplied: 0 });
+  const report = () => ({ set: { version: 1, entries: [] }, digest, applied: stored, speakerLabels: [], textsNotApplied: 0 });
   const mock = vi.mocked(invoke);
   mock.mockImplementation(async (command, args) => {
     switch (command) {
@@ -254,7 +254,7 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
       }], lines: [{ kind: "notice", reason: "legal_vocabulary", place: "start", words: 6, line: "Copyright notice", forms: 1, occurrences: 3, texts: 3, places: paths.map((_, text) => ({ text, start: 0, end: 0 })) }] };
       case "preparation_text_summaries_command": return (args!.sourcePaths as string[]).map(sourcePath => {
         const spans = stored.find(item => item.sourcePath === sourcePath)?.ranges ?? [];
-        return { sourcePath, lines: 2, before: 5, after: spans.length ? 3 : 5, spans };
+        return { sourcePath, lines: 2, before: 5, after: spans.length ? 3 : 5, speakers: 0, spans };
       });
       case "preparation_blocks_command":
         if (writing) { prematureReads++; throw new Error("Read during exclusion write"); }
@@ -276,6 +276,8 @@ it("opens the new Prepare panel, applies and restores repeated material, and sav
       }
       case "cleaning_rule_effect_command": return { rule: args!.rule, removed: 0, changed: 1, texts: 3, example: paths[0] };
       case "save_prepare_settings_command": return null;
+      case "speaker_labels_command": return [];
+      case "speaker_label_places_command": return { labels: [], places: [] };
       case "preparation_literal_counts_command":
         return { custom: (args!.cleaningConfig as { remove_patterns: string[] }).remove_patterns.map(() => 7), markup: [{ pattern: "<br>", replacement: " ", count: 12 }, { pattern: "&amp;", replacement: "&", count: 3 }] };
       default: throw new Error(`Unmocked command ${command}`);

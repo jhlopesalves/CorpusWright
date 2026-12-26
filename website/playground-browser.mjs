@@ -301,9 +301,20 @@ try {
         {name:"one.txt",mimeType:"text/plain",buffer:Buffer.from("The garden is green. The fox runs.")},
         {name:"two.html",mimeType:"text/html",buffer:Buffer.from("<html><body>The house is little.</body></html>")},
         {name:"excluded.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4")},
+        {name:"talk.txt",mimeType:"text/plain",buffer:Buffer.from("Ana: The garden, Rui.\nRui: Yes.\n".repeat(6))},
       ]);
       await opened(page);
       await frame(page).locator("#status-bar").filter({hasText:"excluded.pdf"}).waitFor();
+      const speakers=frame(page).locator("#speaker-bar");
+      const total=async(tokens)=>frame(page).locator("#corpus-view").getByText(new RegExp(`\\b${tokens} tokens`)).first().waitFor();
+      assert.match(await speakers.innerText(),/^Speaker labels found in 1 of 3 texts: Ana and Rui\./);
+      await total(47);
+      await speakers.getByRole("button",{name:"Leave them out of every count",exact:true}).click();
+      await total(35);
+      assert.match(await speakers.innerText(),/^Not counted: Ana and Rui\./);
+      await search(page,"rui");
+      await frame(page).locator("#search-view").getByText("6 occurrences in 1 of 3 texts.").waitFor();
+      assert.equal(await frame(page).locator("#search-view .line").first().locator(".speaker-label").first().innerText(),"Ana:");
       await search(page,"the");
       assert.deepEqual(requests.slice(selected),[]);
       if(engine==="chromium") {

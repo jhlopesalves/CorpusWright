@@ -1,3 +1,7 @@
 .project-create-source-summary {
   margin: 8px 0;
 }
+
+/* A speaker label that is not counted: smaller and grey beside the words of the text. */
+.speaker-label { color: var(--cw-corpus-soft); font-family: var(--cw-font-chrome); font-size: var(--cw-type-speaker-label-size); font-style: normal; font-weight: var(--cw-weight-medium); }
+.speaker-label.is-focused { color: var(--cw-corpus-accent); }

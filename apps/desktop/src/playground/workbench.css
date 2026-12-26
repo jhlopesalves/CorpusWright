@@ -45,6 +45,18 @@
   transform: rotate(45deg);
 }
 
+/* The speaker labels found in the person's own texts. */
+#speaker-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 26px; padding: 8px clamp(16px, 3.2vw, 46px); background: var(--cw-frame-control-active-surface); color: var(--cw-frame-control); }
+#speaker-bar[hidden] { display: none; }
+#app:has(> #speaker-bar:not([hidden])) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#speaker-bar { grid-row: 2; }
+#app:has(> #speaker-bar:not([hidden])) > main { grid-row: 3; }
+#app:has(> #speaker-bar:not([hidden])) > #status-bar { grid-row: 4; }
+#speaker-bar p { margin: 0; font: var(--cw-weight-regular) var(--cw-type-corpus-figure-word-size)/1.35 var(--cw-font-reading); }
+#speaker-bar button { min-height: 36px; padding: 0; border: 0; background: none; color: var(--cw-frame-current-line); font: var(--cw-weight-semibold) var(--cw-type-corpus-control-size)/1.4 var(--cw-font-chrome); text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+#speaker-bar button:disabled { cursor: progress; opacity: .6; }
+#speaker-bar button:focus-visible { border-radius: 4px; outline: 2px solid var(--cw-frame-focus); outline-offset: 2px; }
+
 /* While a corpus opens. */
 #playground-cover {
   position: fixed;

@@ -22,7 +22,7 @@ import {
   type SearchAnswers,
 } from "./asks";
 import { collocateAt, drawCollocates, extentOf, isPlaced, type CollocatesDrawing, type Extent } from "./collocates-chart";
-import { contextPieces, nodeText } from "./line-text";
+import { contextParts, nodeParts } from "./line-text";
 import { isAttracted, measureName, MEASURES, score, windowName } from "./measures";
 
 type Positions = "shares" | "counts";
@@ -428,9 +428,9 @@ export class CollocatesView {
       all.textContent = `Show ${counted(totalHits, "line", "lines")}`;
       const style = { keys: [], filter, caseSensitive: answers.question.caseSensitive, words: CARD_WORDS };
       const side = (name: "left" | "right", line: (typeof rows & object)[number]): Array<HTMLElement | string> =>
-        contextPieces(name, line, style).map(({ role, text }) => role === "filter" ? html("em", { class: "is-filter" }, text) : text);
+        contextParts(name, line, style);
       list.replaceChildren(...rows!.map((line, index) => html("li", {}, button("collocate-line",
-        [...side("left", line), html("mark", {}, nodeText(line)), ...side("right", line)],
+        [...side("left", line), html("mark", {}, ...nodeParts(line)), ...side("right", line)],
         () => this.#host.showLines(filter, index)))));
     } catch (error) {
       if (this.#cards.isCurrent(request)) list.replaceChildren(html("li", { class: "corpus-error", role: "alert" }, `${error}`));

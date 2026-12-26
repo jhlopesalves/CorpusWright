@@ -1,6 +1,7 @@
 /** The text of a line: its two contexts cut and marked, and the occurrences of a query in a longer text. */
 import type { ConcordanceRow } from "../ipc";
 import { html } from "../corpus/markup";
+import { labelNodes, withoutLabelMarks, withoutLabelWords } from "../../../shared/speaker-labels";
 import { typeKey } from "../type-key";
 import type { LineFilter, LineKey } from "./asks";
 
@@ -38,6 +39,7 @@ export function contextPieces(side: "left" | "right", row: ConcordanceRow, style
   const tokens = left ? [...row.leftContext].reverse() : row.rightContext;
   let rest = tidy((left ? row.leftText : row.rightText)
     ?? (left ? `${row.leftContext.join(" ")} ` : ` ${row.rightContext.join(" ")}`));
+  let unlabelled = withoutLabelWords(rest);
   const filtered = filter && (filter.side === "both" || filter.side === side) ? filter : null;
   const marked = new Set(filtered ? [filtered.word, ...(style.markedTokens ?? [])].map(fold) : []);
   const reach = Math.max(3, filtered?.window ?? 0, words);
@@ -46,7 +48,7 @@ export function contextPieces(side: "left" | "right", row: ConcordanceRow, style
     if (text !== "") pieces.push({ role, text });
   };
   for (const [index, token] of tokens.slice(0, words === 0 ? reach : words).entries()) {
-    const at = left ? rest.lastIndexOf(token) : rest.indexOf(token);
+    const at = left ? unlabelled.lastIndexOf(token) : unlabelled.indexOf(token);
     if (at < 0) break;
     const key = keys.indexOf(`${side}${index + 1}` as LineKey);
     const role = filtered && index < filtered.window && marked.has(fold(token)) ? "filter"
@@ -55,12 +57,23 @@ export function contextPieces(side: "left" | "right", row: ConcordanceRow, style
     add("plain", beyond);
     add(role, token);
     rest = left ? rest.slice(0, at) : rest.slice(at + token.length);
+    unlabelled = left ? unlabelled.slice(0, at) : unlabelled.slice(at + token.length);
   }
   if (words === 0 || tokens.length < words) add("plain", rest);
   return left ? pieces.reverse() : pieces;
 }
 
-export const nodeText = (row: Pick<ConcordanceRow, "node" | "nodeText">): string => tidy(row.nodeText ?? row.node);
+/** The words found in a line. Two speakers can share them, and then a label stands between. */
+export const nodeText = (row: Pick<ConcordanceRow, "node" | "nodeText">): string => withoutLabelMarks(tidy(row.nodeText ?? row.node));
+
+/** The words found, to put in the page. */
+export const nodeParts = (row: Pick<ConcordanceRow, "node" | "nodeText">): (string | HTMLElement)[] =>
+  labelNodes(tidy(row.nodeText ?? row.node));
+
+/** One context of a line, to put in the page. */
+export const contextParts = (side: "left" | "right", row: ConcordanceRow, style: LineStyle): (string | HTMLElement)[] =>
+  contextPieces(side, row, style).flatMap(({ role, text }) =>
+    role === "plain" ? labelNodes(text) : [html("em", { class: `is-${role}` }, text)]);
 
 /** The word of a line that a key orders by, as the core compares it. */
 export function wordAt(row: ConcordanceRow, key: LineKey, caseSensitive: boolean): string {
@@ -85,9 +98,10 @@ export function markOccurrences(
   const fold = same(caseSensitive);
   const wanted = query.map(fold);
   const places: Array<[start: number, end: number]> = [];
+  const words = withoutLabelWords(text);
   let from = 0;
   for (const token of tokens) {
-    const at = text.indexOf(token, from);
+    const at = words.indexOf(token, from);
     if (at < 0) break;
     places.push([at, at + token.length]);
     from = at + token.length;
@@ -113,7 +127,6 @@ export function markOccurrences(
 /** The three shared columns of a concordance line. */
 export function lineColumns(row: ConcordanceRow, style: LineStyle): HTMLElement[] {
   const side = (name: "left" | "right"): HTMLElement => html("span", { class: `is-${name}` },
-    html("span", {}, ...contextPieces(name, row, style).map(({ role, text }) =>
-      role === "plain" ? text : html("em", { class: `is-${role}` }, text))));
-  return [side("left"), html("span", { class: "is-node" }, nodeText(row)), side("right")];
+    html("span", {}, ...contextParts(name, row, style)));
+  return [side("left"), html("span", { class: "is-node" }, ...nodeParts(row)), side("right")];
 }

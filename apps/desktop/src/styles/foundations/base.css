@@ -50,6 +50,7 @@
   --cw-type-search-text-size: calc(19px * var(--cw-font-scale));
   --cw-type-line-key-size: calc(10.5px * var(--cw-font-scale));
   --cw-type-icon-size: 1.3rem;
+  --cw-type-speaker-label-size: .78em;
   --cw-type-body-size: calc(var(--type-reading-body-font-size) * var(--cw-font-scale));
   --cw-type-body-compact-size: calc(var(--type-reading-small-font-size) * var(--cw-font-scale));
   --cw-type-ui-size: calc(var(--type-control-font-size) * var(--cw-font-scale));

@@ -16,6 +16,7 @@ import { Inspection, inventory } from "./inspection";
 import { candidate, Passages, type Material } from "./passages";
 import { coverage, type Item } from "./ranges";
 import { originalLines, Reader } from "./reader";
+import { Speakers } from "./speakers";
 import { cleaning, convertMarkup, loadSettings, rules, saveSettings, type InlineMarkup } from "./rules";
 import { Texts } from "./texts";
 import { draw, number, plural } from "./view";
@@ -31,6 +32,7 @@ export function initPreparation() {
   const undo = root.querySelector<HTMLButtonElement>('[data-action="undo"]')!;
   let texts = new Texts([]);
   let passages = new Passages();
+  let speakers = new Speakers();
   let session: Inspection;
   let tab = "texts";
   let draft = "";
@@ -54,8 +56,9 @@ export function initPreparation() {
   const pending = new Set<string>();
   const extracting = new Set<string>();
   const readActions = new Set(["tab", "text", "close", "dismiss", "processed", "original", "expand",
-    "prev", "forward", "fold", "next", "kind", "more", "go", "clear", "save", "cancel"]);
-  const readFields = new Set(["filter", "candidates", "tick", "pack", "all", "find", "query", "group", "position", "order"]);
+    "prev", "forward", "fold", "next", "kind", "more", "go", "clear", "save", "cancel",
+    "speaker-open", "speaker-more", "speaker-go"]);
+  const readFields = new Set(["speaker", "written", "filter", "candidates", "tick", "pack", "all", "find", "query", "group", "position", "order"]);
   function syncExtraction() {
     extracting.clear();
     for (const path of pendingExtractionPaths()) extracting.add(path);
@@ -85,7 +88,8 @@ export function initPreparation() {
     const status = analysisStatus();
     const totals = [...texts.summaries.values()];
     const after = totals.reduce((n, item) => n + item.after, 0);
-    const excluded = totals.reduce((n, item) => n + item.before - item.after, 0);
+    const labels = totals.reduce((n, item) => n + item.speakers, 0);
+    const excluded = totals.reduce((n, item) => n + item.before - item.after - item.speakers, 0);
     const groups = texts.groups.size;
     const projected = session.projected;
     const retained = passages.items.filter(item => candidate(item) && !coverage(item, passages.paths, projected).all).length;
@@ -99,6 +103,8 @@ export function initPreparation() {
       (updating || session.hasPending) && "Updating…", progress,
       retained && plural(retained, "candidate for exclusion", "candidates for exclusion") + " retained.",
       ocr && plural(ocr, "file") + " pending OCR.",
+      labels && `${plural(labels, "token")} of speaker labels ${labels === 1 ? "is" : "are"} not counted.`,
+      speakers.notApplied && `Speaker labels are counted in ${plural(speakers.notApplied, "text")}, because a cleaning rule changes them.`,
       session.notApplied && `Exclusions not applied in ${plural(session.notApplied, "text")}: their extracted text has changed.`,
       status === "ready" && "Analysis up to date.", status === "stale" && "Settings changed since the last build.",
     ].filter(Boolean).join(" ");
@@ -109,7 +115,7 @@ export function initPreparation() {
     build.textContent = status === "stale" ? "Rebuild analysis" : "Build analysis";
     const config = state.activeCleaningConfig;
     const counts = [texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
-      rules.filter(([key]) => config[key]).length + config.remove_patterns.length + config.removal_rules.length];
+      rules.filter(([key]) => config[key]).length + config.remove_patterns.length + config.removal_rules.length, speakers.count];
     root.querySelectorAll<HTMLElement>('[role="tab"]').forEach((button, index) => {
       const active = button.dataset.action === "tab:" + tab;
       button.setAttribute("aria-selected", String(active));
@@ -120,13 +126,16 @@ export function initPreparation() {
   }
 
   function render() {
+    speakers.arrange(texts);
     if (!session?.current) return;
     header();
     draw(tools, tab === "texts" ? texts.tools() : tab === "repeated" ? passages.tools(texts.groups)
+      : tab === "speakers" ? speakers.tools()
       : '<button class="prep-plain" data-action="load">Load settings</button><button class="prep-plain" data-action="save">Save settings</button>');
     const group = passages.group && texts.groups.get(passages.group === "." ? "" : passages.group);
     const html = tab === "texts" ? texts.render(passages, reader.path, extracting)
       : tab === "repeated" ? passages.render(session.projected, group ? new Set(group.paths) : undefined)
+      : tab === "speakers" ? speakers.render(texts, reader.path)
       : cleaning(state.activeCleaningConfig, texts.sources, session.paths.length, effects, occurrences ?? new Map(), markup, draft, expanded);
     draw(list, html);
     if (extractionActive()) {
@@ -198,6 +207,7 @@ export function initPreparation() {
     if (source) reader.header(source, texts, extracting.has(source.path));
     const failure = await reading;
     if (failure && current()) throw failure.error;
+    if (current()) await showLabels();
   }
 
   async function scan() {
@@ -217,6 +227,74 @@ export function initPreparation() {
     } finally {
       if (id === scanId && owner === session && owner.current) { scanBusy = false; progress = ""; render(); }
     }
+  }
+
+  let labelScan = 0;
+  /** Reads the speaker labels of some texts, or of all of them. */
+  async function readLabels(paths?: string[]) {
+    const id = ++labelScan;
+    const owner = session;
+    await owner.settle();
+    const current = () => id === labelScan && owner === session && owner.current;
+    if (!current()) return;
+    const asked = paths ?? owner.paths;
+    let answer;
+    try { answer = asked.length ? await owner.speakerLabels(asked) : []; }
+    catch (error) { if (current()) throw error; return; }
+    if (!current()) return;
+    speakers.load(answer, asked);
+    render();
+    await showLabels();
+  }
+
+  /** The labels of the open text, in grey when they are not counted. */
+  async function showLabels() {
+    const owner = session;
+    const path = reader.path;
+    if (!path || !speakers.loaded || !owner.paths.includes(path)) return;
+    const found = await owner.labelPlaces(path);
+    if (owner === session && owner.current && reader.path === path) reader.show(speakers, found);
+  }
+
+  async function decideLabels(change: ReturnType<Speakers["chooseAll"]>) {
+    const owner = session;
+    if (applying || extractionActive() || !change.length) { render(); return; }
+    const operation = owner.changeLabels(change);
+    updating = true; render();
+    if (reader.path) reader.show(speakers, await owner.labelPlaces(reader.path));
+    try {
+      const changed = await operation;
+      if (owner !== session || !owner.current) return;
+      await Promise.all([refresh(changed), readLabels(changed)]);
+    } catch (error) {
+      if (owner === session && owner.current) { updating = owner.hasPending; void readLabels().catch(fail); }
+      throw error;
+    }
+  }
+
+  let writtenId = 0;
+  /** Looks for a label that the person selected or wrote. */
+  async function lookForWritten(value: string) {
+    const owner = session;
+    const path = reader.path;
+    if (!path) return;
+    const id = ++writtenId;
+    const needed = speakers.ask(value, path);
+    readerHeader();
+    if (!needed) return;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    if (id !== writtenId || owner !== session) return;
+    const offers = await owner.writtenLabels(path, value);
+    if (id !== writtenId || owner !== session || !owner.current || !speakers.answers(value, path)) return;
+    speakers.offers = offers;
+    answered = true;
+    readerHeader();
+  }
+  let answered = false;
+
+  function readerHeader() {
+    const source = texts.sources[texts.index.get(reader.path)!];
+    if (source) reader.header(source, texts, extracting.has(source.path));
   }
 
   async function filterContent() {
@@ -248,7 +326,7 @@ export function initPreparation() {
     const same = project && session?.project === project;
     if (!same) {
       tab = "texts"; draft = ""; expanded = false; positions.clear();
-      reader.close(); passages = new Passages(); texts = new Texts([]);
+      reader.close(); passages = new Passages(); texts = new Texts([]); speakers = new Speakers();
       list.replaceChildren(); tools.replaceChildren(); markup = [];
       root.querySelector("h1")!.textContent = project?.name ?? "";
       root.querySelector(".prep-top p")!.textContent = "";
@@ -277,6 +355,7 @@ export function initPreparation() {
     if (reader.path && !texts.index.has(reader.path)) reader.close();
     if (!reader.path && window.innerWidth >= 1000) reader.path = session.paths[0] ?? sources[0]?.path ?? "";
     void scan().catch(fail);
+    void readLabels().catch(fail);
     await refresh();
   }
 
@@ -317,7 +396,8 @@ export function initPreparation() {
         await owner.read();
         if (!owner.current || state.activeCleaningConfig !== config) return;
         void scan().catch(fail);
-      }
+        void readLabels().catch(fail);
+      } else if (speakers.hasChosen) void readLabels().catch(fail);
       await refresh(owner.paths, extraction);
     } finally {
       if (owner === session && owner.current) { applying--; header(); }
@@ -355,6 +435,11 @@ export function initPreparation() {
     switch (key) {
       case "tab":
         positions.set(tab, list.scrollTop); tab = arg; render(); list.scrollTop = positions.get(tab) ?? 0;
+        reader.extra = tab === "speakers" ? path => speakers.field(path, answered) : null;
+        speakers.forget(); answered = false;
+        if (tab === "speakers") reader.processed = false;
+        readerHeader();
+        if (tab === "speakers" && reader.path) reader.layout(session, passages);
         return countRules();
       case "build":
         if (build.disabled) return;
@@ -380,8 +465,9 @@ export function initPreparation() {
       case "fold": if (texts.expanded.has(group)) texts.expanded.delete(group); else texts.expanded.add(group); break;
       case "next": texts.limits.set(group, (texts.limits.get(group) ?? 100) + 100); break;
       case "text": {
+        speakers.forget(); answered = false;
         const opening = reader.open(texts.sources[i].path, session, texts, passages, undefined, extracting.has(texts.sources[i].path));
-        render(); return opening;
+        render(); await opening; return showLabels();
       }
       case "close": reader.close(); break;
       case "processed": case "original":
@@ -389,6 +475,29 @@ export function initPreparation() {
         reader.header(source, texts, extracting.has(source.path)); reader.layout(session, passages); return;
       case "expand": reader.expand(i); reader.layout(session, passages); return;
       case "prev": case "forward": reader.step(key === "prev" ? -1 : 1); return;
+      case "speakers": return decideLabels(speakers.chooseAll());
+      case "speaker-open": speakers.toggle("open", arg); break;
+      case "speaker-more": speakers.toggle("more", arg); break;
+      case "speaker-undo": return decideLabels(speakers.removeWritten(arg));
+      case "speaker-go": {
+        const path = speakers.go(arg, reader.path);
+        render();
+        if (!path) { await showLabels(); return; }
+        if (path !== reader.path) {
+          speakers.forget(); answered = false;
+          await reader.open(path, session, texts, passages);
+        }
+        await showLabels();
+        reader.goToLabel();
+        return;
+      }
+      case "speaker-write": {
+        const [index, scope] = arg.split(".");
+        const change = speakers.accept(speakers.offers[Number(index)], reader.path, scope === "all");
+        speakers.forget(); answered = false; window.getSelection()?.removeAllRanges();
+        readerHeader();
+        return decideLabels(change);
+      }
       case "kind": passages.open.set(arg, control?.getAttribute("aria-expanded") !== "true"); break;
       case "more": passages.limits.set(arg, (passages.limits.get(arg) ?? 12) + 50); break;
       case "bulk": {
@@ -450,6 +559,9 @@ export function initPreparation() {
       case "tick": case "pack": case "all": texts.choose(control.dataset.field!, control.checked, shift, passages); break;
       case "find": reader.query = value; reader.layout(session, passages); return;
       case "literal": draft = value; return;
+      case "speaker": speakers.query = value; break;
+      case "written": answered = false; return lookForWritten(value);
+      case "speaker-one": case "speaker-group": return decideLabels(speakers.choose(key, arg, control.checked));
       case "line": return action((control.checked ? "exclude:" : "retain:") + i, control);
       case "query": passages.query = value; render(); return filterContent();
       case "group": case "position": case "order": passages[key] = value; break;
@@ -503,7 +615,22 @@ export function initPreparation() {
   };
   const pick = root.querySelector<HTMLButtonElement>('[data-action="pick"]')!;
   pick.addEventListener("pointerdown", event => event.preventDefault());
+  /** In Speakers a selection is a label: it always goes back to the beginning of its line. */
+  const selectLabel = () => {
+    const range = document.getSelection();
+    const line = range?.anchorNode?.parentElement?.closest("[data-line]");
+    if (!line || !root.contains(line) || !range?.focusNode || !line.contains(range.focusNode) || range.isCollapsed) return;
+    const whole = document.createRange();
+    const chosen = range.getRangeAt(0);
+    whole.setStart(line, 0);
+    whole.setEnd(chosen.endContainer, chosen.endOffset);
+    const value = String(whole).trim();
+    if (value.length > 60 || value === speakers.written) return;
+    answered = false;
+    run(() => lookForWritten(value));
+  };
   const offer = () => {
+    if (tab === "speakers") { pick.hidden = true; selectLabel(); return; }
     const range = document.getSelection();
     const line = range?.anchorNode?.parentElement?.closest("[data-line]");
     pick.hidden = !line || !root.contains(line) || !range?.focusNode || !line.contains(range.focusNode) || range.isCollapsed;
