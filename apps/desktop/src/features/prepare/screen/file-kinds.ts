@@ -41,8 +41,9 @@ export function batches(records: Iterable<FileBatchSource>): Batch[] {
     const profile = profiles.size === 1 ? [...profiles][0] : null;
     const pending = live.filter(f => f.source.file_intake?.awaiting_extraction);
     const explicit = live.some(f => f.source.file_intake?.accepted_profile);
+    const movedWithoutAcceptance = live.some(f => f.recognition?.moved_to && !f.source.file_intake?.accepted_profile);
     const state = kind === "unreadable" ? "out" : !live.length ? "aside" : kind === "plain" ? "ready"
-      : profile && pending.every(f => f.source.file_intake?.accepted_profile === profile) ? "accepted"
+      : profile && !movedWithoutAcceptance && pending.every(f => f.source.file_intake?.accepted_profile === profile) ? "accepted"
       : kind === "digital1" && !explicit ? "ready" : "check";
     return [{ kind, files, pages: files.reduce((n, f) => n + (f.recognition?.measured.pages.length ?? 0), 0), state, profile }];
   });
@@ -59,7 +60,7 @@ export function evidence(file: FileBatchSource): string {
   const images = r.pages.reduce((n, p) => Math.max(n, p.image_cover), 0);
   const me = (n: number) => (100 * n).toFixed(1) + "%";
   switch (r.kind) {
-    case "digital1": return plural(r.sampled_letters, "letter") + " sampled";
+    case "digital1": return plural(r.digital_pages, "digital page") + ", columns on " + number(r.column_pages) + " of " + plural(r.pages_with_lines, "sampled page") + ", " + plural(r.sampled_letters, "sampled letter");
     case "digital2": return "Columns on " + number(r.column_pages) + " of " + plural(r.pages_with_lines, "sampled page");
     case "scan_none": case "scan_text": return "Images cover up to " + me(images) + " of the page, " + plural(r.scanned_with_text, "page") + " with embedded text";
     case "mixed": return plural(r.digital_pages, "digital page") + ", " + plural(r.scanned_pages, "scanned page");

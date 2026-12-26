@@ -201,6 +201,23 @@ pub fn plan_file_extraction(root: &Path) -> Result<Vec<FileExtractionPlan>, Stri
                 .filter(|&p| valid_method(kind, p))
         };
         let explicit = group.iter().any(|s| chosen(s).is_some());
+        // A previously extracted file moved into an explicitly checked batch
+        // does not lose its text, but the destination must be checked again.
+        if explicit {
+            let mut moved_without_acceptance = false;
+            for source in &group {
+                if chosen(source).is_none()
+                    && load_source_recognition(root, &source.id)?
+                        .is_some_and(|r| r.moved_to.is_some())
+                {
+                    moved_without_acceptance = true;
+                    break;
+                }
+            }
+            if moved_without_acceptance {
+                continue;
+            }
+        }
         let mut pending = Vec::new();
         for source in group {
             let accepted = chosen(&source);
@@ -469,6 +486,61 @@ mod tests {
             ProjectSourcePdfProfile::ForceOcr,
         )
         .unwrap();
+        assert_eq!(plan_file_extraction(root).unwrap().len(), 2);
+    }
+    #[test]
+    fn moving_an_extracted_file_into_an_accepted_batch_reopens_without_removing_text() {
+        if !crate::sources::pdf::ocr::pdfium_available() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let a = root.join("a.pdf");
+        let b = root.join("b.pdf");
+        std::fs::write(&a, recognition_pdf_bytes(&[P::Scan]).unwrap()).unwrap();
+        std::fs::write(&b, recognition_pdf_bytes(&[P::OneColumn]).unwrap()).unwrap();
+        register_files(root, vec![a.clone(), b.clone()]).unwrap();
+        recognise_project_sources(
+            root,
+            &load_project_source_manifest(root).unwrap().sources,
+            &CancellationToken::new(),
+            |_, _, _, _| {},
+            |_| {},
+        )
+        .unwrap();
+        let a_id = stable_project_source_id(root, &a);
+        let b_id = stable_project_source_id(root, &b);
+        accept_file_batch(
+            root,
+            std::slice::from_ref(&a_id),
+            ProjectSourcePdfProfile::ForceOcr,
+        )
+        .unwrap();
+        complete_file_extraction(
+            root,
+            &b_id,
+            Some(ProjectSourcePdfProfile::Standard),
+            Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(plan_file_extraction(root).unwrap().len(), 1);
+        move_file_batch(root, &b_id, Some(PdfKind::ScanNone)).unwrap();
+        assert!(plan_file_extraction(root).unwrap().is_empty());
+        let manifest = load_project_source_manifest(root).unwrap();
+        assert_eq!(
+            query_project_source_manifest(&manifest, &ProjectSourceQuery::default()).total_count,
+            1
+        );
+        assert_eq!(
+            manifest
+                .sources
+                .iter()
+                .find(|source| source.id == b_id)
+                .unwrap()
+                .pdf_profile,
+            Some(ProjectSourcePdfProfile::Standard)
+        );
+        accept_file_batch(root, &[a_id, b_id], ProjectSourcePdfProfile::ForceOcr).unwrap();
         assert_eq!(plan_file_extraction(root).unwrap().len(), 2);
     }
 }
