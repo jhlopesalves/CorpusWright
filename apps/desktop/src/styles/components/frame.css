@@ -211,8 +211,8 @@
   background: var(--cw-frame-menu-hover);
 }
 
-/* The choice of texts is given room to be read before the planned views. */
-@container frame-bar (max-width: 82rem) {
+/* The planned views leave their room to the choice of texts. */
+@container frame-bar (max-width: 92rem) or (max-width: 1040px) {
   .frame-mark:has(~ .scope-anchor:not([hidden])) {
     margin-right: 6px;
   }
@@ -221,13 +221,13 @@
     padding: 0 9px;
   }
 
-  .scope-anchor:not([hidden]) ~ .frame-views .frame-divider {
-    margin: 0 2px;
+  .scope-anchor:not([hidden]) ~ .frame-views :is(.frame-view-planned, .frame-divider) {
+    display: none;
   }
 }
 
-/* Narrow windows: the spacing tightens, then the planned views and the dividers go, then the name. */
-@container frame-bar (max-width: 72rem) {
+/* Narrow windows: the planned views and the dividers go, then the spacing tightens, then the name goes. */
+@container frame-bar (max-width: 72rem) or (max-width: 1000px) {
   .frame-mark {
     margin-right: 6px;
   }
@@ -239,13 +239,9 @@
   .frame-divider {
     margin: 0 2px;
   }
-
-  .scope-anchor:not([hidden]) ~ .frame-views :is(.frame-view-planned, .frame-divider) {
-    display: none;
-  }
 }
 
-@container frame-bar (max-width: 58.75rem) or (max-width: 800px) {
+@container frame-bar (max-width: 58.75rem) or (max-width: 1180px) {
   .frame-view-planned,
   .frame-divider {
     display: none;
@@ -253,7 +249,7 @@
 }
 
 /* The names of the project and of the chosen texts say more than the application's own. */
-@container frame-bar (max-width: 53.75rem) {
+@container frame-bar (max-width: 66rem) or (max-width: 800px) {
   .scope-anchor:not([hidden]) ~ .frame-views .frame-view {
     padding-inline: 6px;
   }
@@ -267,7 +263,7 @@
   }
 }
 
-@container frame-bar (max-width: 47rem) or (max-width: 600px) {
+@container frame-bar (max-width: 53.75rem) or (max-width: 600px) {
   .frame-name {
     position: absolute;
     width: 1px;
@@ -285,7 +281,7 @@
   }
 }
 
-@container frame-bar (max-width: 38rem) or (max-width: 480px) {
+@container frame-bar (max-width: 50rem) or (max-width: 800px) {
   .frame-bar-content {
     gap: 2px;
   }
@@ -294,8 +290,20 @@
     gap: 0;
   }
 
+  .frame-mark {
+    margin-right: 2px;
+  }
+
   .frame-bar .frame-view {
     padding: 0 5px;
+  }
+
+  .scope-anchor:not([hidden]) ~ .frame-views .frame-view {
+    padding: 0 4px;
+  }
+
+  .frame-project::after {
+    margin-left: 4px;
   }
 
   .app-menu-anchor {

@@ -326,9 +326,8 @@ try {
         await frame(page).locator("#theme-toggle").click();
         await shot(page,"own-texts-light-390");
       }
-      await frame(page).locator('[data-view="words"]').click();
-      await frame(page).getByRole("tab",{name:"Key words",exact:true}).click();
-      await frame(page).getByText("Key words compares two groups of texts. This corpus has no subcorpora.",{exact:true}).waitFor();
+      await frame(page).locator('[data-view="keyness"]').click();
+      await frame(page).getByText("Keyness compares two groups of texts. This corpus has no subcorpora.").waitFor();
       assert.deepEqual(requests.slice(selected),[]);
       await page.reload();
       await page.locator("#playground-frame").waitFor({state:"detached"});
@@ -347,8 +346,7 @@ try {
         await page.locator("#own-folder").setInputFiles(localDirectory);
         await opened(page);
         const k=frame(page);
-        await k.locator('[data-view="words"]').click();
-        await k.getByRole("tab",{name:"Key words",exact:true}).click();
+        await k.getByRole("button",{name:"Compare subcorpora",exact:true}).click();
         await k.locator(".key-caption").filter({hasText:/key words among/}).waitFor({timeout:120000});
         await k.locator(".key-tools").getByRole("button",{name:"Table",exact:true}).click();
         await k.locator("tr[data-key-row]").first().waitFor();
@@ -365,6 +363,9 @@ try {
         await page.goBack();
         await k.getByRole("combobox",{name:"Group",exact:true}).locator("option:checked").filter({hasText:/^a$/}).waitFor({state:"attached"});
         await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
+        // The texts of the visitor have no annotation in the Playground.
+        await k.getByRole("tab",{name:"Key parts of speech",exact:true}).click();
+        await k.getByText("Lemmas and parts of speech are available in the desktop application.").waitFor();
         assert.deepEqual(requests.slice(startLocal),[]);
       } finally {
         await rm(localDirectory,{recursive:true,force:true});

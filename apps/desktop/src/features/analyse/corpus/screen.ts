@@ -13,7 +13,7 @@ import { BuiltCorpus, forgetBuild, type TextSize } from "./answers";
 import type { FigureHost } from "./figure-view";
 import { corpusSize } from "./format";
 import { MapView } from "./map-view";
-import { html } from "./markup";
+import { button, html } from "./markup";
 import { MethodPanel } from "./method";
 import { ProfileView, type PartId } from "./profile";
 import { drawRecord, drawSmallFigures, drawSubcorpora, markSubcorpora } from "./summary";
@@ -33,6 +33,8 @@ export interface CorpusScreenActions extends AnalysisStateActions {
   openText(sourcePath: string): Promise<boolean>;
   /** Choose a subcorpus for Words and Search, or release the chosen one. */
   chooseSubcorpus(index: number): void;
+  /** Open Keyness. */
+  compare?(): void;
 }
 
 const KEYS_ID = "corpus-point-keys";
@@ -90,6 +92,7 @@ export class CorpusScreen {
       openWord: (word) => this.#actions.search(word),
       openText: (sourcePath) => this.#actions.openText(sourcePath),
       chooseSubcorpus: (index) => this.#actions.chooseSubcorpus(index),
+      compare: this.#actions.compare?.bind(this.#actions),
       announce: (text) => { this.#announcer.textContent = text; },
       keysId: KEYS_ID,
       textScale: () => Number(getComputedStyle(this.#root).getPropertyValue("--cw-font-scale")) || 1,
@@ -146,8 +149,8 @@ class CorpusPage {
   readonly #facts = html("div", { class: "corpus-facts" });
   readonly #profileLead = html("p", { class: "corpus-lead" });
   readonly #subcorpora = html("section", { class: "corpus-subcorpora", hidden: true },
-    html("h2", {}, "Subcorpora"),
-    html("p", { class: "corpus-lead" }, "Text length in tokens, logarithmic scale. One dot per text."));
+    html("div", { class: "corpus-subcorpora-head" }, html("div", {}, html("h2", {}, "Subcorpora"),
+      html("p", { class: "corpus-lead" }, "Text length in tokens, logarithmic scale. One dot per text."))));
   #methodOpener: HTMLElement | null = null;
   #lengths: number[] | null = null;
   #dispersions: number[] | null = null;
@@ -158,11 +161,13 @@ class CorpusPage {
 
   constructor(
     corpus: BuiltCorpus,
-    host: Omit<FigureHost, "openMethod"> & Pick<CorpusScreenActions, "chooseSubcorpus">,
+    host: Omit<FigureHost, "openMethod"> & Pick<CorpusScreenActions, "chooseSubcorpus" | "compare">,
     scroller: HTMLElement,
   ) {
     const { overview } = corpus;
     this.#chooseSubcorpus = host.chooseSubcorpus;
+    if (host.compare) this.#subcorpora.querySelector(".corpus-subcorpora-head")!
+      .append(button("corpus-compare", "Compare subcorpora", host.compare));
     this.overview = overview;
     this.#scroller = scroller;
     const figureHost: FigureHost = {

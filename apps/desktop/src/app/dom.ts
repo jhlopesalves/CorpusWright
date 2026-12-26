@@ -16,6 +16,7 @@ export const dom = {
   wordsView: getElement<HTMLElement>("words-view"),
   searchView: getElement<HTMLElement>("search-view"),
   ngramsView: getElement<HTMLElement>("ngrams-view"),
+  keynessView: getElement<HTMLElement>("keyness-view"),
   scopeAnchor: getElement<HTMLDivElement>("scope-anchor"),
   scopeButton: getElement<HTMLButtonElement>("scope-button"),
   scopeMenu: getElement<HTMLDivElement>("scope-menu"),

@@ -37,11 +37,13 @@ export async function resetTextChoice(): Promise<void> {
   if (builds.isCurrent(build)) textChoice.receive(groups, overview.documentCount);
 }
 
-export function initTextChoice(): void {
+/** `compare` opens the comparison of subcorpora. */
+export function initTextChoice(compare: () => void): void {
   new ScopeControl(
     { anchor: dom.scopeAnchor, button: dom.scopeButton, menu: dom.scopeMenu },
     textChoice,
     analysedTexts,
     (message) => { dom.statusBar.textContent = message; },
+    compare,
   );
 }

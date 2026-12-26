@@ -13,7 +13,6 @@ import { AnalysisStates, type AnalysisScreenState, type AnalysisStateActions } f
 import { AnnotationView, type AnnotatedCorpus } from "./annotation-view";
 import { ListView, type ListActions, type ListSummary } from "./list-view";
 import type { Build, ListSettings, Unit } from "./lists";
-import { KeynessPage, type KeynessLocation } from "../keyness/screen";
 
 import {
   languageName,
@@ -26,8 +25,8 @@ import {
   type RateChoice,
 } from "./names";
 
-export type WordsTab = Unit | "keyWords";
-const WORDS_TABS: ReadonlyArray<readonly [WordsTab, string]> = [...UNITS, ["keyWords", "Key words"]];
+export type WordsTab = Unit;
+const WORDS_TABS = UNITS;
 
 export interface WordsScreenState extends AnalysisScreenState {
   /** Which build of the analysis this is. An annotation leaves it as it was. */
@@ -45,7 +44,6 @@ export interface WordsScreenActions extends AnalysisStateActions {
   /** Start the annotation, or cancel the one that is running. */
   annotate(): void;
   unitChanged?(unit: WordsTab): void;
-  keynessLocation?(location: KeynessLocation, replace?: boolean): void;
 }
 
 const TYPING_MS = 220;
@@ -79,7 +77,6 @@ export class WordsScreen {
   #settings = initialSettings();
   #page: WordsPage | null = null;
   #run: number | null = null;
-  #pendingKeyness: KeynessLocation | null | undefined;
 
   constructor(root: HTMLElement, actions: WordsScreenActions) {
     this.#root = root;
@@ -95,20 +92,11 @@ export class WordsScreen {
     this.#page?.close(); this.#page = null;
     this.#settings = initialSettings();
     this.#run = null;
-    this.#pendingKeyness = undefined;
   }
 
   select(unit: WordsTab): void {
     if (this.#page) this.#page.select(unit);
     else this.#settings.unit = unit;
-  }
-
-  restoreKeyness(location: KeynessLocation | null): void {
-    this.#settings.list.include = location?.include ?? "alphabetic";
-    this.#settings.list.hideStopwords = location?.hideStopwords ?? false;
-    if (this.#page) this.#page.restoreKeyness(location);
-    else this.#pendingKeyness = location;
-    this.select("keyWords");
   }
 
   render(state: WordsScreenState): void {
@@ -125,10 +113,6 @@ export class WordsScreen {
       const page = new WordsPage(this.#root, this.#settings, state, this.#actions);
       this.#states.replace("page", ...page.elements);
       this.#page = page;
-      if (this.#pendingKeyness !== undefined) {
-        page.restoreKeyness(this.#pendingKeyness);
-        this.#pendingKeyness = undefined;
-      }
       this.#run = state.run;
     }
     this.#page.render(state);
@@ -154,7 +138,6 @@ class WordsPage {
   readonly #case: HTMLButtonElement;
   readonly #answer = html("p", { class: "ask-answer", role: "status" });
   readonly #tabs: Tabs<WordsTab>;
-  readonly #keyness: KeynessPage;
   readonly #ask: HTMLElement;
   readonly #fields: {
     mode: Field<ListSettings["matchMode"]>;
@@ -174,7 +157,6 @@ class WordsPage {
     this.#settings = settings;
     this.#unitChanged = actions.unitChanged;
     this.#state = state;
-    this.#keyness = new KeynessPage(state.build, actions.search, actions.keynessLocation);
     const { list } = settings;
     const listActions: ListActions = {
       search: (word, caseSensitive) => actions.search(word, caseSensitive),
@@ -217,7 +199,7 @@ class WordsPage {
     this.#ask = html("div", { class: "ask" }, this.#form, this.#answer);
     this.elements = [
       html("h1", { class: "corpus-announcer", tabindex: -1 }, "Words"),
-      this.#ask, this.#keyness.question,
+      this.#ask,
       html("div", { class: "view-tabs" }, this.#tabs.element,
         html("div", { class: "view-tools" }, ...[mode, include, upos, minimum, per, stopwords].map(({ element }) => element))),
       this.#panel,
@@ -230,11 +212,11 @@ class WordsPage {
   }
 
   retry(): void {
-    if (this.#settings.unit !== "keyWords") this.#lists[this.#settings.unit].retry();
+    this.#lists[this.#settings.unit].retry();
   }
 
   nearEnd(): void {
-    if (this.#settings.unit !== "keyWords" && this.#listed) this.#lists[this.#settings.unit].nearEnd();
+    if (this.#listed) this.#lists[this.#settings.unit].nearEnd();
   }
 
   /** Whether the open tab can be listed, or waits for the annotation. */
@@ -256,9 +238,7 @@ class WordsPage {
 
   select(unit: WordsTab): void { this.#open(unit); }
 
-  restoreKeyness(location: KeynessLocation | null): void { this.#keyness.restore(location); }
-
-  close(): void { this.#keyness.close(); this.#scroller.classList.remove("keyness-open"); }
+  close(): void { window.clearTimeout(this.#typing); }
 
   #open(unit: WordsTab): void {
     if (unit === this.#settings.unit) return;
@@ -282,24 +262,6 @@ class WordsPage {
   /** Bring everything to the settings, and ask for the list if it is not there. */
   #show(): void {
     const { unit, list, per } = this.#settings;
-    const keyness = unit === "keyWords";
-    this.#ask.hidden = keyness;
-    this.#keyness.question.hidden = !keyness;
-    this.#scroller.classList.toggle("keyness-open", keyness);
-    if (keyness) {
-      this.#field.disabled = true;
-      this.#tabs.select(unit);
-      this.#panel.setAttribute("aria-labelledby", `${PANEL}-tab-${unit}`);
-      const { mode, include, upos, minimum, per: rate, stopwords } = this.#fields;
-      for (const { element } of [mode, upos, minimum, rate]) element.hidden = true;
-      include.element.hidden = false; stopwords.element.hidden = false;
-      include.set(list.include); stopwords.set(list.hideStopwords);
-      if (this.#panel.firstChild !== this.#keyness.element) this.#panel.replaceChildren(this.#keyness.element);
-      this.#keyness.open({ scope: this.#state.scope, subcorpora: this.#state.subcorpora,
-        total: this.#state.overview!.documentCount, list });
-      return;
-    }
-    this.#keyness.suspend();
     const annotated = unit === "lemmas" || unit === "partsOfSpeech";
     const { overview, annotation, languages } = this.#state;
     const corpus: AnnotatedCorpus = {
@@ -340,7 +302,6 @@ class WordsPage {
   /** The sentence beside the field, about the list that is open. */
   #say(): void {
     const { unit } = this.#settings;
-    if (unit === "keyWords") return;
     const [sentence, small] = this.#listed
       ? this.#sentence(unit, this.#lists[unit].summary)
       : [this.#state.annotation.kind === "unknown" ? "Loading the annotation" : "", ""];
