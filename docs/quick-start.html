@@ -38,7 +38,7 @@
 <main id="main" class="wrap" tabindex="-1">
 <header class="head axis"><h1>Guide</h1><p class="lede">Projects, corpus preparation, analysis and searches.</p></header>
 <div class="doc axis"><nav class="contents" aria-label="Contents"><details open><summary>Contents</summary><h2>Projects</h2><ul><li><a href="#new-project">New project</a></li><li><a href="#file-formats">File formats</a></li></ul>
-<h2>Prepare</h2><ul><li><a href="#texts">Texts</a></li><li><a href="#repeated-passages">Repeated passages</a></li><li><a href="#cleaning-rules">Cleaning rules</a></li><li><a href="#analysis">Analysis</a></li></ul>
+<h2>Prepare</h2><ul><li><a href="#texts">Texts</a></li><li><a href="#repeated-passages">Repeated passages</a></li><li><a href="#cleaning-rules">Cleaning rules</a></li><li><a href="#speakers">Speakers</a></li><li><a href="#analysis">Analysis</a></li></ul>
 <h2>Corpus, Words, Search and N-grams</h2><ul><li><a href="#corpus-profile">Corpus</a></li><li><a href="#frequency-list">Words</a></li><li><a href="#key-words">Key words</a></li><li><a href="#concordance">Concordance</a></li><li><a href="#collocates">Collocates</a></li><li><a href="#dispersion-by-text">Dispersion by text</a></li><li><a href="#phrases">Phrases</a></li><li><a href="#recurrent-sequences">Recurrent sequences</a></li></ul>
 <h2>Files</h2><ul><li><a href="#cleaned-corpus">Cleaned corpus</a></li></ul>
 <h2>Application</h2><ul><li><a href="#settings">Settings</a></li><li><a href="#source-build">Build from source</a></li></ul></details></nav><div class="text">
@@ -92,6 +92,11 @@
 </tbody></table>
 <p>When a project has HTML entities or line-break tags inside its lines, one more rule converts them to the characters that they represent. Custom exclusions remove a given string from every text. The rules can be saved to a file and loaded in another project.</p>
 <button class="shot cleaning" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/cleaning-light.webp" width="2680" height="1722" loading="lazy" alt="Cleaning rules, each with the number of lines affected."><img class="in-dark" src="assets/pictures/cleaning-dark.webp" width="2680" height="1722" loading="lazy" alt="Cleaning rules, each with the number of lines affected."></button>
+</section>
+<section id="speakers"><h2>Speakers</h2>
+<p>In transcripts and plays, a label at the beginning of a paragraph names whoever speaks. The labels that recur in a text are listed by subcorpus, with their tokens. They have five forms: a name and a colon, a name alone in its line, a name in square brackets, a letter and a number, such as <em>S1</em>, and a name beside the time.</p>
+<p>Every label is counted until it is left out. A label left out appears in grey in the texts and in the concordance, and is not counted in any list, figure or measure. The same name within the speech is still counted. A label that is not in the list is selected in the text or written. The classification is heuristic.</p>
+<button class="shot speakers" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/speakers-light.webp" width="2680" height="1722" loading="lazy" alt="Speakers, with the labels of meetings and parliamentary debates left out of the counts, and in grey in the text of a meeting."><img class="in-dark" src="assets/pictures/speakers-dark.webp" width="2680" height="1722" loading="lazy" alt="Speakers, with the labels of meetings and parliamentary debates left out of the counts, and in grey in the text of a meeting."></button>
 </section>
 <section id="analysis"><h2>Analysis</h2>
 <p>The analysis is built from the processed text and supplies the corpus profile, the frequency list and the searches. After a change in the texts, the exclusions or the rules, the last analysis stays on screen, marked as out of date, until it is built again.</p>
