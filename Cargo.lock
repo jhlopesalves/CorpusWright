@@ -838,7 +838,7 @@ dependencies = [
 
 [[package]]
 name = "corpuswright-desktop"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "corpuswright-core",
  "corpuswright-test-support",
