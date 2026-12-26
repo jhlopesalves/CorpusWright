@@ -293,7 +293,7 @@ fn combined_cut(
 ) -> Result<Vec<bool>, String> {
     let mut combined = ranges.to_vec();
     if let Some(cache) = cache {
-        combined.extend(cache.ranges_for_original(record, original, config)?);
+        combined.extend(cache.decisions_for_original(record, original, config)?.0);
     }
     cut_lines(original.lines().count(), &combined)
 }

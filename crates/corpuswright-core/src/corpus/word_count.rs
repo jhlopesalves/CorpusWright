@@ -58,10 +58,14 @@ pub fn count_words_for_record(
         scoped.as_ref(),
     ) {
         Ok(document) => Ok(WordCountOutcome::count(
-            tokenize(&document.text, 0, &TokenizationConfig::default())
-                .iter()
-                .filter(|token| token.counts_as_word())
-                .count(),
+            tokenize(
+                &document.into_analysis_text(),
+                0,
+                &TokenizationConfig::default(),
+            )
+            .iter()
+            .filter(|token| token.counts_as_word())
+            .count(),
         )),
         Err(error) if error.contains("OCR text is not materialised") => {
             Ok(WordCountOutcome::skipped_ocr_mode())

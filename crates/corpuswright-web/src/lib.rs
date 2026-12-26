@@ -4,7 +4,11 @@ use corpuswright_core::analysis::commands::{
 };
 use corpuswright_core::analysis::*;
 use corpuswright_core::sources::cache::{
-    CacheEntry, DocumentTextMode, document_text_from_cache_entry,
+    CacheEntry, DocumentText, DocumentTextMode, document_text_from_cache_entry,
+    document_text_with_labels,
+};
+use corpuswright_core::text::speaker_labels::{
+    CountedSpeakerLabel, SpeakerLabel, recurring_labels,
 };
 use corpuswright_core::{
     CancellationToken, CleaningConfig, DocumentRecord, DocumentType, ProjectLanguage,
@@ -23,21 +27,37 @@ struct Source {
     record: DocumentRecord,
     original: CacheEntry,
     credit: Option<corpuswright_core::playground::TextCredit>,
+    labels: SourceLabels,
 }
+
+/// Which speaker labels of a text are not counted.
+enum SourceLabels {
+    /// Those that its package declares. They are already between marks in the text.
+    Packaged,
+    /// Those that the person left out.
+    Chosen(Vec<SpeakerLabel>),
+}
+
 impl Source {
     fn resolve(&self, config: &CleaningConfig) -> AnalysisInputResolution {
         resolve_analysis_input(
             &self.record,
             config,
-            |record, cleaning| {
-                document_text_from_cache_entry(
+            |record, cleaning| match &self.labels {
+                SourceLabels::Packaged => document_text_from_cache_entry(
                     record,
                     cleaning,
                     DocumentTextMode::Processed,
                     self.original.clone(),
                     None,
                 )
-                .map(|document| document.text)
+                .map(|document| document.text),
+                SourceLabels::Chosen(labels) => {
+                    Ok(
+                        document_text_with_labels(record, cleaning, self.original.clone(), labels)
+                            .into_analysis_text(),
+                    )
+                }
             },
             |record, cleaning| {
                 document_text_from_cache_entry(
@@ -47,10 +67,18 @@ impl Source {
                     self.original.clone(),
                     None,
                 )
-                .map(|document| document.text)
+                .map(DocumentText::into_analysis_text)
             },
         )
     }
+}
+
+/// The speaker labels that the rule finds in one text.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FoundSpeakerLabels {
+    path: PathBuf,
+    labels: Vec<CountedSpeakerLabel>,
 }
 
 pub struct Workspace {
@@ -149,6 +177,7 @@ impl Workspace {
                 page_texts: None,
             },
             credit: None,
+            labels: SourceLabels::Chosen(Vec::new()),
         });
         self.corpus = None;
         self.documents.clear();
@@ -214,6 +243,43 @@ impl Workspace {
             .ok_or("Text not found.".to_string())
     }
 
+    fn found_speaker_labels(&self) -> Vec<FoundSpeakerLabels> {
+        self.sources
+            .iter()
+            .filter(|source| matches!(source.labels, SourceLabels::Chosen(_)))
+            .filter_map(|source| {
+                recurring_labels(&source.original.extracted_text)
+                    .filter(|found| found.speakers)
+                    .map(|found| FoundSpeakerLabels {
+                        path: source.record.source_path.clone(),
+                        labels: found.labels,
+                    })
+            })
+            .collect()
+    }
+
+    /// Leaves out of the counts every speaker label that the rule finds, or counts them again. The
+    /// analysis has to be built afterwards.
+    pub fn count_speaker_labels(&mut self, count: bool) {
+        let mut found = if count {
+            HashMap::new()
+        } else {
+            self.found_speaker_labels()
+                .into_iter()
+                .map(|text| {
+                    let labels = text.labels.into_iter().map(|label| label.label).collect();
+                    (text.path, labels)
+                })
+                .collect::<HashMap<_, Vec<_>>>()
+        };
+        for source in &mut self.sources {
+            if let SourceLabels::Chosen(labels) = &mut source.labels {
+                *labels = found.remove(&source.record.source_path).unwrap_or_default();
+            }
+        }
+        self.corpus = None;
+    }
+
     pub fn load_package(&mut self, bytes: &[u8], expected_sha: &str) -> Result<Value, String> {
         let package = corpuswright_core::playground::CorpusPackage::read(bytes)?;
         if package.sha256 != expected_sha {
@@ -237,6 +303,7 @@ impl Workspace {
                         page_texts: None,
                     },
                     credit: Some(credit),
+                    labels: SourceLabels::Packaged,
                 }
             })
             .collect();
@@ -330,6 +397,7 @@ impl Workspace {
                     page_texts: None,
                 },
                 credit: None,
+                labels: SourceLabels::Packaged,
             };
             let document = concordance_document(&source.record, index, source.resolve(&config))
                 .ok_or("A text is missing from the corpus.")?;
@@ -556,6 +624,13 @@ impl Workspace {
                 segments: parsed.segments,
                 omitted_queries: parsed.omitted_queries,
             });
+        }
+        if name == "find_speaker_labels" {
+            return value(self.found_speaker_labels());
+        }
+        if name == "count_speaker_labels" {
+            self.count_speaker_labels(argument(args, "count")?);
+            return Ok(Value::Null);
         }
         if name == "cancel_analysis_build_command"
             || name == "cancel_concordance_command"
