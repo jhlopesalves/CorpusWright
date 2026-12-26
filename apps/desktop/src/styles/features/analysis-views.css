@@ -1,5 +1,6 @@
 /* What the Words and Search screens share: the query at the top, the tabs and the controls on their line. */
 .words-view,
+.keyness-view,
 .search-view {
   container: analysis-view / inline-size;
 }

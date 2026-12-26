@@ -27,8 +27,8 @@ async function openKeyness(size:number):Promise<void>{
   })){
     const mock=await browser.tauri.mock(command);await mock.mockResolvedValue(value);
   }
-  await view("words").click();
-  await $("#words-view").$("button=Key words").click();
+  await view("corpus").click();
+  await $("button=Compare subcorpora").click();
   await expect($(".key-summary h2")).toHaveText("garden");
 }
 describe("Key words",()=>{
@@ -44,7 +44,7 @@ describe("Key words",()=>{
           await expect($(".key-summary h2")).toHaveText("garden");
           const geometry=await browser.execute(async()=>{
             await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-            const pane=document.querySelector("#words-view")!;
+            const pane=document.querySelector("#keyness-view")!;
             const boxes=[...document.querySelector(".frame-bar-content")!.children]
               .filter(element=>element.getClientRects().length>0).map(element=>element.getBoundingClientRect());
             const intersects=(a:DOMRect,b:DOMRect)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5
@@ -63,7 +63,9 @@ describe("Key words",()=>{
       await expect($(".key-summary h2")).toHaveText("roads");
       await $(".key-tools").$("button=Estimates").click();
       await expect($(".key-summary h2")).toHaveText("roads");
-      await $("#words-view").$("button=Types").click();
+      await $("#keyness-view").$("button=Key parts of speech").click();
+      await expect($("#keyness-view").$("h2=Corpus not annotated")).toBeDisplayed();
+      await view("words").click();
       await expect($("#scope-anchor")).toBeDisplayed();
     });
   }

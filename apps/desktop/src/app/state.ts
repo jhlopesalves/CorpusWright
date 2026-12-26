@@ -15,7 +15,7 @@ import type { ActiveProject } from "../generated/ActiveProject.js";
 export type { ActiveProject };
 
 /** The views of the bar. Words and Search are two panes of the Analyse workbench. */
-export type ViewId = "prepare" | "corpus" | "words" | "search" | "ngrams";
+export type ViewId = "prepare" | "corpus" | "words" | "search" | "ngrams" | "keyness";
 
 export const state = {
   activeProject: null as ActiveProject | null,

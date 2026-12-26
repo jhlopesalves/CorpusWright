@@ -17,6 +17,7 @@ export class ScopeControl {
   readonly #choice: TextChoice;
   readonly #texts: () => Promise<readonly TextSize[]>;
   readonly #failed: (message: string) => void;
+  readonly #compare?: () => void;
   #dialogue: TextsDialogue | null = null;
 
   constructor(
@@ -24,7 +25,9 @@ export class ScopeControl {
     choice: TextChoice,
     allTexts: () => Promise<readonly TextSize[]>,
     failed: (message: string) => void,
+    compare?: () => void,
   ) {
+    this.#compare = compare;
     this.#elements = elements;
     this.#choice = choice;
     this.#texts = allTexts;
@@ -70,6 +73,8 @@ export class ScopeControl {
         `${texts(ids.length)}, ${counted(tokens, "token", "tokens")}`, scope.subcorpus === index)),
       html("button", { type: "button", class: "app-menu-item scope-own", "data-scope": "own", "aria-pressed": String(own) },
         `Selected texts${own ? `: ${whole(scope.ids!.size)}` : ""}`),
+      this.#compare && subcorpora.length > 1
+        ? html("button", { type: "button", class: "app-menu-item scope-compare", "data-scope": "compare" }, "Compare subcorpora") : "",
     );
     menu.hidden = false;
     button.setAttribute("aria-expanded", "true");
@@ -85,6 +90,7 @@ export class ScopeControl {
     if (chosen === undefined) return;
     this.close(true);
     if (chosen === "whole") this.#choice.chooseWhole();
+    else if (chosen === "compare") this.#compare?.();
     else if (chosen === "own") void this.#openDialogue();
     else this.#choice.chooseSubcorpus(Number(chosen));
   }

@@ -49,13 +49,13 @@ describe("views in the bar", () => {
     await view("corpus").click();
     await expect($("h1=Analysis not built")).toBeDisplayed({ withinViewport: true });
     await expect($(panes.corpus).$("button=Build analysis")).toBeDisplayed({ withinViewport: true });
-    for (const name of ["words", "search", "ngrams"] as const) {
+    for (const name of ["words", "search", "ngrams", "keyness"] as const) {
       await view(name).click();
       await expect($(panes[name]).$("h1=Analysis not built")).toBeDisplayed({ withinViewport: true });
       await expect($(panes[name]).$("button=Build analysis")).toBeDisplayed({ withinViewport: true });
     }
     await buildAnalysis(false);
-    for (const name of ["corpus", "words", "search", "ngrams"] as const) {
+    for (const name of ["corpus", "words", "search", "ngrams", "keyness"] as const) {
       await view(name).click();
       await expect($(panes[name]).$(".corpus-stale p")).toHaveText("Settings changed since the last build.");
       await expect($(panes[name]).$("button=Rebuild analysis")).toBeDisplayed({ withinViewport: true });
@@ -127,17 +127,18 @@ describe("views in the bar", () => {
     await browser.keys(["Shift", "Tab"]);
     await expect($("#settings-button")).toBeFocused();
     await browser.keys(["Shift", "Tab"]);
-    await expect(view("ngrams")).toBeFocused();
+    await expect(view("keyness")).toBeFocused();
 
     for (const [key, name] of [
-      ["ArrowRight", "ngrams"],
+      ["ArrowRight", "keyness"],
+      ["ArrowLeft", "ngrams"],
       ["ArrowLeft", "search"],
       ["ArrowLeft", "words"],
       ["ArrowLeft", "corpus"],
       ["ArrowRight", "words"],
       ["Home", "prepare"],
       ["ArrowLeft", "prepare"],
-      ["End", "ngrams"],
+      ["End", "keyness"],
     ] as const) {
       await browser.keys(key);
       await expect(view(name)).toBeFocused();

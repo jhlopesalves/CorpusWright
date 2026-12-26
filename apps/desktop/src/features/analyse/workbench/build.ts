@@ -35,7 +35,7 @@ import {
   inputTextSourceLabel,
   pluralise,
   renderAnalyseWorkbench,
-  renderWordsView,
+  renderAnnotatedViews,
 } from "./shell";
 import { buildAmount, corpusSize, texts } from "../corpus/format";
 import { resetTextChoice } from "./scope";
@@ -205,7 +205,7 @@ async function refreshAnnotationCacheAvailability(
   } finally {
     if (annotationCacheProbeGeneration.isCurrent(generation)) {
       annotationCacheProbePending = false;
-      renderWordsView();
+      renderAnnotatedViews();
     }
   }
 }
@@ -282,7 +282,7 @@ function refreshAnnotationBuildElapsed(): void {
         )
       : [],
   };
-  renderWordsView();
+  renderAnnotatedViews();
 }
 
 function startAnnotationBuildTimer(): void {
@@ -375,9 +375,9 @@ export async function handleAnnotationLayerAction(): Promise<void> {
     if (annotationBuildTransient.cancellationRequested) return;
     annotationBuildTransient = { ...annotationBuildTransient, cancellationRequested: true };
     dom.statusBar.textContent = "Cancelling the annotation";
-    renderWordsView();
+    renderAnnotatedViews();
     await cancelAnnotationBuild().catch(() => undefined);
-    renderWordsView();
+    renderAnnotatedViews();
     return;
   }
 
@@ -388,7 +388,7 @@ export async function handleAnnotationLayerAction(): Promise<void> {
       message: "The project has no text to annotate.",
     };
     dom.statusBar.textContent = "The project has no text to annotate.";
-    renderWordsView();
+    renderAnnotatedViews();
     return;
   }
 
@@ -407,7 +407,7 @@ export async function handleAnnotationLayerAction(): Promise<void> {
   };
   lastAnnotationBuildReport = null;
   startAnnotationBuildTimer();
-  renderWordsView();
+  renderAnnotatedViews();
   dom.statusBar.textContent = "Annotating the corpus";
 
   try {
@@ -449,7 +449,7 @@ export async function handleAnnotationLayerAction(): Promise<void> {
       stopAnnotationBuildTimer();
       annotationBuildStartedAt = null;
       annotationBuildAnnotatingStartedAt = null;
-      renderWordsView();
+      renderAnnotatedViews();
     }
   }
 }
@@ -579,7 +579,7 @@ export async function initialiseAnalysisBuildState(): Promise<void> {
       progress: event.payload,
       progressSamples,
     };
-    renderWordsView();
+    renderAnnotatedViews();
   });
 
   analysisProgressUnlisten = await listen<AnalysisBuildProgress>("analysis-build-progress", (event) => {

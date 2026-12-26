@@ -12,6 +12,7 @@ import { figureFile, saveFigure } from "../corpus/save-figure";
 import { picker, segments, tick } from "../fields";
 import { dotAt, drawDispersion } from "../search/dispersion-figure";
 import type { Scope, Subcorpus } from "../scope/choice";
+import type { Comparison } from "./parts-page";
 import type { Build, ListSettings } from "../words/lists";
 import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interval, optionalRate, proportional, rate, rateLabel, RATE_CHOICES, ratio, side, skyline, textRows, textScale, textsPlot, times, wordsPlot, type KeyPlot, type KeynessView, type RateChoice, type RatioKind } from "./figures";
 
@@ -23,8 +24,8 @@ const METHODS: Record<KeynessView, string> = {
   words:CAPTIONS.words+" The words shown are below 1% after correction for the number of words compared (Benjamini and Hochberg). A word absent from one group has no ratio and no interval.",
 };
 interface Group { id: string; name: string; ids: number[]; tokens: number; path?: string | null }
-export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null; include?: FrequencyTokenClass; hideStopwords?: boolean }
-interface ChoiceState { scope: Scope; subcorpora: readonly Subcorpus[]; total: number; list: ListSettings }
+export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null; include?: FrequencyTokenClass; hideStopwords?: boolean; /** The part of speech chosen in the second tab. */ part?: string }
+interface ChoiceState { scope: Scope; subcorpora: readonly Subcorpus[]; total: number; tokens: number; list: ListSettings }
 const selected = (ids: number[]): AnalysisDocumentSelection => ({allDocuments:false,ids,excludedIds:[]});
 const FORMULAS: Record<KeynessView, readonly string[]> = {
   estimates:[String.raw`k_d\sim \mathrm{NB}(rt_d,\alpha),\quad \mathrm{Var}(k_d)=rt_d+\alpha(rt_d)^2`,String.raw`2(L_1-L_0),\quad R e^{\pm1.96s}`,String.raw`s^2=v_A+v_B,\quad v=\frac{n}{n-1}\sum_d\left(\frac{k_d-rt_d}{K}\right)^2`],
@@ -32,6 +33,7 @@ const FORMULAS: Record<KeynessView, readonly string[]> = {
   table:[String.raw`2(L_1-L_0),\quad R=\frac{r_A}{r_B},\quad DP=\frac{1}{2}\sum_d\left|\frac{k_d}{K}-\frac{t_d}{\sum t_d}\right|`],
   words:[String.raw`R=\frac{r_A}{r_B},\quad r=\frac{k}{t}`],
 };
+const NO_GROUPS = "Keyness compares two groups of texts. This corpus has no subcorpora. They come from the folders of the texts. Texts selected in Words or Search can also be compared with the others.";
 const OTHER = "rest";
 const OWN = "selected";
 const titleCase=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
@@ -47,6 +49,7 @@ export class KeynessPage {
   readonly #build:Build;
   readonly #search:(word:string,caseSensitive:boolean)=>void;
   readonly #location?:(location:KeynessLocation,replace?:boolean)=>void;
+  readonly #answered?:()=>void;
   readonly #a=html("select",{class:"a","aria-label":"Group"});
   readonly #b=html("select",{class:"b","aria-label":"Compared with"});
   readonly #versus=html("div",{class:"key-versus"});
@@ -69,6 +72,7 @@ export class KeynessPage {
   #aId="";
   #bId=OTHER;
   #total=0;
+  #tokens=0;
   #include:FrequencyTokenClass="alphabetic";
   #hide=false;
   #view:KeynessView="estimates";
@@ -93,8 +97,8 @@ export class KeynessPage {
   readonly #announcer=html("p",{class:"corpus-announcer",role:"status"});
   #width=0;
   #message="";
-  constructor(build:Build,search:(word:string,caseSensitive:boolean)=>void,location?:(location:KeynessLocation,replace?:boolean)=>void){
-    this.#build=build;this.#search=search;this.#location=location;
+  constructor(build:Build,search:(word:string,caseSensitive:boolean)=>void,location?:(location:KeynessLocation,replace?:boolean)=>void,answered?:()=>void){
+    this.#build=build;this.#search=search;this.#location=location;this.#answered=answered;
     this.#a.addEventListener("change",()=>{this.#aId=this.#a.value;if(!this.#allowedB().some(g=>g.id===this.#bId))this.#bId=OTHER;this.#ask();});
     this.#b.addEventListener("change",()=>{this.#bId=this.#b.value;this.#ask();});
     this.#versus.append(this.#a,html("span",{},"against"),this.#b);
@@ -117,7 +121,7 @@ export class KeynessPage {
     this.#resize.observe(this.element);
   }
   open(state:ChoiceState):void{
-    this.#active=true;this.#total=state.total;
+    this.#active=true;this.#total=state.total;this.#tokens=state.tokens;
     const groups:Group[]=state.subcorpora.map((g,i)=>({id:`g${i}`,name:g.name,ids:[...g.ids],tokens:g.tokens,path:g.path}));
     if(state.scope.ids!==null&&state.scope.subcorpus===null)groups.unshift({id:OWN,name:"Selected texts",ids:[...state.scope.ids],tokens:0});
     const changed=groups.length!==this.#groups.length||groups.some((g,i)=>!this.#groups[i]||g.name!==this.#groups[i].name||!sameIds(g.ids,this.#groups[i].ids));
@@ -144,6 +148,15 @@ export class KeynessPage {
   suspend():void{if(this.#active){this.#active=false;this.#listRevision++;}}
   close():void{this.#active=false;this.#revision++;this.#wordRevision++;this.#listRevision++;this.#resize.disconnect();cancelAnimationFrame(this.#renderFrame);void cancelKeyness().catch(()=>{});}
   restore(location:KeynessLocation|null):void{this.#pending=location;}
+  /** The two groups compared, or null without a question that can be asked. */
+  comparison():Comparison|null{
+    const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
+    if(!a||a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2)return null;
+    return {query:{a:selected(a.ids),b:b?selected(b.ids):null},names:[this.#name(this.#aId),this.#name(this.#bId)]};
+  }
+  isKey(word:string):boolean|null{return this.#result?this.#result.rows.find(r=>r.word===word)?.isKey??null:null;}
+  /** Choose a word that is compared. False when it is not. */
+  choose(word:string):boolean{if(!this.#rows().some(r=>r.word===word))return false;this.#pick(word);return true;}
   #name(id:string):string{return id===OTHER?"the other texts":this.#groups.find(g=>g.id===id)?.name??"";}
   #labels():readonly[string,string]{return [this.#name(this.#aId),titleCase(this.#name(this.#bId))];}
   #allowedB():Group[]{const a=this.#groups.find(g=>g.id===this.#aId);return this.#groups.filter(g=>a&&g.id!==a.id&&!overlap(a.ids,g.ids));}
@@ -170,14 +183,14 @@ export class KeynessPage {
     }
     this.#queryKey=key;const revision=++this.#revision;this.#wordRevision++;this.#listRevision++;
     this.#comparison=query;this.#result=null;this.#chance=null;this.#word=null;this.#lines=[];this.#details.clear();this.#page=0;
-    this.#message=!a?"Key words compares two groups of texts. This corpus has no subcorpora.":a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
+    this.#message=!a?NO_GROUPS:a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
     const valid=!!query&&a!.ids.length>=2&&(b?b.ids.length:this.#total-a!.ids.length)>=2;
     this.#render();const cancelled=cancelKeyness().catch(()=>{});
     if(!valid){this.#announce(restoring);return;}
     this.#announce(restoring);
     void cancelled.then(()=>revision===this.#revision?this.#build.ask(()=>queryKeyness(query!,this.#build.config)):Promise.reject(new Error("Comparison replaced"))).then(result=>{
       if(revision!==this.#revision)return;
-      this.#result=result;this.#message="";
+      this.#result=result;this.#message="";this.#answered?.();
       const shown=this.#rows(), first=shown.find(r=>r.isKey)??shown[0];
       if(!shown.some(r=>r.word===this.#chosen))this.#chosen=first?.word??null;
       this.#render();this.#announce(true);this.#readWord();
@@ -232,7 +245,12 @@ export class KeynessPage {
       }));
     }this.#save.hidden=this.#view==="table";this.#save.disabled=!this.#result;
     const r=this.#result;this.#legend.replaceChildren();
-    if(!r){this.#legend.textContent=this.#message;this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
+    if(!r){
+      // The sizes of the groups are known before the answer.
+      const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
+      if(this.#comparison&&a&&a.tokens>0)this.#legend.append(...[[a.tokens,a.ids.length],b?[b.tokens,b.ids.length]:[this.#tokens-a.tokens,this.#total-a.ids.length]]
+        .map(([tokens,count],i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(tokens)} tokens in ${whole(count)} texts`)));
+      this.#legend.append(html("p",{class:"key-wait"},this.#message));this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
     this.#tools.hidden=false;
     this.#legend.append(...([r.a,r.b] as const).map((g,i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(g.tokens)} tokens in ${whole(g.texts)} texts`)));
     if(this.#message)this.#legend.append(html("p",{role:"status"},this.#message));

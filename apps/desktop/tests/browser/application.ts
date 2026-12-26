@@ -13,6 +13,7 @@ export const panes = {
   words: "#words-view",
   search: "#search-view",
   ngrams: "#ngrams-view",
+  keyness: "#keyness-view",
 };
 export type View = keyof typeof panes;
 

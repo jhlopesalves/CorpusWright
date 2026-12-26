@@ -21,6 +21,10 @@ import type { AnnotationCacheBuildProgress as GeneratedAnnotationCacheBuildProgr
 import type { AnnotationCacheState as GeneratedAnnotationCacheState } from "../../generated/AnnotationCacheState.js";
 import type { AnalysisDocumentSelection as GeneratedAnalysisDocumentSelection } from "../../generated/AnalysisDocumentSelection.js";
 import type { CleaningConfig } from "../../generated/CleaningConfig.js";
+import type { KeynessPartQuery } from "../../generated/KeynessPartQuery.js";
+import type { KeynessPartResult } from "../../generated/KeynessPartResult.js";
+import type { KeynessPartsQuery } from "../../generated/KeynessPartsQuery.js";
+import type { KeynessPartsResult } from "../../generated/KeynessPartsResult.js";
 import type { KeynessQuery } from "../../generated/KeynessQuery.js";
 import type { KeynessResult } from "../../generated/KeynessResult.js";
 import type { KeynessChanceResult } from "../../generated/KeynessChanceResult.js";
@@ -372,6 +376,15 @@ export function queryVocabularyMap(
 }
 
 export type { KeynessQuery, KeynessResult, KeynessChanceResult, KeynessWordQuery, KeynessWordResult };
+export type { KeynessPartQuery, KeynessPartResult, KeynessPartsQuery, KeynessPartsResult };
+
+export function queryKeynessParts(query: KeynessPartsQuery, cleaningConfig: CleaningConfig): Promise<KeynessPartsResult> {
+  return invoke("query_keyness_parts_command", { query, cleaningConfig });
+}
+
+export function queryKeynessPart(query: KeynessPartQuery, cleaningConfig: CleaningConfig): Promise<KeynessPartResult> {
+  return invoke("query_keyness_part_command", { query, cleaningConfig });
+}
 
 export function cancelKeyness(): Promise<void> {
   return invoke("cancel_keyness_command");

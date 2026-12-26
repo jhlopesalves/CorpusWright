@@ -31,7 +31,7 @@ const location=vi.fn();
 let host:HTMLElement;
 const settle=async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setTimeout(resolve));};
 const click=(name:string)=>{const button=[...host.querySelectorAll("button")].find(el=>el.textContent===name);if(!button)throw new Error(name);button.click();};
-const open=(scope:Scope=WHOLE_CORPUS,subcorpora=groups,settings=list,total=14)=>page.open({scope,subcorpora,list:settings,total});
+const open=(scope:Scope=WHOLE_CORPUS,subcorpora=groups,settings=list,total=14)=>page.open({scope,subcorpora,list:settings,total,tokens:1200});
 const chosen=()=>host.querySelector(".key-summary h2")?.textContent;
 const asked=(command:string)=>invoke.mock.calls.filter(([name])=>name===command);
 const choose=async(label:string,value:string)=>{const control=host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;control.value=value;control.dispatchEvent(new Event("change"));await settle();};

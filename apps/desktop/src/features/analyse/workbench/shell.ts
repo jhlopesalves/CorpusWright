@@ -16,6 +16,7 @@ import { initViewNavigation, renderViewNavigation } from "../../../app/view-navi
 import { CorpusScreen } from "../corpus/screen";
 import type { AnalysisScreenState } from "../states";
 import type { Build } from "../words/lists";
+import { KeynessScreen } from "../keyness/workspace";
 import { NgramsScreen } from "../ngrams/screen";
 import { SearchScreen } from "../search/screen";
 import { WordsScreen } from "../words/screen";
@@ -43,6 +44,7 @@ const VIEW_SCROLLERS: Record<ViewId, HTMLElement[]> = {
   words: [dom.wordsView],
   search: [dom.searchView],
   ngrams: [dom.ngramsView],
+  keyness: [dom.keynessView],
 };
 
 const viewScrollPositions = new Map<ViewId, number[]>();
@@ -50,6 +52,7 @@ let corpusScreen: CorpusScreen | null = null;
 let wordsScreen: WordsScreen | null = null;
 let searchScreen: SearchScreen | null = null;
 let ngramsScreen: NgramsScreen | null = null;
+let keynessScreen: KeynessScreen | null = null;
 
 export function pluralise(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
@@ -151,6 +154,7 @@ export function renderCorpusView(): void {
     search: (query) => searchFor(query),
     openText,
     chooseSubcorpus,
+    compare: openKeyness,
   });
   corpusScreen.render({
     name: state.activeProject?.name ?? "",
@@ -243,12 +247,46 @@ function renderNgramsView(): void {
   });
 }
 
-/** The three views follow the choice of texts. Words and Search ask their questions again. */
+/** Bring Keyness up to date when it is open. */
+function renderKeynessView(): void {
+  // Another view leaves its requests without a reader.
+  if (state.activeView !== "keyness") { keynessScreen?.suspend(); return; }
+  ensureAnnotationCacheAvailability(state.analysisCorpus);
+  keynessScreen ??= new KeynessScreen(dom.keynessView, {
+    build: () => void handleBuildAnalysisCorpus(),
+    openPrepare: () => showView("prepare"),
+    search: searchFor,
+    annotate: () => void handleAnnotationLayerAction(),
+  });
+  keynessScreen.render({
+    ...analysisScreenState(),
+    run: currentAnalysisRun(),
+    build: analysisBuild(),
+    scope: textChoice.scope,
+    subcorpora: textChoice.subcorpora,
+    annotation: currentAnnotationState(),
+    languages: analysedLanguages(),
+  });
+}
+
+/** Open the comparison of subcorpora. */
+export function openKeyness(): void {
+  showView("keyness");
+}
+
+/** The views with lemmas or parts of speech follow the state of the annotation. */
+export function renderAnnotatedViews(): void {
+  renderWordsView();
+  renderKeynessView();
+}
+
+/** The open view follows the choice of texts. Words and Search ask their questions again. */
 function handleTextChoice(): void {
   if (state.activeView === "corpus") renderCorpusView();
   renderWordsView();
   renderSearchView();
   renderNgramsView();
+  renderKeynessView();
 }
 
 /** Render the view that is open. The others render when opened. */
@@ -262,7 +300,8 @@ export function renderAnalyseWorkbench(): void {
     renderWordsView();
     return;
   }
-  if (state.activeView === "ngrams") renderNgramsView();
+  if (state.activeView === "keyness") renderKeynessView();
+  else if (state.activeView === "ngrams") renderNgramsView();
   else renderSearchView();
 }
 
@@ -275,16 +314,19 @@ function showView(view: ViewId): void {
   dom.wordsView.classList.toggle("hidden", view !== "words");
   dom.searchView.classList.toggle("hidden", view !== "search");
   dom.ngramsView.classList.toggle("hidden", view !== "ngrams");
+  dom.keynessView.classList.toggle("hidden", view !== "keyness");
   dom.prepareWorkbench.setAttribute("aria-hidden", String(view !== "prepare"));
   dom.corpusView.setAttribute("aria-hidden", String(view !== "corpus"));
   dom.wordsView.setAttribute("aria-hidden", String(view !== "words"));
   dom.searchView.setAttribute("aria-hidden", String(view !== "search"));
   dom.ngramsView.setAttribute("aria-hidden", String(view !== "ngrams"));
+  dom.keynessView.setAttribute("aria-hidden", String(view !== "keyness"));
 
   const projectOpen = !dom.projectWorkspace.classList.contains("hidden");
   renderViewNavigation(projectOpen ? view : null);
   refreshPrepareCockpit();
   if (view === "words") wordsScreen?.opened();
+  if (view !== "keyness") keynessScreen?.suspend();
   if (view !== "prepare") renderAnalyseWorkbench();
 
   const positions = viewScrollPositions.get(view) ?? [];
@@ -300,6 +342,7 @@ export function resetWorkbench(): void {
   wordsScreen?.reset();
   searchScreen?.reset();
   ngramsScreen?.reset();
+  keynessScreen?.reset();
   showView("prepare");
   viewScrollPositions.clear();
 }
@@ -339,7 +382,7 @@ export function initWorkbenches(): void {
 
   document.addEventListener("keydown", handleSearchKeys);
   void listen<ConcordanceProgress>("concordance-progress", ({ payload }) => searchScreen?.progress(payload));
-  initTextChoice();
+  initTextChoice(openKeyness);
   textChoice.onChange(handleTextChoice);
   void initialiseAnalysisBuildState();
 }

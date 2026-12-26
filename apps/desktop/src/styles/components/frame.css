@@ -245,7 +245,7 @@
   }
 }
 
-@container frame-bar (max-width: 58.75rem) or (max-width: 800px) {
+@container frame-bar (max-width: 63.75rem) or (max-width: 800px) {
   .frame-view-planned,
   .frame-divider {
     display: none;
@@ -253,7 +253,7 @@
 }
 
 /* The names of the project and of the chosen texts say more than the application's own. */
-@container frame-bar (max-width: 53.75rem) {
+@container frame-bar (max-width: 60rem) {
   .scope-anchor:not([hidden]) ~ .frame-views .frame-view {
     padding-inline: 6px;
   }
@@ -267,7 +267,7 @@
   }
 }
 
-@container frame-bar (max-width: 47rem) or (max-width: 600px) {
+@container frame-bar (max-width: 53.75rem) or (max-width: 600px) {
   .frame-name {
     position: absolute;
     width: 1px;
@@ -285,7 +285,7 @@
   }
 }
 
-@container frame-bar (max-width: 38rem) or (max-width: 480px) {
+@container frame-bar (max-width: 50rem) or (max-width: 480px) {
   .frame-bar-content {
     gap: 2px;
   }

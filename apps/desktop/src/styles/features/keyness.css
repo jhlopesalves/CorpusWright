@@ -1,5 +1,6 @@
-/* Key words: comparison question, plots, text distributions and the chosen word. */
-body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
+/* Keyness: the comparison question, plots, text distributions, the chosen word and the parts of speech. */
+/* Its question names the texts, in the place of the choice in the bar. */
+body:has(#keyness-view:not(.hidden)) #scope-anchor { display: none; }
 .keyness, .keyness .corpus-file {
   --key-a: var(--cw-corpus-accent);
   --key-b: var(--cw-corpus-exclusion);
@@ -136,15 +137,14 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-sub-bar rect.b { fill: var(--key-b); }
 .key-formula { overflow-x: auto; max-width: 100%; }
 .key-method p { margin-bottom: 12px; }
-.words-view .view-tabs [role="tablist"] { flex-wrap: wrap; }
-.words-view.keyness-open .field-choice,
-.words-view.keyness-open .field-value { min-width: 0; max-width: 100%; }
-.words-view.keyness-open .field-value select { max-width: min(17em, 100%); }
+.keyness-view .field-choice,
+.keyness-view .field-value { min-width: 0; max-width: 100%; }
+.keyness-view .field-value select { max-width: min(17em, 100%); }
 .key-list-controls .corpus-choice { max-width: 100%; min-width: 0; flex-wrap: wrap; }
 .key-list-controls .corpus-choice-item { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .key-tools > .corpus-choice { max-width: 100%; }
 @container analysis-view (max-width: 38.75rem) {
-  .words-view .view-tabs [role="tablist"] { gap: 0 12px; }
+  .view-tabs [role="tablist"] { gap: 0 12px; }
 }
 .keyness .corpus-plot .key-poster { font-size: var(--cw-type-keyness-poster-size); }
 .key-sub-bar .key-expected { stroke: var(--cw-corpus-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -154,3 +154,50 @@ body:has(#words-view.keyness-open:not(.hidden)) #scope-anchor { display: none; }
 .key-list-occurrences { overflow-wrap: anywhere; }
 .key-summary p + p { padding-top: 6px; }
 .key-subcorpora small { display: block; color: var(--cw-corpus-soft); overflow-wrap: anywhere; }
+
+/* The tabs of a screen slide on a narrow window. A part of the next one shows that there are more. */
+.view-tabs [role="tablist"] { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.view-tabs [role="tablist"]::-webkit-scrollbar { display: none; }
+.view-tabs .view-tab { flex: none; }
+
+/* The way into Keyness from the subcorpora. */
+.corpus-subcorpora-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+.frame-bar .scope-compare { margin-top: 6px; border-top: 1px solid var(--cw-frame-menu-line); border-radius: 0; color: var(--cw-corpus-accent); font-weight: var(--cw-weight-semibold); }
+.frame-bar .scope-own:has(+ .scope-compare) { margin-bottom: 0; }
+
+/* Key parts of speech. */
+.parts-plot { cursor: default; }
+.parts-plot .part-row { cursor: pointer; }
+.parts-plot .part-back { fill: transparent; }
+.parts-plot .part-row:hover .part-back { fill: var(--cw-corpus-wash); }
+.parts-plot .part-row.is-chosen .part-back { fill: var(--cw-corpus-accent-wash); }
+.keyness .parts-plot .part-name { font-size: var(--cw-type-corpus-word-size); }
+.parts-plot .part-bar { fill-opacity: .75; }
+.parts-plot .is-pale .part-bar { fill-opacity: .25; }
+.parts-plot .part-interval { stroke: var(--cw-corpus-ink); stroke-width: 1.4; }
+.keyness .corpus-plot .part-count { fill: var(--cw-corpus-ink); font-variant-numeric: tabular-nums; }
+.parts-plot .key-interval { stroke-width: 2; }
+.parts-plot .is-pale .part-estimate, .parts-plot .is-pale .key-interval { opacity: .45; }
+.parts-plot:focus-visible { outline: 2px solid var(--cw-corpus-accent); outline-offset: 4px; }
+.keyness .corpus-plot .part-rate { stroke-width: 2.4; fill: none; }
+.keyness .corpus-plot .part-rate.a { stroke: var(--key-a); }
+.keyness .corpus-plot .part-rate.b { stroke: var(--key-b); }
+.keyness .part-detail { grid-template-columns: minmax(0, 32fr) minmax(0, 68fr); }
+.part-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(24px, 4vw, 64px); }
+.part-column h3 { font: var(--cw-weight-regular) var(--cw-type-corpus-method-title-size)/1.2 var(--cw-font-reading); padding-bottom: 8px; }
+.part-word { display: grid; grid-template-columns: minmax(5.5em, .8fr) minmax(0, 1fr) 5em; align-items: center; gap: 10px; width: 100%; min-height: 36px; text-align: left; border-radius: 4px; }
+.part-word:hover { background: var(--cw-corpus-wash); }
+.part-word .key-row-word { min-height: 0; }
+.part-word-track { display: block; height: 10px; }
+.part-word-bar { display: block; height: 100%; width: var(--part-share); min-width: 1px; opacity: .75; background: var(--key-a); }
+.part-word-bar.b { background: var(--key-b); }
+.part-word-bar.is-pale { opacity: .25; }
+.part-word-count { text-align: right; font-size: var(--cw-type-corpus-note-size); font-variant-numeric: tabular-nums; }
+.words-table.parts-table { min-width: 860px; }
+@media (max-width: 1000px) { .keyness .part-detail { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) { .part-columns { grid-template-columns: minmax(0, 1fr); } }
+.corpus-view .corpus-compare { min-height: 40px; padding: 0 18px; border-radius: 8px; background: var(--cw-corpus-accent); color: var(--cw-corpus-surface); font-weight: var(--cw-weight-semibold); }
+.corpus-view .corpus-compare:hover { background: color-mix(in srgb, var(--cw-corpus-accent) 86%, var(--cw-corpus-ink)); }
+.part-words .key-caption { padding: 14px 0 0; }
+.words-table.parts-table th:nth-child(n+3) { text-align: right; }
+.key-question.is-parts .key-wait { display: none; }
