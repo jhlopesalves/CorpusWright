@@ -42,12 +42,32 @@ pub struct OcrWordConfidence {
     pub confidence_millionths: u32,
 }
 
+/// Mark words strictly below 80 on the original 0–100 confidence scale.
+pub const OCR_UNCERTAIN_CONFIDENCE_MILLIONTHS: u32 = 80_000_000;
+
+impl OcrWordConfidence {
+    pub fn is_uncertain(&self) -> bool {
+        self.confidence_millionths < OCR_UNCERTAIN_CONFIDENCE_MILLIONTHS
+    }
+}
+
 /// One recognised page; text is the engine's text output, not TSV reconstruction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OcrRecognition {
     pub text: String,
     pub identity: OcrModelIdentity,
     pub words: Vec<OcrWordConfidence>,
+    #[serde(default)]
+    pub positions: Vec<OcrWordPosition>,
+}
+
+/// Original TSV positions in the raster used for recognition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OcrWordPosition {
+    pub left: u32,
+    pub top: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -97,6 +117,8 @@ fn model_name(language: ProjectLanguage) -> &'static str {
 pub struct RecognisedPdfPage {
     pub recognition: OcrRecognition,
     pub render_warning: Option<String>,
+    pub raster_width: u32,
+    pub raster_height: u32,
 }
 
 impl Tesseract {
@@ -209,6 +231,8 @@ impl Tesseract {
         Ok(RecognisedPdfPage {
             recognition,
             render_warning,
+            raster_width: width,
+            raster_height: height,
         })
     }
 
@@ -315,11 +339,12 @@ impl Tesseract {
         ensure_not_cancelled(cancel)?;
 
         let text = fs::read_to_string(output.with_extension("txt"))?.replace("\r\n", "\n");
-        let words = parse_tsv(&fs::read_to_string(output.with_extension("tsv"))?)?;
+        let (words, positions) = parse_tsv(&fs::read_to_string(output.with_extension("tsv"))?)?;
         Ok(OcrRecognition {
             text,
             identity: self.identity.clone(),
             words,
+            positions,
         })
     }
 }
@@ -383,7 +408,7 @@ fn write_pgm(writer: &mut impl Write, pixels: &[u8], width: u32, height: u32) ->
     writer.write_all(pixels)
 }
 
-fn parse_tsv(tsv: &str) -> anyhow::Result<Vec<OcrWordConfidence>> {
+fn parse_tsv(tsv: &str) -> anyhow::Result<(Vec<OcrWordConfidence>, Vec<OcrWordPosition>)> {
     let mut lines = tsv.lines();
     anyhow::ensure!(
         lines.next()
@@ -393,6 +418,7 @@ fn parse_tsv(tsv: &str) -> anyhow::Result<Vec<OcrWordConfidence>> {
         "Unexpected Tesseract TSV header"
     );
     let mut words = Vec::new();
+    let mut positions = Vec::new();
     for line in lines {
         let fields = line.splitn(12, '\t').collect::<Vec<_>>();
         anyhow::ensure!(fields.len() == 12, "Malformed Tesseract TSV row");
@@ -404,6 +430,12 @@ fn parse_tsv(tsv: &str) -> anyhow::Result<Vec<OcrWordConfidence>> {
             confidence.is_finite() && (0.0..=100.0).contains(&confidence),
             "Invalid Tesseract word confidence"
         );
+        positions.push(OcrWordPosition {
+            left: fields[6].parse()?,
+            top: fields[7].parse()?,
+            width: fields[8].parse()?,
+            height: fields[9].parse()?,
+        });
         words.push(OcrWordConfidence {
             text: fields[11].to_owned(),
             block: fields[2].parse()?,
@@ -413,7 +445,7 @@ fn parse_tsv(tsv: &str) -> anyhow::Result<Vec<OcrWordConfidence>> {
             confidence_millionths: (confidence * 1_000_000.0).round() as u32,
         });
     }
-    Ok(words)
+    Ok((words, positions))
 }
 
 #[cfg(test)]
@@ -517,11 +549,18 @@ mod tests {
     #[test]
     fn captures_accented_words_and_original_confidence() {
         let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\r\n1\t1\t0\t0\t0\t0\t0\t0\t100\t50\t-1\t\r\n5\t1\t1\t1\t1\t1\t0\t0\t100\t50\t98.123456\tportuguês\r\n5\t1\t1\t1\t1\t2\t10\t0\t90\t50\t87.000000\tfrançais\r\n";
-        let words = parse_tsv(tsv).unwrap();
+        let (words, positions) = parse_tsv(tsv).unwrap();
+        assert_eq!(positions[1].left, 10);
+        assert_eq!(positions[0].width, 100);
         assert_eq!(words.len(), 2);
         assert_eq!(words[0].text, "português");
         assert_eq!(words[0].confidence_millionths, 98_123_456);
         assert_eq!(words[1].text, "français");
+        let mut word = words[1].clone();
+        word.confidence_millionths = 80_000_000;
+        assert!(!word.is_uncertain());
+        word.confidence_millionths -= 1;
+        assert!(word.is_uncertain());
         assert!(parse_tsv(&tsv.replace("98.123456", "NaN")).is_err());
     }
 
