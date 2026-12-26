@@ -4,7 +4,8 @@ import type { ConcordanceExpansionResult, ConcordanceRow } from "../ipc";
 import { fileName, textAttribution, textTitle, type TextAttribution } from "../corpus/format";
 import { button, html, svg } from "../corpus/markup";
 
-import { markOccurrences, nodeText, tidy } from "./line-text";
+import { labelNodes, withoutLabelMarks } from "../../../shared/speaker-labels";
+import { markOccurrences, nodeParts, tidy } from "./line-text";
 
 /** The lines among which the reader moves. */
 export interface Reading {
@@ -120,7 +121,7 @@ export class Reader {
   #write(answer: ConcordanceExpansionResult, caseSensitive: boolean): void {
     const before = this.#side(answer.leftText ?? `${answer.leftContext.join(" ")} `, answer.leftContext, answer.nodeTokens, caseSensitive);
     const after = this.#side(answer.rightText ?? ` ${answer.rightContext.join(" ")}`, answer.rightContext, answer.nodeTokens, caseSensitive);
-    const here = html("mark", { class: "is-here" }, nodeText({ node: answer.node, nodeText: answer.nodeText }));
+    const here = html("mark", { class: "is-here" }, ...nodeParts({ node: answer.node, nodeText: answer.nodeText }));
     const middle = html("p", {}, ...before.at(-1)!, here, ...after[0]);
     const written = (paragraphs: Node[][]): HTMLElement[] =>
       paragraphs.filter((parts) => parts.length > 0).map((parts) => html("p", {}, ...parts));
@@ -139,12 +140,12 @@ export class Reader {
     const paragraphs: Node[][] = [[]];
     for (const part of markOccurrences(text, tokens, query, caseSensitive)) {
       if (part.marked) {
-        paragraphs.at(-1)!.push(html("mark", {}, tidy(part.text)));
+        paragraphs.at(-1)!.push(html("mark", {}, ...labelNodes(tidy(part.text))));
         continue;
       }
       part.text.split(PARAGRAPH).forEach((piece, index) => {
         if (index > 0) paragraphs.push([]);
-        if (piece !== "") paragraphs.at(-1)!.push(document.createTextNode(tidy(piece)));
+        if (piece !== "") paragraphs.at(-1)!.push(...labelNodes(tidy(piece)).map((node) => typeof node === "string" ? document.createTextNode(node) : node));
       });
     }
     return paragraphs;
@@ -154,8 +155,8 @@ export class Reader {
     const reading = this.#reading;
     if (!reading) return;
     const { row } = reading;
-    const line = tidy(`${row.leftText ?? `${row.leftContext.join(" ")} `}${row.nodeText ?? row.node}${
-      row.rightText ?? ` ${row.rightContext.join(" ")}`}`).trim();
+    const line = withoutLabelMarks(tidy(`${row.leftText ?? `${row.leftContext.join(" ")} `}${row.nodeText ?? row.node}${
+      row.rightText ?? ` ${row.rightContext.join(" ")}`}`)).trim();
     try {
       const title=reading.source?.title ?? textTitle(row.sourcePath, fileName(row.displayName));
       const project=reading.source?.project ?? this.#host.project();
