@@ -1,9 +1,7 @@
 use super::{ProjectSourceInventoryState, validated_project_root};
 use crate::runtime::cancellation::ActiveCancellation;
 use crate::runtime::sync::lock_recover;
-use corpuswright_core::project::recognition::{
-    RecognisedSource, move_recognised_source, recognise_project_sources,
-};
+use corpuswright_core::project::recognition::{RecognisedSource, recognise_project_sources};
 use corpuswright_core::sources::pdf::recognition::PdfKind;
 use std::sync::Mutex;
 use tauri::{Emitter, Window};
@@ -73,5 +71,10 @@ pub(crate) fn move_recognised_source_command(
         return Err("Source is not in the project.".to_owned());
     }
     let _operation = lock_recover(&state.operation, "file recognition");
-    move_recognised_source(&root, &source_id, moved_to)
+    let result = corpuswright_core::project::batch::move_file_batch(&root, &source_id, moved_to)?;
+    inventory.replace(
+        &root,
+        corpuswright_core::project::sources::load_project_source_manifest(&root)?,
+    );
+    Ok(result)
 }

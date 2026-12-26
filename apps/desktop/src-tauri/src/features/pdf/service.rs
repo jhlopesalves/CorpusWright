@@ -4,6 +4,7 @@
 //! and checks cancellation between bounded units of work.
 
 use crate::features::sources::modified_time_secs;
+use corpuswright_core::CancellationToken;
 use corpuswright_core::corpus::{DocumentRecord, DocumentType};
 use corpuswright_core::preparation::cleaning::{
     CleaningConfig, PdfEmbeddedTextStrategy, PdfOcrQuality, PdfTextSource, clean_text,
@@ -11,7 +12,9 @@ use corpuswright_core::preparation::cleaning::{
 use corpuswright_core::project::sources::{ProjectSourceExtractionRoute, ProjectSourcePdfProfile};
 use corpuswright_core::sources::cache::{CacheEntry, ExtractionCache};
 use corpuswright_core::sources::pdf::tesseract::{OcrModelIdentity, OcrWordConfidence, Tesseract};
-use corpuswright_core::sources::pdf::{PdfExtractionOptions, PdfPageRangeResult, pdf_page_count};
+use corpuswright_core::sources::pdf::{
+    PdfExtractionOptions, PdfPageExtractionMethod, PdfPageRangeResult, pdf_page_count,
+};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -86,6 +89,7 @@ pub(crate) fn pdf_intake_method_label(options: PdfExtractionOptions) -> String {
         },
         PdfTextSource::Ocr => "Embedded text and OCR".to_string(),
         PdfTextSource::ForceOcr => "OCR of all pages".to_string(),
+        PdfTextSource::ByPageOrigin => "By kind of page".to_string(),
     }
 }
 
@@ -97,6 +101,7 @@ pub(crate) fn pdf_profile_label(profile: ProjectSourcePdfProfile) -> &'static st
             "full OCR all pages handling"
         }
         ProjectSourcePdfProfile::NoAutomaticOcr => "no automatic OCR handling",
+        ProjectSourcePdfProfile::ByPageOrigin => "by kind of page",
     }
 }
 
@@ -114,6 +119,7 @@ pub(crate) fn pdf_profile_for_record(record: &DocumentRecord) -> ProjectSourcePd
 
     match record.extraction_route {
         Some(ProjectSourceExtractionRoute::ForceOcr) => ProjectSourcePdfProfile::ForceOcr,
+        Some(ProjectSourceExtractionRoute::ByPageOrigin) => ProjectSourcePdfProfile::ByPageOrigin,
         Some(
             ProjectSourceExtractionRoute::OcrIfNeeded | ProjectSourceExtractionRoute::OcrRequired,
         ) => ProjectSourcePdfProfile::ForceOcr,
@@ -643,6 +649,120 @@ pub(crate) fn materialize_force_ocr_pdf(
     Ok((entry, ocr_metadata))
 }
 
+pub(crate) struct MaterializedPdf {
+    pub(crate) entry: CacheEntry,
+    pub(crate) ocr_metadata: Vec<MaterializedPageOcr>,
+    pub(crate) page_methods: Vec<PdfPageExtractionMethod>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn materialize_mixed_pdf(
+    window: &Window,
+    record: &DocumentRecord,
+    file_index: usize,
+    total_files: usize,
+    profile: &str,
+    options: PdfExtractionOptions,
+    cleaning_config: &CleaningConfig,
+    cache: &ExtractionCache,
+    cancel: &CancellationToken,
+    engine: &Tesseract,
+    root: Option<&Path>,
+) -> Result<MaterializedPdf, String> {
+    use corpuswright_core::project::recognition::load_source_recognition;
+    use corpuswright_core::project::sources::stable_project_source_id;
+    use corpuswright_core::sources::pdf::{
+        mixed::read_pages_by_origin, recognition::recognise_pdf_bytes,
+    };
+    let bytes = std::fs::read(&record.source_path).map_err(|e| e.to_string())?;
+    let previous = root
+        .map(|root| {
+            load_source_recognition(root, &stable_project_source_id(root, &record.source_path))
+        })
+        .transpose()?
+        .flatten();
+    let recognition = recognise_pdf_bytes(&bytes, previous.as_ref(), cancel, |_, _| {})
+        .map_err(|e| e.to_string())?;
+    if previous
+        .as_ref()
+        .is_some_and(|old| old.digest != recognition.digest)
+    {
+        return Err("File changed. Recognise it again before extracting.".to_owned());
+    }
+    let origins = recognition
+        .measured
+        .pages
+        .iter()
+        .map(|p| p.origin)
+        .collect::<Vec<_>>();
+    let total = origins.len();
+    let started = Instant::now();
+    let method = pdf_intake_method_label(options);
+    let readings = read_pages_by_origin(&bytes, &origins, 0, total, engine, cancel, |page| {
+        let (elapsed, remaining, rate) =
+            intake_progress_metrics(started, page.page_number, Some(total));
+        emit_pdf_intake_progress(
+            window,
+            record,
+            file_index,
+            total_files,
+            page.page_number,
+            Some(total),
+            profile,
+            &method,
+            "Extracting source text…",
+            elapsed,
+            remaining,
+            rate,
+            page.error.clone(),
+        );
+    })
+    .map_err(|e| e.to_string())?;
+    let mut page_texts = Vec::with_capacity(total);
+    let mut page_methods = Vec::with_capacity(total);
+    let mut warnings = Vec::new();
+    let mut ocr_metadata = Vec::new();
+    for reading in readings {
+        let page = reading.page;
+        if let Some(error) = page.error {
+            warnings.push(format!("Page {}: {error}", page.page_number));
+        }
+        warnings.extend(page.warnings);
+        page_methods.push(page.method);
+        page_texts.push(page.text);
+        if let Some(ocr) = reading.ocr {
+            ocr_metadata.push(MaterializedPageOcr {
+                page_index: page.page_index,
+                identity: ocr.identity,
+                render_quality: Some(PdfOcrQuality::Balanced),
+                words: ocr.words,
+            });
+        }
+    }
+    cancel.check().map_err(|e| e.to_string())?;
+    let extracted_text = page_texts
+        .iter()
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    if extracted_text.is_empty() {
+        return Err("No text extracted.".to_owned());
+    }
+    let entry = CacheEntry {
+        extracted_text,
+        warnings,
+        page_count: Some(total),
+        page_texts: Some(page_texts),
+    };
+    cache.insert_extracted(record, Some(options), cleaning_config, entry.clone());
+    Ok(MaterializedPdf {
+        entry,
+        ocr_metadata,
+        page_methods,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn materialize_pdf_record(
     window: &Window,
@@ -652,11 +772,27 @@ pub(crate) fn materialize_pdf_record(
     profile: &str,
     cleaning_config: &CleaningConfig,
     cache: &ExtractionCache,
-    cancel: &AtomicBool,
+    cancel: &CancellationToken,
     engine: Option<&Tesseract>,
-) -> Result<(CacheEntry, Vec<MaterializedPageOcr>), String> {
+    root: Option<&Path>,
+) -> Result<MaterializedPdf, String> {
     let options =
         PdfExtractionOptions::raw_from_record_and_cleaning_config(record, cleaning_config);
+    if options.text_source == PdfTextSource::ByPageOrigin {
+        return materialize_mixed_pdf(
+            window,
+            record,
+            file_index,
+            total_files,
+            profile,
+            options,
+            cleaning_config,
+            cache,
+            cancel,
+            engine.ok_or_else(|| "OCR unavailable.".to_owned())?,
+            root,
+        );
+    }
     if options.text_source == PdfTextSource::ForceOcr {
         return materialize_force_ocr_pdf(
             window,
@@ -671,7 +807,12 @@ pub(crate) fn materialize_pdf_record(
             engine.ok_or_else(|| {
                 "Bundled Tesseract executable or language model is missing".to_string()
             })?,
-        );
+        )
+        .map(|(entry, ocr_metadata)| MaterializedPdf {
+            entry,
+            ocr_metadata,
+            page_methods: Vec::new(),
+        });
     }
 
     let method = pdf_intake_method_label(options);
@@ -728,7 +869,11 @@ pub(crate) fn materialize_pdf_record(
         return Err(pdf_intake_cancelled_message());
     }
 
-    Ok((entry, Vec::new()))
+    Ok(MaterializedPdf {
+        entry,
+        ocr_metadata: Vec::new(),
+        page_methods: Vec::new(),
+    })
 }
 
 pub(crate) fn pdf_page_range_cache_key(

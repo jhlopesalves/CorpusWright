@@ -72,6 +72,8 @@ pub enum PdfTextSource {
     EmbeddedText,
     Ocr,
     ForceOcr,
+    #[cfg(feature = "native-extraction")]
+    ByPageOrigin,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash, TS)]

@@ -286,6 +286,7 @@ mod tests {
             added_at: "2026-01-01T00:00:00Z".to_string(),
             last_checked_at: None,
             last_processed_at: None,
+            file_intake: None,
         }
     }
 

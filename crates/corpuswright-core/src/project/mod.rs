@@ -4,6 +4,8 @@
 //! import, preparation, preview, and analysis orchestration.
 
 #[cfg(feature = "native-extraction")]
+pub mod batch;
+#[cfg(feature = "native-extraction")]
 pub mod recognition;
 pub mod sources;
 

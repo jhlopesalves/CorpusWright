@@ -1,4 +1,5 @@
 pub(crate) mod exclusions;
+pub(crate) mod files;
 pub(crate) mod intake;
 pub(crate) mod recognition;
 pub(crate) mod settings;
@@ -126,7 +127,8 @@ impl ProjectSourceInventoryState {
                 .sources
                 .iter()
                 .filter(|source| {
-                    source.kind != ProjectSourceKind::Unknown
+                    source.in_corpus()
+                        && source.kind != ProjectSourceKind::Unknown
                         && source.status != ProjectSourceStatus::Failed
                         && !excluded_ids.contains(&source.id)
                         && project_source_matches_query(source, &query)
@@ -228,6 +230,9 @@ fn selected_project_sources(
     let excluded_ids = selection.excluded_ids.iter().collect::<HashSet<_>>();
 
     for source in &manifest.sources {
+        if !source.in_corpus() {
+            continue;
+        }
         let selected = if selection.all_matching {
             !excluded_ids.contains(&source.id) && project_source_matches_query(source, &query)
         } else {
@@ -660,6 +665,7 @@ pub(crate) fn load_project_source_records(root_path: String) -> Result<ScanRepor
     let paths = manifest
         .sources
         .iter()
+        .filter(|source| source.in_corpus())
         .filter(|source| source.kind != ProjectSourceKind::Unknown)
         .filter(|source| source.status != ProjectSourceStatus::Failed)
         .map(|source| source.path.clone())

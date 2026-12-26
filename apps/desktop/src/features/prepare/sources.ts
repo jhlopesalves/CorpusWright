@@ -66,6 +66,7 @@ export function extractionRouteLabel(route: ProjectSourceExtractionRoute): strin
     case "embedded_text": return "embedded text";
     case "ocr_if_needed": return "legacy mixed OCR route";
     case "force_ocr": return "full OCR all pages";
+    case "by_page_origin": return "by kind of page";
     case "ocr_required": return "OCR required";
     case "plain_text": return "plain text";
     case "docx_extract": return "DOCX extraction";
@@ -81,6 +82,7 @@ export function pdfProfileLabel(profile: ProjectSourcePdfProfile): string {
     case "layout_heavy": return "Layout-aware embedded text (experimental)";
     case "ocr_rescue": return "Full OCR all pages";
     case "force_ocr": return "Full OCR all pages";
+    case "by_page_origin": return "By kind of page";
     case "no_automatic_ocr": return "Do not OCR automatically / embedded text only";
   }
 }
@@ -91,6 +93,7 @@ export function pdfProfileShortLabel(profile: ProjectSourcePdfProfile): string {
     case "layout_heavy": return "layout-aware embedded text";
     case "ocr_rescue": return "full OCR all pages";
     case "force_ocr": return "full OCR all pages";
+    case "by_page_origin": return "by kind of page";
     case "no_automatic_ocr": return "embedded text only";
   }
 }

@@ -1,1 +1,1 @@
-export type PdfPageExtractionMethod = "embedded" | "ocr" | "force_ocr";
+export type PdfPageExtractionMethod = "embedded" | "ocr" | "force_ocr" | "unavailable";

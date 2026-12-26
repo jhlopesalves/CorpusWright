@@ -188,6 +188,8 @@ pub fn export_corpus(
                 {
                     PdfTextSource::Ocr => Some("pdf_legacy_mixed_ocr".to_string()),
                     PdfTextSource::ForceOcr => Some("pdf_force_ocr".to_string()),
+                    #[cfg(feature = "native-extraction")]
+                    PdfTextSource::ByPageOrigin => Some("pdf_by_page_origin".to_string()),
                     PdfTextSource::EmbeddedText => match cleaning_config.pdf_embedded_text_strategy
                     {
                         PdfEmbeddedTextStrategy::PdfiumFlat => Some("pdfium_flat".to_string()),

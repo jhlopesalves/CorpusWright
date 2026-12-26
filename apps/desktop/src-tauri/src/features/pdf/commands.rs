@@ -3,7 +3,9 @@ use crate::features::concordance::state::{
 };
 use crate::features::corpus::state::{CorpusLoadResult, CorpusState};
 use crate::features::project;
-use crate::features::sources::persist_project_source_text_cache;
+use crate::features::sources::{
+    persist_project_source_text_cache_with_methods, read_project_source_page_methods,
+};
 use corpuswright_core::corpus::{DocumentType, load_files};
 use corpuswright_core::preparation::cleaning::{CleaningConfig, PdfOcrQuality, PdfTextSource};
 use corpuswright_core::project::sources::{
@@ -88,6 +90,7 @@ pub(crate) fn load_pdf_intake_files_command(
                 &cleaning_config,
                 &cache,
                 cancellation,
+                None,
                 None,
             ) {
                 cache.clear();
@@ -197,7 +200,11 @@ pub(crate) fn prepare_project_pdf_sources_command(
                 &cleaning_config,
             );
             let preparation = (|| {
-                if pdf_options.text_source == PdfTextSource::ForceOcr && engine.is_none() {
+                if matches!(
+                    pdf_options.text_source,
+                    PdfTextSource::ForceOcr | PdfTextSource::ByPageOrigin
+                ) && engine.is_none()
+                {
                     engine = Some(
                         Tesseract::bundled(project_language).map_err(|error| error.to_string())?,
                     );
@@ -212,9 +219,10 @@ pub(crate) fn prepare_project_pdf_sources_command(
                     &cache,
                     cancellation,
                     engine.as_ref(),
+                    Some(&project_root),
                 )
             })();
-            let (entry, ocr_metadata) = match preparation {
+            let materialized = match preparation {
                 Ok(entry) => entry,
                 Err(error) => {
                     if cancellation.is_cancelled() {
@@ -245,12 +253,14 @@ pub(crate) fn prepare_project_pdf_sources_command(
             if cancellation.is_cancelled() {
                 return Err(pdf_intake_cancelled_message());
             }
-            persist_project_source_text_cache(
+            let entry = materialized.entry;
+            persist_project_source_text_cache_with_methods(
                 &project_root,
                 &prepared_record,
                 pdf_options,
                 &entry,
-                &ocr_metadata,
+                &materialized.ocr_metadata,
+                &materialized.page_methods,
             )?;
             update_project_source_extraction_results(
                 &project_root,
@@ -369,6 +379,14 @@ pub(crate) fn extract_pdf_page_range_command(
             PdfTextSource::EmbeddedText => PdfPageExtractionMethod::Embedded,
             PdfTextSource::Ocr => PdfPageExtractionMethod::Ocr,
             PdfTextSource::ForceOcr => PdfPageExtractionMethod::ForceOcr,
+            PdfTextSource::ByPageOrigin => PdfPageExtractionMethod::Unavailable,
+        };
+        let origins = if pdf_text_source == PdfTextSource::ByPageOrigin {
+            project_root
+                .as_ref()
+                .and_then(|root| read_project_source_page_methods(root, record, &extraction_config))
+        } else {
+            None
         };
         let pages = pages
             .into_iter()
@@ -391,7 +409,11 @@ pub(crate) fn extract_pdf_page_range_command(
                     page_number: index + 1,
                     char_count: text.chars().count(),
                     text,
-                    method: method.clone(),
+                    method: origins
+                        .as_ref()
+                        .and_then(|methods| methods.get(index))
+                        .cloned()
+                        .unwrap_or_else(|| method.clone()),
                     warnings,
                     render_clamped: false,
                     error: None,
@@ -437,7 +459,55 @@ pub(crate) fn extract_pdf_page_range_command(
     let bytes = std::fs::read(&record.source_path)
         .map_err(|error| format!("Failed to read PDF: {error}"))?;
     let options = PdfExtractionOptions::from_cleaning_config(&extraction_config);
-    let mut result = if let Some(engine) = &engine {
+    let mut result = if pdf_text_source == PdfTextSource::ByPageOrigin {
+        use corpuswright_core::sources::pdf::{
+            mixed::read_pages_by_origin, recognition::recognise_pdf_bytes,
+        };
+        let token = corpuswright_core::CancellationToken::new();
+        let previous = project_root
+            .as_ref()
+            .map(|root| {
+                corpuswright_core::project::recognition::load_source_recognition(
+                    root,
+                    &corpuswright_core::project::sources::stable_project_source_id(
+                        root,
+                        &record.source_path,
+                    ),
+                )
+            })
+            .transpose()?
+            .flatten();
+        let recognition = recognise_pdf_bytes(&bytes, previous.as_ref(), &token, |_, _| {})
+            .map_err(|e| e.to_string())?;
+        let origins = recognition
+            .measured
+            .pages
+            .iter()
+            .map(|p| p.origin)
+            .collect::<Vec<_>>();
+        let pages = read_pages_by_origin(
+            &bytes,
+            &origins,
+            start_page_index,
+            page_count,
+            engine
+                .as_ref()
+                .ok_or_else(|| "OCR unavailable.".to_owned())?,
+            &token,
+            |_| {},
+        )
+        .map_err(|e| e.to_string())?;
+        let end = pages
+            .last()
+            .map_or(start_page_index, |p| p.page.page_index + 1);
+        PdfPageRangeResult {
+            page_count: origins.len(),
+            start_page_index,
+            end_page_index: end,
+            pages: pages.into_iter().map(|p| p.page).collect(),
+            warnings: Vec::new(),
+        }
+    } else if let Some(engine) = &engine {
         use corpuswright_core::sources::pdf::{
             PdfPageExtractionMethod, PdfPageRangePage, pdf_page_count,
         };

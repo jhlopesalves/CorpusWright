@@ -4,6 +4,8 @@
 
 pub mod audit;
 #[cfg(feature = "native-extraction")]
+pub mod mixed;
+#[cfg(feature = "native-extraction")]
 pub mod ocr;
 pub mod quality;
 #[cfg(feature = "native-extraction")]
@@ -106,6 +108,11 @@ impl PdfExtractionOptions {
                     }
                     ProjectSourcePdfProfile::ForceOcr => {
                         options.text_source = PdfTextSource::ForceOcr;
+                    }
+                    #[cfg(feature = "native-extraction")]
+                    ProjectSourcePdfProfile::ByPageOrigin => {
+                        options.strategy = PdfEmbeddedTextStrategy::PdfiumFlat;
+                        options.text_source = PdfTextSource::ByPageOrigin;
                     }
                 }
             }
@@ -424,6 +431,8 @@ pub enum PdfPageExtractionMethod {
     Embedded,
     Ocr,
     ForceOcr,
+    #[cfg(feature = "native-extraction")]
+    Unavailable,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -625,6 +634,7 @@ fn page_range_method(text_source: PdfTextSource) -> PdfPageExtractionMethod {
         PdfTextSource::EmbeddedText => PdfPageExtractionMethod::Embedded,
         PdfTextSource::Ocr => PdfPageExtractionMethod::Ocr,
         PdfTextSource::ForceOcr => PdfPageExtractionMethod::ForceOcr,
+        PdfTextSource::ByPageOrigin => PdfPageExtractionMethod::Unavailable,
     }
 }
 
@@ -817,19 +827,22 @@ pub fn extract_pdf_page_range(
     options: PdfExtractionOptions,
     max_chars_per_page: Option<usize>,
 ) -> Result<PdfPageRangeResult, PdfExtractionError> {
-    let doc = Document::load_mem(bytes).map_err(|error| {
-        PdfExtractionError::InvalidFormat(format!("Failed to load PDF: {error}"))
-    })?;
     let mut warnings = Vec::new();
-    if doc.is_encrypted() {
+    // A second parser may report encryption but does not decide whether PDFium opens a file.
+    if Document::load_mem(bytes).is_ok_and(|doc| doc.is_encrypted()) {
         warnings.push(
             "PDF is encrypted or password protected. Text extraction may fail or produce garbage."
-                .to_string(),
+                .to_owned(),
         );
     }
 
     let method = page_range_method(options.text_source);
     let (page_count, mut pages) = match options.text_source {
+        PdfTextSource::ByPageOrigin => {
+            return Err(PdfExtractionError::InvalidFormat(
+                "By kind of page requires project recognition and language.".to_owned(),
+            ));
+        }
         PdfTextSource::EmbeddedText => {
             extract_pdf_embedded_page_range(bytes, start_page_index, requested_page_count, options)?
         }
@@ -891,6 +904,17 @@ pub fn extract_pdf_page_range(
 
 #[cfg(feature = "native-extraction")]
 pub fn pdf_page_count(bytes: &[u8]) -> Result<usize, PdfExtractionError> {
+    if let Ok(pdfium) = crate::sources::pdf::ocr::init_pdfium() {
+        let _guard = PDFIUM_LOCK.lock().unwrap();
+        let document = pdfium
+            .load_pdf_from_byte_slice(bytes, None)
+            .map_err(|error| {
+                PdfExtractionError::InvalidFormat(format!(
+                    "Failed to load PDF with PDFium: {error:?}"
+                ))
+            })?;
+        return Ok(document.pages().len() as usize);
+    }
     let doc = Document::load_mem(bytes).map_err(|error| {
         PdfExtractionError::InvalidFormat(format!("Failed to load PDF: {error}"))
     })?;
@@ -1306,23 +1330,20 @@ pub fn extract_pdf(
         ..
     } = options;
 
-    // lopdf is used first for format and encryption checks.
-    let doc = match Document::load_mem(bytes) {
-        Ok(doc) => doc,
-        Err(e) => {
-            return Err(PdfExtractionError::InvalidFormat(format!(
-                "Failed to load PDF: {}",
-                e
-            )));
-        }
-    };
+    if text_source == PdfTextSource::ByPageOrigin {
+        return Err(PdfExtractionError::InvalidFormat(
+            "By kind of page requires project recognition and language.".to_owned(),
+        ));
+    }
 
+    // Preserve the existing encryption warning when the secondary parser understands
+    // the file. Only PDFium decides whether native extraction can open it.
+    let doc = Document::load_mem(bytes);
     let mut warnings = Vec::new();
-
-    if doc.is_encrypted() {
+    if doc.as_ref().is_ok_and(|doc| doc.is_encrypted()) {
         warnings.push(
             "PDF is encrypted or password protected. Text extraction may fail or produce garbage."
-                .to_string(),
+                .to_owned(),
         );
     }
 
@@ -1330,6 +1351,10 @@ pub fn extract_pdf(
     let pdfium = match crate::sources::pdf::ocr::init_pdfium() {
         Ok(p) => p,
         Err(e) => {
+            let doc = doc.map_err(|error| {
+                PdfExtractionError::InvalidFormat(format!("Failed to load PDF: {error}"))
+            })?;
+
             let pdfium_error = e.to_string();
             warnings.push(format!(
                 "PDFium native library not available; OCR extraction is disabled and PDF extraction may be limited. ({})",

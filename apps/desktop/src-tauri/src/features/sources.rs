@@ -28,6 +28,8 @@ pub(crate) struct PersistedProjectSourceText {
     entry: CacheEntry,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ocr_metadata: Vec<crate::features::pdf::service::MaterializedPageOcr>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    page_methods: Vec<corpuswright_core::sources::pdf::PdfPageExtractionMethod>,
 }
 
 pub(crate) fn project_source_text_cache_matches_record(
@@ -60,6 +62,22 @@ pub(crate) fn read_project_source_text_cache(
     let persisted = serde_json::from_str::<PersistedProjectSourceText>(&json).ok()?;
     if project_source_text_cache_matches_record(&persisted, project_root, record, cleaning_config) {
         Some(persisted.entry)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn read_project_source_page_methods(
+    root: &Path,
+    record: &DocumentRecord,
+    config: &CleaningConfig,
+) -> Option<Vec<corpuswright_core::sources::pdf::PdfPageExtractionMethod>> {
+    let id = project_source_id_for_record(root, record);
+    let persisted: PersistedProjectSourceText =
+        serde_json::from_slice(&std::fs::read(project_source_text_cache_path(root, &id)).ok()?)
+            .ok()?;
+    if project_source_text_cache_matches_record(&persisted, root, record, config) {
+        Some(persisted.page_methods)
     } else {
         None
     }
@@ -204,12 +222,31 @@ pub(crate) fn project_source_id_for_record(project_root: &Path, record: &Documen
     stable_project_source_id(project_root, &record.source_path)
 }
 
+#[cfg(test)]
 pub(crate) fn persist_project_source_text_cache(
     project_root: &Path,
     record: &DocumentRecord,
     pdf_options: PdfExtractionOptions,
     entry: &CacheEntry,
     ocr_metadata: &[crate::features::pdf::service::MaterializedPageOcr],
+) -> Result<(), String> {
+    persist_project_source_text_cache_with_methods(
+        project_root,
+        record,
+        pdf_options,
+        entry,
+        ocr_metadata,
+        &[],
+    )
+}
+
+pub(crate) fn persist_project_source_text_cache_with_methods(
+    project_root: &Path,
+    record: &DocumentRecord,
+    pdf_options: PdfExtractionOptions,
+    entry: &CacheEntry,
+    ocr_metadata: &[crate::features::pdf::service::MaterializedPageOcr],
+    page_methods: &[corpuswright_core::sources::pdf::PdfPageExtractionMethod],
 ) -> Result<(), String> {
     let source_id = project_source_id_for_record(project_root, record);
     let cache_path = project_source_text_cache_path(project_root, &source_id);
@@ -226,6 +263,7 @@ pub(crate) fn persist_project_source_text_cache(
         pdf_options,
         entry: entry.clone(),
         ocr_metadata: ocr_metadata.to_vec(),
+        page_methods: page_methods.to_vec(),
     };
     let json = serde_json::to_string_pretty(&persisted)
         .map_err(|error| format!("Could not serialise extracted source text: {error}"))?;
