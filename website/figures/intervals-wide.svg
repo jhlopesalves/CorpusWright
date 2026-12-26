@@ -14,8 +14,8 @@
 <text class="say halo" x="473.3" y="64">171 to 253</text>
 <path class="limit" stroke-opacity=".55" d="M334.1 86H437.8M334.1 81v10M437.8 81v10"/><text class="halo" x="446.8" y="90">182 to 238</text>
 <text class="cited halo" x="0" y="138">transmission</text><text class="say halo" x="843" y="138" text-anchor="end">28 texts</text>
-<path class="curve" d="M194.5 168H753.6M194.5 161v14M753.6 161v14"/><circle class="dot" cx="382.4" cy="168" r="5"/>
-<text class="say halo" x="185.5" y="172" text-anchor="end">105 to 411</text>
+<path class="curve" d="M194.6 168H753.5M194.6 161v14M753.5 161v14"/><circle class="dot" cx="382.4" cy="168" r="5"/>
+<text class="say halo" x="185.6" y="172" text-anchor="end">105 to 411</text>
 <path class="limit" stroke-opacity=".55" d="M334.1 194H437.8M334.1 189v10M437.8 189v10"/><text class="halo" x="446.8" y="198">182 to 238</text>
 <line class="base" x1="0" x2="825" y1="222" y2="222"/><text x="825" y="264" text-anchor="end">Occurrences</text>
 </svg>
