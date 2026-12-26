@@ -279,8 +279,6 @@ export class FilesScreen {
       } else if (key === "accept") {
         const method = this.method(b);
         const live = b.files.filter(f => !f.source.file_intake?.set_aside);
-        const changed = live.filter(f => isExtracted(f) && currentProfile(f) !== method).length;
-        if (changed && !window.confirm(`${plural(changed, "text")} will be extracted again. Their exclusions may no longer apply.`)) return;
         await invoke("accept_project_file_batch_command", { rootPath: this.root, ids: live.map(f => f.source.id), profile: method });
         await this.reload(); this.next();
       }
@@ -312,7 +310,7 @@ export class FilesScreen {
       const options = (Object.keys(kinds) as BatchKind[]).filter(kind => kind !== b.kind && kind !== "plain" && kind !== "unreadable");
       return `<li data-row="${escape(f.source.id)}"><span><b title="${escape(f.source.file_name)}">${escape(f.source.file_name)}</b>
         <small>${[isExtracted(f) && "Extracted", f.recognition?.moved_to && "Moved", f.source.file_intake?.set_aside && "Set aside"].filter(Boolean).join(", ")}</small></span>
-        <span>${escape(evidence(f))}</span><span>${f.recognition ? plural(f.recognition.measured.pages.length, "page") : ""}</span>
+        <span>${escape(evidence(f))}</span><span>${f.recognition?.measured.pages.length ? plural(f.recognition.measured.pages.length, "page") : ""}</span>
         ${move ? `<select data-field="move:${escape(f.source.id)}" aria-label="Move ${escape(f.source.file_name)} to" ${this.busy || this.running || this.recognising ? "disabled" : ""}><option value="">Move to</option>${options.map(kind => `<option value="${kind}">${kinds[kind].name}</option>`).join("")}</select>` : ""}</li>`;
     }).join(""));
     container.querySelector<HTMLElement>(".files-before")!.style.setProperty("--files-spacer", `${start * rowHeight}px`);

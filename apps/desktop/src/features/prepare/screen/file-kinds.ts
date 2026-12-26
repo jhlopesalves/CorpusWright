@@ -64,7 +64,7 @@ export function evidence(file: FileBatchSource): string {
   const r = file.recognition?.measured;
   if (!r) return file.source.kind === "pdf" ? "Not recognised" : file.source.extension?.toUpperCase() ?? "";
   const images = r.pages.reduce((n, p) => Math.max(n, p.image_cover), 0);
-  const me = (n: number) => (100 * n).toFixed(1) + "%";
+  const me = (n: number) => Number((100 * n).toFixed(1)) + "%";
   switch (r.kind) {
     case "digital1": return plural(r.digital_pages, "digital page") + ", columns on " + number(r.column_pages) + " of " + plural(r.pages_with_lines, "sampled page") + ", " + plural(r.sampled_letters, "sampled letter");
     case "digital2": return "Columns on " + number(r.column_pages) + " of " + plural(r.pages_with_lines, "sampled page");

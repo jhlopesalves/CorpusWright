@@ -55,7 +55,7 @@ describe("Files in Prepare", () => {
       expect(overflow).toBeLessThanOrEqual(1);
     }
     await $('[data-action="view:files"]').click();
-    await expect($(".files-list")).toHaveText(expect.stringContaining("Images cover up to 95.0%"));
+    await expect($(".files-list")).toHaveText(expect.stringContaining("Images cover up to 95%"));
     await $('[data-action="view:trial"]').click();
     await $('[data-action="accept"]').click();
     await browser.waitUntil(async () => { await accept.update(); return accept.mock.calls.length === 1; });
