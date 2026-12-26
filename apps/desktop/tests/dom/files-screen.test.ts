@@ -185,3 +185,28 @@ it("uses the existing route for legacy texts and reopens a batch receiving an ex
   expect(currentProfile(moved)).toBe("standard");
   expect(batches([accepted, moved])[0].state).toBe("check");
 });
+
+it("omits timed-out pages from readings and navigation, without withholding the other page", async () => {
+  const records = [fixture(0, "scan_none"), fixture(1, "scan_none")];
+  invoke.mockImplementation(async (cmd, args) => {
+    if (cmd === "get_project_files_command") return records;
+    if (cmd === "project_file_extraction_count_command") return 0;
+    if (cmd === "recognise_project_files_command") return [];
+    if (cmd === "run_file_trial_command") {
+      return [
+        { ...trial(args.requestId, "0", 0, 1), reading: null, error: "Page trial timed out." },
+        trial(args.requestId, "1", 82, 2),
+      ];
+    }
+    if (cmd === "file_trial_image_command") return [1, 2, 3];
+    return null;
+  });
+  const files = new FilesScreen(el("#prep-files-pane"), el(".prep-file-strip"), vi.fn(), vi.fn(async () => {}));
+  await files.open("/project");
+  await vi.waitFor(() => expect(el(".files-reading")?.textContent).toBe("Ação e café."));
+  expect(el(".files-pages").textContent).toContain("file-1.pdf");
+  expect(el(".files-pages").textContent).toContain("1 of 1");
+  expect(el(".files-detail").textContent).toContain("1 trial page could not be read. file-0.pdf, page 1: Page trial timed out.");
+  expect(el(".files-count").textContent).toContain("3 words");
+  files.close();
+});

@@ -204,7 +204,7 @@ export class FilesScreen {
   }
   private sorted(b: Batch) {
     const method = this.method(b);
-    return [...this.pages.values()].sort((a, z) =>
+    return [...this.pages.values()].filter(p => p.reading !== null).sort((a, z) =>
       (method === "by_page_origin" ? Number(this.scanned(z)) - Number(this.scanned(a)) : 0) ||
       difficulty(reading(a, method, this.scanned(a))) - difficulty(reading(z, method, this.scanned(z))) ||
       a.source_id.localeCompare(z.source_id) || a.page_index - z.page_index);
@@ -331,6 +331,7 @@ export class FilesScreen {
     this.strip.querySelectorAll<HTMLElement>("[data-weight]").forEach(el => el.style.setProperty("--files-weight", el.dataset.weight!));
     if (!b) { draw(this.pane, `<p class="prep-empty" role="status">${this.recognising || "No files."}</p>`); this.header(); return; }
     const def = kinds[b.kind], method = this.method(b), sorted = this.sorted(b);
+    const failures = [...this.pages.values()].filter(p => p.reading === null);
     const page = sorted.find(p => this.pageKey(p) === this.chosen) ?? sorted[0];
     const index = page ? sorted.indexOf(page) : 0;
     const r = page ? reading(page, method, this.scanned(page)) : null;
@@ -344,9 +345,9 @@ export class FilesScreen {
       ${this.error ? `<p role="alert">${escape(this.error)}</p>` : ""}
       <div class="files-turn"><div role="tablist" aria-label="Extraction">${def.methods.length && b.state !== "aside" ? `<button role="tab" data-action="view:trial" aria-selected="${!!selected}" tabindex="${selected ? 0 : -1}">Trial</button>` : ""}<button role="tab" data-action="view:files" aria-selected="${!selected}" tabindex="${selected ? -1 : 0}">Files <small>${number(b.files.length)}</small></button></div>
       ${selected && page ? `<div class="files-pages"><span><b>${escape(page.file_name)}</b>, page ${page.page_index + 1} of ${this.records.get(page.source_id)?.recognition?.measured.pages.length ?? "?"}</span><button class="prep-plain" data-action="page:-1" aria-label="Previous page of the trial" ${index === 0 ? "disabled" : ""}>‹</button><span>${index+1} of ${sorted.length}</span><button class="prep-plain" data-action="page:1" aria-label="Next page of the trial" ${index >= sorted.length - 1 ? "disabled" : ""}>›</button></div>` : ""}</div>
-      ${selected ? `<p class="files-about" role="status">${this.target ? `${plural(this.finished, "page")} of ${plural(b.files.length, "file")}, the most difficult first.${this.finished < this.target ? " Reading " + this.target + " pages." : ""}` : this.trialId || this.recognising ? "Reading trial pages…" : "No trial pages."}</p>
+      ${selected ? `<p class="files-about" role="status">${this.target ? `${plural(sorted.length, "page")} of ${plural(b.files.length, "file")}, the most difficult first.${this.finished < this.target ? " Reading " + this.target + " pages." : ""}` : this.trialId || this.recognising ? "Reading trial pages…" : "No trial pages."}</p>
       <div role="radiogroup" aria-label="Method">${def.methods.map(m => methodCard(m, method === m, recommend && m === def.methods[0], sorted.map(p => reading(p, m, this.scanned(p))), sorted.some(p => p.reading?.ocr_error && (m === "standard" || m === "by_page_origin")))).join("")}</div>
-      ${page?.error ? `<p role="status">${escape(page.error)}</p>` : ""}
+      ${failures.length ? `<p class="files-about" role="status">${plural(failures.length, "trial page")} could not be read. ${failures.map(f => escape(f.file_name) + ", page " + (f.page_index + 1) + ": " + escape(f.error ?? "Page trial failed.")).join(" ")}</p>` : ""}
       ${page?.reading?.ocr_error ? `<p role="status">${escape(page.reading.ocr_error)}</p>` : ""}
       ${r && page?.reading ? `<div class="files-key"><span>Lines read</span>${r.mean_confidence !== null || !page.reading.ocr_error ? `<mark>${r.mean_confidence === null ? "Different in the OCR" : "Uncertain words"}</mark>` : ""}${b.kind === "digital2" && r.mean_confidence === null ? "<span>Thin line: order of reading</span>" : ""}${r.mean_confidence !== null ? `<span>Mean confidence ${r.mean_confidence.toFixed(1)} of 100.</span>` : ""}</div>${facing(page.reading, r, this.image.key === page.image_key ? this.image.url : "", b.kind === "digital2" && r.mean_confidence === null)}` : ""}` :
       '<div class="files-list" tabindex="0" aria-label="Files in the batch"><div class="files-before"></div><ul class="files-list-rows"></ul><div class="files-after"></div></div>'}
