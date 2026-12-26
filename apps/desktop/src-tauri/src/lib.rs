@@ -83,12 +83,16 @@ pub fn run() {
         .manage(features::ngrams::commands::NgramsState::new())
         .manage(features::analysis::keyness::KeynessState::default())
         .manage(project::ProjectSourceInventoryState::new())
+        .manage(project::recognition::FileRecognitionState::default())
         .manage(project::suspension::Suspended::default())
         .invoke_handler(tauri::generate_handler![
             features::corpus::commands::scan_directory_command,
             features::corpus::commands::load_files_command,
             features::corpus::commands::load_project_source_records_command,
             features::pdf::commands::audit_pdf_files_command,
+            project::recognition::recognise_project_files_command,
+            project::recognition::cancel_file_recognition_command,
+            project::recognition::move_recognised_source_command,
             features::pdf::commands::load_pdf_intake_files_command,
             features::pdf::commands::prepare_project_pdf_sources_command,
             features::pdf::commands::cancel_pdf_intake_materialization_command,

@@ -6,7 +6,6 @@ pub mod audit;
 #[cfg(feature = "native-extraction")]
 pub mod ocr;
 pub mod quality;
-#[cfg(feature = "native-extraction")]
 pub mod recognition;
 #[cfg(feature = "native-extraction")]
 pub mod tesseract;

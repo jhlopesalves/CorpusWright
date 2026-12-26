@@ -95,6 +95,7 @@ use corpuswright_core::preparation::repeated_passages::{
 use corpuswright_core::preparation::speaker_labels::{
     SpeakerLabelPlace, SpeakerLabelPlaces, TextSpeakerLabels, WrittenSpeakerLabels,
 };
+use corpuswright_core::project::recognition::RecognisedSource;
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
     ProjectSourceImportReview, ProjectSourceKind, ProjectSourceKindCounts, ProjectSourceManifest,
@@ -262,6 +263,14 @@ fn main() {
                 file: "PdfKind",
             },
         ],
+        &[],
+    );
+    export_type::<RecognisedSource>(
+        &out_dir,
+        &[TypeImport {
+            name: "FileRecognition",
+            file: "FileRecognition",
+        }],
         &[],
     );
     export_type::<PdfAuditQuality>(&out_dir, &[], &[]);

@@ -7,6 +7,7 @@ pub mod exclusions;
 pub mod file;
 pub mod intake;
 pub mod manifest;
+pub mod recognition;
 pub mod settings;
 pub mod sources;
 pub mod suspension;
