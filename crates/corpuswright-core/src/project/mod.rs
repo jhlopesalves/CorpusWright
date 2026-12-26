@@ -3,6 +3,8 @@
 //! Project source IDs, manifest versions, and ordering are stable storage contracts shared by
 //! import, preparation, preview, and analysis orchestration.
 
+#[cfg(feature = "native-extraction")]
+pub mod recognition;
 pub mod sources;
 
 use crate::text::language::ProjectLanguage;

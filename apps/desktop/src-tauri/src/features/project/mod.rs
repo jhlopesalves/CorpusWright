@@ -1,5 +1,6 @@
 pub(crate) mod exclusions;
 pub(crate) mod intake;
+pub(crate) mod recognition;
 pub(crate) mod settings;
 pub(crate) mod suspension;
 use crate::runtime::sync::write_recover;
