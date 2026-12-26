@@ -108,6 +108,12 @@ describe("the Prepare screen", () => {
     await expect(tab("cleaning")).toBeFocused();
     await expect(tab("cleaning")).toHaveAttribute("aria-selected", "true");
     await browser.keys("Home");
+    await expect(tab("files")).toBeFocused();
+    await expect(tab("files")).toHaveAttribute("aria-selected", "true");
+    await expect($(".files-batches")).toBeDisplayed();
+    await browser.keys("ArrowRight");
+    await expect(tab("texts")).toBeFocused();
+    await expect(tab("texts")).toHaveAttribute("aria-selected", "true");
     await browser.setViewport({ width: 760, height: 800 });
     await expect($(".prep-reader.open")).toBeDisplayed();
     await $("#preparation [data-action=close]").click();

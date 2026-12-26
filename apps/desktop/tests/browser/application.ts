@@ -93,6 +93,11 @@ export async function openProject(name = project.name, { texts, answers }: Known
     preparation_literal_counts_command: { custom: [1], markup: [] },
     save_prepare_settings_command: null,
     load_repeated_artifact_decisions_command: '{"version":1,"decisions":{}}',
+    get_project_files_command: sources.map(source => ({ source, recognition: null })),
+    project_file_extraction_count_command: 0,
+    recognise_project_files_command: [],
+    cancel_file_recognition_command: null,
+    cancel_file_trial_command: null,
     query_project_sources_command: {
       total_count: count, offset: 0, limit: 200, items: sources, summary, inventory_summary: summary,
     },
