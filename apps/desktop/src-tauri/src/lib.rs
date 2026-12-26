@@ -125,6 +125,8 @@ pub fn run() {
             features::analysis::keyness::query_keyness_command,
             features::analysis::keyness::query_keyness_chance_command,
             features::analysis::keyness::query_keyness_word_command,
+            features::analysis::keyness::query_keyness_parts_command,
+            features::analysis::keyness::query_keyness_part_command,
             features::analysis::commands::query_group_frequencies_command,
             features::analysis::commands::query_annotated_group_frequencies_command,
             features::analysis::commands::query_term_forms_command,

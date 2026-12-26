@@ -34,5 +34,14 @@ const lemmas = JSON.parse(engine.command("query_annotated_frequency_command", JS
 }), time));
 assert.equal(lemmas.cache.state, "ready");
 assert.equal(lemmas.lexRows.find(row => row.lemma === "open" && row.upos === "VERB").raw, 2);
+// One text per group is too few to call a part of speech key, but not to count it.
+const group = ids => ({ allDocuments: false, ids, excludedIds: [] });
+const comparison = { a: group([0]), b: group([1]) };
+const parts = JSON.parse(engine.command("query_keyness_parts_command", JSON.stringify({ corpusVersion: 1, cleaningConfig, query: comparison }), time));
+assert.equal(parts.rows.reduce((sum, row) => sum + row.a + row.b, 0), parts.a.tokens + parts.b.tokens);
+assert.ok(Math.abs(parts.rows.reduce((sum, row) => sum + row.difference, 0)) < 1e-6);
+assert.ok(parts.rows.every(row => !row.isKey));
+const verb = JSON.parse(engine.command("query_keyness_part_command", JSON.stringify({ corpusVersion: 1, cleaningConfig, query: { comparison, upos: "VERB" } }), time));
+assert.equal(verb.upos, "VERB");
 engine.free();
 console.log("Portable annotation: package checksum, text attribution, corpus identity and real model lemma verified.");

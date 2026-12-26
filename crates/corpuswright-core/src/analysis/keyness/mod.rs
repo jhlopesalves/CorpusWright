@@ -2,9 +2,14 @@
 
 mod chance;
 mod model;
+mod parts;
 
 pub use chance::{
     KeynessBand, KeynessChanceResult, KeynessChanceWork, KeynessShuffleResult, query_keyness_chance,
+};
+pub use parts::{
+    KeynessPartQuery, KeynessPartResult, KeynessPartWord, KeynessPartsGroup, KeynessPartsQuery,
+    KeynessPartsResult, KeynessPartsRow, query_keyness_part, query_keyness_parts,
 };
 mod shrink;
 

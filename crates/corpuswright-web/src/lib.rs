@@ -746,6 +746,12 @@ impl Workspace {
                 &argument(args, "query")?,
                 &cancellation,
             )?),
+            "query_keyness_parts_command" => {
+                value(query_keyness_parts(corpus, &argument(args, "query")?)?)
+            }
+            "query_keyness_part_command" => {
+                value(query_keyness_part(corpus, &argument(args, "query")?)?)
+            }
             "query_frequency_list_command" => {
                 value(query_frequency_list(corpus, &argument(args, "query")?))
             }
