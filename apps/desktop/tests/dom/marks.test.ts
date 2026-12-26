@@ -1,38 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { chosenMark, textRadius, textsBeside, wordMark, wordsBeside, type Dot } from "../../src/features/analyse/marks";
+import { chosenMark, textMark, textPlace, wordMark, wordsBeside, type Dot } from "../../src/features/analyse/marks";
 import { drawDispersion, type TextGroup } from "../../src/features/analyse/search/dispersion-figure";
 
 const row = (count: number, x = 40, radius = 7): Dot[] =>
   Array.from({ length: count }, (_, index) => ({ x, radius, name: `text ${index}` }));
 
 describe("the points of the figures", () => {
-  it("give a text an area in proportion to its tokens", () => {
-    expect(textRadius(16_000) ** 2 / textRadius(4_000) ** 2).toBeCloseTo(4);
-    expect(textRadius(1)).toBe(2.6);
-    expect(textRadius(1_000_000)).toBe(11);
+  it("give every text the same dot, always in the same place of its row", () => {
+    expect(textMark(3, 4).getAttribute("r")).toBe(textMark("50%", 20).getAttribute("r"));
+    expect(textPlace("letter 1", 20, 72)).toEqual(textPlace("letter 1", 20, 72));
+    expect(textPlace("letter 1", 0, 72).across).toBeCloseTo(0);
   });
 
-  it("set texts with the same value side by side, with one scale for all the rows", () => {
-    const { shrink, offsets } = textsBeside([row(5), row(1)], 30);
-    expect(shrink).toBeLessThan(1);
-    expect(offsets[1]).toEqual([0]);
-    const places = [...offsets[0]].sort((one, other) => one - other);
-    places.slice(1).forEach((place, index) => expect(place - places[index]).toBeGreaterThan(7 * shrink));
-    places.forEach((place) => expect(Math.abs(place)).toBeLessThanOrEqual(30 - 7 * shrink + 1e-9));
+  it("keep a text near its own number and inside its row", () => {
+    const places = Array.from({ length: 5_000 }, (_, index) => textPlace(`text ${index}`, 20, 72));
+    expect(Math.max(...places.map(({ across }) => Math.abs(across)))).toBeLessThan(10);
+    expect(Math.max(...places.map(({ down }) => Math.abs(down)))).toBeLessThan(36);
   });
 
-  it("let a full row overlap without touching the others", () => {
-    const { shrink, offsets } = textsBeside([row(60), row(3)], 34);
-    const places = [...offsets[1]].sort((one, other) => one - other);
-    places.slice(1).forEach((place, index) => expect(place - places[index]).toBeCloseTo(2 * 7 * shrink * 0.92));
-    expect(Math.max(...offsets[0].map(Math.abs))).toBeLessThanOrEqual(34);
-  });
-
-  it("keep thousands of texts inside their row, always in the same places", () => {
-    const crowd = textsBeside([row(5_000)], 30);
-    expect(crowd.offsets[0]).toHaveLength(5_000);
-    expect(Math.max(...crowd.offsets[0].map(Math.abs))).toBeLessThanOrEqual(30);
-    expect(textsBeside([row(5_000)], 30)).toEqual(crowd);
+  it("set words beside each other when there is room, and inside the row when there is not", () => {
+    const places = [...wordsBeside(row(3, 40, 4), 30)].sort((one, other) => one - other);
+    places.slice(1).forEach((place, index) => expect(place - places[index]).toBeGreaterThanOrEqual(8 - 1e-9));
+    expect(Math.max(...wordsBeside(row(5_000), 30).map(Math.abs))).toBeLessThanOrEqual(30);
     expect(wordsBeside([], 20)).toEqual([]);
   });
 
@@ -47,14 +36,13 @@ describe("the points of the figures", () => {
     expect([anchor(100, false), anchor(100, true), anchor(40, true)]).toEqual(["start", "end", "start"]);
   });
 
-  it("do not cover each other in Dispersion when there is room", () => {
+  it("spread the texts with the same count in Dispersion, and leave a rate in its place", () => {
     const rates = Array.from({ length: 6 }, (_, id) => ({
       id, title: `text ${id}`, subcorpus: "Letters", occurrences: 1, tokens: 10_000, rate: 1 / 10_000, share: 1 / 6,
     }));
     const groups: TextGroup[] = [{ name: "Letters", rates, texts: 8 }];
-    const { points, ids } = drawDispersion(groups, "none", { width: 900, scale: 1 });
-    const places = points.map(({ y }) => y).sort((one, other) => one - other);
-    expect([...ids].sort()).toEqual([0, 1, 2, 3, 4, 5]);
-    places.slice(1).forEach((place, index) => expect(place - places[index]).toBeGreaterThan(6));
+    const across = (per: "none" | "10000"): number => new Set(drawDispersion(groups, per, { width: 900, scale: 1 }).points.map(({ x }) => x.toFixed(4))).size;
+    expect(across("none")).toBe(6);
+    expect(across("10000")).toBe(1);
   });
 });

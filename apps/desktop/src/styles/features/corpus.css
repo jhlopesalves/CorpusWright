@@ -413,7 +413,6 @@
   height: 46px;
   overflow: visible;
   fill: var(--cw-corpus-accent);
-  fill-opacity: 0.36;
 }
 
 .corpus-groups-axis {
@@ -679,7 +678,7 @@
   .corpus-view .corpus-group,
   .corpus-groups-axis,
   .corpus-record dl > div {
-    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-columns: minmax(118px, 34%) minmax(0, 1fr);
     gap: 10px;
     padding-inline: 2px;
   }

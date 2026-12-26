@@ -351,10 +351,10 @@ export class KeynessPage {
   /** Every text with the chosen word, as in Dispersion. */
   #texts(data:KeynessWordResult):HTMLElement{
     const groups=textRows(data.a,data.b,this.#labels()),plot=html("div",{class:"corpus-plot-area"}),target=svg("svg",{class:"key-plot corpus-plot",role:"group",tabindex:0,"aria-label":"Occurrences of the word in each text, by group"});
-    const caption=html("p",{class:"key-caption"},`Occurrences, one dot per text that contains the word. Larger dots are longer texts. The vertical mark is the median of all texts in the group, including those without the word.`);
+    const caption=html("p",{class:"key-caption"},`Occurrences, one dot per text that contains the word. Texts with the same number are spread around it. The vertical mark is the median of all texts in the group, including those without the word.`);
     const box=html("div",{class:"key-text-rows"},plot,caption);
     plot.append(target);this.#detail.append(box);
-    const width=Math.max(280,plot.clientWidth||530),drawing=drawDispersion(groups,"none",{width,scale:textScale(),row:104});
+    const width=Math.max(280,plot.clientWidth||530),drawing=drawDispersion(groups,"none",{width,scale:textScale()});
     const tokens=new Map([...data.a,...data.b].map(t=>[t.id,t] as const));
     // A rate is added to the occurrences and does not move the dots.
     drawing.points.forEach((point,index)=>{const text=tokens.get(drawing.ids[index])!;point.lines[0]+=optionalRate(text.occurrences,text.tokens,this.#rate);});

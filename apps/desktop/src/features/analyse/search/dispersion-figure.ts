@@ -3,7 +3,7 @@ import { evenTicks, text } from "../corpus/axes";
 import type { Drawing, FigurePoint } from "../corpus/figures";
 import { rate, texts, whole } from "../corpus/format";
 import { svg } from "../corpus/markup";
-import { textMark, textRadius, textsBeside } from "../marks";
+import { textMark, textPlace } from "../marks";
 import { rateName, type RateChoice } from "../words/names";
 
 export interface TextRate {
@@ -45,7 +45,7 @@ export function medianOf({ rates, texts: all }: TextGroup, value: (text: TextRat
 export function drawDispersion(
   groups: readonly TextGroup[],
   per: RateChoice,
-  { width, scale, row = 86 }: { width: number; scale: number; row?: number },
+  { width, scale, row = 72 }: { width: number; scale: number; row?: number },
 ): DispersionDrawing {
   const value = (each: TextRate): number => per === "none" ? each.occurrences : each.rate * Number(per);
   const small = width < 620 * scale;
@@ -66,11 +66,11 @@ export function drawDispersion(
   marks.push(text(0, 14 * scale, per === "none" ? "Occurrences" : rateName(per).replace("per", "Per")));
   const points: FigurePoint[] = [];
   const ids: number[] = [];
-  const { shrink, offsets } = textsBeside(groups.map(({ rates }) => rates.map((each) => ({
-    x: at(value(each)), radius: textRadius(each.tokens) * scale, name: each.title,
-  }))), deep * 0.45);
+  // Many texts have the same number of occurrences. A rate has a place of its own.
+  const step = per === "none" ? at(1) - at(0) : 0;
   groups.forEach((group, place) => {
     const middle = top + (place + 0.5) * deep;
+    marks.push(svg("line", { class: "search-row", x1: 0, x2: width, y1: middle - deep / 2, y2: middle - deep / 2 }));
     const amount = `${whole(group.rates.length)} of ${texts(group.texts)}`;
     if (named) {
       const name = group.name.length > letters ? `${group.name.slice(0, letters - 1)}…` : group.name;
@@ -78,20 +78,17 @@ export function drawDispersion(
       if (group.role) title.classList.add(group.role);
       marks.push(title, text(0, middle + 16 * scale, amount));
     } else marks.push(text(0, middle + 4 * scale, amount));
-    // The largest dots are drawn first, so that none hides a smaller one.
-    marks.push(svg("g", { class: `search-dots${group.role ? ` ${group.role}` : ""}` }, ...group.rates
-      .map((each, index) => ({ each, offset: offsets[place][index] }))
-      .sort((one, other) => other.each.tokens - one.each.tokens)
-      .map(({ each, offset }) => {
-        const x = at(value(each));
-        const y = middle + offset;
+    marks.push(svg("g", { class: `search-dots${group.role ? ` ${group.role}` : ""}` }, ...group.rates.map((each) => {
+        const { across, down } = textPlace(each.title, step, deep, scale);
+        const x = at(value(each)) + across;
+        const y = middle + down;
         points.push({
           x, y, word: each.title,
           lines: [`${whole(each.occurrences)} in ${whole(each.tokens)} tokens${per === "none" ? "" : `, ${rate(each.rate, Number(per))} ${rateName(per)}`}`],
         });
         ids.push(each.id);
-        return textMark(x, y, textRadius(each.tokens) * scale * shrink);
-      })));
+        return textMark(x, y, scale);
+    })));
     const median = at(medianOf(group, value));
     marks.push(svg("line", {
       class: "corpus-median search-median", x1: median, x2: median, y1: middle - 23 * scale, y2: middle + 23 * scale,
@@ -100,7 +97,7 @@ export function drawDispersion(
   return { width, height, marks, points, ids };
 }
 
-/** The dot under a position. The smallest of those that cover it is the one on top. */
+/** The dot nearest to a position. */
 export function dotAt({ points }: DispersionDrawing, x: number, y: number): number | null {
   let best: number | null = null;
   let least = 12;

@@ -871,6 +871,10 @@
   cursor: pointer;
 }
 
+.search-row {
+  stroke: var(--cw-corpus-line);
+}
+
 .search-median {
   stroke-width: 2.5;
 }
