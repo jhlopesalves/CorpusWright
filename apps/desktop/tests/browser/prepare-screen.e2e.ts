@@ -32,7 +32,7 @@ describe("the Prepare screen", () => {
     const write = await browser.tauri.mock("replace_prepare_exclusions_command");
     await write.mockImplementation(new Function("args", `return {
       set: { version: 1, entries: [] }, digest: args.cleaningConfig.prepare_exclusions_digest ? 'next' : 'first',
-      applied: args.exclusions, textsNotApplied: 0,
+      applied: args.exclusions, speakerLabels: [], textsNotApplied: 0,
     };`) as (...args: unknown[]) => unknown);
     await tab("repeated").click();
     await field("minimum").setValue("2");
