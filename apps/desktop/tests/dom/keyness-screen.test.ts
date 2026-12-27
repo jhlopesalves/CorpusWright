@@ -214,3 +214,18 @@ it("distinguishes the four observed relation states",()=>{
   expect(relation(row("finite",80,2))).toEqual({kind:"finite",side:"a"});
   expect(relation(row("finite",80,-2))).toEqual({kind:"finite",side:"b"});
 });
+
+it("keeps the test's key-word total and clamps the page after hiding words",async()=>{
+  const rows=Array.from({length:41},(_,i)=>row(`word${i}`,100-i,2,i>0));
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows,wordsCompared:41,keyWords:41}));
+  open();await settle();click("Table");click("Next");
+  expect(host.querySelector(".key-pages span")?.textContent).toBe("2 of 2");
+  open(WHOLE_CORPUS,groups,{...list,hideStopwords:true});await settle();
+  expect(host.querySelector(".key-pages span")?.textContent).toBe("1 of 1");
+  expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
+  const tests=asked("query_keyness_command").length;
+  click("Estimates");await settle();
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("41 key words among 41");
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("40 key words hidden");
+  expect(asked("query_keyness_command")).toHaveLength(tests);
+});
