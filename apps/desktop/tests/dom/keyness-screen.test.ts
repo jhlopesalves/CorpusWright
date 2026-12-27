@@ -241,3 +241,19 @@ it("allows a failed comparison to be retried without changing its question",asyn
   expect(host.textContent).not.toContain("comparison failed");
   open();await settle();expect(asked("query_keyness_command")).toHaveLength(2);
 });
+
+it("distinguishes marked words from grey words and exposes the corrected p-value",async()=>{
+  const neutral={...row("neutral",0,0),a:{occurrences:20,texts:5,dp:.2},b:{occurrences:20,texts:5,dp:.2},isKey:false,adjustedP:1};
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows:[...answer.rows,neutral],wordsCompared:4}));
+  open();await settle();click("Method");
+  expect(host.querySelector(".key-method")?.textContent).not.toContain("The words shown are below 1%");
+  expect(host.querySelector(".key-method")?.textContent).toContain("adjusted p-value");
+  expect([...host.querySelectorAll(".key-method annotation")].some(node=>node.textContent?.includes(String.raw`\ln L_1`))).toBe(true);
+  click("Table");
+  const all=[...host.querySelectorAll("label")].find(el=>el.textContent==="Show all words")!.querySelector("input")!;
+  all.click();await settle();
+  expect([...host.querySelectorAll("thead th")].map(th=>th.textContent)).toContain("Adjusted p-value");
+  const neutralRow=host.querySelector('tr[data-key-row="neutral"]')!;
+  expect(neutralRow.children[1].textContent).toBe("");
+  expect(neutralRow.textContent).toContain("1.00");
+});
