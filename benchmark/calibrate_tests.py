@@ -22,11 +22,13 @@ from reference.inference import bh, wilson, paired_bootstrap
 from run import PLAN, write_atomic
 
 
-def tests(evidence, a, b):
+def tests(evidence, a, b, cap=None):
     evidence=np.maximum(0,np.asarray(evidence))
     from scipy.stats import chi2
     old=bh(chi2.sf(evidence,1)) < .01
-    finite=bh(2*t.sf(np.sqrt(evidence),min(a,b)-1)) < .01
+    degrees=min(a,b)-1
+    if cap is not None:degrees=min(cap,degrees)
+    finite=bh(2*t.sf(np.sqrt(evidence),degrees)) < .01
     return old,finite
 
 
@@ -98,13 +100,14 @@ def null(driver, source, draws, partition):
             print(path.name,result["summary"],flush=True)
 
 
-def planted(driver,source,draws):
+def planted(driver,source,draws,cap=None):
     lengths,data,_,groups,_=corpus_counts(driver,source)
     for size in PLAN["protocol"]["sizes_equal"]:
+        if cap is not None and size-1<=cap:continue
         eligible=[g for g in groups.values() if len(g)>=2*size]
         if not eligible:continue
         for ratio in PLAN["experiment"]["K3"]["ratios"]:
-            path=ROOT/"raw"/"C-tests"/"planted"/f"{source['corpus']}-{size}-{ratio}.json"
+            path=ROOT/"raw"/"C-tests"/("planted" if cap is None else "planted-capped")/f"{source['corpus']}-{size}-{ratio}.json"
             if path.exists():continue
             seed=PLAN["seed"]+size
             rng=np.random.default_rng(seed)
@@ -120,7 +123,7 @@ def planted(driver,source,draws):
                 truth[chosen]=False
                 result=matrix(driver,n,np.arange(2*size)<size,counts)
                 idx=[r["index"] for r in result["rows"]]
-                current,finite=tests([r["row"]["evidence"] for r in result["rows"]],size,size)
+                current,finite=tests([r["row"]["evidence"] for r in result["rows"]],size,size,cap)
                 actual=truth[idx]
                 rows.append(dict(planted=int((~truth).sum()),current=int(current.sum()),
                                  finite_t=int(finite.sum()),
@@ -138,13 +141,14 @@ def main():
     p.add_argument("--partition",choices=["development","planted"],required=True)
     p.add_argument("--corpus",required=True)
     p.add_argument("--draws",type=int,required=True)
+    p.add_argument("--cap",type=int)
     p.add_argument("--executable",type=Path,default=ROOT.parent/"target/release/corpuswright-benchmark")
     args=p.parse_args()
     if args.corpus not in PLAN["development"]:raise ValueError("Development only")
     with Driver(args.executable) as driver:
         source=next(s for s in sources() if s["kind"]=="package" and s["corpus"]==args.corpus)
         (planted if args.partition=="planted" else null)(
-            driver,source,args.draws,*(() if args.partition=="planted" else (args.partition,)))
+            driver,source,args.draws,*((args.cap,) if args.partition=="planted" else (args.partition,)))
 
 
 if __name__=="__main__":main()
