@@ -174,7 +174,33 @@ fn read_source(path: &std::path::Path) -> Result<Vec<u8>, String> {
 
 /// Digest the current source, without trusting a modification timestamp or scan size.
 pub fn source_digest(path: &std::path::Path) -> Result<String, String> {
-    Ok(crate::support::hash::sha256_hex(&read_source(path)?))
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    let before = file
+        .metadata()
+        .map_err(|e| format!("Failed to read file: {e}"))?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    let mut read = 0_u64;
+    loop {
+        let len = file
+            .read(&mut buffer)
+            .map_err(|e| format!("Failed to read file: {e}"))?;
+        if len == 0 {
+            break;
+        }
+        hasher.update(&buffer[..len]);
+        read += len as u64;
+    }
+    let after = std::fs::metadata(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    if before.len() != after.len()
+        || after.len() != read
+        || before.modified().ok() != after.modified().ok()
+    {
+        return Err("Source changed while being read. Read it again.".into());
+    }
+    Ok(format!("{:x}", hasher.finalize()))
 }
 
 /// Reject results whose input is no longer the current source.
