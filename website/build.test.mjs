@@ -115,3 +115,11 @@ test("the published folder is what these pages build", () => {
     assert.ok(readFileSync(join(published, file)).equals(readFileSync(join(expected, file))), `docs/${file} is out of date. ${advice}`);
   }
 });
+
+test("Methods distinguishes sample-length control and the independent-placement bound",()=>{
+  const methods=readFileSync(new URL("pages/methods.html",import.meta.url),"utf8");
+  assert.match(methods,/type-token ratio[\s\S]*?tends to fall as a text grows/);
+  assert.match(methods,/Every sequence has the same length[\s\S]*?overlap[\s\S]*?precision/);
+  assert.match(methods,/upper bound[\s\S]*?shortest text can contain every occurrence/);
+  assert.match(methods,/independent placement with replacement/);
+});

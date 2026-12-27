@@ -59,18 +59,18 @@ $$E_j=f\,\frac{N_j}{N}$$
 {{figure strips|4|Two words with {{pf}} occurrences|Each band is the corpus from its first text to its last, with one mark per occurrence.}}
 <p>Range is the number of texts that contain a word. Deviation of proportions (DP) also takes account of the length of each text and of the occurrences in it (<a href="#references">Gries, 2008</a>):</p>
 $$DP=\frac{1}{2}\sum_{i=1}^{D}|v_i-s_i|$$
-<p>For each of the $D$ texts, $s_i$ is its share of the tokens in the corpus and $v_i$ is its share of the occurrences of the word. DP is 0 when the two shares are equal in every text. It is highest, at $1-\min_i s_i$, when all the occurrences are in the shortest text. CorpusWright gives DP as defined, without dividing by this maximum (<a href="#references">Lijffijt &amp; Gries, 2012</a>).</p>
+<p>For each of the $D$ texts, $s_i$ is its share of the tokens in the corpus and $v_i$ is its share of the occurrences of the word. DP is 0 when the two shares are equal in every text. Its algebraic upper bound is $1-\min_i s_i$, attained when a shortest text can contain every occurrence and all occurrences are there. CorpusWright gives DP as defined, without dividing by this bound (<a href="#references">Lijffijt &amp; Gries, 2012</a>).</p>
 <figure class="plot worked" id="example-dispersion" style="--c:var(--t4)">
 <div class="two">{{drawing dispersion-even}}{{drawing dispersion-concentrated}}</div>
 <p class="calculation">For <em>tiger</em>, the shares of the occurrences are 1, 0, 0 and 0, and DP = ½ × (0.75 + 0.25 + 0.25 + 0.25) = 0.75.</p><figcaption>Two words with twelve occurrences in four texts of equal length. Outlined bars: share of the tokens. Filled bars: share of the occurrences, with their number above.</figcaption></figure>
 <h3>DP and frequency</h3>
 <p>DP depends on frequency. A word with ten occurrences is absent from at least {{D-10}} of the {{D}} texts, and its DP cannot be lower than {{low10}}. The minimum is {{low100}} for a hundred occurrences and {{low1000}} for a thousand. <a href="#references">Gries (2022)</a> reports the same dependence in five other corpora.</p>
-{{figure dpmap|4|DP by frequency|Types with ten or more occurrences. Solid line: lowest DP possible at each frequency. Dashed line: mean DP when the occurrences are placed at random among the tokens.}}
+{{figure dpmap|4|DP by frequency|Types with ten or more occurrences. Solid line: lowest DP possible at each frequency. Dashed line: mean DP under independent placement with replacement.}}
 <p>DP is therefore comparable between words of similar frequency. For {{pf}} occurrences, random placement gives a mean of {{prnd}}. <em>original</em>, with {{pda}}, is slightly above that value, and <em>transmission</em>, with {{pdb}}, is far above it.</p>
 <p>The corpus profile gives the median DP of the types with ten or more occurrences, {{mdp}} in British English, beside the median for random placement, {{mrnd}}. Half of these types occur at most {{medf}} times. The median alone says more about the number of rare types than about their distribution.</p>
 <p>A high DP can come from the topic, the text type, the author or a term used in few texts. The measure does not distinguish between them. Its minimum and maximum depend on the number and length of the texts, so that values from different corpora are not on the same scale.</p>
 <details><summary>Calculation of the two lines</summary>
-<p>The lowest DP at frequency $f$ results when the occurrences are allocated one by one to the text that is furthest below its share. For random placement, the number of occurrences $X_i$ in text $i$ follows a binomial distribution with $f$ trials and probability $s_i$, and the mean is exact:</p>
+<p>The lowest DP at frequency $f$ results when the occurrences are allocated one by one to the text that is furthest below its share. For independent placement with replacement, the number of occurrences $X_i$ in text $i$ follows a binomial distribution with $f$ trials and probability $s_i$, and the mean is exact:</p>
 $$\mathrm{E}[DP]=\frac{1}{2}\sum_{i=1}^{D}\mathrm{E}\left|\frac{X_i}{f}-s_i\right|$$
 <p>Occurrences in real texts are not independent. A word used once in a text is more likely to be used again there, so most types lie above the line.</p></details>
 </section>
@@ -233,12 +233,12 @@ $$\frac{f_A}{E}\,e^{\pm t\sqrt{s_A^2+s_B^2}}$$
 </section>
 
 <section id="lexical-diversity"><h2>Lexical diversity</h2>
-<p>The type-token ratio, $V/N$, is the number of types divided by the number of tokens. It falls as a text grows, because repeated words add tokens and no types. Texts of different lengths are therefore not comparable by this ratio (<a href="#references">Tweedie &amp; Baayen, 1998</a>).</p>
+<p>The type-token ratio, $V/N$, is the number of types divided by the number of tokens. It tends to fall as a text grows, because repeated words add tokens and no types, but it can rise when a new type appears. Texts of different lengths are therefore not comparable by this ratio (<a href="#references">Tweedie &amp; Baayen, 1998</a>).</p>
 {{figure ttr|3|One text, from 100 tokens to its end|<em>Kipps</em>, by H. G. Wells (1905), an extract of {{bn}} tokens. Each point of a curve uses the tokens read up to there.}}
 <h3>MATTR</h3>
 <p>The moving-average type-token ratio is the mean ratio of all the sequences of $w$ consecutive tokens (<a href="#references">Covington &amp; McFall, 2010</a>). CorpusWright uses $w=100$. With $V_k$ types in sequence $k$:</p>
 $$\mathrm{MATTR}=\frac{1}{N-w+1}\sum_{k=1}^{N-w+1}\frac{V_k}{w}$$
-<p>Every sequence has the same length, so the length of the text has no direct effect. In <em>Kipps</em>, MATTR is {{bm1}} after 1,000 tokens and {{bm2}} after {{bn}}, while the type-token ratio falls from {{bt1}} to {{bt2}}.</p>
+<p>Every sequence has the same length, which controls the local sample length. The sequences overlap, and the length and composition of the text still affect the precision of the estimate. In <em>Kipps</em>, MATTR is {{bm1}} after 1,000 tokens and {{bm2}} after {{bn}}, while the type-token ratio falls from {{bt1}} to {{bt2}}.</p>
 <h3>MTLD</h3>
 <p>The measure of textual lexical diversity is the mean number of tokens needed for the type-token ratio to fall to 0.72 (<a href="#references">McCarthy &amp; Jarvis, 2010</a>). Each time the ratio reaches that value, a factor is complete, and the count starts again with the next token.</p>
 {{figure saw|3|Factors at the beginning of a text|<em>Kipps</em>. Each point marks the end of a factor, with its number of tokens.}}
