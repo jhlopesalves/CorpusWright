@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { KeynessPage } from "../../src/features/analyse/keyness/screen";
-import { estimatePlot, highlight, relation, wordsPlot } from "../../src/features/analyse/keyness/figures";
+import { bindPlot, estimatePlot, highlight, relation, wordsPlot } from "../../src/features/analyse/keyness/figures";
 import { WHOLE_CORPUS, type Scope, type Subcorpus } from "../../src/features/analyse/scope/choice";
 import type { KeynessResult, KeynessWordResult } from "../../src/features/analyse/ipc";
 import type { KeynessRow } from "../../src/generated/KeynessRow";
@@ -352,4 +352,23 @@ it("keeps the observed comparison and identifies the unavailable chance area",as
   expect(host.querySelector(".key-band")).toBeNull();
   expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("Simulation exceeds the ratio memory limit.");
   expect(host.querySelector(".keyness-content > .key-caption")?.textContent).not.toContain("Grey area: 95%");
+});
+
+it("does not scan all fifty thousand point coordinates per pointer movement",()=>{
+  const element=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const selected=document.createElementNS("http://www.w3.org/2000/svg","g");
+  element.append(selected);
+  let reads=0;
+  const points=Array.from({length:50000},(_,i)=>{
+    const x=(i%250)*10,y=Math.floor(i/250)*10;
+    return {row:{...row("point"+i,1,1),isKey:false},get x(){reads++;return x;},get y(){reads++;return y;},radius:2,key:false};
+  });
+  const plot={element,selected,points,names:[],drawing:{width:2500,height:2000,marks:[],points:[]}};
+  vi.spyOn(element,"getBoundingClientRect").mockReturnValue({left:0,top:0,right:2500,bottom:2000,width:2500,height:2000,x:0,y:0,toJSON:()=>({})});
+  let chosen:string|null=null;
+  bindPlot(plot,()=>chosen,word=>{chosen=word;});
+  reads=0;
+  element.dispatchEvent(new MouseEvent("click",{clientX:500,clientY:500,bubbles:true}));
+  expect(chosen).toBe("point12550");
+  expect(reads).toBeLessThan(1000);
 });

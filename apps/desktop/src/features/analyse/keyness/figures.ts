@@ -286,14 +286,29 @@ export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labe
   };return plot;
 }
 
+interface HighlightState { points:Map<string,Point>; poster:Map<string,Element>; word:string|null|undefined }
+const highlights = new WeakMap<KeyPlot,HighlightState>();
+function highlightState(plot:KeyPlot):HighlightState{
+  let state=highlights.get(plot);
+  if(!state){
+    state={points:new Map(plot.points.map(point=>[point.row.word,point])),
+      poster:new Map([...plot.element.querySelectorAll("[data-key-word]")].map(mark=>[mark.getAttribute("data-key-word")!,mark])),word:undefined};
+    highlights.set(plot,state);
+  }
+  return state;
+}
 export function highlight(plot: KeyPlot, word: string | null): void {
-  const point=plot.points.find(p=>p.row.word===word);
+  const state=highlightState(plot);
+  if(state.word===word)return;
+  if(state.word!==undefined&&state.word!==null)state.poster.get(state.word)?.classList.remove("is-chosen");
+  if(word!==null)state.poster.get(word)?.classList.add("is-chosen");
+  state.word=word;
+  const point=word===null?undefined:state.points.get(word);
   plot.selected.replaceChildren();
   for(const {node} of plot.names)node.removeAttribute("visibility");
-  plot.element.querySelectorAll("[data-key-word]").forEach(mark=>mark.classList.toggle("is-chosen",mark.getAttribute("data-key-word")===word));
   if(!point)return;
   const {x,y,row,radius}=point;
-  if(plot.element.querySelector("[data-key-word]")){
+  if(state.poster.size){
     const iv=plot.interval?.(point);if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);}
     return;
   }
@@ -309,9 +324,27 @@ export function highlight(plot: KeyPlot, word: string | null): void {
   plot.selected.append(...ring);
 }
 export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:string)=>void):void{
-  const nearest=(e:PointerEvent)=>{const r=plot.element.getBoundingClientRect(), x=(e.clientX-r.left)*plot.drawing.width/r.width,y=(e.clientY-r.top)*plot.drawing.height/r.height;let best:Point|undefined,d=26**2;
-    for(const p of plot.points){const score=(p.x-x)**2+(p.y-y)**2;if(score<d){best=p;d=score;}}
-    return best;
+  // A pointer cannot select a point outside its 26-unit radius. Index cells
+  // once per drawing and consult only the adjacent cells, preserving original
+  // point order to break exact distance ties.
+  const reach=26,cell=(coordinate:number)=>Math.floor(coordinate/reach);
+  const key=(x:number,y:number)=>`${x},${y}`;
+  const grid=new Map<string,number[]>();
+  plot.points.forEach((point,index)=>{
+    const id=key(cell(point.x),cell(point.y)),bucket=grid.get(id)??[];
+    bucket.push(index);grid.set(id,bucket);
+  });
+  const nearest=(e:PointerEvent)=>{
+    const r=plot.element.getBoundingClientRect(),x=(e.clientX-r.left)*plot.drawing.width/r.width,y=(e.clientY-r.top)*plot.drawing.height/r.height;
+    if(!Number.isFinite(x)||!Number.isFinite(y))return undefined;
+    let best=-1,d=reach**2;
+    for(let cx=cell(x-reach);cx<=cell(x+reach);cx++)for(let cy=cell(y-reach);cy<=cell(y+reach);cy++){
+      for(const index of grid.get(key(cx,cy))??[]){
+        const p=plot.points[index],score=(p.x-x)**2+(p.y-y)**2;
+        if(score<d||(score===d&&best>=0&&index<best)){best=index;d=score;}
+      }
+    }
+    return best<0?undefined:plot.points[best];
   };
   plot.element.addEventListener("pointermove",e=>{const p=nearest(e);highlight(plot,p?.row.word??current());});
   plot.element.addEventListener("pointerleave",()=>highlight(plot,current()));
