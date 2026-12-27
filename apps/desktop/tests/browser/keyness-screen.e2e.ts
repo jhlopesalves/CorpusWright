@@ -4,7 +4,7 @@ import type { KeynessResult } from "../../src/generated/KeynessResult.js";
 import type { KeynessWordResult } from "../../src/generated/KeynessWordResult.js";
 
 const result: KeynessResult = {
-  a:{texts:6,tokens:1400},b:{texts:6,tokens:900},wordsCompared:3,keyWords:3,
+  a:{texts:6,tokens:1400},b:{texts:6,tokens:900},wordsCompared:3,testAvailable:true,keyWords:3,
   rows:["garden","roads","dear"].map((word,i)=>({
     word,a:{occurrences:25+i,texts:5,dp:.25},b:{occurrences:i?4:0,texts:i?3:0,dp:i?.2:null},
     evidence:80-i*10,adjustedP:.001,isKey:true,fittedRateA:.04,fittedRateB:.02,directionDisagreement:false,isStopword:false,log2Ratio:i===1?-2:3,ratio:i?2**(i===1?-2:3):null,

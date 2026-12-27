@@ -71,7 +71,8 @@ pub struct KeynessRow {
     pub a: KeynessSide,
     pub b: KeynessSide,
     pub evidence: f64,
-    pub adjusted_p: f64,
+    /// Absent if the comparison falls outside the calibrated sizes.
+    pub adjusted_p: Option<f64>,
     pub is_key: bool,
     /// Fitted occurrences per token, using the alternative likelihood.
     pub fitted_rate_a: f64,
@@ -98,6 +99,7 @@ pub struct KeynessResult {
     pub a: KeynessGroup,
     pub b: KeynessGroup,
     pub words_compared: usize,
+    pub test_available: bool,
     pub key_words: usize,
     pub rows: Vec<KeynessRow>,
 }
@@ -329,6 +331,15 @@ fn plot_ratio(ca: u64, cb: u64, ta: u64, tb: u64) -> f64 {
 }
 
 /// Compare exact observed cross-products, not a pseudocount or rounded ratio.
+/// Conservative reference for the square root of the likelihood ratio.
+/// The cap is selected on development material; this is not an exact t statistic.
+fn reference_p(evidence: f64, a: usize, b: usize) -> Option<f64> {
+    let smaller = a.min(b);
+    (2..=40)
+        .contains(&smaller)
+        .then(|| parts::student_p(evidence.max(0.0).sqrt(), (smaller - 1).min(19) as f64))
+}
+
 fn opposing_direction(ca: u64, cb: u64, ta: u64, tb: u64, fitted_a: f64, fitted_b: f64) -> bool {
     let observed = (u128::from(ca) * u128::from(tb)).cmp(&(u128::from(cb) * u128::from(ta)));
     matches!(
@@ -353,7 +364,7 @@ fn row(
     let ratio = (ca != 0 && cb != 0).then(|| log2.exp2());
     let estimate = interval
         .as_ref()
-        .and_then(|_| rates.as_ref())
+        .and(rates.as_ref())
         .map(|(a, b)| shrink::Estimate {
             log2_ratio: log2,
             variance: (a.variance + b.variance) / std::f64::consts::LN_2.powi(2),
@@ -364,7 +375,7 @@ fn row(
             a: side_summary(&a, &split.a_lengths, ca, split.a.tokens),
             b: side_summary(&b, &split.b_lengths, cb, split.b.tokens),
             evidence,
-            adjusted_p: 1.0,
+            adjusted_p: None,
             is_key: false,
             fitted_rate_a,
             fitted_rate_b,
@@ -461,15 +472,15 @@ impl KeynessWork {
         let adjusted = model::adjust(
             &rows
                 .iter()
-                .map(|r| model::p_value(r.evidence))
+                .map(|r| reference_p(r.evidence, split.a.texts, split.b.texts).unwrap_or(1.0))
                 .collect::<Vec<_>>(),
         );
         let available = estimates.iter().flatten().copied().collect::<Vec<_>>();
         let mut fitted = shrink::shrink(&available).into_iter();
         let posterior = estimates.iter().map(|v| v.and_then(|_| fitted.next()));
         for ((r, p), s) in rows.iter_mut().zip(adjusted).zip(posterior) {
-            r.adjusted_p = p;
-            r.is_key = p < KEY_THRESHOLD && !r.direction_disagreement;
+            r.adjusted_p = reference_p(0.0, split.a.texts, split.b.texts).map(|_| p);
+            r.is_key = r.adjusted_p.is_some_and(|q| q < KEY_THRESHOLD) && !r.direction_disagreement;
             r.shrunken = s.map(|v| v.mean);
             r.shrunken_low = s.map(|v| v.low);
             r.shrunken_high = s.map(|v| v.high);
@@ -486,6 +497,7 @@ impl KeynessWork {
                 .then_with(|| a.word.cmp(&b.word))
         });
         Ok(Some(KeynessResult {
+            test_available: reference_p(0.0, split.a.texts, split.b.texts).is_some(),
             a: split.a,
             b: split.b,
             words_compared: rows.len(),
@@ -795,6 +807,13 @@ mod tests {
             excluded_ids: vec![],
         }
     }
+    #[test]
+    fn finite_reference_is_capped_and_withholds_untested_larger_sizes() {
+        assert!((reference_p(4.0, 5, 100).unwrap() - 0.11611652351681554).abs() < 1e-12);
+        assert_eq!(reference_p(4.0, 20, 20), reference_p(4.0, 40, 100));
+        assert_eq!(reference_p(4.0, 41, 100), None);
+    }
+
     #[test]
     fn failed_unequal_held_out_regime_is_withheld() {
         assert!(ratio_interval_available(5, 5));
@@ -1307,7 +1326,7 @@ pub fn benchmark_matrix(
     let adjusted = model::adjust(
         &results
             .iter()
-            .map(|(r, _)| model::p_value(r.evidence))
+            .map(|(r, _)| reference_p(r.evidence, split.a.texts, split.b.texts).unwrap_or(1.0))
             .collect::<Vec<_>>(),
     );
     let available = results.iter().filter_map(|(_, v)| *v).collect::<Vec<_>>();
@@ -1322,8 +1341,8 @@ pub fn benchmark_matrix(
         .zip(adjusted)
         .zip(posterior)
         .map(|((((id, w), (mut r, _)), q), p)| {
-            r.adjusted_p = q;
-            r.is_key = q < KEY_THRESHOLD && !r.direction_disagreement;
+            r.adjusted_p = reference_p(0.0, split.a.texts, split.b.texts).map(|_| q);
+            r.is_key = r.adjusted_p.is_some_and(|p| p < KEY_THRESHOLD) && !r.direction_disagreement;
             r.shrunken = p.map(|v| v.mean);
             r.shrunken_low = p.map(|v| v.low);
             r.shrunken_high = p.map(|v| v.high);
@@ -1341,5 +1360,7 @@ pub fn benchmark_matrix(
             json!({"index":id,"row":r,"fitted":diagnostic})
         })
         .collect::<Vec<_>>();
-    Ok(json!({"rows":rows,"a":split.a,"b":split.b}))
+    Ok(
+        json!({"rows":rows,"testAvailable":reference_p(0.0,split.a.texts,split.b.texts).is_some(),"a":split.a,"b":split.b}),
+    )
 }

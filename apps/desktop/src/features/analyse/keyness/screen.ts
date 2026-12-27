@@ -18,7 +18,7 @@ import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interva
 
 const VIEWS: ReadonlyArray<readonly [KeynessView,string]> = [["estimates","Estimates"],["texts","Texts"],["table","Table"],["words","Words"]];
 const METHODS: Record<KeynessView, string> = {
-  estimates:"The occurrences of a word in each text follow a negative binomial distribution, with the tokens of the text as exposure. Evidence is twice the difference of the log likelihoods for one rate per group and one rate for all texts. Key words have adjusted p-values below 0.01 (Benjamini and Hochberg); grey words are the other words compared. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t. A word absent from one group has no ratio and no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words with similar numbers of occurrences, and is kept from widening as occurrences increase. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 on the ratio scale and fitted to words with a defined variance (Stephens 2017). The posterior interval is a normal approximation.",
+  estimates:"The model assumes a negative binomial distribution for the occurrences of a word in each text, with the tokens of the text as exposure. Evidence is twice the difference of the log likelihoods for one rate per group and one rate for all texts. Key words have adjusted p-values below 0.01 (Benjamini and Hochberg) and agreement between fitted and observed directions. Grey words are the other words compared. The likelihood ratio uses the square root and a conservative t reference with degrees of freedom equal to the smaller group size minus one, capped at 19. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t. A word absent from one group has no ratio and no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words with similar numbers of occurrences, and is kept from widening as occurrences increase. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 on the ratio scale and fitted to words with a defined variance (Stephens 2017). The posterior interval is a normal approximation.",
   texts:"Each point gives the share of texts containing the word in each group. The small figures show its occurrences in every text. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t.",
   table:CAPTIONS.table+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). Words with fewer than 20 occurrences or in fewer than five texts are left out. The method finds differences between the texts collected and does not explain them.",
   words:CAPTIONS.words+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). A word absent from one group has no ratio and no interval.",
@@ -296,6 +296,7 @@ export class KeynessPage {
       else this.#caption.textContent=`${CAPTIONS.words} ${whole(this.#plot.points.length)} of ${whole(r.keyWords)} key words, those with most evidence.`;
     }
     if(rows.some(r=>r.ratio!==null&&r.low===null))this.#caption.textContent+=" Intervals require five texts on each side, or ten on the smaller side when the larger has at least three times as many. Zero variation and occurrences confined to one text also give no interval.";
+    if(!r.testAvailable)this.#caption.textContent+=" The test is unavailable when both groups contain more than 40 texts. Counts and ratios remain available.";
     if(this.#chanceMessage)this.#caption.textContent+=` ${this.#chanceMessage}`;
     const hidden=Math.max(0,r.keyWords-this.#keys().length);
     if(hidden)this.#caption.textContent+=` ${whole(hidden)} key words hidden.`;
@@ -340,7 +341,7 @@ export class KeynessPage {
     return html("div",{class:"key-pages"},prev,html("span",{},`${this.#page+1} of ${pages}`),next);
   }
   #table():HTMLElement{
-    const rows=this.#sorted(this.#allWords?this.#rows():this.#rows().filter(r=>r.isKey||r.directionDisagreement)),r=this.#result!,head=(key:Sort,name:string,attrs:Record<string,string|number>={})=>html("th",{...attrs,"aria-sort":this.#order===key?(this.#ascending?"ascending":"descending"):null},button("key-head",name,()=>{this.#ascending=this.#order===key?!this.#ascending:false;this.#order=key;this.#page=0;this.#render();}));
+    const rows=this.#sorted(this.#allWords||!this.#result!.testAvailable?this.#rows():this.#rows().filter(r=>r.isKey||r.directionDisagreement)),r=this.#result!,head=(key:Sort,name:string,attrs:Record<string,string|number>={})=>html("th",{...attrs,"aria-sort":this.#order===key?(this.#ascending?"ascending":"descending"):null},button("key-head",name,()=>{this.#ascending=this.#order===key?!this.#ascending:false;this.#order=key;this.#page=0;this.#render();}));
     const fixed=(name:string)=>html("th",{rowspan:2},name);
     const withRate=this.#rate!=="none",columnsPerGroup=withRate?4:3;
     const top=html("tr",{},fixed("Word"),fixed("More in"),head("ratio","Ratio",{rowspan:2}),fixed("95% interval"),head("shrunk","Shrunken",{rowspan:2}),head("evidence","Evidence",{rowspan:2}),fixed("Adjusted p-value"),html("th",{colspan:columnsPerGroup,class:"a"},this.#labels()[0]),html("th",{colspan:columnsPerGroup,class:"b"},this.#labels()[1]));
@@ -348,7 +349,7 @@ export class KeynessPage {
     const cell=(n:string,cls?:string)=>html("td",{class:cls},n);
     this.#clampPage(rows.length);
     const body=html("tbody",{},...rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>html("tr",{"data-key-row":row.word,"aria-selected":String(row.word===this.#chosen)},
-      html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word)),row.directionDisagreement?html("small",{},"Directions disagree"):null),cell(side(row)==="neutral"?"":this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(row.shrunken===null?"Not available":times(row.shrunken)),cell(whole(row.evidence)),cell(row.adjustedP.toPrecision(3)),
+      html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word)),row.directionDisagreement?html("small",{},"Directions disagree"):null),cell(side(row)==="neutral"?"":this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(row.shrunken===null?"Not available":times(row.shrunken)),cell(whole(row.evidence)),cell(row.adjustedP===null?"Not tested":row.adjustedP.toPrecision(3)),
       cell(whole(row.a.occurrences)),withRate?cell(rate(proportional(row.a.occurrences,r.a.tokens,Number(this.#rate)))):null,cell(`${whole(row.a.texts)} (${Math.round(100*row.a.texts/r.a.texts)}%)`),cell(decimal(row.a.dp)),
       cell(whole(row.b.occurrences)),withRate?cell(rate(proportional(row.b.occurrences,r.b.tokens,Number(this.#rate)))):null,cell(`${whole(row.b.texts)} (${Math.round(100*row.b.texts/r.b.texts)}%)`),cell(decimal(row.b.dp)))));
     const all=tick("Show all words",this.#allWords,value=>{this.#allWords=value;this.#page=0;this.#render();});
@@ -356,7 +357,7 @@ export class KeynessPage {
       rows.length?this.#pagination(rows.length):html("p",{},"No word reaches the evidence required."));
   }
   #list():HTMLElement{
-    const keys=this.#keys(),rows=keys.filter(r=>side(r)===this.#listSide);
+    const keys=this.#result!.testAvailable?this.#keys():this.#rows(),rows=keys.filter(r=>side(r)===this.#listSide);
     if(this.#listOrder==="ratio")rows.sort((a,b)=>Math.abs(b.log2Ratio)-Math.abs(a.log2Ratio)||b.evidence-a.evidence);
     if(this.#listOrder==="frequency")rows.sort((a,b)=>b[this.#listSide].occurrences-a[this.#listSide].occurrences||b.evidence-a.evidence);
     const bar=segments("More in",(["a","b"] as const).map((s,i)=>[s,`More in ${this.#labels()[i]} (${whole(keys.filter(r=>side(r)===s).length)})`] as const),this.#listSide,s=>{this.#listSide=s;this.#page=0;this.#render();});

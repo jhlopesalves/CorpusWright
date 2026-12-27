@@ -346,6 +346,15 @@ try {
         await page.locator("#own-folder").setInputFiles(localDirectory);
         await opened(page);
         const k=frame(page);
+        const checkFullShuffles=async()=>{
+          const caption=k.locator(".key-caption").filter({hasText:"In 10 full comparisons of shuffled texts"});
+          await caption.waitFor({timeout:120000});
+          const match=(await caption.innerText()).match(/numbers of key words were ([\d, ]+) \(([^)]+) on average\)/);
+          assert.ok(match,"The caption names the ten full comparisons and lists their counts");
+          const counts=match[1].split(", ").map(value=>Number(value.replaceAll(",","")));
+          assert.equal(counts.length,10);
+          assert.ok(counts.every(value=>Number.isInteger(value)&&value>=0));
+        };
         await k.getByRole("button",{name:"Compare subcorpora",exact:true}).click();
         await k.locator(".key-caption").filter({hasText:/key words among/}).waitFor({timeout:120000});
         await k.locator(".key-tools").getByRole("button",{name:"Table",exact:true}).click();
@@ -354,15 +363,15 @@ try {
         await k.locator("tr[data-key-row]").first().locator("button").click();
         await k.locator(".key-summary h2").filter({hasText:word}).waitFor();
         await k.locator(".key-tools").getByRole("button",{name:"Estimates",exact:true}).click();
-        await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
+        await checkFullShuffles();
         // Change the groups and view, then restore the previous comparison.
         const old=page.url();
         await k.getByRole("combobox",{name:"Group",exact:true}).selectOption({label:"b"});
-        await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
+        await checkFullShuffles();
         await page.waitForURL(url=>url.href!==old);
         await page.goBack();
         await k.getByRole("combobox",{name:"Group",exact:true}).locator("option:checked").filter({hasText:/^a$/}).waitFor({state:"attached"});
-        await k.locator(".key-caption").filter({hasText:"In 10 shuffles"}).waitFor({timeout:120000});
+        await checkFullShuffles();
         // The texts of the visitor have no annotation in the Playground.
         await k.getByRole("tab",{name:"Key parts of speech",exact:true}).click();
         await k.getByText("Lemmas and parts of speech are available in the desktop application.").waitFor();

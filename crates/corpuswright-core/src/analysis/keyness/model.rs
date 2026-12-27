@@ -190,6 +190,7 @@ pub(super) fn baseline(all: &Exposure<'_>, cells: &[Cell], total: u64) -> Baseli
 }
 
 /// Maximise the alternative using the same fixed dispersion grid.
+#[cfg(test)]
 pub(super) fn alternative_evidence(
     baseline: &Baseline,
     exposures: [&Exposure<'_>; 2],
@@ -222,6 +223,7 @@ pub(super) fn evidence(
 
 /// Chi-squared survival function for one degree of freedom, Q(1/2, evidence/2).
 /// A power series near zero and continued fraction in the tail avoid subtracting tiny p-values.
+#[cfg(test)]
 pub(super) fn p_value(evidence: f64) -> f64 {
     let x = evidence / 2.0;
     if x <= 0.0 {

@@ -1,6 +1,10 @@
 import type { KeynessSide } from "./KeynessSide.js";
 
-export type KeynessRow = { word: string, a: KeynessSide, b: KeynessSide, evidence: number, adjustedP: number, isKey: boolean,
+export type KeynessRow = { word: string, a: KeynessSide, b: KeynessSide, evidence: number,
+/**
+ * Absent if the comparison falls outside the calibrated sizes.
+ */
+adjustedP: number | null, isKey: boolean,
 /**
  * Fitted occurrences per token, using the alternative likelihood.
  */

@@ -17,7 +17,7 @@ const word = (name: string, isKey: boolean) => ({
   word: name, fittedRateA: 0.04, fittedRateB: 0.02, directionDisagreement: false, a: side, b: side, evidence: 20, adjustedP: 0.001, isKey, isStopword: false, log2Ratio: 1, ratio: 2, low: 1.5, high: 3,
   shrunken: 1, shrunkenLow: 0.5, shrunkenHigh: 1.5,
 });
-const words: KeynessResult = { a: { texts: 3, tokens: 600 }, b: { texts: 3, tokens: 500 }, wordsCompared: 2, keyWords: 1, rows: [word("she", true), word("it", false)] };
+const words: KeynessResult = { a: { texts: 3, tokens: 600 }, b: { texts: 3, tokens: 500 }, wordsCompared: 2, testAvailable: true, keyWords: 1, rows: [word("she", true), word("it", false)] };
 const parts: KeynessPartsResult = {
   a: { texts: 3, tokens: 610, longestShare: 0.5 }, b: { texts: 3, tokens: 505, longestShare: 0.3 }, compared: 2,
   rows: [

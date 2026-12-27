@@ -1,6 +1,9 @@
 //! Deterministic permutations of complete texts.
 
-use super::{KEY_THRESHOLD, KeynessQuery, Prepared, Split, Word, model, plot_ratio};
+use super::{
+    KEY_THRESHOLD, KeynessQuery, Prepared, Split, Word, model, opposing_direction, plot_ratio,
+    reference_p,
+};
 use crate::CancellationToken;
 use crate::analysis::AnalysisCorpus;
 use serde::{Deserialize, Serialize};
@@ -135,7 +138,7 @@ fn band(rate: f64) -> Option<usize> {
     Some((((rate / 4.0).log10() / 4.0 * BANDS as f64).floor() as usize).min(BANDS - 1))
 }
 
-fn shuffled_evidence(word: &Word, split: &Split<'_>, base: &model::Baseline) -> f64 {
+fn shuffled_evidence(word: &Word, split: &Split<'_>, base: &model::Baseline) -> (f64, bool) {
     let (a, b, ca, cb) = split.partition(word);
     let exposures = [
         &model::Exposure {
@@ -147,12 +150,11 @@ fn shuffled_evidence(word: &Word, split: &Split<'_>, base: &model::Baseline) -> 
             total: split.b.tokens as f64,
         },
     ];
-    model::p_value(model::alternative_evidence(
-        base,
-        exposures,
-        [&a, &b],
-        [ca, cb],
-    ))
+    let (evidence, ra, rb, _) = model::fitted_rates(base, exposures, [&a, &b], [ca, cb]);
+    (
+        reference_p(evidence, split.a.texts, split.b.texts).unwrap_or(1.0),
+        opposing_direction(ca, cb, split.a.tokens, split.b.tokens, ra, rb),
+    )
 }
 
 /// Check the exact ratio-buffer size before allocating. Bands with fewer than
@@ -193,7 +195,8 @@ pub struct KeynessChanceWork {
     false_keys: Vec<usize>,
     fitted: Vec<model::Baseline>,
     assignment: Vec<bool>,
-    p: Vec<f64>,
+    p: Vec<(f64, bool)>,
+    test_available: bool,
     iteration: usize,
     offset: usize,
 }
@@ -223,6 +226,7 @@ impl KeynessChanceWork {
             values.try_reserve_exact(capacity).map_err(|_| "Chance area unavailable: the ratio buffers could not be allocated. Observed results remain available.".to_string())?;
         }
         let capacity = prepared.words.len();
+        let test_available = reference_p(0.0, na, prepared.ids.len() - na).is_some();
         Ok(Self {
             prepared,
             deal,
@@ -233,6 +237,7 @@ impl KeynessChanceWork {
             fitted: Vec::with_capacity(capacity),
             assignment: Vec::new(),
             p: Vec::with_capacity(capacity),
+            test_available,
             iteration: 0,
             offset: 0,
         })
@@ -252,7 +257,7 @@ impl KeynessChanceWork {
         }
         let words = &self.prepared.words;
         let limit = limit.max(1);
-        if self.fitted.len() < words.len() {
+        if self.test_available && self.fitted.len() < words.len() {
             let start = self.fitted.len();
             let end = start.saturating_add(limit).min(words.len());
             let all = model::Exposure::new(&self.prepared.lengths);
@@ -296,7 +301,7 @@ impl KeynessChanceWork {
                     .push(plot_ratio(ca, word.total - ca, split.a.tokens, split.b.tokens).abs());
             }
         }
-        if self.iteration < WHOLE_TESTS {
+        if self.test_available && self.iteration < WHOLE_TESTS {
             let evaluate = |(word, base): (&Word, &model::Baseline)| {
                 if cancel.is_cancelled() {
                     Err("Key words request was cancelled.".to_string())
@@ -323,11 +328,12 @@ impl KeynessChanceWork {
         }
         self.offset = end;
         if end == words.len() {
-            if self.iteration < WHOLE_TESTS {
+            if self.test_available && self.iteration < WHOLE_TESTS {
                 self.false_keys.push(
-                    model::adjust(&self.p)
+                    model::adjust(&self.p.iter().map(|&(p, _)| p).collect::<Vec<_>>())
                         .iter()
-                        .filter(|&&p| p < KEY_THRESHOLD)
+                        .zip(&self.p)
+                        .filter(|(p, (_, opposed))| **p < KEY_THRESHOLD && !opposed)
                         .count(),
                 );
                 self.p.clear();
@@ -347,7 +353,7 @@ impl KeynessChanceWork {
 
     /// Whole-model fits are expensive; subsequent shuffles only compute ratios.
     pub fn browser_batch(&self) -> usize {
-        if self.iteration < WHOLE_TESTS {
+        if self.test_available && self.iteration < WHOLE_TESTS {
             256
         } else {
             usize::MAX
