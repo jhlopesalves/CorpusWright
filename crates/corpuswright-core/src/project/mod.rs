@@ -3,9 +3,12 @@
 //! Project source IDs, manifest versions, and ordering are stable storage contracts shared by
 //! import, preparation, preview, and analysis orchestration.
 
+pub mod exclusions;
+pub mod intake;
 pub mod manifest;
 pub mod settings;
 pub mod sources;
+pub mod suspension;
 
 use crate::text::language::ProjectLanguage;
 use serde::{Deserialize, Serialize};
