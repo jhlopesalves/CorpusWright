@@ -8,7 +8,6 @@ use crate::support::hash::sha256_hex;
 use crate::text::speaker_labels::{SPEAKER_RULE_VERSION, SpeakerLabel};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
@@ -265,7 +264,7 @@ pub fn exclusions_path(root: &Path) -> PathBuf {
 /// Read and validate the complete file. Missing files are permitted only for projects without exclusions.
 pub fn load_exclusions(root: &Path, required: bool) -> Result<PreparationExclusionSet, String> {
     let path = exclusions_path(root);
-    let bytes = match std::fs::read(&path) {
+    let bytes = match crate::support::fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound && !required => {
             return Ok(PreparationExclusionSet::default());
@@ -290,67 +289,7 @@ pub fn load_exclusions(root: &Path, required: bool) -> Result<PreparationExclusi
 
 /// Write the new bytes next to the destination; a failed write never truncates the previous file.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    atomic_write_with(path, |file| file.write_all(bytes))
-}
-
-fn atomic_write_with(
-    path: &Path,
-    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
-) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| "Preparation metadata has no parent directory.".to_string())?;
-    std::fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create preparation metadata folder: {error}"))?;
-    let mut temp = staged_file(path, parent)
-        .map_err(|error| format!("Could not stage preparation metadata: {error}"))?;
-    write(temp.as_file_mut())
-        .and_then(|_| temp.as_file().sync_all())
-        .map_err(|error| format!("Could not write preparation metadata: {error}"))?;
-    replace_file(temp, path)
-        .map_err(|error| format!("Could not replace preparation metadata: {error}"))
-}
-
-/// Windows can refuse to replace a file that another reader has open, such as the
-/// interface or an antivirus. Reading takes a moment, so the replacement is tried again.
-fn replace_file(mut temp: tempfile::NamedTempFile, path: &Path) -> std::io::Result<()> {
-    const WINDOWS_SHARING_VIOLATION: i32 = 32;
-    for wait in [10, 20, 40, 80, 160] {
-        match temp.persist(path) {
-            Ok(_) => return Ok(()),
-            Err(refused)
-                if cfg!(windows)
-                    && (refused.error.kind() == std::io::ErrorKind::PermissionDenied
-                        || refused.error.raw_os_error() == Some(WINDOWS_SHARING_VIOLATION)) =>
-            {
-                temp = refused.file;
-                std::thread::sleep(std::time::Duration::from_millis(wait));
-            }
-            Err(refused) => return Err(refused.error),
-        }
-    }
-    temp.persist(path)
-        .map(drop)
-        .map_err(|refused| refused.error)
-}
-
-/// Temporary files are private to their owner. The new file must keep the access of
-/// the one it replaces, or of any other new file, so that shared projects stay shared.
-#[cfg(unix)]
-fn staged_file(path: &Path, parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
-    use std::os::unix::fs::PermissionsExt;
-    let temp = tempfile::Builder::new()
-        .permissions(std::fs::Permissions::from_mode(0o666))
-        .tempfile_in(parent)?;
-    if let Ok(present) = std::fs::metadata(path) {
-        temp.as_file().set_permissions(present.permissions())?;
-    }
-    Ok(temp)
-}
-
-#[cfg(not(unix))]
-fn staged_file(_path: &Path, parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
-    tempfile::NamedTempFile::new_in(parent)
+    crate::support::fs::atomic_write(path, bytes)
 }
 
 pub fn save_exclusions(root: &Path, set: &PreparationExclusionSet) -> Result<(), String> {
@@ -500,16 +439,17 @@ pub fn resolve_exclusions(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use std::io::Write;
     #[test]
     fn interruption_during_staged_write_keeps_previous_bytes() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("exclusions.json");
         let old = b"previous decision set";
         atomic_write(&path, old).unwrap();
-        let result = atomic_write_with(&path, |file| {
+        let result = crate::support::fs::atomic_write_with(&path, |file| {
             file.write_all(b"part of new decision set")?;
             Err(std::io::Error::other("interrupted"))
         });

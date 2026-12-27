@@ -6,10 +6,10 @@
 use crate::corpus::preview::FilePreview;
 use crate::preparation::cleaning::{PdfOcrQuality, PdfTextSource};
 use crate::sources::pdf::audit::{PdfAuditQuality, PdfAuditSuggestedProfile, audit_pdf_files};
+use crate::support::fs;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -537,7 +537,7 @@ pub fn load_project_source_manifest(
     project_root: impl AsRef<Path>,
 ) -> Result<ProjectSourceManifest, String> {
     let manifest_path = source_manifest_path(project_root);
-    if !manifest_path.exists() {
+    if !fs::exists(&manifest_path) {
         return Ok(ProjectSourceManifest::default());
     }
 
@@ -941,13 +941,13 @@ pub fn preflight_project_source(source: &mut ProjectSource) {
     source.kind = kind_for_path(&source.path);
     source.last_checked_at = Some(current_timestamp());
 
-    if !source.path.exists() {
+    if !fs::exists(&source.path) {
         source.extraction_route = default_extraction_route_for_kind(source.kind);
         set_source_status(source, ProjectSourceStatus::Failed, &["missing_file"]);
         return;
     }
 
-    if !source.path.is_file() {
+    if !fs::is_file(&source.path) {
         source.extraction_route = ProjectSourceExtractionRoute::Unsupported;
         set_source_status(
             source,
@@ -967,7 +967,7 @@ pub fn preflight_project_source(source: &mut ProjectSource) {
         return;
     }
 
-    match fs::File::open(&source.path) {
+    match fs::can_open_read(&source.path) {
         Ok(_) => {}
         Err(error) if error.kind() == ErrorKind::PermissionDenied => {
             source.extraction_route = default_extraction_route_for_kind(source.kind);
@@ -1390,11 +1390,11 @@ fn append_reason_code_once(reason_codes: &mut Vec<String>, reason_code: &str) {
 }
 
 fn current_timestamp() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    crate::support::now_rfc3339()
 }
 
 fn canonical_or_original(path: PathBuf) -> PathBuf {
-    path.canonicalize().unwrap_or(path)
+    fs::canonicalize_or_original(path)
 }
 
 fn source_path_for_storage(project_root: &Path, source_path: &Path) -> PathBuf {
@@ -1428,6 +1428,7 @@ fn extension_for_path(path: impl AsRef<Path>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use tempfile::tempdir;
 
     fn source_for_test(path: PathBuf, kind: ProjectSourceKind) -> ProjectSource {
