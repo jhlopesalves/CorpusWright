@@ -70,7 +70,7 @@ fn naive_collocations_for(
     query: &ConcordanceCollocationQuery,
 ) -> Result<ConcordanceCollocationResult, ConcordanceError> {
     let tokenization_config = TokenizationConfig::default();
-    let (signature, query_keys, query_key_set) =
+    let (signature, query_keys) =
         resolve_concordance_collocation_aggregation(query, &tokenization_config)?;
     let selected_document_ids = selected_concordance_document_ids(documents, &query.selection);
     let span = concordance_collocation_span(query.span);
@@ -102,7 +102,6 @@ fn naive_collocations_for(
         f_node += occurrences.len() as u64;
 
         for (index, key) in keys.iter().enumerate() {
-            *collocate_frequencies.entry(key.clone()).or_default() += 1;
             if occurrences
                 .iter()
                 .any(|(start, end)| (*start..*end).contains(&index))
@@ -110,6 +109,7 @@ fn naive_collocations_for(
                 continue;
             }
             n += 1;
+            *collocate_frequencies.entry(key.clone()).or_default() += 1;
             let left = occurrences
                 .iter()
                 .filter(|(start, _)| sees_left && *start > index)
@@ -130,9 +130,6 @@ fn naive_collocations_for(
                 continue;
             };
             r1 += 1;
-            if query_key_set.contains(key) {
-                continue;
-            }
             let counts = candidate_counts.entry(key.clone()).or_default();
             counts.o11 += 1;
             if distance <= 5 {
@@ -1978,5 +1975,42 @@ fn at_most_two_thousand_collocates_are_returned() {
         query.limit = limit;
         let result = collocations_for(&documents, query.clone()).unwrap();
         assert_eq!(result.rows.len(), rows);
+    }
+}
+
+#[test]
+fn a_query_component_outside_the_node_has_the_correct_marginal() {
+    let documents = vec![concordance_document(
+        0,
+        "example.txt",
+        "sort of out of place distant of",
+    )];
+    let mut query = collocation_query("sort of");
+    query.span = 2;
+    query.min_cooccurrence = 1;
+    query.min_collocate_frequency = 1;
+    query.hide_stopwords = false;
+    let config = TokenizationConfig::default();
+    for backend in [ConcordanceBackend::Scan, ConcordanceBackend::Index] {
+        let mut context = ConcordanceSearchContext::default();
+        let aggregate = aggregate_concordance_collocations_documents_routed(
+            &documents,
+            &query,
+            &config,
+            &mut context,
+            backend,
+            &SurfaceIndexCancellationToken::default(),
+        )
+        .unwrap();
+        let result = query_concordance_collocations_from_aggregate(&aggregate.aggregate, &query);
+        assert_eq!(result.n, 5);
+        assert_eq!(result.r1, 2);
+        let of = result
+            .rows
+            .iter()
+            .find(|r| r.surface == "of")
+            .expect("of outside the node is eligible");
+        assert_eq!(of.o11, 1);
+        assert_eq!(of.collocate_frequency, 2);
     }
 }
