@@ -48,6 +48,7 @@ criterion = "Measured, no pass threshold."
 question = "How does each isolated kind and degree of damage affect OCR?"
 truth = "constructed"
 materials = "30 clean digital texts, ten per language, synthetic pages."
+selection = "The first generated batch contained an empty tenth page in English and French because each blind sheet had fewer than 28 unique sentences. Before comparing damage levels, move the third sentence of the first generated page into the empty tenth page, retaining the other eight pages. Preserve the original raw rows separately and rerun both changed pages on the unchanged baseline. Portuguese is unchanged."
 unit = "source text"
 sizes = [30]
 resolution = [300, 225, 150, 100, 75]
