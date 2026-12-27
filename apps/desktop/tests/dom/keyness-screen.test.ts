@@ -229,3 +229,15 @@ it("keeps the test's key-word total and clamps the page after hiding words",asyn
   expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("40 key words hidden");
   expect(asked("query_keyness_command")).toHaveLength(tests);
 });
+
+it("allows a failed comparison to be retried without changing its question",async()=>{
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>{throw new Error("comparison failed");});
+  open();await settle();
+  expect(host.textContent).toContain("comparison failed");
+  expect(asked("query_keyness_command")).toHaveLength(1);
+  click("Try again");await settle();
+  expect(asked("query_keyness_command")).toHaveLength(2);
+  expect(chosen()).toBe("garden");
+  expect(host.textContent).not.toContain("comparison failed");
+  open();await settle();expect(asked("query_keyness_command")).toHaveLength(2);
+});

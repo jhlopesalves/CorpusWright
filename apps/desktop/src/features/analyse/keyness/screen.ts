@@ -87,6 +87,7 @@ export class KeynessPage {
   #details=new Map<string,KeynessWordResult>();
   #revision=0;#wordRevision=0;#listRevision=0;
   #queryKey="";
+  #comparisonState:"idle"|"pending"|"done"|"failed"="idle";
   #active=false;
   #plot:KeyPlot|null=null;
   #page=0;#order:Sort="evidence";#ascending=false;#listSide:"a"|"b"="a";
@@ -173,7 +174,7 @@ export class KeynessPage {
     this.#menus();this.#versus.hidden=!a;
     const query=a?{a:selected(a.ids),b:b?selected(b.ids):null,tokenClass:this.#include,language:this.#build.language}:null;
     const key=JSON.stringify([query,this.#total]);
-    if(key===this.#queryKey){
+    if(key===this.#queryKey&&this.#comparisonState!=="failed"){
       if(restoring&&this.#result){
         const shown=this.#rows();
         if(!shown.some(row=>row.word===this.#chosen))this.#chosen=(shown.find(row=>row.isKey)??shown[0])?.word??null;
@@ -185,19 +186,20 @@ export class KeynessPage {
     this.#comparison=query;this.#result=null;this.#chance=null;this.#word=null;this.#lines=[];this.#details.clear();this.#page=0;
     this.#message=!a?NO_GROUPS:a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
     const valid=!!query&&a!.ids.length>=2&&(b?b.ids.length:this.#total-a!.ids.length)>=2;
+    this.#comparisonState=valid?"pending":"idle";
     this.#render();const cancelled=cancelKeyness().catch(()=>{});
     if(!valid){this.#announce(restoring);return;}
     this.#announce(restoring);
     void cancelled.then(()=>revision===this.#revision?this.#build.ask(()=>queryKeyness(query!,this.#build.config)):Promise.reject(new Error("Comparison replaced"))).then(result=>{
       if(revision!==this.#revision)return;
-      this.#result=result;this.#message="";this.#answered?.();
+      this.#comparisonState="done";this.#result=result;this.#message="";this.#answered?.();
       const shown=this.#rows(), first=shown.find(r=>r.isKey)??shown[0];
       if(!shown.some(r=>r.word===this.#chosen))this.#chosen=first?.word??null;
       this.#render();this.#announce(true);this.#readWord();
       void this.#build.ask(()=>queryKeynessChance(query!,this.#build.config)).then(chance=>{
         if(revision===this.#revision){this.#chance=chance;this.#render();}
       },error=>{if(revision===this.#revision){this.#message=String(error);this.#render();}});
-    },error=>{if(revision===this.#revision){this.#message=String(error);this.#render();}});
+    },error=>{if(revision===this.#revision){this.#comparisonState="failed";this.#message=String(error);this.#render();}});
   }
   #rows():KeynessRow[]{return this.#result?.rows.filter(r=>!this.#hide||!r.isStopword)??[];}
   #keys():KeynessRow[]{return this.#rows().filter(r=>r.isKey);}
@@ -253,7 +255,9 @@ export class KeynessPage {
       const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
       if(this.#comparison&&a&&a.tokens>0)this.#legend.append(...[[a.tokens,a.ids.length],b?[b.tokens,b.ids.length]:[this.#tokens-a.tokens,this.#total-a.ids.length]]
         .map(([tokens,count],i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(tokens)} tokens in ${whole(count)} texts`)));
-      this.#legend.append(html("p",{class:"key-wait"},this.#message));this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
+      this.#legend.append(html("p",{class:"key-wait"},this.#message));
+      if(this.#comparisonState==="failed")this.#legend.append(button("key-link","Try again",()=>this.#ask()));
+      this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
     this.#tools.hidden=false;
     this.#legend.append(...([r.a,r.b] as const).map((g,i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(g.tokens)} tokens in ${whole(g.texts)} texts`)));
     if(this.#message)this.#legend.append(html("p",{role:"status"},this.#message));
