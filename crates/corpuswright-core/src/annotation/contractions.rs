@@ -5,7 +5,7 @@
 //! is therefore given to the model in its parts, and every part receives its lemma and its part of
 //! speech. The token itself does not change.
 
-use super::UniversalPos;
+use super::{AnnotatedToken, UniversalPos};
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -138,7 +138,6 @@ fn from_table(table: &Table, surface: &str) -> Option<Vec<String>> {
 }
 
 /// Surfaces for which both whole and expanded readings are plausible.
-#[cfg(feature = "benchmark")]
 pub(super) fn ambiguous(language: &str, surface: &str) -> bool {
     match language {
         "pt" => matches!(
@@ -150,23 +149,120 @@ pub(super) fn ambiguous(language: &str, surface: &str) -> bool {
     }
 }
 
-/// Three contractions are spelt as another word, and the neighbour tells them apart. Before a verb,
-/// *nos* is a pronoun (*nos disse*) and *consigo* a verb (*consigo dormir*); elsewhere they are
-/// *em* + *os* and *com* + *si*. *Des* is an article after a verb, a preposition or a pause (*voir
-/// des amis*), and *de* + *les* elsewhere.
-pub(super) fn is_another_word(
+/// Resolve competing readings using evidence from the whole and expanded
+/// sentence. The rules were compared on Bosque and Sequoia training and
+/// development material; uncertain forms retain their whole surface reading.
+pub(super) fn should_split(
     language: &str,
     surface: &str,
-    previous: Option<UniversalPos>,
-    next: Option<UniversalPos>,
+    index: usize,
+    whole: &[AnnotatedToken],
+    split: &[AnnotatedToken],
 ) -> bool {
-    use UniversalPos::{Adp, Aux, Punct, Sconj, Verb};
-    match language {
-        "pt" if surface.eq_ignore_ascii_case("nos") || surface.eq_ignore_ascii_case("consigo") => {
-            matches!(next, Some(Verb | Aux))
+    use UniversalPos::{Adj, Adp, Aux, Cconj, Det, Noun, Num, Pron, Propn, Verb};
+    let form = surface.to_lowercase();
+    let previous = index.checked_sub(1);
+    let wp = previous.and_then(|i| whole.get(i));
+    let sp = previous.and_then(|i| split.get(i));
+    let wn = whole.get(index + 1);
+    let sn = split.get(index + 1);
+    let w = &whole[index];
+    let s = &split[index];
+    let pos = |token: Option<&AnnotatedToken>| token.map(|t| t.upos);
+    let wp_pos = pos(wp);
+    let sp_pos = pos(sp);
+    let wn_pos = pos(wn);
+    let sn_pos = pos(sn);
+    let wp_lemma = wp.map(|t| t.lemma.to_lowercase()).unwrap_or_default();
+    let sp_lemma = sp.map(|t| t.lemma.to_lowercase()).unwrap_or_default();
+    let verb = |p: Option<UniversalPos>| matches!(p, Some(Verb | Aux));
+    let nominal =
+        |p: Option<UniversalPos>| matches!(p, Some(Noun | Propn | Adj | Det | Num | Pron));
+    if s.upos != Adp || s.further_parts.is_empty() {
+        return false;
+    }
+    match (language, form.as_str()) {
+        ("pt", "pelo" | "pela" | "pelos" | "pelas") => {
+            // A determiner plus a whole noun/verb and a spurious split pronoun
+            // is evidence for the lexical reading, as in o pelo do gato.
+            !(wp_pos == Some(Det)
+                && matches!(w.upos, Noun | Verb | Propn)
+                && s.further_parts.last().is_some_and(|part| part.upos == Pron))
         }
-        "fr" if surface.eq_ignore_ascii_case("des") => {
-            matches!(previous, None | Some(Verb | Aux | Adp | Punct | Sconj))
+        ("pt", "consigo") => verb(wp_pos) && verb(sp_pos) && !verb(wn_pos) && !verb(sn_pos),
+        ("pt", "nos") => {
+            if verb(sn_pos) {
+                return false;
+            }
+            // The expanded reading can itself make the following verb look
+            // like a noun, particularly following a subject or linker.
+            !(w.upos == Pron
+                && verb(wn_pos)
+                && sn_pos == Some(Noun)
+                && (matches!(wp_pos, Some(Pron | Adp))
+                    || matches!(wp_lemma.as_str(), "não" | "já" | "quando" | "que")))
+        }
+        ("fr", "du" | "des") => {
+            let de_governor = |lemma: &str| {
+                matches!(
+                    lemma,
+                    "parler"
+                        | "venir"
+                        | "provenir"
+                        | "dépendre"
+                        | "disposer"
+                        | "souvenir"
+                        | "sortir"
+                        | "partir"
+                        | "résulter"
+                        | "émaner"
+                        | "dessaisir"
+                        | "désaisir"
+                        | "informer"
+                        | "lors"
+                        | "autour"
+                        | "proche"
+                        | "près"
+                        | "loin"
+                        | "besoin"
+                        | "beaucoup"
+                )
+            };
+            if de_governor(&wp_lemma) || de_governor(&sp_lemma) {
+                return true;
+            }
+            let transitive = matches!(
+                wp_lemma.as_str(),
+                "boire"
+                    | "manger"
+                    | "inclure"
+                    | "présenter"
+                    | "administrer"
+                    | "recevoir"
+                    | "avoir"
+                    | "attendre"
+                    | "utiliser"
+                    | "fournir"
+                    | "subir"
+                    | "donner"
+                    | "prévenir"
+                    | "conduire"
+                    | "prendre"
+            );
+            if transitive
+                && (verb(wp_pos) || verb(sp_pos) || matches!(wp_lemma.as_str(), "boire" | "manger"))
+            {
+                return false;
+            }
+            if form == "du" {
+                // The contracted reading predominates even following verbs;
+                // coordinated partitives are less certain.
+                !(wp_pos == Some(Cconj) && sp_pos == Some(Cconj))
+            } else {
+                // A nominal reading of the preceding word supports a de
+                // complement; a verb or preposition alone does not settle it.
+                nominal(wp_pos) || nominal(sp_pos)
+            }
         }
         _ => false,
     }
@@ -247,17 +343,5 @@ mod tests {
     #[test]
     fn another_language_is_left_as_it_is() {
         assert_eq!(parts("es", "del"), None);
-    }
-
-    #[test]
-    fn the_neighbour_settles_forms_with_two_readings() {
-        use UniversalPos::{Adp, Noun, Verb};
-        assert!(is_another_word("pt", "nos", None, Some(Verb)));
-        assert!(!is_another_word("pt", "Nos", None, Some(Noun)));
-        assert!(is_another_word("fr", "Des", None, Some(Noun)));
-        assert!(is_another_word("fr", "des", Some(Adp), Some(Noun)));
-        assert!(!is_another_word("fr", "des", Some(Noun), Some(Noun)));
-        assert!(is_another_word("pt", "consigo", None, Some(Verb)));
-        assert!(!is_another_word("pt", "do", None, Some(Verb)));
     }
 }
