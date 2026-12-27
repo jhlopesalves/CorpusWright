@@ -1,6 +1,9 @@
 schema = 1
 method = "jackknife"
-minimum_texts = 50
+minimum_rate_texts = 20
+minimum_ratio_texts = 50
 maximum_occurrence_share = 1.0
 partial_overlap = "withhold"
-reason = "All 20 rate and ratio cells at 50 and 200 texts meet the unchanged 93–97% criterion. Candidate 20 fails the concentrated disjoint ratio (97.7%). Candidate 10 fails concentrated same and disjoint ratios. Size 40 was not measured by M3, so 50 is the smallest tested passing lower limit. A genuine zero deletion variance and a single text holding all occurrences are undefined."
+rate_reason = "All synthetic rate cells at 10 and 20 satisfy 93–97%, but the original real split-half predictive stream at 10 misses the criterion for both Carolina (97.48%) and Machado (92.01%). At 20 British English, Carolina and Machado all meet it (94.88%, 95.97%, 95.19%). Retain 20 as the smallest tested threshold supported by both checks; prediction of a second half is an approximation, not direct population-rate interval coverage."
+ratio_reason = "All offered ratio cells at 50 and 200 meet 93–97%. The concentrated disjoint ratio fails at 20 (97.7%) and the requested frozen 30-text trial (97.3%). Candidate 10 fails concentrated same and disjoint ratios. No 40-text trial; 50 is the smallest tested passing uniform limit."
+reason = "A genuine zero deletion variance and a single text holding all occurrences are undefined. Partial overlap is always withheld for ratios."

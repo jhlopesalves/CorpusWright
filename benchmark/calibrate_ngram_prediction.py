@@ -16,7 +16,7 @@ from reference.inference import cluster_ratio_interval
 from run import PLAN, write_atomic
 from calibrate_intervals import components
 
-def prediction(driver,source,draws,partition):
+def prediction(driver,source,draws,partition,minimum=50,folder=None):
     rng=np.random.default_rng(PLAN["seed"])
     stream=list(tokenised(driver,source))
     sizes=np.array([len(x) for _,x in stream])
@@ -41,7 +41,7 @@ def prediction(driver,source,draws,partition):
             with np.errstate(divide="ignore",invalid="ignore"):
                 observed=np.log(y[:,b].sum(axis=1)/sizes[b].sum())-log
                 old=np.isfinite(observed)&np.isfinite(v)&(v>0)
-                new=np.isfinite(observed)&np.isfinite(j)&(j>0)&(n>=50)
+                new=np.isfinite(observed)&np.isfinite(j)&(j>0)&(n>=minimum)
                 covered_old=old&(np.abs(observed)<=1.96*np.sqrt(2*v))
                 covered_new=new&(np.abs(observed)<=t.ppf(.975,n-1)*np.sqrt(2*j))
             rows.append(dict(size=n,draw=draw,eligible=len(phrases),old_defined=int(old.sum()),
@@ -57,7 +57,8 @@ def prediction(driver,source,draws,partition):
                               coverage=cluster_ratio_interval(c,d,PLAN["seed"]) if sum(d) else None)
         summary.append(dict(size=n,draws=len(subset),**values))
     out=dict(corpus=source["corpus"],partition=partition,source_sha256=source["sha256"],summary=summary,rows=rows)
-    write_atomic(ROOT/"raw"/"C-M3-prediction"/partition/(source["corpus"]+".json"),out)
+    folder = folder or ROOT/"raw"/"C-M3-prediction"/partition
+    write_atomic(folder/(source["corpus"]+".json"),out)
     print(source["corpus"],summary,flush=True)
 
 if __name__=="__main__":

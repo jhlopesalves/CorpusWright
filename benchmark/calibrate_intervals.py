@@ -133,13 +133,14 @@ def k1(driver, source, draws, partition):
                             if k in ("normal","jackknife","jackknife-10-0.5")},flush=True)
 
 
-def m3(draws):
+def m3(draws, sizes=None, folder=None):
     # Preserve the exact generator in ngrams.coverage, including the RNG
     # consumption of token permutations which does not change counts.
-    for size in PLAN["experiment"]["M3"]["sizes"]:
+    folder = folder or ROOT/"raw"/"C-intervals"/"synthetic"
+    for size in sizes or PLAN["experiment"]["M3"]["sizes"]:
         for design in PLAN["experiment"]["M3"]["designs"]:
             for concentrated in (False,True):
-                path=ROOT/"raw"/"C-intervals"/"synthetic"/f"{size}-{design}-{int(concentrated)}.json"
+                path=folder/f"{size}-{design}-{int(concentrated)}.json"
                 if path.exists():continue
                 # Same seed rule as run.py.
                 seed=PLAN["seed"]+size
