@@ -1,0 +1,6 @@
+schema = 1
+method = "jackknife"
+minimum_texts = 50
+maximum_occurrence_share = 1.0
+partial_overlap = "withhold"
+reason = "All 20 rate and ratio cells at 50 and 200 texts meet the unchanged 93–97% criterion. Candidate 20 fails the concentrated disjoint ratio (97.7%). Candidate 10 fails concentrated same and disjoint ratios. Size 40 was not measured by M3, so 50 is the smallest tested passing lower limit. A genuine zero deletion variance and a single text holding all occurrences are undefined."
