@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "area": "T4 speaker proposal recheck",
+  "commit": "090c8cb179b3ad0b2f883deb3976cd929034663f",
+  "plan_sha256": "e88284aee964b93fd1ef83f0ddd24d9c3bd151fdae2b58f58fc5aa567394eda7",
+  "core_commit": "c10f0067f2dea3c281138bacc0f2d5a5ec908b7a",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "minimum_turns": 6,
+    "fixture": "Three alternating ALICE:/BOB: speech or Background:/Results: heading pairs at the six-turn boundary, repeated to the other tested sizes.",
+    "cells": [
+      {
+        "layout": "one_turn_per_line",
+        "turns_per_text": 4,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 60,
+          "proposed": 0,
+          "not_proposed": 60
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 60,
+          "proposed_as_speaker_labels": 0,
+          "not_proposed": 60
+        }
+      },
+      {
+        "layout": "one_turn_per_line",
+        "turns_per_text": 6,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 90,
+          "proposed": 90,
+          "not_proposed": 0
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 90,
+          "proposed_as_speaker_labels": 90,
+          "not_proposed": 0
+        }
+      },
+      {
+        "layout": "one_turn_per_line",
+        "turns_per_text": 8,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 120,
+          "proposed": 120,
+          "not_proposed": 0
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 120,
+          "proposed_as_speaker_labels": 120,
+          "not_proposed": 0
+        }
+      },
+      {
+        "layout": "one_turn_per_line",
+        "turns_per_text": 12,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 180,
+          "proposed": 180,
+          "not_proposed": 0
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 180,
+          "proposed_as_speaker_labels": 180,
+          "not_proposed": 0
+        }
+      },
+      {
+        "layout": "blank_lines_between_turns",
+        "turns_per_text": 4,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 60,
+          "proposed": 0,
+          "not_proposed": 60
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 60,
+          "proposed_as_speaker_labels": 0,
+          "not_proposed": 60
+        }
+      },
+      {
+        "layout": "blank_lines_between_turns",
+        "turns_per_text": 6,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 90,
+          "proposed": 90,
+          "not_proposed": 0
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 90,
+          "proposed_as_speaker_labels": 90,
+          "not_proposed": 0
+        }
+      },
+      {
+        "layout": "blank_lines_between_turns",
+        "turns_per_text": 8,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 120,
+          "proposed": 120,
+          "not_proposed": 0
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 120,
+          "proposed_as_speaker_labels": 120,
+          "not_proposed": 0
+        }
+      },
+      {
+        "layout": "blank_lines_between_turns",
+        "turns_per_text": 12,
+        "speaker_labels": {
+          "texts": 15,
+          "present": 180,
+          "proposed": 180,
+          "not_proposed": 0
+        },
+        "ordinary_headings": {
+          "texts": 15,
+          "present": 180,
+          "proposed_as_speaker_labels": 180,
+          "not_proposed": 0
+        }
+      }
+    ],
+    "repeated_passage_proposals": {
+      "source": "benchmark/results/final/T4.json",
+      "source_sha256": "8c0e0060e3cef6dc7fac2e14ef3403ed5e6f5c22d203fb8998e227e4184536cc",
+      "planted_artefact_lines": 150,
+      "planted_artefact_lines_proposed": 150,
+      "ordinary_lines_proposed": 120,
+      "planted_artefact_lines_not_proposed": 0,
+      "candidate_groups": 11,
+      "note": "Frozen prior T4 result. Candidate passages are proposals for human review, not automatically removed text."
+    },
+    "note": "Each row uses invented openings repeated in fifteen files. Counts describe proposals on these fixtures, not a population estimate, automatic removal or post-review error.",
+    "driver_sha256": "4e77f2d905def09b0f6a1d72f5d7222026f5b97c29ddc965be31b506d294747b"
+  }
+}
