@@ -35,22 +35,24 @@ def run(driver,source,draws=30):
             if not indices:rows.append({"valid":True,"tested":0,"variants":[]});continue
             yy=y[indices];truth=np.log2(ratio[indices])
             values=[row["row"] for row in production["rows"]]
-            actual=np.array([row["shrunken"] for row in values])
-            low=np.array([row["shrunkenLow"] for row in values])
-            high=np.array([row["shrunkenHigh"] for row in values])
-            row={"valid":True,"tested":len(indices),"covered":int(np.sum((low<=truth)&(truth<=high))),
-                 "rmse":float(np.sqrt(np.mean((actual-truth)**2))),"variants":[]}
+            actual=np.array([row["shrunken"] for row in values],dtype=float)
+            low=np.array([row["shrunkenLow"] for row in values],dtype=float)
+            high=np.array([row["shrunkenHigh"] for row in values],dtype=float)
+            valid=np.isfinite(actual)
+            row={"valid":True,"tested":len(indices),"defined":int(valid.sum()),
+                 "withheld":int((~valid).sum()),"covered":int(np.sum(valid&(low<=truth)&(truth<=high))),
+                 "rmse":float(np.sqrt(np.mean((actual[valid]-truth[valid])**2))) if valid.any() else None,"variants":[]}
             for pseudo in (.25,.5,1.):
                 log,var=observed_and_variance(yy[:,:n],exposure[:n],yy[:,n:],exposure[n:],pseudo)
                 for steps in (45,90,360):
                     mean,lo,hi=shrink(log,var,steps)
                     row["variants"].append({"pseudocount":pseudo,"steps":steps,
                           "covered":int(np.sum((lo<=truth)&(truth<=hi))),"rmse":float(np.sqrt(np.mean((mean-truth)**2))),
-                          "reference_delta":float(np.max(abs(mean-actual))) if pseudo==.5 and steps==90 else None})
+                          "reference_delta":float(np.max(abs(mean[valid]-actual[valid]))) if valid.any() and pseudo==.5 and steps==90 else None})
             rows.append(row)
         accepted=[row for row in rows if row.get("tested")]
         def summary(y):
-            return cluster_ratio_interval(y,[r["tested"] for r in accepted],26122026)
+            return cluster_ratio_interval(y,[r["defined"] for r in accepted],26122026) if sum(r["defined"] for r in accepted) else None
         result.append({"size":n,"draws":draws,"accepted":len(accepted),"coverage":summary([r["covered"] for r in accepted]) if accepted else None,
                        "rows":rows})
         print(source["corpus"],n,result[-1]["coverage"],flush=True)

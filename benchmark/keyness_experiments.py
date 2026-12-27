@@ -81,7 +81,7 @@ def parameters(data,lengths):
     return rate,dispersion
 
 
-def generated(driver,lengths,data,size,scenario,draws,seed,prior=(),checkpoint=None):
+def generated(driver,lengths,data,size,scenario,draws,seed,prior=(),checkpoint=None,evaluate=stats,aggregate=summarize):
     rng=np.random.default_rng(seed)
     rate,alpha=parameters(data,lengths)
     eligible=np.flatnonzero((rate>0)&(alpha<60)&(rate<.01))
@@ -119,11 +119,11 @@ def generated(driver,lengths,data,size,scenario,draws,seed,prior=(),checkpoint=N
             rows.append({"invalid":True,"reason":"Generated word counts exceed exposure"})
             continue
         result=matrix(driver,n,side,y)
-        rows.append(stats(result,truth))
+        rows.append(evaluate(result,truth))
         if checkpoint is not None and (index%10==0 or index==draws-1):checkpoint(rows)
     accepted=[r for r in rows if not r.get("invalid")]
     return {"scenario":scenario,"size":size,"attempts":draws,"invalid":draws-len(accepted),
-            "summary":summarize(accepted,seed) if accepted else None,"rows":rows}
+            "summary":aggregate(accepted,seed) if accepted else None,"rows":rows}
 
 
 def planted(driver,lengths,data,groups,size,ratio,draws,seed,prior=(),checkpoint=None):
@@ -253,14 +253,14 @@ def shrink_prediction(driver,lengths,data,groups,draws,seed):
         actual=(test_data[:,:split_test].sum(axis=1)>0)&(test_data[:,split_test:].sum(axis=1)>0)
         observed=np.log2(np.maximum(test_data[:,:split_test].sum(axis=1),.5)/nt[:split_test].sum()/(np.maximum(test_data[:,split_test:].sum(axis=1),.5)/nt[split_test:].sum()))
         production=matrix(driver,n,np.arange(len(n))<split,c)
-        selected=[r for r in production["rows"] if actual[r["index"]]]
+        selected=[r for r in production["rows"] if actual[r["index"]] and r["row"]["shrunken"] is not None]
         idx=[r["index"] for r in selected]
         if not idx:continue
         target=observed[idx]
         y=np.array([r["row"]["log2Ratio"] for r in selected])
         sh=np.array([r["row"]["shrunken"] for r in selected])
         lo_prod=np.array([r["row"]["shrunkenLow"] for r in selected]);hi_prod=np.array([r["row"]["shrunkenHigh"] for r in selected])
-        result={"draw":draw,"words":len(idx),"observed_rmse":float(np.sqrt(np.mean((y-target)**2))),"shrunken_rmse":float(np.sqrt(np.mean((sh-target)**2))),"other_half_inside_parameter_interval":int(np.sum((lo_prod<=target)&(target<=hi_prod))),"variants":[]}
+        result={"draw":draw,"words":len(idx),"withheld":sum(actual[r["index"]] and r["row"]["shrunken"] is None for r in production["rows"]),"observed_rmse":float(np.sqrt(np.mean((y-target)**2))),"shrunken_rmse":float(np.sqrt(np.mean((sh-target)**2))),"other_half_inside_parameter_interval":int(np.sum((lo_prod<=target)&(target<=hi_prod))),"variants":[]}
         for pc in [.25,.5,1.]:
             log,v=observed_and_variance(c[:,:split],n[:split],c[:,split:],n[split:],pc)
             for steps in [45,90,360]:
