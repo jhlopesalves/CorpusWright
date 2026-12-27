@@ -40,7 +40,7 @@ export const absent = (row: KeynessRow): boolean => {
 };
 export const side = (row: KeynessRow): "a" | "b" | "neutral" => relation(row).side;
 export const interval = (row: KeynessRow): string => {
-  if (row.low === null || row.high === null) return "";
+  if (row.low === null || row.high === null) return "Not available";
   const bound=(value:number)=>value>0&&value<.1?String(Number(value.toPrecision(6))):rate(value);
   return side(row) !== "b" ? `${bound(row.low)} to ${bound(row.high)}` : `${bound(1 / row.high)} to ${bound(1 / row.low)}`;
 };
@@ -103,12 +103,16 @@ function frame(width: number, height: number, marks: SVGElement[], points: Point
   return { element, drawing: { width, height, marks, points: [] }, points, names: [], selected };
 }
 const pointTitle=(row:KeynessRow,result:KeynessResult,groups:Labels,choice:RateChoice):string=>
-  `${row.word}: ${whole(row.a.occurrences)} occurrences in ${groups[0]}, ${whole(result.a.tokens)} tokens${optionalRate(row.a.occurrences,result.a.tokens,choice)}; ${whole(row.b.occurrences)} occurrences in ${inSentence(groups[1])}, ${whole(result.b.tokens)} tokens${optionalRate(row.b.occurrences,result.b.tokens,choice)}`;
+  `${row.word}: ${whole(row.a.occurrences)} occurrences in ${groups[0]}, ${whole(result.a.tokens)} tokens${optionalRate(row.a.occurrences,result.a.tokens,choice)}; ${whole(row.b.occurrences)} occurrences in ${inSentence(groups[1])}, ${whole(result.b.tokens)} tokens${optionalRate(row.b.occurrences,result.b.tokens,choice)}${row.directionDisagreement?"; fitted and observed directions disagree":""}`;
 function dots(points: Point[], marks: SVGElement[], result:KeynessResult, groups:Labels, choice:RateChoice): void {
   const rows = [...points].sort((a, b) => Number(a.key) - Number(b.key) || b.radius - a.radius);
   for (const p of rows) {
     const mark = wordMark(p.x, p.y, !p.key, p.radius, p.key ? side(p.row) : "neutral");
     mark.setAttribute("data-point-word", p.row.word);
+    if(p.row.directionDisagreement){
+      mark.setAttribute("data-direction-disagreement","true");
+
+    }
     mark.append(svg("title",{},pointTitle(p.row,result,groups,choice)));
     marks.push(mark);
   }
@@ -148,12 +152,13 @@ function names(points: Point[], marks: SVGElement[], left: number, right: number
 const COLUMN_BELOW = 60;
 export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: KeynessChanceResult | null, kind: RatioKind,
   groups: Labels, choice:RateChoice, width: number, height: number): KeyPlot {
+  if(kind==="shrunken")rows=rows.filter(row=>row.shrunken!==null);
   const narrow = width < 520, left = 54, right = width - 14, top = 30, under = choice === "none" ? 46 : 61,
     // The room for a rate is always kept, so that adding one moves no point.
     bottom = height - 61 - (narrow ? 24 : 6), deep = narrow ? 38 : 46;
   const totalTokens=result.a.tokens+result.b.tokens;
   const countOf = (r: KeynessRow) => r.a.occurrences + r.b.occurrences;
-  const valueOf = (r: KeynessRow) => kind === "observed" ? r.log2Ratio : r.shrunken;
+  const valueOf = (r: KeynessRow) => kind === "observed" ? r.log2Ratio : r.shrunken!;
   // A word absent from one group has no ratio, and stands in a strip of its own.
   const apart = (r: KeynessRow) => kind === "observed" && absent(r);
   const strips = { a: rows.some(r => apart(r) && side(r) === "a"), b: rows.some(r => apart(r) && side(r) === "b") };
@@ -210,9 +215,10 @@ export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: 
   plot.names = written;
   plot.interval=(p: Point): SVGElement | null => {
     const row = p.row;
-    if (kind === "observed" && (row.low === null || row.high === null)) return null;
-    const low = kind === "observed" ? Math.log2(row.low!) : row.shrunkenLow, high = kind === "observed" ? Math.log2(row.high!) : row.shrunkenHigh;
-    return clippedInterval(low,high,y,upper,lower,p.x,true,side(row),`${kind==="observed"?"Observed":"Shrunken"} interval: ${kind==="observed"?row.low:2**low} to ${kind==="observed"?row.high:2**high} (${groups[0]} / ${groups[1]})`);
+    if (kind === "observed" ? row.low === null || row.high === null :
+      row.shrunkenLow===null || row.shrunkenHigh===null) return null;
+    const low = kind === "observed" ? Math.log2(row.low!) : row.shrunkenLow!, high = kind === "observed" ? Math.log2(row.high!) : row.shrunkenHigh!;
+    return clippedInterval(low,high,y,upper,lower,p.x,true,side(row),`${kind==="observed"?"Observed":"Normal approximation to the posterior"} interval: ${kind==="observed"?row.low:2**low} to ${kind==="observed"?row.high:2**high} (${groups[0]} / ${groups[1]})`);
   };
   return plot;
 }

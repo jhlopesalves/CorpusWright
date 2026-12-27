@@ -51,7 +51,7 @@ const HELP = {
     ["parler @fiction, parler @science", "one subcorpus, or one corpus"],
   ],
 };
-const INTERVAL = "Interval: the occurrences divided and multiplied by exp(1.96 s), where s is their relative standard error. The error comes from the variation between texts, because occurrences in one text are not independent. A phrase without occurrences has no interval.";
+const INTERVAL = "Interval: leave one text out at a time and use Student’s t on the logarithmic rate. Intervals require at least 50 texts on each side and nonzero variation; a phrase without occurrences or confined to one text has no interval.";
 const BOUNDARIES = "A sequence does not cross punctuation. Search crosses it. The lemma of a form is its most frequent lemma in the annotation, for all its occurrences.";
 const METHODS: Record<NgramsTab, string> = {
   frequency: INTERVAL + " Expected: the occurrences that a subcorpus would have if the phrase were spread evenly over the tokens. For two phrases in the same texts, the interval of the division comes from the ratio of their rates, compared text by text.",

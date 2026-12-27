@@ -1,6 +1,10 @@
 import type { KeynessSide } from "./KeynessSide.js";
 
-export type KeynessRow = { word: string, a: KeynessSide, b: KeynessSide, evidence: number, adjustedP: number, isKey: boolean, isStopword: boolean,
+export type KeynessRow = { word: string, a: KeynessSide, b: KeynessSide, evidence: number, adjustedP: number, isKey: boolean,
+/**
+ * Fitted occurrences per token, using the alternative likelihood.
+ */
+fittedRateA: number, fittedRateB: number, directionDisagreement: boolean, isStopword: boolean,
 /**
  * Signed log2 rate ratio for the plot, with half an occurrence only for an absent type.
  */
@@ -10,6 +14,7 @@ log2Ratio: number,
  */
 ratio: number | null, low: number | null, high: number | null,
 /**
- * Posterior mean and interval on the log2 scale.
+ * Posterior mean and normal-approximation interval on the log2 scale.
+ * Absent when the calibrated input variance is unavailable.
  */
-shrunken: number, shrunkenLow: number, shrunkenHigh: number, };
+shrunken: number | null, shrunkenLow: number | null, shrunkenHigh: number | null, };

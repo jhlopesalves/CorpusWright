@@ -12,12 +12,15 @@ pub use parts::{
     KeynessPartsResult, KeynessPartsRow, query_keyness_part, query_keyness_parts,
 };
 mod shrink;
+pub(in crate::analysis) use parts::{
+    compare as jackknife_compare, rate as jackknife_rate, student_limit,
+};
 
 use super::build::{AnalysisCorpus, AnalysisDocumentSelection};
 use super::distribution::selected_document_mask;
 use super::document_groups::query_document_groups;
 use super::frequency::{FrequencyTokenClass, token_matches_class};
-use super::ngrams::measures::{deviation_of_proportions, log_rate_variance};
+use super::ngrams::measures::deviation_of_proportions;
 use super::shared::{StopwordLanguage, stopword_matches};
 use crate::CancellationToken;
 use crate::text::tokenisation::type_key;
@@ -70,6 +73,10 @@ pub struct KeynessRow {
     pub evidence: f64,
     pub adjusted_p: f64,
     pub is_key: bool,
+    /// Fitted occurrences per token, using the alternative likelihood.
+    pub fitted_rate_a: f64,
+    pub fitted_rate_b: f64,
+    pub direction_disagreement: bool,
     pub is_stopword: bool,
     /// Signed log2 rate ratio for the plot, with half an occurrence only for an absent type.
     pub log2_ratio: f64,
@@ -77,10 +84,11 @@ pub struct KeynessRow {
     pub ratio: Option<f64>,
     pub low: Option<f64>,
     pub high: Option<f64>,
-    /// Posterior mean and interval on the log2 scale.
-    pub shrunken: f64,
-    pub shrunken_low: f64,
-    pub shrunken_high: f64,
+    /// Posterior mean and normal-approximation interval on the log2 scale.
+    /// Absent when the calibrated input variance is unavailable.
+    pub shrunken: Option<f64>,
+    pub shrunken_low: Option<f64>,
+    pub shrunken_high: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -262,10 +270,11 @@ impl<'a> Split<'a> {
         (a, b, count_a, word.total - count_a)
     }
 
-    fn evidence(&self, word: &Word, a: &[Cell], b: &[Cell], ca: u64, cb: u64) -> f64 {
-        model::evidence(
+    fn fit(&self, word: &Word, a: &[Cell], b: &[Cell], ca: u64, cb: u64) -> (f64, f64, f64, f64) {
+        let base = model::baseline(&self.all, &word.cells, word.total);
+        model::fitted_rates(
+            &base,
             [
-                &self.all,
                 &Exposure {
                     lengths: &self.a_lengths,
                     total: self.a.tokens as f64,
@@ -275,7 +284,7 @@ impl<'a> Split<'a> {
                     total: self.b.tokens as f64,
                 },
             ],
-            [&word.cells, a, b],
+            [a, b],
             [ca, cb],
         )
     }
@@ -293,39 +302,52 @@ fn side_summary(cells: &[Cell], lengths: &[f64], count: u64, tokens: u64) -> Key
     }
 }
 
-fn variance(cells: &[Cell], lengths: &[f64], count: u64, tokens: u64) -> f64 {
-    if count == 0 {
-        return 2.0;
+const MIN_INTERVAL_TEXTS: usize = 5;
+
+fn interval_rate(cells: &[Cell], lengths: &[f64]) -> Option<parts::Rate> {
+    if lengths.len() < MIN_INTERVAL_TEXTS {
+        return None;
     }
-    let mut cells = cells.iter().peekable();
-    log_rate_variance(
-        count,
-        tokens,
-        lengths.len(),
-        lengths.iter().enumerate().map(|(i, &t)| {
-            let count = if cells.peek().is_some_and(|cell| cell.text == i) {
-                cells.next().expect("checked cell").count
-            } else {
-                0
-            };
-            (count, t as u64)
-        }),
-    )
-    .unwrap_or(0.0)
+    let mut counts = vec![0; lengths.len()];
+    for cell in cells {
+        counts[cell.text] = cell.count;
+    }
+    let tokens = lengths.iter().map(|&x| x as u64).collect::<Vec<_>>();
+    parts::rate(&counts, &tokens)
 }
 
 fn plot_ratio(ca: u64, cb: u64, ta: u64, tb: u64) -> f64 {
     ((ca as f64).max(0.5) / ta as f64 / ((cb as f64).max(0.5) / tb as f64)).log2()
 }
 
-fn row(word: &Word, split: &Split<'_>, lang: StopwordLanguage) -> (KeynessRow, shrink::Estimate) {
+/// Compare exact observed cross-products, not a pseudocount or rounded ratio.
+fn opposing_direction(ca: u64, cb: u64, ta: u64, tb: u64, fitted_a: f64, fitted_b: f64) -> bool {
+    let observed = (u128::from(ca) * u128::from(tb)).cmp(&(u128::from(cb) * u128::from(ta)));
+    matches!(
+        (observed, fitted_a.partial_cmp(&fitted_b)),
+        (std::cmp::Ordering::Less, Some(std::cmp::Ordering::Greater))
+            | (std::cmp::Ordering::Greater, Some(std::cmp::Ordering::Less))
+    )
+}
+
+fn row(
+    word: &Word,
+    split: &Split<'_>,
+    lang: StopwordLanguage,
+) -> (KeynessRow, Option<shrink::Estimate>) {
     let (a, b, ca, cb) = split.partition(word);
-    let va = variance(&a, &split.a_lengths, ca, split.a.tokens);
-    let vb = variance(&b, &split.b_lengths, cb, split.b.tokens);
-    let evidence = split.evidence(word, &a, &b, ca, cb);
+    let rates = interval_rate(&a, &split.a_lengths).zip(interval_rate(&b, &split.b_lengths));
+    let interval = rates.as_ref().and_then(|(a, b)| parts::compare(a, b));
+    let (evidence, fitted_rate_a, fitted_rate_b, _) = split.fit(word, &a, &b, ca, cb);
     let log2 = plot_ratio(ca, cb, split.a.tokens, split.b.tokens);
     let ratio = (ca != 0 && cb != 0).then(|| log2.exp2());
-    let factor = (1.96 * (va + vb).sqrt()).exp();
+    let estimate = interval
+        .as_ref()
+        .and_then(|_| rates.as_ref())
+        .map(|(a, b)| shrink::Estimate {
+            log2_ratio: log2,
+            variance: (a.variance + b.variance) / std::f64::consts::LN_2.powi(2),
+        });
     (
         KeynessRow {
             word: word.name.clone(),
@@ -334,19 +356,26 @@ fn row(word: &Word, split: &Split<'_>, lang: StopwordLanguage) -> (KeynessRow, s
             evidence,
             adjusted_p: 1.0,
             is_key: false,
+            fitted_rate_a,
+            fitted_rate_b,
+            direction_disagreement: opposing_direction(
+                ca,
+                cb,
+                split.a.tokens,
+                split.b.tokens,
+                fitted_rate_a,
+                fitted_rate_b,
+            ),
             is_stopword: stopword_matches(&word.name, lang),
             log2_ratio: log2,
             ratio,
-            low: ratio.map(|v| v / factor),
-            high: ratio.map(|v| v * factor),
-            shrunken: 0.0,
-            shrunken_low: 0.0,
-            shrunken_high: 0.0,
+            low: interval.as_ref().map(|v| v.low),
+            high: interval.as_ref().map(|v| v.high),
+            shrunken: None,
+            shrunken_low: None,
+            shrunken_high: None,
         },
-        shrink::Estimate {
-            log2_ratio: log2,
-            variance: (va + vb) / std::f64::consts::LN_2.powi(2),
-        },
+        estimate,
     )
 }
 
@@ -355,7 +384,7 @@ pub struct KeynessWork {
     prepared: Prepared,
     language: StopwordLanguage,
     rows: Vec<KeynessRow>,
-    estimates: Vec<shrink::Estimate>,
+    estimates: Vec<Option<shrink::Estimate>>,
     finished: bool,
 }
 
@@ -425,13 +454,15 @@ impl KeynessWork {
                 .map(|r| model::p_value(r.evidence))
                 .collect::<Vec<_>>(),
         );
-        let posterior = shrink::shrink(&estimates);
+        let available = estimates.iter().flatten().copied().collect::<Vec<_>>();
+        let mut fitted = shrink::shrink(&available).into_iter();
+        let posterior = estimates.iter().map(|v| v.and_then(|_| fitted.next()));
         for ((r, p), s) in rows.iter_mut().zip(adjusted).zip(posterior) {
             r.adjusted_p = p;
-            r.is_key = p < KEY_THRESHOLD;
-            r.shrunken = s.mean;
-            r.shrunken_low = s.low;
-            r.shrunken_high = s.high;
+            r.is_key = p < KEY_THRESHOLD && !r.direction_disagreement;
+            r.shrunken = s.map(|v| v.mean);
+            r.shrunken_low = s.map(|v| v.low);
+            r.shrunken_high = s.map(|v| v.high);
         }
         if cancel.is_cancelled() {
             return Err("Key words request was cancelled.".into());
@@ -507,6 +538,9 @@ pub struct KeynessWordResult {
     pub b: Vec<KeynessTextCount>,
     pub subcorpora: Vec<KeynessSubcorpusCount>,
     pub shuffle: KeynessShuffleResult,
+    /// The strongest single deletion resolving opposed fitted and observed directions.
+    /// Absent if no single deletion resolves the disagreement.
+    pub direction_influence: Option<KeynessTextCount>,
 }
 
 /// A single page of count-only text previews. Zero counts are implicit; the
@@ -587,6 +621,75 @@ pub fn query_keyness_previews(
     })
 }
 
+/// Find a text whose removal resolves the disagreement, if one exists.
+fn direction_influence(
+    prepared: &Prepared,
+    word: &Word,
+    cancel: &CancellationToken,
+) -> Result<Option<usize>, String> {
+    let split = Split::new(&prepared.lengths, &prepared.a);
+    let (a, b, ca, cb) = split.partition(word);
+    let (_, ra, rb, _) = split.fit(word, &a, &b, ca, cb);
+    if !opposing_direction(ca, cb, split.a.tokens, split.b.tokens, ra, rb) {
+        return Ok(None);
+    }
+    let original_gap =
+        (plot_ratio(ca, cb, split.a.tokens, split.b.tokens) - (ra / rb).log2()).abs();
+    let mut best: Option<(usize, f64)> = None;
+    for omit in 0..prepared.ids.len() {
+        if cancel.is_cancelled() {
+            return Err("Key words request was cancelled.".into());
+        }
+        if (prepared.a[omit] && split.a.texts <= 2) || (!prepared.a[omit] && split.b.texts <= 2) {
+            continue;
+        }
+        let lengths = prepared
+            .lengths
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &x)| (i != omit).then_some(x))
+            .collect::<Vec<_>>();
+        let sides = prepared
+            .a
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &x)| (i != omit).then_some(x))
+            .collect::<Vec<_>>();
+        let cells = word
+            .cells
+            .iter()
+            .filter(|x| x.text != omit)
+            .map(|x| Cell {
+                text: x.text - usize::from(x.text > omit),
+                count: x.count,
+            })
+            .collect::<Vec<_>>();
+        let candidate = Word {
+            name: String::new(),
+            total: cells.iter().map(|x| x.count).sum(),
+            cells,
+        };
+        let reduced = Split::new(&lengths, &sides);
+        if reduced.a.tokens == 0 || reduced.b.tokens == 0 || candidate.total == 0 {
+            continue;
+        }
+        let (a, b, ca, cb) = reduced.partition(&candidate);
+        let (_, ra, rb, _) = reduced.fit(&candidate, &a, &b, ca, cb);
+        if !opposing_direction(ca, cb, reduced.a.tokens, reduced.b.tokens, ra, rb) {
+            let gap = if ra > 0.0 && rb > 0.0 {
+                (plot_ratio(ca, cb, reduced.a.tokens, reduced.b.tokens) - (ra / rb).log2()).abs()
+            } else {
+                0.0
+            };
+            let improvement = original_gap - gap;
+            if best.is_none_or(|(_, prior)| improvement > prior) {
+                best = Some((prepared.ids[omit], improvement));
+            }
+        }
+    }
+    Ok(best.map(|(id, _)| id))
+}
+
 /// Return the chosen type's text counts, subcorpus counts and expected counts, and fixed-seed histogram.
 /// Only the requested word's sparse cells are collected, with a temporary per-text count vector.
 pub fn query_keyness_word(
@@ -656,6 +759,9 @@ pub fn query_keyness_word(
             }
         })
         .collect();
+    let influence = direction_influence(&prepared, word, cancel)?;
+    let direction_influence =
+        influence.and_then(|id| a.iter().chain(&b).find(|text| text.id == id).cloned());
     let shuffle = chance::word_shuffle(&prepared, word, cancel)?;
     Ok(KeynessWordResult {
         word: key,
@@ -663,6 +769,7 @@ pub fn query_keyness_word(
         b,
         subcorpora,
         shuffle,
+        direction_influence,
     })
 }
 
@@ -678,6 +785,46 @@ mod tests {
             excluded_ids: vec![],
         }
     }
+    #[test]
+    fn calibrated_ratio_interval_and_shrinkage_share_availability() {
+        let lengths = vec![100.; 10];
+        let cells = (0..10)
+            .map(|i| Cell {
+                text: i,
+                count: if i % 2 == 0 { 2 } else { 6 },
+            })
+            .collect::<Vec<_>>();
+        let word = Word {
+            name: "word".into(),
+            total: 40,
+            cells,
+        };
+        let split = Split::new(
+            &lengths,
+            &[
+                true, true, true, true, true, false, false, false, false, false,
+            ],
+        );
+        let (r, e) = row(&word, &split, StopwordLanguage::English);
+        assert!(r.low.is_some() && r.high.is_some() && e.is_some());
+        let split = Split::new(
+            &lengths,
+            &[
+                true, true, true, true, false, false, false, false, false, false,
+            ],
+        );
+        let (r, e) = row(&word, &split, StopwordLanguage::English);
+        assert!(r.ratio.is_some() && r.low.is_none() && e.is_none());
+    }
+
+    #[test]
+    fn opposite_fitted_and_observed_directions_are_not_rounded() {
+        assert!(opposing_direction(12, 8, 200, 100, 0.09, 0.08));
+        assert!(opposing_direction(8, 12, 100, 200, 0.07, 0.08));
+        assert!(!opposing_direction(12, 6, 200, 100, 0.09, 0.08));
+        assert!(!opposing_direction(12, 0, 200, 100, 0.09, 0.0));
+    }
+
     #[test]
     fn preview_counts_match_the_chosen_word_including_zero_texts() {
         let a = "YES yes alpha common ".repeat(8);
@@ -912,20 +1059,7 @@ mod tests {
         let expected_ratio = (row.a.occurrences as f64 / result.a.tokens as f64)
             / (row.b.occurrences as f64 / result.b.tokens as f64);
         assert!((row.ratio.unwrap() - expected_ratio).abs() < 1e-12);
-        let manual_variance = |side: &[KeynessTextCount]| {
-            let k = side.iter().map(|d| d.occurrences).sum::<u64>() as f64;
-            let t = side.iter().map(|d| d.tokens).sum::<u64>() as f64;
-            let r = k / t;
-            side.iter()
-                .map(|d| ((d.occurrences as f64 - r * d.tokens as f64) / k).powi(2))
-                .sum::<f64>()
-                * side.len() as f64
-                / (side.len() - 1) as f64
-        };
-        let factor =
-            (1.96 * (manual_variance(&selected.a) + manual_variance(&selected.b)).sqrt()).exp();
-        assert!((row.low.unwrap() - expected_ratio / factor).abs() < 1e-12);
-        assert!((row.high.unwrap() - expected_ratio * factor).abs() < 1e-12);
+        assert_eq!((row.low, row.high, row.shrunken), (None, None, None));
         cancel.cancel();
         assert!(query_keyness(&corpus, &query, &cancel).is_err());
         assert!(query_keyness_chance(&corpus, &query, &cancel).is_err());
@@ -984,7 +1118,11 @@ mod tests {
             let other = rev.rows.iter().find(|s| s.word == r.word).unwrap();
             assert!((r.evidence - other.evidence).abs() < 1e-8);
             assert!((r.log2_ratio + other.log2_ratio).abs() < 1e-12);
-            assert!((r.shrunken + other.shrunken).abs() < 1e-8);
+            match (r.shrunken, other.shrunken) {
+                (Some(a), Some(b)) => assert!((a + b).abs() < 1e-8),
+                (None, None) => {}
+                _ => panic!("Asymmetric withholding"),
+            }
             if let (Some(lo), Some(hi)) = (r.low, other.high) {
                 assert!((lo * hi - 1.0).abs() < 1e-10);
             }
@@ -1154,15 +1292,12 @@ pub fn benchmark_matrix(
             .map(|(r, _)| model::p_value(r.evidence))
             .collect::<Vec<_>>(),
     );
-    let posterior = shrink::shrink(
-        &results
-            .iter()
-            .map(|(_, s)| shrink::Estimate {
-                log2_ratio: s.log2_ratio,
-                variance: s.variance,
-            })
-            .collect::<Vec<_>>(),
-    );
+    let available = results.iter().filter_map(|(_, v)| *v).collect::<Vec<_>>();
+    let mut fitted = shrink::shrink(&available).into_iter();
+    let posterior = results
+        .iter()
+        .map(|(_, v)| v.and_then(|_| fitted.next()))
+        .collect::<Vec<_>>();
     let rows = words
         .iter()
         .zip(results)
@@ -1170,10 +1305,10 @@ pub fn benchmark_matrix(
         .zip(posterior)
         .map(|((((id, w), (mut r, _)), q), p)| {
             r.adjusted_p = q;
-            r.is_key = q < KEY_THRESHOLD;
-            r.shrunken = p.mean;
-            r.shrunken_low = p.low;
-            r.shrunken_high = p.high;
+            r.is_key = q < KEY_THRESHOLD && !r.direction_disagreement;
+            r.shrunken = p.map(|v| v.mean);
+            r.shrunken_low = p.map(|v| v.low);
+            r.shrunken_high = p.map(|v| v.high);
             let diagnostic = if diagnostics {
                 let (a, b, ca, cb) = split.partition(w);
                 let base = model::baseline(&split.all, &w.cells, w.total);

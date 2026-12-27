@@ -17,13 +17,13 @@ const groups: Subcorpus[]=[
 const list:ListSettings={query:"",include:"includeSingles",hideStopwords:false,caseSensitive:false,matchMode:"contains",upos:"",minimum:1};
 const row=(word:string,score:number,log2Ratio:number,stop=false):KeynessRow=>({
   word,a:{occurrences:40,texts:6,dp:.2},b:{occurrences:10,texts:5,dp:.3},
-  evidence:score,adjustedP:.001,isKey:true,isStopword:stop,log2Ratio,ratio:2**log2Ratio,low:2**(log2Ratio-1),high:2**(log2Ratio+1),shrunken:log2Ratio*.89,shrunkenLow:log2Ratio-1,shrunkenHigh:log2Ratio+1,
+  evidence:score,adjustedP:.001,isKey:true,fittedRateA:.04,fittedRateB:.02,directionDisagreement:false,isStopword:stop,log2Ratio,ratio:2**log2Ratio,low:2**(log2Ratio-1),high:2**(log2Ratio+1),shrunken:log2Ratio*.89,shrunkenLow:log2Ratio-1,shrunkenHigh:log2Ratio+1,
 });
 const answer:KeynessResult={a:{texts:6,tokens:600},b:{texts:8,tokens:600},wordsCompared:3,keyWords:3,rows:[row("garden",82,3),row("road",64,-2),row("the",51,1,true)]};
 const detail=(word:string):KeynessWordResult=>({
   word,a:[{id:0,title:"Garden",occurrences:4,tokens:80}],b:[{id:6,title:"Roads",occurrences:2,tokens:80}],
   subcorpora:[{name:"reports",path:"reports",occurrences:4,tokens:80,texts:1,expectedOccurrences:3},{name:"letters",path:"letters",occurrences:2,tokens:80,texts:1,expectedOccurrences:3}],
-  shuffle:{counts:[2,4,10,20,4],noneInA:0,allInA:0,log2Extent:4,observed:3,atLeastAsLarge:2,shuffles:2000},
+  directionInfluence:null,shuffle:{counts:[2,4,10,20,4],noneInA:0,allInA:0,log2Extent:4,observed:3,atLeastAsLarge:2,shuffles:2000},
 });
 const config=createDefaultCleaningConfig();
 let page:KeynessPage;
@@ -371,4 +371,18 @@ it("does not scan all fifty thousand point coordinates per pointer movement",()=
   element.dispatchEvent(new MouseEvent("click",{clientX:500,clientY:500,bubbles:true}));
   expect(chosen).toBe("point12550");
   expect(reads).toBeLessThan(1000);
+});
+
+it("keeps a direction disagreement visible without marking it key",async()=>{
+  const opposed={...row("opposed",90,1),directionDisagreement:true,isKey:false};
+  invoke.mockImplementation(async(command:string,args:{query?:{word?:string}})=>{
+    if(command==="query_keyness_command")return {...answer,wordsCompared:1,keyWords:0,rows:[opposed]};
+    if(command==="query_keyness_chance_command")return {bands:[],keyWordsByChance:[],shuffles:300};
+    if(command==="query_keyness_word_command")return {...detail(args.query!.word!),directionInfluence:{id:1,title:"Influential text",occurrences:30,tokens:100}};
+    if(command==="search_concordance_command")return {rows:[]};
+    return null;
+  });
+  open();await settle();click("Table");
+  expect(host.querySelector("[data-key-row=opposed]")?.textContent).toContain("Directions disagree");
+  expect(host.textContent).toContain("Removing Influential text resolves the disagreement.");
 });

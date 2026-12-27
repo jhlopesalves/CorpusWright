@@ -163,14 +163,14 @@ fn classes_of(corpus: &AnalysisCorpus, ids: &[usize]) -> Vec<Classes> {
 }
 
 /// The logarithm of a rate, and its variance from leaving out one text at a time.
-struct Rate {
-    log: f64,
-    variance: f64,
-    freedom: f64,
+pub(in crate::analysis) struct Rate {
+    pub(in crate::analysis) log: f64,
+    pub(in crate::analysis) variance: f64,
+    pub(in crate::analysis) freedom: f64,
 }
 
 /// None when a single text holds every occurrence, because its absence leaves no rate.
-fn rate(counts: &[u64], tokens: &[u64]) -> Option<Rate> {
+pub(in crate::analysis) fn rate(counts: &[u64], tokens: &[u64]) -> Option<Rate> {
     let texts = counts.len() as f64;
     let (count, total) = (counts.iter().sum::<u64>(), tokens.iter().sum::<u64>());
     if counts.len() < 2
@@ -180,6 +180,18 @@ fn rate(counts: &[u64], tokens: &[u64]) -> Option<Rate> {
             .any(|(k, t)| *k == count || *t == total)
     {
         return None;
+    }
+    // Exactly proportional counts make every deletion rate identical.
+    if counts
+        .iter()
+        .zip(tokens)
+        .all(|(&k, &t)| u128::from(k) * u128::from(total) == u128::from(t) * u128::from(count))
+    {
+        return Some(Rate {
+            log: (count as f64 / total as f64).ln(),
+            variance: 0.0,
+            freedom: texts - 1.0,
+        });
     }
     let without = counts
         .iter()
@@ -198,13 +210,13 @@ fn rate(counts: &[u64], tokens: &[u64]) -> Option<Rate> {
     })
 }
 
-struct Comparison {
-    low: f64,
-    high: f64,
+pub(in crate::analysis) struct Comparison {
+    pub(in crate::analysis) low: f64,
+    pub(in crate::analysis) high: f64,
     p: f64,
 }
 
-fn compare(a: &Rate, b: &Rate) -> Option<Comparison> {
+pub(in crate::analysis) fn compare(a: &Rate, b: &Rate) -> Option<Comparison> {
     let variance = a.variance + b.variance;
     if variance <= 0.0 {
         return None;
@@ -447,12 +459,12 @@ fn incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
 }
 
 /// The two-sided p-value of Student's t.
-fn student_p(t: f64, freedom: f64) -> f64 {
+pub(super) fn student_p(t: f64, freedom: f64) -> f64 {
     incomplete_beta(freedom / (freedom + t * t), freedom / 2.0, 0.5)
 }
 
 /// The value that Student's t passes, on either side, 5% of the time.
-fn student_limit(freedom: f64) -> f64 {
+pub(in crate::analysis) fn student_limit(freedom: f64) -> f64 {
     let (mut low, mut high) = (0.0, 700.0);
     for _ in 0..80 {
         let middle = f64::midpoint(low, high);
