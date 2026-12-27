@@ -205,7 +205,8 @@ export class KeynessPage {
     if(word===this.#chosen)return;
     this.#chosen=word;this.#word=null;this.#lines=[];this.#wordRevision++;this.#listRevision++;
     const row=this.#rows().find(r=>r.word===word);
-    if(row&&this.#view==="texts"&&row.isKey&&this.#listSide!==side(row)){this.#listSide=side(row);this.#page=0;this.#render();}
+    const direction=row?side(row):"neutral";
+    if(row&&this.#view==="texts"&&row.isKey&&direction!=="neutral"&&this.#listSide!==direction){this.#listSide=direction;this.#page=0;this.#render();}
     else {if(this.#plot)highlight(this.#plot,word);this.#markChoice();this.#renderDetail();this.#renderShuffle();}
     this.#announce();this.#readWord();
   }
@@ -229,7 +230,9 @@ export class KeynessPage {
       this.#word=detail;this.#remember(word,detail);this.#renderDetail();this.#renderShuffle();
       if(this.#view==="texts")void this.#previews();
       const row=this.#rows().find(r=>r.word===word);
-      const selection=selected((row&&side(row)==="b"?detail.b:detail.a).map(t=>t.id));
+      const direction=row?side(row):"neutral";
+      const texts=direction==="neutral"?[...detail.a,...detail.b]:detail[direction];
+      const selection=selected(texts.map(t=>t.id));
       return this.#build.ask(()=>searchConcordance({query:word,selection,contextFilter:null,contextFilterDirection:"both",caseSensitive:false,sortKeys:["filePosition"],windowTokens:7,offset:0,limit:3,includeRows:true,includeDistribution:false,distributionOffset:0,distributionLimit:0},this.#build.corpusVersion,this.#build.config)).then(lines=>{
         if(alive()){this.#lines=lines.rows??[];this.#renderDetail();}
       });
@@ -332,7 +335,7 @@ export class KeynessPage {
     const columns=html("tr",{},head("ca","Occurrences"),withRate?head("ra",titleCase(rateLabel(this.#rate))):null,head("ta","Texts"),html("th",{},"DP"),head("cb","Occurrences"),withRate?head("rb",titleCase(rateLabel(this.#rate))):null,head("tb","Texts"),html("th",{},"DP"));
     const cell=(n:string,cls?:string)=>html("td",{class:cls},n);
     const body=html("tbody",{},...rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>html("tr",{"data-key-row":row.word,"aria-selected":String(row.word===this.#chosen)},
-      html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word))),cell(this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(times(row.shrunken)),cell(whole(row.evidence)),
+      html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word))),cell(side(row)==="neutral"?"":this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(times(row.shrunken)),cell(whole(row.evidence)),
       cell(whole(row.a.occurrences)),withRate?cell(rate(proportional(row.a.occurrences,r.a.tokens,Number(this.#rate)))):null,cell(`${whole(row.a.texts)} (${Math.round(100*row.a.texts/r.a.texts)}%)`),cell(decimal(row.a.dp)),
       cell(whole(row.b.occurrences)),withRate?cell(rate(proportional(row.b.occurrences,r.b.tokens,Number(this.#rate)))):null,cell(`${whole(row.b.texts)} (${Math.round(100*row.b.texts/r.b.texts)}%)`),cell(decimal(row.b.dp)))));
     const all=tick("Show all words",this.#allWords,value=>{this.#allWords=value;this.#page=0;this.#render();});
@@ -387,10 +390,10 @@ export class KeynessPage {
     const s=side(row),data=this.#word,r=this.#result!;
     const names={a:this.#name(this.#aId),b:this.#name(this.#bId)};
     const count=(g:"a"|"b",first:boolean)=>`${row[g].occurrences===0?"none":whole(row[g].occurrences)}${row[g].occurrences>0&&first?" occurrences":""}${optionalRate(row[g].occurrences,r[g].tokens,this.#rate)} in ${names[g]}`;
-    const first=absent(row)?s:"a",second=first==="a"?"b":"a";
+    const first=absent(row)&&s!=="neutral"?s:"a",second=first==="a"?"b":"a";
     const summary=html("div",{class:"key-summary"},html("h2",{class:s},row.word),
       html("p",{},`${count(first,true)}, ${count(second,false)}.`),
-      absent(row)?null:html("p",{},html("b",{class:s},`${ratio(row)} times`),` more frequent in ${names[s]}. `,html("small",{},`95% interval: ${interval(row)}.`)));
+      absent(row)?null:s==="neutral"?html("p",{},"The rates are equal. ",html("small",{},`95% interval: ${interval(row)}.`)):html("p",{},html("b",{class:s},`${ratio(row)} times`),` more frequent in ${names[s]}. `,html("small",{},`95% interval: ${interval(row)}.`)));
     this.#detail.append(summary);
     if(!data){this.#detail.append(html("p",{role:"status"},this.#message||"Loading the texts"));return;}
     this.#detail.append(this.#texts(data));

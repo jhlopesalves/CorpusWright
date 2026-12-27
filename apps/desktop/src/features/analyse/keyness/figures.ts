@@ -21,11 +21,27 @@ export const optionalRate=(count:number,tokens:number,choice:RateChoice):string=
   choice==="none"?"":` (${rate(proportional(count,tokens,Number(choice)))} ${rateLabel(choice)})`;
 export const rate = (v: number): string => v === 0 ? "0" : v < 10 ? v.toFixed(1) : whole(v);
 export const times = (v: number): string => rate(2 ** Math.abs(v));
-export const absent = (row: KeynessRow): boolean => row.ratio === null;
-export const side = (row: KeynessRow): "a" | "b" => row.log2Ratio >= 0 ? "a" : "b";
+type Relation =
+  | { kind: "only-a"; side: "a" }
+  | { kind: "only-b"; side: "b" }
+  | { kind: "equal"; side: "neutral" }
+  | { kind: "finite"; side: "a" | "b" };
+
+/** Direction of the observed counts and rates, never the smoothed absent-side ratio. */
+export function relation(row: KeynessRow): Relation {
+  if (row.a.occurrences > 0 && row.b.occurrences === 0) return {kind:"only-a",side:"a"};
+  if (row.b.occurrences > 0 && row.a.occurrences === 0) return {kind:"only-b",side:"b"};
+  if (row.ratio === 1 || row.ratio === null) return {kind:"equal",side:"neutral"};
+  return {kind:"finite",side:row.ratio > 1 ? "a" : "b"};
+}
+export const absent = (row: KeynessRow): boolean => {
+  const kind=relation(row).kind;
+  return kind==="only-a" || kind==="only-b";
+};
+export const side = (row: KeynessRow): "a" | "b" | "neutral" => relation(row).side;
 export const interval = (row: KeynessRow): string => {
   if (row.low === null || row.high === null) return "";
-  return side(row) === "a" ? `${rate(row.low)} to ${rate(row.high)}` : `${rate(1 / row.high)} to ${rate(1 / row.low)}`;
+  return side(row) !== "b" ? `${rate(row.low)} to ${rate(row.high)}` : `${rate(1 / row.high)} to ${rate(1 / row.low)}`;
 };
 export const ratio = (row: KeynessRow): string => absent(row) ? "only here" : times(row.log2Ratio);
 export const CAPTIONS = {

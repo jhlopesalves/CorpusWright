@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { KeynessPage } from "../../src/features/analyse/keyness/screen";
+import { relation } from "../../src/features/analyse/keyness/figures";
 import { WHOLE_CORPUS, type Scope, type Subcorpus } from "../../src/features/analyse/scope/choice";
 import type { KeynessResult, KeynessWordResult } from "../../src/features/analyse/ipc";
 import type { KeynessRow } from "../../src/generated/KeynessRow";
@@ -190,4 +191,26 @@ it("restores a question, view and chosen word by name, without repeating the sam
   expect(chosen()).toBe("garden");
   expect(host.querySelector(".key-plot-host")?.textContent).toContain("Occurrences in both groups");
   expect(asked("query_keyness_command").at(-1)?.[1].query.b).toBeNull();
+});
+
+it("assigns an absent word from its actual occurrences, not its smoothed ratio",async()=>{
+  const onlyA:KeynessRow={...row("rare",90,Math.log2(.04)),a:{occurrences:20,texts:5,dp:.9},
+    b:{occurrences:0,texts:0,dp:null},ratio:null,low:null,high:null};
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,a:{texts:6,tokens:100000},b:{texts:8,tokens:100},rows:[onlyA,...answer.rows]}));
+  open();await settle();
+  expect(chosen()).toBe("rare");
+  expect(host.querySelector(".key-summary h2")?.classList.contains("a")).toBe(true);
+  expect(host.querySelector(".key-summary p")?.textContent).toBe("20 occurrences in Reports, none in the other texts.");
+  expect(host.querySelector(".key-side-host p")?.textContent).toContain("Reports never had all");
+  expect(host.querySelector(".key-plot-host .key-axis.a")?.textContent).toBe("only here");
+  expect(asked("search_concordance_command").at(-1)?.[1].query.selection.ids).toEqual([0]);
+});
+
+it("distinguishes the four observed relation states",()=>{
+  const a={occurrences:20,texts:5,dp:.2},b={occurrences:20,texts:5,dp:.4},zero={occurrences:0,texts:0,dp:null};
+  expect(relation({...row("rare",80,-3),a,b:zero,ratio:null})).toEqual({kind:"only-a",side:"a"});
+  expect(relation({...row("rare",80,3),a:zero,b,ratio:null})).toEqual({kind:"only-b",side:"b"});
+  expect(relation({...row("equal",80,0),a,b,ratio:1})).toEqual({kind:"equal",side:"neutral"});
+  expect(relation(row("finite",80,2))).toEqual({kind:"finite",side:"a"});
+  expect(relation(row("finite",80,-2))).toEqual({kind:"finite",side:"b"});
 });
