@@ -41,6 +41,7 @@ fn dispatch(args: Vec<String>) -> Result<()> {
     };
     match command {
         "check" => check(&args[1..]),
+        "benchmark" => benchmark(&args[1..]),
         "repository-policy" => repository_policy(),
         "generate-fixtures" => generate_fixtures(&args[1..]),
         "generate-ocr-fixtures" => generate_ocr_fixtures(&args[1..]),
@@ -58,6 +59,31 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         }
         unknown => bail!("unknown xtask command `{unknown}`; run `cargo xtask help`"),
     }
+}
+
+fn benchmark(args: &[String]) -> Result<()> {
+    let list_only = args.iter().any(|arg| arg == "--list");
+    let quick = args.iter().any(|arg| arg == "--quick");
+    if !list_only {
+        let mut build = cargo(&[
+            "build",
+            "--locked",
+            "--release",
+            "-p",
+            "corpuswright-benchmark",
+        ]);
+        if quick {
+            build.arg("--offline");
+        }
+        run_named("benchmark driver", build)?;
+    }
+    let mut python = Command::new("uv");
+    python.args(["run", "--locked", "--project", "benchmark"]);
+    if quick {
+        python.arg("--offline");
+    }
+    python.args(["python", "benchmark/run.py"]).args(args);
+    run_named("validation benchmark", python)
 }
 
 fn playground_lemmas(args: &[String]) -> Result<()> {
@@ -94,6 +120,7 @@ fn print_help() {
     println!(
         "CorpusWright repository tasks:\n\
          cargo xtask check [--fresh-node] [--scope core|desktop|frontend]\n\
+         cargo xtask benchmark [--quick] [--area <name>] [--resume] [--list]\n\
          cargo xtask repository-policy\n\
          cargo xtask generate-fixtures --output <path>\n\
          cargo xtask generate-ocr-fixtures --output <path>\n\

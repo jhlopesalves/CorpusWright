@@ -169,3 +169,7 @@ pdf_test.pdf
 /apps/desktop/src-tauri/binaries/
 /apps/desktop/src-tauri/resources/ocr/tessdata/
 /apps/desktop/src-tauri/resources/ocr/tesseract-notices/
+
+# Benchmark source material and private per-unit output.
+/benchmark/material/
+/benchmark/raw/

@@ -1,0 +1,13 @@
+[package]
+name = "corpuswright-benchmark"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+corpuswright-core = { path = "../corpuswright-core", default-features = false }
+corpuswright-web = { path = "../corpuswright-web" }
+serde_json.workspace = true
