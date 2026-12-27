@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "lemma": ["Unicode NFC", "case folding", "U+2019 to U+0027"],
+  "pos": [],
+  "reason": "Do not collapse grammatical categories to conceal a changed annotation convention. Report raw POS and raw plus orthographically equivalent lemma agreement. Ambiguous contractions remain a separate evaluation."
+}

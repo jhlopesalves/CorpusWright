@@ -33,6 +33,22 @@ def fetch(source: dict) -> Path:
     return path
 
 
+def prepare_treebanks():
+    for bank in json.loads((ROOT / "treebank-sources.json").read_text()):
+        for file in bank["files"]:
+            fetch(dict(path="treebanks/"+file["file"],url=file["url"],bytes=file["size"],sha256=file["sha256"]))
+
+
+def prepare_ocr_release():
+    import subprocess
+    source=json.loads((ROOT/"ocr-release-source.json").read_text())
+    deb=fetch(source)
+    extracted=DATA/"release/extracted"
+    if not (extracted/"usr/bin/ocr-tesseract").exists():
+        subprocess.run(["dpkg-deb","-x",str(deb),str(extracted)],check=True)
+    return extracted/"usr/lib/CorpusWright/ocr"
+
+
 def sources():
     return json.loads((ROOT / "sources.json").read_text())["corpora"]
 
