@@ -2938,6 +2938,7 @@ mod tests {
         assert!(reasons.contains(&"page_edge_repetition".to_string()));
     }
 
+    #[cfg(feature = "native-extraction")]
     fn create_test_pdf(pages_content: &[Vec<&str>]) -> Vec<u8> {
         use lopdf::content::{Content, Operation};
         use lopdf::{Document, Object, Stream, StringFormat, dictionary};
@@ -3666,6 +3667,7 @@ mod tests {
         assert_eq!(cand.examples.len(), 5);
     }
 
+    #[cfg(feature = "native-extraction")]
     #[test]
     fn test_approximate_positions_for_inferred_pdf() {
         if !crate::sources::pdf::ocr::pdfium_available() {
@@ -3999,6 +4001,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "native-extraction")]
     #[test]
     fn test_pdf_no_ocr_by_default() {
         if !crate::sources::pdf::ocr::pdfium_available() {

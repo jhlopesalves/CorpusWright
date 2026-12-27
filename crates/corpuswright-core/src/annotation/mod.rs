@@ -1174,6 +1174,7 @@ mod tests {
         assert_chunks_cover(&tokens, &chunks);
     }
 
+    #[cfg(feature = "native-annotation")]
     #[test]
     fn udpipe_tags_pretokenised_without_resegmentation() {
         let tokens = &["co-operate", "don't", "1,000", "U.S.A.", "Mr."];
@@ -1228,6 +1229,7 @@ mod tests {
         assert_eq!(readable_lemma("casas", "_"), "casas");
     }
 
+    #[cfg(feature = "native-annotation")]
     #[test]
     fn a_contraction_is_annotated_in_its_parts() {
         assert_eq!(
@@ -1248,6 +1250,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "native-annotation")]
     #[test]
     fn a_form_with_two_readings_is_read_again_when_its_neighbour_says_so() {
         let nos_as_pronoun = annotated_parts("pt", "Ela nos disse a verdade .");

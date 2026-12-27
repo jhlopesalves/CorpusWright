@@ -48,6 +48,8 @@ jobs:
           CORPUSWRIGHT_OCR_TEST_BINARY: ${{ github.workspace }}/apps/desktop/src-tauri/binaries/ocr-tesseract-x86_64-unknown-linux-gnu
           CORPUSWRIGHT_OCR_DIR: ${{ github.workspace }}/apps/desktop/src-tauri/resources/ocr
         run: cargo xtask check --scope core
+      - name: Test portable core without native features
+        run: cargo test --locked -p corpuswright-core --no-default-features --lib
 
   tauri-check:
     name: Tauri check (corpuswright-desktop)
