@@ -65,9 +65,20 @@ def run(size,mode):
                 query={"a":selection(list(range(5))),"b":selection(list(range(5,10))),"tokenClass":"alphabetic","language":"en"}
                 build_seconds=time.perf_counter()-start
                 before=peak[0];chance_start=time.perf_counter()
-                answer=driver.command("query_keyness_chance_command",query=query)
-                return {"mode":mode,"machine":machine(),"compared_types":size,"initial_seconds":build_seconds,
-                        "chance_seconds":time.perf_counter()-chance_start,"initial_peak_rss":before,"peak_rss_bytes":peak[0],"shuffles":answer["shuffles"]}
+                try:
+                    answer=driver.command("query_keyness_chance_command",query=query)
+                    return {"mode":mode,"machine":machine(),"compared_types":size,"initial_seconds":build_seconds,
+                            "chance_seconds":time.perf_counter()-chance_start,"initial_peak_rss":before,"peak_rss_bytes":peak[0],"shuffles":answer["shuffles"]}
+                except RuntimeError as error:
+                    if "Chance area unavailable" not in str(error):
+                        raise
+                    elapsed=time.perf_counter()-chance_start
+                    rejected_peak=peak[0]
+                    observed=driver.command("query_keyness_command",query=query)
+                    return {"mode":mode,"machine":machine(),"compared_types":size,"initial_seconds":build_seconds,
+                            "chance_seconds":elapsed,"initial_peak_rss":before,"peak_rss_bytes":rejected_peak,
+                            "shuffles":0,"rejection":str(error),"observed_words_compared":observed["wordsCompared"],
+                            "observed_key_words":observed["keyWords"]}
         finally:
             stop.set();observer.join()
 
@@ -86,3 +97,29 @@ def previews(driver,source):
         times.append(time.perf_counter()-before);draws+=word["shuffle"]["shuffles"]
     return {"corpus":source["corpus"],"machine":machine(),"requests":len(times),"shuffles":draws,
             "elapsed_seconds":time.perf_counter()-start,"first_seconds":times[0],"times":times}
+
+
+def previews_batch(driver, source):
+    """Same forty-word cold preview as the baseline, without permutation draws."""
+    from material import fetch
+    driver.load(source, fetch(source))
+    groups = driver.command("query_document_groups_command")
+    query = {"a": selection(groups[0]["documentIds"]), "b": selection(groups[1]["documentIds"]),
+             "tokenClass": "alphabetic", "language": source["language"]}
+    answer = driver.command("query_keyness_command", query=query)
+    words = [row["word"] for row in answer["rows"][:40]]
+    start = time.perf_counter()
+    first = driver.command("query_keyness_word_command", query={"comparison": query, "word": words[0]})
+    first_seconds = time.perf_counter() - start
+    batch_start = time.perf_counter()
+    previews = driver.command("query_keyness_previews_command", query={"comparison": query, "words": words})
+    batch_seconds = time.perf_counter() - batch_start
+    first_preview = next(row for row in previews["rows"] if row["word"] == first["word"])
+    assert previews["aTexts"] == len(first["a"]) and previews["bTexts"] == len(first["b"])
+    for side in ("a", "b"):
+        assert first_preview[side] == sorted([text["occurrences"] for text in first[side] if text["occurrences"]], reverse=True)
+    assert sorted(row["word"] for row in previews["rows"]) == sorted(words)
+    return {"corpus": source["corpus"], "machine": machine(), "requests": 1, "preview_words": len(words),
+            "shuffles": 0, "selected_word_shuffles": first["shuffle"]["shuffles"],
+            "batch_seconds": batch_seconds, "first_seconds": first_seconds,
+            "last_miniature_seconds": time.perf_counter() - start, "first_word_counts_equal": True}

@@ -1,0 +1,4028 @@
+{
+  "cells": {
+    "10-disjoint-0": {
+      "after": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.931,
+          "covered": 931,
+          "defined": 1000,
+          "interval": [
+            0.9135852797713628,
+            0.9451160544140889
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.948,
+          "covered": 948,
+          "defined": 1000,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        },
+        "size": 10
+      },
+      "before": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.931,
+          "covered": 931,
+          "defined": 1000,
+          "interval": [
+            0.9135852797713628,
+            0.9451160544140889
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.946,
+          "covered": 946,
+          "defined": 1000,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "size": 10
+      }
+    },
+    "10-disjoint-1": {
+      "after": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9258517034068137,
+          "covered": 924,
+          "defined": 998,
+          "interval": [
+            0.9079124092222766,
+            0.9405252278072067
+          ],
+          "withheld": 2
+        },
+        "ratio": {
+          "coverage": 0.9618473895582329,
+          "covered": 958,
+          "defined": 996,
+          "interval": [
+            0.9480670672070133,
+            0.9720788138060958
+          ],
+          "withheld": 4
+        },
+        "size": 10
+      },
+      "before": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9258517034068137,
+          "covered": 924,
+          "defined": 998,
+          "interval": [
+            0.9079124092222766,
+            0.9405252278072067
+          ],
+          "withheld": 2
+        },
+        "ratio": {
+          "coverage": 0.9558232931726908,
+          "covered": 952,
+          "defined": 996,
+          "interval": [
+            0.9412151284197678,
+            0.9669288497975184
+          ],
+          "withheld": 4
+        },
+        "size": 10
+      }
+    },
+    "10-partial-0": {
+      "after": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.931,
+          "covered": 931,
+          "defined": 1000,
+          "interval": [
+            0.9135852797713628,
+            0.9451160544140889
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 10
+      },
+      "before": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.931,
+          "covered": 931,
+          "defined": 1000,
+          "interval": [
+            0.9135852797713628,
+            0.9451160544140889
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.94,
+          "covered": 940,
+          "defined": 1000,
+          "interval": [
+            0.9235289252086434,
+            0.953103527324068
+          ],
+          "withheld": 0
+        },
+        "size": 10
+      }
+    },
+    "10-partial-1": {
+      "after": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9258517034068137,
+          "covered": 924,
+          "defined": 998,
+          "interval": [
+            0.9079124092222766,
+            0.9405252278072067
+          ],
+          "withheld": 2
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 10
+      },
+      "before": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9258517034068137,
+          "covered": 924,
+          "defined": 998,
+          "interval": [
+            0.9079124092222766,
+            0.9405252278072067
+          ],
+          "withheld": 2
+        },
+        "ratio": {
+          "coverage": 0.9338677354709419,
+          "covered": 932,
+          "defined": 998,
+          "interval": [
+            0.9167258903072593,
+            0.9476823375368966
+          ],
+          "withheld": 2
+        },
+        "size": 10
+      }
+    },
+    "10-same-0": {
+      "after": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.939,
+          "covered": 939,
+          "defined": 1000,
+          "interval": [
+            0.9224198811757163,
+            0.9522202248739662
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.934,
+          "covered": 934,
+          "defined": 1000,
+          "interval": [
+            0.9168907240940241,
+            0.9477876495405142
+          ],
+          "withheld": 0
+        },
+        "size": 10
+      },
+      "before": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.939,
+          "covered": 939,
+          "defined": 1000,
+          "interval": [
+            0.9224198811757163,
+            0.9522202248739662
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.934,
+          "covered": 934,
+          "defined": 1000,
+          "interval": [
+            0.9168907240940241,
+            0.9477876495405142
+          ],
+          "withheld": 0
+        },
+        "size": 10
+      }
+    },
+    "10-same-1": {
+      "after": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.945,
+          "covered": 945,
+          "defined": 1000,
+          "interval": [
+            0.9290916123226243,
+            0.9575025726252315
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.8482412060301507,
+          "covered": 844,
+          "defined": 995,
+          "interval": [
+            0.8246112999119657,
+            0.8691925003610095
+          ],
+          "withheld": 5
+        },
+        "size": 10
+      },
+      "before": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.945,
+          "covered": 945,
+          "defined": 1000,
+          "interval": [
+            0.9290916123226243,
+            0.9575025726252315
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.845,
+          "covered": 845,
+          "defined": 1000,
+          "interval": [
+            0.821253161260159,
+            0.866106375384808
+          ],
+          "withheld": 0
+        },
+        "size": 10
+      }
+    },
+    "2-disjoint-0": {
+      "after": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9240348692403487,
+          "covered": 742,
+          "defined": 803,
+          "interval": [
+            0.9036236291045584,
+            0.940408358289064
+          ],
+          "withheld": 197
+        },
+        "ratio": {
+          "coverage": 0.8665276329509907,
+          "covered": 831,
+          "defined": 959,
+          "interval": [
+            0.8435344235314264,
+            0.8865961639705362
+          ],
+          "withheld": 41
+        },
+        "size": 2
+      },
+      "before": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8189216683621566,
+          "covered": 805,
+          "defined": 983,
+          "interval": [
+            0.7936223018942967,
+            0.8417381143059754
+          ],
+          "withheld": 17
+        },
+        "ratio": {
+          "coverage": 0.7993890020366599,
+          "covered": 785,
+          "defined": 982,
+          "interval": [
+            0.7731974320191622,
+            0.8232473560742405
+          ],
+          "withheld": 18
+        },
+        "size": 2
+      }
+    },
+    "2-disjoint-1": {
+      "after": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.827683615819209,
+          "covered": 586,
+          "defined": 708,
+          "interval": [
+            0.7981160637646255,
+            0.8537144727268954
+          ],
+          "withheld": 292
+        },
+        "ratio": {
+          "coverage": 0.9786856127886323,
+          "covered": 551,
+          "defined": 563,
+          "interval": [
+            0.9631171520260569,
+            0.9877660122389249
+          ],
+          "withheld": 437
+        },
+        "size": 2
+      },
+      "before": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.7981157469717362,
+          "covered": 593,
+          "defined": 743,
+          "interval": [
+            0.7677531141855249,
+            0.8254115993796842
+          ],
+          "withheld": 257
+        },
+        "ratio": {
+          "coverage": 0.9467140319715808,
+          "covered": 533,
+          "defined": 563,
+          "interval": [
+            0.9249506351027375,
+            0.9624227074302603
+          ],
+          "withheld": 437
+        },
+        "size": 2
+      }
+    },
+    "2-partial-0": {
+      "after": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9240348692403487,
+          "covered": 742,
+          "defined": 803,
+          "interval": [
+            0.9036236291045584,
+            0.940408358289064
+          ],
+          "withheld": 197
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 2
+      },
+      "before": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8189216683621566,
+          "covered": 805,
+          "defined": 983,
+          "interval": [
+            0.7936223018942967,
+            0.8417381143059754
+          ],
+          "withheld": 17
+        },
+        "ratio": {
+          "coverage": 0.7843336724313327,
+          "covered": 771,
+          "defined": 983,
+          "interval": [
+            0.7575424406863982,
+            0.8089112637090599
+          ],
+          "withheld": 17
+        },
+        "size": 2
+      }
+    },
+    "2-partial-1": {
+      "after": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.827683615819209,
+          "covered": 586,
+          "defined": 708,
+          "interval": [
+            0.7981160637646255,
+            0.8537144727268954
+          ],
+          "withheld": 292
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 2
+      },
+      "before": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.7981157469717362,
+          "covered": 593,
+          "defined": 743,
+          "interval": [
+            0.7677531141855249,
+            0.8254115993796842
+          ],
+          "withheld": 257
+        },
+        "ratio": {
+          "coverage": 0.8761776581426649,
+          "covered": 651,
+          "defined": 743,
+          "interval": [
+            0.850540940626309,
+            0.8979445557234697
+          ],
+          "withheld": 257
+        },
+        "size": 2
+      }
+    },
+    "2-same-0": {
+      "after": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9290161892901619,
+          "covered": 746,
+          "defined": 803,
+          "interval": [
+            0.9091370075324422,
+            0.9448101867615458
+          ],
+          "withheld": 197
+        },
+        "ratio": {
+          "coverage": 0.7736450584484591,
+          "covered": 728,
+          "defined": 941,
+          "interval": [
+            0.745826320721861,
+            0.7992386689567232
+          ],
+          "withheld": 59
+        },
+        "size": 2
+      },
+      "before": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8284561049445005,
+          "covered": 821,
+          "defined": 991,
+          "interval": [
+            0.8037277517856364,
+            0.8506478718154437
+          ],
+          "withheld": 9
+        },
+        "ratio": {
+          "coverage": 0.7555555555555555,
+          "covered": 748,
+          "defined": 990,
+          "interval": [
+            0.7278309667441014,
+            0.7813045653964339
+          ],
+          "withheld": 10
+        },
+        "size": 2
+      }
+    },
+    "2-same-1": {
+      "after": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8069444444444445,
+          "covered": 581,
+          "defined": 720,
+          "interval": [
+            0.7765159621444048,
+            0.8341149911034526
+          ],
+          "withheld": 280
+        },
+        "ratio": {
+          "coverage": 0.5135135135135135,
+          "covered": 190,
+          "defined": 370,
+          "interval": [
+            0.46270857179568115,
+            0.5640407353345274
+          ],
+          "withheld": 630
+        },
+        "size": 2
+      },
+      "before": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.7736842105263158,
+          "covered": 588,
+          "defined": 760,
+          "interval": [
+            0.7426012520334015,
+            0.8020143814807419
+          ],
+          "withheld": 240
+        },
+        "ratio": {
+          "coverage": 0.2986842105263158,
+          "covered": 227,
+          "defined": 760,
+          "interval": [
+            0.26722378918531586,
+            0.3321695188547611
+          ],
+          "withheld": 240
+        },
+        "size": 2
+      }
+    },
+    "20-disjoint-0": {
+      "after": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.935,
+          "covered": 935,
+          "defined": 1000,
+          "interval": [
+            0.9179944906866292,
+            0.948676229430938
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.944,
+          "covered": 944,
+          "defined": 1000,
+          "interval": [
+            0.927976651850269,
+            0.9566251866145581
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      },
+      "before": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.935,
+          "covered": 935,
+          "defined": 1000,
+          "interval": [
+            0.9179944906866292,
+            0.948676229430938
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.942,
+          "covered": 942,
+          "defined": 1000,
+          "interval": [
+            0.9257504237337675,
+            0.9548667217650018
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      }
+    },
+    "20-disjoint-1": {
+      "after": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.948,
+          "covered": 948,
+          "defined": 1000,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.964,
+          "covered": 964,
+          "defined": 1000,
+          "interval": [
+            0.9505643395327921,
+            0.9738844285926127
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      },
+      "before": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.948,
+          "covered": 948,
+          "defined": 1000,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.963,
+          "covered": 963,
+          "defined": 1000,
+          "interval": [
+            0.9494176025179306,
+            0.9730388191244452
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      }
+    },
+    "20-partial-0": {
+      "after": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.935,
+          "covered": 935,
+          "defined": 1000,
+          "interval": [
+            0.9179944906866292,
+            0.948676229430938
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 20
+      },
+      "before": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.935,
+          "covered": 935,
+          "defined": 1000,
+          "interval": [
+            0.9179944906866292,
+            0.948676229430938
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.938,
+          "covered": 938,
+          "defined": 1000,
+          "interval": [
+            0.9213119396866343,
+            0.9513358198800193
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      }
+    },
+    "20-partial-1": {
+      "after": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.948,
+          "covered": 948,
+          "defined": 1000,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 20
+      },
+      "before": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.948,
+          "covered": 948,
+          "defined": 1000,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.943,
+          "covered": 943,
+          "defined": 1000,
+          "interval": [
+            0.9268629323405141,
+            0.9557465596412841
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      }
+    },
+    "20-same-0": {
+      "after": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.942,
+          "covered": 942,
+          "defined": 1000,
+          "interval": [
+            0.9257504237337675,
+            0.9548667217650018
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.934,
+          "covered": 934,
+          "defined": 1000,
+          "interval": [
+            0.9168907240940241,
+            0.9477876495405142
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      },
+      "before": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.942,
+          "covered": 942,
+          "defined": 1000,
+          "interval": [
+            0.9257504237337675,
+            0.9548667217650018
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.934,
+          "covered": 934,
+          "defined": 1000,
+          "interval": [
+            0.9168907240940241,
+            0.9477876495405142
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      }
+    },
+    "20-same-1": {
+      "after": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.946,
+          "covered": 946,
+          "defined": 1000,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.914,
+          "covered": 914,
+          "defined": 1000,
+          "interval": [
+            0.8949999687497208,
+            0.9298314752242396
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      },
+      "before": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.946,
+          "covered": 946,
+          "defined": 1000,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.914,
+          "covered": 914,
+          "defined": 1000,
+          "interval": [
+            0.8949999687497208,
+            0.9298314752242396
+          ],
+          "withheld": 0
+        },
+        "size": 20
+      }
+    },
+    "200-disjoint-0": {
+      "after": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.953,
+          "covered": 953,
+          "defined": 1000,
+          "interval": [
+            0.9380600619184716,
+            0.9644728948936154
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.952,
+          "covered": 952,
+          "defined": 1000,
+          "interval": [
+            0.936933911349866,
+            0.963606698979192
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      },
+      "before": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.953,
+          "covered": 953,
+          "defined": 1000,
+          "interval": [
+            0.9380600619184716,
+            0.9644728948936154
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.951,
+          "covered": 951,
+          "defined": 1000,
+          "interval": [
+            0.9358092984933898,
+            0.9627389653526394
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      }
+    },
+    "200-disjoint-1": {
+      "after": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.946,
+          "covered": 946,
+          "defined": 1000,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.943,
+          "covered": 943,
+          "defined": 1000,
+          "interval": [
+            0.9268629323405141,
+            0.9557465596412841
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      },
+      "before": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.946,
+          "covered": 946,
+          "defined": 1000,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.943,
+          "covered": 943,
+          "defined": 1000,
+          "interval": [
+            0.9268629323405141,
+            0.9557465596412841
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      }
+    },
+    "200-partial-0": {
+      "after": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.953,
+          "covered": 953,
+          "defined": 1000,
+          "interval": [
+            0.9380600619184716,
+            0.9644728948936154
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 200
+      },
+      "before": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.953,
+          "covered": 953,
+          "defined": 1000,
+          "interval": [
+            0.9380600619184716,
+            0.9644728948936154
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.942,
+          "covered": 942,
+          "defined": 1000,
+          "interval": [
+            0.9257504237337675,
+            0.9548667217650018
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      }
+    },
+    "200-partial-1": {
+      "after": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.946,
+          "covered": 946,
+          "defined": 1000,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 200
+      },
+      "before": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.946,
+          "covered": 946,
+          "defined": 1000,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.94,
+          "covered": 940,
+          "defined": 1000,
+          "interval": [
+            0.9235289252086434,
+            0.953103527324068
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      }
+    },
+    "200-same-0": {
+      "after": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.951,
+          "covered": 951,
+          "defined": 1000,
+          "interval": [
+            0.9358092984933898,
+            0.9627389653526394
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.949,
+          "covered": 949,
+          "defined": 1000,
+          "interval": [
+            0.9335645136552383,
+            0.9609990572247332
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      },
+      "before": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.951,
+          "covered": 951,
+          "defined": 1000,
+          "interval": [
+            0.9358092984933898,
+            0.9627389653526394
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.949,
+          "covered": 949,
+          "defined": 1000,
+          "interval": [
+            0.9335645136552383,
+            0.9609990572247332
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      }
+    },
+    "200-same-1": {
+      "after": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.949,
+          "covered": 949,
+          "defined": 1000,
+          "interval": [
+            0.9335645136552383,
+            0.9609990572247332
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.953,
+          "covered": 953,
+          "defined": 1000,
+          "interval": [
+            0.9380600619184716,
+            0.9644728948936154
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      },
+      "before": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.949,
+          "covered": 949,
+          "defined": 1000,
+          "interval": [
+            0.9335645136552383,
+            0.9609990572247332
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.953,
+          "covered": 953,
+          "defined": 1000,
+          "interval": [
+            0.9380600619184716,
+            0.9644728948936154
+          ],
+          "withheld": 0
+        },
+        "size": 200
+      }
+    },
+    "3-disjoint-0": {
+      "after": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.879074658254469,
+          "covered": 836,
+          "defined": 951,
+          "interval": [
+            0.8568132663822916,
+            0.8982859109099186
+          ],
+          "withheld": 49
+        },
+        "ratio": {
+          "coverage": 0.8857715430861723,
+          "covered": 884,
+          "defined": 998,
+          "interval": [
+            0.864540034417892,
+            0.9040446485382281
+          ],
+          "withheld": 2
+        },
+        "size": 3
+      },
+      "before": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8548548548548549,
+          "covered": 854,
+          "defined": 999,
+          "interval": [
+            0.8316520722296082,
+            0.8753390416337524
+          ],
+          "withheld": 1
+        },
+        "ratio": {
+          "coverage": 0.8448448448448449,
+          "covered": 844,
+          "defined": 999,
+          "interval": [
+            0.8210769669654947,
+            0.8659708150540477
+          ],
+          "withheld": 1
+        },
+        "size": 3
+      }
+    },
+    "3-disjoint-1": {
+      "after": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8994219653179191,
+          "covered": 778,
+          "defined": 865,
+          "interval": [
+            0.8775790264991082,
+            0.9177329294219593
+          ],
+          "withheld": 135
+        },
+        "ratio": {
+          "coverage": 0.9787234042553191,
+          "covered": 736,
+          "defined": 752,
+          "interval": [
+            0.9657189692796858,
+            0.9868617493321036
+          ],
+          "withheld": 248
+        },
+        "size": 3
+      },
+      "before": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8952819332566168,
+          "covered": 778,
+          "defined": 869,
+          "interval": [
+            0.8731550371073574,
+            0.9139294821456733
+          ],
+          "withheld": 131
+        },
+        "ratio": {
+          "coverage": 0.961436170212766,
+          "covered": 723,
+          "defined": 752,
+          "interval": [
+            0.9451648640321769,
+            0.97301710640752
+          ],
+          "withheld": 248
+        },
+        "size": 3
+      }
+    },
+    "3-partial-0": {
+      "after": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.879074658254469,
+          "covered": 836,
+          "defined": 951,
+          "interval": [
+            0.8568132663822916,
+            0.8982859109099186
+          ],
+          "withheld": 49
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 3
+      },
+      "before": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8548548548548549,
+          "covered": 854,
+          "defined": 999,
+          "interval": [
+            0.8316520722296082,
+            0.8753390416337524
+          ],
+          "withheld": 1
+        },
+        "ratio": {
+          "coverage": 0.8578578578578578,
+          "covered": 857,
+          "defined": 999,
+          "interval": [
+            0.8348313245995613,
+            0.8781427888169446
+          ],
+          "withheld": 1
+        },
+        "size": 3
+      }
+    },
+    "3-partial-1": {
+      "after": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8994219653179191,
+          "covered": 778,
+          "defined": 865,
+          "interval": [
+            0.8775790264991082,
+            0.9177329294219593
+          ],
+          "withheld": 135
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 3
+      },
+      "before": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8952819332566168,
+          "covered": 778,
+          "defined": 869,
+          "interval": [
+            0.8731550371073574,
+            0.9139294821456733
+          ],
+          "withheld": 131
+        },
+        "ratio": {
+          "coverage": 0.8791714614499425,
+          "covered": 764,
+          "defined": 869,
+          "interval": [
+            0.8558160872936846,
+            0.8991892958034731
+          ],
+          "withheld": 131
+        },
+        "size": 3
+      }
+    },
+    "3-same-0": {
+      "after": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8822905620360552,
+          "covered": 832,
+          "defined": 943,
+          "interval": [
+            0.8601542618685674,
+            0.9013248572418451
+          ],
+          "withheld": 57
+        },
+        "ratio": {
+          "coverage": 0.8185483870967742,
+          "covered": 812,
+          "defined": 992,
+          "interval": [
+            0.7933518452705888,
+            0.841287327864896
+          ],
+          "withheld": 8
+        },
+        "size": 3
+      },
+      "before": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.8538538538538538,
+          "covered": 853,
+          "defined": 999,
+          "interval": [
+            0.8305930281342908,
+            0.8744037525446879
+          ],
+          "withheld": 1
+        },
+        "ratio": {
+          "coverage": 0.8138138138138138,
+          "covered": 813,
+          "defined": 999,
+          "interval": [
+            0.788490013258488,
+            0.8367334400452173
+          ],
+          "withheld": 1
+        },
+        "size": 3
+      }
+    },
+    "3-same-1": {
+      "after": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9052023121387284,
+          "covered": 783,
+          "defined": 865,
+          "interval": [
+            0.8838503196277951,
+            0.9229712159737511
+          ],
+          "withheld": 135
+        },
+        "ratio": {
+          "coverage": 0.5287878787878788,
+          "covered": 349,
+          "defined": 660,
+          "interval": [
+            0.49064880335786476,
+            0.5665937799353006
+          ],
+          "withheld": 340
+        },
+        "size": 3
+      },
+      "before": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.902073732718894,
+          "covered": 783,
+          "defined": 868,
+          "interval": [
+            0.8804939879971065,
+            0.9201102880878564
+          ],
+          "withheld": 132
+        },
+        "ratio": {
+          "coverage": 0.43548387096774194,
+          "covered": 378,
+          "defined": 868,
+          "interval": [
+            0.402854965802122,
+            0.4686813108146174
+          ],
+          "withheld": 132
+        },
+        "size": 3
+      }
+    },
+    "5-disjoint-0": {
+      "after": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9125628140703518,
+          "covered": 908,
+          "defined": 995,
+          "interval": [
+            0.8933866337916568,
+            0.9285656317554033
+          ],
+          "withheld": 5
+        },
+        "ratio": {
+          "coverage": 0.921,
+          "covered": 921,
+          "defined": 1000,
+          "interval": [
+            0.9026250851159918,
+            0.9361527842391708
+          ],
+          "withheld": 0
+        },
+        "size": 5
+      },
+      "before": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.909,
+          "covered": 909,
+          "defined": 1000,
+          "interval": [
+            0.88957441593046,
+            0.9252952956283559
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.902,
+          "covered": 902,
+          "defined": 1000,
+          "interval": [
+            0.882005297700964,
+            0.9189179884766496
+          ],
+          "withheld": 0
+        },
+        "size": 5
+      }
+    },
+    "5-disjoint-1": {
+      "after": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9282051282051282,
+          "covered": 905,
+          "defined": 975,
+          "interval": [
+            0.9102656765942037,
+            0.9427836016883142
+          ],
+          "withheld": 25
+        },
+        "ratio": {
+          "coverage": 0.9766949152542372,
+          "covered": 922,
+          "defined": 944,
+          "interval": [
+            0.9649658353178611,
+            0.9845600496542749
+          ],
+          "withheld": 56
+        },
+        "size": 5
+      },
+      "before": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9282051282051282,
+          "covered": 905,
+          "defined": 975,
+          "interval": [
+            0.9102656765942037,
+            0.9427836016883142
+          ],
+          "withheld": 25
+        },
+        "ratio": {
+          "coverage": 0.961864406779661,
+          "covered": 908,
+          "defined": 944,
+          "interval": [
+            0.9476569185203162,
+            0.9723281611415756
+          ],
+          "withheld": 56
+        },
+        "size": 5
+      }
+    },
+    "5-partial-0": {
+      "after": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9125628140703518,
+          "covered": 908,
+          "defined": 995,
+          "interval": [
+            0.8933866337916568,
+            0.9285656317554033
+          ],
+          "withheld": 5
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 5
+      },
+      "before": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.909,
+          "covered": 909,
+          "defined": 1000,
+          "interval": [
+            0.88957441593046,
+            0.9252952956283559
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.894,
+          "covered": 894,
+          "defined": 1000,
+          "interval": [
+            0.8733895811764342,
+            0.9115949331369485
+          ],
+          "withheld": 0
+        },
+        "size": 5
+      }
+    },
+    "5-partial-1": {
+      "after": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9282051282051282,
+          "covered": 905,
+          "defined": 975,
+          "interval": [
+            0.9102656765942037,
+            0.9427836016883142
+          ],
+          "withheld": 25
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 5
+      },
+      "before": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9282051282051282,
+          "covered": 905,
+          "defined": 975,
+          "interval": [
+            0.9102656765942037,
+            0.9427836016883142
+          ],
+          "withheld": 25
+        },
+        "ratio": {
+          "coverage": 0.9241025641025641,
+          "covered": 901,
+          "defined": 975,
+          "interval": [
+            0.9057641663018321,
+            0.9391121847636077
+          ],
+          "withheld": 25
+        },
+        "size": 5
+      }
+    },
+    "5-same-0": {
+      "after": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9107321965897693,
+          "covered": 908,
+          "defined": 997,
+          "interval": [
+            0.8914207262274862,
+            0.9268906984061811
+          ],
+          "withheld": 3
+        },
+        "ratio": {
+          "coverage": 0.905,
+          "covered": 905,
+          "defined": 1000,
+          "interval": [
+            0.8852455602057479,
+            0.9216547654209526
+          ],
+          "withheld": 0
+        },
+        "size": 5
+      },
+      "before": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.91,
+          "covered": 910,
+          "defined": 1000,
+          "interval": [
+            0.8906582073569279,
+            0.926203850684917
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.905,
+          "covered": 905,
+          "defined": 1000,
+          "interval": [
+            0.8852455602057479,
+            0.9216547654209526
+          ],
+          "withheld": 0
+        },
+        "size": 5
+      }
+    },
+    "5-same-1": {
+      "after": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9259259259259259,
+          "covered": 900,
+          "defined": 972,
+          "interval": [
+            0.907732325758305,
+            0.9407661598467636
+          ],
+          "withheld": 28
+        },
+        "ratio": {
+          "coverage": 0.6725468577728776,
+          "covered": 610,
+          "defined": 907,
+          "interval": [
+            0.6413341354887064,
+            0.7023041530069166
+          ],
+          "withheld": 93
+        },
+        "size": 5
+      },
+      "before": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.9259259259259259,
+          "covered": 900,
+          "defined": 972,
+          "interval": [
+            0.907732325758305,
+            0.9407661598467636
+          ],
+          "withheld": 28
+        },
+        "ratio": {
+          "coverage": 0.6450617283950617,
+          "covered": 627,
+          "defined": 972,
+          "interval": [
+            0.614463537766775,
+            0.6745178305190093
+          ],
+          "withheld": 28
+        },
+        "size": 5
+      }
+    },
+    "50-disjoint-0": {
+      "after": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.938,
+          "covered": 938,
+          "defined": 1000,
+          "interval": [
+            0.9213119396866343,
+            0.9513358198800193
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.947,
+          "covered": 947,
+          "defined": 1000,
+          "interval": [
+            0.9313253831625082,
+            0.9592534947514054
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      },
+      "before": {
+        "concentrated": false,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.938,
+          "covered": 938,
+          "defined": 1000,
+          "interval": [
+            0.9213119396866343,
+            0.9513358198800193
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.947,
+          "covered": 947,
+          "defined": 1000,
+          "interval": [
+            0.9313253831625082,
+            0.9592534947514054
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      }
+    },
+    "50-disjoint-1": {
+      "after": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.94,
+          "covered": 940,
+          "defined": 1000,
+          "interval": [
+            0.9235289252086434,
+            0.953103527324068
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.961,
+          "covered": 961,
+          "defined": 1000,
+          "interval": [
+            0.9471306895804986,
+            0.9713410390958196
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      },
+      "before": {
+        "concentrated": true,
+        "design": "disjoint",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.94,
+          "covered": 940,
+          "defined": 1000,
+          "interval": [
+            0.9235289252086434,
+            0.953103527324068
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.96,
+          "covered": 960,
+          "defined": 1000,
+          "interval": [
+            0.945990355878742,
+            0.9704890263145473
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      }
+    },
+    "50-partial-0": {
+      "after": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.938,
+          "covered": 938,
+          "defined": 1000,
+          "interval": [
+            0.9213119396866343,
+            0.9513358198800193
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 50
+      },
+      "before": {
+        "concentrated": false,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.938,
+          "covered": 938,
+          "defined": 1000,
+          "interval": [
+            0.9213119396866343,
+            0.9513358198800193
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.939,
+          "covered": 939,
+          "defined": 1000,
+          "interval": [
+            0.9224198811757163,
+            0.9522202248739662
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      }
+    },
+    "50-partial-1": {
+      "after": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.94,
+          "covered": 940,
+          "defined": 1000,
+          "interval": [
+            0.9235289252086434,
+            0.953103527324068
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": null,
+          "covered": 0,
+          "defined": 0,
+          "interval": null,
+          "withheld": 1000
+        },
+        "size": 50
+      },
+      "before": {
+        "concentrated": true,
+        "design": "partial",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.94,
+          "covered": 940,
+          "defined": 1000,
+          "interval": [
+            0.9235289252086434,
+            0.953103527324068
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.954,
+          "covered": 954,
+          "defined": 1000,
+          "interval": [
+            0.9391877960583809,
+            0.9653375072367351
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      }
+    },
+    "50-same-0": {
+      "after": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.942,
+          "covered": 942,
+          "defined": 1000,
+          "interval": [
+            0.9257504237337675,
+            0.9548667217650018
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.947,
+          "covered": 947,
+          "defined": 1000,
+          "interval": [
+            0.9313253831625082,
+            0.9592534947514054
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      },
+      "before": {
+        "concentrated": false,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.942,
+          "covered": 942,
+          "defined": 1000,
+          "interval": [
+            0.9257504237337675,
+            0.9548667217650018
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.947,
+          "covered": 947,
+          "defined": 1000,
+          "interval": [
+            0.9313253831625082,
+            0.9592534947514054
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      }
+    },
+    "50-same-1": {
+      "after": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.935,
+          "covered": 935,
+          "defined": 1000,
+          "interval": [
+            0.9179944906866292,
+            0.948676229430938
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.943,
+          "covered": 943,
+          "defined": 1000,
+          "interval": [
+            0.9268629323405141,
+            0.9557465596412841
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      },
+      "before": {
+        "concentrated": true,
+        "design": "same",
+        "draws": 1000,
+        "rate": {
+          "coverage": 0.935,
+          "covered": 935,
+          "defined": 1000,
+          "interval": [
+            0.9179944906866292,
+            0.948676229430938
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "coverage": 0.943,
+          "covered": 943,
+          "defined": 1000,
+          "interval": [
+            0.9268629323405141,
+            0.9557465596412841
+          ],
+          "withheld": 0
+        },
+        "size": 50
+      }
+    }
+  },
+  "exact_after": {
+    "checks": 33,
+    "failures": []
+  },
+  "exact_before": {
+    "checks": 33,
+    "failures": []
+  },
+  "real": {
+    "british-english": {
+      "after": {
+        "cells": [
+          {
+            "coverage": 0.8016528925619835,
+            "covered": 388,
+            "defined": 484,
+            "draws": 100,
+            "size": 2,
+            "withheld": 5516
+          },
+          {
+            "coverage": 0.9130434782608695,
+            "covered": 651,
+            "defined": 713,
+            "draws": 100,
+            "size": 3,
+            "withheld": 5287
+          },
+          {
+            "coverage": 0.9291628334866605,
+            "covered": 1010,
+            "defined": 1087,
+            "draws": 100,
+            "size": 5,
+            "withheld": 4913
+          },
+          {
+            "coverage": 0.9370432827431141,
+            "covered": 1667,
+            "defined": 1779,
+            "draws": 100,
+            "size": 10,
+            "withheld": 4221
+          },
+          {
+            "coverage": 0.9385026737967914,
+            "covered": 2106,
+            "defined": 2244,
+            "draws": 100,
+            "size": 20,
+            "withheld": 3756
+          },
+          {
+            "coverage": 0.9332700822264389,
+            "covered": 2951,
+            "defined": 3162,
+            "draws": 100,
+            "size": 50,
+            "withheld": 2838
+          }
+        ],
+        "corpus": "british-english",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "phrases": [
+          [
+            "investigation",
+            "and"
+          ],
+          [
+            "this",
+            "great"
+          ],
+          [
+            "and",
+            "they're"
+          ],
+          [
+            "regulatory",
+            "decision"
+          ],
+          [
+            "code",
+            "of"
+          ],
+          [
+            "got",
+            "into"
+          ],
+          [
+            "service",
+            "for"
+          ],
+          [
+            "trailblazer",
+            "group"
+          ],
+          [
+            "of",
+            "common"
+          ],
+          [
+            "be",
+            "released"
+          ],
+          [
+            "shared",
+            "with"
+          ],
+          [
+            "danger",
+            "of"
+          ],
+          [
+            "aid",
+            "of"
+          ],
+          [
+            "for",
+            "if"
+          ],
+          [
+            "for",
+            "uk"
+          ],
+          [
+            "not",
+            "normally"
+          ],
+          [
+            "would",
+            "allow"
+          ],
+          [
+            "to",
+            "record"
+          ],
+          [
+            "increased",
+            "by"
+          ],
+          [
+            "friend",
+            "makes"
+          ],
+          [
+            "most",
+            "people"
+          ],
+          [
+            "anxious",
+            "to"
+          ],
+          [
+            "here",
+            "i"
+          ],
+          [
+            "service",
+            "and"
+          ],
+          [
+            "what",
+            "happens"
+          ],
+          [
+            "effort",
+            "to"
+          ],
+          [
+            "the",
+            "duty"
+          ],
+          [
+            "nav1",
+            "7"
+          ],
+          [
+            "this",
+            "moment"
+          ],
+          [
+            "as",
+            "opposed"
+          ],
+          [
+            "so",
+            "okay"
+          ],
+          [
+            "guidance",
+            "documents"
+          ],
+          [
+            "the",
+            "criminal"
+          ],
+          [
+            "have",
+            "now"
+          ],
+          [
+            "for",
+            "other"
+          ],
+          [
+            "i",
+            "commend"
+          ],
+          [
+            "distance",
+            "of"
+          ],
+          [
+            "years",
+            "before"
+          ],
+          [
+            "connected",
+            "with"
+          ],
+          [
+            "under",
+            "which"
+          ],
+          [
+            "only",
+            "a"
+          ],
+          [
+            "at",
+            "home"
+          ],
+          [
+            "media",
+            "and"
+          ],
+          [
+            "to",
+            "raise"
+          ],
+          [
+            "help",
+            "with"
+          ],
+          [
+            "the",
+            "valley"
+          ],
+          [
+            "power",
+            "of"
+          ],
+          [
+            "the",
+            "west"
+          ],
+          [
+            "ability",
+            "to"
+          ],
+          [
+            "uh",
+            "um"
+          ],
+          [
+            "that",
+            "you"
+          ],
+          [
+            "glad",
+            "to"
+          ],
+          [
+            "people",
+            "and"
+          ],
+          [
+            "even",
+            "more"
+          ],
+          [
+            "seek",
+            "to"
+          ],
+          [
+            "success",
+            "of"
+          ],
+          [
+            "and",
+            "the"
+          ],
+          [
+            "a",
+            "person"
+          ],
+          [
+            "to",
+            "him"
+          ],
+          [
+            "i",
+            "might"
+          ]
+        ]
+      },
+      "before": {
+        "cells": [
+          {
+            "coverage": 0.8267716535433071,
+            "covered": 420,
+            "defined": 508,
+            "draws": 100,
+            "size": 2,
+            "withheld": 5492
+          },
+          {
+            "coverage": 0.9212598425196851,
+            "covered": 702,
+            "defined": 762,
+            "draws": 100,
+            "size": 3,
+            "withheld": 5238
+          },
+          {
+            "coverage": 0.9276206322795341,
+            "covered": 1115,
+            "defined": 1202,
+            "draws": 100,
+            "size": 5,
+            "withheld": 4798
+          },
+          {
+            "coverage": 0.931573275862069,
+            "covered": 1729,
+            "defined": 1856,
+            "draws": 100,
+            "size": 10,
+            "withheld": 4144
+          },
+          {
+            "coverage": 0.936607892527288,
+            "covered": 2231,
+            "defined": 2382,
+            "draws": 100,
+            "size": 20,
+            "withheld": 3618
+          },
+          {
+            "coverage": 0.9383931406795808,
+            "covered": 2955,
+            "defined": 3149,
+            "draws": 100,
+            "size": 50,
+            "withheld": 2851
+          }
+        ],
+        "corpus": "british-english",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "phrases": [
+          [
+            "infected",
+            "with"
+          ],
+          [
+            "thing",
+            "it"
+          ],
+          [
+            "and",
+            "number"
+          ],
+          [
+            "reduced",
+            "the"
+          ],
+          [
+            "city",
+            "and"
+          ],
+          [
+            "funding",
+            "and"
+          ],
+          [
+            "saw",
+            "her"
+          ],
+          [
+            "to",
+            "sort"
+          ],
+          [
+            "of",
+            "anything"
+          ],
+          [
+            "as",
+            "evidence"
+          ],
+          [
+            "setting",
+            "and"
+          ],
+          [
+            "contacting",
+            "the"
+          ],
+          [
+            "after",
+            "their"
+          ],
+          [
+            "finally",
+            "the"
+          ],
+          [
+            "first",
+            "the"
+          ],
+          [
+            "not",
+            "agree"
+          ],
+          [
+            "with",
+            "in"
+          ],
+          [
+            "time",
+            "spent"
+          ],
+          [
+            "in",
+            "previous"
+          ],
+          [
+            "for",
+            "education"
+          ],
+          [
+            "measures",
+            "to"
+          ],
+          [
+            "and",
+            "training"
+          ],
+          [
+            "her",
+            "the"
+          ],
+          [
+            "since",
+            "i"
+          ],
+          [
+            "were",
+            "all"
+          ],
+          [
+            "effort",
+            "to"
+          ],
+          [
+            "sure",
+            "you"
+          ],
+          [
+            "looked",
+            "up"
+          ],
+          [
+            "this",
+            "moment"
+          ],
+          [
+            "as",
+            "opposed"
+          ],
+          [
+            "so",
+            "okay"
+          ],
+          [
+            "green",
+            "and"
+          ],
+          [
+            "the",
+            "conservatives"
+          ],
+          [
+            "have",
+            "i"
+          ],
+          [
+            "excluded",
+            "from"
+          ],
+          [
+            "i",
+            "commend"
+          ],
+          [
+            "demonstrate",
+            "that"
+          ],
+          [
+            "yeah",
+            "yes"
+          ],
+          [
+            "cases",
+            "where"
+          ],
+          [
+            "under",
+            "which"
+          ],
+          [
+            "is",
+            "what"
+          ],
+          [
+            "with",
+            "all"
+          ],
+          [
+            "it",
+            "then"
+          ],
+          [
+            "to",
+            "carry"
+          ],
+          [
+            "help",
+            "with"
+          ],
+          [
+            "the",
+            "valley"
+          ],
+          [
+            "middle",
+            "of"
+          ],
+          [
+            "talk",
+            "about"
+          ],
+          [
+            "that",
+            "these"
+          ],
+          [
+            "two-state",
+            "models"
+          ],
+          [
+            "that",
+            "you"
+          ],
+          [
+            "every",
+            "one"
+          ],
+          [
+            "may",
+            "i"
+          ],
+          [
+            "duration",
+            "of"
+          ],
+          [
+            "on",
+            "all"
+          ],
+          [
+            "still",
+            "in"
+          ],
+          [
+            "and",
+            "the"
+          ],
+          [
+            "where",
+            "we"
+          ],
+          [
+            "the",
+            "work"
+          ],
+          [
+            "also",
+            "the"
+          ]
+        ]
+      }
+    },
+    "carolina": {
+      "after": {
+        "cells": [
+          {
+            "coverage": 0.784688995215311,
+            "covered": 164,
+            "defined": 209,
+            "draws": 100,
+            "size": 2,
+            "withheld": 5791
+          },
+          {
+            "coverage": 0.930939226519337,
+            "covered": 337,
+            "defined": 362,
+            "draws": 100,
+            "size": 3,
+            "withheld": 5638
+          },
+          {
+            "coverage": 0.9070631970260223,
+            "covered": 488,
+            "defined": 538,
+            "draws": 100,
+            "size": 5,
+            "withheld": 5462
+          },
+          {
+            "coverage": 0.9401197604790419,
+            "covered": 942,
+            "defined": 1002,
+            "draws": 100,
+            "size": 10,
+            "withheld": 4998
+          },
+          {
+            "coverage": 0.936741214057508,
+            "covered": 1466,
+            "defined": 1565,
+            "draws": 100,
+            "size": 20,
+            "withheld": 4435
+          },
+          {
+            "coverage": 0.9501677048394825,
+            "covered": 1983,
+            "defined": 2087,
+            "draws": 100,
+            "size": 50,
+            "withheld": 3913
+          }
+        ],
+        "corpus": "carolina",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "phrases": [
+          [
+            "fica",
+            "na"
+          ],
+          [
+            "sucesso",
+            "de"
+          ],
+          [
+            "avanço",
+            "da"
+          ],
+          [
+            "o",
+            "plantio"
+          ],
+          [
+            "comparecimento",
+            "ao"
+          ],
+          [
+            "dentre",
+            "os"
+          ],
+          [
+            "país",
+            "no"
+          ],
+          [
+            "tema",
+            "o"
+          ],
+          [
+            "geral",
+            "para"
+          ],
+          [
+            "cabo",
+            "sabino"
+          ],
+          [
+            "o",
+            "sonho"
+          ],
+          [
+            "de",
+            "promulgação"
+          ],
+          [
+            "a",
+            "reclamação"
+          ],
+          [
+            "de",
+            "peculato"
+          ],
+          [
+            "crescimento",
+            "de"
+          ],
+          [
+            "inconformismo",
+            "com"
+          ],
+          [
+            "1",
+            "trata-se"
+          ],
+          [
+            "povos",
+            "indígenas"
+          ],
+          [
+            "do",
+            "encaminhamento"
+          ],
+          [
+            "de",
+            "distribuição"
+          ],
+          [
+            "relação",
+            "com"
+          ],
+          [
+            "a",
+            "diversidade"
+          ],
+          [
+            "ii",
+            "a"
+          ],
+          [
+            "o",
+            "parecer"
+          ],
+          [
+            "de",
+            "outra"
+          ],
+          [
+            "em",
+            "04"
+          ],
+          [
+            "um",
+            "deles"
+          ],
+          [
+            "já",
+            "o"
+          ],
+          [
+            "à",
+            "apreciação"
+          ],
+          [
+            "desenvolvimento",
+            "científico"
+          ],
+          [
+            "já",
+            "no"
+          ],
+          [
+            "está",
+            "presente"
+          ],
+          [
+            "ao",
+            "redor"
+          ],
+          [
+            "falecimento",
+            "do"
+          ],
+          [
+            "interno",
+            "do"
+          ],
+          [
+            "psd",
+            "sp"
+          ],
+          [
+            "do",
+            "espaço"
+          ],
+          [
+            "toffoli",
+            "1ª"
+          ],
+          [
+            "de",
+            "processos"
+          ],
+          [
+            "quando",
+            "da"
+          ],
+          [
+            "defesa",
+            "do"
+          ],
+          [
+            "e",
+            "até"
+          ],
+          [
+            "a",
+            "energia"
+          ],
+          [
+            "ausente",
+            "justificadamente"
+          ],
+          [
+            "cerimônia",
+            "de"
+          ],
+          [
+            "em",
+            "7"
+          ],
+          [
+            "vista",
+            "à"
+          ],
+          [
+            "pesquisa",
+            "e"
+          ],
+          [
+            "o",
+            "agravo"
+          ],
+          [
+            "nações",
+            "unidas"
+          ],
+          [
+            "superior",
+            "tribunal"
+          ],
+          [
+            "privativa",
+            "de"
+          ],
+          [
+            "pelo",
+            "art"
+          ],
+          [
+            "por",
+            "conta"
+          ],
+          [
+            "com",
+            "sua"
+          ],
+          [
+            "do",
+            "período"
+          ],
+          [
+            "que",
+            "a"
+          ],
+          [
+            "4ª",
+            "sessão"
+          ],
+          [
+            "do",
+            "trabalho"
+          ],
+          [
+            "programas",
+            "de"
+          ]
+        ]
+      },
+      "before": {
+        "cells": [
+          {
+            "coverage": 0.784688995215311,
+            "covered": 164,
+            "defined": 209,
+            "draws": 100,
+            "size": 2,
+            "withheld": 5791
+          },
+          {
+            "coverage": 0.930939226519337,
+            "covered": 337,
+            "defined": 362,
+            "draws": 100,
+            "size": 3,
+            "withheld": 5638
+          },
+          {
+            "coverage": 0.9070631970260223,
+            "covered": 488,
+            "defined": 538,
+            "draws": 100,
+            "size": 5,
+            "withheld": 5462
+          },
+          {
+            "coverage": 0.9401197604790419,
+            "covered": 942,
+            "defined": 1002,
+            "draws": 100,
+            "size": 10,
+            "withheld": 4998
+          },
+          {
+            "coverage": 0.936741214057508,
+            "covered": 1466,
+            "defined": 1565,
+            "draws": 100,
+            "size": 20,
+            "withheld": 4435
+          },
+          {
+            "coverage": 0.9501677048394825,
+            "covered": 1983,
+            "defined": 2087,
+            "draws": 100,
+            "size": 50,
+            "withheld": 3913
+          }
+        ],
+        "corpus": "carolina",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "phrases": [
+          [
+            "fica",
+            "na"
+          ],
+          [
+            "sucesso",
+            "de"
+          ],
+          [
+            "avanço",
+            "da"
+          ],
+          [
+            "o",
+            "plantio"
+          ],
+          [
+            "comparecimento",
+            "ao"
+          ],
+          [
+            "dentre",
+            "os"
+          ],
+          [
+            "país",
+            "no"
+          ],
+          [
+            "tema",
+            "o"
+          ],
+          [
+            "geral",
+            "para"
+          ],
+          [
+            "cabo",
+            "sabino"
+          ],
+          [
+            "o",
+            "sonho"
+          ],
+          [
+            "de",
+            "promulgação"
+          ],
+          [
+            "a",
+            "reclamação"
+          ],
+          [
+            "de",
+            "peculato"
+          ],
+          [
+            "crescimento",
+            "de"
+          ],
+          [
+            "inconformismo",
+            "com"
+          ],
+          [
+            "1",
+            "trata-se"
+          ],
+          [
+            "povos",
+            "indígenas"
+          ],
+          [
+            "do",
+            "encaminhamento"
+          ],
+          [
+            "de",
+            "distribuição"
+          ],
+          [
+            "relação",
+            "com"
+          ],
+          [
+            "a",
+            "diversidade"
+          ],
+          [
+            "ii",
+            "a"
+          ],
+          [
+            "o",
+            "parecer"
+          ],
+          [
+            "de",
+            "outra"
+          ],
+          [
+            "em",
+            "04"
+          ],
+          [
+            "um",
+            "deles"
+          ],
+          [
+            "já",
+            "o"
+          ],
+          [
+            "à",
+            "apreciação"
+          ],
+          [
+            "desenvolvimento",
+            "científico"
+          ],
+          [
+            "já",
+            "no"
+          ],
+          [
+            "está",
+            "presente"
+          ],
+          [
+            "ao",
+            "redor"
+          ],
+          [
+            "falecimento",
+            "do"
+          ],
+          [
+            "interno",
+            "do"
+          ],
+          [
+            "psd",
+            "sp"
+          ],
+          [
+            "do",
+            "espaço"
+          ],
+          [
+            "toffoli",
+            "1ª"
+          ],
+          [
+            "de",
+            "processos"
+          ],
+          [
+            "quando",
+            "da"
+          ],
+          [
+            "defesa",
+            "do"
+          ],
+          [
+            "e",
+            "até"
+          ],
+          [
+            "a",
+            "energia"
+          ],
+          [
+            "ausente",
+            "justificadamente"
+          ],
+          [
+            "cerimônia",
+            "de"
+          ],
+          [
+            "em",
+            "7"
+          ],
+          [
+            "vista",
+            "à"
+          ],
+          [
+            "pesquisa",
+            "e"
+          ],
+          [
+            "o",
+            "agravo"
+          ],
+          [
+            "nações",
+            "unidas"
+          ],
+          [
+            "superior",
+            "tribunal"
+          ],
+          [
+            "privativa",
+            "de"
+          ],
+          [
+            "pelo",
+            "art"
+          ],
+          [
+            "por",
+            "conta"
+          ],
+          [
+            "com",
+            "sua"
+          ],
+          [
+            "do",
+            "período"
+          ],
+          [
+            "que",
+            "a"
+          ],
+          [
+            "4ª",
+            "sessão"
+          ],
+          [
+            "do",
+            "trabalho"
+          ],
+          [
+            "programas",
+            "de"
+          ]
+        ]
+      }
+    },
+    "machado": {
+      "after": {
+        "cells": [
+          {
+            "coverage": 0.7419354838709677,
+            "covered": 621,
+            "defined": 837,
+            "draws": 100,
+            "size": 2,
+            "withheld": 5163
+          },
+          {
+            "coverage": 0.8261269549218031,
+            "covered": 898,
+            "defined": 1087,
+            "draws": 100,
+            "size": 3,
+            "withheld": 4913
+          },
+          {
+            "coverage": 0.86625,
+            "covered": 1386,
+            "defined": 1600,
+            "draws": 100,
+            "size": 5,
+            "withheld": 4400
+          },
+          {
+            "coverage": 0.8469690546841883,
+            "covered": 1998,
+            "defined": 2359,
+            "draws": 100,
+            "size": 10,
+            "withheld": 3641
+          },
+          {
+            "coverage": 0.916955017301038,
+            "covered": 2650,
+            "defined": 2890,
+            "draws": 100,
+            "size": 20,
+            "withheld": 3110
+          },
+          {
+            "coverage": 0.9160516605166051,
+            "covered": 4965,
+            "defined": 5420,
+            "draws": 100,
+            "size": 50,
+            "withheld": 580
+          }
+        ],
+        "corpus": "machado",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "phrases": [
+          [
+            "mais",
+            "íntimos"
+          ],
+          [
+            "viúva",
+            "era"
+          ],
+          [
+            "chegara",
+            "ao"
+          ],
+          [
+            "o",
+            "ovo"
+          ],
+          [
+            "e",
+            "dias"
+          ],
+          [
+            "parecia-lhe",
+            "que"
+          ],
+          [
+            "quinhentos",
+            "mil-réis"
+          ],
+          [
+            "casado",
+            "com"
+          ],
+          [
+            "o",
+            "carrasco"
+          ],
+          [
+            "maior",
+            "do"
+          ],
+          [
+            "sobrinha",
+            "e"
+          ],
+          [
+            "dizer",
+            "aos"
+          ],
+          [
+            "do",
+            "título"
+          ],
+          [
+            "outra",
+            "mais"
+          ],
+          [
+            "notícias",
+            "do"
+          ],
+          [
+            "os",
+            "namorados"
+          ],
+          [
+            "de",
+            "livros"
+          ],
+          [
+            "foi",
+            "muito"
+          ],
+          [
+            "papel",
+            "mas"
+          ],
+          [
+            "neste",
+            "sentido"
+          ],
+          [
+            "acabou",
+            "a"
+          ],
+          [
+            "quando",
+            "há"
+          ],
+          [
+            "vamos",
+            "lá"
+          ],
+          [
+            "quando",
+            "era"
+          ],
+          [
+            "o",
+            "verso"
+          ],
+          [
+            "interrompeu",
+            "o"
+          ],
+          [
+            "fato",
+            "de"
+          ],
+          [
+            "os",
+            "autores"
+          ],
+          [
+            "oh",
+            "se"
+          ],
+          [
+            "a",
+            "providência"
+          ],
+          [
+            "depressa",
+            "que"
+          ],
+          [
+            "correu",
+            "para"
+          ],
+          [
+            "instantes",
+            "de"
+          ],
+          [
+            "ao",
+            "baile"
+          ],
+          [
+            "tivesse",
+            "de"
+          ],
+          [
+            "ares",
+            "de"
+          ],
+          [
+            "às",
+            "pressas"
+          ],
+          [
+            "o",
+            "sul"
+          ],
+          [
+            "em",
+            "certos"
+          ],
+          [
+            "mais",
+            "velha"
+          ],
+          [
+            "eu",
+            "já"
+          ],
+          [
+            "d",
+            "maria"
+          ],
+          [
+            "que",
+            "podem"
+          ],
+          [
+            "filho",
+            "do"
+          ],
+          [
+            "no",
+            "largo"
+          ],
+          [
+            "a",
+            "algum"
+          ],
+          [
+            "grave",
+            "e"
+          ],
+          [
+            "o",
+            "desejo"
+          ],
+          [
+            "v",
+            "exa"
+          ],
+          [
+            "ali",
+            "mesmo"
+          ],
+          [
+            "que",
+            "foi"
+          ],
+          [
+            "mesmo",
+            "não"
+          ],
+          [
+            "enquanto",
+            "o"
+          ],
+          [
+            "pessoa",
+            "de"
+          ],
+          [
+            "a",
+            "vantagem"
+          ],
+          [
+            "que",
+            "alguém"
+          ],
+          [
+            "de",
+            "um"
+          ],
+          [
+            "que",
+            "d"
+          ],
+          [
+            "de",
+            "lhe"
+          ],
+          [
+            "e",
+            "veio"
+          ]
+        ]
+      },
+      "before": {
+        "cells": [
+          {
+            "coverage": 0.7419354838709677,
+            "covered": 621,
+            "defined": 837,
+            "draws": 100,
+            "size": 2,
+            "withheld": 5163
+          },
+          {
+            "coverage": 0.8261269549218031,
+            "covered": 898,
+            "defined": 1087,
+            "draws": 100,
+            "size": 3,
+            "withheld": 4913
+          },
+          {
+            "coverage": 0.86625,
+            "covered": 1386,
+            "defined": 1600,
+            "draws": 100,
+            "size": 5,
+            "withheld": 4400
+          },
+          {
+            "coverage": 0.8469690546841883,
+            "covered": 1998,
+            "defined": 2359,
+            "draws": 100,
+            "size": 10,
+            "withheld": 3641
+          },
+          {
+            "coverage": 0.916955017301038,
+            "covered": 2650,
+            "defined": 2890,
+            "draws": 100,
+            "size": 20,
+            "withheld": 3110
+          },
+          {
+            "coverage": 0.9160516605166051,
+            "covered": 4965,
+            "defined": 5420,
+            "draws": 100,
+            "size": 50,
+            "withheld": 580
+          }
+        ],
+        "corpus": "machado",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "phrases": [
+          [
+            "mais",
+            "íntimos"
+          ],
+          [
+            "viúva",
+            "era"
+          ],
+          [
+            "chegara",
+            "ao"
+          ],
+          [
+            "o",
+            "ovo"
+          ],
+          [
+            "e",
+            "dias"
+          ],
+          [
+            "parecia-lhe",
+            "que"
+          ],
+          [
+            "quinhentos",
+            "mil-réis"
+          ],
+          [
+            "casado",
+            "com"
+          ],
+          [
+            "o",
+            "carrasco"
+          ],
+          [
+            "maior",
+            "do"
+          ],
+          [
+            "sobrinha",
+            "e"
+          ],
+          [
+            "dizer",
+            "aos"
+          ],
+          [
+            "do",
+            "título"
+          ],
+          [
+            "outra",
+            "mais"
+          ],
+          [
+            "notícias",
+            "do"
+          ],
+          [
+            "os",
+            "namorados"
+          ],
+          [
+            "de",
+            "livros"
+          ],
+          [
+            "foi",
+            "muito"
+          ],
+          [
+            "papel",
+            "mas"
+          ],
+          [
+            "neste",
+            "sentido"
+          ],
+          [
+            "acabou",
+            "a"
+          ],
+          [
+            "quando",
+            "há"
+          ],
+          [
+            "vamos",
+            "lá"
+          ],
+          [
+            "quando",
+            "era"
+          ],
+          [
+            "o",
+            "verso"
+          ],
+          [
+            "interrompeu",
+            "o"
+          ],
+          [
+            "fato",
+            "de"
+          ],
+          [
+            "os",
+            "autores"
+          ],
+          [
+            "oh",
+            "se"
+          ],
+          [
+            "a",
+            "providência"
+          ],
+          [
+            "depressa",
+            "que"
+          ],
+          [
+            "correu",
+            "para"
+          ],
+          [
+            "instantes",
+            "de"
+          ],
+          [
+            "ao",
+            "baile"
+          ],
+          [
+            "tivesse",
+            "de"
+          ],
+          [
+            "ares",
+            "de"
+          ],
+          [
+            "às",
+            "pressas"
+          ],
+          [
+            "o",
+            "sul"
+          ],
+          [
+            "em",
+            "certos"
+          ],
+          [
+            "mais",
+            "velha"
+          ],
+          [
+            "eu",
+            "já"
+          ],
+          [
+            "d",
+            "maria"
+          ],
+          [
+            "que",
+            "podem"
+          ],
+          [
+            "filho",
+            "do"
+          ],
+          [
+            "no",
+            "largo"
+          ],
+          [
+            "a",
+            "algum"
+          ],
+          [
+            "grave",
+            "e"
+          ],
+          [
+            "o",
+            "desejo"
+          ],
+          [
+            "v",
+            "exa"
+          ],
+          [
+            "ali",
+            "mesmo"
+          ],
+          [
+            "que",
+            "foi"
+          ],
+          [
+            "mesmo",
+            "não"
+          ],
+          [
+            "enquanto",
+            "o"
+          ],
+          [
+            "pessoa",
+            "de"
+          ],
+          [
+            "a",
+            "vantagem"
+          ],
+          [
+            "que",
+            "alguém"
+          ],
+          [
+            "de",
+            "um"
+          ],
+          [
+            "que",
+            "d"
+          ],
+          [
+            "de",
+            "lhe"
+          ],
+          [
+            "e",
+            "veio"
+          ]
+        ]
+      }
+    }
+  }
+}

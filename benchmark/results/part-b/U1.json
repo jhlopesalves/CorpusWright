@@ -1,0 +1,242 @@
+{
+  "after": [
+    {
+      "absolute_dp_difference": {
+        "median": 0.0,
+        "worst": 0.0,
+        "worst_tenth": 0.0
+      },
+      "baseline_tokens": 2164758,
+      "baseline_types": 56602,
+      "characters_changed": 25444,
+      "common_types_ge_5": 18576,
+      "new_tokens": 2164758,
+      "new_types": 56602,
+      "replacement": "U+2010",
+      "texts": 522,
+      "types_added": 0,
+      "types_lost": 0
+    },
+    {
+      "absolute_dp_difference": {
+        "median": 0.0,
+        "worst": 0.0,
+        "worst_tenth": 0.0
+      },
+      "baseline_tokens": 2164758,
+      "baseline_types": 56602,
+      "characters_changed": 25444,
+      "common_types_ge_5": 18576,
+      "new_tokens": 2164758,
+      "new_types": 56602,
+      "replacement": "U+2011",
+      "texts": 522,
+      "types_added": 0,
+      "types_lost": 0
+    },
+    {
+      "absolute_dp_difference": {
+        "median": 5.2553016996470525e-05,
+        "worst": 0.29221094917941337,
+        "worst_tenth": 0.00305123238321665
+      },
+      "baseline_tokens": 2164758,
+      "baseline_types": 56602,
+      "characters_changed": 25444,
+      "common_types_ge_5": 17977,
+      "new_tokens": 2183574,
+      "new_types": 50498,
+      "replacement": "U+2013",
+      "texts": 522,
+      "types_added": 732,
+      "types_lost": 6836
+    },
+    {
+      "absolute_dp_difference": {
+        "median": 2.853549265763311e-05,
+        "worst": 0.176699797987938,
+        "worst_tenth": 0.00021581954177791747
+      },
+      "baseline_tokens": 2164758,
+      "baseline_types": 56602,
+      "characters_changed": 25444,
+      "common_types_ge_5": 17944,
+      "new_tokens": 2162561,
+      "new_types": 58397,
+      "replacement": "U+00AD",
+      "texts": 522,
+      "types_added": 8708,
+      "types_lost": 6913
+    }
+  ],
+  "before": [
+    {
+      "absolute_dp_difference": {
+        "median": 5.256082700827447e-05,
+        "worst": 0.28504840385415287,
+        "worst_tenth": 0.0030458191733680065
+      },
+      "baseline_tokens": 2165937,
+      "baseline_types": 56342,
+      "characters_changed": 25444,
+      "common_types_ge_5": 17958,
+      "new_tokens": 2184753,
+      "new_types": 50168,
+      "replacement": "U+2010",
+      "texts": 522,
+      "types_added": 726,
+      "types_lost": 6900
+    },
+    {
+      "absolute_dp_difference": {
+        "median": 5.256082700827447e-05,
+        "worst": 0.28504840385415287,
+        "worst_tenth": 0.0030458191733680065
+      },
+      "baseline_tokens": 2165937,
+      "baseline_types": 56342,
+      "characters_changed": 25444,
+      "common_types_ge_5": 17958,
+      "new_tokens": 2184753,
+      "new_types": 50168,
+      "replacement": "U+2011",
+      "texts": 522,
+      "types_added": 726,
+      "types_lost": 6900
+    },
+    {
+      "absolute_dp_difference": {
+        "median": 5.256082700827447e-05,
+        "worst": 0.28504840385415287,
+        "worst_tenth": 0.0030458191733680065
+      },
+      "baseline_tokens": 2165937,
+      "baseline_types": 56342,
+      "characters_changed": 25444,
+      "common_types_ge_5": 17958,
+      "new_tokens": 2184753,
+      "new_types": 50168,
+      "replacement": "U+2013",
+      "texts": 522,
+      "types_added": 726,
+      "types_lost": 6900
+    },
+    {
+      "absolute_dp_difference": {
+        "median": 2.732551620687751e-05,
+        "worst": 0.013808704386521264,
+        "worst_tenth": 0.00020202073452947332
+      },
+      "baseline_tokens": 2165937,
+      "baseline_types": 56342,
+      "characters_changed": 25444,
+      "common_types_ge_5": 17922,
+      "new_tokens": 2163552,
+      "new_types": 58744,
+      "replacement": "U+00AD",
+      "texts": 522,
+      "types_added": 9395,
+      "types_lost": 6993
+    }
+  ],
+  "package_counts": [
+    {
+      "after": {
+        "texts": 522,
+        "tokens": 2164758,
+        "types": 56602
+      },
+      "before": {
+        "texts": 522,
+        "tokens": 2165937,
+        "types": 56342
+      },
+      "corpus": "british-english",
+      "package_sha256": "36531f41216332783956c3e541d0489e5f43282090988e3c628ba2a9dfe1c2d3"
+    },
+    {
+      "after": {
+        "texts": 1107,
+        "tokens": 2315458,
+        "types": 75821
+      },
+      "before": {
+        "texts": 1107,
+        "tokens": 2315458,
+        "types": 75821
+      },
+      "corpus": "oanc",
+      "package_sha256": "a85e9ab036b18b5fd7664ca2b584cc2ce2233818720815653140134573adeeec"
+    },
+    {
+      "after": {
+        "texts": 500,
+        "tokens": 1014706,
+        "types": 48425
+      },
+      "before": {
+        "texts": 500,
+        "tokens": 1014706,
+        "types": 48425
+      },
+      "corpus": "brown",
+      "package_sha256": "85c2506c197b7bedbc6942a7327357dee73f45fa0a951139c612dffb86871b38"
+    },
+    {
+      "after": {
+        "texts": 3897,
+        "tokens": 2725145,
+        "types": 106824
+      },
+      "before": {
+        "texts": 3897,
+        "tokens": 2725153,
+        "types": 106822
+      },
+      "corpus": "amalgum",
+      "package_sha256": "6fab2c3707dd128298e82afd23f8d0f2a946df137cd4b6862f2737ade23265bd"
+    },
+    {
+      "after": {
+        "texts": 125,
+        "tokens": 489049,
+        "types": 16517
+      },
+      "before": {
+        "texts": 125,
+        "tokens": 489049,
+        "types": 16517
+      },
+      "corpus": "us-presidents",
+      "package_sha256": "9182850b5ff4a88a9009d1de4e9789c20148e308b959026ac86bf20f22f97fdc"
+    },
+    {
+      "after": {
+        "texts": 1113,
+        "tokens": 1758867,
+        "types": 79160
+      },
+      "before": {
+        "texts": 1113,
+        "tokens": 1758867,
+        "types": 79160
+      },
+      "corpus": "carolina",
+      "package_sha256": "8b575b0985f4b2103f0771c6bba84b21fb74805c1352409f5eb9077807d12ff3"
+    },
+    {
+      "after": {
+        "texts": 246,
+        "tokens": 2496063,
+        "types": 78151
+      },
+      "before": {
+        "texts": 246,
+        "tokens": 2496063,
+        "types": 78151
+      },
+      "corpus": "machado",
+      "package_sha256": "e2a1fe2ea68ab7e1f67f0cd749b41550206e57c8f33acadbe193c68ec422d969"
+    }
+  ]
+}

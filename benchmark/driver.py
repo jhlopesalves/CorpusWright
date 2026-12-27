@@ -44,7 +44,7 @@ class Driver:
         return self.call("command", name="build_analysis_corpus_command", args={
             "request":{"indices":None,"corpusVersion":1,"buildSignature":signature,
                        "cleaningConfig":CONFIG}})
-    
+
     def load(self, source, path):
         self.call("reset",language=source["language"])
         self.call("package",path=str(path),sha256=source["sha256"])

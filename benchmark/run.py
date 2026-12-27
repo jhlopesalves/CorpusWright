@@ -355,9 +355,9 @@ def main():
                 for size in PLAN["experiment"]["X3"]["sizes"]:
                     write_atomic(RAW/f"X3-{size}.json",run(size,"scale"))
                 write_atomic(RAW/"X3-types-100000.json",run(100000,"types"))
-                from cost import previews
+                from cost import previews_batch
                 source=next(s for s in sources() if s["kind"]=="package" and s["corpus"]=="british-english")
-                write_atomic(RAW/"X3-previews.json",previews(driver,source))
+                write_atomic(RAW/"X3-previews.json",previews_batch(driver,source))
                 if os.environ.get("CHROME_BIN"):
                     subprocess.run([sys.executable,str(ROOT/"profile_fixture.py")],check=True)
                     subprocess.run(["node",str(ROOT/"plot_profile.mjs")],check=True)
@@ -422,7 +422,7 @@ def main():
                     write_atomic(RAW/"K1-bands"/(source["corpus"]+".json"),bands(driver,source))
         else:
             p.error("This experiment runner is not yet implemented")
-    
+
 
 if __name__=="__main__":
     main()
