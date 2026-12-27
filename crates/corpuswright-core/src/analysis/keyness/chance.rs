@@ -9,6 +9,8 @@ use ts_rs::TS;
 const SHUFFLES: usize = 300;
 const WHOLE_TESTS: usize = 10;
 const BANDS: usize = 22;
+/// Bound the exact stored shuffle ratios independently of the analysis index.
+const MAX_RATIO_BYTES: usize = 128 * 1024 * 1024;
 const WORD_SHUFFLES: usize = 2000;
 const HISTOGRAM_BINS: usize = 61;
 const SEED: u64 = 0x42_b7_35_9e_60_2a_17_ef;
@@ -153,6 +155,34 @@ fn shuffled_evidence(word: &Word, split: &Split<'_>, base: &model::Baseline) -> 
     ))
 }
 
+/// Check the exact ratio-buffer size before allocating. Bands with fewer than
+/// six types cannot appear in the result and need no buffer.
+fn observation_capacities(band_sizes: &[usize; BANDS]) -> Result<[usize; BANDS], String> {
+    let mut capacities = [0_usize; BANDS];
+    let mut bytes = 0_usize;
+    for (index, &size) in band_sizes.iter().enumerate() {
+        if size < 6 {
+            continue;
+        }
+        let needed = size
+            .checked_mul(SHUFFLES)
+            .ok_or("Chance ratio memory size overflowed.")?;
+        let memory = needed
+            .checked_mul(std::mem::size_of::<f64>())
+            .ok_or("Chance ratio memory size overflowed.")?;
+        bytes = bytes
+            .checked_add(memory)
+            .ok_or("Chance ratio memory size overflowed.")?;
+        capacities[index] = needed;
+    }
+    if bytes > MAX_RATIO_BYTES {
+        return Err(format!(
+            "Chance area unavailable: the exact shuffled ratios need {bytes} bytes; the limit is {MAX_RATIO_BYTES} bytes. Observed results remain available."
+        ));
+    }
+    Ok(capacities)
+}
+
 /// The same permutation calculation, resumable between bounded batches of words.
 pub struct KeynessChanceWork {
     prepared: Prepared,
@@ -187,7 +217,11 @@ impl KeynessChanceWork {
         for &idx in word_bands.iter().flatten() {
             band_sizes[idx] += 1;
         }
-        let observations = std::array::from_fn(|i| Vec::with_capacity(band_sizes[i] * SHUFFLES));
+        let capacities = observation_capacities(&band_sizes)?;
+        let mut observations: [Vec<f64>; BANDS] = std::array::from_fn(|_| Vec::new());
+        for (values, capacity) in observations.iter_mut().zip(capacities) {
+            values.try_reserve_exact(capacity).map_err(|_| "Chance area unavailable: the ratio buffers could not be allocated. Observed results remain available.".to_string())?;
+        }
         let capacity = prepared.words.len();
         Ok(Self {
             prepared,
@@ -452,6 +486,58 @@ pub(super) fn word_shuffle(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_ineligible_band_does_not_reserve_simulated_ratios() {
+        use crate::analysis::{
+            AnalysisDocumentSelection, FrequencyTokenClass, test_support::corpus_for,
+        };
+        let text = "needle ".repeat(5) + &"filler ".repeat(1000);
+        let corpus = corpus_for(&[
+            ("/a/1.txt", &text),
+            ("/a/2.txt", &text),
+            ("/a/3.txt", &text),
+            ("/b/1.txt", &text),
+            ("/b/2.txt", &text),
+            ("/b/3.txt", &text),
+        ]);
+        let query = KeynessQuery {
+            a: AnalysisDocumentSelection {
+                all_documents: false,
+                ids: vec![0, 1, 2],
+                excluded_ids: vec![],
+            },
+            b: None,
+            token_class: FrequencyTokenClass::IncludeSingles,
+            language: Some("en".into()),
+        };
+        let work = KeynessChanceWork::new(&corpus, &query, &CancellationToken::new()).unwrap();
+        assert_eq!(work.band_sizes.iter().sum::<usize>(), 1);
+        assert_eq!(
+            work.observations.iter().map(Vec::capacity).sum::<usize>(),
+            0
+        );
+    }
+
+    #[test]
+    fn exact_ratio_allocation_is_admitted_before_reserving() {
+        let mut sizes = [0; BANDS];
+        sizes[0] = 100_000;
+        assert!(
+            observation_capacities(&sizes)
+                .unwrap_err()
+                .contains("240000000 bytes")
+        );
+        sizes[0] = MAX_RATIO_BYTES / (SHUFFLES * std::mem::size_of::<f64>());
+        sizes[1] = 5;
+        let capacities = observation_capacities(&sizes).unwrap();
+        assert_eq!(capacities[0], sizes[0] * SHUFFLES);
+        assert_eq!(capacities[1], 0);
+        sizes[0] += 1;
+        assert!(observation_capacities(&sizes).is_err());
+        sizes[0] = usize::MAX;
+        assert!(observation_capacities(&sizes).is_err());
+    }
+
     #[test]
     fn quantiles_pooling_and_seed_are_exact() {
         assert_eq!(quantile(&[0., 1., 2., 3., 4.], 0.95), 3.8);

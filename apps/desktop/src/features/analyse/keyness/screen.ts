@@ -81,6 +81,7 @@ export class KeynessPage {
   #comparison:KeynessQuery|null=null;
   #result:KeynessResult|null=null;
   #chance:KeynessChanceResult|null=null;
+  #chanceMessage="";
   #chosen:string|null=null;
   #word:KeynessWordResult|null=null;
   #lines:ConcordanceRow[]=[];
@@ -185,7 +186,7 @@ export class KeynessPage {
       this.#render();this.#announce(restoring);return;
     }
     this.#queryKey=key;const revision=++this.#revision;this.#wordRevision++;this.#listRevision++;
-    this.#comparison=query;this.#result=null;this.#chance=null;this.#word=null;this.#lines=[];this.#details.clear();this.#mini.clear();this.#page=0;
+    this.#comparison=query;this.#result=null;this.#chance=null;this.#chanceMessage="";this.#word=null;this.#lines=[];this.#details.clear();this.#mini.clear();this.#page=0;
     this.#message=!a?NO_GROUPS:a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
     const valid=!!query&&a!.ids.length>=2&&(b?b.ids.length:this.#total-a!.ids.length)>=2;
     this.#comparisonState=valid?"pending":"idle";
@@ -200,7 +201,7 @@ export class KeynessPage {
       this.#render();this.#announce(true);this.#readWord();
       void this.#build.ask(()=>queryKeynessChance(query!,this.#build.config)).then(chance=>{
         if(revision===this.#revision){this.#chance=chance;this.#render();}
-      },error=>{if(revision===this.#revision){this.#message=String(error);this.#render();}});
+      },error=>{if(revision===this.#revision){this.#chanceMessage=String(error);this.#render();}});
     },error=>{if(revision===this.#revision){this.#comparisonState="failed";this.#message=String(error);this.#render();}});
   }
   #rows():KeynessRow[]{return this.#result?.rows.filter(r=>!this.#hide||!r.isStopword)??[];}
@@ -289,11 +290,12 @@ export class KeynessPage {
       }
       if(this.#view==="estimates"){this.#renderShuffle();const values=this.#chance?.keyWordsByChance??[],mean=values.reduce((sum,n)=>sum+n,0)/Math.max(1,values.length);
         this.#caption.textContent=`${whole(r.keyWords)} key words among ${whole(r.wordsCompared)}. ${values.length?`In ${values.length} shuffles of the texts, chance gave ${mean?rate(mean)+" on average":"none"}. `:""}${CAPTIONS.estimates}${this.#kind==="observed"
-          ?`${rows.some(absent)?" Only here: words absent from the other group, which have no ratio.":""} Grey area: 95% and 99% of the ratios of words with that many occurrences when the texts are shuffled between the groups.`
+          ?`${rows.some(absent)?" Only here: words absent from the other group, which have no ratio.":""}${this.#chance?.bands.length?" Grey area: 95% and 99% of the ratios of words with that many occurrences when the texts are shuffled between the groups.":""}`
           :` Shrunken ratios: pulled towards 1 in proportion to their uncertainty.${rows.some(absent)?" A word absent from one group is counted there as half an occurrence.":""}`}`;
       }else if(this.#view==="texts"){this.#sideHost.append(this.#list());this.#caption.textContent=CAPTIONS.texts;void this.#previews();}
       else this.#caption.textContent=`${CAPTIONS.words} ${whole(this.#plot.points.length)} of ${whole(r.keyWords)} key words, those with most evidence.`;
     }
+    if(this.#chanceMessage)this.#caption.textContent+=` ${this.#chanceMessage}`;
     const hidden=Math.max(0,r.keyWords-this.#keys().length);
     if(hidden)this.#caption.textContent+=` ${whole(hidden)} key words hidden.`;
     this.#markChoice();this.#renderDetail();

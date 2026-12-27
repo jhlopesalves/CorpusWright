@@ -337,3 +337,19 @@ it("asks for a single batch of text counts and no shuffles for the miniatures",a
   expect(asked("query_keyness_previews_command")[0]![1].query.words).toHaveLength(39);
   expect(host.querySelectorAll(".key-mini svg")).toHaveLength(40);
 });
+
+it("keeps the observed comparison and identifies the unavailable chance area",async()=>{
+  invoke.mockImplementation(async(command:string,args:{query?:{word?:string}})=>{
+    if(command==="query_keyness_command")return answer;
+    if(command==="query_keyness_chance_command")throw new Error("Simulation exceeds the ratio memory limit.");
+    if(command==="query_keyness_word_command")return detail(args.query!.word!);
+    if(command==="search_concordance_command")return {rows:[]};
+    return null;
+  });
+  open();await settle();
+  expect(chosen()).toBe("garden");
+  expect(host.querySelector(".key-plot-host")?.querySelectorAll("circle[data-point-word]")).toHaveLength(3);
+  expect(host.querySelector(".key-band")).toBeNull();
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("Simulation exceeds the ratio memory limit.");
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).not.toContain("Grey area: 95%");
+});
