@@ -1,11 +1,12 @@
 //! Statistical measures for the N-grams screen.
 //!
 //! Confidence intervals use leave-one-text-out logarithmic rates and Student's t.
-//! The calibrated minimum is 50 texts on each side.
+//! Rates require 20 texts; ratios require 50 on each side.
 
 use crate::analysis::keyness::{jackknife_compare, jackknife_rate, student_limit};
 
-const MIN_INTERVAL_TEXTS: usize = 50;
+const MIN_RATE_TEXTS: usize = 20;
+const MIN_RATIO_TEXTS: usize = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RateInterval {
@@ -40,7 +41,7 @@ pub fn rate_and_interval(
         low_per_million: None,
         high_per_million: None,
     };
-    if total_count == 0 || base_doc_count < MIN_INTERVAL_TEXTS {
+    if total_count == 0 || base_doc_count < MIN_RATE_TEXTS {
         return no_interval;
     }
     let (counts, tokens): (Vec<_>, Vec<_>) = all_base_docs.unzip();
@@ -105,8 +106,8 @@ pub fn paired_ratio_and_interval(
         }
         shared += usize::from(in_1 && in_0);
     }
-    if a.len() < MIN_INTERVAL_TEXTS
-        || b.len() < MIN_INTERVAL_TEXTS
+    if a.len() < MIN_RATIO_TEXTS
+        || b.len() < MIN_RATIO_TEXTS
         || a.iter().sum::<u64>() != count_1
         || b.iter().sum::<u64>() != count_0
         || na.iter().sum::<u64>() != tokens_1
@@ -289,6 +290,51 @@ mod tests {
             (small.low_per_million, small.high_per_million),
             (None, None)
         );
+    }
+
+    #[test]
+    fn rate_and_ratio_text_thresholds_are_separate() {
+        for texts in [19_usize, 20] {
+            let counts = (0..texts)
+                .map(|i| if i < 10 { 2_u64 } else { 6 })
+                .collect::<Vec<_>>();
+            let total = counts.iter().sum();
+            let rate = rate_and_interval(
+                total,
+                texts as u64 * 1000,
+                texts,
+                counts.iter().copied().map(|count| (count, 1000)),
+            );
+            if texts == 19 {
+                assert_eq!((rate.low_per_million, rate.high_per_million), (None, None));
+            } else {
+                let variance = 19.0_f64 * (78.0_f64 / 74.0).ln().powi(2) / 4.0;
+                // Student's t with 19 degrees of freedom.
+                let factor = (2.093024054408263 * variance.sqrt()).exp();
+                assert_close(rate.low_per_million.unwrap(), 4000.0 / factor, 1e-6);
+                assert_close(rate.high_per_million.unwrap(), 4000.0 * factor, 1e-6);
+            }
+        }
+
+        for texts in [20_usize, 49, 50] {
+            let data = (0..texts)
+                .map(|i| if i % 2 == 0 { (2_u64, 3_u64) } else { (6, 1) })
+                .collect::<Vec<_>>();
+            let (a, b) = (
+                data.iter().map(|(a, _)| a).sum(),
+                data.iter().map(|(_, b)| b).sum(),
+            );
+            let ratio = paired_ratio_and_interval(
+                a,
+                texts as u64 * 1000,
+                b,
+                texts as u64 * 1000,
+                data.into_iter().map(|(a, b)| (true, a, true, b, 1000)),
+            )
+            .unwrap();
+            assert_eq!(ratio.low.is_some(), texts == 50);
+            assert_eq!(ratio.high.is_some(), texts == 50);
+        }
     }
 
     #[test]
