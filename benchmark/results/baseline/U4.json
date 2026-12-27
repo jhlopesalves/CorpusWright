@@ -1,0 +1,5093 @@
+{
+  "schema": 1,
+  "area": "U4",
+  "commit": "912ddbbef0b9cd2d3a78463ceff6d6220919bdec",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "core_commit": "8b0f42fc2afc3e085da4b76e88846d240ad160dc",
+  "material_manifests_sha256": {
+    "sources.json": "27d75e299a107517f0f2c6b6c2d016c6e178be9554d1fa8d4db0b6c7bf647f37",
+    "treebank-sources.json": "7199b942896d4c26c57bb1e9e93124603ed48b0a42f3e62b9a9218cb567d89c1",
+    "scan-sources.json": "47ab3b776e4fe2b7fdbff8cb859e85b1eca62350d3ca78db88489d06d824dfdb",
+    "heldout-scan-sources.json": "95a579851ba8bf5254ddf780119085c45fbb35ce52b1ee01d5666f80a9e6df7f",
+    "ocr-release-source.json": "7e471030ff613d1fa8a78f4a635f80a1c6114569439013849cfc9097cba57913",
+    "french-sources.json": "c0994d4231d08842ccc3f063c494f2a1595e58e2e98d3636bb666f3fce0bd699"
+  },
+  "truth": "hand",
+  "unit": "text",
+  "result": {
+    "amalgum": {
+      "corpus": "amalgum",
+      "annotation_sha256": "671d29dcb4d05ce62dff94ea2a1591d5dfb29a25e0e2ae8e0008ba270b74ae08",
+      "single_part_occurrences": 2698036,
+      "disagreement": 37680,
+      "fraction": 0.013965714319601369,
+      "interval": [
+        0.013746897897631566,
+        0.014184989626420431
+      ],
+      "units": 3897,
+      "multipart_occurrences_omitted": 27117,
+      "worst_forms": [
+        {
+          "form": "us",
+          "total": 1963,
+          "dominant": "we",
+          "other": 829,
+          "other_fraction": 0.42231278655119714
+        },
+        {
+          "form": "steps",
+          "total": 864,
+          "dominant": "step",
+          "other": 412,
+          "other_fraction": 0.47685185185185186
+        },
+        {
+          "form": "states",
+          "total": 1221,
+          "dominant": "states",
+          "other": 288,
+          "other_fraction": 0.23587223587223588
+        },
+        {
+          "form": "left",
+          "total": 984,
+          "dominant": "leave",
+          "other": 262,
+          "other_fraction": 0.266260162601626
+        },
+        {
+          "form": "tips",
+          "total": 433,
+          "dominant": "tips",
+          "other": 210,
+          "other_fraction": 0.48498845265588914
+        },
+        {
+          "form": "means",
+          "total": 572,
+          "dominant": "mean",
+          "other": 195,
+          "other_fraction": 0.3409090909090909
+        },
+        {
+          "form": "living",
+          "total": 430,
+          "dominant": "live",
+          "other": 174,
+          "other_fraction": 0.4046511627906977
+        },
+        {
+          "form": "involved",
+          "total": 562,
+          "dominant": "involved",
+          "other": 154,
+          "other_fraction": 0.27402135231316727
+        },
+        {
+          "form": "limited",
+          "total": 327,
+          "dominant": "limited",
+          "other": 154,
+          "other_fraction": 0.4709480122324159
+        },
+        {
+          "form": "thought",
+          "total": 672,
+          "dominant": "think",
+          "other": 149,
+          "other_fraction": 0.22172619047619047
+        },
+        {
+          "form": "buses",
+          "total": 336,
+          "dominant": "bus",
+          "other": 147,
+          "other_fraction": 0.4375
+        },
+        {
+          "form": "times",
+          "total": 955,
+          "dominant": "time",
+          "other": 139,
+          "other_fraction": 0.14554973821989528
+        },
+        {
+          "form": "writing",
+          "total": 312,
+          "dominant": "write",
+          "other": 139,
+          "other_fraction": 0.44551282051282054
+        },
+        {
+          "form": "learning",
+          "total": 422,
+          "dominant": "learn",
+          "other": 130,
+          "other_fraction": 0.3080568720379147
+        },
+        {
+          "form": "nations",
+          "total": 283,
+          "dominant": "nations",
+          "other": 129,
+          "other_fraction": 0.4558303886925795
+        },
+        {
+          "form": "observed",
+          "total": 254,
+          "dominant": "observ",
+          "other": 129,
+          "other_fraction": 0.5078740157480315
+        },
+        {
+          "form": "planning",
+          "total": 273,
+          "dominant": "planning",
+          "other": 105,
+          "other_fraction": 0.38461538461538464
+        },
+        {
+          "form": "models",
+          "total": 334,
+          "dominant": "model",
+          "other": 102,
+          "other_fraction": 0.30538922155688625
+        },
+        {
+          "form": "beginning",
+          "total": 235,
+          "dominant": "beginning",
+          "other": 100,
+          "other_fraction": 0.425531914893617
+        },
+        {
+          "form": "feeling",
+          "total": 235,
+          "dominant": "feel",
+          "other": 100,
+          "other_fraction": 0.425531914893617
+        },
+        {
+          "form": "building",
+          "total": 663,
+          "dominant": "building",
+          "other": 99,
+          "other_fraction": 0.1493212669683258
+        },
+        {
+          "form": "systems",
+          "total": 478,
+          "dominant": "system",
+          "other": 94,
+          "other_fraction": 0.19665271966527198
+        },
+        {
+          "form": "walking",
+          "total": 306,
+          "dominant": "walk",
+          "other": 91,
+          "other_fraction": 0.2973856209150327
+        },
+        {
+          "form": "arts",
+          "total": 207,
+          "dominant": "arts",
+          "other": 88,
+          "other_fraction": 0.4251207729468599
+        },
+        {
+          "form": "prepared",
+          "total": 234,
+          "dominant": "prepare",
+          "other": 88,
+          "other_fraction": 0.37606837606837606
+        },
+        {
+          "form": "painting",
+          "total": 270,
+          "dominant": "painting",
+          "other": 87,
+          "other_fraction": 0.32222222222222224
+        },
+        {
+          "form": "islands",
+          "total": 284,
+          "dominant": "island",
+          "other": 84,
+          "other_fraction": 0.29577464788732394
+        },
+        {
+          "form": "meaning",
+          "total": 181,
+          "dominant": "meaning",
+          "other": 84,
+          "other_fraction": 0.46408839779005523
+        },
+        {
+          "form": "tools",
+          "total": 180,
+          "dominant": "tools",
+          "other": 84,
+          "other_fraction": 0.4666666666666667
+        },
+        {
+          "form": "founded",
+          "total": 170,
+          "dominant": "found",
+          "other": 83,
+          "other_fraction": 0.48823529411764705
+        },
+        {
+          "form": "riding",
+          "total": 461,
+          "dominant": "riding",
+          "other": 82,
+          "other_fraction": 0.17787418655097614
+        },
+        {
+          "form": "understanding",
+          "total": 268,
+          "dominant": "understanding",
+          "other": 82,
+          "other_fraction": 0.30597014925373134
+        },
+        {
+          "form": "views",
+          "total": 265,
+          "dominant": "view",
+          "other": 81,
+          "other_fraction": 0.30566037735849055
+        },
+        {
+          "form": "noted",
+          "total": 211,
+          "dominant": "note",
+          "other": 80,
+          "other_fraction": 0.3791469194312796
+        },
+        {
+          "form": "lost",
+          "total": 434,
+          "dominant": "lose",
+          "other": 77,
+          "other_fraction": 0.1774193548387097
+        },
+        {
+          "form": "remains",
+          "total": 284,
+          "dominant": "remain",
+          "other": 77,
+          "other_fraction": 0.2711267605633803
+        },
+        {
+          "form": "setting",
+          "total": 212,
+          "dominant": "set",
+          "other": 75,
+          "other_fraction": 0.35377358490566035
+        },
+        {
+          "form": "operating",
+          "total": 173,
+          "dominant": "operate",
+          "other": 74,
+          "other_fraction": 0.4277456647398844
+        },
+        {
+          "form": "reading",
+          "total": 290,
+          "dominant": "read",
+          "other": 74,
+          "other_fraction": 0.25517241379310346
+        },
+        {
+          "form": "materials",
+          "total": 349,
+          "dominant": "material",
+          "other": 71,
+          "other_fraction": 0.2034383954154728
+        },
+        {
+          "form": "mountains",
+          "total": 227,
+          "dominant": "mountain",
+          "other": 71,
+          "other_fraction": 0.31277533039647576
+        },
+        {
+          "form": "fighting",
+          "total": 151,
+          "dominant": "fight",
+          "other": 70,
+          "other_fraction": 0.46357615894039733
+        },
+        {
+          "form": "driving",
+          "total": 277,
+          "dominant": "drive",
+          "other": 69,
+          "other_fraction": 0.2490974729241877
+        },
+        {
+          "form": "works",
+          "total": 672,
+          "dominant": "work",
+          "other": 69,
+          "other_fraction": 0.10267857142857142
+        },
+        {
+          "form": "men",
+          "total": 750,
+          "dominant": "man",
+          "other": 68,
+          "other_fraction": 0.09066666666666667
+        },
+        {
+          "form": "patterns",
+          "total": 162,
+          "dominant": "pattern",
+          "other": 68,
+          "other_fraction": 0.41975308641975306
+        },
+        {
+          "form": "opening",
+          "total": 172,
+          "dominant": "opening",
+          "other": 66,
+          "other_fraction": 0.38372093023255816
+        },
+        {
+          "form": "advanced",
+          "total": 153,
+          "dominant": "advanced",
+          "other": 63,
+          "other_fraction": 0.4117647058823529
+        },
+        {
+          "form": "eyes",
+          "total": 547,
+          "dominant": "eye",
+          "other": 62,
+          "other_fraction": 0.113345521023766
+        },
+        {
+          "form": "mixed",
+          "total": 147,
+          "dominant": "mix",
+          "other": 62,
+          "other_fraction": 0.4217687074829932
+        }
+      ],
+      "query_results": [
+        {
+          "lemma": "us",
+          "truth": 833,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "steps",
+          "truth": 412,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "state",
+          "truth": 1969,
+          "predicted": 1684,
+          "correct": 1681,
+          "precision": 0.9982185273159145,
+          "recall": 0.8537328593194515
+        },
+        {
+          "lemma": "left",
+          "truth": 262,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "tip",
+          "truth": 332,
+          "predicted": 121,
+          "correct": 121,
+          "precision": 1.0,
+          "recall": 0.3644578313253012
+        },
+        {
+          "lemma": "means",
+          "truth": 195,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "living",
+          "truth": 174,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "be",
+          "truth": 92037,
+          "predicted": 91995,
+          "correct": 91871,
+          "precision": 0.9986521006576444,
+          "recall": 0.9981963775438139
+        },
+        {
+          "lemma": "limit",
+          "truth": 387,
+          "predicted": 239,
+          "correct": 233,
+          "precision": 0.9748953974895398,
+          "recall": 0.6020671834625323
+        },
+        {
+          "lemma": "involve",
+          "truth": 442,
+          "predicted": 301,
+          "correct": 288,
+          "precision": 0.9568106312292359,
+          "recall": 0.6515837104072398
+        },
+        {
+          "lemma": "writing",
+          "truth": 153,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "thought",
+          "truth": 331,
+          "predicted": 193,
+          "correct": 188,
+          "precision": 0.9740932642487047,
+          "recall": 0.56797583081571
+        },
+        {
+          "lemma": "times",
+          "truth": 139,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "busis",
+          "truth": 138,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "learning",
+          "truth": 130,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "nation",
+          "truth": 354,
+          "predicted": 225,
+          "correct": 225,
+          "precision": 1.0,
+          "recall": 0.635593220338983
+        },
+        {
+          "lemma": "plan",
+          "truth": 1052,
+          "predicted": 942,
+          "correct": 936,
+          "precision": 0.9936305732484076,
+          "recall": 0.8897338403041825
+        },
+        {
+          "lemma": "observe",
+          "truth": 229,
+          "predicted": 135,
+          "correct": 119,
+          "precision": 0.8814814814814815,
+          "recall": 0.519650655021834
+        },
+        {
+          "lemma": "models",
+          "truth": 102,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "feeling",
+          "truth": 199,
+          "predicted": 109,
+          "correct": 99,
+          "precision": 0.908256880733945,
+          "recall": 0.49748743718592964
+        },
+        {
+          "lemma": "begin",
+          "truth": 1010,
+          "predicted": 919,
+          "correct": 910,
+          "precision": 0.9902067464635473,
+          "recall": 0.900990099009901
+        },
+        {
+          "lemma": "build",
+          "truth": 942,
+          "predicted": 877,
+          "correct": 843,
+          "precision": 0.9612314709236032,
+          "recall": 0.8949044585987261
+        },
+        {
+          "lemma": "systems",
+          "truth": 94,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "walking",
+          "truth": 91,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "e",
+          "truth": 456,
+          "predicted": 367,
+          "correct": 367,
+          "precision": 1.0,
+          "recall": 0.8048245614035088
+        },
+        {
+          "lemma": "not",
+          "truth": 9589,
+          "predicted": 9507,
+          "correct": 9501,
+          "precision": 0.9993688860839381,
+          "recall": 0.9908228178120764
+        },
+        {
+          "lemma": "prepared",
+          "truth": 88,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "art",
+          "truth": 712,
+          "predicted": 624,
+          "correct": 624,
+          "precision": 1.0,
+          "recall": 0.8764044943820225
+        },
+        {
+          "lemma": "paint",
+          "truth": 598,
+          "predicted": 534,
+          "correct": 512,
+          "precision": 0.9588014981273408,
+          "recall": 0.8561872909698997
+        },
+        {
+          "lemma": "tool",
+          "truth": 249,
+          "predicted": 165,
+          "correct": 165,
+          "precision": 1.0,
+          "recall": 0.6626506024096386
+        },
+        {
+          "lemma": "islands",
+          "truth": 84,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "ride",
+          "truth": 344,
+          "predicted": 271,
+          "correct": 262,
+          "precision": 0.966789667896679,
+          "recall": 0.7616279069767442
+        },
+        {
+          "lemma": "views",
+          "truth": 81,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "remains",
+          "truth": 77,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "lost",
+          "truth": 77,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "setting",
+          "truth": 148,
+          "predicted": 87,
+          "correct": 73,
+          "precision": 0.8390804597701149,
+          "recall": 0.49324324324324326
+        },
+        {
+          "lemma": "mean",
+          "truth": 1046,
+          "predicted": 1180,
+          "correct": 973,
+          "precision": 0.8245762711864407,
+          "recall": 0.9302103250478011
+        },
+        {
+          "lemma": "operating",
+          "truth": 73,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "mountains",
+          "truth": 71,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "materials",
+          "truth": 71,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "works",
+          "truth": 69,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "driving",
+          "truth": 69,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "see",
+          "truth": 3978,
+          "predicted": 3944,
+          "correct": 3910,
+          "precision": 0.9913793103448276,
+          "recall": 0.9829059829059829
+        },
+        {
+          "lemma": "patterns",
+          "truth": 68,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "men",
+          "truth": 68,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "fighting",
+          "truth": 67,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "open",
+          "truth": 1201,
+          "predicted": 1137,
+          "correct": 1135,
+          "precision": 0.9982409850483729,
+          "recall": 0.9450457951706911
+        },
+        {
+          "lemma": "organize",
+          "truth": 126,
+          "predicted": 62,
+          "correct": 62,
+          "precision": 1.0,
+          "recall": 0.49206349206349204
+        },
+        {
+          "lemma": "reading",
+          "truth": 81,
+          "predicted": 27,
+          "correct": 18,
+          "precision": 0.6666666666666666,
+          "recall": 0.2222222222222222
+        },
+        {
+          "lemma": "advance",
+          "truth": 261,
+          "predicted": 210,
+          "correct": 199,
+          "precision": 0.9476190476190476,
+          "recall": 0.7624521072796935
+        }
+      ],
+      "limitation": "Agreement with automatic stored labels, not human accuracy. Multi-part forms excluded because aggregate counts cannot recover per-occurrence unions."
+    },
+    "british-english": {
+      "corpus": "british-english",
+      "annotation_sha256": "7300566fad8320bd4bc8748396f99e82abf3cf9f8f509d6d2c94893012b09682",
+      "single_part_occurrences": 2144069,
+      "disagreement": 28500,
+      "fraction": 0.01329248265797416,
+      "interval": [
+        0.012843256079280477,
+        0.013757630024832245
+      ],
+      "units": 522,
+      "multipart_occurrences_omitted": 21868,
+      "worst_forms": [
+        {
+          "form": "means",
+          "total": 731,
+          "dominant": "mean",
+          "other": 269,
+          "other_fraction": 0.3679890560875513
+        },
+        {
+          "form": "observed",
+          "total": 404,
+          "dominant": "observe",
+          "other": 230,
+          "other_fraction": 0.5693069306930693
+        },
+        {
+          "form": "thought",
+          "total": 888,
+          "dominant": "think",
+          "other": 223,
+          "other_fraction": 0.2511261261261261
+        },
+        {
+          "form": "living",
+          "total": 503,
+          "dominant": "live",
+          "other": 220,
+          "other_fraction": 0.43737574552683894
+        },
+        {
+          "form": "buttons",
+          "total": 502,
+          "dominant": "button",
+          "other": 196,
+          "other_fraction": 0.3904382470119522
+        },
+        {
+          "form": "left",
+          "total": 651,
+          "dominant": "leave",
+          "other": 183,
+          "other_fraction": 0.28110599078341014
+        },
+        {
+          "form": "planning",
+          "total": 934,
+          "dominant": "planning",
+          "other": 179,
+          "other_fraction": 0.19164882226980728
+        },
+        {
+          "form": "nhs",
+          "total": 472,
+          "dominant": "nhs",
+          "other": 171,
+          "other_fraction": 0.3622881355932203
+        },
+        {
+          "form": "limited",
+          "total": 326,
+          "dominant": "limited",
+          "other": 162,
+          "other_fraction": 0.49693251533742333
+        },
+        {
+          "form": "homes",
+          "total": 436,
+          "dominant": "home",
+          "other": 156,
+          "other_fraction": 0.3577981651376147
+        },
+        {
+          "form": "d",
+          "total": 334,
+          "dominant": "d",
+          "other": 143,
+          "other_fraction": 0.4281437125748503
+        },
+        {
+          "form": "models",
+          "total": 571,
+          "dominant": "model",
+          "other": 142,
+          "other_fraction": 0.2486865148861646
+        },
+        {
+          "form": "interventions",
+          "total": 290,
+          "dominant": "interventions",
+          "other": 139,
+          "other_fraction": 0.4793103448275862
+        },
+        {
+          "form": "states",
+          "total": 310,
+          "dominant": "state",
+          "other": 129,
+          "other_fraction": 0.4161290322580645
+        },
+        {
+          "form": "committed",
+          "total": 235,
+          "dominant": "commit",
+          "other": 123,
+          "other_fraction": 0.5234042553191489
+        },
+        {
+          "form": "us",
+          "total": 1881,
+          "dominant": "we",
+          "other": 117,
+          "other_fraction": 0.06220095693779904
+        },
+        {
+          "form": "building",
+          "total": 675,
+          "dominant": "building",
+          "other": 112,
+          "other_fraction": 0.16592592592592592
+        },
+        {
+          "form": "communities",
+          "total": 438,
+          "dominant": "community",
+          "other": 112,
+          "other_fraction": 0.2557077625570776
+        },
+        {
+          "form": "s",
+          "total": 577,
+          "dominant": "s",
+          "other": 111,
+          "other_fraction": 0.1923743500866551
+        },
+        {
+          "form": "patients",
+          "total": 811,
+          "dominant": "patient",
+          "other": 108,
+          "other_fraction": 0.13316892725030827
+        },
+        {
+          "form": "funding",
+          "total": 558,
+          "dominant": "funding",
+          "other": 99,
+          "other_fraction": 0.1774193548387097
+        },
+        {
+          "form": "seemed",
+          "total": 553,
+          "dominant": "seem",
+          "other": 97,
+          "other_fraction": 0.17540687160940324
+        },
+        {
+          "form": "beginning",
+          "total": 201,
+          "dominant": "begin",
+          "other": 95,
+          "other_fraction": 0.472636815920398
+        },
+        {
+          "form": "feeling",
+          "total": 218,
+          "dominant": "feel",
+          "other": 93,
+          "other_fraction": 0.42660550458715596
+        },
+        {
+          "form": "understanding",
+          "total": 357,
+          "dominant": "understanding",
+          "other": 92,
+          "other_fraction": 0.25770308123249297
+        },
+        {
+          "form": "determined",
+          "total": 250,
+          "dominant": "determine",
+          "other": 89,
+          "other_fraction": 0.356
+        },
+        {
+          "form": "goods",
+          "total": 398,
+          "dominant": "goods",
+          "other": 89,
+          "other_fraction": 0.2236180904522613
+        },
+        {
+          "form": "reading",
+          "total": 193,
+          "dominant": "read",
+          "other": 89,
+          "other_fraction": 0.46113989637305697
+        },
+        {
+          "form": "matters",
+          "total": 302,
+          "dominant": "matter",
+          "other": 87,
+          "other_fraction": 0.28807947019867547
+        },
+        {
+          "form": "criteria",
+          "total": 331,
+          "dominant": "criterion",
+          "other": 83,
+          "other_fraction": 0.25075528700906347
+        },
+        {
+          "form": "outcomes",
+          "total": 368,
+          "dominant": "outcome",
+          "other": 82,
+          "other_fraction": 0.22282608695652173
+        },
+        {
+          "form": "involved",
+          "total": 278,
+          "dominant": "involved",
+          "other": 81,
+          "other_fraction": 0.29136690647482016
+        },
+        {
+          "form": "screening",
+          "total": 223,
+          "dominant": "screening",
+          "other": 78,
+          "other_fraction": 0.34977578475336324
+        },
+        {
+          "form": "meeting",
+          "total": 467,
+          "dominant": "meeting",
+          "other": 74,
+          "other_fraction": 0.15845824411134904
+        },
+        {
+          "form": "spending",
+          "total": 160,
+          "dominant": "spending",
+          "other": 74,
+          "other_fraction": 0.4625
+        },
+        {
+          "form": "writing",
+          "total": 203,
+          "dominant": "writing",
+          "other": 74,
+          "other_fraction": 0.3645320197044335
+        },
+        {
+          "form": "citizens",
+          "total": 148,
+          "dominant": "citizen",
+          "other": 73,
+          "other_fraction": 0.49324324324324326
+        },
+        {
+          "form": "learning",
+          "total": 212,
+          "dominant": "learn",
+          "other": 71,
+          "other_fraction": 0.33490566037735847
+        },
+        {
+          "form": "setting",
+          "total": 276,
+          "dominant": "set",
+          "other": 71,
+          "other_fraction": 0.2572463768115942
+        },
+        {
+          "form": "barriers",
+          "total": 234,
+          "dominant": "barrier",
+          "other": 70,
+          "other_fraction": 0.29914529914529914
+        },
+        {
+          "form": "opening",
+          "total": 166,
+          "dominant": "opening",
+          "other": 68,
+          "other_fraction": 0.40963855421686746
+        },
+        {
+          "form": "eyes",
+          "total": 569,
+          "dominant": "eye",
+          "other": 67,
+          "other_fraction": 0.11775043936731107
+        },
+        {
+          "form": "licensing",
+          "total": 139,
+          "dominant": "licensing",
+          "other": 66,
+          "other_fraction": 0.4748201438848921
+        },
+        {
+          "form": "lost",
+          "total": 307,
+          "dominant": "lose",
+          "other": 66,
+          "other_fraction": 0.21498371335504887
+        },
+        {
+          "form": "lived",
+          "total": 197,
+          "dominant": "live",
+          "other": 65,
+          "other_fraction": 0.3299492385786802
+        },
+        {
+          "form": "monitoring",
+          "total": 201,
+          "dominant": "monitoring",
+          "other": 65,
+          "other_fraction": 0.32338308457711445
+        },
+        {
+          "form": "laid",
+          "total": 157,
+          "dominant": "laid",
+          "other": 64,
+          "other_fraction": 0.40764331210191085
+        },
+        {
+          "form": "working",
+          "total": 807,
+          "dominant": "work",
+          "other": 64,
+          "other_fraction": 0.07930607187112763
+        },
+        {
+          "form": "applications",
+          "total": 311,
+          "dominant": "application",
+          "other": 63,
+          "other_fraction": 0.20257234726688103
+        },
+        {
+          "form": "men",
+          "total": 767,
+          "dominant": "man",
+          "other": 63,
+          "other_fraction": 0.08213820078226858
+        }
+      ],
+      "query_results": [
+        {
+          "lemma": "means",
+          "truth": 269,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "be",
+          "truth": 79995,
+          "predicted": 79857,
+          "correct": 79770,
+          "precision": 0.9989105526127954,
+          "recall": 0.997187324207763
+        },
+        {
+          "lemma": "living",
+          "truth": 220,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "thought",
+          "truth": 340,
+          "predicted": 129,
+          "correct": 121,
+          "precision": 0.937984496124031,
+          "recall": 0.3558823529411765
+        },
+        {
+          "lemma": "buttons",
+          "truth": 196,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "plan",
+          "truth": 1283,
+          "predicted": 1095,
+          "correct": 1091,
+          "precision": 0.9963470319634703,
+          "recall": 0.8503507404520655
+        },
+        {
+          "lemma": "left",
+          "truth": 183,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "n",
+          "truth": 473,
+          "predicted": 321,
+          "correct": 303,
+          "precision": 0.9439252336448598,
+          "recall": 0.6405919661733616
+        },
+        {
+          "lemma": "limit",
+          "truth": 484,
+          "predicted": 335,
+          "correct": 322,
+          "precision": 0.9611940298507463,
+          "recall": 0.6652892561983471
+        },
+        {
+          "lemma": "observ",
+          "truth": 146,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "would",
+          "truth": 4739,
+          "predicted": 4597,
+          "correct": 4596,
+          "precision": 0.999782466826191,
+          "recall": 0.9698248575648871
+        },
+        {
+          "lemma": "models",
+          "truth": 142,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "intervention",
+          "truth": 461,
+          "predicted": 322,
+          "correct": 322,
+          "precision": 1.0,
+          "recall": 0.6984815618221258
+        },
+        {
+          "lemma": "states",
+          "truth": 129,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "us",
+          "truth": 118,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "see",
+          "truth": 3652,
+          "predicted": 3555,
+          "correct": 3534,
+          "precision": 0.9940928270042194,
+          "recall": 0.9676889375684556
+        },
+        {
+          "lemma": "homes",
+          "truth": 118,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "build",
+          "truth": 566,
+          "predicted": 472,
+          "correct": 456,
+          "precision": 0.9661016949152542,
+          "recall": 0.8056537102473498
+        },
+        {
+          "lemma": "patients",
+          "truth": 108,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "fund",
+          "truth": 587,
+          "predicted": 492,
+          "correct": 492,
+          "precision": 1.0,
+          "recall": 0.838160136286201
+        },
+        {
+          "lemma": "beginning",
+          "truth": 107,
+          "predicted": 12,
+          "correct": 12,
+          "precision": 1.0,
+          "recall": 0.11214953271028037
+        },
+        {
+          "lemma": "feeling",
+          "truth": 168,
+          "predicted": 78,
+          "correct": 75,
+          "precision": 0.9615384615384616,
+          "recall": 0.44642857142857145
+        },
+        {
+          "lemma": "reading",
+          "truth": 91,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "good",
+          "truth": 1675,
+          "predicted": 1586,
+          "correct": 1586,
+          "precision": 1.0,
+          "recall": 0.946865671641791
+        },
+        {
+          "lemma": "determined",
+          "truth": 88,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "matters",
+          "truth": 87,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "criteria",
+          "truth": 85,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "observed",
+          "truth": 84,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "involve",
+          "truth": 303,
+          "predicted": 237,
+          "correct": 222,
+          "precision": 0.9367088607594937,
+          "recall": 0.7326732673267327
+        },
+        {
+          "lemma": "communitie",
+          "truth": 80,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "outcomes",
+          "truth": 80,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "committed",
+          "truth": 76,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "lay",
+          "truth": 315,
+          "predicted": 240,
+          "correct": 240,
+          "precision": 1.0,
+          "recall": 0.7619047619047619
+        },
+        {
+          "lemma": "screen",
+          "truth": 232,
+          "predicted": 163,
+          "correct": 157,
+          "precision": 0.9631901840490797,
+          "recall": 0.6767241379310345
+        },
+        {
+          "lemma": "write",
+          "truth": 791,
+          "predicted": 729,
+          "correct": 717,
+          "precision": 0.9835390946502057,
+          "recall": 0.9064475347661188
+        },
+        {
+          "lemma": "spend",
+          "truth": 461,
+          "predicted": 388,
+          "correct": 387,
+          "precision": 0.9974226804123711,
+          "recall": 0.8394793926247288
+        },
+        {
+          "lemma": "not",
+          "truth": 11636,
+          "predicted": 11563,
+          "correct": 11563,
+          "precision": 1.0,
+          "recall": 0.9937263664489515
+        },
+        {
+          "lemma": "meet",
+          "truth": 1076,
+          "predicted": 1013,
+          "correct": 1003,
+          "precision": 0.9901283316880553,
+          "recall": 0.9321561338289963
+        },
+        {
+          "lemma": "citizens",
+          "truth": 73,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "setting",
+          "truth": 224,
+          "predicted": 153,
+          "correct": 153,
+          "precision": 1.0,
+          "recall": 0.6830357142857143
+        },
+        {
+          "lemma": "learning",
+          "truth": 71,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "barriers",
+          "truth": 70,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "open",
+          "truth": 796,
+          "predicted": 730,
+          "correct": 728,
+          "precision": 0.9972602739726028,
+          "recall": 0.914572864321608
+        },
+        {
+          "lemma": "eyes",
+          "truth": 67,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "lost",
+          "truth": 66,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "license",
+          "truth": 137,
+          "predicted": 72,
+          "correct": 71,
+          "precision": 0.9861111111111112,
+          "recall": 0.5182481751824818
+        },
+        {
+          "lemma": "monitor",
+          "truth": 172,
+          "predicted": 111,
+          "correct": 107,
+          "precision": 0.963963963963964,
+          "recall": 0.622093023255814
+        },
+        {
+          "lemma": "working",
+          "truth": 64,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "understand",
+          "truth": 779,
+          "predicted": 747,
+          "correct": 716,
+          "precision": 0.9585006693440429,
+          "recall": 0.9191270860077022
+        },
+        {
+          "lemma": "men",
+          "truth": 63,
+          "precision": null,
+          "recall": 0.0
+        }
+      ],
+      "limitation": "Agreement with automatic stored labels, not human accuracy. Multi-part forms excluded because aggregate counts cannot recover per-occurrence unions."
+    },
+    "brown": {
+      "corpus": "brown",
+      "annotation_sha256": "59c857efb2c1e592688b19dedb30dd26b9962f28877f753ea354d2430ec97665",
+      "single_part_occurrences": 1004911,
+      "disagreement": 12956,
+      "fraction": 0.012892684028734882,
+      "interval": [
+        0.012553303286068452,
+        0.013230550471803479
+      ],
+      "units": 500,
+      "multipart_occurrences_omitted": 9795,
+      "worst_forms": [
+        {
+          "form": "left",
+          "total": 480,
+          "dominant": "leave",
+          "other": 142,
+          "other_fraction": 0.29583333333333334
+        },
+        {
+          "form": "states",
+          "total": 612,
+          "dominant": "states",
+          "other": 128,
+          "other_fraction": 0.20915032679738563
+        },
+        {
+          "form": "means",
+          "total": 310,
+          "dominant": "means",
+          "other": 121,
+          "other_fraction": 0.3903225806451613
+        },
+        {
+          "form": "thought",
+          "total": 517,
+          "dominant": "think",
+          "other": 113,
+          "other_fraction": 0.218568665377176
+        },
+        {
+          "form": "living",
+          "total": 194,
+          "dominant": "living",
+          "other": 92,
+          "other_fraction": 0.4742268041237113
+        },
+        {
+          "form": "nations",
+          "total": 178,
+          "dominant": "nation",
+          "other": 66,
+          "other_fraction": 0.3707865168539326
+        },
+        {
+          "form": "beginning",
+          "total": 164,
+          "dominant": "begin",
+          "other": 63,
+          "other_fraction": 0.38414634146341464
+        },
+        {
+          "form": "feeling",
+          "total": 172,
+          "dominant": "feeling",
+          "other": 60,
+          "other_fraction": 0.3488372093023256
+        },
+        {
+          "form": "seemed",
+          "total": 333,
+          "dominant": "seem",
+          "other": 59,
+          "other_fraction": 0.17717717717717718
+        },
+        {
+          "form": "eyes",
+          "total": 401,
+          "dominant": "eye",
+          "other": 57,
+          "other_fraction": 0.14214463840399003
+        },
+        {
+          "form": "men",
+          "total": 763,
+          "dominant": "man",
+          "other": 56,
+          "other_fraction": 0.07339449541284404
+        },
+        {
+          "form": "churches",
+          "total": 96,
+          "dominant": "churche",
+          "other": 54,
+          "other_fraction": 0.5625
+        },
+        {
+          "form": "involved",
+          "total": 147,
+          "dominant": "involved",
+          "other": 53,
+          "other_fraction": 0.36054421768707484
+        },
+        {
+          "form": "writing",
+          "total": 117,
+          "dominant": "writing",
+          "other": 53,
+          "other_fraction": 0.452991452991453
+        },
+        {
+          "form": "limited",
+          "total": 106,
+          "dominant": "limited",
+          "other": 50,
+          "other_fraction": 0.4716981132075472
+        },
+        {
+          "form": "reading",
+          "total": 141,
+          "dominant": "read",
+          "other": 50,
+          "other_fraction": 0.3546099290780142
+        },
+        {
+          "form": "determined",
+          "total": 119,
+          "dominant": "determine",
+          "other": 47,
+          "other_fraction": 0.3949579831932773
+        },
+        {
+          "form": "observed",
+          "total": 74,
+          "dominant": "observe",
+          "other": 41,
+          "other_fraction": 0.5540540540540541
+        },
+        {
+          "form": "being",
+          "total": 712,
+          "dominant": "be",
+          "other": 38,
+          "other_fraction": 0.05337078651685393
+        },
+        {
+          "form": "stations",
+          "total": 86,
+          "dominant": "stations",
+          "other": 38,
+          "other_fraction": 0.4418604651162791
+        },
+        {
+          "form": "fighting",
+          "total": 72,
+          "dominant": "fighting",
+          "other": 37,
+          "other_fraction": 0.5138888888888888
+        },
+        {
+          "form": "laid",
+          "total": 77,
+          "dominant": "laid",
+          "other": 37,
+          "other_fraction": 0.4805194805194805
+        },
+        {
+          "form": "noted",
+          "total": 90,
+          "dominant": "note",
+          "other": 36,
+          "other_fraction": 0.4
+        },
+        {
+          "form": "planning",
+          "total": 129,
+          "dominant": "planning",
+          "other": 36,
+          "other_fraction": 0.27906976744186046
+        },
+        {
+          "form": "inches",
+          "total": 86,
+          "dominant": "inch",
+          "other": 34,
+          "other_fraction": 0.3953488372093023
+        },
+        {
+          "form": "gone",
+          "total": 195,
+          "dominant": "go",
+          "other": 33,
+          "other_fraction": 0.16923076923076924
+        },
+        {
+          "form": "operating",
+          "total": 87,
+          "dominant": "operate",
+          "other": 33,
+          "other_fraction": 0.3793103448275862
+        },
+        {
+          "form": "remembered",
+          "total": 83,
+          "dominant": "remember",
+          "other": 32,
+          "other_fraction": 0.3855421686746988
+        },
+        {
+          "form": "times",
+          "total": 301,
+          "dominant": "time",
+          "other": 32,
+          "other_fraction": 0.10631229235880399
+        },
+        {
+          "form": "systems",
+          "total": 129,
+          "dominant": "system",
+          "other": 31,
+          "other_fraction": 0.24031007751937986
+        },
+        {
+          "form": "thinking",
+          "total": 145,
+          "dominant": "think",
+          "other": 31,
+          "other_fraction": 0.21379310344827587
+        },
+        {
+          "form": "opening",
+          "total": 83,
+          "dominant": "opening",
+          "other": 30,
+          "other_fraction": 0.3614457831325301
+        },
+        {
+          "form": "lost",
+          "total": 173,
+          "dominant": "lose",
+          "other": 29,
+          "other_fraction": 0.1676300578034682
+        },
+        {
+          "form": "cutting",
+          "total": 66,
+          "dominant": "cutting",
+          "other": 28,
+          "other_fraction": 0.42424242424242425
+        },
+        {
+          "form": "meaning",
+          "total": 127,
+          "dominant": "meaning",
+          "other": 28,
+          "other_fraction": 0.2204724409448819
+        },
+        {
+          "form": "rose",
+          "total": 86,
+          "dominant": "rise",
+          "other": 28,
+          "other_fraction": 0.32558139534883723
+        },
+        {
+          "form": "boys",
+          "total": 146,
+          "dominant": "boy",
+          "other": 27,
+          "other_fraction": 0.18493150684931506
+        },
+        {
+          "form": "advanced",
+          "total": 53,
+          "dominant": "advance",
+          "other": 26,
+          "other_fraction": 0.49056603773584906
+        },
+        {
+          "form": "arts",
+          "total": 66,
+          "dominant": "art",
+          "other": 26,
+          "other_fraction": 0.3939393939393939
+        },
+        {
+          "form": "building",
+          "total": 160,
+          "dominant": "building",
+          "other": 26,
+          "other_fraction": 0.1625
+        },
+        {
+          "form": "hearing",
+          "total": 76,
+          "dominant": "hearing",
+          "other": 25,
+          "other_fraction": 0.32894736842105265
+        },
+        {
+          "form": "lives",
+          "total": 81,
+          "dominant": "life",
+          "other": 25,
+          "other_fraction": 0.30864197530864196
+        },
+        {
+          "form": "married",
+          "total": 105,
+          "dominant": "marry",
+          "other": 25,
+          "other_fraction": 0.23809523809523808
+        },
+        {
+          "form": "surprised",
+          "total": 58,
+          "dominant": "surprised",
+          "other": 25,
+          "other_fraction": 0.43103448275862066
+        },
+        {
+          "form": "convinced",
+          "total": 50,
+          "dominant": "convinced",
+          "other": 24,
+          "other_fraction": 0.48
+        },
+        {
+          "form": "meeting",
+          "total": 159,
+          "dominant": "meeting",
+          "other": 24,
+          "other_fraction": 0.1509433962264151
+        },
+        {
+          "form": "persons",
+          "total": 121,
+          "dominant": "person",
+          "other": 24,
+          "other_fraction": 0.19834710743801653
+        },
+        {
+          "form": "motors",
+          "total": 53,
+          "dominant": "motors",
+          "other": 23,
+          "other_fraction": 0.4339622641509434
+        },
+        {
+          "form": "passing",
+          "total": 65,
+          "dominant": "pass",
+          "other": 23,
+          "other_fraction": 0.35384615384615387
+        },
+        {
+          "form": "shot",
+          "total": 113,
+          "dominant": "shot",
+          "other": 23,
+          "other_fraction": 0.20353982300884957
+        }
+      ],
+      "query_results": [
+        {
+          "lemma": "left",
+          "truth": 142,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "mean",
+          "truth": 435,
+          "predicted": 299,
+          "correct": 295,
+          "precision": 0.9866220735785953,
+          "recall": 0.6781609195402298
+        },
+        {
+          "lemma": "state",
+          "truth": 1032,
+          "predicted": 908,
+          "correct": 904,
+          "precision": 0.9955947136563876,
+          "recall": 0.875968992248062
+        },
+        {
+          "lemma": "live",
+          "truth": 392,
+          "predicted": 292,
+          "correct": 273,
+          "precision": 0.934931506849315,
+          "recall": 0.6964285714285714
+        },
+        {
+          "lemma": "thought",
+          "truth": 161,
+          "predicted": 54,
+          "correct": 50,
+          "precision": 0.9259259259259259,
+          "recall": 0.3105590062111801
+        },
+        {
+          "lemma": "see",
+          "truth": 1601,
+          "predicted": 1543,
+          "correct": 1528,
+          "precision": 0.9902786779001944,
+          "recall": 0.9544034978138664
+        },
+        {
+          "lemma": "nations",
+          "truth": 66,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "beginning",
+          "truth": 71,
+          "predicted": 9,
+          "correct": 8,
+          "precision": 0.8888888888888888,
+          "recall": 0.11267605633802817
+        },
+        {
+          "lemma": "feel",
+          "truth": 672,
+          "predicted": 618,
+          "correct": 612,
+          "precision": 0.9902912621359223,
+          "recall": 0.9107142857142857
+        },
+        {
+          "lemma": "eyes",
+          "truth": 57,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "men",
+          "truth": 56,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "write",
+          "truth": 527,
+          "predicted": 482,
+          "correct": 474,
+          "precision": 0.983402489626556,
+          "recall": 0.8994307400379506
+        },
+        {
+          "lemma": "involve",
+          "truth": 155,
+          "predicted": 105,
+          "correct": 102,
+          "precision": 0.9714285714285714,
+          "recall": 0.6580645161290323
+        },
+        {
+          "lemma": "limit",
+          "truth": 145,
+          "predicted": 100,
+          "correct": 95,
+          "precision": 0.95,
+          "recall": 0.6551724137931034
+        },
+        {
+          "lemma": "reading",
+          "truth": 59,
+          "predicted": 17,
+          "correct": 9,
+          "precision": 0.5294117647058824,
+          "recall": 0.15254237288135594
+        },
+        {
+          "lemma": "determined",
+          "truth": 46,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "fight",
+          "truth": 179,
+          "predicted": 150,
+          "correct": 138,
+          "precision": 0.92,
+          "recall": 0.770949720670391
+        },
+        {
+          "lemma": "church",
+          "truth": 389,
+          "predicted": 348,
+          "correct": 348,
+          "precision": 1.0,
+          "recall": 0.8946015424164524
+        },
+        {
+          "lemma": "plan",
+          "truth": 429,
+          "predicted": 393,
+          "correct": 389,
+          "precision": 0.989821882951654,
+          "recall": 0.9067599067599068
+        },
+        {
+          "lemma": "being",
+          "truth": 74,
+          "predicted": 36,
+          "correct": 36,
+          "precision": 1.0,
+          "recall": 0.4864864864864865
+        },
+        {
+          "lemma": "station",
+          "truth": 148,
+          "predicted": 110,
+          "correct": 110,
+          "precision": 1.0,
+          "recall": 0.7432432432432432
+        },
+        {
+          "lemma": "lay",
+          "truth": 186,
+          "predicted": 157,
+          "correct": 149,
+          "precision": 0.9490445859872612,
+          "recall": 0.8010752688172043
+        },
+        {
+          "lemma": "not",
+          "truth": 4645,
+          "predicted": 4610,
+          "correct": 4610,
+          "precision": 1.0,
+          "recall": 0.9924650161463939
+        },
+        {
+          "lemma": "inche",
+          "truth": 35,
+          "predicted": 1,
+          "correct": 1,
+          "precision": 1.0,
+          "recall": 0.02857142857142857
+        },
+        {
+          "lemma": "gone",
+          "truth": 33,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "surprise",
+          "truth": 88,
+          "predicted": 56,
+          "correct": 55,
+          "precision": 0.9821428571428571,
+          "recall": 0.625
+        },
+        {
+          "lemma": "operating",
+          "truth": 33,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "times",
+          "truth": 32,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "thinking",
+          "truth": 31,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "remembe",
+          "truth": 31,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "observ",
+          "truth": 31,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "systems",
+          "truth": 31,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "open",
+          "truth": 494,
+          "predicted": 465,
+          "correct": 464,
+          "precision": 0.9978494623655914,
+          "recall": 0.9392712550607287
+        },
+        {
+          "lemma": "lost",
+          "truth": 29,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "rose",
+          "truth": 29,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "cut",
+          "truth": 250,
+          "predicted": 222,
+          "correct": 222,
+          "precision": 1.0,
+          "recall": 0.888
+        },
+        {
+          "lemma": "boys",
+          "truth": 27,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "arts",
+          "truth": 26,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "advanced",
+          "truth": 26,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "selecte",
+          "truth": 26,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "be",
+          "truth": 37369,
+          "predicted": 37415,
+          "correct": 37344,
+          "precision": 0.998102365361486,
+          "recall": 0.9993309962803393
+        },
+        {
+          "lemma": "married",
+          "truth": 25,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "hear",
+          "truth": 419,
+          "predicted": 407,
+          "correct": 394,
+          "precision": 0.9680589680589681,
+          "recall": 0.9403341288782816
+        },
+        {
+          "lemma": "build",
+          "truth": 216,
+          "predicted": 196,
+          "correct": 191,
+          "precision": 0.9744897959183674,
+          "recall": 0.8842592592592593
+        },
+        {
+          "lemma": "stare",
+          "truth": 40,
+          "predicted": 15,
+          "correct": 15,
+          "precision": 1.0,
+          "recall": 0.375
+        },
+        {
+          "lemma": "persons",
+          "truth": 24,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "shoot",
+          "truth": 82,
+          "predicted": 75,
+          "correct": 59,
+          "precision": 0.7866666666666666,
+          "recall": 0.7195121951219512
+        },
+        {
+          "lemma": "passing",
+          "truth": 23,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "motor",
+          "truth": 79,
+          "predicted": 56,
+          "correct": 56,
+          "precision": 1.0,
+          "recall": 0.7088607594936709
+        },
+        {
+          "lemma": "making",
+          "truth": 26,
+          "predicted": 4,
+          "correct": 4,
+          "precision": 1.0,
+          "recall": 0.15384615384615385
+        }
+      ],
+      "limitation": "Agreement with automatic stored labels, not human accuracy. Multi-part forms excluded because aggregate counts cannot recover per-occurrence unions."
+    },
+    "carolina": {
+      "corpus": "carolina",
+      "annotation_sha256": "ff388777ea1d9942d740665b1ffeaa8ff84cae5a9f3987cc56335c2b79693ae1",
+      "single_part_occurrences": 1580699,
+      "disagreement": 57269,
+      "fraction": 0.03623017411917133,
+      "interval": [
+        0.03543875830153857,
+        0.03703122721364777
+      ],
+      "units": 1113,
+      "multipart_occurrences_omitted": 178168,
+      "worst_forms": [
+        {
+          "form": "a",
+          "total": 54979,
+          "dominant": "o",
+          "other": 9985,
+          "other_fraction": 0.18161479837756234
+        },
+        {
+          "form": "são",
+          "total": 4459,
+          "dominant": "ser",
+          "other": 2139,
+          "other_fraction": 0.47970396949988786
+        },
+        {
+          "form": "s",
+          "total": 3398,
+          "dominant": "s",
+          "other": 719,
+          "other_fraction": 0.21159505591524427
+        },
+        {
+          "form": "primeira",
+          "total": 1571,
+          "dominant": "primeira",
+          "other": 612,
+          "other_fraction": 0.38956078930617444
+        },
+        {
+          "form": "dias",
+          "total": 1298,
+          "dominant": "dias",
+          "other": 604,
+          "other_fraction": 0.46533127889060094
+        },
+        {
+          "form": "pública",
+          "total": 1216,
+          "dominant": "público",
+          "other": 482,
+          "other_fraction": 0.3963815789473684
+        },
+        {
+          "form": "habeas",
+          "total": 996,
+          "dominant": "habea",
+          "other": 474,
+          "other_fraction": 0.4759036144578313
+        },
+        {
+          "form": "corpus",
+          "total": 957,
+          "dominant": "corpus",
+          "other": 469,
+          "other_fraction": 0.49007314524555906
+        },
+        {
+          "form": "as",
+          "total": 7161,
+          "dominant": "o",
+          "other": 428,
+          "other_fraction": 0.05976818880044687
+        },
+        {
+          "form": "ela",
+          "total": 996,
+          "dominant": "ela",
+          "other": 414,
+          "other_fraction": 0.41566265060240964
+        },
+        {
+          "form": "política",
+          "total": 753,
+          "dominant": "política",
+          "other": 356,
+          "other_fraction": 0.47277556440903057
+        },
+        {
+          "form": "uma",
+          "total": 9071,
+          "dominant": "um",
+          "other": 349,
+          "other_fraction": 0.0384742586263918
+        },
+        {
+          "form": "brasileira",
+          "total": 840,
+          "dominant": "brasileiro",
+          "other": 348,
+          "other_fraction": 0.4142857142857143
+        },
+        {
+          "form": "mais",
+          "total": 4870,
+          "dominant": "mais",
+          "other": 334,
+          "other_fraction": 0.06858316221765914
+        },
+        {
+          "form": "o",
+          "total": 42048,
+          "dominant": "o",
+          "other": 332,
+          "other_fraction": 0.007895738203957382
+        },
+        {
+          "form": "estados",
+          "total": 818,
+          "dominant": "estados",
+          "other": 315,
+          "other_fraction": 0.38508557457212717
+        },
+        {
+          "form": "segunda",
+          "total": 848,
+          "dominant": "segunda",
+          "other": 271,
+          "other_fraction": 0.31957547169811323
+        },
+        {
+          "form": "deputados",
+          "total": 1420,
+          "dominant": "deputados",
+          "other": 268,
+          "other_fraction": 0.18873239436619718
+        },
+        {
+          "form": "estudos",
+          "total": 574,
+          "dominant": "estudo",
+          "other": 232,
+          "other_fraction": 0.40418118466898956
+        },
+        {
+          "form": "nova",
+          "total": 794,
+          "dominant": "novo",
+          "other": 229,
+          "other_fraction": 0.2884130982367758
+        },
+        {
+          "form": "psdb",
+          "total": 854,
+          "dominant": "psdb",
+          "other": 228,
+          "other_fraction": 0.26697892271662765
+        },
+        {
+          "form": "os",
+          "total": 11165,
+          "dominant": "o",
+          "other": 218,
+          "other_fraction": 0.019525302283922973
+        },
+        {
+          "form": "bancada",
+          "total": 657,
+          "dominant": "bancar",
+          "other": 216,
+          "other_fraction": 0.3287671232876712
+        },
+        {
+          "form": "vezes",
+          "total": 478,
+          "dominant": "vez",
+          "other": 213,
+          "other_fraction": 0.4456066945606695
+        },
+        {
+          "form": "conta",
+          "total": 568,
+          "dominant": "contar",
+          "other": 212,
+          "other_fraction": 0.3732394366197183
+        },
+        {
+          "form": "superior",
+          "total": 826,
+          "dominant": "superior",
+          "other": 200,
+          "other_fraction": 0.24213075060532688
+        },
+        {
+          "form": "eles",
+          "total": 695,
+          "dominant": "eles",
+          "other": 183,
+          "other_fraction": 0.2633093525179856
+        },
+        {
+          "form": "foi",
+          "total": 5012,
+          "dominant": "ser",
+          "other": 182,
+          "other_fraction": 0.036312849162011177
+        },
+        {
+          "form": "termos",
+          "total": 965,
+          "dominant": "termos",
+          "other": 178,
+          "other_fraction": 0.1844559585492228
+        },
+        {
+          "form": "mostra",
+          "total": 377,
+          "dominant": "mostrar",
+          "other": 177,
+          "other_fraction": 0.46949602122015915
+        },
+        {
+          "form": "re",
+          "total": 413,
+          "dominant": "re",
+          "other": 173,
+          "other_fraction": 0.4188861985472155
+        },
+        {
+          "form": "diferentes",
+          "total": 388,
+          "dominant": "diferentes",
+          "other": 171,
+          "other_fraction": 0.44072164948453607
+        },
+        {
+          "form": "municípios",
+          "total": 452,
+          "dominant": "municípios",
+          "other": 171,
+          "other_fraction": 0.37831858407079644
+        },
+        {
+          "form": "direitos",
+          "total": 563,
+          "dominant": "direito",
+          "other": 169,
+          "other_fraction": 0.30017761989342806
+        },
+        {
+          "form": "chamada",
+          "total": 311,
+          "dominant": "chamado",
+          "other": 152,
+          "other_fraction": 0.4887459807073955
+        },
+        {
+          "form": "referências",
+          "total": 304,
+          "dominant": "referência",
+          "other": 143,
+          "other_fraction": 0.47039473684210525
+        },
+        {
+          "form": "última",
+          "total": 307,
+          "dominant": "último",
+          "other": 140,
+          "other_fraction": 0.4560260586319218
+        },
+        {
+          "form": "é",
+          "total": 10248,
+          "dominant": "ser",
+          "other": 134,
+          "other_fraction": 0.013075722092115535
+        },
+        {
+          "form": "dem",
+          "total": 714,
+          "dominant": "dem",
+          "other": 130,
+          "other_fraction": 0.18207282913165265
+        },
+        {
+          "form": "reflexa",
+          "total": 216,
+          "dominant": "reflexar",
+          "other": 127,
+          "other_fraction": 0.5879629629629629
+        },
+        {
+          "form": "extraordinária",
+          "total": 255,
+          "dominant": "extraordinária",
+          "other": 125,
+          "other_fraction": 0.49019607843137253
+        },
+        {
+          "form": "mandado",
+          "total": 277,
+          "dominant": "mandado",
+          "other": 121,
+          "other_fraction": 0.4368231046931408
+        },
+        {
+          "form": "humanos",
+          "total": 328,
+          "dominant": "humano",
+          "other": 115,
+          "other_fraction": 0.35060975609756095
+        },
+        {
+          "form": "dje",
+          "total": 633,
+          "dominant": "dje",
+          "other": 112,
+          "other_fraction": 0.1769352290679305
+        },
+        {
+          "form": "políticas",
+          "total": 276,
+          "dominant": "política",
+          "other": 112,
+          "other_fraction": 0.4057971014492754
+        },
+        {
+          "form": "relações",
+          "total": 277,
+          "dominant": "relação",
+          "other": 112,
+          "other_fraction": 0.4043321299638989
+        },
+        {
+          "form": "maior",
+          "total": 1024,
+          "dominant": "grande",
+          "other": 108,
+          "other_fraction": 0.10546875
+        },
+        {
+          "form": "julgado",
+          "total": 270,
+          "dominant": "julgar",
+          "other": 103,
+          "other_fraction": 0.3814814814814815
+        },
+        {
+          "form": "ofensa",
+          "total": 554,
+          "dominant": "ofensa",
+          "other": 103,
+          "other_fraction": 0.18592057761732853
+        },
+        {
+          "form": "melhor",
+          "total": 396,
+          "dominant": "bom",
+          "other": 102,
+          "other_fraction": 0.25757575757575757
+        }
+      ],
+      "query_results": [
+        {
+          "lemma": "a",
+          "truth": 10214,
+          "predicted": 25,
+          "correct": 18,
+          "precision": 0.72,
+          "recall": 0.0017622870569806149
+        },
+        {
+          "lemma": "são",
+          "truth": 2140,
+          "predicted": 1,
+          "correct": 1,
+          "precision": 1.0,
+          "recall": 0.00046728971962616824
+        },
+        {
+          "lemma": "ele",
+          "truth": 3043,
+          "predicted": 2075,
+          "correct": 2026,
+          "precision": 0.9763855421686747,
+          "recall": 0.6657903384817614
+        },
+        {
+          "lemma": "se",
+          "truth": 8449,
+          "predicted": 7698,
+          "correct": 7693,
+          "precision": 0.9993504806443232,
+          "recall": 0.9105219552609777
+        },
+        {
+          "lemma": "primeiro",
+          "truth": 1845,
+          "predicted": 1242,
+          "correct": 1233,
+          "precision": 0.9927536231884058,
+          "recall": 0.6682926829268293
+        },
+        {
+          "lemma": "dia",
+          "truth": 2418,
+          "predicted": 1814,
+          "correct": 1814,
+          "precision": 1.0,
+          "recall": 0.750206782464847
+        },
+        {
+          "lemma": "pública",
+          "truth": 490,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "corpu",
+          "truth": 469,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "político",
+          "truth": 942,
+          "predicted": 513,
+          "correct": 506,
+          "precision": 0.98635477582846,
+          "recall": 0.5371549893842887
+        },
+        {
+          "lemma": "habeas",
+          "truth": 417,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "brasileira",
+          "truth": 360,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "uma",
+          "truth": 356,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "muito",
+          "truth": 2452,
+          "predicted": 2216,
+          "correct": 2118,
+          "precision": 0.9557761732851986,
+          "recall": 0.863784665579119
+        },
+        {
+          "lemma": "estado",
+          "truth": 3575,
+          "predicted": 3283,
+          "correct": 3270,
+          "precision": 0.9960402071276272,
+          "recall": 0.9146853146853147
+        },
+        {
+          "lemma": "ver",
+          "truth": 1123,
+          "predicted": 891,
+          "correct": 823,
+          "precision": 0.9236812570145904,
+          "recall": 0.7328584149599288
+        },
+        {
+          "lemma": "segundo",
+          "truth": 1480,
+          "predicted": 1207,
+          "correct": 1207,
+          "precision": 1.0,
+          "recall": 0.8155405405405406
+        },
+        {
+          "lemma": "conta",
+          "truth": 269,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "nova",
+          "truth": 233,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "estudos",
+          "truth": 231,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "pmdb",
+          "truth": 869,
+          "predicted": 641,
+          "correct": 641,
+          "precision": 1.0,
+          "recall": 0.7376294591484465
+        },
+        {
+          "lemma": "bancada",
+          "truth": 222,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "vezes",
+          "truth": 212,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "deputado",
+          "truth": 2145,
+          "predicted": 1991,
+          "correct": 1939,
+          "precision": 0.9738824711200402,
+          "recall": 0.903962703962704
+        },
+        {
+          "lemma": "alto",
+          "truth": 608,
+          "predicted": 477,
+          "correct": 408,
+          "precision": 0.8553459119496856,
+          "recall": 0.6710526315789473
+        },
+        {
+          "lemma": "ir",
+          "truth": 1406,
+          "predicted": 1260,
+          "correct": 1230,
+          "precision": 0.9761904761904762,
+          "recall": 0.8748221906116643
+        },
+        {
+          "lemma": "mostra",
+          "truth": 194,
+          "predicted": 19,
+          "correct": 18,
+          "precision": 0.9473684210526315,
+          "recall": 0.09278350515463918
+        },
+        {
+          "lemma": "rir",
+          "truth": 190,
+          "predicted": 16,
+          "correct": 15,
+          "precision": 0.9375,
+          "recall": 0.07894736842105263
+        },
+        {
+          "lemma": "município",
+          "truth": 988,
+          "predicted": 817,
+          "correct": 817,
+          "precision": 1.0,
+          "recall": 0.8269230769230769
+        },
+        {
+          "lemma": "diferente",
+          "truth": 319,
+          "predicted": 148,
+          "correct": 148,
+          "precision": 1.0,
+          "recall": 0.46394984326018807
+        },
+        {
+          "lemma": "direitos",
+          "truth": 169,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "diverso",
+          "truth": 254,
+          "predicted": 97,
+          "correct": 93,
+          "precision": 0.9587628865979382,
+          "recall": 0.3661417322834646
+        },
+        {
+          "lemma": "termo",
+          "truth": 316,
+          "predicted": 177,
+          "correct": 160,
+          "precision": 0.903954802259887,
+          "recall": 0.5063291139240507
+        },
+        {
+          "lemma": "ela",
+          "truth": 737,
+          "predicted": 996,
+          "correct": 582,
+          "precision": 0.5843373493975904,
+          "recall": 0.7896879240162822
+        },
+        {
+          "lemma": "dar",
+          "truth": 1609,
+          "predicted": 1537,
+          "correct": 1455,
+          "precision": 0.9466493168510085,
+          "recall": 0.9042883778744562
+        },
+        {
+          "lemma": "chamar",
+          "truth": 648,
+          "predicted": 568,
+          "correct": 503,
+          "precision": 0.8855633802816901,
+          "recall": 0.7762345679012346
+        },
+        {
+          "lemma": "última",
+          "truth": 144,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "referências",
+          "truth": 143,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "usar",
+          "truth": 776,
+          "predicted": 656,
+          "correct": 635,
+          "precision": 0.9679878048780488,
+          "recall": 0.8182989690721649
+        },
+        {
+          "lemma": "os",
+          "truth": 137,
+          "predicted": 2,
+          "correct": 2,
+          "precision": 1.0,
+          "recall": 0.014598540145985401
+        },
+        {
+          "lemma": "é",
+          "truth": 137,
+          "predicted": 5,
+          "correct": 3,
+          "precision": 0.6,
+          "recall": 0.021897810218978103
+        },
+        {
+          "lemma": "extraordinário",
+          "truth": 1964,
+          "predicted": 1844,
+          "correct": 1839,
+          "precision": 0.9972885032537961,
+          "recall": 0.9363543788187373
+        },
+        {
+          "lemma": "deputar",
+          "truth": 123,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "mandar",
+          "truth": 162,
+          "predicted": 45,
+          "correct": 41,
+          "precision": 0.9111111111111111,
+          "recall": 0.25308641975308643
+        },
+        {
+          "lemma": "julgado",
+          "truth": 119,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "humanos",
+          "truth": 115,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "djer",
+          "truth": 112,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "relações",
+          "truth": 112,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "maior",
+          "truth": 108,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "eles",
+          "truth": 619,
+          "predicted": 695,
+          "correct": 512,
+          "precision": 0.7366906474820144,
+          "recall": 0.827140549273021
+        },
+        {
+          "lemma": "provisório",
+          "truth": 111,
+          "predicted": 7,
+          "correct": 6,
+          "precision": 0.8571428571428571,
+          "recall": 0.05405405405405406
+        }
+      ],
+      "limitation": "Agreement with automatic stored labels, not human accuracy. Multi-part forms excluded because aggregate counts cannot recover per-occurrence unions."
+    },
+    "machado": {
+      "corpus": "machado",
+      "annotation_sha256": "0d5bc71c164eb161938e61d1d002d2791b9195f06305aea4f1c7c005b8df1670",
+      "single_part_occurrences": 2279758,
+      "disagreement": 102934,
+      "fraction": 0.045151283601154155,
+      "interval": [
+        0.04353161309141416,
+        0.04717172197003624
+      ],
+      "units": 246,
+      "multipart_occurrences_omitted": 216305,
+      "worst_forms": [
+        {
+          "form": "a",
+          "total": 98363,
+          "dominant": "o",
+          "other": 22283,
+          "other_fraction": 0.226538434167319
+        },
+        {
+          "form": "o",
+          "total": 79334,
+          "dominant": "o",
+          "other": 2871,
+          "other_fraction": 0.036188771522928376
+        },
+        {
+          "form": "lhe",
+          "total": 8695,
+          "dominant": "ele",
+          "other": 2558,
+          "other_fraction": 0.29419206440483037
+        },
+        {
+          "form": "ela",
+          "total": 5876,
+          "dominant": "ela",
+          "other": 2164,
+          "other_fraction": 0.3682777399591559
+        },
+        {
+          "form": "as",
+          "total": 18153,
+          "dominant": "o",
+          "other": 1698,
+          "other_fraction": 0.09353825813915055
+        },
+        {
+          "form": "é",
+          "total": 25655,
+          "dominant": "ser",
+          "other": 1105,
+          "other_fraction": 0.04307152601832002
+        },
+        {
+          "form": "os",
+          "total": 24247,
+          "dominant": "o",
+          "other": 973,
+          "other_fraction": 0.040128675712459275
+        },
+        {
+          "form": "foi",
+          "total": 7914,
+          "dominant": "ser",
+          "other": 924,
+          "other_fraction": 0.11675511751326763
+        },
+        {
+          "form": "si",
+          "total": 1998,
+          "dominant": "si",
+          "other": 896,
+          "other_fraction": 0.44844844844844844
+        },
+        {
+          "form": "vezes",
+          "total": 1842,
+          "dominant": "vez",
+          "other": 793,
+          "other_fraction": 0.43051031487513575
+        },
+        {
+          "form": "uma",
+          "total": 22182,
+          "dominant": "um",
+          "other": 741,
+          "other_fraction": 0.03340546388964025
+        },
+        {
+          "form": "dias",
+          "total": 2740,
+          "dominant": "dia",
+          "other": 615,
+          "other_fraction": 0.22445255474452555
+        },
+        {
+          "form": "mais",
+          "total": 12206,
+          "dominant": "mais",
+          "other": 592,
+          "other_fraction": 0.04850073734229068
+        },
+        {
+          "form": "eles",
+          "total": 1349,
+          "dominant": "eles",
+          "other": 528,
+          "other_fraction": 0.39140103780578206
+        },
+        {
+          "form": "viu",
+          "total": 1104,
+          "dominant": "ver",
+          "other": 505,
+          "other_fraction": 0.45742753623188404
+        },
+        {
+          "form": "vi",
+          "total": 865,
+          "dominant": "ver",
+          "other": 493,
+          "other_fraction": 0.5699421965317919
+        },
+        {
+          "form": "tu",
+          "total": 1384,
+          "dominant": "tr",
+          "other": 489,
+          "other_fraction": 0.35332369942196534
+        },
+        {
+          "form": "menos",
+          "total": 2877,
+          "dominant": "menos",
+          "other": 416,
+          "other_fraction": 0.1445950643030935
+        },
+        {
+          "form": "era",
+          "total": 15304,
+          "dominant": "ser",
+          "other": 397,
+          "other_fraction": 0.02594093047569263
+        },
+        {
+          "form": "são",
+          "total": 3330,
+          "dominant": "ser",
+          "other": 374,
+          "other_fraction": 0.11231231231231231
+        },
+        {
+          "form": "melhor",
+          "total": 2021,
+          "dominant": "bom",
+          "other": 347,
+          "other_fraction": 0.17169717961405245
+        },
+        {
+          "form": "política",
+          "total": 790,
+          "dominant": "política",
+          "other": 339,
+          "other_fraction": 0.4291139240506329
+        },
+        {
+          "form": "fora",
+          "total": 1710,
+          "dominant": "fora",
+          "other": 332,
+          "other_fraction": 0.19415204678362574
+        },
+        {
+          "form": "te",
+          "total": 1356,
+          "dominant": "tu",
+          "other": 312,
+          "other_fraction": 0.23008849557522124
+        },
+        {
+          "form": "elas",
+          "total": 616,
+          "dominant": "elas",
+          "other": 307,
+          "other_fraction": 0.49837662337662336
+        },
+        {
+          "form": "lhes",
+          "total": 588,
+          "dominant": "eles",
+          "other": 273,
+          "other_fraction": 0.4642857142857143
+        },
+        {
+          "form": "muitas",
+          "total": 796,
+          "dominant": "muito",
+          "other": 268,
+          "other_fraction": 0.33668341708542715
+        },
+        {
+          "form": "olhos",
+          "total": 3965,
+          "dominant": "olho",
+          "other": 261,
+          "other_fraction": 0.06582597730138713
+        },
+        {
+          "form": "tua",
+          "total": 708,
+          "dominant": "tua",
+          "other": 253,
+          "other_fraction": 0.3573446327683616
+        },
+        {
+          "form": "vem",
+          "total": 723,
+          "dominant": "vir",
+          "other": 217,
+          "other_fraction": 0.30013831258644535
+        },
+        {
+          "form": "vinha",
+          "total": 666,
+          "dominant": "vir",
+          "other": 200,
+          "other_fraction": 0.3003003003003003
+        },
+        {
+          "form": "creio",
+          "total": 1300,
+          "dominant": "crer",
+          "other": 199,
+          "other_fraction": 0.15307692307692308
+        },
+        {
+          "form": "nova",
+          "total": 874,
+          "dominant": "novo",
+          "other": 198,
+          "other_fraction": 0.22654462242562928
+        },
+        {
+          "form": "triste",
+          "total": 870,
+          "dominant": "triste",
+          "other": 195,
+          "other_fraction": 0.22413793103448276
+        },
+        {
+          "form": "dito",
+          "total": 431,
+          "dominant": "dizer",
+          "other": 194,
+          "other_fraction": 0.45011600928074247
+        },
+        {
+          "form": "vá",
+          "total": 473,
+          "dominant": "ir",
+          "other": 187,
+          "other_fraction": 0.3953488372093023
+        },
+        {
+          "form": "primeira",
+          "total": 1590,
+          "dominant": "primeiro",
+          "other": 186,
+          "other_fraction": 0.1169811320754717
+        },
+        {
+          "form": "bela",
+          "total": 617,
+          "dominant": "belo",
+          "other": 184,
+          "other_fraction": 0.29821717990275526
+        },
+        {
+          "form": "viver",
+          "total": 407,
+          "dominant": "viver",
+          "other": 180,
+          "other_fraction": 0.44226044226044225
+        },
+        {
+          "form": "clara",
+          "total": 294,
+          "dominant": "claro",
+          "other": 178,
+          "other_fraction": 0.6054421768707483
+        },
+        {
+          "form": "falta",
+          "total": 461,
+          "dominant": "falta",
+          "other": 175,
+          "other_fraction": 0.3796095444685466
+        },
+        {
+          "form": "prima",
+          "total": 389,
+          "dominant": "primo",
+          "other": 175,
+          "other_fraction": 0.4498714652956298
+        },
+        {
+          "form": "minha",
+          "total": 3669,
+          "dominant": "meu",
+          "other": 170,
+          "other_fraction": 0.04633415099482148
+        },
+        {
+          "form": "espera",
+          "total": 364,
+          "dominant": "espera",
+          "other": 156,
+          "other_fraction": 0.42857142857142855
+        },
+        {
+          "form": "ia",
+          "total": 2254,
+          "dominant": "ir",
+          "other": 155,
+          "other_fraction": 0.06876663708961846
+        },
+        {
+          "form": "gosto",
+          "total": 834,
+          "dominant": "gosto",
+          "other": 154,
+          "other_fraction": 0.18465227817745802
+        },
+        {
+          "form": "passado",
+          "total": 634,
+          "dominant": "passado",
+          "other": 153,
+          "other_fraction": 0.24132492113564669
+        },
+        {
+          "form": "olhe",
+          "total": 252,
+          "dominant": "olhar",
+          "other": 150,
+          "other_fraction": 0.5952380952380952
+        },
+        {
+          "form": "morto",
+          "total": 320,
+          "dominant": "matar",
+          "other": 149,
+          "other_fraction": 0.465625
+        },
+        {
+          "form": "posto",
+          "total": 533,
+          "dominant": "pôr",
+          "other": 148,
+          "other_fraction": 0.2776735459662289
+        }
+      ],
+      "query_results": [
+        {
+          "lemma": "a",
+          "truth": 22768,
+          "predicted": 1,
+          "correct": 1,
+          "precision": 1.0,
+          "recall": 4.392129304286718e-05
+        },
+        {
+          "lemma": "ele",
+          "truth": 21647,
+          "predicted": 18343,
+          "correct": 15781,
+          "precision": 0.860328190590416,
+          "recall": 0.7290155679770869
+        },
+        {
+          "lemma": "ela",
+          "truth": 7056,
+          "predicted": 6141,
+          "correct": 3883,
+          "precision": 0.6323074417847256,
+          "recall": 0.55031179138322
+        },
+        {
+          "lemma": "é",
+          "truth": 1381,
+          "predicted": 418,
+          "correct": 276,
+          "precision": 0.6602870813397129,
+          "recall": 0.1998551774076756
+        },
+        {
+          "lemma": "se",
+          "truth": 22244,
+          "predicted": 21204,
+          "correct": 21203,
+          "precision": 0.9999528390869648,
+          "recall": 0.953200863154109
+        },
+        {
+          "lemma": "ver",
+          "truth": 6734,
+          "predicted": 7404,
+          "correct": 5812,
+          "precision": 0.7849810913019989,
+          "recall": 0.8630828630828631
+        },
+        {
+          "lemma": "vir",
+          "truth": 4919,
+          "predicted": 4950,
+          "correct": 4011,
+          "precision": 0.8103030303030303,
+          "recall": 0.8154096361048994
+        },
+        {
+          "lemma": "eles",
+          "truth": 2000,
+          "predicted": 1937,
+          "correct": 1136,
+          "precision": 0.586473928755808,
+          "recall": 0.568
+        },
+        {
+          "lemma": "vezes",
+          "truth": 792,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "uma",
+          "truth": 779,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "ir",
+          "truth": 10533,
+          "predicted": 10547,
+          "correct": 9770,
+          "precision": 0.9263297620176354,
+          "recall": 0.9275609987657837
+        },
+        {
+          "lemma": "elas",
+          "truth": 1012,
+          "predicted": 616,
+          "correct": 309,
+          "precision": 0.5016233766233766,
+          "recall": 0.30533596837944665
+        },
+        {
+          "lemma": "dias",
+          "truth": 613,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "muito",
+          "truth": 6827,
+          "predicted": 6546,
+          "correct": 6265,
+          "precision": 0.9570730216926367,
+          "recall": 0.917679800790977
+        },
+        {
+          "lemma": "tu",
+          "truth": 1850,
+          "predicted": 1714,
+          "correct": 1361,
+          "precision": 0.794049008168028,
+          "recall": 0.7356756756756757
+        },
+        {
+          "lemma": "pouco",
+          "truth": 4596,
+          "predicted": 4203,
+          "correct": 4181,
+          "precision": 0.9947656435879134,
+          "recall": 0.90970409051349
+        },
+        {
+          "lemma": "era",
+          "truth": 436,
+          "predicted": 61,
+          "correct": 40,
+          "precision": 0.6557377049180327,
+          "recall": 0.09174311926605505
+        },
+        {
+          "lemma": "são",
+          "truth": 394,
+          "predicted": 10,
+          "correct": 9,
+          "precision": 0.9,
+          "recall": 0.02284263959390863
+        },
+        {
+          "lemma": "ser",
+          "truth": 67167,
+          "predicted": 70181,
+          "correct": 66784,
+          "precision": 0.9515965859705618,
+          "recall": 0.9942977950481635
+        },
+        {
+          "lemma": "político",
+          "truth": 845,
+          "predicted": 516,
+          "correct": 506,
+          "precision": 0.9806201550387597,
+          "recall": 0.5988165680473373
+        },
+        {
+          "lemma": "foi",
+          "truth": 311,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "muitas",
+          "truth": 266,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "olhos",
+          "truth": 261,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "tir",
+          "truth": 238,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "nova",
+          "truth": 224,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "melhor",
+          "truth": 224,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "tuo",
+          "truth": 218,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "dito",
+          "truth": 265,
+          "predicted": 54,
+          "correct": 48,
+          "precision": 0.8888888888888888,
+          "recall": 0.1811320754716981
+        },
+        {
+          "lemma": "passar",
+          "truth": 2770,
+          "predicted": 2764,
+          "correct": 2564,
+          "precision": 0.9276410998552822,
+          "recall": 0.9256317689530686
+        },
+        {
+          "lemma": "creio",
+          "truth": 199,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "tristir",
+          "truth": 195,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "santo",
+          "truth": 456,
+          "predicted": 280,
+          "correct": 264,
+          "precision": 0.9428571428571428,
+          "recall": 0.5789473684210527
+        },
+        {
+          "lemma": "primeira",
+          "truth": 186,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "vi",
+          "truth": 185,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "faltar",
+          "truth": 651,
+          "predicted": 497,
+          "correct": 477,
+          "precision": 0.959758551307847,
+          "recall": 0.7327188940092166
+        },
+        {
+          "lemma": "ter",
+          "truth": 17043,
+          "predicted": 16996,
+          "correct": 16872,
+          "precision": 0.9927041656860438,
+          "recall": 0.9899665551839465
+        },
+        {
+          "lemma": "prima",
+          "truth": 196,
+          "predicted": 32,
+          "correct": 25,
+          "precision": 0.78125,
+          "recall": 0.12755102040816327
+        },
+        {
+          "lemma": "contar",
+          "truth": 1528,
+          "predicted": 1407,
+          "correct": 1358,
+          "precision": 0.9651741293532339,
+          "recall": 0.8887434554973822
+        },
+        {
+          "lemma": "bela",
+          "truth": 168,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "posto",
+          "truth": 168,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "esperar",
+          "truth": 1646,
+          "predicted": 1561,
+          "correct": 1490,
+          "precision": 0.9545163356822549,
+          "recall": 0.905224787363305
+        },
+        {
+          "lemma": "bem",
+          "truth": 3350,
+          "predicted": 3200,
+          "correct": 3195,
+          "precision": 0.9984375,
+          "recall": 0.9537313432835821
+        },
+        {
+          "lemma": "gostar",
+          "truth": 908,
+          "predicted": 800,
+          "correct": 753,
+          "precision": 0.94125,
+          "recall": 0.829295154185022
+        },
+        {
+          "lemma": "ia",
+          "truth": 152,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "minha",
+          "truth": 151,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "anda",
+          "truth": 144,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "via",
+          "truth": 147,
+          "predicted": 6,
+          "correct": 4,
+          "precision": 0.6666666666666666,
+          "recall": 0.027210884353741496
+        },
+        {
+          "lemma": "és",
+          "truth": 142,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "vão",
+          "truth": 167,
+          "predicted": 26,
+          "correct": 26,
+          "precision": 1.0,
+          "recall": 0.15568862275449102
+        },
+        {
+          "lemma": "namorar",
+          "truth": 277,
+          "predicted": 232,
+          "correct": 137,
+          "precision": 0.5905172413793104,
+          "recall": 0.49458483754512633
+        }
+      ],
+      "limitation": "Agreement with automatic stored labels, not human accuracy. Multi-part forms excluded because aggregate counts cannot recover per-occurrence unions."
+    },
+    "oanc": {
+      "corpus": "oanc",
+      "annotation_sha256": "fae00114162fcba62227ad44d8f24d4b59e231ff443dbf10e734ce8af242d0a8",
+      "single_part_occurrences": 2278570,
+      "disagreement": 33098,
+      "fraction": 0.014525777132148672,
+      "interval": [
+        0.014051692786805067,
+        0.014993038689077157
+      ],
+      "units": 1107,
+      "multipart_occurrences_omitted": 36888,
+      "worst_forms": [
+        {
+          "form": "genes",
+          "total": 1590,
+          "dominant": "gene",
+          "other": 787,
+          "other_fraction": 0.4949685534591195
+        },
+        {
+          "form": "states",
+          "total": 1613,
+          "dominant": "states",
+          "other": 451,
+          "other_fraction": 0.2796032238065716
+        },
+        {
+          "form": "times",
+          "total": 1366,
+          "dominant": "time",
+          "other": 426,
+          "other_fraction": 0.3118594436310395
+        },
+        {
+          "form": "binding",
+          "total": 438,
+          "dominant": "bind",
+          "other": 231,
+          "other_fraction": 0.5273972602739726
+        },
+        {
+          "form": "left",
+          "total": 603,
+          "dominant": "leave",
+          "other": 208,
+          "other_fraction": 0.3449419568822554
+        },
+        {
+          "form": "us",
+          "total": 1212,
+          "dominant": "we",
+          "other": 198,
+          "other_fraction": 0.16336633663366337
+        },
+        {
+          "form": "means",
+          "total": 530,
+          "dominant": "mean",
+          "other": 197,
+          "other_fraction": 0.37169811320754714
+        },
+        {
+          "form": "living",
+          "total": 400,
+          "dominant": "live",
+          "other": 194,
+          "other_fraction": 0.485
+        },
+        {
+          "form": "proteins",
+          "total": 531,
+          "dominant": "proteins",
+          "other": 185,
+          "other_fraction": 0.3483992467043315
+        },
+        {
+          "form": "observed",
+          "total": 306,
+          "dominant": "observe",
+          "other": 174,
+          "other_fraction": 0.5686274509803921
+        },
+        {
+          "form": "limited",
+          "total": 313,
+          "dominant": "limit",
+          "other": 148,
+          "other_fraction": 0.4728434504792332
+        },
+        {
+          "form": "executives",
+          "total": 295,
+          "dominant": "executif",
+          "other": 132,
+          "other_fraction": 0.44745762711864406
+        },
+        {
+          "form": "systems",
+          "total": 734,
+          "dominant": "system",
+          "other": 128,
+          "other_fraction": 0.17438692098092642
+        },
+        {
+          "form": "planning",
+          "total": 376,
+          "dominant": "planning",
+          "other": 115,
+          "other_fraction": 0.3058510638297872
+        },
+        {
+          "form": "beginning",
+          "total": 224,
+          "dominant": "beginning",
+          "other": 111,
+          "other_fraction": 0.4955357142857143
+        },
+        {
+          "form": "patients",
+          "total": 845,
+          "dominant": "patient",
+          "other": 107,
+          "other_fraction": 0.12662721893491125
+        },
+        {
+          "form": "remains",
+          "total": 374,
+          "dominant": "remain",
+          "other": 106,
+          "other_fraction": 0.28342245989304815
+        },
+        {
+          "form": "building",
+          "total": 673,
+          "dominant": "building",
+          "other": 104,
+          "other_fraction": 0.15453194650817237
+        },
+        {
+          "form": "services",
+          "total": 971,
+          "dominant": "service",
+          "other": 98,
+          "other_fraction": 0.10092687950566426
+        },
+        {
+          "form": "involved",
+          "total": 456,
+          "dominant": "involved",
+          "other": 95,
+          "other_fraction": 0.20833333333333334
+        },
+        {
+          "form": "patterns",
+          "total": 231,
+          "dominant": "pattern",
+          "other": 95,
+          "other_fraction": 0.41125541125541126
+        },
+        {
+          "form": "sewing",
+          "total": 189,
+          "dominant": "sew",
+          "other": 94,
+          "other_fraction": 0.4973544973544973
+        },
+        {
+          "form": "s",
+          "total": 780,
+          "dominant": "s",
+          "other": 93,
+          "other_fraction": 0.11923076923076924
+        },
+        {
+          "form": "walls",
+          "total": 313,
+          "dominant": "wall",
+          "other": 93,
+          "other_fraction": 0.2971246006389776
+        },
+        {
+          "form": "u.s",
+          "total": 942,
+          "dominant": "u.s",
+          "other": 92,
+          "other_fraction": 0.09766454352441614
+        },
+        {
+          "form": "samples",
+          "total": 339,
+          "dominant": "samples",
+          "other": 90,
+          "other_fraction": 0.26548672566371684
+        },
+        {
+          "form": "known",
+          "total": 935,
+          "dominant": "know",
+          "other": 87,
+          "other_fraction": 0.09304812834224599
+        },
+        {
+          "form": "thought",
+          "total": 625,
+          "dominant": "think",
+          "other": 87,
+          "other_fraction": 0.1392
+        },
+        {
+          "form": "noted",
+          "total": 291,
+          "dominant": "note",
+          "other": 86,
+          "other_fraction": 0.29553264604810997
+        },
+        {
+          "form": "centuries",
+          "total": 208,
+          "dominant": "century",
+          "other": 84,
+          "other_fraction": 0.40384615384615385
+        },
+        {
+          "form": "writing",
+          "total": 171,
+          "dominant": "write",
+          "other": 83,
+          "other_fraction": 0.4853801169590643
+        },
+        {
+          "form": "reading",
+          "total": 250,
+          "dominant": "read",
+          "other": 81,
+          "other_fraction": 0.324
+        },
+        {
+          "form": "spending",
+          "total": 170,
+          "dominant": "spend",
+          "other": 80,
+          "other_fraction": 0.47058823529411764
+        },
+        {
+          "form": "reporting",
+          "total": 272,
+          "dominant": "report",
+          "other": 79,
+          "other_fraction": 0.29044117647058826
+        },
+        {
+          "form": "materials",
+          "total": 241,
+          "dominant": "material",
+          "other": 74,
+          "other_fraction": 0.3070539419087137
+        },
+        {
+          "form": "methods",
+          "total": 349,
+          "dominant": "method",
+          "other": 74,
+          "other_fraction": 0.21203438395415472
+        },
+        {
+          "form": "camping",
+          "total": 142,
+          "dominant": "camp",
+          "other": 71,
+          "other_fraction": 0.5
+        },
+        {
+          "form": "finding",
+          "total": 179,
+          "dominant": "find",
+          "other": 71,
+          "other_fraction": 0.39664804469273746
+        },
+        {
+          "form": "meaning",
+          "total": 155,
+          "dominant": "meaning",
+          "other": 71,
+          "other_fraction": 0.45806451612903226
+        },
+        {
+          "form": "setting",
+          "total": 199,
+          "dominant": "set",
+          "other": 71,
+          "other_fraction": 0.35678391959798994
+        },
+        {
+          "form": "goods",
+          "total": 322,
+          "dominant": "goods",
+          "other": 70,
+          "other_fraction": 0.21739130434782608
+        },
+        {
+          "form": "representatives",
+          "total": 139,
+          "dominant": "representatives",
+          "other": 69,
+          "other_fraction": 0.49640287769784175
+        },
+        {
+          "form": "swimming",
+          "total": 151,
+          "dominant": "swimm",
+          "other": 67,
+          "other_fraction": 0.44370860927152317
+        },
+        {
+          "form": "organized",
+          "total": 140,
+          "dominant": "organized",
+          "other": 65,
+          "other_fraction": 0.4642857142857143
+        },
+        {
+          "form": "controls",
+          "total": 262,
+          "dominant": "control",
+          "other": 64,
+          "other_fraction": 0.24427480916030533
+        },
+        {
+          "form": "organisms",
+          "total": 177,
+          "dominant": "organism",
+          "other": 62,
+          "other_fraction": 0.3502824858757062
+        },
+        {
+          "form": "views",
+          "total": 288,
+          "dominant": "view",
+          "other": 62,
+          "other_fraction": 0.2152777777777778
+        },
+        {
+          "form": "operating",
+          "total": 146,
+          "dominant": "operate",
+          "other": 61,
+          "other_fraction": 0.4178082191780822
+        },
+        {
+          "form": "sports",
+          "total": 208,
+          "dominant": "sport",
+          "other": 61,
+          "other_fraction": 0.2932692307692308
+        },
+        {
+          "form": "agencies",
+          "total": 929,
+          "dominant": "agency",
+          "other": 60,
+          "other_fraction": 0.06458557588805167
+        }
+      ],
+      "query_results": [
+        {
+          "lemma": "genes",
+          "truth": 787,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "state",
+          "truth": 2083,
+          "predicted": 1636,
+          "correct": 1632,
+          "precision": 0.9975550122249389,
+          "recall": 0.7834853576572252
+        },
+        {
+          "lemma": "times",
+          "truth": 426,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "left",
+          "truth": 208,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "us",
+          "truth": 204,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "binding",
+          "truth": 198,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "means",
+          "truth": 197,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "living",
+          "truth": 194,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "protein",
+          "truth": 907,
+          "predicted": 722,
+          "correct": 722,
+          "precision": 1.0,
+          "recall": 0.7960308710033076
+        },
+        {
+          "lemma": "limited",
+          "truth": 148,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "be",
+          "truth": 72533,
+          "predicted": 72482,
+          "correct": 72397,
+          "precision": 0.9988272950525647,
+          "recall": 0.9981249913832324
+        },
+        {
+          "lemma": "systems",
+          "truth": 128,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "executive",
+          "truth": 693,
+          "predicted": 565,
+          "correct": 565,
+          "precision": 1.0,
+          "recall": 0.8152958152958153
+        },
+        {
+          "lemma": "observ",
+          "truth": 127,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "plan",
+          "truth": 1056,
+          "predicted": 944,
+          "correct": 936,
+          "precision": 0.9915254237288136,
+          "recall": 0.8863636363636364
+        },
+        {
+          "lemma": "begin",
+          "truth": 919,
+          "predicted": 815,
+          "correct": 808,
+          "precision": 0.9914110429447853,
+          "recall": 0.8792165397170838
+        },
+        {
+          "lemma": "patients",
+          "truth": 107,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "remains",
+          "truth": 106,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "build",
+          "truth": 990,
+          "predicted": 923,
+          "correct": 888,
+          "precision": 0.962080173347779,
+          "recall": 0.896969696969697
+        },
+        {
+          "lemma": "services",
+          "truth": 98,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "patterns",
+          "truth": 95,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "involve",
+          "truth": 377,
+          "predicted": 301,
+          "correct": 282,
+          "precision": 0.9368770764119602,
+          "recall": 0.7480106100795756
+        },
+        {
+          "lemma": "sewing",
+          "truth": 94,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "walls",
+          "truth": 93,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "u.",
+          "truth": 92,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "sample",
+          "truth": 409,
+          "predicted": 317,
+          "correct": 317,
+          "precision": 1.0,
+          "recall": 0.7750611246943765
+        },
+        {
+          "lemma": "not",
+          "truth": 8761,
+          "predicted": 8673,
+          "correct": 8673,
+          "precision": 1.0,
+          "recall": 0.9899554845337291
+        },
+        {
+          "lemma": "known",
+          "truth": 87,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "thought",
+          "truth": 120,
+          "predicted": 36,
+          "correct": 35,
+          "precision": 0.9722222222222222,
+          "recall": 0.2916666666666667
+        },
+        {
+          "lemma": "reading",
+          "truth": 84,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "writing",
+          "truth": 97,
+          "predicted": 26,
+          "correct": 14,
+          "precision": 0.5384615384615384,
+          "recall": 0.14432989690721648
+        },
+        {
+          "lemma": "centurie",
+          "truth": 83,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "spending",
+          "truth": 79,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "signal",
+          "truth": 301,
+          "predicted": 225,
+          "correct": 223,
+          "precision": 0.9911111111111112,
+          "recall": 0.7408637873754153
+        },
+        {
+          "lemma": "reporting",
+          "truth": 78,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "materials",
+          "truth": 74,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "methods",
+          "truth": 74,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "organize",
+          "truth": 109,
+          "predicted": 38,
+          "correct": 37,
+          "precision": 0.9736842105263158,
+          "recall": 0.3394495412844037
+        },
+        {
+          "lemma": "setting",
+          "truth": 140,
+          "predicted": 69,
+          "correct": 69,
+          "precision": 1.0,
+          "recall": 0.4928571428571429
+        },
+        {
+          "lemma": "good",
+          "truth": 2158,
+          "predicted": 2088,
+          "correct": 2088,
+          "precision": 1.0,
+          "recall": 0.9675625579240037
+        },
+        {
+          "lemma": "feed",
+          "truth": 122,
+          "predicted": 53,
+          "correct": 52,
+          "precision": 0.9811320754716981,
+          "recall": 0.4262295081967213
+        },
+        {
+          "lemma": "representative",
+          "truth": 161,
+          "predicted": 92,
+          "correct": 92,
+          "precision": 1.0,
+          "recall": 0.5714285714285714
+        },
+        {
+          "lemma": "camping",
+          "truth": 69,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "controls",
+          "truth": 64,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "organisms",
+          "truth": 62,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "selecte",
+          "truth": 62,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "views",
+          "truth": 62,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "finding",
+          "truth": 234,
+          "predicted": 177,
+          "correct": 172,
+          "precision": 0.9717514124293786,
+          "recall": 0.7350427350427351
+        },
+        {
+          "lemma": "sports",
+          "truth": 61,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "mean",
+          "truth": 1971,
+          "predicted": 2116,
+          "correct": 1911,
+          "precision": 0.9031190926275993,
+          "recall": 0.969558599695586
+        }
+      ],
+      "limitation": "Agreement with automatic stored labels, not human accuracy. Multi-part forms excluded because aggregate counts cannot recover per-occurrence unions."
+    },
+    "us-presidents": {
+      "corpus": "us-presidents",
+      "annotation_sha256": "1ffd422df9596f8876efb287b69cf0fa018c4ecf8ab2dd2b03efddba2717e6ee",
+      "single_part_occurrences": 485914,
+      "disagreement": 4387,
+      "fraction": 0.009028346579847463,
+      "interval": [
+        0.008537858922372936,
+        0.009505332973889306
+      ],
+      "units": 125,
+      "multipart_occurrences_omitted": 3135,
+      "worst_forms": [
+        {
+          "form": "nations",
+          "total": 722,
+          "dominant": "nation",
+          "other": 133,
+          "other_fraction": 0.18421052631578946
+        },
+        {
+          "form": "means",
+          "total": 227,
+          "dominant": "mean",
+          "other": 113,
+          "other_fraction": 0.4977973568281938
+        },
+        {
+          "form": "building",
+          "total": 124,
+          "dominant": "building",
+          "other": 61,
+          "other_fraction": 0.49193548387096775
+        },
+        {
+          "form": "living",
+          "total": 150,
+          "dominant": "living",
+          "other": 57,
+          "other_fraction": 0.38
+        },
+        {
+          "form": "beginning",
+          "total": 115,
+          "dominant": "begin",
+          "other": 55,
+          "other_fraction": 0.4782608695652174
+        },
+        {
+          "form": "spending",
+          "total": 222,
+          "dominant": "spending",
+          "other": 48,
+          "other_fraction": 0.21621621621621623
+        },
+        {
+          "form": "states",
+          "total": 882,
+          "dominant": "states",
+          "other": 46,
+          "other_fraction": 0.05215419501133787
+        },
+        {
+          "form": "determined",
+          "total": 85,
+          "dominant": "determined",
+          "other": 41,
+          "other_fraction": 0.4823529411764706
+        },
+        {
+          "form": "balanced",
+          "total": 85,
+          "dominant": "balanced",
+          "other": 39,
+          "other_fraction": 0.4588235294117647
+        },
+        {
+          "form": "principles",
+          "total": 167,
+          "dominant": "principle",
+          "other": 39,
+          "other_fraction": 0.23353293413173654
+        },
+        {
+          "form": "allies",
+          "total": 134,
+          "dominant": "ally",
+          "other": 36,
+          "other_fraction": 0.26865671641791045
+        },
+        {
+          "form": "communities",
+          "total": 152,
+          "dominant": "community",
+          "other": 35,
+          "other_fraction": 0.23026315789473684
+        },
+        {
+          "form": "meeting",
+          "total": 65,
+          "dominant": "meeting",
+          "other": 33,
+          "other_fraction": 0.5076923076923077
+        },
+        {
+          "form": "thought",
+          "total": 70,
+          "dominant": "think",
+          "other": 30,
+          "other_fraction": 0.42857142857142855
+        },
+        {
+          "form": "fighting",
+          "total": 63,
+          "dominant": "fight",
+          "other": 29,
+          "other_fraction": 0.4603174603174603
+        },
+        {
+          "form": "markets",
+          "total": 101,
+          "dominant": "market",
+          "other": 28,
+          "other_fraction": 0.27722772277227725
+        },
+        {
+          "form": "lands",
+          "total": 57,
+          "dominant": "lands",
+          "other": 26,
+          "other_fraction": 0.45614035087719296
+        },
+        {
+          "form": "lives",
+          "total": 225,
+          "dominant": "life",
+          "other": 25,
+          "other_fraction": 0.1111111111111111
+        },
+        {
+          "form": "committed",
+          "total": 59,
+          "dominant": "commit",
+          "other": 24,
+          "other_fraction": 0.4067796610169492
+        },
+        {
+          "form": "lasting",
+          "total": 51,
+          "dominant": "last",
+          "other": 24,
+          "other_fraction": 0.47058823529411764
+        },
+        {
+          "form": "loans",
+          "total": 59,
+          "dominant": "loan",
+          "other": 23,
+          "other_fraction": 0.3898305084745763
+        },
+        {
+          "form": "enemies",
+          "total": 58,
+          "dominant": "enemy",
+          "other": 22,
+          "other_fraction": 0.3793103448275862
+        },
+        {
+          "form": "suffering",
+          "total": 42,
+          "dominant": "suffering",
+          "other": 22,
+          "other_fraction": 0.5238095238095238
+        },
+        {
+          "form": "incentives",
+          "total": 57,
+          "dominant": "incentive",
+          "other": 21,
+          "other_fraction": 0.3684210526315789
+        },
+        {
+          "form": "limited",
+          "total": 58,
+          "dominant": "limit",
+          "other": 21,
+          "other_fraction": 0.3620689655172414
+        },
+        {
+          "form": "prepared",
+          "total": 65,
+          "dominant": "prepare",
+          "other": 21,
+          "other_fraction": 0.3230769230769231
+        },
+        {
+          "form": "representatives",
+          "total": 51,
+          "dominant": "representative",
+          "other": 21,
+          "other_fraction": 0.4117647058823529
+        },
+        {
+          "form": "enduring",
+          "total": 50,
+          "dominant": "enduring",
+          "other": 20,
+          "other_fraction": 0.4
+        },
+        {
+          "form": "laid",
+          "total": 40,
+          "dominant": "laid",
+          "other": 19,
+          "other_fraction": 0.475
+        },
+        {
+          "form": "men",
+          "total": 371,
+          "dominant": "man",
+          "other": 19,
+          "other_fraction": 0.05121293800539083
+        },
+        {
+          "form": "burdens",
+          "total": 47,
+          "dominant": "burden",
+          "other": 18,
+          "other_fraction": 0.3829787234042553
+        },
+        {
+          "form": "centuries",
+          "total": 38,
+          "dominant": "century",
+          "other": 18,
+          "other_fraction": 0.47368421052631576
+        },
+        {
+          "form": "learning",
+          "total": 40,
+          "dominant": "learn",
+          "other": 17,
+          "other_fraction": 0.425
+        },
+        {
+          "form": "making",
+          "total": 180,
+          "dominant": "make",
+          "other": 17,
+          "other_fraction": 0.09444444444444444
+        },
+        {
+          "form": "powers",
+          "total": 149,
+          "dominant": "power",
+          "other": 17,
+          "other_fraction": 0.11409395973154363
+        },
+        {
+          "form": "being",
+          "total": 226,
+          "dominant": "be",
+          "other": 16,
+          "other_fraction": 0.07079646017699115
+        },
+        {
+          "form": "dangers",
+          "total": 62,
+          "dominant": "dangers",
+          "other": 16,
+          "other_fraction": 0.25806451612903225
+        },
+        {
+          "form": "wars",
+          "total": 54,
+          "dominant": "war",
+          "other": 16,
+          "other_fraction": 0.2962962962962963
+        },
+        {
+          "form": "controls",
+          "total": 48,
+          "dominant": "control",
+          "other": 14,
+          "other_fraction": 0.2916666666666667
+        },
+        {
+          "form": "rising",
+          "total": 76,
+          "dominant": "rise",
+          "other": 14,
+          "other_fraction": 0.18421052631578946
+        },
+        {
+          "form": "sacred",
+          "total": 45,
+          "dominant": "sacred",
+          "other": 14,
+          "other_fraction": 0.3111111111111111
+        },
+        {
+          "form": "barriers",
+          "total": 49,
+          "dominant": "barrier",
+          "other": 13,
+          "other_fraction": 0.2653061224489796
+        },
+        {
+          "form": "enterprises",
+          "total": 29,
+          "dominant": "enterprise",
+          "other": 13,
+          "other_fraction": 0.4482758620689655
+        },
+        {
+          "form": "homes",
+          "total": 81,
+          "dominant": "home",
+          "other": 13,
+          "other_fraction": 0.16049382716049382
+        },
+        {
+          "form": "pressing",
+          "total": 27,
+          "dominant": "pressing",
+          "other": 13,
+          "other_fraction": 0.48148148148148145
+        },
+        {
+          "form": "sharing",
+          "total": 32,
+          "dominant": "share",
+          "other": 13,
+          "other_fraction": 0.40625
+        },
+        {
+          "form": "strengthening",
+          "total": 33,
+          "dominant": "strengthen",
+          "other": 13,
+          "other_fraction": 0.3939393939393939
+        },
+        {
+          "form": "united",
+          "total": 719,
+          "dominant": "united",
+          "other": 13,
+          "other_fraction": 0.01808066759388039
+        },
+        {
+          "form": "advanced",
+          "total": 32,
+          "dominant": "advanced",
+          "other": 12,
+          "other_fraction": 0.375
+        },
+        {
+          "form": "founded",
+          "total": 30,
+          "dominant": "found",
+          "other": 12,
+          "other_fraction": 0.4
+        }
+      ],
+      "query_results": [
+        {
+          "lemma": "nations",
+          "truth": 133,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "means",
+          "truth": 113,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "live",
+          "truth": 296,
+          "predicted": 220,
+          "correct": 218,
+          "precision": 0.990909090909091,
+          "recall": 0.7364864864864865
+        },
+        {
+          "lemma": "build",
+          "truth": 311,
+          "predicted": 252,
+          "correct": 250,
+          "precision": 0.9920634920634921,
+          "recall": 0.8038585209003215
+        },
+        {
+          "lemma": "beginning",
+          "truth": 65,
+          "predicted": 10,
+          "correct": 10,
+          "precision": 1.0,
+          "recall": 0.15384615384615385
+        },
+        {
+          "lemma": "spend",
+          "truth": 147,
+          "predicted": 100,
+          "correct": 99,
+          "precision": 0.99,
+          "recall": 0.673469387755102
+        },
+        {
+          "lemma": "state",
+          "truth": 498,
+          "predicted": 452,
+          "correct": 452,
+          "precision": 1.0,
+          "recall": 0.9076305220883534
+        },
+        {
+          "lemma": "determine",
+          "truth": 87,
+          "predicted": 47,
+          "correct": 46,
+          "precision": 0.9787234042553191,
+          "recall": 0.5287356321839081
+        },
+        {
+          "lemma": "principles",
+          "truth": 39,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "balance",
+          "truth": 174,
+          "predicted": 137,
+          "correct": 135,
+          "precision": 0.9854014598540146,
+          "recall": 0.7758620689655172
+        },
+        {
+          "lemma": "communitie",
+          "truth": 35,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "meet",
+          "truth": 426,
+          "predicted": 395,
+          "correct": 395,
+          "precision": 1.0,
+          "recall": 0.9272300469483568
+        },
+        {
+          "lemma": "allie",
+          "truth": 31,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "thought",
+          "truth": 39,
+          "predicted": 11,
+          "correct": 10,
+          "precision": 0.9090909090909091,
+          "recall": 0.2564102564102564
+        },
+        {
+          "lemma": "fighting",
+          "truth": 29,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "markets",
+          "truth": 28,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "land",
+          "truth": 230,
+          "predicted": 203,
+          "correct": 203,
+          "precision": 1.0,
+          "recall": 0.8826086956521739
+        },
+        {
+          "lemma": "lasting",
+          "truth": 24,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "loans",
+          "truth": 23,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "representatives",
+          "truth": 21,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "limited",
+          "truth": 21,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "prepared",
+          "truth": 21,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "enemie",
+          "truth": 21,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "incentif",
+          "truth": 21,
+          "precision": null,
+          "recall": 0.0
+        },
+        {
+          "lemma": "endure",
+          "truth": 53,
+          "predicted": 33,
+          "correct": 33,
+          "precision": 1.0,
+          "recall": 0.6226415094339622
+        },
+        {
+          "lemma": "lay",
+          "truth": 49,
+          "predicted": 30,
+          "correct": 30,
+          "precision": 1.0,
+          "recall": 0.6122448979591837
+        },
+        {
+          "lemma": "suffer",
+          "truth": 64,
+          "predicted": 46,
+          "correct": 45,
+          "precision": 0.9782608695652174,
+          "recall": 0.703125
+        },
+        {
+          "lemma": "being",
+          "truth": 20,
+          "predicted": 4,
+          "correct": 4,
+          "precision": 1.0,
+          "recall": 0.2
+        },
+        {
+          "lemma": "danger",
+          "truth": 122,
+          "predicted": 106,
+          "correct": 106,
+          "precision": 1.0,
+          "recall": 0.8688524590163934
+        },
+        {
+          "lemma": "contribute",
+          "truth": 54,
+          "predicted": 40,
+          "correct": 40,
+          "precision": 1.0,
+          "recall": 0.7407407407407407
+        },
+        {
+          "lemma": "unit",
+          "truth": 46,
+          "predicted": 39,
+          "correct": 34,
+          "precision": 0.8717948717948718,
+          "recall": 0.7391304347826086
+        },
+        {
+          "lemma": "advance",
+          "truth": 157,
+          "predicted": 152,
+          "correct": 145,
+          "precision": 0.9539473684210527,
+          "recall": 0.9235668789808917
+        },
+        {
+          "lemma": "priority",
+          "truth": 43,
+          "predicted": 31,
+          "correct": 31,
+          "precision": 1.0,
+          "recall": 0.7209302325581395
+        },
+        {
+          "lemma": "mind",
+          "truth": 83,
+          "predicted": 72,
+          "correct": 72,
+          "precision": 1.0,
+          "recall": 0.8674698795180723
+        },
+        {
+          "lemma": "industry",
+          "truth": 136,
+          "predicted": 125,
+          "correct": 125,
+          "precision": 1.0,
+          "recall": 0.9191176470588235
+        },
+        {
+          "lemma": "communication",
+          "truth": 23,
+          "predicted": 12,
+          "correct": 12,
+          "precision": 1.0,
+          "recall": 0.5217391304347826
+        },
+        {
+          "lemma": "tool",
+          "truth": 20,
+          "predicted": 9,
+          "correct": 9,
+          "precision": 1.0,
+          "recall": 0.45
+        },
+        {
+          "lemma": "be",
+          "truth": 15282,
+          "predicted": 15293,
+          "correct": 15272,
+          "precision": 0.9986268227293533,
+          "recall": 0.9993456353880382
+        },
+        {
+          "lemma": "alliance",
+          "truth": 48,
+          "predicted": 38,
+          "correct": 38,
+          "precision": 1.0,
+          "recall": 0.7916666666666666
+        },
+        {
+          "lemma": "press",
+          "truth": 60,
+          "predicted": 50,
+          "correct": 50,
+          "precision": 1.0,
+          "recall": 0.8333333333333334
+        },
+        {
+          "lemma": "department",
+          "truth": 127,
+          "predicted": 118,
+          "correct": 118,
+          "precision": 1.0,
+          "recall": 0.9291338582677166
+        },
+        {
+          "lemma": "prospect",
+          "truth": 35,
+          "predicted": 26,
+          "correct": 26,
+          "precision": 1.0,
+          "recall": 0.7428571428571429
+        },
+        {
+          "lemma": "strike",
+          "truth": 75,
+          "predicted": 68,
+          "correct": 66,
+          "precision": 0.9705882352941176,
+          "recall": 0.88
+        },
+        {
+          "lemma": "plan",
+          "truth": 338,
+          "predicted": 332,
+          "correct": 329,
+          "precision": 0.9909638554216867,
+          "recall": 0.9733727810650887
+        },
+        {
+          "lemma": "teach",
+          "truth": 71,
+          "predicted": 62,
+          "correct": 62,
+          "precision": 1.0,
+          "recall": 0.8732394366197183
+        },
+        {
+          "lemma": "father",
+          "truth": 30,
+          "predicted": 21,
+          "correct": 21,
+          "precision": 1.0,
+          "recall": 0.7
+        },
+        {
+          "lemma": "arm",
+          "truth": 146,
+          "predicted": 138,
+          "correct": 137,
+          "precision": 0.9927536231884058,
+          "recall": 0.9383561643835616
+        },
+        {
+          "lemma": "involve",
+          "truth": 75,
+          "predicted": 66,
+          "correct": 66,
+          "precision": 1.0,
+          "recall": 0.88
+        },
+        {
+          "lemma": "threat",
+          "truth": 157,
+          "predicted": 153,
+          "correct": 148,
+          "precision": 0.9673202614379085,
+          "recall": 0.9426751592356688
+        },
+        {
+          "lemma": "good",
+          "truth": 506,
+          "predicted": 499,
+          "correct": 498,
+          "precision": 0.9979959919839679,
+          "recall": 0.9841897233201581
+        }
+      ],
+      "limitation": "Agreement with automatic stored labels, not human accuracy. Multi-part forms excluded because aggregate counts cannot recover per-occurrence unions."
+    }
+  }
+}
