@@ -29,7 +29,8 @@ def cluster_ratio_interval(numerators: Sequence[float], denominators: Sequence[f
         return estimate, None
     rng = np.random.default_rng(seed)
     distributions = []
-    for indices in np.array_split(rng.integers(len(x),size=(replicates,len(x))), 10):
+    for start in range(0, replicates, 100):
+        indices = rng.integers(len(x), size=(min(100, replicates-start),len(x)))
         sums = n[indices].sum(axis=1)
         ratio = np.divide(x[indices].sum(axis=1), sums,
                           out=np.full(len(sums), np.nan), where=sums>0)

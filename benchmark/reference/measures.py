@@ -23,9 +23,10 @@ def text_range(texts: Sequence[Text]) -> Counter[str]:
 
 def dp(counts: Sequence[int], sizes: Sequence[int]) -> float | None:
     """Gries (2008), half the L1 distance between two discrete distributions."""
-    if not sum(counts) or not sum(sizes):
+    total, size = sum(counts), sum(sizes)
+    if not total or not size:
         return None
-    return fsum(abs(c / sum(counts) - n / sum(sizes))
+    return fsum(abs(c / total - n / size)
                 for c, n in zip(counts, sizes, strict=True)) / 2
 
 
