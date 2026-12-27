@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "area": "X3",
-  "commit": "912ddbbef0b9cd2d3a78463ceff6d6220919bdec",
+  "commit": "ba82ed914d869eb941a7e9c6e15c42cf4e26f21d",
   "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
   "seed": 26122026,
   "python": "3.12.16",
@@ -52,6 +52,51 @@
       "elapsed_seconds": 31.964457437999954,
       "build_seconds": 30.204475297000045,
       "peak_rss_bytes": 821776384
+    },
+    "X3-pointer": {
+      "measurements": [
+        {
+          "points": 3160,
+          "events": 180,
+          "renderMs": 433.5,
+          "processingMs": {
+            "median": 0.39999999999417923,
+            "p90": 0.5,
+            "maximum": 1.6000000000058208
+          },
+          "frameMs": {
+            "median": 16.699999999999818,
+            "p90": 16.700000000000273,
+            "maximum": 16.799999999999955
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 430
+        },
+        {
+          "points": 50000,
+          "events": 180,
+          "renderMs": 2714.399999999994,
+          "processingMs": {
+            "median": 1.8000000000174623,
+            "p90": 3.1000000000058208,
+            "maximum": 6.600000000005821
+          },
+          "frameMs": {
+            "median": 33.30000000000018,
+            "p90": 50,
+            "maximum": 83.29999999999927
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 2732
+        }
+      ],
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "peakRSSBytes": 1867399168,
+      "logicalCPUs": 4,
+      "cpu": "AMD EPYC 7763 64-Core Processor",
+      "totalMemory": 16760320000,
+      "platform": "linux",
+      "release": "7.0.0-1020-azure"
     },
     "X3-previews": {
       "corpus": "british-english",

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "area": "M3",
-  "commit": "912ddbbef0b9cd2d3a78463ceff6d6220919bdec",
+  "commit": "ba82ed914d869eb941a7e9c6e15c42cf4e26f21d",
   "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
   "seed": 26122026,
   "python": "3.12.16",
@@ -1226,6 +1226,224 @@
               "worst": 0.8
             },
             "withheld": 2851
+          }
+        ]
+      },
+      "carolina": {
+        "corpus": "carolina",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "cells": [
+          {
+            "size": 2,
+            "coverage": {
+              "numerator": 164,
+              "denominator": 209,
+              "estimate": 0.784688995215311,
+              "interval": [
+                0.7238082083662194,
+                0.8383849411141987
+              ],
+              "units": 84,
+              "median": 1.0,
+              "worst_tenth": 0.0,
+              "worst": 0.0
+            },
+            "withheld": 5791
+          },
+          {
+            "size": 3,
+            "coverage": {
+              "numerator": 337,
+              "denominator": 362,
+              "estimate": 0.930939226519337,
+              "interval": [
+                0.9024390243902439,
+                0.9559907578028093
+              ],
+              "units": 94,
+              "median": 1.0,
+              "worst_tenth": 0.5500000000000002,
+              "worst": 0.0
+            },
+            "withheld": 5638
+          },
+          {
+            "size": 5,
+            "coverage": {
+              "numerator": 488,
+              "denominator": 538,
+              "estimate": 0.9070631970260223,
+              "interval": [
+                0.8817417568752699,
+                0.930471300821462
+              ],
+              "units": 97,
+              "median": 1.0,
+              "worst_tenth": 0.6969230769230769,
+              "worst": 0.0
+            },
+            "withheld": 5462
+          },
+          {
+            "size": 10,
+            "coverage": {
+              "numerator": 942,
+              "denominator": 1002,
+              "estimate": 0.9401197604790419,
+              "interval": [
+                0.9239125198961213,
+                0.9560445307830245
+              ],
+              "units": 100,
+              "median": 1.0,
+              "worst_tenth": 0.8564285714285714,
+              "worst": 0.5
+            },
+            "withheld": 4998
+          },
+          {
+            "size": 20,
+            "coverage": {
+              "numerator": 1466,
+              "denominator": 1565,
+              "estimate": 0.936741214057508,
+              "interval": [
+                0.923536757302388,
+                0.9495382540264856
+              ],
+              "units": 100,
+              "median": 1.0,
+              "worst_tenth": 0.8823529411764706,
+              "worst": 0.75
+            },
+            "withheld": 4435
+          },
+          {
+            "size": 50,
+            "coverage": {
+              "numerator": 1983,
+              "denominator": 2087,
+              "estimate": 0.9501677048394825,
+              "interval": [
+                0.9405799841624329,
+                0.9595181264789292
+              ],
+              "units": 100,
+              "median": 0.9555335968379447,
+              "worst_tenth": 0.88,
+              "worst": 0.8260869565217391
+            },
+            "withheld": 3913
+          }
+        ]
+      },
+      "machado": {
+        "corpus": "machado",
+        "definition": "Future sample of the same number of texts, independent variance approximated from the training half; ratio of observed rates, not a confidence interval.",
+        "draws": 600,
+        "cells": [
+          {
+            "size": 2,
+            "coverage": {
+              "numerator": 621,
+              "denominator": 837,
+              "estimate": 0.7419354838709677,
+              "interval": [
+                0.6813836470425566,
+                0.793991930302485
+              ],
+              "units": 97,
+              "median": 0.8529411764705882,
+              "worst_tenth": 0.11648351648351657,
+              "worst": 0.0
+            },
+            "withheld": 5163
+          },
+          {
+            "size": 3,
+            "coverage": {
+              "numerator": 898,
+              "denominator": 1087,
+              "estimate": 0.8261269549218031,
+              "interval": [
+                0.7745169933238689,
+                0.8664260731472879
+              ],
+              "units": 99,
+              "median": 0.9285714285714286,
+              "worst_tenth": 0.47272727272727283,
+              "worst": 0.0
+            },
+            "withheld": 4913
+          },
+          {
+            "size": 5,
+            "coverage": {
+              "numerator": 1386,
+              "denominator": 1600,
+              "estimate": 0.86625,
+              "interval": [
+                0.8305952791657857,
+                0.8968465496827248
+              ],
+              "units": 100,
+              "median": 0.9405882352941176,
+              "worst_tenth": 0.6666666666666666,
+              "worst": 0.0
+            },
+            "withheld": 4400
+          },
+          {
+            "size": 10,
+            "coverage": {
+              "numerator": 1998,
+              "denominator": 2359,
+              "estimate": 0.8469690546841883,
+              "interval": [
+                0.8222773971060948,
+                0.8714549244438593
+              ],
+              "units": 100,
+              "median": 0.8888888888888888,
+              "worst_tenth": 0.6942307692307692,
+              "worst": 0.5641025641025641
+            },
+            "withheld": 3641
+          },
+          {
+            "size": 20,
+            "coverage": {
+              "numerator": 2650,
+              "denominator": 2890,
+              "estimate": 0.916955017301038,
+              "interval": [
+                0.9047277806720501,
+                0.9285980429091131
+              ],
+              "units": 100,
+              "median": 0.9285309132161089,
+              "worst_tenth": 0.8412280701754385,
+              "worst": 0.625
+            },
+            "withheld": 3110
+          },
+          {
+            "size": 50,
+            "coverage": {
+              "numerator": 4965,
+              "denominator": 5420,
+              "estimate": 0.9160516605166051,
+              "interval": [
+                0.9073901757706366,
+                0.9244830132939439
+              ],
+              "units": 100,
+              "median": 0.9238026124818578,
+              "worst_tenth": 0.8518518518518519,
+              "worst": 0.7777777777777778
+            },
+            "withheld": 580
           }
         ]
       }
