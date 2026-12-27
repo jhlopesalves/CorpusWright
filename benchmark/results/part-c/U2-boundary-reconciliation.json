@@ -1,0 +1,1138 @@
+{
+  "schema": 1,
+  "area": "U2-boundary-reconciliation",
+  "commit": "d571b40e5afc2734959bb64a82920d1bfa0a00e2",
+  "plan_sha256": "e88284aee964b93fd1ef83f0ddd24d9c3bd151fdae2b58f58fc5aa567394eda7",
+  "core_commit": "2a144c9",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "frozen_baseline_sha256": "7206b1c92c1cbc426ee3234e471494e135a0fc0b07047b67b343c3519b290550",
+  "frozen_aggregate_sha256": "b1c99e2c0b14218a6550b98a1362b2247eddee5661ff86345394534ed7a5e677",
+  "frozen_source_manifest_sha256": "7199b942896d4c26c57bb1e9e93124603ed48b0a42f3e62b9a9218cb567d89c1",
+  "definition": "The reference unit is a non-punctuation surface token. Same-boundary accuracy requires exactly matched UTF-8 byte spans and compares the complete ordered sequence of grammatical parts. End-to-end accuracy also counts unmatched reference surfaces as misses. Orthographic lemma equivalence is NFC, case folding and straight/curly apostrophes, not grammatical substitutions. Reference lemma agreement is not independent manual accuracy where the source is automatic or its manual origin is not established. Form categories may overlap and are descriptors rather than a causal attribution.",
+  "uncertainty": "10,000 fixed-seed percentile bootstrap draws of the original source units.",
+  "legacy": {
+    "source_commit": "412af17a5152de478ee23189b8d8a6ad0c628ce8",
+    "source_file": "website/pages/methods.html",
+    "figures": {
+      "English": {
+        "tokens_compared": 21696,
+        "pos": 0.9359999999999999,
+        "lemma": 0.987
+      },
+      "French": {
+        "tokens_compared": 8184,
+        "pos": 0.9590000000000001,
+        "lemma": 0.9740000000000001
+      },
+      "Portuguese": {
+        "tokens_compared": 8116,
+        "pos": 0.958,
+        "lemma": 0.978
+      }
+    },
+    "qualification": "The legacy page gave only the number of tokens compared and percentages, without its calculation or denominator policy. Counts differ from the frozen same-boundary totals, so these are not an exact replication of that table."
+  },
+  "treebanks": {
+    "UD_English-EWT": {
+      "repository": "UniversalDependencies/UD_English-EWT",
+      "revision": "24818cb3f0d3a264271af8a8a415c262680f93d0",
+      "release": "2.1",
+      "language": "en",
+      "reference_pos_provenance": "converted with corrections",
+      "reference_lemma_provenance": "automatic with corrections",
+      "lemma_manual_or_converted_from_manual": false,
+      "lemma_measure": "reference agreement, not independent manual accuracy",
+      "units": 316,
+      "test_files": [
+        {
+          "file": "UD_English-EWT/en-ud-test.conllu",
+          "sha256": "36e497066b455c6779afaf64b7b4e3b9ebb756a203334601f5ccaa8d88c304f3"
+        }
+      ],
+      "frozen_raw_sha256": "fa9be1a6c603b102bf6b9afe44bd4fe767d76f3490b31b29742a9e4ce1235d40",
+      "boundary_match": {
+        "correct": 20593,
+        "denominator": 21990,
+        "estimate": 0.9364711232378354,
+        "interval": [
+          0.9303082846523484,
+          0.9425730742926675
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 19330,
+        "denominator": 20593,
+        "estimate": 0.93866847958044,
+        "interval": [
+          0.9326820086262648,
+          0.9440001056524036
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 19885,
+        "denominator": 20593,
+        "estimate": 0.9656193852279901,
+        "interval": [
+          0.9607413341120539,
+          0.9701165750138513
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 20335,
+        "denominator": 20593,
+        "estimate": 0.9874714708881659,
+        "interval": [
+          0.9855136788192911,
+          0.9892426888529023
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 19330,
+        "denominator": 21990,
+        "estimate": 0.8790359254206458,
+        "interval": [
+          0.8707014699371216,
+          0.8871356050288625
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 19885,
+        "denominator": 21990,
+        "estimate": 0.9042746703046839,
+        "interval": [
+          0.8964059118942833,
+          0.9120043352920111
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 20335,
+        "denominator": 21990,
+        "estimate": 0.9247385175079582,
+        "interval": [
+          0.9186852044801939,
+          0.930959023631273
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 1397,
+        "different_grammatical_part_count": 10,
+        "same_span_pos_disagreement": 1253,
+        "same_span_lemma_disagreement": 698,
+        "same_span_equivalent_lemma_disagreement": 248,
+        "unmatched_form_classes": {
+          "abbreviation": 110,
+          "address": 81,
+          "apostrophe": 314,
+          "hyphen-U+002D": 72,
+          "number": 239,
+          "numeric-separator": 176,
+          "other": 739
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "'s",
+            "count": 109
+          },
+          {
+            "form": "n't",
+            "count": 88
+          },
+          {
+            "form": "I",
+            "count": 73
+          },
+          {
+            "form": "'m",
+            "count": 39
+          },
+          {
+            "form": "do",
+            "count": 37
+          }
+        ]
+      },
+      "predicted_surfaces": 21830,
+      "matches_baseline_training_test": true,
+      "part_count_errors": {
+        "extra_parts": 10,
+        "missing_parts": 0
+      }
+    },
+    "UD_French-Sequoia": {
+      "repository": "UniversalDependencies/UD_French-Sequoia",
+      "revision": "f8aa00a08efacaa695f937fcefce902655e13e88",
+      "release": "2.1",
+      "language": "fr",
+      "reference_pos_provenance": "converted from manual",
+      "reference_lemma_provenance": "converted from manual",
+      "lemma_manual_or_converted_from_manual": true,
+      "lemma_measure": "reference accuracy",
+      "units": 456,
+      "test_files": [
+        {
+          "file": "UD_French-Sequoia/fr_sequoia-ud-test.conllu",
+          "sha256": "3c41daf586d61be87c87f69a9ab2d0c9e0c6dd531705439c983f48f238369750"
+        }
+      ],
+      "frozen_raw_sha256": "d2bdfd8cc4096bb0a20a63c0137ddbe36825e9162f202da68e81b6250f23c31f",
+      "boundary_match": {
+        "correct": 7591,
+        "denominator": 8652,
+        "estimate": 0.8773693943596856,
+        "interval": [
+          0.8679280908089286,
+          0.8869196993525083
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 7289,
+        "denominator": 7591,
+        "estimate": 0.9602160453168226,
+        "interval": [
+          0.9549258696038817,
+          0.9652520285336269
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 7366,
+        "denominator": 7591,
+        "estimate": 0.97035963641154,
+        "interval": [
+          0.965389570835688,
+          0.9748316898849667
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 7398,
+        "denominator": 7591,
+        "estimate": 0.9745751547885654,
+        "interval": [
+          0.9698340610272452,
+          0.9788314941172275
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 7289,
+        "denominator": 8652,
+        "estimate": 0.842464170134073,
+        "interval": [
+          0.8319962827016322,
+          0.8528622762726941
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 7366,
+        "denominator": 8652,
+        "estimate": 0.8513638465094776,
+        "interval": [
+          0.8411302874659358,
+          0.8616288071563958
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 7398,
+        "denominator": 8652,
+        "estimate": 0.8550624133148405,
+        "interval": [
+          0.8448543452722909,
+          0.8651971807785975
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 1061,
+        "different_grammatical_part_count": 25,
+        "same_span_pos_disagreement": 277,
+        "same_span_lemma_disagreement": 200,
+        "same_span_equivalent_lemma_disagreement": 168,
+        "unmatched_form_classes": {
+          "abbreviation": 13,
+          "apostrophe": 467,
+          "hyphen-U+002D": 28,
+          "number": 49,
+          "numeric-separator": 34,
+          "other": 510
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "l'",
+            "count": 186
+          },
+          {
+            "form": "d'",
+            "count": 139
+          },
+          {
+            "form": "n'",
+            "count": 29
+          },
+          {
+            "form": "qu'",
+            "count": 28
+          },
+          {
+            "form": "est",
+            "count": 27
+          }
+        ]
+      },
+      "predicted_surfaces": 8185,
+      "matches_baseline_training_test": true,
+      "part_count_errors": {
+        "extra_parts": 14,
+        "missing_parts": 11
+      }
+    },
+    "UD_Portuguese-Bosque": {
+      "repository": "UniversalDependencies/UD_Portuguese-Bosque",
+      "revision": "f4e64130c13a73024b7580446fdfec786f16badb",
+      "release": "2.1",
+      "language": "pt",
+      "reference_pos_provenance": "converted with corrections",
+      "reference_lemma_provenance": "converted with corrections",
+      "lemma_manual_or_converted_from_manual": false,
+      "lemma_measure": "reference agreement, not independent manual accuracy",
+      "units": 477,
+      "test_files": [
+        {
+          "file": "UD_Portuguese-Bosque/pt-ud-test.conllu",
+          "sha256": "853663af7a3ebce1a79485a021064c4cf8a47e92cd3ae2b4fa1772619bbd2da9"
+        }
+      ],
+      "frozen_raw_sha256": "bfae5bc79a66368d04c9b90dfb9e387d46b59a1d8b2053c2b9d427c556367e2d",
+      "boundary_match": {
+        "correct": 8030,
+        "denominator": 8116,
+        "estimate": 0.9894036471168063,
+        "interval": [
+          0.9861042969973348,
+          0.9924847405002585
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 7692,
+        "denominator": 8030,
+        "estimate": 0.9579078455790785,
+        "interval": [
+          0.9528566740317913,
+          0.9626014300490752
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 7747,
+        "denominator": 8030,
+        "estimate": 0.9647571606475716,
+        "interval": [
+          0.9601597600497002,
+          0.9691578303379536
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 7849,
+        "denominator": 8030,
+        "estimate": 0.9774595267745952,
+        "interval": [
+          0.9741082928382714,
+          0.9806837035353573
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 7692,
+        "denominator": 8116,
+        "estimate": 0.9477575160177427,
+        "interval": [
+          0.9418132224818019,
+          0.9534768081324406
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 7747,
+        "denominator": 8116,
+        "estimate": 0.954534253326762,
+        "interval": [
+          0.9487511562030292,
+          0.9600145170884083
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 7849,
+        "denominator": 8116,
+        "estimate": 0.9671020206998522,
+        "interval": [
+          0.9624320211188355,
+          0.9715658489480695
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 86,
+        "different_grammatical_part_count": 8,
+        "same_span_pos_disagreement": 330,
+        "same_span_lemma_disagreement": 275,
+        "same_span_equivalent_lemma_disagreement": 173,
+        "unmatched_form_classes": {
+          "abbreviation": 8,
+          "apostrophe": 1,
+          "hyphen-U+002D": 3,
+          "number": 39,
+          "numeric-separator": 35,
+          "other": 39
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "%",
+            "count": 18
+          },
+          {
+            "form": "US$",
+            "count": 11
+          },
+          {
+            "form": "1,7",
+            "count": 2
+          },
+          {
+            "form": "2,3",
+            "count": 2
+          },
+          {
+            "form": "Portugal",
+            "count": 2
+          }
+        ]
+      },
+      "predicted_surfaces": 8130,
+      "matches_baseline_training_test": true,
+      "part_count_errors": {
+        "extra_parts": 8,
+        "missing_parts": 0
+      }
+    },
+    "UD_English-PUD": {
+      "repository": "UniversalDependencies/UD_English-PUD",
+      "revision": "e173a1be1b442faf34e7d5a502189ad5d9d1e197",
+      "release": "2.18",
+      "language": "en",
+      "reference_pos_provenance": "manual native",
+      "reference_lemma_provenance": "automatic",
+      "lemma_manual_or_converted_from_manual": false,
+      "lemma_measure": "reference agreement, not independent manual accuracy",
+      "units": 397,
+      "test_files": [
+        {
+          "file": "UD_English-PUD/en_pud-ud-test.conllu",
+          "sha256": "c80584f2bc2b31d5bada78a1136f9feec7ac49e5e18898db02dea434b5b8f0aa"
+        }
+      ],
+      "frozen_raw_sha256": "5834655c44fc4bfc76f41c89088c9fb30ad487d0d35635b0a8b911ac1228b3e0",
+      "boundary_match": {
+        "correct": 18208,
+        "denominator": 18603,
+        "estimate": 0.9787668655593184,
+        "interval": [
+          0.974801799195349,
+          0.9824465216868231
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 17108,
+        "denominator": 18208,
+        "estimate": 0.9395869947275922,
+        "interval": [
+          0.9352763084506207,
+          0.9436954991447695
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 17127,
+        "denominator": 18208,
+        "estimate": 0.9406304920913884,
+        "interval": [
+          0.9363942873991137,
+          0.9448228239546053
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 17544,
+        "denominator": 18208,
+        "estimate": 0.9635325131810193,
+        "interval": [
+          0.960414862513346,
+          0.9665665041928801
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 17108,
+        "denominator": 18603,
+        "estimate": 0.9196366177498253,
+        "interval": [
+          0.9137832065920052,
+          0.9253152981367523
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 17127,
+        "denominator": 18603,
+        "estimate": 0.9206579583938075,
+        "interval": [
+          0.9150973622119867,
+          0.925966748768473
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 17544,
+        "denominator": 18603,
+        "estimate": 0.943073697790679,
+        "interval": [
+          0.9382971115428028,
+          0.9476403941677749
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 395,
+        "different_grammatical_part_count": 0,
+        "same_span_pos_disagreement": 1100,
+        "same_span_lemma_disagreement": 1081,
+        "same_span_equivalent_lemma_disagreement": 664,
+        "unmatched_form_classes": {
+          "abbreviation": 24,
+          "apostrophe": 53,
+          "hyphen-U+002D": 7,
+          "hyphen-U+2013": 1,
+          "number": 44,
+          "numeric-separator": 32,
+          "other": 266
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "’s",
+            "count": 28
+          },
+          {
+            "form": "%",
+            "count": 17
+          },
+          {
+            "form": "£",
+            "count": 12
+          },
+          {
+            "form": "$",
+            "count": 8
+          },
+          {
+            "form": "n’t",
+            "count": 8
+          }
+        ]
+      },
+      "predicted_surfaces": 18440,
+      "matches_baseline_training_test": null,
+      "part_count_errors": {
+        "extra_parts": 0,
+        "missing_parts": 0
+      }
+    },
+    "UD_French-PUD": {
+      "repository": "UniversalDependencies/UD_French-PUD",
+      "revision": "7ca18ac15f248ca0a3ef26e2652cb4e75ca18dea",
+      "release": "2.18",
+      "language": "fr",
+      "reference_pos_provenance": "converted from manual",
+      "reference_lemma_provenance": "manual native",
+      "lemma_manual_or_converted_from_manual": true,
+      "lemma_measure": "reference accuracy",
+      "units": 397,
+      "test_files": [
+        {
+          "file": "UD_French-PUD/fr_pud-ud-test.conllu",
+          "sha256": "4dfed37b83d76e77fd2e9963d0be00d723e9a010e7e2a746f8b7640c48063c10"
+        }
+      ],
+      "frozen_raw_sha256": "1c461135b1de5bac17c4a1748b694cdabd0c49debb3096e950838a6dfc3163fe",
+      "boundary_match": {
+        "correct": 19215,
+        "denominator": 21577,
+        "estimate": 0.8905315845576308,
+        "interval": [
+          0.8841810278509337,
+          0.8964478397832161
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 17850,
+        "denominator": 19215,
+        "estimate": 0.9289617486338798,
+        "interval": [
+          0.9240485930064353,
+          0.9337454058494059
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 17955,
+        "denominator": 19215,
+        "estimate": 0.9344262295081968,
+        "interval": [
+          0.9301711919621014,
+          0.9384238900517177
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 18060,
+        "denominator": 19215,
+        "estimate": 0.9398907103825137,
+        "interval": [
+          0.935774900184119,
+          0.9438447731251347
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 17850,
+        "denominator": 21577,
+        "estimate": 0.8272697780043565,
+        "interval": [
+          0.8199893464608656,
+          0.8343001131198271
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 17955,
+        "denominator": 21577,
+        "estimate": 0.8321360708161468,
+        "interval": [
+          0.8250472182201654,
+          0.8388413362369184
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 18060,
+        "denominator": 21577,
+        "estimate": 0.8370023636279371,
+        "interval": [
+          0.8299743513749369,
+          0.843647212959741
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 2362,
+        "different_grammatical_part_count": 59,
+        "same_span_pos_disagreement": 1306,
+        "same_span_lemma_disagreement": 1201,
+        "same_span_equivalent_lemma_disagreement": 1096,
+        "unmatched_form_classes": {
+          "abbreviation": 25,
+          "apostrophe": 1120,
+          "hyphen-U+002D": 36,
+          "number": 25,
+          "numeric-separator": 13,
+          "other": 1171
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "l'",
+            "count": 459
+          },
+          {
+            "form": "d'",
+            "count": 291
+          },
+          {
+            "form": "qu'",
+            "count": 91
+          },
+          {
+            "form": "est",
+            "count": 71
+          },
+          {
+            "form": "s'",
+            "count": 70
+          }
+        ]
+      },
+      "predicted_surfaces": 20437,
+      "matches_baseline_training_test": null,
+      "part_count_errors": {
+        "extra_parts": 38,
+        "missing_parts": 21
+      }
+    },
+    "UD_Portuguese-PUD": {
+      "repository": "UniversalDependencies/UD_Portuguese-PUD",
+      "revision": "7b8897dc3d2fef397eed177ab6d89bbf3e33f017",
+      "release": "2.18",
+      "language": "pt",
+      "reference_pos_provenance": "converted from manual",
+      "reference_lemma_provenance": "automatic with corrections",
+      "lemma_manual_or_converted_from_manual": false,
+      "lemma_measure": "reference agreement, not independent manual accuracy",
+      "units": 397,
+      "test_files": [
+        {
+          "file": "UD_Portuguese-PUD/pt_pud-ud-test.conllu",
+          "sha256": "e2bd4012a3d0e17dc7ba5d699dd17e05f57986901bb24df07bd0a271cf23178c"
+        }
+      ],
+      "frozen_raw_sha256": "e23cdba148c128aee4179923fb71eb7b25cadb7dc4fc62d26657c0b340db10e7",
+      "boundary_match": {
+        "correct": 19137,
+        "denominator": 19352,
+        "estimate": 0.9888900372054568,
+        "interval": [
+          0.9861853417155415,
+          0.9913855806614602
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 17333,
+        "denominator": 19137,
+        "estimate": 0.905732350943199,
+        "interval": [
+          0.900293306243285,
+          0.9109643506537332
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 14016,
+        "denominator": 19137,
+        "estimate": 0.7324031979934159,
+        "interval": [
+          0.7242978735061585,
+          0.7407512375374582
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 14310,
+        "denominator": 19137,
+        "estimate": 0.7477661075403669,
+        "interval": [
+          0.7395017648047464,
+          0.7561509669835665
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 17333,
+        "denominator": 19352,
+        "estimate": 0.8956696982224059,
+        "interval": [
+          0.8898602333990179,
+          0.9014534987262109
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 14016,
+        "denominator": 19352,
+        "estimate": 0.7242662257131046,
+        "interval": [
+          0.7157426832271109,
+          0.733103534618271
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 14310,
+        "denominator": 19352,
+        "estimate": 0.7394584539065729,
+        "interval": [
+          0.7308852610502297,
+          0.748346406217185
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 215,
+        "different_grammatical_part_count": 13,
+        "same_span_pos_disagreement": 1791,
+        "same_span_lemma_disagreement": 5108,
+        "same_span_equivalent_lemma_disagreement": 4814,
+        "unmatched_form_classes": {
+          "abbreviation": 28,
+          "apostrophe": 3,
+          "hyphen-U+002D": 6,
+          "number": 41,
+          "numeric-separator": 38,
+          "other": 140
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "%",
+            "count": 17
+          },
+          {
+            "form": "se",
+            "count": 16
+          },
+          {
+            "form": "a.C.",
+            "count": 15
+          },
+          {
+            "form": "£",
+            "count": 12
+          },
+          {
+            "form": "lo",
+            "count": 10
+          }
+        ]
+      },
+      "predicted_surfaces": 19287,
+      "matches_baseline_training_test": null,
+      "part_count_errors": {
+        "extra_parts": 8,
+        "missing_parts": 5
+      }
+    },
+    "UD_English-GUM": {
+      "repository": "UniversalDependencies/UD_English-GUM",
+      "revision": "b58e74bc22d17220c9198864c253a50a897bf27f",
+      "release": "2.18",
+      "language": "en",
+      "reference_pos_provenance": "converted from manual",
+      "reference_lemma_provenance": "manual native",
+      "lemma_manual_or_converted_from_manual": true,
+      "lemma_measure": "reference accuracy",
+      "units": 30,
+      "test_files": [
+        {
+          "file": "UD_English-GUM/en_gum-ud-test.conllu",
+          "sha256": "cd96a285e7339f401f4803dd0f4f61109c51692e3ef6f9186a1f977544080b69"
+        }
+      ],
+      "frozen_raw_sha256": "3569d647f9afa7fefe7290f1574fe2767a204816ec61bde44761c2783a2eb559",
+      "boundary_match": {
+        "correct": 24037,
+        "denominator": 24436,
+        "estimate": 0.9836716320183336,
+        "interval": [
+          0.9801138202133568,
+          0.9871272546608558
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 22515,
+        "denominator": 24037,
+        "estimate": 0.9366809502017722,
+        "interval": [
+          0.9313849459033718,
+          0.9418755600536045
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 22587,
+        "denominator": 24037,
+        "estimate": 0.9396763323210051,
+        "interval": [
+          0.9317270115911437,
+          0.9475293266893422
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 23067,
+        "denominator": 24037,
+        "estimate": 0.9596455464492241,
+        "interval": [
+          0.9555051951874022,
+          0.9638640382062524
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 22515,
+        "denominator": 24436,
+        "estimate": 0.9213864789654608,
+        "interval": [
+          0.9161380085913418,
+          0.926446042839127
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 22587,
+        "denominator": 24436,
+        "estimate": 0.9243329513832051,
+        "interval": [
+          0.9154910326138186,
+          0.9335454619616905
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 23067,
+        "denominator": 24436,
+        "estimate": 0.9439761008348339,
+        "interval": [
+          0.9387207948967893,
+          0.9495915671921246
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 399,
+        "different_grammatical_part_count": 2,
+        "same_span_pos_disagreement": 1520,
+        "same_span_lemma_disagreement": 1448,
+        "same_span_equivalent_lemma_disagreement": 968,
+        "unmatched_form_classes": {
+          "abbreviation": 53,
+          "address": 1,
+          "apostrophe": 9,
+          "hyphen-U+002D": 27,
+          "hyphen-U+2013": 10,
+          "number": 55,
+          "numeric-separator": 28,
+          "other": 249
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "U.S.",
+            "count": 12
+          },
+          {
+            "form": "–",
+            "count": 10
+          },
+          {
+            "form": "/",
+            "count": 9
+          },
+          {
+            "form": "19",
+            "count": 7
+          },
+          {
+            "form": "COVID",
+            "count": 7
+          }
+        ]
+      },
+      "predicted_surfaces": 24316,
+      "matches_baseline_training_test": null,
+      "part_count_errors": {
+        "extra_parts": 1,
+        "missing_parts": 1
+      }
+    },
+    "UD_Portuguese-PetroGold": {
+      "repository": "UniversalDependencies/UD_Portuguese-PetroGold",
+      "revision": "83ca567418405fdae830a3e5be55c29b6ed80a24",
+      "release": "2.18",
+      "language": "pt",
+      "reference_pos_provenance": "manual native",
+      "reference_lemma_provenance": "manual native",
+      "lemma_manual_or_converted_from_manual": true,
+      "lemma_measure": "reference accuracy",
+      "units": 2,
+      "test_files": [
+        {
+          "file": "UD_Portuguese-PetroGold/pt_petrogold-ud-test.conllu",
+          "sha256": "069a43e29462ac24f876c43affcd12b519e2aa650b934f8591d67dae8a993f5d"
+        }
+      ],
+      "frozen_raw_sha256": "052fe0ae11646546a97f93305058bdf3956b17750b43cf768b53b1276e2be418",
+      "boundary_match": {
+        "correct": 23484,
+        "denominator": 24099,
+        "estimate": 0.9744802688908254,
+        "interval": null
+      },
+      "pos_same_boundary": {
+        "correct": 22056,
+        "denominator": 23484,
+        "estimate": 0.9391926417986715,
+        "interval": null
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 22521,
+        "denominator": 23484,
+        "estimate": 0.9589933571793562,
+        "interval": null
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 22682,
+        "denominator": 23484,
+        "estimate": 0.9658490887412706,
+        "interval": null
+      },
+      "pos_end_to_end": {
+        "correct": 22056,
+        "denominator": 24099,
+        "estimate": 0.915224698120254,
+        "interval": null
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 22521,
+        "denominator": 24099,
+        "estimate": 0.9345201045686543,
+        "interval": null
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 22682,
+        "denominator": 24099,
+        "estimate": 0.941200879704552,
+        "interval": null
+      },
+      "error_breakdown": {
+        "unmatched_surface": 615,
+        "different_grammatical_part_count": 25,
+        "same_span_pos_disagreement": 1403,
+        "same_span_lemma_disagreement": 938,
+        "same_span_equivalent_lemma_disagreement": 777,
+        "unmatched_form_classes": {
+          "abbreviation": 51,
+          "address": 2,
+          "hyphen-U+002D": 12,
+          "number": 387,
+          "numeric-separator": 335,
+          "other": 173
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "%",
+            "count": 52
+          },
+          {
+            "form": "al.",
+            "count": 32
+          },
+          {
+            "form": "&",
+            "count": 22
+          },
+          {
+            "form": "4.1",
+            "count": 12
+          },
+          {
+            "form": "2,0",
+            "count": 10
+          }
+        ]
+      },
+      "predicted_surfaces": 24467,
+      "matches_baseline_training_test": null,
+      "part_count_errors": {
+        "extra_parts": 14,
+        "missing_parts": 11
+      }
+    },
+    "UD_French-Rhapsodie": {
+      "repository": "UniversalDependencies/UD_French-Rhapsodie",
+      "revision": "7419314a10167fd07dc46d4faedf9ab4ef027c37",
+      "release": "2.18",
+      "language": "fr",
+      "reference_pos_provenance": "converted with corrections",
+      "reference_lemma_provenance": "converted from manual",
+      "lemma_manual_or_converted_from_manual": true,
+      "lemma_measure": "reference accuracy",
+      "units": 840,
+      "test_files": [
+        {
+          "file": "UD_French-Rhapsodie/fr_rhapsodie-ud-test.conllu",
+          "sha256": "ace8853a4c6c8040d94eaef2a9d46f40d414cecdf44fea8730d9beeca898ab11"
+        }
+      ],
+      "frozen_raw_sha256": "5316f40fd3ad58ca5e24c764709889e17d701f73f32b71917f579e9398db5422",
+      "boundary_match": {
+        "correct": 8462,
+        "denominator": 9943,
+        "estimate": 0.8510509906466861,
+        "interval": [
+          0.8413097854064366,
+          0.8610118890806949
+        ]
+      },
+      "pos_same_boundary": {
+        "correct": 7440,
+        "denominator": 8462,
+        "estimate": 0.8792247695580241,
+        "interval": [
+          0.8706635576511472,
+          0.8874336170252733
+        ]
+      },
+      "lemma_same_boundary_exact": {
+        "correct": 7394,
+        "denominator": 8462,
+        "estimate": 0.8737887024344126,
+        "interval": [
+          0.8657784138399415,
+          0.8814914620222477
+        ]
+      },
+      "lemma_same_boundary_equivalent": {
+        "correct": 7432,
+        "denominator": 8462,
+        "estimate": 0.8782793665800047,
+        "interval": [
+          0.8703901891155117,
+          0.8858540684052258
+        ]
+      },
+      "pos_end_to_end": {
+        "correct": 7440,
+        "denominator": 9943,
+        "estimate": 0.7482651111334607,
+        "interval": [
+          0.7371048087218375,
+          0.7593412372098223
+        ]
+      },
+      "lemma_end_to_end_exact": {
+        "correct": 7394,
+        "denominator": 9943,
+        "estimate": 0.7436387408226893,
+        "interval": [
+          0.7326399186055076,
+          0.7544911789639337
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 7432,
+        "denominator": 9943,
+        "estimate": 0.747460524992457,
+        "interval": [
+          0.736560040875835,
+          0.7582668555747941
+        ]
+      },
+      "error_breakdown": {
+        "unmatched_surface": 1481,
+        "different_grammatical_part_count": 47,
+        "same_span_pos_disagreement": 975,
+        "same_span_lemma_disagreement": 1021,
+        "same_span_equivalent_lemma_disagreement": 983,
+        "unmatched_form_classes": {
+          "apostrophe": 670,
+          "hyphen-U+002D": 62,
+          "other": 751
+        },
+        "frequent_unmatched_forms": [
+          {
+            "form": "est",
+            "count": 172
+          },
+          {
+            "form": "l'",
+            "count": 171
+          },
+          {
+            "form": "c'",
+            "count": 140
+          },
+          {
+            "form": "d'",
+            "count": 105
+          },
+          {
+            "form": "qu'",
+            "count": 80
+          }
+        ]
+      },
+      "predicted_surfaces": 9219,
+      "matches_baseline_training_test": null,
+      "part_count_errors": {
+        "extra_parts": 40,
+        "missing_parts": 7
+      }
+    }
+  }
+}
