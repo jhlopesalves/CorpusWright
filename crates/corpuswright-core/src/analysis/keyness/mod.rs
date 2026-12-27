@@ -330,16 +330,17 @@ fn plot_ratio(ca: u64, cb: u64, ta: u64, tb: u64) -> f64 {
     ((ca as f64).max(0.5) / ta as f64 / ((cb as f64).max(0.5) / tb as f64)).log2()
 }
 
-/// Compare exact observed cross-products, not a pseudocount or rounded ratio.
 /// Conservative reference for the square root of the likelihood ratio.
 /// The cap is selected on development material; this is not an exact t statistic.
 fn reference_p(evidence: f64, a: usize, b: usize) -> Option<f64> {
-    let smaller = a.min(b);
-    (2..=40)
-        .contains(&smaller)
+    let (smaller, larger) = (a.min(b), a.max(b));
+    // The reserved AMALGUM 20-versus-rest test could not meet the
+    // fixed upper Wilson limit. Withhold that regime without tuning.
+    ((2..=40).contains(&smaller) && !((20..40).contains(&smaller) && larger >= 3 * smaller))
         .then(|| parts::student_p(evidence.max(0.0).sqrt(), (smaller - 1).min(19) as f64))
 }
 
+/// Compare exact observed cross-products, not a pseudocount or rounded ratio.
 fn opposing_direction(ca: u64, cb: u64, ta: u64, tb: u64, fitted_a: f64, fitted_b: f64) -> bool {
     let observed = (u128::from(ca) * u128::from(tb)).cmp(&(u128::from(cb) * u128::from(ta)));
     matches!(
@@ -812,6 +813,9 @@ mod tests {
         assert!((reference_p(4.0, 5, 100).unwrap() - 0.11611652351681554).abs() < 1e-12);
         assert_eq!(reference_p(4.0, 20, 20), reference_p(4.0, 40, 100));
         assert_eq!(reference_p(4.0, 41, 100), None);
+        assert_eq!(reference_p(4.0, 20, 60), None);
+        assert_eq!(reference_p(4.0, 200, 39), None);
+        assert!(reference_p(4.0, 40, 120).is_some());
     }
 
     #[test]

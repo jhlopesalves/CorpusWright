@@ -296,7 +296,7 @@ export class KeynessPage {
       else this.#caption.textContent=`${CAPTIONS.words} ${whole(this.#plot.points.length)} of ${whole(r.keyWords)} key words, those with most evidence.`;
     }
     if(rows.some(r=>r.ratio!==null&&r.low===null))this.#caption.textContent+=" Intervals require five texts on each side, or ten on the smaller side when the larger has at least three times as many. Zero variation and occurrences confined to one text also give no interval.";
-    if(!r.testAvailable)this.#caption.textContent+=" The test is unavailable when both groups contain more than 40 texts. Counts and ratios remain available.";
+    if(!r.testAvailable)this.#caption.textContent+=" The test is unavailable when both groups contain more than 40 texts, or when the smaller contains 20 to 39 texts and the larger at least three times as many. Counts and ratios remain available.";
     if(this.#chanceMessage)this.#caption.textContent+=` ${this.#chanceMessage}`;
     const hidden=Math.max(0,r.keyWords-this.#keys().length);
     if(hidden)this.#caption.textContent+=` ${whole(hidden)} key words hidden.`;
