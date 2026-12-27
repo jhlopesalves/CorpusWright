@@ -268,7 +268,7 @@ fn lemmas_are_compared_by_their_key_and_the_forms_stay_as_written() {
     assert_eq!(frequency_tokens(&lemmas), [("don't", 2)]);
 }
 
-/// The historical digest is preserved after restoring the two explicitly changed version fields.
+/// The historical digest is preserved after restoring the explicitly changed tokenisation version.
 /// The current manifest must differ, so annotations made under the earlier rules cannot be reused.
 #[test]
 fn the_identity_of_an_annotation_does_not_depend_on_the_keys() {
@@ -298,7 +298,7 @@ fn the_identity_of_an_annotation_does_not_depend_on_the_keys() {
     );
     let mut historical = manifest.clone();
     historical.tokenization.version = "1".to_string();
-    historical.annotation_pipeline_version = 3;
+    assert_eq!(manifest.annotation_pipeline_version, 3);
     assert_ne!(manifest, historical);
     assert_eq!(
         sha256_hex(&serde_json::to_vec(&historical).unwrap()),
