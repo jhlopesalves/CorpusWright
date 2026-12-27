@@ -24,7 +24,7 @@ const METHODS: Record<KeynessView, string> = {
   words:CAPTIONS.words+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). A word absent from one group has no ratio and no interval.",
 };
 interface Group { id: string; name: string; ids: number[]; tokens: number; path?: string | null }
-export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null; include?: FrequencyTokenClass; hideStopwords?: boolean; /** The part of speech chosen in the second tab. */ part?: string }
+export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null; include?: FrequencyTokenClass; hideStopwords?: boolean; ratioKind?: RatioKind; rate?: RateChoice; /** The part of speech chosen in the second tab. */ part?: string }
 interface ChoiceState { scope: Scope; subcorpora: readonly Subcorpus[]; total: number; tokens: number; list: ListSettings }
 const selected = (ids: number[]): AnalysisDocumentSelection => ({allDocuments:false,ids,excludedIds:[]});
 const FORMULAS: Record<KeynessView, readonly string[]> = {
@@ -106,8 +106,8 @@ export class KeynessPage {
     this.question.append(this.#versus,this.#legend);
     this.#methodButton=button("key-link","Method",()=>{this.#method.hidden=!this.#method.hidden;this.#methodButton.setAttribute("aria-expanded",String(!this.#method.hidden));},{"aria-expanded":"false"});
     this.#views=segments("View",VIEWS,this.#view,view=>{this.#view=view;this.#page=0;this.#announce();this.#render();});
-    this.#ratioField=picker("Ratio",[["observed","observed"],["shrunken","shrunken"]] as const,this.#kind,kind=>{this.#kind=kind;this.#render();});
-    this.#rateField=picker("Rate",RATE_CHOICES,this.#rate,choice=>{this.#rate=choice;if(choice==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";this.#render();});
+    this.#ratioField=picker("Ratio",[["observed","observed"],["shrunken","shrunken"]] as const,this.#kind,kind=>{this.#kind=kind;this.#announce();this.#render();});
+    this.#rateField=picker("Rate",RATE_CHOICES,this.#rate,choice=>{this.#rate=choice;if(choice==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";this.#announce();this.#render();});
     this.#save=button("key-link","Save SVG",()=>{
       const plot=this.#plot, title=`${this.#name(this.#aId)} against ${this.#name(this.#bId)}`,caption=this.#caption.textContent??"";
       if(plot)void saveFigure("Key words: "+this.#view,()=>{
@@ -137,13 +137,14 @@ export class KeynessPage {
       const p=this.#pending;this.#pending=undefined;
       const a=p&&groups.find(g=>g.name===p.a), b=p&&groups.find(g=>g.name===p.b);
       if(p&&a&&(p.b===OTHER||(b&&!overlap(a.ids,b.ids)))){
-        this.#aId=a.id;this.#bId=p.b===OTHER?OTHER:b!.id;this.#view=p.view;
+        this.#aId=a.id;this.#bId=p.b===OTHER?OTHER:b!.id;this.#view=p.view;this.#kind=p.ratioKind??"observed";this.#rate=p.rate??"none";
         if(this.#chosen!==p.word){this.#chosen=p.word;this.#word=null;this.#lines=[];this.#wordRevision++;}
       }else{
         this.#aId=groups.filter(g=>g.id!==OWN).reduce<Group|null>((best,g)=>!best||g.tokens>best.tokens?g:best,null)?.id??groups[0]?.id??"";
-        this.#bId=OTHER;this.#view="estimates";this.#chosen=null;this.#word=null;this.#lines=[];this.#wordRevision++;
+        this.#bId=OTHER;this.#view="estimates";this.#kind="observed";this.#rate="none";this.#chosen=null;this.#word=null;this.#lines=[];this.#wordRevision++;
       }
     }
+    if(this.#rate==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";
     this.#ask(restoring);
   }
   suspend():void{if(this.#active){this.#active=false;this.#listRevision++;}}
@@ -168,7 +169,7 @@ export class KeynessPage {
     };
     change(this.#a,wantedA,this.#aId);change(this.#b,wantedB,this.#bId);
   }
-  #announce(replace=false):void{if(this.#active)this.#location?.({a:this.#name(this.#aId),b:this.#bId===OTHER?OTHER:this.#name(this.#bId),view:this.#view,word:this.#chosen,...(this.#include!=="alphabetic"?{include:this.#include}:{}),...(this.#hide?{hideStopwords:true}:{})},replace);}
+  #announce(replace=false):void{if(this.#active)this.#location?.({a:this.#name(this.#aId),b:this.#bId===OTHER?OTHER:this.#name(this.#bId),view:this.#view,word:this.#chosen,...(this.#include!=="alphabetic"?{include:this.#include}:{}),...(this.#hide?{hideStopwords:true}:{}),...(this.#kind==="shrunken"?{ratioKind:this.#kind}:{}),...(this.#rate!=="none"?{rate:this.#rate}:{})},replace);}
   #ask(restoring=false):void{
     const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
     this.#menus();this.#versus.hidden=!a;
@@ -242,7 +243,7 @@ export class KeynessPage {
   }
   #render():void{
     if(!this.#active)return;
-    this.#views.set(this.#view);this.#ratioField.element.hidden=this.#view!=="estimates";
+    this.#views.set(this.#view);this.#ratioField.set(this.#kind);this.#rateField.set(this.#rate);this.#ratioField.element.hidden=this.#view!=="estimates";
     if(this.#method.dataset.view!==this.#view){
       this.#method.dataset.view=this.#view;
       this.#method.replaceChildren(html("p",{},METHODS[this.#view]),...FORMULAS[this.#view].map(formula=>{

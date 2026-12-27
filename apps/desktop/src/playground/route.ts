@@ -22,6 +22,8 @@ export function parse(hash: string): Route | null {
           route.keyness={a:value.a,b:value.b,view:value.view,word:value.word};
           if ("include" in value && (value.include==="includeSingles" || value.include==="includeNumerals" || value.include==="all")) route.keyness.include=value.include;
           if ("hideStopwords" in value && value.hideStopwords===true) route.keyness.hideStopwords=true;
+          if ("ratioKind" in value && value.ratioKind==="shrunken") route.keyness.ratioKind=value.ratioKind;
+          if ("rate" in value && (value.rate==="10000" || value.rate==="100000" || value.rate==="1000000")) route.keyness.rate=value.rate;
           if ("part" in value && typeof value.part==="string" && /^[A-Z]{1,5}$/.test(value.part)) route.keyness.part=value.part;
         }
       } catch {/* Invalid comparison addresses open the first question. */}
@@ -33,8 +35,8 @@ export function format(route: Route): string {
   const parts = [route.id, route.view, route.query, route.tab];
   if(route.view==="ngrams"&&route.group) parts.push(route.group);
   if(route.view==="keyness"&&route.keyness) {
-    const {a,b,view,word,include,hideStopwords,part}=route.keyness;
-    parts.push(JSON.stringify({a,b,view,word,...(include&&include!=="alphabetic"?{include}:{}),...(hideStopwords?{hideStopwords:true}:{}),...(part&&route.tab==="parts"?{part}:{})}));
+    const {a,b,view,word,include,hideStopwords,part,ratioKind,rate}=route.keyness;
+    parts.push(JSON.stringify({a,b,view,word,...(include&&include!=="alphabetic"?{include}:{}),...(hideStopwords?{hideStopwords:true}:{}),...(part&&route.tab==="parts"?{part}:{}),...(ratioKind==="shrunken"?{ratioKind}:{}),...(rate&&rate!=="none"?{rate}:{})}));
   }
   while (parts.length > 2 && !parts[parts.length-1]) parts.pop();
   return "#" + parts.map(encodeURIComponent).join("/");

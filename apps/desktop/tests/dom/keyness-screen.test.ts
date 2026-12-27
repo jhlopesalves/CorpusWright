@@ -257,3 +257,19 @@ it("distinguishes marked words from grey words and exposes the corrected p-value
   expect(neutralRow.children[1].textContent).toBe("");
   expect(neutralRow.textContent).toContain("1.00");
 });
+
+it("announces and restores ratio and rate, including the defaults of old addresses",async()=>{
+  open();await settle();
+  const control=(label:string)=>[...host.querySelectorAll(".key-options label")].find(el=>el.firstElementChild?.textContent===label)!.querySelector("select")!;
+  for(const [label,value] of [["Ratio","shrunken"],["Rate","100000"]]){
+    control(label).value=value;control(label).dispatchEvent(new Event("change"));await settle();
+  }
+  expect(location.mock.calls.at(-1)?.[0]).toMatchObject({ratioKind:"shrunken",rate:"100000"});
+  const address={a:"Reports",b:"Letters",view:"estimates",word:"road"} as const;
+  page.restore({...address,ratioKind:"shrunken",rate:"10000"});open();await settle();
+  expect(control("Ratio").value).toBe("shrunken");
+  expect(control("Rate").value).toBe("10000");
+  page.restore(address);open();await settle();
+  expect(control("Ratio").value).toBe("observed");
+  expect(control("Rate").value).toBe("none");
+});
