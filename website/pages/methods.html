@@ -1,7 +1,7 @@
 <section id="scope"><h2>Scope</h2>
 <p>This page defines each measure in Corpus, Words, Search, N-grams and Keyness, with its formula, an example and its limits. Most of the measures are descriptive and summarise the texts of a corpus. N-grams and Keyness also treat the texts as a sample. Both give confidence intervals, and Keyness tests the difference between two groups of texts.</p>
 <p>A hypothesis suggested by a corpus is not confirmed by the same corpus. Confirmation requires other data, or a plan fixed before the analysis (<a href="#references">Simmons, Nelson &amp; Simonsohn, 2011</a>).</p>
-<p>Unless another source is given, the examples come from British English, a corpus of {{D}} texts in six subcorpora, with {{N}} tokens and {{V}} types.</p>
+<p>Unless another source is given, the examples come from British English, a corpus of {{D}} texts in six subcorpora, with {{N}} tokens and {{V}} types. The worked examples were calculated with tokenisation version 1 and the earlier collocate candidate policy; their counts may differ from a new calculation.</p>
 </section>
 
 <section id="text-processing"><h2>Text processing</h2>
@@ -15,7 +15,7 @@
 <p>A token is one occurrence of a word or number. A type is a distinct form, however many times it occurs. The sentence below has nine tokens and seven types, because <em>the</em> occurs three times.</p>
 <figure><div class="tokens"><div><b>Tokens</b><i>In</i><i class="again">the</i><i>labyrinth</i><i>of</i><i class="again">the</i><i>library</i><i class="again">the</i><i>tiger</i><i>sleeps</i><small>9 tokens</small></div><div><b>Types</b><i>in</i><i class="again">the</i><i>labyrinth</i><i>of</i><i>library</i><i>tiger</i><i>sleeps</i><small>7 types</small></div></div>
 <figcaption>In the labyrinth of the library, the tiger sleeps.</figcaption></figure>
-<p>Tokens follow the word boundaries of the Unicode standard (<a href="https://www.unicode.org/reports/tr29/">UAX #29</a>), with two changes: words joined by a hyphen are one token, and numbers are divided at their separators. Punctuation is not counted. Capital and lower-case letters belong to the same type, as do the two Unicode encodings of an accented letter and the straight and the curved apostrophe: <em>don't</em> and <em>don’t</em> are one type.</p>
+<p>Tokens follow the word boundaries of the Unicode standard (<a href="https://www.unicode.org/reports/tr29/">UAX #29</a>), with these changes: word components joined by U+002D, U+2010 or U+2011 are one token, soft hyphens are removed from the counts and keys, and numbers are divided at their separators. En and em dashes separate tokens. The original spelling and byte spans are retained. Punctuation is not counted. The three joining hyphens belong to the same type. Capital and lower-case letters belong to the same type, as do the two Unicode encodings of an accented letter and the straight and the curved apostrophe: <em>don't</em> and <em>don’t</em> are one type.</p>
 <div class="scroll"><table class="facts"><thead><tr><th scope="col">Text</th><th scope="col">Tokens</th></tr></thead><tbody>
 <tr><th scope="row">well-known</th><td>1: <em>well-known</em></td></tr>
 <tr><th scope="row">don't</th><td>1: <em>don't</em></td></tr>

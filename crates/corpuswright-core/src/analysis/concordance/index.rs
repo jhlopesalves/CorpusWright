@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 /// Increment when the layout of the store or the rule of the keys changes: the store holds keys.
-pub const INDEX_SCHEMA_VERSION: u32 = 7;
+pub const INDEX_SCHEMA_VERSION: u32 = 8;
 pub const SURFACE_INDEX_CACHE_FILE_VERSION: u32 = 3;
 
 const SURFACE_INDEX_CACHE_MAGIC: &[u8; 8] = b"CWIIDX02";
@@ -3048,7 +3048,7 @@ mod tests {
         assert!(!changed_decode.is_valid_for(&expected));
 
         let mut changed_tokenization = expected.clone();
-        changed_tokenization.tokenization.version = "2".to_string();
+        changed_tokenization.tokenization.version = "1".to_string();
         assert!(!changed_tokenization.is_valid_for(&expected));
 
         let mut changed_processed_text = expected.clone();

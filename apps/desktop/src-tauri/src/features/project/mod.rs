@@ -151,6 +151,8 @@ impl ProjectSourceInventoryState {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub(crate) struct CorpusProjectManifest {
     pub project_version: u32,
+    #[serde(default = "legacy_tokenizer_version")]
+    pub tokenizer_version: String,
     pub name: String,
     pub root_path: PathBuf,
     pub created_at: String,
@@ -159,6 +161,10 @@ pub(crate) struct CorpusProjectManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<ProjectLanguage>,
     pub notes: Option<String>,
+}
+
+fn legacy_tokenizer_version() -> String {
+    "1".into()
 }
 
 #[derive(Debug, Deserialize)]
@@ -939,6 +945,7 @@ fn new_manifest(
     let now = current_timestamp();
     CorpusProjectManifest {
         project_version: PROJECT_VERSION,
+        tokenizer_version: corpuswright_core::text::tokenisation::TOKENIZER_VERSION.to_string(),
         name,
         root_path: root.to_path_buf(),
         created_at: now.clone(),
@@ -1109,6 +1116,10 @@ fn active_project_from_manifest(
         manifest_path: path_to_string(manifest_path),
         project_version: manifest.project_version,
         prepare_exclusions_digest: set.digest(),
+        tokenizer_version: Some(manifest.tokenizer_version.clone()),
+        current_tokenizer_version: Some(
+            corpuswright_core::text::tokenisation::TOKENIZER_VERSION.to_string(),
+        ),
         source_roots,
         language,
         description: manifest.notes.clone(),
@@ -1119,6 +1130,36 @@ fn active_project_from_manifest(
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn project_records_its_original_tokenisation_version() {
+        let root = unique_temp_dir("tokenisation-version");
+        let opened = create_project(&root);
+        assert_eq!(
+            opened.tokenizer_version.as_deref(),
+            Some(corpuswright_core::text::tokenisation::TOKENIZER_VERSION)
+        );
+        let path = manifest_path_for_root(&root);
+        let mut previous: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        previous
+            .as_object_mut()
+            .unwrap()
+            .remove("tokenizer_version");
+        fs::write(&path, serde_json::to_vec(&previous).unwrap()).unwrap();
+        let manifest = read_manifest(&path).unwrap();
+        let opened = active_project_from_manifest(&manifest, &path).unwrap();
+        assert_eq!(opened.tokenizer_version.as_deref(), Some("1"));
+        assert_eq!(
+            opened.current_tokenizer_version.as_deref(),
+            Some(corpuswright_core::text::tokenisation::TOKENIZER_VERSION)
+        );
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&path).unwrap()).unwrap(),
+            previous
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn repeated_decisions_preserve_corruption_and_reject_stale_saves() {

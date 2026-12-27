@@ -143,6 +143,7 @@ function showWelcome(message = ""): void {
   dom.appMenuButton.title = "";
   dom.projectContextName.textContent = "";
   dom.projectContextLanguage.textContent = "";
+  dom.projectContextLanguage.title = "";
   dom.projectContextPath.textContent = "";
   resetWorkbench();
   setWelcomeStatus(message);
@@ -178,6 +179,9 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   dom.appMenuButton.title = project.name;
   dom.projectContextName.textContent = project.name;
   dom.projectContextLanguage.textContent = `Language: ${projectLanguageLabel(project.language)}`;
+  const original=project.tokenizerVersion,current=project.currentTokenizerVersion;
+  const tokenisation=original&&current?`Project tokenisation version: ${original}. Current analysis version: ${current}.`:"";
+  dom.projectContextLanguage.title=tokenisation;
   dom.projectContextPath.textContent = project.rootPath;
 
   state.projectSources = [];
@@ -196,6 +200,7 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
       dom.statusBar.textContent = `Project opened: ${project.name}`;
     }
   }
+  if(original&&current&&original!==current)dom.statusBar.textContent+=` ${tokenisation}`;
   const migrationStatus = formatRemovalRuleMigrationSummary(decisionMigration);
   if (migrationStatus) {
     dom.statusBar.textContent = `${dom.statusBar.textContent} ${migrationStatus}`;

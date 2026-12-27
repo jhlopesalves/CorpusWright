@@ -10,11 +10,11 @@ use unicode_segmentation::UnicodeSegmentation;
 pub const TOKENIZER_ID: &str = "corpuswright-uax29";
 /// Increment only when a boundary rule changes. This number identifies saved annotations, which
 /// hold the tokens as written and stay valid when the rule of the keys changes.
-pub const TOKENIZER_VERSION: &str = "1";
+pub const TOKENIZER_VERSION: &str = "2";
 /// Increment when [`type_key`] changes. The number is recorded with exported corpora and must stay
 /// out of [`TokenizationManifest`], so that saved annotations survive the change. Whatever is saved
 /// with keys in it, such as the search index, needs its own version raised too.
-pub const TYPE_KEY_VERSION: u32 = 2;
+pub const TYPE_KEY_VERSION: u32 = 3;
 /// Exact unicode-segmentation version resolved by Cargo for this build.
 pub const UNICODE_SEGMENTATION_VERSION: &str = env!("CORPUSWRIGHT_UNICODE_SEGMENTATION_VERSION");
 
@@ -32,7 +32,7 @@ pub enum UnicodeNormalizationForm {
 #[ts(export)]
 pub struct TokenizationConfig {
     pub normalization: UnicodeNormalizationForm,
-    // Preserve Letter/Number + U+002D + Letter/Number chains as one token.
+    // Preserve letter/number chains joined by U+002D, U+2010 or U+2011 as one token.
     pub retain_ascii_hyphen_compounds: bool,
     // Preserve contractions containing U+0027 or U+2019.
     pub retain_apostrophe_contractions: bool,
@@ -69,7 +69,8 @@ impl TokenizationConfig {
 /// Returns the key under which a form is compared with every other form.
 ///
 /// The key is the text in NFC, in lower case unless case is kept, and with one kind of apostrophe:
-/// U+2019, U+2018, U+02BC and U+FF07 become U+0027. The key of a key is the key itself.
+/// U+2019, U+2018, U+02BC and U+FF07 become U+0027. U+2010 and U+2011 become U+002D;
+/// soft hyphens are removed. The key of a key is the key itself.
 pub fn type_key(form: &str, fold_case: bool) -> String {
     if form.is_ascii() {
         return if fold_case {
@@ -78,7 +79,13 @@ pub fn type_key(form: &str, fold_case: bool) -> String {
             form.to_string()
         };
     }
-    let composed = form.nfc().map(straight_apostrophe);
+    // Remove discretionary soft hyphens before NFC, including before a combining mark.
+    let composed = form
+        .chars()
+        .filter(|c| *c != '\u{00ad}')
+        .nfc()
+        .map(straight_apostrophe)
+        .map(straight_hyphen);
     if fold_case {
         // Lower case can leave a letter and a mark that compose, such as J with a caron.
         composed.collect::<String>().to_lowercase().nfc().collect()
@@ -92,6 +99,23 @@ fn straight_apostrophe(character: char) -> char {
         '\u{2019}' | '\u{2018}' | '\u{02BC}' | '\u{FF07}' => '\'',
         other => other,
     }
+}
+
+fn straight_hyphen(character: char) -> char {
+    match character {
+        '\u{2010}' | '\u{2011}' => '-',
+        other => other,
+    }
+}
+
+/// Normalise hyphen typography for the annotation model without changing the
+/// recorded surface or any of its byte offsets.
+pub(crate) fn annotation_surface(surface: &str) -> String {
+    surface
+        .chars()
+        .filter(|c| *c != '\u{00ad}')
+        .map(straight_hyphen)
+        .collect()
 }
 
 /// Tokeniser identity and policy written to the export manifest.
@@ -204,17 +228,25 @@ fn visit_tailored_boundaries<E>(
 
 fn boundary_is_word_component(text: &str, boundary: Boundary) -> bool {
     let surface = &text[boundary.start..boundary.end];
-    surface.chars().next().is_some_and(char::is_alphanumeric)
+    surface
+        .chars()
+        .find(|c| *c != '\u{00ad}')
+        .is_some_and(char::is_alphanumeric)
         && surface
             .chars()
-            .next_back()
+            .rev()
+            .find(|c| *c != '\u{00ad}' && !unicode_normalization::char::is_combining_mark(*c))
             .is_some_and(char::is_alphanumeric)
 }
 
 fn token_kind(surface: &str) -> TokenKind {
     if surface.chars().any(char::is_alphabetic) {
         TokenKind::Word
-    } else if surface.chars().all(char::is_numeric) {
+    } else if surface
+        .chars()
+        .filter(|c| *c != '\u{00ad}')
+        .all(char::is_numeric)
+    {
         TokenKind::Number
     } else if surface.chars().all(|ch| !ch.is_alphanumeric()) {
         TokenKind::Punctuation
@@ -231,6 +263,9 @@ fn emit_token_boundary<'text, E>(
     visitor: &mut impl FnMut(Token<'text>) -> Result<(), E>,
 ) -> Result<(), E> {
     let surface = &text[boundary.start..boundary.end];
+    if surface.chars().all(|c| c == '\u{00ad}') {
+        return Ok(());
+    }
     let kind = token_kind(surface);
     if kind == TokenKind::Punctuation && !config.include_punctuation {
         return Ok(());
@@ -248,7 +283,7 @@ fn emit_token_boundary<'text, E>(
 /// document-sized token or boundary vector.
 ///
 /// The only cross-boundary look-ahead retained is the current word component
-/// plus a possible ASCII hyphen, which is sufficient for arbitrarily long
+/// plus a possible hyphen, which is sufficient for arbitrarily long
 /// tailored hyphen chains.
 ///
 /// The words of a speaker label, which [`super::speaker_labels`] places between two marks, are of
@@ -317,7 +352,7 @@ fn visit_plain_tokens<'text, E>(
             if config.retain_ascii_hyphen_compounds
                 && boundary_is_word_component(text, active)
                 && active.end == next.start
-                && &text[next.start..next.end] == "-"
+                && matches!(&text[next.start..next.end], "-" | "‐" | "‑")
             {
                 current = Some(active);
                 pending_hyphen = Some(next);
@@ -410,6 +445,39 @@ mod tests {
     }
 
     #[test]
+    fn hyphen_typography_preserves_words_and_original_offsets() {
+        let text = "well-known well‐known well‑known bem‑vindo fazê‐lo co\u{00ad}operate well–known well—known \u{00ad}";
+        let config = TokenizationConfig::default();
+        let tokens = tokenize(text, 0, &config);
+        let words = tokens
+            .iter()
+            .filter(|token| token.counts_as_word())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            words
+                .iter()
+                .map(|t| t.aggregation_key(&config))
+                .collect::<Vec<_>>(),
+            [
+                "well-known",
+                "well-known",
+                "well-known",
+                "bem-vindo",
+                "fazê-lo",
+                "cooperate",
+                "well",
+                "known",
+                "well",
+                "known"
+            ]
+        );
+        for token in tokens {
+            assert_eq!(&text[token.byte_start..token.byte_end], token.surface);
+            assert_ne!(token.surface, "\u{00ad}");
+        }
+    }
+
+    #[test]
     fn preserves_surface_offsets_and_document_id() {
         let text = "élan well-being";
         let tokens = tokenize(text, 42, &TokenizationConfig::default());
@@ -467,9 +535,9 @@ mod tests {
     }
 
     #[test]
-    fn a_new_key_rule_leaves_the_identity_of_annotations_as_it_was() {
+    fn the_manifest_records_the_boundary_version_not_the_key_version() {
         let manifest = serde_json::to_value(TokenizationManifest::default()).unwrap();
-        assert_eq!(manifest["version"], "1");
+        assert_eq!(manifest["version"], "2");
         assert_eq!(
             manifest.as_object().unwrap().keys().collect::<Vec<_>>(),
             ["config", "id", "unicodeSegmentationVersion", "version"]

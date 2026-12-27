@@ -952,7 +952,8 @@ impl ModelManager {
         let mut parts = tokens
             .iter()
             .map(|token| {
-                contractions::parts(language, token).unwrap_or_else(|| vec![(*token).to_string()])
+                let surface = crate::text::tokenisation::annotation_surface(token);
+                contractions::parts(language, &surface).unwrap_or_else(|| vec![surface])
             })
             .collect::<Vec<_>>();
         let annotated = tag(&parts)?;

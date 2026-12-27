@@ -268,9 +268,8 @@ fn lemmas_are_compared_by_their_key_and_the_forms_stay_as_written() {
     assert_eq!(frequency_tokens(&lemmas), [("don't", 2)]);
 }
 
-/// The first digest was recorded from the code that compared the two apostrophes as different types,
-/// and the second when contractions began to be annotated in their parts, which discards on purpose
-/// the annotations saved before. Any other change here discards every annotation that has been saved.
+/// The historical digest is preserved after restoring the two explicitly changed version fields.
+/// The current manifest must differ, so annotations made under the earlier rules cannot be reused.
 #[test]
 fn the_identity_of_an_annotation_does_not_depend_on_the_keys() {
     let corpus = corpus_for(&TEXTS);
@@ -297,8 +296,12 @@ fn the_identity_of_an_annotation_does_not_depend_on_the_keys() {
         manifest.corpus.surface_terms_hash_sha256,
         "45eff2f2b0f3fcc4cd7a4081973e88ed3014f23679df8723bc0bb27668ea8f4c"
     );
+    let mut historical = manifest.clone();
+    historical.tokenization.version = "1".to_string();
+    historical.annotation_pipeline_version = 3;
+    assert_ne!(manifest, historical);
     assert_eq!(
-        sha256_hex(&serde_json::to_vec(&manifest).unwrap()),
+        sha256_hex(&serde_json::to_vec(&historical).unwrap()),
         "0f737bfa056964da10a45c4f680ed3e62c25a1907ce8fff86bf824b90917bcca"
     );
 }
