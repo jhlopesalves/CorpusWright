@@ -466,35 +466,11 @@ impl ExtractionCache {
         let extracted = extract_source_bytes(&bytes, record, pdf_options, cleaning_config)?;
         verify_source(&record.source_path, &digest)?;
 
-        let entry_bytes = cache_entry_bytes(&extracted);
-
-        if entry_bytes > self.max_entry_bytes {
-            return Ok((extracted, digest));
-        }
-
         let mut inner = self.inner.write().unwrap();
         if let Some(existing) = inner.entries.get(&key) {
-            // Another thread inserted while we were extracting
             return Ok((existing.clone(), digest));
         }
-
-        while inner.total_bytes + entry_bytes > self.max_total_bytes {
-            if let Some(evict_key) = inner.order.pop_front() {
-                if let Some(evicted) = inner.entries.remove(&evict_key) {
-                    inner.total_bytes = inner
-                        .total_bytes
-                        .saturating_sub(cache_entry_bytes(&evicted));
-                }
-            } else {
-                break;
-            }
-        }
-
-        // Store a cloned entry so the original extraction result can be returned unchanged.
-        inner.entries.insert(key.clone(), extracted.clone());
-        inner.order.push_back(key);
-        inner.total_bytes += entry_bytes;
-
+        self.cache_entry(&mut inner, key, extracted.clone());
         Ok((extracted, digest))
     }
 
@@ -525,7 +501,6 @@ impl ExtractionCache {
         if let Some(project) = self.bound_project() {
             project.invalidate();
         }
-        let entry_bytes = cache_entry_bytes(&entry);
         let key = ExtractionKey::from_digest(
             record,
             pdf_options,
@@ -533,40 +508,35 @@ impl ExtractionCache {
             source_sha256.to_string(),
         );
         let mut inner = self.inner.write().unwrap();
+        self.cache_entry(&mut inner, key, entry);
+        Ok(())
+    }
 
+    /// Both entrances have the same admission limit and FIFO policy. An
+    /// oversized replacement removes only an existing entry for that key.
+    fn cache_entry(&self, inner: &mut CacheInner, key: ExtractionKey, entry: CacheEntry) {
         if let Some(existing) = inner.entries.remove(&key) {
-            inner.total_bytes = inner
-                .total_bytes
-                .saturating_sub(cache_entry_bytes(&existing));
+            inner.total_bytes -= cache_entry_bytes(&existing);
             inner.order.retain(|existing_key| existing_key != &key);
         }
-
-        if entry_bytes > self.max_total_bytes {
-            inner.entries.clear();
-            inner.order.clear();
-            inner.total_bytes = 0;
-            inner.entries.insert(key.clone(), entry);
-            inner.order.push_back(key);
-            inner.total_bytes = entry_bytes;
-            return Ok(());
+        let entry_bytes = cache_entry_bytes(&entry);
+        if entry_bytes > self.max_entry_bytes || entry_bytes > self.max_total_bytes {
+            return;
         }
-
-        while inner.total_bytes + entry_bytes > self.max_total_bytes {
-            if let Some(evict_key) = inner.order.pop_front() {
-                if let Some(evicted) = inner.entries.remove(&evict_key) {
-                    inner.total_bytes = inner
-                        .total_bytes
-                        .saturating_sub(cache_entry_bytes(&evicted));
-                }
-            } else {
-                break;
-            }
+        while inner.total_bytes > self.max_total_bytes - entry_bytes {
+            let evict_key = inner
+                .order
+                .pop_front()
+                .expect("nonempty cache has insertion order");
+            let evicted = inner
+                .entries
+                .remove(&evict_key)
+                .expect("order matches cache");
+            inner.total_bytes -= cache_entry_bytes(&evicted);
         }
-
         inner.entries.insert(key.clone(), entry);
         inner.order.push_back(key);
         inner.total_bytes += entry_bytes;
-        Ok(())
     }
 
     /// Read-only cache lookup. Returns `Some` if a matching entry exists,
@@ -1627,6 +1597,36 @@ mod tests {
         // The minimal PDF may fail before cache metadata exists; either outcome is acceptable here.
         if let Ok(entry) = result {
             assert!(entry.page_count.is_some() || entry.warnings.is_empty());
+        }
+    }
+
+    #[test]
+    fn both_cache_entrances_observe_entry_and_total_limits() {
+        let dir = tempdir().unwrap();
+        let config = CleaningConfig::default();
+        for (total, per_entry) in [(100, 50), (50, 100)] {
+            for size in [30, 60, 120] {
+                let existing = text_record(dir.path(), "small.txt", "keep");
+                let record = text_record(dir.path(), "large.txt", &"a".repeat(size));
+                let cache = ExtractionCache::with_limits(total, per_entry);
+                let other = ExtractionCache::with_limits(total, per_entry);
+                for target in [&cache, &other] {
+                    target.get_or_extract(&existing, None, &config).unwrap();
+                }
+                let extracted = cache.get_or_extract(&record, None, &config).unwrap();
+                other.insert_extracted(&record, None, &config, extracted);
+                assert!(cache.total_bytes() <= total);
+                assert!(other.total_bytes() <= total);
+                assert_eq!(cache.total_bytes(), other.total_bytes());
+                assert_eq!(
+                    cache.try_get(&record, None, &config),
+                    other.try_get(&record, None, &config)
+                );
+                assert_eq!(
+                    cache.try_get(&existing, None, &config),
+                    other.try_get(&existing, None, &config)
+                );
+            }
         }
     }
 
