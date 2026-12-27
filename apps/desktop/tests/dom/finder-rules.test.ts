@@ -72,3 +72,42 @@ it("scans with the settings that identify the excluded passages of the project",
     cleaningConfig: expect.objectContaining({ prepare_exclusions_digest: "saved" }),
   }));
 });
+
+it("does not treat a damaged or inaccessible decision file as an empty one", async () => {
+  const mock=vi.mocked(invoke);
+  mock.mockReset().mockRejectedValueOnce(new Error("Could not read decisions"));
+  await expect(loadDecisionsForProject("/old")).rejects.toThrow("Could not read decisions");
+  mock.mockResolvedValueOnce('{"version":1,"decisions":{"broken":null}}');
+  await expect(loadDecisionsForProject("/old")).rejects.toThrow();
+  expect(mock.mock.calls.some(([command])=>command==="save_repeated_artifact_decisions_command")).toBe(false);
+});
+
+it("exposes a failed save and retains the removal for retry",async()=>{
+  const mock=vi.mocked(invoke);
+  const prior=JSON.stringify({version:1,decisions:{exact_1:accepted}});
+  mock.mockReset().mockResolvedValueOnce(prior).mockRejectedValueOnce(new Error("Could not replace decisions")).mockResolvedValueOnce(undefined);
+  await loadDecisionsForProject("/old");state.activeCleaningConfig.removal_rules=[];
+  await expect(syncDecisionsWithActiveRules()).rejects.toThrow("Could not replace decisions");
+  await syncDecisionsWithActiveRules();
+  const calls=mock.mock.calls.filter(([command])=>command==="save_repeated_artifact_decisions_command");
+  expect(calls).toHaveLength(2);
+  expect(calls[1]![1]).toMatchObject({expectedContent:prior});
+});
+
+it("serialises updates with the preceding acknowledged file as their expected content",async()=>{
+  const mock=vi.mocked(invoke);
+  const prior=JSON.stringify({version:1,decisions:{exact_1:accepted,norm_2:family}});
+  let resolve:()=>void=()=>{};
+  mock.mockReset().mockResolvedValueOnce(prior).mockImplementationOnce(()=>new Promise<void>(done=>{resolve=done;})).mockResolvedValueOnce(undefined);
+  await loadDecisionsForProject("/old");
+  state.activeCleaningConfig.removal_rules.shift();
+  const first=syncDecisionsWithActiveRules();
+  await new Promise(done=>setTimeout(done,0));
+  state.activeCleaningConfig.removal_rules=[];
+  const second=syncDecisionsWithActiveRules();
+  await new Promise(done=>setTimeout(done,0));
+  const saves=()=>mock.mock.calls.filter(([command])=>command==="save_repeated_artifact_decisions_command");
+  try{expect(saves()).toHaveLength(1);}finally{resolve();await Promise.allSettled([first,second]);}
+  expect(saves()).toHaveLength(2);
+  expect(saves()[1]![1]).toMatchObject({expectedContent:(saves()[0]![1] as {content:string}).content});
+});

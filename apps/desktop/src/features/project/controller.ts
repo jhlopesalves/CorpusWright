@@ -158,7 +158,17 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   state.activeProject = project;
   state.analysisCorpus = null;
   state.activeCleaningConfig = config;
-  const decisionMigration = await loadDecisionsForProject(project.rootPath);
+  let decisionMigration;
+  try {
+    decisionMigration = await loadDecisionsForProject(project.rootPath);
+  } catch(error) {
+    if (generation === projectActivationGeneration && state.activeProject === project) {
+      state.activeProject = null;
+      clearDecisions();
+      showWelcome(formatError(error));
+    }
+    throw error;
+  }
   if (generation !== projectActivationGeneration || state.activeProject !== project) return;
   hideProjectStart();
   dom.projectWorkspace.classList.remove("hidden");
