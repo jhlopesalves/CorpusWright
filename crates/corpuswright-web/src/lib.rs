@@ -715,6 +715,16 @@ impl Workspace {
                 argument(args, "minimumFrequency")?,
             )),
             "query_document_groups_command" => value(query_document_groups(corpus)),
+            #[cfg(feature = "benchmark")]
+            "benchmark_keyness_references" => {
+                corpuswright_core::analysis::keyness::benchmark_references(
+                    corpus,
+                    &argument(args, "query")?,
+                    argument(args, "plantSeed")?,
+                    argument(args, "ratio")?,
+                    &cancellation,
+                )
+            }
             "begin_keyness" => {
                 self.keyness_work = Some(KeynessWork::new(
                     corpus,

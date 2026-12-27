@@ -216,15 +216,25 @@ pub(in crate::analysis) struct Comparison {
     p: f64,
 }
 
-pub(in crate::analysis) fn compare(a: &Rate, b: &Rate) -> Option<Comparison> {
+/// Difference of logarithmic rates, its standard error and Welch degrees of freedom.
+fn comparison_parameters(a: &Rate, b: &Rate) -> Option<(f64, f64, f64)> {
     let variance = a.variance + b.variance;
     if variance <= 0.0 {
         return None;
     }
-    // Welch and Satterthwaite.
     let freedom =
         variance.powi(2) / (a.variance.powi(2) / a.freedom + b.variance.powi(2) / b.freedom);
-    let (difference, error) = (a.log - b.log, variance.sqrt());
+    Some((a.log - b.log, variance.sqrt(), freedom))
+}
+
+#[cfg(feature = "benchmark")]
+pub(super) fn compare_p(a: &Rate, b: &Rate) -> Option<f64> {
+    let (difference, error, freedom) = comparison_parameters(a, b)?;
+    Some(student_p(difference / error, freedom))
+}
+
+pub(in crate::analysis) fn compare(a: &Rate, b: &Rate) -> Option<Comparison> {
+    let (difference, error, freedom) = comparison_parameters(a, b)?;
     let reach = student_limit(freedom) * error;
     Some(Comparison {
         low: (difference - reach).exp(),

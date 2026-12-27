@@ -1368,3 +1368,139 @@ pub fn benchmark_matrix(
         json!({"rows":rows,"testAvailable":reference_p(0.0,split.a.texts,split.b.texts).is_some(),"a":split.a,"b":split.b}),
     )
 }
+
+/// Paired candidate measurements. This is confined to the unpublished benchmark:
+/// no production result or browser payload changes. The same selected texts,
+/// likelihood fit, family and planted thinning are used for all candidates.
+#[cfg(feature = "benchmark")]
+pub fn benchmark_references(
+    corpus: &AnalysisCorpus,
+    query: &KeynessQuery,
+    plant_seed: u64,
+    ratio: f64,
+    cancel: &CancellationToken,
+) -> Result<serde_json::Value, String> {
+    use rayon::prelude::*;
+    use serde_json::json;
+    if !ratio.is_finite() || ratio < 1.0 {
+        return Err("Invalid planted ratio".into());
+    }
+    let prepared = Prepared::new(corpus, query, cancel)?;
+    let split = Split::new(&prepared.lengths, &prepared.a);
+    // SplitMix64: selection and thinning use an independent, explicit seed.
+    let mut state = plant_seed;
+    let mut draw = || {
+        state = state.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    };
+    let mut selected = vec![false; prepared.words.len()];
+    if ratio > 1.0 && !selected.is_empty() {
+        let mut indices: Vec<_> = (0..selected.len()).collect();
+        let count = (indices.len() / 10).max(1);
+        for i in 0..count {
+            let range = (indices.len() - i) as u64;
+            let cutoff = u64::MAX - u64::MAX % range;
+            let mut value = draw();
+            while value >= cutoff {
+                value = draw();
+            }
+            let j = i + (value % range) as usize;
+            indices.swap(i, j);
+            selected[indices[i]] = true;
+        }
+    }
+    let band = |total: u64| usize::from(total >= 50) + usize::from(total >= 200);
+    let mut planted = [0_usize; 3];
+    let mut words = prepared.words;
+    let raw_bands = words.iter().map(|w| band(w.total)).collect::<Vec<_>>();
+    for (i, word) in words.iter_mut().enumerate() {
+        if !selected[i] {
+            continue;
+        }
+        planted[raw_bands[i]] += 1;
+        for cell in &mut word.cells {
+            if !prepared.a[cell.text] {
+                cell.count = (0..cell.count)
+                    .filter(|_| (draw() >> 11) as f64 / 9007199254740992.0 < 1.0 / ratio)
+                    .count() as u64;
+            }
+        }
+        word.cells.retain(|c| c.count != 0);
+        word.total = word.cells.iter().map(|c| c.count).sum();
+    }
+    let n = split.a.texts.min(split.b.texts);
+    let rows = words
+        .par_iter()
+        .enumerate()
+        .filter(|(_, w)| w.total >= MIN_OCCURRENCES && w.cells.len() >= MIN_TEXTS)
+        .map(|(i, word)| {
+            let (a, b, ca, cb) = split.partition(word);
+            let (evidence, fa, fb, _) = split.fit(word, &a, &b, ca, cb);
+            let pa = model::p_value(evidence);
+            let pb = parts::student_p(evidence.max(0.0).sqrt(), (n - 1).min(19) as f64);
+            let pe = ratio_interval_available(split.a.texts, split.b.texts)
+                .then(|| {
+                    interval_rate(&a, &split.a_lengths).zip(interval_rate(&b, &split.b_lengths))
+                })
+                .flatten()
+                .and_then(|(a, b)| parts::compare_p(&a, &b));
+            let one_side = ca == 0 || cb == 0;
+            let disagree = opposing_direction(ca, cb, split.a.tokens, split.b.tokens, fa, fb);
+            (
+                i,
+                [
+                    pa,
+                    pb,
+                    pe.unwrap_or(1.0),
+                    pe.map_or(1.0, |p| p.max(pa)),
+                    if one_side { pa } else { 1.0 },
+                ],
+                one_side,
+                disagree,
+                pe.is_some(),
+                (u128::from(ca) * u128::from(split.b.tokens))
+                    .cmp(&(u128::from(cb) * u128::from(split.a.tokens))),
+            )
+        })
+        .collect::<Vec<_>>();
+    let mut counts = Vec::with_capacity(5);
+    for method in 0..5 {
+        let adjusted = model::adjust(&rows.iter().map(|r| r.1[method]).collect::<Vec<_>>());
+        let mut recovered = [0_usize; 3];
+        let mut wrong_direction = [0_usize; 3];
+        let mut equal_direction = [0_usize; 3];
+        let (mut marked, mut false_words, mut absent, mut legacy) = (0, 0, 0, 0);
+        for (r, q) in rows.iter().zip(adjusted) {
+            if q >= KEY_THRESHOLD {
+                continue;
+            }
+            legacy += 1;
+            if r.3 {
+                continue;
+            }
+            marked += 1;
+            absent += usize::from(r.2);
+            if selected[r.0] {
+                let band = raw_bands[r.0];
+                recovered[band] += 1;
+                wrong_direction[band] += usize::from(r.5.is_lt());
+                equal_direction[band] += usize::from(r.5.is_eq());
+            } else {
+                false_words += 1;
+            }
+        }
+        counts.push(
+            json!({"marked":marked,"false":false_words,"recovered":recovered,
+            "one_side":absent,"before_direction_filter":legacy,"wrong_direction":wrong_direction,
+            "equal_direction":equal_direction}),
+        );
+    }
+    Ok(
+        json!({"a_texts":split.a.texts,"b_texts":split.b.texts,"tested":rows.len(),
+        "planted":planted,"one_side_eligible":rows.iter().filter(|r|r.2).count(),
+        "interval_available":rows.iter().filter(|r|r.4).count(),"methods":counts}),
+    )
+}
