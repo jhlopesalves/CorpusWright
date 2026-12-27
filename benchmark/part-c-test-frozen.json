@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "decision": "Jhonatan approved 3000 null and 300 fourfold planted comparisons per eligible cell on 2026-12-27 before opening any reserved or new texts.",
+  "method": "f: maximum of the original chi-square likelihood-ratio p-value and the Welch-Satterthwaite jackknife log-rate p-value; BH 0.01 over the same eligible family; unavailable p-values become 1; apply direction safeguard after BH.",
+  "one_side": "Original likelihood ratio for one-sided types, p=1 for others in the entire eligible family, evaluated independently and for the union of false families.",
+  "offered_cells": [
+    {
+      "size": 20,
+      "unequal": false
+    },
+    {
+      "size": 20,
+      "unequal": true
+    },
+    {
+      "size": 40,
+      "unequal": false
+    },
+    {
+      "size": 40,
+      "unequal": true
+    },
+    {
+      "size": 80,
+      "unequal": false
+    },
+    {
+      "size": 80,
+      "unequal": true
+    },
+    {
+      "size": 160,
+      "unequal": false
+    },
+    {
+      "size": 160,
+      "unequal": true
+    }
+  ],
+  "minimum_offered_size": 20,
+  "maximum_measured_size": 160,
+  "null_draws": 3000,
+  "power_draws": 300,
+  "power_ratio": 4.0,
+  "family_limit": 0.02,
+  "family_upper_limit": 0.03,
+  "power_floor": 0.05,
+  "power_ci": "95% percentile bootstrap resampling whole comparisons; 10000 fixed-seed resamples, lower strictly above 0.05; overlap is inconclusive and withheld.",
+  "power_denominator": "All planted types selected before thinning, including those excluded afterwards. Retain frequency bands 20-49, 50-199 and 200+; report incorrect or equal direction separately.",
+  "design": "Equal groups and sampled smaller group against full remaining eligible source subcorpus. No pooling of corpora. Unavailable cells not measured.",
+  "development_result_sha256": "7202277212face2643e8343fc772571c52f7ad29aa38af4ef79cda0ebf0f4e22",
+  "frozen_before_any_reserved_run": true,
+  "decision_rule": "Both criteria pass separately in each measured corpus and design. Withhold unavailable or inconclusive cells; no additional candidate or tuning to sealed results. Second-look collections are not independent; new collections decide independently."
+}
