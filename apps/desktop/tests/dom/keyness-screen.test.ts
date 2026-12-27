@@ -273,3 +273,30 @@ it("announces and restores ratio and rate, including the defaults of old address
   expect(control("Ratio").value).toBe("observed");
   expect(control("Rate").value).toBe("none");
 });
+
+it("selects the genuinely nearest point and reaches grey words with the keyboard",async()=>{
+  const near={...row("near",82,3),a:{occurrences:4000,texts:6,dp:.2},b:{occurrences:1000,texts:5,dp:.3}};
+  const grey={...near,...row("grey",1,3.05),a:near.a,b:near.b,isKey:false,adjustedP:.8};
+  invoke.mockImplementation(async(command:string,args:{query?:{word?:string}})=>{
+    if(command==="query_keyness_command")return {...answer,wordsCompared:2,keyWords:1,rows:[near,grey]};
+    if(command==="query_keyness_chance_command")return {bands:[],keyWordsByChance:[],shuffles:300};
+    if(command==="query_keyness_word_command")return detail(args.query!.word!);
+    if(command==="search_concordance_command")return {rows:[]};
+    return null;
+  });
+  open();await settle();
+  let plot=host.querySelector<SVGSVGElement>(".key-plot-host svg")!;
+  const greyMark=plot.querySelector('circle[data-point-word="grey"]')!;
+  const x=Number(greyMark.getAttribute("cx")),y=Number(greyMark.getAttribute("cy"));
+  const nearMark=plot.querySelector('circle[data-point-word="near"]')!;
+  expect(Math.hypot(x-Number(nearMark.getAttribute("cx")),y-Number(nearMark.getAttribute("cy")))).toBeLessThan(Math.sqrt(90));
+  const [, ,width,height]=plot.getAttribute("viewBox")!.split(" ").map(Number);
+  vi.spyOn(plot,"getBoundingClientRect").mockReturnValue({left:0,top:0,right:width,bottom:height,width,height,x:0,y:0,toJSON:()=>({})});
+  plot.dispatchEvent(new MouseEvent("click",{clientX:x,clientY:y,bubbles:true}));await settle();
+  expect(chosen()).toBe("grey");
+  plot=host.querySelector<SVGSVGElement>(".key-plot-host svg")!;
+  plot.dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}));await settle();
+  expect(chosen()).toBe("near");
+  host.querySelector<SVGSVGElement>(".key-plot-host svg")!.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));await settle();
+  expect(chosen()).toBe("grey");
+});

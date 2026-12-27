@@ -287,9 +287,9 @@ export function highlight(plot: KeyPlot, word: string | null): void {
   if(plot.reference)plot.selected.append(line(plot.reference[0],y,x,y,"key-guide"),line(x,y,x,plot.reference[1],"key-guide"));
   plot.selected.append(...ring);
 }
-export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:string)=>void, ordered:()=>KeynessRow[]):void{
+export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:string)=>void):void{
   const nearest=(e:PointerEvent)=>{const r=plot.element.getBoundingClientRect(), x=(e.clientX-r.left)*plot.drawing.width/r.width,y=(e.clientY-r.top)*plot.drawing.height/r.height;let best:Point|undefined,d=26**2;
-    for(const p of plot.points){const score=(p.x-x)**2+(p.y-y)**2-(p.key?90:0);if(score<d){best=p;d=score;}}
+    for(const p of plot.points){const score=(p.x-x)**2+(p.y-y)**2;if(score<d){best=p;d=score;}}
     return best;
   };
   plot.element.addEventListener("pointermove",e=>{const p=nearest(e);highlight(plot,p?.row.word??current());});
@@ -301,10 +301,10 @@ export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:stri
   });
   plot.element.addEventListener("keydown",e=>{
     if(!["ArrowRight","ArrowDown","ArrowLeft","ArrowUp","Home","End"].includes(e.key))return;
-    const list=ordered();if(!list.length)return;
-    const index=list.findIndex(r=>r.word===current()), delta=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;
+    const list=plot.points;if(!list.length)return;
+    const index=list.findIndex(p=>p.row.word===current()), delta=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;
     const next=e.key==="Home"?0:e.key==="End"?list.length-1:Math.min(list.length-1,Math.max(0,index+delta));
-    e.preventDefault();pick(list[next].word);
+    e.preventDefault();pick(list[next].row.word);
   });
   highlight(plot,current());
 }

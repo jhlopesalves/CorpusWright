@@ -276,7 +276,7 @@ export class KeynessPage {
       const width=Math.max(280,this.#plotHost.clientWidth||Math.min(900,this.element.clientWidth||900));
       const height=this.#view==="estimates"?Math.max(420,Math.min(620,window.innerHeight*.62)):this.#view==="texts"?Math.max(350,Math.min(640,width)):width<760?760:Math.max(430,Math.min(600,window.innerHeight*.62));
       this.#plot=this.#view==="estimates"?estimatePlot(r,rows,this.#chance,this.#kind,this.#labels(),this.#rate,width,height):this.#view==="texts"?textsPlot(r,rows,this.#labels(),this.#rate,width,height):wordsPlot(r,rows,this.#labels(),this.#rate,width,height,width<760);
-      bindPlot(this.#plot,()=>this.#chosen,word=>this.#pick(word),()=>this.#keys());this.#plotHost.append(this.#plot.element);
+      bindPlot(this.#plot,()=>this.#chosen,word=>this.#pick(word));this.#plotHost.append(this.#plot.element);
       if(plotFocus)this.#plot.element.focus({preventScroll:true});
       if(previous&&this.#view==="estimates"&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&previous.element.getAttribute("aria-label")===this.#plot.element.getAttribute("aria-label")){
         const old=new Map(previous.points.map(p=>[p.row.word,p]));
