@@ -9,6 +9,8 @@ import json
 from statistics import median
 from pathlib import Path
 
+from contraction_rule_study import predict
+
 FORMS = {"pelo", "pela", "pelos", "pelas", "nos", "consigo", "des", "du"}
 
 
@@ -39,9 +41,35 @@ def heldout(before, after):
             "ambiguous_after": contraction_totals(new, FORMS),
             "by_ambiguous_form_before": {f: old["contractions"][f] for f in FORMS & old["contractions"].keys()},
             "by_ambiguous_form_after": {f: new["contractions"][f] for f in FORMS & new["contractions"].keys()},
+            "by_form_before": old["contractions"],
+            "by_form_after": new["contractions"],
             "boundary_before": old["boundaries"], "boundary_after": new["boundaries"],
         }
     return rows
+
+
+def development_by_form(path):
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    groups = {}
+    for row in rows:
+        partition = row["partition"]
+        assert partition in ("train", "dev"), "development material only"
+        key = (row["language"], partition, row["form"])
+        counts = groups.setdefault(key, {
+            "cases": 0, "gold_split": 0, "wrong_before": 0, "missed_before": 0,
+            "wrong_candidate": 0, "missed_candidate": 0,
+        })
+        gold = row["gold_split"]
+        current = len(row["readings"]["current"]["node"]["parts"]) > 1
+        candidate = predict(row, "selected", "selected")
+        counts["cases"] += 1
+        counts["gold_split"] += gold
+        counts["wrong_before"] += current and not gold
+        counts["missed_before"] += gold and not current
+        counts["wrong_candidate"] += candidate and not gold
+        counts["missed_candidate"] += gold and not candidate
+    return [{"language": language, "partition": partition, "form": form, **counts}
+            for (language, partition, form), counts in sorted(groups.items())]
 
 
 def collocate_summary(record):
@@ -83,12 +111,21 @@ def real_prediction_summary(record):
     return {k: v for k, v in record.items() if k != "draws"} | {"cells": cells, "draws": len(rows)}
 
 
-def collect(before, after, output, development):
+def collect(before, after, output, development, readings):
     write(output / "U3.json", {
         "frozen_candidate": "8dd146fb9619044e2487d04a95375ba923d4e79e",
         "development": read(development),
+        "development_by_form": development_by_form(readings),
         "heldout": heldout(before, after),
         "accepted": False,
+        "criterion": "Reduce wrong splits without raising total error in any language.",
+        "decision": "Retain the previous production rule; no further candidate selection on the held-out cases.",
+        "known_failure_examples": [
+            {"language": "pt", "text": "o pelo do gato", "form": "pelo", "expected_parts": 1},
+            {"language": "pt", "text": "Eu consigo uma vaga", "form": "consigo", "expected_parts": 1},
+            {"language": "pt", "text": "Ela nos surpreendeu", "form": "nos", "expected_parts": 1},
+            {"language": "fr", "text": "Je mange des pommes", "form": "des", "expected_parts": 1},
+        ],
         "reason": "French false splits declined, but total split errors increased; Portuguese did not improve."
     })
     write(output / "U1.json", {"before": read(before / "U1-hyphens.json"),
@@ -131,9 +168,10 @@ def main():
     parser.add_argument("--before", type=Path, required=True)
     parser.add_argument("--after", type=Path, required=True)
     parser.add_argument("--development", type=Path, required=True)
+    parser.add_argument("--readings", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    collect(args.before, args.after, args.output, args.development)
+    collect(args.before, args.after, args.output, args.development, args.readings)
 
 
 if __name__ == "__main__":

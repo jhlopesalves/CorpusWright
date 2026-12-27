@@ -1,4 +1,99 @@
 {
+  "pointer": {
+    "after": {
+      "cpu": "AMD EPYC 9V45 96-Core Processor",
+      "logicalCPUs": 4,
+      "measurements": [
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 16.800000000000182,
+            "median": 16.699999999999818,
+            "p90": 16.700000000000273
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 306,
+          "points": 3160,
+          "processingMs": {
+            "maximum": 1.7000000000116415,
+            "median": 0.40000000002328306,
+            "p90": 0.5999999999767169
+          },
+          "renderMs": 344.70000000001164
+        },
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 50.100000000000364,
+            "median": 33.29999999999927,
+            "p90": 33.400000000001455
+          },
+          "longTaskCount": 2,
+          "longestTaskMs": 2009,
+          "points": 50000,
+          "processingMs": {
+            "maximum": 2.599999999976717,
+            "median": 0.7000000000116415,
+            "p90": 1
+          },
+          "renderMs": 1998
+        }
+      ],
+      "peakRSSBytes": 1905946624,
+      "platform": "linux",
+      "release": "7.0.0-1020-azure",
+      "totalMemory": 16760320000,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    "after_ci_run": 52098509304,
+    "after_commit": "4685a371ed9de1c71bffd8e6cc889d5d516c06a5",
+    "before": {
+      "cpu": "AMD EPYC 7763 64-Core Processor",
+      "logicalCPUs": 4,
+      "measurements": [
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 16.799999999999955,
+            "median": 16.699999999999818,
+            "p90": 16.700000000000273
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 430,
+          "points": 3160,
+          "processingMs": {
+            "maximum": 1.6000000000058208,
+            "median": 0.39999999999417923,
+            "p90": 0.5
+          },
+          "renderMs": 433.5
+        },
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 83.29999999999927,
+            "median": 33.30000000000018,
+            "p90": 50
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 2732,
+          "points": 50000,
+          "processingMs": {
+            "maximum": 6.600000000005821,
+            "median": 1.8000000000174623,
+            "p90": 3.1000000000058208
+          },
+          "renderMs": 2714.399999999994
+        }
+      ],
+      "peakRSSBytes": 1867399168,
+      "platform": "linux",
+      "release": "7.0.0-1020-azure",
+      "totalMemory": 16760320000,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    "comparison_limit": "Both runners use four logical CPUs and the same browser version, but CPU models differ; timings are descriptive, not paired controlled estimates."
+  },
   "previews": {
     "after": {
       "batch_seconds": 0.011445324999840523,
