@@ -30,6 +30,8 @@ import type { KeynessResult } from "../../generated/KeynessResult.js";
 import type { KeynessChanceResult } from "../../generated/KeynessChanceResult.js";
 import type { KeynessWordQuery } from "../../generated/KeynessWordQuery.js";
 import type { KeynessWordResult } from "../../generated/KeynessWordResult.js";
+import type { KeynessPreviewsQuery } from "../../generated/KeynessPreviewsQuery.js";
+import type { KeynessPreviewsResult } from "../../generated/KeynessPreviewsResult.js";
 import type {
   AnalysisInputSource as GeneratedAnalysisInputSource,
   CorpusOverview as GeneratedCorpusOverview,
@@ -400,6 +402,10 @@ export function queryKeynessChance(query: KeynessQuery, cleaningConfig: Cleaning
 
 export function queryKeynessWord(query: KeynessWordQuery, cleaningConfig: CleaningConfig): Promise<KeynessWordResult> {
   return invoke("query_keyness_word_command", { query, cleaningConfig });
+}
+
+export function queryKeynessPreviews(query: KeynessPreviewsQuery, cleaningConfig: CleaningConfig): Promise<KeynessPreviewsResult> {
+  return invoke("query_keyness_previews_command", { query, cleaningConfig });
 }
 
 export function queryDocumentGroups(cleaningConfig: CleaningConfig): Promise<DocumentGroup[]> {

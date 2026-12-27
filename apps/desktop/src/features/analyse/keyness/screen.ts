@@ -4,7 +4,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import type { KeynessRow } from "../../../generated/KeynessRow";
 import type { AnalysisDocumentSelection, ConcordanceRow, FrequencyTokenClass, KeynessChanceResult, KeynessQuery, KeynessResult, KeynessWordResult } from "../ipc";
-import { cancelKeyness, queryKeyness, queryKeynessChance, queryKeynessWord, searchConcordance } from "../ipc";
+import { cancelKeyness, queryKeyness, queryKeynessChance, queryKeynessPreviews, queryKeynessWord, searchConcordance } from "../ipc";
 import { button, html, svg } from "../corpus/markup";
 import { PointExplorer, stepAlong } from "../corpus/points";
 import { whole } from "../corpus/format";
@@ -14,7 +14,7 @@ import { dotAt, drawDispersion } from "../search/dispersion-figure";
 import type { Scope, Subcorpus } from "../scope/choice";
 import type { Comparison } from "./parts-page";
 import type { Build, ListSettings } from "../words/lists";
-import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interval, optionalRate, proportional, rate, rateLabel, RATE_CHOICES, ratio, side, skyline, textRows, textScale, textsPlot, times, wordsPlot, type KeyPlot, type KeynessView, type RateChoice, type RatioKind } from "./figures";
+import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interval, optionalRate, proportional, rate, rateLabel, RATE_CHOICES, ratio, side, skyline, skylineCounts, textRows, textScale, textsPlot, times, wordsPlot, type KeyPlot, type KeynessView, type RateChoice, type RatioKind } from "./figures";
 
 const VIEWS: ReadonlyArray<readonly [KeynessView,string]> = [["estimates","Estimates"],["texts","Texts"],["table","Table"],["words","Words"]];
 const METHODS: Record<KeynessView, string> = {
@@ -85,6 +85,7 @@ export class KeynessPage {
   #word:KeynessWordResult|null=null;
   #lines:ConcordanceRow[]=[];
   #details=new Map<string,KeynessWordResult>();
+  #mini=new Map<string,{a:number[];b:number[];aTexts:number;bTexts:number}>();
   #revision=0;#wordRevision=0;#listRevision=0;
   #queryKey="";
   #comparisonState:"idle"|"pending"|"done"|"failed"="idle";
@@ -184,7 +185,7 @@ export class KeynessPage {
       this.#render();this.#announce(restoring);return;
     }
     this.#queryKey=key;const revision=++this.#revision;this.#wordRevision++;this.#listRevision++;
-    this.#comparison=query;this.#result=null;this.#chance=null;this.#word=null;this.#lines=[];this.#details.clear();this.#page=0;
+    this.#comparison=query;this.#result=null;this.#chance=null;this.#word=null;this.#lines=[];this.#details.clear();this.#mini.clear();this.#page=0;
     this.#message=!a?NO_GROUPS:a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
     const valid=!!query&&a!.ids.length>=2&&(b?b.ids.length:this.#total-a!.ids.length)>=2;
     this.#comparisonState=valid?"pending":"idle";
@@ -359,9 +360,9 @@ export class KeynessPage {
     const order=picker("Order",[["evidence","evidence"],["ratio","ratio"],["frequency","frequency"]] as const,this.#listOrder,value=>{this.#listOrder=value;this.#page=0;this.#render();});
     this.#clampPage(rows.length);
     const cells=rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>{
-      const data=this.#details.get(row.word),p=row[this.#listSide],other=this.#listSide==="a"?"b":"a",q=row[other];
+      const data=this.#details.get(row.word),mini=this.#mini.get(row.word),p=row[this.#listSide],other=this.#listSide==="a"?"b":"a",q=row[other];
       const extra=this.#rate==="none"?null:html("small",{},`${rate(proportional(p.occurrences,this.#result![this.#listSide].tokens,Number(this.#rate)))} / ${rate(proportional(q.occurrences,this.#result![other].tokens,Number(this.#rate)))} ${rateLabel(this.#rate)}`);
-      return button("key-list-row",[html("span",{class:"key-row-word"},row.word),html("span",{class:"key-mini","data-key-mini":row.word},data?skyline(data.a,data.b):null),html("span",{},ratio(row),html("small",{},interval(row))),html("span",{class:"key-list-occurrences"},`${whole(p.occurrences)} / ${whole(q.occurrences)}`,extra)],()=>this.#pick(row.word),{"data-key-pick":row.word,"aria-pressed":String(row.word===this.#chosen)});
+      return button("key-list-row",[html("span",{class:"key-row-word"},row.word),html("span",{class:"key-mini","data-key-mini":row.word},data?skyline(data.a,data.b):mini?skylineCounts(mini.a,mini.b,mini.aTexts,mini.bTexts):null),html("span",{},ratio(row),html("small",{},interval(row))),html("span",{class:"key-list-occurrences"},`${whole(p.occurrences)} / ${whole(q.occurrences)}`,extra)],()=>this.#pick(row.word),{"data-key-pick":row.word,"aria-pressed":String(row.word===this.#chosen)});
     });
     return html("div",{class:"key-list"},html("div",{class:"key-list-controls"},bar.element,order.element),
       html("div",{class:"key-list-head"},...["Word","Every text","Ratio, 95% interval","Occurrences"].map(t=>html("span",{},t))),...cells,
@@ -370,15 +371,25 @@ export class KeynessPage {
   async #previews():Promise<void>{
     if(!this.#comparison||!this.#active||this.#view!=="texts"||!this.#word)return;
     const revision=++this.#listRevision,query=this.#comparison;
-    for(const node of this.#sideHost.querySelectorAll<HTMLElement>("[data-key-mini]")){
+    const nodes=[...this.#sideHost.querySelectorAll<HTMLElement>("[data-key-mini]")];
+    const draw=(node:HTMLElement)=>{
+      const word=node.dataset.keyMini!,detail=this.#details.get(word),mini=this.#mini.get(word);
+      if(detail)node.replaceChildren(skyline(detail.a,detail.b));
+      else if(mini)node.replaceChildren(skylineCounts(mini.a,mini.b,mini.aTexts,mini.bTexts));
+    };
+    const words=nodes.map(node=>node.dataset.keyMini!).filter(word=>!this.#details.has(word)&&!this.#mini.has(word));
+    nodes.forEach(draw);
+    if(!words.length)return;
+    try{
+      const result=await this.#build.ask(()=>queryKeynessPreviews({comparison:query,words},this.#build.config));
       if(revision!==this.#listRevision)return;
-      const word=node.dataset.keyMini!;
-      try{
-        let detail=this.#details.get(word);
-        if(!detail){detail=await this.#build.ask(()=>queryKeynessWord({comparison:query,word},this.#build.config));if(revision!==this.#listRevision)return;this.#remember(word,detail);}
-        node.replaceChildren(skyline(detail.a,detail.b));
-      }catch{if(revision!==this.#listRevision)return;}
-    }
+      for(const row of result.rows){
+        this.#mini.delete(row.word);
+        this.#mini.set(row.word,{a:row.a,b:row.b,aTexts:result.aTexts,bTexts:result.bTexts});
+      }
+      while(this.#mini.size>PAGE*2)this.#mini.delete(this.#mini.keys().next().value!);
+      nodes.forEach(draw);
+    }catch{ /* A preview is optional; it never changes the comparison. */ }
   }
   /** Every text with the chosen word, as in Dispersion. */
   #texts(data:KeynessWordResult):HTMLElement{

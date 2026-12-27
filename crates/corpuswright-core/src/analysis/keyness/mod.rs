@@ -23,7 +23,7 @@ use crate::CancellationToken;
 use crate::text::tokenisation::type_key;
 use model::{Cell, Exposure};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
 
 const MIN_OCCURRENCES: u64 = 20;
@@ -120,7 +120,7 @@ impl Prepared {
         corpus: &AnalysisCorpus,
         query: &KeynessQuery,
         cancel: &CancellationToken,
-        chosen: Option<&str>,
+        chosen: Option<&BTreeSet<String>>,
     ) -> Result<Self, String> {
         let (a, na) = selected_document_mask(corpus, &query.a);
         let b = query.b.as_ref().map_or_else(
@@ -155,7 +155,7 @@ impl Prepared {
                 return Err("Key words request was cancelled.".into());
             }
             let key = type_key(&term.token, true);
-            if chosen.is_some_and(|word| key != word)
+            if chosen.is_some_and(|words| !words.contains(&key))
                 || !token_matches_class(&key, query.token_class)
             {
                 continue;
@@ -509,6 +509,84 @@ pub struct KeynessWordResult {
     pub shuffle: KeynessShuffleResult,
 }
 
+/// A single page of count-only text previews. Zero counts are implicit; the
+/// number of group texts includes them, preserving the width of each bar.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessPreviewsQuery {
+    pub comparison: KeynessQuery,
+    pub words: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessPreview {
+    pub word: String,
+    #[ts(type = "number[]")]
+    pub a: Vec<u64>,
+    #[ts(type = "number[]")]
+    pub b: Vec<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeynessPreviewsResult {
+    pub a_texts: usize,
+    pub b_texts: usize,
+    pub rows: Vec<KeynessPreview>,
+}
+
+/// Collect each requested word's nonzero counts in one traversal of the
+/// surface terms, without fitting models, collecting titles or shuffling.
+pub fn query_keyness_previews(
+    corpus: &AnalysisCorpus,
+    query: &KeynessPreviewsQuery,
+    cancel: &CancellationToken,
+) -> Result<KeynessPreviewsResult, String> {
+    if query.words.len() > 40 {
+        return Err("At most forty words can be previewed at once.".into());
+    }
+    let keys = query
+        .words
+        .iter()
+        .map(|word| type_key(word, true))
+        .collect::<BTreeSet<_>>();
+    let prepared = Prepared::prepare(corpus, &query.comparison, cancel, Some(&keys))?;
+    let a_texts = prepared.a.iter().filter(|&&first| first).count();
+    let b_texts = prepared.a.len() - a_texts;
+    let mut rows = Vec::with_capacity(prepared.words.len());
+    for word in prepared.words {
+        if cancel.is_cancelled() {
+            return Err("Key words request was cancelled.".into());
+        }
+        let mut row = KeynessPreview {
+            word: word.name,
+            a: Vec::new(),
+            b: Vec::new(),
+        };
+        for cell in word.cells {
+            if cell.count > 0 {
+                if prepared.a[cell.text] {
+                    row.a.push(cell.count);
+                } else {
+                    row.b.push(cell.count);
+                }
+            }
+        }
+        row.a.sort_unstable_by(|a, b| b.cmp(a));
+        row.b.sort_unstable_by(|a, b| b.cmp(a));
+        rows.push(row);
+    }
+    Ok(KeynessPreviewsResult {
+        a_texts,
+        b_texts,
+        rows,
+    })
+}
+
 /// Return the chosen type's text counts, subcorpus counts and expected counts, and fixed-seed histogram.
 /// Only the requested word's sparse cells are collected, with a temporary per-text count vector.
 pub fn query_keyness_word(
@@ -517,7 +595,12 @@ pub fn query_keyness_word(
     cancel: &CancellationToken,
 ) -> Result<KeynessWordResult, String> {
     let key = type_key(&query.word, true);
-    let prepared = Prepared::prepare(corpus, &query.comparison, cancel, Some(&key))?;
+    let prepared = Prepared::prepare(
+        corpus,
+        &query.comparison,
+        cancel,
+        Some(&BTreeSet::from([key.clone()])),
+    )?;
     let Some(word) = prepared.words.first() else {
         return Err("The word is not among the compared types.".into());
     };
@@ -595,6 +678,57 @@ mod tests {
             excluded_ids: vec![],
         }
     }
+    #[test]
+    fn preview_counts_match_the_chosen_word_including_zero_texts() {
+        let a = "YES yes alpha common ".repeat(8);
+        let b = "no beta common ".repeat(9);
+        let corpus = corpus_for(&[
+            ("/a/1.txt", &a),
+            ("/a/2.txt", &a),
+            ("/a/3.txt", &a),
+            ("/b/1.txt", &a),
+            ("/b/2.txt", &a),
+            ("/b/3.txt", &b),
+        ]);
+        let comparison = KeynessQuery {
+            a: select(vec![0, 1, 2]),
+            b: None,
+            token_class: FrequencyTokenClass::IncludeSingles,
+            language: Some("en".into()),
+        };
+        let cancel = CancellationToken::new();
+        let result = query_keyness_previews(
+            &corpus,
+            &KeynessPreviewsQuery {
+                comparison: comparison.clone(),
+                words: vec!["yes".into(), "common".into(), "missing".into()],
+            },
+            &cancel,
+        )
+        .unwrap();
+        assert_eq!((result.a_texts, result.b_texts), (3, 3));
+        assert_eq!(result.rows.len(), 2);
+        for row in result.rows {
+            let detail = query_keyness_word(
+                &corpus,
+                &KeynessWordQuery {
+                    comparison: comparison.clone(),
+                    word: row.word,
+                },
+                &cancel,
+            )
+            .unwrap();
+            let positive = |items: Vec<KeynessTextCount>| {
+                items
+                    .into_iter()
+                    .filter_map(|t| (t.occurrences > 0).then_some(t.occurrences))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(row.a, positive(detail.a));
+            assert_eq!(row.b, positive(detail.b));
+        }
+    }
+
     #[test]
     fn text_counts_order_and_expected_whole_corpus_counts() {
         let long = "word ".repeat(7) + &"filler ".repeat(1000);

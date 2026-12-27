@@ -353,13 +353,16 @@ export function histogram(shuffle: KeynessShuffleResult, groups: Labels, row: Ke
 }
 /** The occurrences in every text of the two groups, small enough for a list. Each bar is one text, from most to fewest. */
 export function skyline(a: readonly KeynessTextCount[], b: readonly KeynessTextCount[]): SVGSVGElement {
+  return skylineCounts(a.map(t=>t.occurrences).filter(n=>n>0),b.map(t=>t.occurrences).filter(n=>n>0),a.length,b.length);
+}
+/** Zero counts are implicit, but occupy their original share of each row. */
+export function skylineCounts(a:readonly number[],b:readonly number[],aTexts:number,bTexts:number):SVGSVGElement{
   const width=160,height=42;
-  const sorted=[a,b].map(g=>[...g].sort((p,q)=>q.occurrences-p.occurrences||q.tokens-p.tokens||p.id-q.id));
-  const max=Math.max(1,...sorted.flat().map(t=>t.occurrences));
-  const peak=sorted.map(g=>g[0]?.occurrences??0),fraction=Math.max(.16,Math.min(.84,peak[0]/(peak[0]+peak[1]||1))),mid=height*fraction;
+  const sorted=[a,b].map(g=>[...g].sort((p,q)=>q-p));
+  const peak=sorted.map(g=>g[0]??0),max=Math.max(1,...peak),fraction=Math.max(.16,Math.min(.84,peak[0]/(peak[0]+peak[1]||1))),mid=height*fraction;
   const unit=Math.min(mid*max/(peak[0]||1e-9),(height-mid)*max/(peak[1]||1e-9),height);
-  const marks=sorted.flatMap((g,s)=>g.map((t,i)=>{
-    const h=t.occurrences/max*unit,w=width/g.length;
+  const marks=sorted.flatMap((g,s)=>g.map((count,i)=>{
+    const h=count/max*unit,w=width/(s===0?aTexts:bTexts);
     return svg("rect",{class:`key-sky ${s===0?"a":"b"}`,x:i*w,y:s===0?mid-h:mid,width:Math.max(.3,w-(w>3?1:0)),height:h});
   }));
   return svg("svg",{class:"key-plot corpus-plot",viewBox:`0 0 ${width} ${height}`,"aria-hidden":"true"},...marks,line(0,mid,width,mid,"key-zero"));

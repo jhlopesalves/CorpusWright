@@ -746,6 +746,11 @@ impl Workspace {
                 &argument(args, "query")?,
                 &cancellation,
             )?),
+            "query_keyness_previews_command" => value(query_keyness_previews(
+                corpus,
+                &argument(args, "query")?,
+                &cancellation,
+            )?),
             "query_keyness_parts_command" => {
                 value(query_keyness_parts(corpus, &argument(args, "query")?)?)
             }

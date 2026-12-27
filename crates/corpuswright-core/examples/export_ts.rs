@@ -32,17 +32,18 @@ use corpuswright_core::analysis::{
     FrequencyTermItem, FrequencyTokenClass, GroupFrequencyQuery, GroupFrequencyResult,
     GroupFrequencyRow, KeynessBand, KeynessChanceResult, KeynessGroup, KeynessPartQuery,
     KeynessPartResult, KeynessPartWord, KeynessPartsGroup, KeynessPartsQuery, KeynessPartsResult,
-    KeynessPartsRow, KeynessQuery, KeynessResult, KeynessRow, KeynessShuffleResult, KeynessSide,
-    KeynessSubcorpusCount, KeynessTextCount, KeynessWordQuery, KeynessWordResult,
-    LengthHistogramBin, LexFrequencyRow, MattrWitness, MeanVocabularyGrowthPoint, NgramsBaseQuery,
-    NgramsBreakdownRow, NgramsContrastNeighbour, NgramsFieldSegment, NgramsFormRow,
-    NgramsFormsQuery, NgramsFormsResult, NgramsLineFilter, NgramsLineItem, NgramsLineSort,
-    NgramsLinesQuery, NgramsLinesResult, NgramsNeighbourKind, NgramsNeighboursQuery,
-    NgramsNeighboursResult, NgramsPairAssociation, NgramsParsedField, NgramsPlacesQuery,
-    NgramsPlacesResult, NgramsQueryForms, NgramsQuerySummary, NgramsRatePoint, NgramsRatioToFirst,
-    NgramsSegmentRole, NgramsSequenceQuery, NgramsSequenceResult, NgramsSequenceRow,
-    NgramsSequenceSort, NgramsShareInterval, NgramsSingleNeighbour, NgramsStripPart,
-    NgramsSummaryResult, NgramsTimeBin, NgramsTimeQuery, NgramsTimeResult, OverviewDistributionBin,
+    KeynessPartsRow, KeynessPreview, KeynessPreviewsQuery, KeynessPreviewsResult, KeynessQuery,
+    KeynessResult, KeynessRow, KeynessShuffleResult, KeynessSide, KeynessSubcorpusCount,
+    KeynessTextCount, KeynessWordQuery, KeynessWordResult, LengthHistogramBin, LexFrequencyRow,
+    MattrWitness, MeanVocabularyGrowthPoint, NgramsBaseQuery, NgramsBreakdownRow,
+    NgramsContrastNeighbour, NgramsFieldSegment, NgramsFormRow, NgramsFormsQuery,
+    NgramsFormsResult, NgramsLineFilter, NgramsLineItem, NgramsLineSort, NgramsLinesQuery,
+    NgramsLinesResult, NgramsNeighbourKind, NgramsNeighboursQuery, NgramsNeighboursResult,
+    NgramsPairAssociation, NgramsParsedField, NgramsPlacesQuery, NgramsPlacesResult,
+    NgramsQueryForms, NgramsQuerySummary, NgramsRatePoint, NgramsRatioToFirst, NgramsSegmentRole,
+    NgramsSequenceQuery, NgramsSequenceResult, NgramsSequenceRow, NgramsSequenceSort,
+    NgramsShareInterval, NgramsSingleNeighbour, NgramsStripPart, NgramsSummaryResult,
+    NgramsTimeBin, NgramsTimeQuery, NgramsTimeResult, OverviewDistributionBin,
     OverviewDistributionEvidencePage, OverviewDistributionEvidenceQuery,
     OverviewDistributionEvidenceRow, OverviewDistributionMetric, OverviewDistributionQuery,
     OverviewDistributionResult, OverviewDistributionScale, OverviewDistributionWitness,
@@ -1223,6 +1224,23 @@ fn main() {
         &[TypeImport {
             name: "KeynessQuery",
             file: "KeynessQuery",
+        }],
+        &[],
+    );
+    export_type::<KeynessPreviewsQuery>(
+        &out_dir,
+        &[TypeImport {
+            name: "KeynessQuery",
+            file: "KeynessQuery",
+        }],
+        &[],
+    );
+    export_type::<KeynessPreview>(&out_dir, &[], &[]);
+    export_type::<KeynessPreviewsResult>(
+        &out_dir,
+        &[TypeImport {
+            name: "KeynessPreview",
+            file: "KeynessPreview",
         }],
         &[],
     );

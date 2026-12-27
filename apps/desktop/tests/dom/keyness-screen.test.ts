@@ -37,10 +37,11 @@ const chosen=()=>host.querySelector(".key-summary h2")?.textContent;
 const asked=(command:string)=>invoke.mock.calls.filter(([name])=>name===command);
 const choose=async(label:string,value:string)=>{const control=host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;control.value=value;control.dispatchEvent(new Event("change"));await settle();};
 beforeEach(()=>{
-  invoke.mockReset().mockImplementation(async(command:string,args:{query?:{word?:string}})=>{
+  invoke.mockReset().mockImplementation(async(command:string,args:{query?:{word?:string;words?:string[]}})=>{
     if(command==="query_keyness_command")return answer;
     if(command==="query_keyness_chance_command")return {bands:[{rate:10,q95:2,q99:3}],keyWordsByChance:[0,1],shuffles:300};
     if(command==="query_keyness_word_command")return detail(args.query!.word!);
+    if(command==="query_keyness_previews_command")return {aTexts:6,bTexts:8,rows:args.query!.words!.map(word=>({word,a:[4],b:[2]}))};
     if(command==="search_concordance_command")return {rows:[{leftContext:["the"],node:"garden",rightContext:["grows"]}]};
     if(command==="cancel_keyness_command")return null;
     throw new Error(command);
@@ -317,4 +318,22 @@ it("marks both truncated tails without losing their values at either width",()=>
     highlight(plot,"wide");
     expect(plot.selected.querySelectorAll(".key-interval-continuation")).toHaveLength(2);
   }
+});
+
+it("asks for a single batch of text counts and no shuffles for the miniatures",async()=>{
+  const many=Array.from({length:45},(_,i)=>row("word"+i,100-i,3));
+  invoke.mockImplementation(async(command:string,args:{query?:{word?:string;words?:string[]}})=>{
+    if(command==="query_keyness_command")return {...answer,wordsCompared:many.length,keyWords:many.length,rows:many};
+    if(command==="query_keyness_chance_command")return {bands:[],keyWordsByChance:[],shuffles:300};
+    if(command==="query_keyness_word_command")return detail(args.query!.word!);
+    if(command==="query_keyness_previews_command")return {aTexts:6,bTexts:8,rows:args.query!.words!.map(word=>({word,a:[4,2],b:[1]}))};
+    if(command==="search_concordance_command")return {rows:[]};
+    return null;
+  });
+  open();await settle();const initial=asked("query_keyness_word_command").length;
+  click("Texts");await settle();
+  expect(asked("query_keyness_word_command")).toHaveLength(initial);
+  expect(asked("query_keyness_previews_command")).toHaveLength(1);
+  expect(asked("query_keyness_previews_command")[0]![1].query.words).toHaveLength(39);
+  expect(host.querySelectorAll(".key-mini svg")).toHaveLength(40);
 });

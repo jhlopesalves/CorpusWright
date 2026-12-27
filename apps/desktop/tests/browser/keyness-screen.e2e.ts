@@ -22,7 +22,7 @@ async function openKeyness(size:number):Promise<void>{
   await openProject(project.name,twelve);
   await buildAnalysis(true,twelve);
   for(const [command,value] of Object.entries({
-    cancel_keyness_command:null,query_keyness_command:result,query_keyness_word_command:detail,
+    cancel_keyness_command:null,query_keyness_command:result,query_keyness_word_command:detail,query_keyness_previews_command:{aTexts:6,bTexts:6,rows:result.rows.map(row=>({word:row.word,a:[5],b:[2]}))},
     query_keyness_chance_command:{bands:[{rate:10,q95:2,q99:3}],keyWordsByChance:[0,0],shuffles:300},
   })){
     const mock=await browser.tauri.mock(command);await mock.mockResolvedValue(value);
