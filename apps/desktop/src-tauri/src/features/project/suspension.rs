@@ -1,13 +1,11 @@
 //! An intentional removal must not be interpreted as a relocation by checksum.
 
-use super::{
-    ProjectSourceInventoryState, ProjectSourceRemovalResult, project_version_for_root,
-    validated_project_root,
-};
+use super::{ProjectSourceInventoryState, ProjectSourceRemovalResult};
 use corpuswright_core::preparation::exclusions::{
     StoredPreparationExclusion, load_exclusions, project_context::exclusions_file_lock,
     save_exclusions,
 };
+use corpuswright_core::project::manifest::{project_version_for_root, validated_project_root};
 use corpuswright_core::project::sources::{
     ProjectSource, load_project_source_manifest, project_source_matches_query, source_manifest_path,
 };

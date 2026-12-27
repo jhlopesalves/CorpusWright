@@ -3,6 +3,8 @@
 //! Project source IDs, manifest versions, and ordering are stable storage contracts shared by
 //! import, preparation, preview, and analysis orchestration.
 
+pub mod manifest;
+pub mod settings;
 pub mod sources;
 
 use crate::text::language::ProjectLanguage;

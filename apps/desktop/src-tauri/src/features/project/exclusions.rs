@@ -1,8 +1,4 @@
 //! Project commands for persistent original-text range decisions.
-use super::{
-    canonical_or_original, load_project_source_records, project_version_for_root,
-    save_project_exclusion_set, validated_project_root,
-};
 use crate::features::analysis::{annotation_state::AnnotationBuildState, state::AnalysisState};
 use crate::features::concordance::state::{
     ConcordanceCollocationCache, ConcordanceIndexContextState,
@@ -17,6 +13,10 @@ use corpuswright_core::preparation::exclusions::{
     resolve_exclusions,
 };
 use corpuswright_core::preparation::inspection::{PreparationExclusions, PreparationLineRange};
+use corpuswright_core::project::manifest::{
+    canonical_or_original, load_project_source_records, project_version_for_root,
+    save_project_exclusion_set, validated_project_root,
+};
 use corpuswright_core::project::sources::{
     ProjectSourceKind, load_project_source_manifest, stable_project_source_id,
 };
@@ -205,7 +205,7 @@ pub(crate) fn read_prepare_exclusions(
     bind: impl FnOnce(&Path, &[DocumentRecord], &ExtractionCache) -> Result<(), String>,
 ) -> Result<PreparationExclusionReport, String> {
     let root = validated_project_root(root_path)?;
-    let records = load_project_source_records(root_path.to_string())?.files;
+    let records = load_project_source_records(root_path)?.files;
     bind(&root, &records, cache)?;
     cache.preparation_report(cleaning_config)
 }
@@ -219,7 +219,7 @@ pub(crate) fn update_prepare_exclusions(
     on_changed: impl FnOnce(),
 ) -> Result<PreparationUpdateResult, String> {
     let root = validated_project_root(root_path)?;
-    let records = load_project_source_records(root_path.to_string())?.files;
+    let records = load_project_source_records(root_path)?.files;
     bind(&root, &records, cache)?;
     let (old_digest, new_digest, version) = {
         let version = project_version_for_root(&root)?;

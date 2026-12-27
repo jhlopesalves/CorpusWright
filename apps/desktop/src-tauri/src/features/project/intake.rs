@@ -1,5 +1,5 @@
 //! Read-only source discovery before a project is created.
-use super::{canonical_or_original, scan_source_folder};
+use corpuswright_core::project::manifest::{canonical_or_original, scan_source_folder};
 use corpuswright_core::project::sources::{ProjectSourceKind, kind_for_path};
 use corpuswright_core::support::fs;
 use serde::Serialize;
