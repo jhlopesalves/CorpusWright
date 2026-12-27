@@ -8,15 +8,17 @@ from collections import Counter,defaultdict
 import gzip
 import json
 import unicodedata
-from material import fetch
+from material import fetch, digest
 
 
 def fold(word):
     return unicodedata.normalize("NFC",word).replace("’","'").lower()
 
 
-def run(source):
-    with gzip.open(fetch(source),"rt",encoding="utf8") as f:
+def run(source,local_path=None):
+    path=fetch(source) if local_path is None else local_path
+    if digest(path)!=source["sha256"]:raise ValueError("Annotation checksum differs")
+    with gzip.open(path,"rt",encoding="utf8") as f:
         layer=json.load(f)["layer"]
     forms=layer["surface_terms"];lemmas=layer["lemma_table"]["entries"]
     counts=defaultdict(Counter)

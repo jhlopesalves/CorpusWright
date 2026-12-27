@@ -16,6 +16,11 @@ def digest(path: Path) -> str:
 
 
 def fetch(source: dict) -> Path:
+    if "local_path" in source:
+        path=Path(source["local_path"])
+        if not path.is_file() or path.stat().st_size!=source["bytes"] or digest(path)!=source["sha256"]:
+            raise ValueError("Private regenerated annotation is missing or has a different checksum")
+        return path
     path = DATA / source["path"]
     if path.exists() and digest(path) == source["sha256"]:
         return path
@@ -50,7 +55,15 @@ def prepare_ocr_release():
 
 
 def sources():
-    return json.loads((ROOT / "sources.json").read_text())["corpora"]
+    records=json.loads((ROOT / "sources.json").read_text())["corpora"]
+    override=os.getenv("CORPUSWRIGHT_BENCHMARK_ANNOTATION_ROOT")
+    if not override:return records
+    root=Path(override)
+    catalogue=json.loads((root/"candidate-catalogue.json").read_text())
+    regenerated={c["id"]:c["analysis"]["annotation"] for c in catalogue["corpora"] if c.get("analysis",{}).get("annotation")}
+    return [r|{"local_path":str((root/regenerated[r["corpus"]]["file"]).resolve()),
+                "sha256":regenerated[r["corpus"]]["sha256"],"bytes":regenerated[r["corpus"]]["bytes"]}
+            if r["kind"]=="annotation" and r["corpus"] in regenerated else r for r in records]
 
 
 def main():
