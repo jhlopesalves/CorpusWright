@@ -10,7 +10,7 @@ import numpy as np
 from scipy.stats import chi2,t
 
 from corpora import tokenised
-from reference.inference import wilson, cluster_ratio_interval
+from reference.inference import bh, wilson, cluster_ratio_interval
 from reference.measures import dp
 from material import fetch
 
@@ -52,11 +52,17 @@ def stats(result,truth):
     covered=lambda rs:sum(bool(x["row"]["low"]<=truth[x["index"]]<=x["row"]["high"]) for x in rs)
     wrong=sum(bool(x["row"]["ratio"] is not None and (x["row"]["ratio"]-1)*(truth[x["index"]]-1)<0) for x in discovered if truth[x["index"]]!=1)
     exaggeration=[abs(math.log2(x["row"]["ratio"]))-abs(math.log2(truth[x["index"]])) for x in discovered if x["row"]["ratio"] and truth[x["index"]]!=1]
+    evidence=np.array([x["row"]["evidence"] for x in rows])
+    if rows and "fittedRateA" in rows[0]["row"] and result.get("testAvailable") is not None:
+        df=min(min(result["a"]["texts"],result["b"]["texts"])-1,19)
+        pvalues=2*t.sf(np.sqrt(evidence),df) if result["testAvailable"] else np.array([])
+    else:
+        pvalues=chi2.sf(evidence,1)
     return {"tested":len(rows),"keys":len(discovered),"false":false,"true_positive":true_positive,
             "planted":actual_nonnull,"wrong_direction":wrong,"log2_exaggeration":exaggeration,
             "defined":len(intervals),"covered":covered(intervals),
             "selected_defined":len(selected_intervals),"selected_covered":covered(selected_intervals),
-            "withheld":len(rows)-len(intervals),"p_counts":[sum(chi2.sf(x["row"]["evidence"],1)<p for x in rows) for p in [.05,.01,.001]]}
+            "withheld":len(rows)-len(intervals),"p_counts":[int(np.sum(pvalues<p)) for p in [.05,.01,.001]]}
 
 
 def summarize(rows,seed):
@@ -160,22 +166,54 @@ def direction(driver,lengths,data,vocabulary,groups):
             if len(ids)>1 and len(other_ids)>1:pairs.append((name+" vs "+other_name,ids,other_ids))
     for name,a,b in pairs:
         ids=a+b
-        selected=data[:,ids]
-        active=(selected.sum(axis=1)>=20)&((selected>0).sum(axis=1)>=5)
-        ids_word=np.flatnonzero(active)
-        result=matrix(driver,lengths[ids],np.arange(len(ids))<len(a),selected[active],True)
+        # A dense JSON matrix for AMALGUM's thousands of texts can exceed
+        # memory. Fit bounded chunks, retain the entire correction family.
+        # Shrinkage is unrelated to the direction check and is not taken
+        # from individual chunks.
+        all_rows=[]
+        observed=[]
+        fitted=[]
+        comparison_available=None
+        for offset in range(0,len(vocabulary),256):
+            chunk=data[offset:offset+256,ids]
+            active=(chunk.sum(axis=1)>=20)&((chunk>0).sum(axis=1)>=5)
+            ids_word=np.flatnonzero(active)+offset
+            if not len(ids_word):continue
+            result=matrix(driver,lengths[ids],np.arange(len(ids))<len(a),chunk[active],True)
+            comparison_available=result.get("testAvailable")
+            for item in result["rows"]:
+                row,fit=item["row"],item["fitted"]
+                if not math.isclose(row["evidence"],fit["evidence"],rel_tol=1e-9,abs_tol=1e-12):
+                    raise ValueError("Diagnostic evidence differs from production")
+                if "fittedRateA" in row:
+                    for field,value in [("fittedRateA",fit["rate_a"]),("fittedRateB",fit["rate_b"])]:
+                        if not math.isclose(row[field],value,rel_tol=1e-9,abs_tol=1e-12):
+                            raise ValueError("Fitted direction differs from diagnostic")
+                    if row["directionDisagreement"] and row["isKey"]:
+                        raise ValueError("Opposed direction marked as key")
+                all_rows.append((vocabulary[ids_word[item["index"]]],row,fit))
+        evidence=np.array([r["evidence"] for _,r,_ in all_rows])
+        if comparison_available is None:
+            # The frozen B executable had the chi-square reference.
+            p=chi2.sf(evidence,1)
+        elif comparison_available:
+            p=2*t.sf(np.sqrt(evidence),min(min(len(a),len(b))-1,19))
+        else:
+            p=np.ones(len(evidence))
+        q=bh(p)
         opposite=[]
-        for item in result["rows"]:
-            row=item["row"]; fit=item["fitted"]
-            if not math.isclose(row["evidence"],fit["evidence"],rel_tol=1e-9,abs_tol=1e-12):
-                raise ValueError("Diagnostic evidence differs from production")
+        keys=0
+        for (word,row,fit),adjusted in zip(all_rows,q):
+            key=adjusted<.01 and not row.get("directionDisagreement",False)
+            if key and row["ratio"] is not None:keys+=1
             if row["ratio"] and fit["rate_a"]>0 and fit["rate_b"]>0:
                 fitted=fit["rate_a"]/fit["rate_b"]
                 if (row["ratio"]-1)*(fitted-1)<0:
-                    opposite.append({"word":vocabulary[ids_word[item["index"]]],"observed":row["ratio"],"fitted":fitted,
-                                     "low":row["low"],"high":row["high"],"key":row["isKey"]})
-        rows.append({"comparison":name,"tested":len(result["rows"]),"key_with_ratio":sum(i["row"]["isKey"] and i["row"]["ratio"] is not None for i in result["rows"]),"opposite":opposite})
-        print(name,len(result["rows"]),len(opposite),flush=True)
+                    opposite.append({"word":word,"observed":row["ratio"],"fitted":fitted,
+                                     "low":row["low"],"high":row["high"],"key":bool(key),
+                                     "would_be_key":bool(adjusted<.01)})
+        rows.append({"comparison":name,"tested":len(all_rows),"key_with_ratio":keys,"opposite":opposite})
+        print(name,len(all_rows),len(opposite),flush=True)
     return rows
 
 
@@ -226,6 +264,13 @@ def dominant(driver,lengths,data,vocabulary,groups):
     initial=matrix(driver,n,side,y)
     key={r["index"]:r["row"] for r in initial["rows"] if r["row"]["isKey"]}
     rows=[]
+    if not key:
+        # The set of retained original keys is empty for every deletion.
+        # No refit can remove a word that was never marked. This is exact,
+        # including comparisons with the test withheld by the size gate.
+        return {"groups":[an,bn],"texts":len(ids),"initial_keys":0,"max_lost":0,
+                "rows":[{"omitted":int(i),"lost":0,"out_of":0,"lost_words":[]} for i in ids],
+                "reason":"No initial keys; deletion loss is identically zero."}
     for omit in range(len(ids)):
         keep=np.arange(len(ids))!=omit
         after=matrix(driver,n[keep],side[keep],y[:,keep])
@@ -253,14 +298,18 @@ def shrink_prediction(driver,lengths,data,groups,draws,seed):
         actual=(test_data[:,:split_test].sum(axis=1)>0)&(test_data[:,split_test:].sum(axis=1)>0)
         observed=np.log2(np.maximum(test_data[:,:split_test].sum(axis=1),.5)/nt[:split_test].sum()/(np.maximum(test_data[:,split_test:].sum(axis=1),.5)/nt[split_test:].sum()))
         production=matrix(driver,n,np.arange(len(n))<split,c)
-        selected=[r for r in production["rows"] if actual[r["index"]] and r["row"]["shrunken"] is not None]
+        eligible=[r for r in production["rows"] if actual[r["index"]]]
+        selected=[r for r in eligible if r["row"]["shrunken"] is not None]
         idx=[r["index"] for r in selected]
-        if not idx:continue
+        if not idx:
+            rows.append({"draw":draw,"words":0,"withheld":len(eligible),"observed_rmse":None,
+                         "shrunken_rmse":None,"other_half_inside_parameter_interval":0,"variants":[]})
+            continue
         target=observed[idx]
         y=np.array([r["row"]["log2Ratio"] for r in selected])
         sh=np.array([r["row"]["shrunken"] for r in selected])
         lo_prod=np.array([r["row"]["shrunkenLow"] for r in selected]);hi_prod=np.array([r["row"]["shrunkenHigh"] for r in selected])
-        result={"draw":draw,"words":len(idx),"withheld":sum(actual[r["index"]] and r["row"]["shrunken"] is None for r in production["rows"]),"observed_rmse":float(np.sqrt(np.mean((y-target)**2))),"shrunken_rmse":float(np.sqrt(np.mean((sh-target)**2))),"other_half_inside_parameter_interval":int(np.sum((lo_prod<=target)&(target<=hi_prod))),"variants":[]}
+        result={"draw":draw,"words":len(idx),"withheld":len(eligible)-len(selected),"observed_rmse":float(np.sqrt(np.mean((y-target)**2))),"shrunken_rmse":float(np.sqrt(np.mean((sh-target)**2))),"other_half_inside_parameter_interval":int(np.sum((lo_prod<=target)&(target<=hi_prod))),"variants":[]}
         for pc in [.25,.5,1.]:
             log,v=observed_and_variance(c[:,:split],n[:split],c[:,split:],n[split:],pc)
             for steps in [45,90,360]:

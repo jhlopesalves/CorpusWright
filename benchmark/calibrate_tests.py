@@ -10,6 +10,7 @@ import argparse
 import json
 import math
 import time
+import tomllib
 from pathlib import Path
 
 import numpy as np
@@ -57,6 +58,7 @@ def summary(rows,seed):
 
 
 def null(driver, source, draws, partition):
+    cap=None if partition=="development" else tomllib.loads((ROOT/"part-c-selection.toml").read_text())["finite_reference"]["cap"]
     driver.load(source,fetch(source))
     catalogue=driver.command("query_document_groups_command")
     for unequal,sizes in [(False,PLAN["protocol"]["sizes_equal"]),(True,PLAN["protocol"]["sizes_unequal"])]:
@@ -75,7 +77,7 @@ def null(driver, source, draws, partition):
                 if draw<len(prior):continue
                 start=time.perf_counter()
                 result=keyness(driver,a,b,source["language"])
-                current,finite=tests([r["evidence"] for r in result["rows"]],len(a),len(b))
+                current,finite=tests([r["evidence"] for r in result["rows"]],len(a),len(b),cap)
                 m=len(current)
                 if int(current.sum())!=result["keyWords"]:
                     raise ValueError("Independent chi-square/BH does not reproduce core")
@@ -138,13 +140,13 @@ def planted(driver,source,draws,cap=None):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--partition",choices=["development","planted"],required=True)
+    p.add_argument("--partition",choices=["development","planted","held_out"],required=True)
     p.add_argument("--corpus",required=True)
     p.add_argument("--draws",type=int,required=True)
     p.add_argument("--cap",type=int)
     p.add_argument("--executable",type=Path,default=ROOT.parent/"target/release/corpuswright-benchmark")
     args=p.parse_args()
-    if args.corpus not in PLAN["development"]:raise ValueError("Development only")
+    if args.corpus not in PLAN["held_out" if args.partition=="held_out" else "development"]:raise ValueError("Wrong partition")
     with Driver(args.executable) as driver:
         source=next(s for s in sources() if s["kind"]=="package" and s["corpus"]==args.corpus)
         (planted if args.partition=="planted" else null)(

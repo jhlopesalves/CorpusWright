@@ -47,7 +47,7 @@ def write_atomic(path, body):
 def metadata(area):
     return {"schema":1,"area":area,"commit":git("rev-parse","HEAD"),
             "plan_sha256":hashlib.sha256((ROOT/"plan.toml").read_bytes()).hexdigest(),
-            "seed":PLAN["seed"],"python":platform.python_version(),"numpy":np.__version__,
+            "core_commit":os.getenv("CORPUSWRIGHT_BENCHMARK_CORE_COMMIT",git("rev-parse","HEAD")),"seed":PLAN["seed"],"python":platform.python_version(),"numpy":np.__version__,
             "scipy":scipy.__version__,"machine":platform.platform(),"logical_cpus":os.cpu_count()}
 
 
@@ -133,7 +133,12 @@ def k1_cell(driver, groups, language, size, unequal, draws, seed, raw_path):
         result=keyness(driver,a,b,language)
         terms=result["rows"]
         intervals=[r for r in terms if r["low"] is not None and r["high"] is not None]
-        p_values=chi2.sf([r["evidence"] for r in terms],1)
+        evidence=[r["evidence"] for r in terms]
+        if "testAvailable" in result:
+            from scipy.stats import t
+            p_values=2*t.sf(np.sqrt(evidence),min(min(len(a),len(b))-1,19)) if result["testAvailable"] else np.array([])
+        else:
+            p_values=chi2.sf(evidence,1)
         rows.append({"draw":index,"a":a,"b":b,"group":group["name"],
                      "eligible":len(terms),"keys":sum(r["isKey"] for r in terms),
                      "intervals":len(intervals),
