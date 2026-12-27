@@ -1,0 +1,1710 @@
+{
+  "schema": 1,
+  "area": "T3",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "2a144c9",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "cells": [
+      {
+        "language": "en",
+        "kind": "cp1252",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 0,
+          "denominator": 1651,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.003069650000270485,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.00020596150000073976,
+          "worst_tenth": 0.0007099333000951446,
+          "worst": 0.0008402109999678942
+        }
+      },
+      {
+        "language": "en",
+        "kind": "docx",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 0,
+          "denominator": 1651,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.008599077000553734,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0007486880001579266,
+          "worst_tenth": 0.0010070106000284792,
+          "worst": 0.0018072059999667545
+        }
+      },
+      {
+        "language": "en",
+        "kind": "html",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 400,
+          "denominator": 1651,
+          "estimate": 0.24227740763173833,
+          "interval": [
+            0.24198427102238354,
+            0.24242424242424243
+          ],
+          "units": 10,
+          "median": 0.24242424242424243,
+          "worst_tenth": 0.24242424242424243,
+          "worst": 0.24242424242424243
+        },
+        "ordered_wer": {
+          "numerator": 80,
+          "denominator": 250,
+          "estimate": 0.32,
+          "interval": [
+            0.32,
+            0.32
+          ],
+          "units": 10,
+          "median": 0.32,
+          "worst_tenth": 0.32,
+          "worst": 0.32
+        },
+        "seconds": 0.0031120300000111456,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0003276109999887922,
+          "worst_tenth": 0.00034919779998290326,
+          "worst": 0.00035432599997875514
+        }
+      },
+      {
+        "language": "en",
+        "kind": "pdf-artefacts",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 320,
+          "denominator": 320,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 0,
+          "denominator": 2112,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 320,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.06115973499981919,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.004169140499925561,
+          "worst_tenth": 0.013895084699902326,
+          "worst": 0.015860718000112684
+        }
+      },
+      {
+        "language": "en",
+        "kind": "pdf-columns",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 480,
+          "denominator": 480,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 0,
+          "denominator": 3270,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 480,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.14084687700028553,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.004425793999985217,
+          "worst_tenth": 0.02963453200004549,
+          "worst": 0.08011422699996729
+        }
+      },
+      {
+        "language": "en",
+        "kind": "pdf-ligature",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 330,
+          "denominator": 340,
+          "estimate": 0.9705882352941176,
+          "interval": [
+            0.9705882352941176,
+            0.9705882352941176
+          ],
+          "units": 10,
+          "median": 0.9705882352941176,
+          "worst_tenth": 0.9705882352941176,
+          "worst": 0.9705882352941176
+        },
+        "accented_recovery": {
+          "numerator": 0,
+          "denominator": 10,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "cer": {
+          "numerator": 40,
+          "denominator": 2260,
+          "estimate": 0.017699115044247787,
+          "interval": [
+            0.017699115044247787,
+            0.017699115044247787
+          ],
+          "units": 10,
+          "median": 0.017699115044247787,
+          "worst_tenth": 0.017699115044247787,
+          "worst": 0.017699115044247787
+        },
+        "ordered_wer": {
+          "numerator": 10,
+          "denominator": 340,
+          "estimate": 0.029411764705882353,
+          "interval": [
+            0.029411764705882353,
+            0.029411764705882353
+          ],
+          "units": 10,
+          "median": 0.029411764705882353,
+          "worst_tenth": 0.029411764705882353,
+          "worst": 0.029411764705882353
+        },
+        "seconds": 0.04414268799996535,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0033088689999658527,
+          "worst_tenth": 0.009674090099906607,
+          "worst": 0.010721538000098008
+        }
+      },
+      {
+        "language": "en",
+        "kind": "utf16be",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 0,
+          "denominator": 1651,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.002264628999910201,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0002243694999606305,
+          "worst_tenth": 0.00035564029981287597,
+          "worst": 0.00048824899999999616
+        }
+      },
+      {
+        "language": "en",
+        "kind": "utf16le",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 0,
+          "denominator": 1651,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.010882589999710035,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0001963469999282097,
+          "worst_tenth": 0.0036513924999553625,
+          "worst": 0.00613327299993216
+        }
+      },
+      {
+        "language": "en",
+        "kind": "utf8",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": null,
+        "cer": {
+          "numerator": 0,
+          "denominator": 1651,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.0034673739999107056,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0002101979999906689,
+          "worst_tenth": 0.0005235525999069064,
+          "worst": 0.0014530330001889524
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "cp1252",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 10,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1691,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.0020507650003764866,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0001706180000837776,
+          "worst_tenth": 0.00031361430014840145,
+          "worst": 0.00046982100002423977
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "docx",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 10,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1691,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.011511534999954165,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0007962750000842789,
+          "worst_tenth": 0.0021096584000360958,
+          "worst": 0.0035388169999350794
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "html",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 10,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 400,
+          "denominator": 1691,
+          "estimate": 0.23654642223536368,
+          "interval": [
+            0.23626698168930893,
+            0.23668639053254437
+          ],
+          "units": 10,
+          "median": 0.23668639053254437,
+          "worst_tenth": 0.23668639053254437,
+          "worst": 0.23668639053254437
+        },
+        "ordered_wer": {
+          "numerator": 80,
+          "denominator": 250,
+          "estimate": 0.32,
+          "interval": [
+            0.32,
+            0.32
+          ],
+          "units": 10,
+          "median": 0.32,
+          "worst_tenth": 0.32,
+          "worst": 0.32
+        },
+        "seconds": 0.012292817999650651,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.00035161749997314473,
+          "worst_tenth": 0.004519234399958804,
+          "worst": 0.005270288000019718
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "pdf-artefacts",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 320,
+          "denominator": 320,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 10,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 2152,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 320,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.038609603000168136,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.003399260499918455,
+          "worst_tenth": 0.006554378500072744,
+          "worst": 0.0066114070000367064
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "pdf-columns",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 480,
+          "denominator": 480,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 20,
+          "denominator": 20,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 3350,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 480,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.06869313799984411,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.003102345999991485,
+          "worst_tenth": 0.015645376200154715,
+          "worst": 0.018098301000009087
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "pdf-ligature",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 330,
+          "denominator": 340,
+          "estimate": 0.9705882352941176,
+          "interval": [
+            0.9705882352941176,
+            0.9705882352941176
+          ],
+          "units": 10,
+          "median": 0.9705882352941176,
+          "worst_tenth": 0.9705882352941176,
+          "worst": 0.9705882352941176
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 20,
+          "estimate": 0.5,
+          "interval": [
+            0.5,
+            0.5
+          ],
+          "units": 10,
+          "median": 0.5,
+          "worst_tenth": 0.5,
+          "worst": 0.5
+        },
+        "cer": {
+          "numerator": 40,
+          "denominator": 2300,
+          "estimate": 0.017391304347826087,
+          "interval": [
+            0.017391304347826087,
+            0.017391304347826087
+          ],
+          "units": 10,
+          "median": 0.017391304347826087,
+          "worst_tenth": 0.017391304347826087,
+          "worst": 0.017391304347826087
+        },
+        "ordered_wer": {
+          "numerator": 10,
+          "denominator": 340,
+          "estimate": 0.029411764705882353,
+          "interval": [
+            0.029411764705882353,
+            0.029411764705882353
+          ],
+          "units": 10,
+          "median": 0.029411764705882353,
+          "worst_tenth": 0.029411764705882353,
+          "worst": 0.029411764705882353
+        },
+        "seconds": 0.038453755999853456,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0030676584998445833,
+          "worst_tenth": 0.005376624399968931,
+          "worst": 0.008958070000062435
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "utf16be",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 10,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1691,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.007594786000026943,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.00017891100003453175,
+          "worst_tenth": 0.0008813510000209115,
+          "worst": 0.005917786999816599
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "utf16le",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 10,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1691,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.008519707000232302,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.000248100500016335,
+          "worst_tenth": 0.0011866213001212583,
+          "worst": 0.005582530000083352
+        }
+      },
+      {
+        "language": "fr",
+        "kind": "utf8",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 250,
+          "denominator": 250,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 10,
+          "denominator": 10,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1691,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 250,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.013878736000151548,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0002634745000023031,
+          "worst_tenth": 0.005514607100030843,
+          "worst": 0.006513959000130853
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "cp1252",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 260,
+          "denominator": 260,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 50,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1621,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 260,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.004013325999494555,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0002048095000191097,
+          "worst_tenth": 0.0004775096999992449,
+          "worst": 0.0023425859999406384
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "docx",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 260,
+          "denominator": 260,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 50,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1621,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 260,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.013333925000551972,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0007252330000255824,
+          "worst_tenth": 0.0029939114001081174,
+          "worst": 0.004737872000077914
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "html",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 260,
+          "denominator": 260,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 50,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 400,
+          "denominator": 1621,
+          "estimate": 0.24676125848241826,
+          "interval": [
+            0.24645717806531114,
+            0.24691358024691357
+          ],
+          "units": 10,
+          "median": 0.24691358024691357,
+          "worst_tenth": 0.24691358024691357,
+          "worst": 0.24691358024691357
+        },
+        "ordered_wer": {
+          "numerator": 80,
+          "denominator": 260,
+          "estimate": 0.3076923076923077,
+          "interval": [
+            0.3076923076923077,
+            0.3076923076923077
+          ],
+          "units": 10,
+          "median": 0.3076923076923077,
+          "worst_tenth": 0.3076923076923077,
+          "worst": 0.3076923076923077
+        },
+        "seconds": 0.013907571999425272,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.00040152250005576207,
+          "worst_tenth": 0.003998579699987203,
+          "worst": 0.005061170999852038
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "pdf-artefacts",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 330,
+          "denominator": 330,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 50,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 2082,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 330,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.04968351299999085,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0041934924998940915,
+          "worst_tenth": 0.008752167800048482,
+          "worst": 0.009559699999954319
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "pdf-columns",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 500,
+          "denominator": 500,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 100,
+          "denominator": 100,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 3210,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 500,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.04810879299975568,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0026523394999458105,
+          "worst_tenth": 0.013375150700017002,
+          "worst": 0.013798931000110315
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "pdf-ligature",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 340,
+          "denominator": 350,
+          "estimate": 0.9714285714285714,
+          "interval": [
+            0.9714285714285714,
+            0.9714285714285714
+          ],
+          "units": 10,
+          "median": 0.9714285714285714,
+          "worst_tenth": 0.9714285714285714,
+          "worst": 0.9714285714285714
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 60,
+          "estimate": 0.8333333333333334,
+          "interval": [
+            0.8333333333333334,
+            0.8333333333333334
+          ],
+          "units": 10,
+          "median": 0.8333333333333334,
+          "worst_tenth": 0.8333333333333334,
+          "worst": 0.8333333333333334
+        },
+        "cer": {
+          "numerator": 40,
+          "denominator": 2230,
+          "estimate": 0.017937219730941704,
+          "interval": [
+            0.017937219730941704,
+            0.017937219730941704
+          ],
+          "units": 10,
+          "median": 0.017937219730941704,
+          "worst_tenth": 0.017937219730941704,
+          "worst": 0.017937219730941704
+        },
+        "ordered_wer": {
+          "numerator": 10,
+          "denominator": 350,
+          "estimate": 0.02857142857142857,
+          "interval": [
+            0.02857142857142857,
+            0.02857142857142857
+          ],
+          "units": 10,
+          "median": 0.02857142857142857,
+          "worst_tenth": 0.02857142857142857,
+          "worst": 0.02857142857142857
+        },
+        "seconds": 0.04354743699991559,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0028247210000245104,
+          "worst_tenth": 0.009144026600120014,
+          "worst": 0.01102630099990165
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "utf16be",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 260,
+          "denominator": 260,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 50,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1621,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 260,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.002077323000321485,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.0002183805000868233,
+          "worst_tenth": 0.00025085090010179556,
+          "worst": 0.00032144600004357926
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "utf16le",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 260,
+          "denominator": 260,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 50,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1621,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 260,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.0023759749999499036,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.00023626200004400744,
+          "worst_tenth": 0.00030794210006206406,
+          "worst": 0.0004575319999275962
+        }
+      },
+      {
+        "language": "pt",
+        "kind": "utf8",
+        "pages": 10,
+        "errors": 0,
+        "empty": 0,
+        "recovery": {
+          "numerator": 260,
+          "denominator": 260,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "accented_recovery": {
+          "numerator": 50,
+          "denominator": 50,
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ],
+          "units": 10,
+          "median": 1.0,
+          "worst_tenth": 1.0,
+          "worst": 1.0
+        },
+        "cer": {
+          "numerator": 0,
+          "denominator": 1621,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "ordered_wer": {
+          "numerator": 0,
+          "denominator": 260,
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "units": 10,
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        },
+        "seconds": 0.00909017800017864,
+        "seconds_distribution": {
+          "units": 10,
+          "median": 0.00027200149997952394,
+          "worst_tenth": 0.0012387146000264672,
+          "worst": 0.006516113000088808
+        }
+      }
+    ],
+    "warnings": {
+      "PDF reading order is not guaranteed. Formatting may be lost.": 90,
+      "PDF backend: PDFium.": 90
+    },
+    "damaged_without_warning": {
+      "html": 30
+    }
+  }
+}

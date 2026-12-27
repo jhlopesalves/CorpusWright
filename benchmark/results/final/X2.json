@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "area": "X2",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "3541caa",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "requests": 9,
+    "native_repeat": {
+      "errors": [],
+      "float_differences": 0,
+      "maximum_absolute": 0,
+      "maximum_relative": 0
+    },
+    "thread_count": {
+      "errors": [],
+      "float_differences": 0,
+      "maximum_absolute": 0,
+      "maximum_relative": 0
+    },
+    "wasm": {
+      "errors": [],
+      "float_differences": 1485,
+      "maximum_absolute": 2.2978285940666865e-12,
+      "maximum_relative": 2.1566611537339424e-10
+    },
+    "reordered": {
+      "texts": 12,
+      "native_order": {
+        "errors": [],
+        "float_differences": 0,
+        "maximum_absolute": 0,
+        "maximum_relative": 0
+      },
+      "wasm_order": {
+        "errors": [],
+        "float_differences": 0,
+        "maximum_absolute": 0,
+        "maximum_relative": 0
+      }
+    },
+    "scope": "Public command parity using Node WebAssembly, not a real browser window. Project save/reopen not tested here."
+  }
+}

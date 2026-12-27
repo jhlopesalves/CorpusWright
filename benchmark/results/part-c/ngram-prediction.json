@@ -1,0 +1,840 @@
+{
+  "schema": 1,
+  "area": "C-M3-prediction",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "8f089869dadff69d95db631b59a91986fac55b66",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "definition": "Candidate comparisons use the frozen Part B executable and original seeds.",
+  "cells": [
+    {
+      "corpus": "british-english",
+      "partition": "development",
+      "source_sha256": "36531f41216332783956c3e541d0489e5f43282090988e3c628ba2a9dfe1c2d3",
+      "summary": [
+        {
+          "size": 2,
+          "draws": 100,
+          "old": {
+            "defined": 484,
+            "withheld": 5516,
+            "coverage": [
+              0.8016528925619835,
+              [
+                0.7685009487666035,
+                0.833728464158792
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 3,
+          "draws": 100,
+          "old": {
+            "defined": 713,
+            "withheld": 5287,
+            "coverage": [
+              0.9130434782608695,
+              [
+                0.8915654682220947,
+                0.933423960154978
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 5,
+          "draws": 100,
+          "old": {
+            "defined": 1087,
+            "withheld": 4913,
+            "coverage": [
+              0.9291628334866605,
+              [
+                0.9145218304145715,
+                0.943502964841847
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 10,
+          "draws": 100,
+          "old": {
+            "defined": 1779,
+            "withheld": 4221,
+            "coverage": [
+              0.9370432827431141,
+              [
+                0.9249858914687811,
+                0.9485501619548766
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 20,
+          "draws": 100,
+          "old": {
+            "defined": 2244,
+            "withheld": 3756,
+            "coverage": [
+              0.9385026737967914,
+              [
+                0.928860828153471,
+                0.9476746877691645
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 50,
+          "draws": 100,
+          "old": {
+            "defined": 3162,
+            "withheld": 2838,
+            "coverage": [
+              0.9332700822264389,
+              [
+                0.9249588568506495,
+                0.9413977405370882
+              ]
+            ]
+          },
+          "new": {
+            "defined": 2543,
+            "withheld": 3457,
+            "coverage": [
+              0.9524184034604798,
+              [
+                0.9451661438281594,
+                0.9596577469555287
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "corpus": "carolina",
+      "partition": "development",
+      "source_sha256": "8b575b0985f4b2103f0771c6bba84b21fb74805c1352409f5eb9077807d12ff3",
+      "summary": [
+        {
+          "size": 2,
+          "draws": 100,
+          "old": {
+            "defined": 209,
+            "withheld": 5791,
+            "coverage": [
+              0.784688995215311,
+              [
+                0.7247185325023882,
+                0.8378378378378378
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 3,
+          "draws": 100,
+          "old": {
+            "defined": 362,
+            "withheld": 5638,
+            "coverage": [
+              0.930939226519337,
+              [
+                0.9025067896935933,
+                0.9558823529411765
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 5,
+          "draws": 100,
+          "old": {
+            "defined": 538,
+            "withheld": 5462,
+            "coverage": [
+              0.9070631970260223,
+              [
+                0.882453560371517,
+                0.9297664199814987
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 10,
+          "draws": 100,
+          "old": {
+            "defined": 1002,
+            "withheld": 4998,
+            "coverage": [
+              0.9401197604790419,
+              [
+                0.9239125198961213,
+                0.9560445307830245
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 20,
+          "draws": 100,
+          "old": {
+            "defined": 1565,
+            "withheld": 4435,
+            "coverage": [
+              0.936741214057508,
+              [
+                0.923536757302388,
+                0.9495382540264856
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 50,
+          "draws": 100,
+          "old": {
+            "defined": 2087,
+            "withheld": 3913,
+            "coverage": [
+              0.9501677048394825,
+              [
+                0.9405799841624329,
+                0.9595181264789292
+              ]
+            ]
+          },
+          "new": {
+            "defined": 1469,
+            "withheld": 4531,
+            "coverage": [
+              0.9584751531654186,
+              [
+                0.9478196065120151,
+                0.9684567553394575
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "corpus": "machado",
+      "partition": "development",
+      "source_sha256": "e2a1fe2ea68ab7e1f67f0cd749b41550206e57c8f33acadbe193c68ec422d969",
+      "summary": [
+        {
+          "size": 2,
+          "draws": 100,
+          "old": {
+            "defined": 837,
+            "withheld": 5163,
+            "coverage": [
+              0.7419354838709677,
+              [
+                0.6803748242183738,
+                0.794471893089725
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 3,
+          "draws": 100,
+          "old": {
+            "defined": 1087,
+            "withheld": 4913,
+            "coverage": [
+              0.8261269549218031,
+              [
+                0.7761474202393669,
+                0.8674420555642266
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 5,
+          "draws": 100,
+          "old": {
+            "defined": 1600,
+            "withheld": 4400,
+            "coverage": [
+              0.86625,
+              [
+                0.8305952791657857,
+                0.8968465496827248
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 10,
+          "draws": 100,
+          "old": {
+            "defined": 2359,
+            "withheld": 3641,
+            "coverage": [
+              0.8469690546841883,
+              [
+                0.8222773971060948,
+                0.8714549244438593
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 20,
+          "draws": 100,
+          "old": {
+            "defined": 2890,
+            "withheld": 3110,
+            "coverage": [
+              0.916955017301038,
+              [
+                0.9047277806720501,
+                0.9285980429091131
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 50,
+          "draws": 100,
+          "old": {
+            "defined": 5420,
+            "withheld": 580,
+            "coverage": [
+              0.9160516605166051,
+              [
+                0.9073901757706366,
+                0.9244830132939439
+              ]
+            ]
+          },
+          "new": {
+            "defined": 4895,
+            "withheld": 1105,
+            "coverage": [
+              0.9356486210418795,
+              [
+                0.927720674778499,
+                0.9434270362646275
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "corpus": "amalgum",
+      "partition": "held_out",
+      "source_sha256": "6fab2c3707dd128298e82afd23f8d0f2a946df137cd4b6862f2737ade23265bd",
+      "summary": [
+        {
+          "size": 2,
+          "draws": 100,
+          "old": {
+            "defined": 94,
+            "withheld": 5906,
+            "coverage": [
+              0.776595744680851,
+              [
+                0.6842105263157895,
+                0.8586956521739131
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 3,
+          "draws": 100,
+          "old": {
+            "defined": 110,
+            "withheld": 5890,
+            "coverage": [
+              0.9181818181818182,
+              [
+                0.8611111111111112,
+                0.9652173913043478
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 5,
+          "draws": 100,
+          "old": {
+            "defined": 156,
+            "withheld": 5844,
+            "coverage": [
+              0.9487179487179487,
+              [
+                0.9109556321437919,
+                0.9810126582278481
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 10,
+          "draws": 100,
+          "old": {
+            "defined": 283,
+            "withheld": 5717,
+            "coverage": [
+              0.9646643109540636,
+              [
+                0.9413919413919414,
+                0.9835526315789473
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 20,
+          "draws": 100,
+          "old": {
+            "defined": 538,
+            "withheld": 5462,
+            "coverage": [
+              0.9739776951672863,
+              [
+                0.9606003752345216,
+                0.9860390024992247
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 50,
+          "draws": 100,
+          "old": {
+            "defined": 1180,
+            "withheld": 4820,
+            "coverage": [
+              0.9652542372881356,
+              [
+                0.9555741827326069,
+                0.9744857016880827
+              ]
+            ]
+          },
+          "new": {
+            "defined": 732,
+            "withheld": 5268,
+            "coverage": [
+              0.9713114754098361,
+              [
+                0.9569869299221357,
+                0.9836289222373806
+              ]
+            ]
+          }
+        },
+        {
+          "size": 200,
+          "draws": 100,
+          "old": {
+            "defined": 2775,
+            "withheld": 3225,
+            "coverage": [
+              0.9488288288288288,
+              [
+                0.9405938822228679,
+                0.9570159857904085
+              ]
+            ]
+          },
+          "new": {
+            "defined": 2159,
+            "withheld": 3841,
+            "coverage": [
+              0.9583140342751274,
+              [
+                0.9502068947038018,
+                0.9660709877603065
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "corpus": "oanc",
+      "partition": "held_out",
+      "source_sha256": "a85e9ab036b18b5fd7664ca2b584cc2ce2233818720815653140134573adeeec",
+      "summary": [
+        {
+          "size": 2,
+          "draws": 100,
+          "old": {
+            "defined": 240,
+            "withheld": 5760,
+            "coverage": [
+              0.7416666666666667,
+              [
+                0.6728963276934301,
+                0.8076965065502183
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 3,
+          "draws": 100,
+          "old": {
+            "defined": 331,
+            "withheld": 5669,
+            "coverage": [
+              0.8731117824773413,
+              [
+                0.8338278931750742,
+                0.9096578233343382
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 5,
+          "draws": 100,
+          "old": {
+            "defined": 487,
+            "withheld": 5513,
+            "coverage": [
+              0.9055441478439425,
+              [
+                0.8776281705449728,
+                0.9308424511815211
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 10,
+          "draws": 100,
+          "old": {
+            "defined": 997,
+            "withheld": 5003,
+            "coverage": [
+              0.9438314944834504,
+              [
+                0.9291581108829569,
+                0.9579045837231057
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 20,
+          "draws": 100,
+          "old": {
+            "defined": 1699,
+            "withheld": 4301,
+            "coverage": [
+              0.9458505002942907,
+              [
+                0.9345684697013903,
+                0.9565223773902831
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 50,
+          "draws": 100,
+          "old": {
+            "defined": 2390,
+            "withheld": 3610,
+            "coverage": [
+              0.9384937238493724,
+              [
+                0.9278388482583945,
+                0.9487394957983193
+              ]
+            ]
+          },
+          "new": {
+            "defined": 1798,
+            "withheld": 4202,
+            "coverage": [
+              0.9527252502780867,
+              [
+                0.9433078526969169,
+                0.9618689581095596
+              ]
+            ]
+          }
+        },
+        {
+          "size": 200,
+          "draws": 100,
+          "old": {
+            "defined": 3462,
+            "withheld": 2538,
+            "coverage": [
+              0.9459849797804737,
+              [
+                0.9394636115710513,
+                0.9523399368360609
+              ]
+            ]
+          },
+          "new": {
+            "defined": 2749,
+            "withheld": 3251,
+            "coverage": [
+              0.953073845034558,
+              [
+                0.945329471397538,
+                0.9605985426299719
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "corpus": "us-presidents",
+      "partition": "held_out",
+      "source_sha256": "9182850b5ff4a88a9009d1de4e9789c20148e308b959026ac86bf20f22f97fdc",
+      "summary": [
+        {
+          "size": 2,
+          "draws": 100,
+          "old": {
+            "defined": 1295,
+            "withheld": 4705,
+            "coverage": [
+              0.816988416988417,
+              [
+                0.7818929231068339,
+                0.8477200547823512
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 3,
+          "draws": 100,
+          "old": {
+            "defined": 1883,
+            "withheld": 4117,
+            "coverage": [
+              0.8783855549654807,
+              [
+                0.8554216867469879,
+                0.9000528820729773
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 5,
+          "draws": 100,
+          "old": {
+            "defined": 2826,
+            "withheld": 3174,
+            "coverage": [
+              0.9175513092710545,
+              [
+                0.9032607731727492,
+                0.9306940165888001
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 10,
+          "draws": 100,
+          "old": {
+            "defined": 4069,
+            "withheld": 1931,
+            "coverage": [
+              0.9208650774145982,
+              [
+                0.9107097045233783,
+                0.9305890423867513
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        },
+        {
+          "size": 20,
+          "draws": 100,
+          "old": {
+            "defined": 4997,
+            "withheld": 1003,
+            "coverage": [
+              0.9231538923354012,
+              [
+                0.9151160186728278,
+                0.9308959622057444
+              ]
+            ]
+          },
+          "new": {
+            "defined": 0,
+            "withheld": 6000,
+            "coverage": null
+          }
+        }
+      ]
+    }
+  ]
+}

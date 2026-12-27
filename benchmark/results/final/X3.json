@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "area": "X3",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "3541caa",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "X3-1000000": {
+      "mode": "scale",
+      "machine": {
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05
+      },
+      "target_tokens": 1000000,
+      "actual_tokens": 1000000,
+      "elapsed_seconds": 1.2274623449998217,
+      "build_seconds": 0.9975125330001902,
+      "peak_rss_bytes": 44175360
+    },
+    "X3-20000000": {
+      "mode": "scale",
+      "machine": {
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05
+      },
+      "target_tokens": 20000000,
+      "actual_tokens": 20000000,
+      "elapsed_seconds": 18.856698877000326,
+      "build_seconds": 16.197362237000107,
+      "peak_rss_bytes": 341331968
+    },
+    "X3-5000000": {
+      "mode": "scale",
+      "machine": {
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05
+      },
+      "target_tokens": 5000000,
+      "actual_tokens": 5000000,
+      "elapsed_seconds": 4.081156290000308,
+      "build_seconds": 3.4441375119999975,
+      "peak_rss_bytes": 106020864
+    },
+    "X3-50000000": {
+      "mode": "scale",
+      "machine": {
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05
+      },
+      "target_tokens": 50000000,
+      "actual_tokens": 50000000,
+      "elapsed_seconds": 71.81121968299976,
+      "build_seconds": 67.28043699,
+      "peak_rss_bytes": 821100544
+    },
+    "X3-previews": {
+      "corpus": "british-english",
+      "machine": {
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05
+      },
+      "requests": 1,
+      "preview_words": 40,
+      "shuffles": 0,
+      "selected_word_shuffles": 2000,
+      "batch_seconds": 0.010719679999965592,
+      "first_seconds": 0.03290433599977405,
+      "last_miniature_seconds": 0.04397215300014068,
+      "first_word_counts_equal": true
+    },
+    "X3-types-100000": {
+      "mode": "types",
+      "machine": {
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05
+      },
+      "compared_types": 100000,
+      "initial_seconds": 12.274273843000174,
+      "chance_seconds": 0.2585299960001066,
+      "initial_peak_rss": 349605888,
+      "peak_rss_bytes": 349605888,
+      "shuffles": 0,
+      "rejection": "Chance area unavailable: the exact shuffled ratios need 240000000 bytes; the limit is 134217728 bytes. Observed results remain available.",
+      "observed_words_compared": 100000,
+      "observed_key_words": 0
+    }
+  }
+}

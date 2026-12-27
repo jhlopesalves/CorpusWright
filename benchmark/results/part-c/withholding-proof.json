@@ -1,0 +1,20 @@
+[
+  {
+    "corpus": "british-english",
+    "comparisons": 30,
+    "all_adjusted_p_absent": true,
+    "interval_counts_unchanged": true
+  },
+  {
+    "corpus": "carolina",
+    "comparisons": 30,
+    "all_adjusted_p_absent": true,
+    "interval_counts_unchanged": true
+  },
+  {
+    "corpus": "machado",
+    "comparisons": 30,
+    "all_adjusted_p_absent": true,
+    "interval_counts_unchanged": true
+  }
+]

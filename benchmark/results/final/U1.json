@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "area": "U1",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "2a144c9",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "treebanks": {
+      "UD_English-EWT": {
+        "other": {
+          "reference": 20966,
+          "matched": 20227,
+          "predicted": 20564,
+          "matched_predicted": 20227
+        },
+        "hyphen-U+002D": {
+          "reference": 117,
+          "matched": 45,
+          "predicted": 154,
+          "matched_predicted": 45
+        },
+        "apostrophe": {
+          "reference": 325,
+          "matched": 11,
+          "predicted": 308,
+          "matched_predicted": 11
+        },
+        "abbreviation": {
+          "reference": 141,
+          "matched": 31,
+          "predicted": 138,
+          "matched_predicted": 31
+        },
+        "numeric-separator": {
+          "reference": 176,
+          "matched": 0,
+          "predicted": 2,
+          "matched_predicted": 0
+        },
+        "number": {
+          "reference": 529,
+          "matched": 290,
+          "predicted": 701,
+          "matched_predicted": 290
+        },
+        "address": {
+          "reference": 83,
+          "matched": 2,
+          "predicted": 31,
+          "matched_predicted": 2
+        }
+      },
+      "UD_French-Sequoia": {
+        "other": {
+          "reference": 7855,
+          "matched": 7345,
+          "predicted": 7373,
+          "matched_predicted": 7345
+        },
+        "number": {
+          "reference": 236,
+          "matched": 187,
+          "predicted": 277,
+          "matched_predicted": 187
+        },
+        "apostrophe": {
+          "reference": 468,
+          "matched": 1,
+          "predicted": 468,
+          "matched_predicted": 1
+        },
+        "hyphen-U+002D": {
+          "reference": 87,
+          "matched": 59,
+          "predicted": 78,
+          "matched_predicted": 59
+        },
+        "abbreviation": {
+          "reference": 13,
+          "matched": 0,
+          "predicted": 1,
+          "matched_predicted": 0
+        },
+        "numeric-separator": {
+          "reference": 34,
+          "matched": 0
+        }
+      },
+      "UD_Portuguese-Bosque": {
+        "other": {
+          "reference": 7843,
+          "matched": 7804,
+          "predicted": 7828,
+          "matched_predicted": 7804
+        },
+        "hyphen-U+002D": {
+          "reference": 84,
+          "matched": 81,
+          "predicted": 84,
+          "matched_predicted": 81
+        },
+        "number": {
+          "reference": 181,
+          "matched": 142,
+          "predicted": 214,
+          "matched_predicted": 142
+        },
+        "abbreviation": {
+          "reference": 10,
+          "matched": 2,
+          "predicted": 3,
+          "matched_predicted": 2
+        },
+        "numeric-separator": {
+          "reference": 35,
+          "matched": 0
+        },
+        "apostrophe": {
+          "reference": 2,
+          "matched": 1,
+          "predicted": 1,
+          "matched_predicted": 1
+        }
+      }
+    },
+    "typographic_hyphens": [
+      {
+        "replacement": "U+2010",
+        "texts": 522,
+        "characters_changed": 25444,
+        "baseline_tokens": 2164758,
+        "new_tokens": 2164758,
+        "baseline_types": 56602,
+        "new_types": 56602,
+        "types_lost": 0,
+        "types_added": 0,
+        "common_types_ge_5": 18576,
+        "absolute_dp_difference": {
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        }
+      },
+      {
+        "replacement": "U+2011",
+        "texts": 522,
+        "characters_changed": 25444,
+        "baseline_tokens": 2164758,
+        "new_tokens": 2164758,
+        "baseline_types": 56602,
+        "new_types": 56602,
+        "types_lost": 0,
+        "types_added": 0,
+        "common_types_ge_5": 18576,
+        "absolute_dp_difference": {
+          "median": 0.0,
+          "worst_tenth": 0.0,
+          "worst": 0.0
+        }
+      },
+      {
+        "replacement": "U+2013",
+        "texts": 522,
+        "characters_changed": 25444,
+        "baseline_tokens": 2164758,
+        "new_tokens": 2183574,
+        "baseline_types": 56602,
+        "new_types": 50498,
+        "types_lost": 6836,
+        "types_added": 732,
+        "common_types_ge_5": 17977,
+        "absolute_dp_difference": {
+          "median": 5.2553016996470525e-05,
+          "worst_tenth": 0.00305123238321665,
+          "worst": 0.29221094917941337
+        }
+      },
+      {
+        "replacement": "U+00AD",
+        "texts": 522,
+        "characters_changed": 25444,
+        "baseline_tokens": 2164758,
+        "new_tokens": 2162561,
+        "baseline_types": 56602,
+        "new_types": 58397,
+        "types_lost": 6913,
+        "types_added": 8708,
+        "common_types_ge_5": 17944,
+        "absolute_dp_difference": {
+          "median": 2.853549265763311e-05,
+          "worst_tenth": 0.00021581954177791747,
+          "worst": 0.176699797987938
+        }
+      }
+    ]
+  }
+}
