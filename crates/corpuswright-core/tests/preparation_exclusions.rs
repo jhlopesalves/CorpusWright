@@ -13,7 +13,7 @@ use corpuswright_core::preparation::inspection::{
 };
 use corpuswright_core::project::sources::stable_project_source_id;
 use corpuswright_core::sources::cache::{
-    CacheEntry, DocumentTextMode, ExtractionCache, document_text_for_record,
+    CacheEntry, DocumentTextMode, ExtractionCache, document_text_for_record, source_digest,
 };
 use corpuswright_core::sources::pdf::PdfExtractionOptions;
 use corpuswright_core::text::tokenisation::{TokenizationConfig, tokenize};
@@ -90,19 +90,22 @@ fn all_processing_routes_share_exclusions_in_each_document_format() {
         .iter()
         .find(|record| record.document_type == DocumentType::Pdf)
         .unwrap();
-    cache.insert_extracted(
-        pdf,
-        Some(PdfExtractionOptions::raw_from_record_and_cleaning_config(
-            pdf, &config,
-        )),
-        &config,
-        CacheEntry {
-            extracted_text: "PDF NOTICE\nPDF TOP\nPDF body survives.".into(),
-            warnings: vec![],
-            page_count: Some(1),
-            page_texts: Some(vec!["PDF NOTICE\nPDF TOP\nPDF body survives.".into()]),
-        },
-    );
+    cache
+        .insert_extracted_for_source(
+            pdf,
+            Some(PdfExtractionOptions::raw_from_record_and_cleaning_config(
+                pdf, &config,
+            )),
+            &config,
+            &source_digest(&pdf.source_path).unwrap(),
+            CacheEntry {
+                extracted_text: "PDF NOTICE\nPDF TOP\nPDF body survives.".into(),
+                warnings: vec![],
+                page_count: Some(1),
+                page_texts: Some(vec!["PDF NOTICE\nPDF TOP\nPDF body survives.".into()]),
+            },
+        )
+        .unwrap();
     let mut set = PreparationExclusionSet::default();
     for record in &records {
         let name = record.source_path.file_name().unwrap().to_str().unwrap();
@@ -462,19 +465,22 @@ fn changed_pdf_extraction_becomes_pending_and_applies_again_when_restored() {
         (&normal, "notice\nbody"),
         (&alternate, "different extraction\nbody"),
     ] {
-        cache.insert_extracted(
-            record,
-            Some(PdfExtractionOptions::raw_from_record_and_cleaning_config(
-                record, config,
-            )),
-            config,
-            CacheEntry {
-                extracted_text: text.into(),
-                warnings: vec![],
-                page_count: Some(1),
-                page_texts: Some(vec![text.into()]),
-            },
-        );
+        cache
+            .insert_extracted_for_source(
+                record,
+                Some(PdfExtractionOptions::raw_from_record_and_cleaning_config(
+                    record, config,
+                )),
+                config,
+                &source_digest(&record.source_path).unwrap(),
+                CacheEntry {
+                    extracted_text: text.into(),
+                    warnings: vec![],
+                    page_count: Some(1),
+                    page_texts: Some(vec![text.into()]),
+                },
+            )
+            .unwrap();
     }
     let mut set = PreparationExclusionSet::default();
     set.replace(

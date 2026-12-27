@@ -11,7 +11,6 @@ use crate::sources::cache::{
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::SystemTime;
 
 /// Serialises file updates and applicability refreshes in this process. Readers
 /// take a snapshot; they do not retain this lock during document processing.
@@ -27,8 +26,7 @@ pub type ProjectSourceReader =
 
 #[derive(Clone, PartialEq, Eq)]
 struct SourceStamp {
-    size: u64,
-    modified: Option<SystemTime>,
+    sha256: String,
 }
 
 struct CachedResolution {
@@ -97,12 +95,9 @@ impl ProjectPreparation {
         self.records
             .iter()
             .map(|record| {
-                std::fs::metadata(&record.source_path)
+                crate::sources::cache::source_digest(&record.source_path)
                     .ok()
-                    .map(|metadata| SourceStamp {
-                        size: metadata.len(),
-                        modified: metadata.modified().ok(),
-                    })
+                    .map(|sha256| SourceStamp { sha256 })
             })
             .collect()
     }

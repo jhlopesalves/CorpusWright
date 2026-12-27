@@ -28,8 +28,7 @@ impl PdfIntakeState {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct PdfPageRangeCacheKey {
     pub(crate) source_path: PathBuf,
-    pub(crate) size_bytes: u64,
-    pub(crate) modified_time_secs: Option<u64>,
+    pub(crate) source_sha256: String,
     pub(crate) start_page_index: usize,
     pub(crate) page_count: usize,
     pub(crate) max_chars_per_page: Option<usize>,
