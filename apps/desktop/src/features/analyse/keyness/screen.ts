@@ -109,7 +109,7 @@ export class KeynessPage {
     this.#ratioField=picker("Ratio",[["observed","observed"],["shrunken","shrunken"]] as const,this.#kind,kind=>{this.#kind=kind;this.#announce();this.#render();});
     this.#rateField=picker("Rate",RATE_CHOICES,this.#rate,choice=>{this.#rate=choice;if(choice==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";this.#announce();this.#render();});
     this.#save=button("key-link","Save SVG",()=>{
-      const plot=this.#plot, title=`${this.#name(this.#aId)} against ${this.#name(this.#bId)}`,caption=this.#caption.textContent??"";
+      const plot=this.#plot, title=`${this.#name(this.#aId)} against ${this.#name(this.#bId)}${this.#view==="estimates"?(this.#kind==="observed"?": observed ratios":": shrunken ratios"):""}`,caption=this.#caption.textContent??"";
       if(plot)void saveFigure("Key words: "+this.#view,()=>{
         // A file has all the names and no chosen word.
         highlight(plot,null);
@@ -404,6 +404,7 @@ export class KeynessPage {
     const summary=html("div",{class:"key-summary"},html("h2",{class:s},row.word),
       html("p",{},`${count(first,true)}, ${count(second,false)}.`),
       absent(row)?null:s==="neutral"?html("p",{},"The rates are equal. ",html("small",{},`95% interval: ${interval(row)}.`)):html("p",{},html("b",{class:s},`${ratio(row)} times`),` more frequent in ${names[s]}. `,html("small",{},`95% interval: ${interval(row)}.`)));
+    if(this.#view==="estimates"&&this.#kind==="shrunken")summary.append(html("p",{},`Shrunken ratio (${names.a} / ${names.b}): ${Number((2**row.shrunken).toPrecision(6))}. `,html("small",{},`Interval: ${Number((2**row.shrunkenLow).toPrecision(6))} to ${Number((2**row.shrunkenHigh).toPrecision(6))}.`)));
     this.#detail.append(summary);
     if(!data){this.#detail.append(html("p",{role:"status"},this.#message||"Loading the texts"));return;}
     this.#detail.append(this.#texts(data));

@@ -41,7 +41,8 @@ export const absent = (row: KeynessRow): boolean => {
 export const side = (row: KeynessRow): "a" | "b" | "neutral" => relation(row).side;
 export const interval = (row: KeynessRow): string => {
   if (row.low === null || row.high === null) return "";
-  return side(row) !== "b" ? `${rate(row.low)} to ${rate(row.high)}` : `${rate(1 / row.high)} to ${rate(1 / row.low)}`;
+  const bound=(value:number)=>value>0&&value<.1?String(Number(value.toPrecision(6))):rate(value);
+  return side(row) !== "b" ? `${bound(row.low)} to ${bound(row.high)}` : `${bound(1 / row.high)} to ${bound(1 / row.low)}`;
 };
 export const ratio = (row: KeynessRow): string => absent(row) ? "only here" : times(row.log2Ratio);
 export const CAPTIONS = {
@@ -60,6 +61,26 @@ type Labels = readonly [string, string];
 const inSentence = (name: string): string => name === "The other texts" ? "the other texts" : name;
 const line = (x1: number, y1: number, x2: number, y2: number, cls = "key-grid"): SVGElement =>
   svg("line", { x1, y1, x2, y2, class: cls });
+/** A truncated interval keeps its full range in text and points out of the plot. */
+function clippedInterval(
+  low: number, high: number, position: (logRatio:number)=>number, min:number, max:number,
+  fixed:number, vertical:boolean, direction:string, description:string,
+): SVGElement {
+  const clamp=(value:number)=>Math.max(min,Math.min(max,value));
+  const bounds=[position(low),position(high)],ends=bounds.map(clamp);
+  const coords=(value:number,offset=0):[number,number]=>vertical?[fixed+offset,value]:[value,fixed+offset];
+  const [x1,y1]=coords(ends[0]),[x2,y2]=coords(ends[1]);
+  const group=svg("g",{class:`key-interval ${direction}`,"data-y1":y1,"data-y2":y2,role:"img","aria-label":description},
+    svg("title",{},description),line(x1,y1,x2,y2,"key-interval-line"));
+  bounds.forEach((value,index)=>{
+    const end=ends[index];
+    if(value===end)return;
+    const inside=end+(value<min?6:-6);
+    const [ax,ay]=coords(inside,-4),[bx,by]=coords(end),[cx,cy]=coords(inside,4);
+    group.append(svg("path",{class:"key-interval-continuation",d:`M${ax} ${ay} L${bx} ${by} L${cx} ${cy}`,fill:"none"}));
+  });
+  return group;
+}
 const label = (x: number, y: number, text: string, anchor = "middle", cls = "key-axis"): SVGElement =>
   svg("text", { x, y, "text-anchor": anchor, class: cls }, text);
 const measure = (word: string, size: number): number => {
@@ -185,13 +206,13 @@ export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: 
   }
   dots(points,marks,result,groups,choice);
   const written = names(points, marks, left, right + (narrow ? 2 : 12), top, bottom, 17);
-  const plot=frame(width, height, marks, points, "Ratio of each word by its occurrences, over the ratios that chance gives");
+  const plot=frame(width, height, marks, points, kind==="observed"?"Observed ratio of each word by its occurrences, over the ratios that chance gives":"Shrunken ratio of each word by its occurrences");
   plot.names = written;
   plot.interval=(p: Point): SVGElement | null => {
     const row = p.row;
     if (kind === "observed" && (row.low === null || row.high === null)) return null;
     const low = kind === "observed" ? Math.log2(row.low!) : row.shrunkenLow, high = kind === "observed" ? Math.log2(row.high!) : row.shrunkenHigh;
-    return line(p.x, clampY(low), p.x, clampY(high), `key-interval ${side(row)}`);
+    return clippedInterval(low,high,y,upper,lower,p.x,true,side(row),`${kind==="observed"?"Observed":"Shrunken"} interval: ${kind==="observed"?row.low:2**low} to ${kind==="observed"?row.high:2**high} (${groups[0]} / ${groups[1]})`);
   };
   return plot;
 }
@@ -260,8 +281,8 @@ export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labe
   const plot=frame(width,height,marks,points,"Key words by ratio");
   plot.interval=point=>{
     const {low,high}=point.row;if(low===null||high===null)return null;
-    const place=(v:number)=>Math.max(4,Math.min(axis-4,mid-Math.log2(v)*step));
-    return tall?line(4,place(low),4,place(high),`key-interval ${side(point.row)}`):line(place(low),height-34,place(high),height-34,`key-interval ${side(point.row)}`);
+    const place=(logRatio:number)=>mid-logRatio*step;
+    return clippedInterval(Math.log2(low),Math.log2(high),place,4,axis-4,tall?4:height-34,tall,side(point.row),`Observed interval: ${low} to ${high} (${groups[0]} / ${groups[1]})`);
   };return plot;
 }
 
@@ -281,7 +302,7 @@ export function highlight(plot: KeyPlot, word: string | null): void {
   const before=ring[1].getAttribute("text-anchor")==="end",from=Number(ring[1].getAttribute("x"))-(before?wide:0);
   const iv=plot.interval?.(point);
   const taken=[[from-4,y-size*.65,from+wide+4,y+size*.5],[x-10,y-10,x+10,y+10]];
-  if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);const ends=[Number(iv.getAttribute("y1")),Number(iv.getAttribute("y2"))];taken.push([x-3,Math.min(...ends),x+3,Math.max(...ends)]);}
+  if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);const ends=[Number(iv.getAttribute("data-y1")),Number(iv.getAttribute("data-y2"))];taken.push([x-3,Math.min(...ends),x+3,Math.max(...ends)]);}
   // The names in the way of the chosen one give it their place.
   for(const {word:other,box,node} of plot.names)if(other===word||taken.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))node.setAttribute("visibility","hidden");
   if(plot.reference)plot.selected.append(line(plot.reference[0],y,x,y,"key-guide"),line(x,y,x,plot.reference[1],"key-guide"));

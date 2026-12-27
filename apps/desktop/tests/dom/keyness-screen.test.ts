@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { KeynessPage } from "../../src/features/analyse/keyness/screen";
-import { relation } from "../../src/features/analyse/keyness/figures";
+import { estimatePlot, highlight, relation, wordsPlot } from "../../src/features/analyse/keyness/figures";
 import { WHOLE_CORPUS, type Scope, type Subcorpus } from "../../src/features/analyse/scope/choice";
 import type { KeynessResult, KeynessWordResult } from "../../src/features/analyse/ipc";
 import type { KeynessRow } from "../../src/generated/KeynessRow";
@@ -299,4 +299,22 @@ it("selects the genuinely nearest point and reaches grey words with the keyboard
   expect(chosen()).toBe("near");
   host.querySelector<SVGSVGElement>(".key-plot-host svg")!.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));await settle();
   expect(chosen()).toBe("grey");
+});
+
+it("marks both truncated tails without losing their values at either width",()=>{
+  const wide={...row("wide",100,1),low:0.0001,high:10000,shrunken:0.5,shrunkenLow:-12,shrunkenHigh:12};
+  const result={...answer,rows:[wide]};
+  for(const width of [390,1440]){
+    for(const kind of ["observed","shrunken"] as const){
+      const plot=estimatePlot(result,[wide],null,kind,["Reports","Letters"],"none",width,500);
+      highlight(plot,"wide");
+      expect(plot.selected.querySelectorAll(".key-interval-continuation")).toHaveLength(2);
+      expect(plot.selected.querySelector(".key-interval title")?.textContent).toContain(kind==="observed"?"0.0001 to 10000":"0.000244140625 to 4096");
+      expect(plot.element.getAttribute("aria-label")?.toLowerCase()).toContain(kind);
+      if(kind==="shrunken")expect(plot.element.getAttribute("aria-label")).not.toContain("chance");
+    }
+    const plot=wordsPlot(result,[wide],["Reports","Letters"],"none",width,600,width<760);
+    highlight(plot,"wide");
+    expect(plot.selected.querySelectorAll(".key-interval-continuation")).toHaveLength(2);
+  }
 });
