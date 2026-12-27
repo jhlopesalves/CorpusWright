@@ -276,6 +276,31 @@ pub(super) fn adjust(p: &[f64]) -> Vec<f64> {
     q
 }
 
+/// Return the fitted group rates from the same maximising alternative.
+/// The likelihood and dispersion grid are unchanged.
+pub(super) fn fitted_rates(
+    baseline: &Baseline,
+    exposures: [&Exposure<'_>; 2],
+    cells: [&[Cell]; 2],
+    counts: [u64; 2],
+) -> (f64, f64, f64, f64) {
+    let mut best = (f64::NEG_INFINITY, 0.0, 0.0, 0.0);
+    for (i, alpha) in alpha_grid().into_iter().enumerate() {
+        let (likelihood_a, rate_a) = rate_fit(exposures[0], cells[0], counts[0], alpha);
+        let (likelihood_b, rate_b) = rate_fit(exposures[1], cells[1], counts[1], alpha);
+        let likelihood = baseline.constants[i] + likelihood_a + likelihood_b;
+        if likelihood > best.0 {
+            best = (likelihood, rate_a, rate_b, alpha);
+        }
+    }
+    (
+        (2.0 * (best.0 - baseline.null)).max(0.0),
+        best.1,
+        best.2,
+        best.3,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -389,29 +414,4 @@ mod tests {
             assert!((x - y).abs() < 1e-14);
         }
     }
-}
-
-/// Return the fitted group rates from the same maximising alternative.
-/// The likelihood and dispersion grid are unchanged.
-pub(super) fn fitted_rates(
-    baseline: &Baseline,
-    exposures: [&Exposure<'_>; 2],
-    cells: [&[Cell]; 2],
-    counts: [u64; 2],
-) -> (f64, f64, f64, f64) {
-    let mut best = (f64::NEG_INFINITY, 0.0, 0.0, 0.0);
-    for (i, alpha) in alpha_grid().into_iter().enumerate() {
-        let (likelihood_a, rate_a) = rate_fit(exposures[0], cells[0], counts[0], alpha);
-        let (likelihood_b, rate_b) = rate_fit(exposures[1], cells[1], counts[1], alpha);
-        let likelihood = baseline.constants[i] + likelihood_a + likelihood_b;
-        if likelihood > best.0 {
-            best = (likelihood, rate_a, rate_b, alpha);
-        }
-    }
-    (
-        (2.0 * (best.0 - baseline.null)).max(0.0),
-        best.1,
-        best.2,
-        best.3,
-    )
 }
