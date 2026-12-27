@@ -16,9 +16,8 @@ pub struct RateInterval {
 
 /// Computes rate per million tokens and its logarithmic 95% interval over `base_docs`.
 ///
-/// `by_doc` supplies `(doc_count, doc_tokens)` for every document in the base with `doc_count > 0`,
-/// or for all base documents. `base_tokens_sum` and `base_doc_count` cover the full base, including
-/// zero-count documents.
+/// The iterator must contain every text in the base, including zero-count texts.
+/// A mismatch against the supplied count, exposure or number of texts withholds the interval.
 pub fn rate_and_interval(
     total_count: u64,
     base_tokens_sum: u64,
@@ -43,8 +42,16 @@ pub fn rate_and_interval(
             high_per_million: None,
         };
     }
-    let variance = log_rate_variance(total_count, base_tokens_sum, base_doc_count, all_base_docs)
-        .expect("positive count and exposure, at least two documents");
+    let Some(variance) =
+        log_rate_variance(total_count, base_tokens_sum, base_doc_count, all_base_docs)
+            .filter(|variance| *variance > 0.0 && variance.is_finite())
+    else {
+        return RateInterval {
+            rate_per_million,
+            low_per_million: None,
+            high_per_million: None,
+        };
+    };
     let factor = (Z_95 * variance.sqrt()).exp();
     RateInterval {
         rate_per_million,
@@ -66,9 +73,16 @@ pub(crate) fn log_rate_variance(
     let k = total_count as f64;
     let r = k / base_tokens_sum as f64;
     let mut sum_sq = 0.0f64;
+    let (mut texts, mut counts, mut tokens) = (0usize, 0u64, 0u64);
     for (kd, td) in all_base_docs {
+        texts = texts.checked_add(1)?;
+        counts = counts.checked_add(kd)?;
+        tokens = tokens.checked_add(td)?;
         let e = (kd as f64 - r * td as f64) / k;
         sum_sq += e * e;
+    }
+    if texts != base_doc_count || counts != total_count || tokens != base_tokens_sum {
+        return None;
     }
     let n = base_doc_count as f64;
     Some(sum_sq * n / (n - 1.0))
@@ -81,7 +95,8 @@ pub struct RatioInterval {
     pub high: Option<f64>,
 }
 
-/// Computes the paired text-by-text ratio of rate 1 to rate 0 and its logarithmic 95% interval.
+/// Ratio of rate 1 to rate 0 and its logarithmic 95% interval.
+/// Identical bases are paired, disjoint bases independent; partial overlap is withheld.
 ///
 /// Each item yielded by `docs` represents one text in the union of both bases:
 /// `(in_base_1, count_1, in_base_0, count_0, doc_tokens)`.
@@ -103,13 +118,15 @@ pub fn paired_ratio_and_interval(
     let r0 = k0 / t0;
     let ratio = r1 / r0;
 
-    let mut n = 0usize;
-    let mut sum_sq = 0.0f64;
+    let (mut n1, mut n0, mut shared) = (0usize, 0usize, 0usize);
+    let (mut sq1, mut sq0, mut paired_sq) = (0.0f64, 0.0f64, 0.0f64);
     for (in_1, kd1, in_0, kd0, td) in docs {
         if !in_1 && !in_0 {
             continue;
         }
-        n += 1;
+        n1 += usize::from(in_1);
+        n0 += usize::from(in_0);
+        shared += usize::from(in_1 && in_0);
         let td_f = td as f64;
         let e1 = if in_1 {
             (kd1 as f64 - r1 * td_f) / k1
@@ -121,18 +138,26 @@ pub fn paired_ratio_and_interval(
         } else {
             0.0
         };
-        let diff = e1 - e0;
-        sum_sq += diff * diff;
+        sq1 += e1 * e1;
+        sq0 += e0 * e0;
+        paired_sq += (e1 - e0).powi(2);
     }
-    if n < 2 {
+    let corrected = |ss, n: usize| ss * n as f64 / (n - 1) as f64;
+    let variance = if n1 >= 2 && n0 >= 2 && shared == n1 && shared == n0 {
+        Some(corrected(paired_sq, n1))
+    } else if n1 >= 2 && n0 >= 2 && shared == 0 {
+        Some(corrected(sq1, n1) + corrected(sq0, n0))
+    } else {
+        None
+    };
+    let Some(variance) = variance.filter(|v| *v > 0.0 && v.is_finite()) else {
         return Some(RatioInterval {
             ratio,
             low: None,
             high: None,
         });
-    }
-    let n_f = n as f64;
-    let factor = (Z_95 * (sum_sq * n_f / (n_f - 1.0)).sqrt()).exp();
+    };
+    let factor = (Z_95 * variance.sqrt()).exp();
     Some(RatioInterval {
         ratio,
         low: Some(ratio / factor),
@@ -267,6 +292,27 @@ mod tests {
     }
 
     #[test]
+    fn rate_interval_rejects_an_incomplete_or_inconsistent_base() {
+        // The second text has no occurrences but contributes exposure.
+        let omitted_zero = rate_and_interval(2, 200, 2, [(2, 100)].into_iter());
+        assert_eq!(
+            (omitted_zero.low_per_million, omitted_zero.high_per_million),
+            (None, None)
+        );
+        let inconsistent_count = rate_and_interval(3, 200, 2, [(2, 100), (0, 100)].into_iter());
+        assert_eq!(
+            (
+                inconsistent_count.low_per_million,
+                inconsistent_count.high_per_million
+            ),
+            (None, None)
+        );
+        let complete = rate_and_interval(2, 200, 2, [(2, 100), (0, 100)].into_iter());
+        assert!(complete.low_per_million.is_some());
+        assert!(complete.high_per_million.is_some());
+    }
+
+    #[test]
     fn zero_count_and_single_text_have_no_interval() {
         let zero = rate_and_interval(0, 2000, 2, [(0, 1000), (0, 1000)].into_iter());
         assert_eq!(zero.rate_per_million, 0.0);
@@ -293,12 +339,65 @@ mod tests {
         )
         .unwrap();
         assert_close(ratio.ratio, 0.5, 1e-12);
-        assert_close(ratio.low.unwrap(), 0.5, 1e-12);
-        assert_close(ratio.high.unwrap(), 0.5, 1e-12);
-        let (share, lo, hi) = share_from_ratio(&ratio).unwrap();
-        assert_close(share, 2.0 / 3.0, 1e-12);
-        assert_close(lo, 2.0 / 3.0, 1e-12);
-        assert_close(hi, 2.0 / 3.0, 1e-12);
+        // A zero estimated variance does not support a point interval.
+        assert_eq!(ratio.low, None);
+        assert_eq!(ratio.high, None);
+        assert!(share_from_ratio(&ratio).is_none());
+    }
+
+    #[test]
+    fn disjoint_and_partly_shared_bases_need_separate_intervals() {
+        let one_each = paired_ratio_and_interval(
+            10,
+            100,
+            5,
+            100,
+            [(true, 10, false, 0, 100), (false, 0, true, 5, 100)].into_iter(),
+        )
+        .unwrap();
+        assert_close(one_each.ratio, 2.0, 1e-12);
+        assert_eq!((one_each.low, one_each.high), (None, None));
+
+        // Each side contains two 100-token texts. The two independent
+        // log-rate variances are 0.25; add them, rather than pairing texts.
+        let disjoint = paired_ratio_and_interval(
+            8,
+            200,
+            4,
+            200,
+            [
+                (true, 2, false, 0, 100),
+                (true, 6, false, 0, 100),
+                (false, 0, true, 1, 100),
+                (false, 0, true, 3, 100),
+            ]
+            .into_iter(),
+        )
+        .unwrap();
+        let factor = (1.96_f64 * 0.5_f64.sqrt()).exp();
+        assert_close(disjoint.ratio, 2.0, 1e-12);
+        assert_close(disjoint.low.unwrap(), 2.0 / factor, 1e-12);
+        assert_close(disjoint.high.unwrap(), 2.0 * factor, 1e-12);
+
+        let partial = paired_ratio_and_interval(
+            8,
+            200,
+            4,
+            200,
+            [
+                (true, 2, false, 0, 100),
+                (true, 6, true, 1, 100),
+                (false, 0, true, 3, 100),
+            ]
+            .into_iter(),
+        )
+        .unwrap();
+        assert_eq!((partial.low, partial.high), (None, None));
+        let constant = rate_and_interval(8, 200, 2, [(4, 100), (4, 100)].into_iter());
+        assert_eq!(
+            (constant.low_per_million, constant.high_per_million),
+            (None, None)
+        );
     }
 
     #[test]

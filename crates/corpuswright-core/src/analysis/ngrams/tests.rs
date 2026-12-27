@@ -374,7 +374,9 @@ fn different_scope_bases_suppress_two_query_share_sentence() {
     assert!(sum.share_of_first.is_none());
     assert_eq!(sum.queries[0].stats.count, 2);
     assert_eq!(sum.queries[1].stats.count, 1);
-    assert!(!sum.queries[1].ratio_to_first.as_ref().unwrap().same_base);
+    let ratio = sum.queries[1].ratio_to_first.as_ref().unwrap();
+    assert!(!ratio.same_base);
+    assert_eq!((ratio.low, ratio.high), (None, None));
 }
 
 #[test]
