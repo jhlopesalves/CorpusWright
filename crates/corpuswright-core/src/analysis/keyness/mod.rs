@@ -304,6 +304,14 @@ fn side_summary(cells: &[Cell], lengths: &[f64], count: u64, tokens: u64) -> Key
 
 const MIN_INTERVAL_TEXTS: usize = 5;
 
+/// The reserved AMALGUM split at five texts versus the rest failed the
+/// frozen coverage criterion. Withhold the regime below the next tested
+/// size rather than choosing a new interval on the reserved texts.
+fn ratio_interval_available(a: usize, b: usize) -> bool {
+    let (smaller, larger) = (a.min(b), a.max(b));
+    smaller >= MIN_INTERVAL_TEXTS && !(smaller < 10 && larger >= 3 * smaller)
+}
+
 fn interval_rate(cells: &[Cell], lengths: &[f64]) -> Option<parts::Rate> {
     if lengths.len() < MIN_INTERVAL_TEXTS {
         return None;
@@ -336,7 +344,9 @@ fn row(
     lang: StopwordLanguage,
 ) -> (KeynessRow, Option<shrink::Estimate>) {
     let (a, b, ca, cb) = split.partition(word);
-    let rates = interval_rate(&a, &split.a_lengths).zip(interval_rate(&b, &split.b_lengths));
+    let rates = ratio_interval_available(split.a.texts, split.b.texts)
+        .then(|| interval_rate(&a, &split.a_lengths).zip(interval_rate(&b, &split.b_lengths)))
+        .flatten();
     let interval = rates.as_ref().and_then(|(a, b)| parts::compare(a, b));
     let (evidence, fitted_rate_a, fitted_rate_b, _) = split.fit(word, &a, &b, ca, cb);
     let log2 = plot_ratio(ca, cb, split.a.tokens, split.b.tokens);
@@ -785,6 +795,14 @@ mod tests {
             excluded_ids: vec![],
         }
     }
+    #[test]
+    fn failed_unequal_held_out_regime_is_withheld() {
+        assert!(ratio_interval_available(5, 5));
+        assert!(!ratio_interval_available(5, 15));
+        assert!(!ratio_interval_available(30, 9));
+        assert!(ratio_interval_available(10, 40));
+    }
+
     #[test]
     fn calibrated_ratio_interval_and_shrinkage_share_availability() {
         let lengths = vec![100.; 10];

@@ -295,7 +295,7 @@ export class KeynessPage {
       }else if(this.#view==="texts"){this.#sideHost.append(this.#list());this.#caption.textContent=CAPTIONS.texts;void this.#previews();}
       else this.#caption.textContent=`${CAPTIONS.words} ${whole(this.#plot.points.length)} of ${whole(r.keyWords)} key words, those with most evidence.`;
     }
-    if(rows.some(r=>r.ratio!==null&&r.low===null))this.#caption.textContent+=" Intervals require five texts on each side, nonzero variation and occurrences not confined to one text.";
+    if(rows.some(r=>r.ratio!==null&&r.low===null))this.#caption.textContent+=" Intervals require five texts on each side, or ten on the smaller side when the larger has at least three times as many. Zero variation and occurrences confined to one text also give no interval.";
     if(this.#chanceMessage)this.#caption.textContent+=` ${this.#chanceMessage}`;
     const hidden=Math.max(0,r.keyWords-this.#keys().length);
     if(hidden)this.#caption.textContent+=` ${whole(hidden)} key words hidden.`;
