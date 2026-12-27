@@ -245,7 +245,7 @@ def main():
             print(json.dumps(result,indent=2,ensure_ascii=False))
             if a.quick:
                 actual=[{"fixture":case["fixture"],**{k:v for k,v in check.items() if k!="equal"}} for case in result["cases"] for check in case["checks"] if not check["equal"]]
-                known=json.loads((ROOT/"known-exact-failures.json").read_text())["synthetic"]
+                known=json.loads((ROOT/"known-exact-failures.json").read_text())["synthetic_current"]
                 if actual!=known:
                     raise SystemExit("Exact-measure regression: observed discrepancy set differs from the recorded baseline.")
                 print("Known exact discrepancies:",len(actual))

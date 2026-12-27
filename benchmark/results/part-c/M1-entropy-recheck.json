@@ -1,0 +1,700 @@
+{
+  "schema": 1,
+  "area": "M1 entropy recheck",
+  "commit": "0cb9b264039e8849180809f6362bc29a2501829b",
+  "plan_sha256": "e88284aee964b93fd1ef83f0ddd24d9c3bd151fdae2b58f58fc5aa567394eda7",
+  "core_commit": "0cb9b264039e8849180809f6362bc29a2501829b",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "prior_source": "benchmark/results/final/M1.json",
+    "prior_source_sha256": "c0847fec8a10b48256d79509c787d63855511e67f5be4b9bfbc6252c97b5803b",
+    "prior_synthetic_checks": 106,
+    "prior_synthetic_failures": 1,
+    "synthetic": {
+      "cases": [
+        {
+          "fixture": 0,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 0.0,
+              "expected": -0.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "a frequency",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "a range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "a DP",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "a relative rate",
+              "actual": 1000000.0,
+              "expected": 1000000.0,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 1",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 1",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 1,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 4,
+              "expected": 4,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 0,
+              "expected": 0,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.25,
+              "expected": 0.25,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 1.5,
+              "expected": 1.5,
+              "equal": true
+            },
+            {
+              "measure": "growth 2",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.25,
+              "expected": 0.25,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.25,
+              "expected": 0.25,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 2",
+              "actual": 0.25,
+              "expected": 0.25,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 2",
+              "actual": 0.28125,
+              "expected": 0.28125,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 2,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 1",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 1",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 3,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 240,
+              "expected": 240,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 0,
+              "expected": 0,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 2",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": 0.010000000000000002,
+              "expected": 0.01,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 120,
+              "expected": 120,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.5,
+              "expected": 0.5,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 120,
+              "expected": 120,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.5,
+              "expected": 0.5,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 120",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 120",
+              "actual": 0.03634248945505428,
+              "expected": 0.03634248945505837,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 4,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 710,
+              "expected": 710,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 4,
+              "expected": 4,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 0,
+              "expected": 0,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.005633802816901401,
+              "expected": 0.005633802816901409,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.9933235093048869,
+              "expected": 1.993323509304887,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 2",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 3",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 4",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 5",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": 0.04000000000000002,
+              "expected": 0.04,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": 3.7920997920997923,
+              "expected": 3.7920997920997923,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 204,
+              "expected": 204,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.041176470588235314,
+              "expected": 0.041176470588235314,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 287323.94366197183,
+              "expected": 287323.94366197183,
+              "equal": true
+            },
+            {
+              "measure": "gamma frequency",
+              "actual": 179,
+              "expected": 179,
+              "equal": true
+            },
+            {
+              "measure": "gamma range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "gamma DP",
+              "actual": 0.0759776536312849,
+              "expected": 0.0759776536312849,
+              "equal": true
+            },
+            {
+              "measure": "gamma relative rate",
+              "actual": 252112.67605633804,
+              "expected": 252112.67605633804,
+              "equal": true
+            },
+            {
+              "measure": "delta frequency",
+              "actual": 170,
+              "expected": 170,
+              "equal": true
+            },
+            {
+              "measure": "delta range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "delta DP",
+              "actual": 0.03811101905550955,
+              "expected": 0.03811101905550955,
+              "equal": true
+            },
+            {
+              "measure": "delta relative rate",
+              "actual": 239436.61971830984,
+              "expected": 239436.61971830987,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 157,
+              "expected": 157,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.03835112586346104,
+              "expected": 0.03835112586346104,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 221126.7605633803,
+              "expected": 221126.7605633803,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 157",
+              "actual": 0.003687090697048533,
+              "expected": 0.003687090697048548,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 157",
+              "actual": 0.06370103269434556,
+              "expected": 0.06370103269434449,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 170",
+              "actual": 0.004225352112676056,
+              "expected": 0.004225352112676065,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 170",
+              "actual": 0.06123061220324194,
+              "expected": 0.06123061220323914,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 179",
+              "actual": 0.003643087575733732,
+              "expected": 0.0036430875757337278,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 179",
+              "actual": 0.059672500702325694,
+              "expected": 0.05967250070233043,
+              "equal": true
+            },
+            {
+              "measure": "DP minimum 204",
+              "actual": 0.003369235017950842,
+              "expected": 0.0033692350179508335,
+              "equal": true
+            },
+            {
+              "measure": "DP expectation 204",
+              "actual": 0.05589596096965133,
+              "expected": 0.055895960969649015,
+              "equal": true
+            }
+          ]
+        }
+      ],
+      "failures": 0,
+      "checks": 106
+    },
+    "one_type_edge_cases": {
+      "one_token": {
+        "shannonEntropyBits": 0.0,
+        "evennessJ": null,
+        "effectiveVocabularyEntropy": 1.0
+      },
+      "one_type_many_tokens": {
+        "shannonEntropyBits": 0.0,
+        "evennessJ": null,
+        "effectiveVocabularyEntropy": 1.0
+      }
+    },
+    "driver_sha256": "672a32037c3dbba79af2f1b168e6899407e3be6b5a42e705e9f9e2c254a1e599",
+    "driver_description": "Isolated native JSON-lines wrapper around production no-default-features core and Workspace; reset, text and command use the same dispatch as the full benchmark driver."
+  }
+}

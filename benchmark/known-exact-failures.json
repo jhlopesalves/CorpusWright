@@ -3,5 +3,6 @@
   "baseline": "8b0f42fc2afc3e085da4b76e88846d240ad160dc",
   "synthetic": [
     {"fixture": 0, "measure": "entropy", "actual": null, "expected": 0.0}
-  ]
+  ],
+  "synthetic_current": []
 }

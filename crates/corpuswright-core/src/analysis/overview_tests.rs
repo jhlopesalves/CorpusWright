@@ -356,9 +356,34 @@ fn entropy_metrics_match_uniform_and_effective_vocabularies() {
 }
 
 #[test]
-fn entropy_metrics_omit_single_type_and_empty_distributions() {
-    assert_eq!(entropy_metrics(&[10], 10), (None, None, None));
+fn entropy_metrics_define_single_type_and_omit_empty_distributions() {
+    assert_eq!(entropy_metrics(&[1], 1), (Some(0.0), None, Some(1.0)));
+    assert_eq!(entropy_metrics(&[10], 10), (Some(0.0), None, Some(1.0)));
     assert_eq!(entropy_metrics(&[], 0), (None, None, None));
+}
+
+#[test]
+fn one_type_corpus_overview_serialises_defined_entropy_and_effective_vocabulary() {
+    let corpus = corpus_for(&[("one.txt", "alpha alpha"), ("two.txt", "alpha alpha alpha")]);
+    let overview = corpus.overview();
+    assert_eq!(overview.totals.tokens, 5);
+    assert_eq!(overview.totals.types, 1);
+    assert_eq!(
+        overview.frequency_concentration.shannon_entropy_bits,
+        Some(0.0)
+    );
+    assert_eq!(overview.frequency_concentration.evenness_j, None);
+    assert_eq!(
+        overview
+            .frequency_concentration
+            .effective_vocabulary_entropy,
+        Some(1.0)
+    );
+    let json = serde_json::to_value(overview).unwrap();
+    let concentration = &json["frequencyConcentration"];
+    assert_eq!(concentration["shannonEntropyBits"], 0.0);
+    assert!(concentration["evennessJ"].is_null());
+    assert_eq!(concentration["effectiveVocabularyEntropy"], 1.0);
 }
 
 #[test]

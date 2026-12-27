@@ -634,8 +634,13 @@ pub(super) fn entropy_metrics(
     frequencies: &[u64],
     total_tokens: u64,
 ) -> (Option<f64>, Option<f64>, Option<f64>) {
-    if total_tokens == 0 || frequencies.len() <= 1 {
+    if total_tokens == 0 || frequencies.is_empty() {
         return (None, None, None);
+    }
+    // A nonempty one-type corpus has no uncertainty, and its effective
+    // vocabulary is one. Evenness alone is undefined because log2(1) is zero.
+    if frequencies.len() == 1 {
+        return (Some(0.0), None, Some(1.0));
     }
     let entropy = -frequencies
         .iter()
