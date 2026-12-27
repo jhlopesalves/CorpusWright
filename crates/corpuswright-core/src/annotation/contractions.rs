@@ -137,6 +137,19 @@ fn from_table(table: &Table, surface: &str) -> Option<Vec<String>> {
     )
 }
 
+/// Surfaces for which both whole and expanded readings are plausible.
+#[cfg(feature = "benchmark")]
+pub(super) fn ambiguous(language: &str, surface: &str) -> bool {
+    match language {
+        "pt" => matches!(
+            surface.to_lowercase().as_str(),
+            "pelo" | "pela" | "pelos" | "pelas" | "consigo" | "nos"
+        ),
+        "fr" => matches!(surface.to_lowercase().as_str(), "du" | "des"),
+        _ => false,
+    }
+}
+
 /// Three contractions are spelt as another word, and the neighbour tells them apart. Before a verb,
 /// *nos* is a pronoun (*nos disse*) and *consigo* a verb (*consigo dormir*); elsewhere they are
 /// *em* + *os* and *com* + *si*. *Des* is an article after a verb, a preposition or a pause (*voir

@@ -44,6 +44,25 @@ impl Native {
                     json!({"tokens":tokens.iter().map(|token| json!({"surface":token.surface,"counts":token.counts_as_word(),"start":token.byte_start,"end":token.byte_end})).collect::<Vec<_>>(),"annotations":annotations}),
                 )
             }
+            "tag_readings" => {
+                let language = string(input, "language")?;
+                self.models
+                    .load_model(language)
+                    .map_err(|error| error.to_string())?;
+                let tokens = tokenize(string(input, "text")?, 0, &TokenizationConfig::default());
+                let surfaces = tokens.iter().map(|token| token.surface).collect::<Vec<_>>();
+                let (whole, split) = self
+                    .models
+                    .competing_readings(language, &surfaces)
+                    .map_err(|error| error.to_string())?;
+                let current = self
+                    .models
+                    .tag_and_align(language, &surfaces)
+                    .map_err(|error| error.to_string())?;
+                Ok(
+                    json!({"tokens":tokens.iter().map(|token|json!({"surface":token.surface,"start":token.byte_start,"end":token.byte_end})).collect::<Vec<_>>(),"whole":whole,"split":split,"current":current}),
+                )
+            }
             "ocr" => {
                 let path = PathBuf::from(string(input, "path")?);
                 let bytes = std::fs::read(path).map_err(|e| e.to_string())?;

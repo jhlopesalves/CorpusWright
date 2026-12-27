@@ -870,6 +870,50 @@ impl ModelManager {
         self.tag_and_align_with_timing(language, tokens, |_| {}, |_| {})
     }
 
+    /// Benchmark probe: hold ordinary contractions fixed and compare both
+    /// tokenisations of the ambiguous forms, aligned to the original spans.
+    #[cfg(feature = "benchmark")]
+    pub fn competing_readings(
+        &self,
+        language: &str,
+        tokens: &[&str],
+    ) -> Result<(Vec<AnnotatedToken>, Vec<AnnotatedToken>), AnnotationError> {
+        let model = self
+            .loaded
+            .get(language)
+            .ok_or_else(|| AnnotationError::ModelNotFound {
+                language: language.to_string(),
+            })?;
+        let split = tokens
+            .iter()
+            .map(|token| {
+                contractions::parts(language, token).unwrap_or_else(|| vec![token.to_string()])
+            })
+            .collect::<Vec<_>>();
+        let whole = split
+            .iter()
+            .zip(tokens)
+            .map(|(parts, token)| {
+                if contractions::ambiguous(language, token) {
+                    vec![token.to_string()]
+                } else {
+                    parts.clone()
+                }
+            })
+            .collect::<Vec<_>>();
+        let tag = |parts: &[Vec<String>]| {
+            let words = parts
+                .iter()
+                .flatten()
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            let (tagged, ranges) = model.tag_pretokenized_words(&words)?;
+            let aligned = align_tagged_words(&words, &tagged, ranges)?;
+            join_parts(tokens, parts, aligned)
+        };
+        Ok((tag(&whole)?, tag(&split)?))
+    }
+
     pub fn tag_and_align_with_timing<TagTiming, AlignTiming>(
         &self,
         language: &str,
@@ -1248,6 +1292,40 @@ mod tests {
             annotated_parts("fr", "Il parle de l'histoire du pays ."),
             "il/PRON parler/VERB de/ADP le/DET+histoire/NOUN de/ADP+le/DET pays/NOUN ./PUNCT"
         );
+    }
+
+    #[cfg(feature = "native-annotation")]
+    #[test]
+    fn ordinary_review_contractions_keep_their_original_surfaces() {
+        for (language, sentence, surface, count) in [
+            ("pt", "O livro do aluno está na mesa .", "do", 2),
+            ("pt", "O livro do aluno está na mesa .", "na", 2),
+            ("fr", "Il va au marché .", "au", 2),
+            ("en", "I don't know what she can't see .", "don't", 2),
+            ("en", "I don't know what she can't see .", "can't", 2),
+        ] {
+            let mut model = ModelManager::new(default_model_dir());
+            model.load_model(language).unwrap();
+            let tokens = sentence.split_whitespace().collect::<Vec<_>>();
+            let output = model.tag_and_align(language, &tokens).unwrap();
+            assert_eq!(
+                output
+                    .iter()
+                    .map(|t| t.surface.as_str())
+                    .collect::<Vec<_>>(),
+                tokens
+            );
+            assert_eq!(
+                output
+                    .iter()
+                    .find(|t| t.surface == surface)
+                    .unwrap()
+                    .further_parts
+                    .len()
+                    + 1,
+                count
+            );
+        }
     }
 
     #[cfg(feature = "native-annotation")]
