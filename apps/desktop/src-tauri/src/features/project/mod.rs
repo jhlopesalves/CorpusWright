@@ -2,27 +2,29 @@ pub(crate) mod exclusions;
 pub(crate) mod intake;
 pub(crate) mod settings;
 pub(crate) mod suspension;
-use crate::runtime::sync::write_recover;
 use corpuswright_core::corpus::{ScanReport, load_files, scan_directory};
 use corpuswright_core::preparation::cleaning::PdfOcrQuality;
+use corpuswright_core::preparation::exclusions::{
+    PreparationExclusionSet, load_exclusions, save_exclusions,
+};
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
     ProjectSourceImportReview, ProjectSourceKind, ProjectSourceManifest, ProjectSourcePage,
     ProjectSourcePdfHandlingOverride, ProjectSourcePdfProfile, ProjectSourceQuery,
     ProjectSourceSelectionDescriptor, ProjectSourceSelectionViewport, ProjectSourceStatus,
     ProjectSourceSummary, add_project_source_paths_with_pdf_handling,
-    add_project_source_paths_with_progress, load_project_source_manifest,
+    add_project_source_paths_with_progress, kind_for_path, load_project_source_manifest,
     project_source_matches_query, query_project_source_manifest, query_project_source_selection,
     review_project_source_paths, save_project_source_manifest, source_manifest_path,
     update_project_source_pdf_handling, update_project_source_pdf_profiles,
 };
+use corpuswright_core::support::fs::{self, FileTime};
+use corpuswright_core::support::now_rfc3339;
 use corpuswright_core::{ActiveProject, CreateCorpusProjectRequest, ProjectLanguage};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
-use std::time::SystemTime;
 use tauri::{Emitter, Window};
 
 const PROJECT_DIR: &str = ".corpuswright";
@@ -34,15 +36,14 @@ const PREPARATION_UPGRADE_FILE: &str = "prepare-exclusions.upgrade.json";
 const MIN_SUPPORTED_PROJECT_VERSION: u32 = 1;
 const PROJECT_LANGUAGE_UPGRADE_REQUIRED: &str = "Project language upgrade required.";
 
-const PROJECT_SOURCE_INVENTORY_RESOURCE: &str = "project source inventory";
-
 struct CachedProjectSourceInventory {
     root: PathBuf,
-    modified: Option<SystemTime>,
+    modified: Option<FileTime>,
     file_size: u64,
     manifest: ProjectSourceManifest,
 }
 
+/// Process-local cache of the persisted project source manifest.
 pub(crate) struct ProjectSourceInventoryState {
     inner: RwLock<Option<CachedProjectSourceInventory>>,
 }
@@ -61,9 +62,9 @@ impl ProjectSourceInventoryState {
     ) -> Result<T, String> {
         let inventory_path = source_manifest_path(root);
         let metadata = fs::metadata(&inventory_path).ok();
-        let modified = metadata.as_ref().and_then(|value| value.modified().ok());
-        let file_size = metadata.as_ref().map_or(0, fs::Metadata::len);
-        let mut cached = write_recover(&self.inner, PROJECT_SOURCE_INVENTORY_RESOURCE);
+        let modified = metadata.and_then(|value| value.modified);
+        let file_size = metadata.map_or(0, |value| value.len);
+        let mut cached = self.inner.write().unwrap_or_else(|e| e.into_inner());
         let needs_reload = cached.as_ref().is_none_or(|current| {
             current.root != root || current.modified != modified || current.file_size != file_size
         });
@@ -79,12 +80,12 @@ impl ProjectSourceInventoryState {
     }
 
     fn replace(&self, root: &Path, manifest: ProjectSourceManifest) {
-        let metadata = fs::metadata(source_manifest_path(root)).ok();
-        *write_recover(&self.inner, PROJECT_SOURCE_INVENTORY_RESOURCE) =
+        let metadata = fs::metadata(&source_manifest_path(root)).ok();
+        *self.inner.write().unwrap_or_else(|e| e.into_inner()) =
             Some(CachedProjectSourceInventory {
                 root: root.to_path_buf(),
-                modified: metadata.as_ref().and_then(|value| value.modified().ok()),
-                file_size: metadata.as_ref().map_or(0, fs::Metadata::len),
+                modified: metadata.and_then(|value| value.modified),
+                file_size: metadata.map_or(0, |value| value.len),
                 manifest,
             });
     }
@@ -93,7 +94,7 @@ impl ProjectSourceInventoryState {
         &self,
         root: &Path,
         source_id: &str,
-    ) -> Result<Option<corpuswright_core::project::sources::ProjectSource>, String> {
+    ) -> Result<Option<ProjectSource>, String> {
         self.with_manifest(root, |manifest| {
             manifest
                 .sources
@@ -117,9 +118,7 @@ impl ProjectSourceInventoryState {
         excluded_ids: &[String],
     ) -> Result<Vec<PathBuf>, String> {
         let query = query.trim().to_lowercase();
-        let excluded_ids = excluded_ids
-            .iter()
-            .collect::<std::collections::HashSet<_>>();
+        let excluded_ids = excluded_ids.iter().collect::<HashSet<_>>();
         self.with_manifest(root, |manifest| {
             manifest
                 .sources
@@ -309,8 +308,12 @@ fn selection_action_summary(
 pub(crate) fn create_corpus_project_command(
     request: CreateCorpusProjectRequest,
 ) -> Result<ActiveProject, String> {
+    create_corpus_project(request)
+}
+
+fn create_corpus_project(request: CreateCorpusProjectRequest) -> Result<ActiveProject, String> {
     let root = normalise_selected_path(&request.root_path)?;
-    if root.exists() && !root.is_dir() {
+    if fs::exists(&root) && !fs::is_dir(&root) {
         return Err("Choose a folder for the CorpusWright project.".to_string());
     }
     let name = normalise_project_name(&request.name)?;
@@ -320,17 +323,17 @@ pub(crate) fn create_corpus_project_command(
         .map_err(|error| format!("Could not create project folder: {error}"))?;
     let root = canonical_or_original(root);
     let manifest_path = manifest_path_for_root(&root);
-    if manifest_path.exists() {
+    if fs::exists(&manifest_path) {
         return Err("This folder already contains a CorpusWright project.".to_string());
     }
 
-    fs::create_dir_all(root.join(PROJECT_DIR).join("cache"))
+    fs::create_dir_all(&root.join(PROJECT_DIR).join("cache"))
         .map_err(|error| format!("Could not create project metadata folder: {error}"))?;
-    fs::create_dir_all(root.join("sources"))
+    fs::create_dir_all(&root.join("sources"))
         .map_err(|error| format!("Could not create project sources folder: {error}"))?;
-    fs::create_dir_all(root.join("processed"))
+    fs::create_dir_all(&root.join("processed"))
         .map_err(|error| format!("Could not create project processed folder: {error}"))?;
-    fs::create_dir_all(root.join("exports"))
+    fs::create_dir_all(&root.join("exports"))
         .map_err(|error| format!("Could not create project exports folder: {error}"))?;
 
     let manifest = new_manifest(&root, Vec::new(), name, Some(request.language), description);
@@ -341,7 +344,11 @@ pub(crate) fn create_corpus_project_command(
 
 #[tauri::command(async)]
 pub(crate) fn open_corpus_project_command(path: String) -> Result<ActiveProject, String> {
-    let selected = normalise_selected_path(&path)?;
+    open_corpus_project(&path)
+}
+
+fn open_corpus_project(path: &str) -> Result<ActiveProject, String> {
+    let selected = normalise_selected_path(path)?;
     let manifest_path = selected_manifest_path(&selected);
     let manifest = read_manifest(&manifest_path)?;
     active_project_from_manifest(&manifest, &manifest_path)
@@ -351,17 +358,23 @@ pub(crate) fn open_corpus_project_command(path: String) -> Result<ActiveProject,
 pub(crate) fn initialise_folder_as_corpus_project_command(
     request: CreateCorpusProjectRequest,
 ) -> Result<ActiveProject, String> {
+    initialise_folder_as_corpus_project(request)
+}
+
+fn initialise_folder_as_corpus_project(
+    request: CreateCorpusProjectRequest,
+) -> Result<ActiveProject, String> {
     let root = normalise_selected_path(&request.root_path)?;
-    if !root.exists() {
+    if !fs::exists(&root) {
         return Err("Choose an existing folder to open as a CorpusWright project.".to_string());
     }
-    if !root.is_dir() {
+    if !fs::is_dir(&root) {
         return Err("Choose a folder to open as a CorpusWright project.".to_string());
     }
 
     let root = canonical_or_original(root);
     let manifest_path = manifest_path_for_root(&root);
-    if manifest_path.exists() {
+    if fs::exists(&manifest_path) {
         let manifest = read_manifest(&manifest_path)?;
         return active_project_from_manifest(&manifest, &manifest_path);
     }
@@ -369,11 +382,11 @@ pub(crate) fn initialise_folder_as_corpus_project_command(
     let name = normalise_project_name(&request.name)?;
     let description = normalise_project_description(request.description);
 
-    fs::create_dir_all(root.join(PROJECT_DIR).join("cache"))
+    fs::create_dir_all(&root.join(PROJECT_DIR).join("cache"))
         .map_err(|error| format!("Could not create project metadata folder: {error}"))?;
-    fs::create_dir_all(root.join(PROJECT_DIR).join("processed"))
+    fs::create_dir_all(&root.join(PROJECT_DIR).join("processed"))
         .map_err(|error| format!("Could not create project processed folder: {error}"))?;
-    fs::create_dir_all(root.join(PROJECT_DIR).join("exports"))
+    fs::create_dir_all(&root.join(PROJECT_DIR).join("exports"))
         .map_err(|error| format!("Could not create project exports folder: {error}"))?;
 
     let manifest = new_manifest(
@@ -393,11 +406,18 @@ pub(crate) fn upgrade_project_language_command(
     path: String,
     language: ProjectLanguage,
 ) -> Result<ActiveProject, String> {
-    let selected = normalise_selected_path(&path)?;
+    upgrade_project_language(&path, language)
+}
+
+fn upgrade_project_language(
+    path: &str,
+    language: ProjectLanguage,
+) -> Result<ActiveProject, String> {
+    let selected = normalise_selected_path(path)?;
     let manifest_path = selected_manifest_path(&selected);
     let mut manifest = read_manifest(&manifest_path)?;
     manifest.language = Some(language);
-    manifest.updated_at = current_timestamp();
+    manifest.updated_at = now_rfc3339();
     write_manifest(&manifest_path, &manifest)?;
     active_project_from_manifest(&manifest, &manifest_path)
 }
@@ -413,18 +433,27 @@ pub(crate) fn query_project_sources_command(
     limit: usize,
     inventory: tauri::State<'_, ProjectSourceInventoryState>,
 ) -> Result<ProjectSourcePage, String> {
-    let root = validated_project_root(&root_path)?;
+    query_project_sources(
+        &inventory,
+        &root_path,
+        ProjectSourceQuery {
+            query,
+            status_filter,
+            kind_filter,
+            offset,
+            limit,
+        },
+    )
+}
+
+fn query_project_sources(
+    inventory: &ProjectSourceInventoryState,
+    root_path: &str,
+    query: ProjectSourceQuery,
+) -> Result<ProjectSourcePage, String> {
+    let root = validated_project_root(root_path)?;
     inventory.with_manifest(&root, |manifest| {
-        query_project_source_manifest(
-            manifest,
-            &ProjectSourceQuery {
-                query,
-                status_filter,
-                kind_filter,
-                offset,
-                limit,
-            },
-        )
+        query_project_source_manifest(manifest, &query)
     })
 }
 
@@ -434,9 +463,17 @@ pub(crate) fn query_project_source_selection_action_summary_command(
     selection: ProjectSourceSelectionDescriptor,
     inventory: tauri::State<'_, ProjectSourceInventoryState>,
 ) -> Result<ProjectSourceSelectionActionSummary, String> {
-    let root = validated_project_root(&root_path)?;
+    query_project_source_selection_action_summary(&inventory, &root_path, &selection)
+}
+
+fn query_project_source_selection_action_summary(
+    inventory: &ProjectSourceInventoryState,
+    root_path: &str,
+    selection: &ProjectSourceSelectionDescriptor,
+) -> Result<ProjectSourceSelectionActionSummary, String> {
+    let root = validated_project_root(root_path)?;
     inventory.with_manifest(&root, |manifest| {
-        selection_action_summary(manifest, &selection)
+        selection_action_summary(manifest, selection)
     })
 }
 
@@ -446,13 +483,21 @@ pub(crate) fn resolve_project_source_selection_pdf_paths_command(
     selection: ProjectSourceSelectionDescriptor,
     inventory: tauri::State<'_, ProjectSourceInventoryState>,
 ) -> Result<Vec<String>, String> {
-    let root = validated_project_root(&root_path)?;
+    resolve_project_source_selection_pdf_paths(&inventory, &root_path, &selection)
+}
+
+fn resolve_project_source_selection_pdf_paths(
+    inventory: &ProjectSourceInventoryState,
+    root_path: &str,
+    selection: &ProjectSourceSelectionDescriptor,
+) -> Result<Vec<String>, String> {
+    let root = validated_project_root(root_path)?;
     inventory.with_manifest(&root, |manifest| {
         let mut total_selected = 0;
         let mut non_pdf_selected = false;
         let mut paths = Vec::new();
 
-        selected_project_sources(manifest, &selection, |source| {
+        selected_project_sources(manifest, selection, |source| {
             total_selected += 1;
             if source.kind != ProjectSourceKind::Pdf {
                 non_pdf_selected = true;
@@ -484,7 +529,18 @@ pub(crate) fn fast_import_project_source_files_command(
     window: Window,
     inventory: tauri::State<'_, ProjectSourceInventoryState>,
 ) -> Result<ProjectSourceFastImportResult, String> {
-    let root = validated_project_root(&root_path)?;
+    fast_import_project_source_files(&inventory, &root_path, paths, |progress| {
+        let _ = window.emit("project-source-import-progress", progress);
+    })
+}
+
+fn fast_import_project_source_files(
+    inventory: &ProjectSourceInventoryState,
+    root_path: &str,
+    paths: Vec<String>,
+    mut on_progress: impl FnMut(ProjectSourceImportProgress),
+) -> Result<ProjectSourceFastImportResult, String> {
+    let root = validated_project_root(root_path)?;
     let paths = paths.into_iter().map(PathBuf::from).collect::<Vec<_>>();
     if paths_require_pdf_handling(&paths) {
         return Ok(ProjectSourceFastImportResult {
@@ -497,14 +553,11 @@ pub(crate) fn fast_import_project_source_files_command(
     }
 
     let update = add_project_source_paths_with_progress(&root, paths, |current, total| {
-        let _ = window.emit(
-            "project-source-import-progress",
-            ProjectSourceImportProgress {
-                current,
-                total,
-                status: "registering",
-            },
-        );
+        on_progress(ProjectSourceImportProgress {
+            current,
+            total,
+            status: "registering",
+        });
     })?;
     let result = ProjectSourceFastImportResult {
         imported: true,
@@ -518,9 +571,9 @@ pub(crate) fn fast_import_project_source_files_command(
 }
 
 fn paths_require_pdf_handling(paths: &[PathBuf]) -> bool {
-    paths.iter().any(|path| {
-        corpuswright_core::project::sources::kind_for_path(path) == ProjectSourceKind::Pdf
-    })
+    paths
+        .iter()
+        .any(|path| kind_for_path(path) == ProjectSourceKind::Pdf)
 }
 
 #[tauri::command(async)]
@@ -530,16 +583,24 @@ pub(crate) fn fast_import_project_source_folder_command(
     window: Window,
     inventory: tauri::State<'_, ProjectSourceInventoryState>,
 ) -> Result<ProjectSourceFastImportResult, String> {
-    let root = validated_project_root(&root_path)?;
-    let _ = window.emit(
-        "project-source-import-progress",
-        ProjectSourceImportProgress {
-            current: 0,
-            total: 0,
-            status: "scanning",
-        },
-    );
-    let report = scan_source_folder(&folder_path)?;
+    fast_import_project_source_folder(&inventory, &root_path, &folder_path, |progress| {
+        let _ = window.emit("project-source-import-progress", progress);
+    })
+}
+
+fn fast_import_project_source_folder(
+    inventory: &ProjectSourceInventoryState,
+    root_path: &str,
+    folder_path: &str,
+    mut on_progress: impl FnMut(ProjectSourceImportProgress),
+) -> Result<ProjectSourceFastImportResult, String> {
+    let root = validated_project_root(root_path)?;
+    on_progress(ProjectSourceImportProgress {
+        current: 0,
+        total: 0,
+        status: "scanning",
+    });
+    let report = scan_source_folder(folder_path)?;
     if report.summary.document_type_counts.pdf > 0 {
         return Ok(ProjectSourceFastImportResult {
             imported: false,
@@ -556,14 +617,11 @@ pub(crate) fn fast_import_project_source_folder_command(
         .map(|record| record.source_path)
         .collect();
     let update = add_project_source_paths_with_progress(&root, paths, |current, total| {
-        let _ = window.emit(
-            "project-source-import-progress",
-            ProjectSourceImportProgress {
-                current,
-                total,
-                status: "registering",
-            },
-        );
+        on_progress(ProjectSourceImportProgress {
+            current,
+            total,
+            status: "registering",
+        });
     })?;
     let result = ProjectSourceFastImportResult {
         imported: true,
@@ -581,7 +639,14 @@ pub(crate) fn review_project_source_files_import_command(
     root_path: String,
     paths: Vec<String>,
 ) -> Result<ProjectSourceImportReview, String> {
-    let root = validated_project_root(&root_path)?;
+    review_project_source_files_import(&root_path, paths)
+}
+
+fn review_project_source_files_import(
+    root_path: &str,
+    paths: Vec<String>,
+) -> Result<ProjectSourceImportReview, String> {
+    let root = validated_project_root(root_path)?;
     let paths = paths.into_iter().map(PathBuf::from).collect();
     review_project_source_paths(root, paths, 0)
 }
@@ -591,8 +656,15 @@ pub(crate) fn review_project_source_folder_import_command(
     root_path: String,
     folder_path: String,
 ) -> Result<ProjectSourceImportReview, String> {
-    let root = validated_project_root(&root_path)?;
-    let report = scan_source_folder(&folder_path)?;
+    review_project_source_folder_import(&root_path, &folder_path)
+}
+
+fn review_project_source_folder_import(
+    root_path: &str,
+    folder_path: &str,
+) -> Result<ProjectSourceImportReview, String> {
+    let root = validated_project_root(root_path)?;
+    let report = scan_source_folder(folder_path)?;
     let paths = report
         .files
         .into_iter()
@@ -607,7 +679,15 @@ pub(crate) fn confirm_project_source_files_import_command(
     paths: Vec<String>,
     pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverrideRequest>,
 ) -> Result<ProjectSourceImportResult, String> {
-    let root = validated_project_root(&root_path)?;
+    confirm_project_source_files_import(&root_path, paths, pdf_handling_overrides)
+}
+
+fn confirm_project_source_files_import(
+    root_path: &str,
+    paths: Vec<String>,
+    pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverrideRequest>,
+) -> Result<ProjectSourceImportResult, String> {
+    let root = validated_project_root(root_path)?;
     let paths = paths.into_iter().map(PathBuf::from).collect();
     let update = add_project_source_paths_with_pdf_handling(
         root,
@@ -631,8 +711,16 @@ pub(crate) fn confirm_project_source_folder_import_command(
     folder_path: String,
     pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverrideRequest>,
 ) -> Result<ProjectSourceImportResult, String> {
-    let root = validated_project_root(&root_path)?;
-    let report = scan_source_folder(&folder_path)?;
+    confirm_project_source_folder_import(&root_path, &folder_path, pdf_handling_overrides)
+}
+
+fn confirm_project_source_folder_import(
+    root_path: &str,
+    folder_path: &str,
+    pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverrideRequest>,
+) -> Result<ProjectSourceImportResult, String> {
+    let root = validated_project_root(root_path)?;
+    let report = scan_source_folder(folder_path)?;
     let paths = report
         .files
         .into_iter()
@@ -699,7 +787,16 @@ pub(crate) fn update_project_source_pdf_profiles_command(
     profile: ProjectSourcePdfProfile,
     ocr_quality: PdfOcrQuality,
 ) -> Result<(), String> {
-    let root = validated_project_root(&root_path)?;
+    update_project_source_pdf_profiles_for_root(&root_path, paths, profile, ocr_quality)
+}
+
+fn update_project_source_pdf_profiles_for_root(
+    root_path: &str,
+    paths: Vec<String>,
+    profile: ProjectSourcePdfProfile,
+    ocr_quality: PdfOcrQuality,
+) -> Result<(), String> {
+    let root = validated_project_root(root_path)?;
     let paths = paths.into_iter().map(PathBuf::from).collect();
     update_project_source_pdf_profiles(root, paths, profile, ocr_quality)?;
     Ok(())
@@ -713,7 +810,17 @@ pub(crate) fn update_project_source_pdf_handling_command(
     root_path: String,
     overrides: Vec<ProjectSourcePdfHandlingOverrideRequest>,
 ) -> Result<(), String> {
-    let root = validated_project_root(&root_path)?;
+    update_project_source_pdf_handling_for_root(&root_path, overrides)
+}
+
+/// Applies per-source PDF handling overrides to existing project sources.
+/// Unlike the bulk profile command, this preserves per-source handling choices
+/// so that re-extract can change handling at the row level.
+fn update_project_source_pdf_handling_for_root(
+    root_path: &str,
+    overrides: Vec<ProjectSourcePdfHandlingOverrideRequest>,
+) -> Result<(), String> {
+    let root = validated_project_root(root_path)?;
     update_project_source_pdf_handling(
         root,
         overrides
@@ -730,8 +837,7 @@ fn read_repeated_artifact_decisions(path: &Path) -> Result<String, String> {
     let content = match fs::read_to_string(path) {
         Ok(content) => content,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            if !matches!(fs::symlink_metadata(path), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
-            {
+            if !fs::is_absent(path) {
                 return Err("Repeated artefact decisions path cannot be read.".into());
             }
             return Ok(empty_repeated_artifact_decisions_json());
@@ -746,7 +852,11 @@ fn read_repeated_artifact_decisions(path: &Path) -> Result<String, String> {
 pub(crate) fn load_repeated_artifact_decisions_command(
     root_path: String,
 ) -> Result<String, String> {
-    let root = validated_project_root(&root_path)?;
+    load_repeated_artifact_decisions(&root_path)
+}
+
+fn load_repeated_artifact_decisions(root_path: &str) -> Result<String, String> {
+    let root = validated_project_root(root_path)?;
     let path = root.join(PROJECT_DIR).join(REPEATED_ARTIFACTS_FILE);
     read_repeated_artifact_decisions(&path)
 }
@@ -769,7 +879,7 @@ fn replace_repeated_artifact_decisions(
             "Repeated artefact decisions have changed. Reopen the project before saving.".into(),
         );
     }
-    corpuswright_core::preparation::exclusions::atomic_write(path, content.as_bytes())
+    fs::atomic_write(path, content.as_bytes())
 }
 
 #[tauri::command(async)]
@@ -778,9 +888,17 @@ pub(crate) fn save_repeated_artifact_decisions_command(
     content: String,
     expected_content: String,
 ) -> Result<(), String> {
-    let root = validated_project_root(&root_path)?;
+    save_repeated_artifact_decisions(&root_path, &content, &expected_content)
+}
+
+fn save_repeated_artifact_decisions(
+    root_path: &str,
+    content: &str,
+    expected: &str,
+) -> Result<(), String> {
+    let root = validated_project_root(root_path)?;
     let path = root.join(PROJECT_DIR).join(REPEATED_ARTIFACTS_FILE);
-    replace_repeated_artifact_decisions(&path, &expected_content, &content)
+    replace_repeated_artifact_decisions(&path, expected, content)
 }
 
 fn pdf_handling_override_from_request(
@@ -795,10 +913,10 @@ fn pdf_handling_override_from_request(
 
 fn scan_source_folder(folder_path: &str) -> Result<ScanReport, String> {
     let folder = normalise_selected_path(folder_path)?;
-    if !folder.exists() {
+    if !fs::exists(&folder) {
         return Err("Choose an existing folder to add source files.".to_string());
     }
-    if !folder.is_dir() {
+    if !fs::is_dir(&folder) {
         return Err("Choose a folder to add source files.".to_string());
     }
 
@@ -818,7 +936,7 @@ fn manifest_path_for_root(root: &Path) -> PathBuf {
 }
 
 fn selected_manifest_path(selected: &Path) -> PathBuf {
-    if selected.is_file()
+    if fs::is_file(selected)
         && selected
             .file_name()
             .and_then(|name| name.to_str())
@@ -861,7 +979,7 @@ fn project_root_from_manifest_path(manifest_path: &Path) -> Option<PathBuf> {
 }
 
 fn canonical_or_original(path: PathBuf) -> PathBuf {
-    path.canonicalize().unwrap_or(path)
+    fs::canonicalize_or_original(path)
 }
 
 fn empty_repeated_artifact_decisions_json() -> String {
@@ -908,19 +1026,6 @@ fn validate_repeated_artifact_decisions_json(content: &str) -> Result<(), String
     Ok(())
 }
 
-fn current_timestamp() -> String {
-    jiff::Timestamp::now().to_string()
-}
-
-#[cfg(test)]
-fn project_name_from_root(root: &Path) -> String {
-    root.file_name()
-        .and_then(|name| name.to_str())
-        .filter(|name| !name.trim().is_empty())
-        .unwrap_or("CorpusWright Project")
-        .to_string()
-}
-
 fn normalise_project_name(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() {
@@ -942,7 +1047,7 @@ fn new_manifest(
     language: Option<ProjectLanguage>,
     notes: Option<String>,
 ) -> CorpusProjectManifest {
-    let now = current_timestamp();
+    let now = now_rfc3339();
     CorpusProjectManifest {
         project_version: PROJECT_VERSION,
         tokenizer_version: corpuswright_core::text::tokenisation::TOKENIZER_VERSION.to_string(),
@@ -963,16 +1068,13 @@ fn write_manifest(manifest_path: &Path, manifest: &CorpusProjectManifest) -> Res
     }
     let json = serde_json::to_string_pretty(manifest)
         .map_err(|error| format!("Could not serialise project manifest: {error}"))?;
-    corpuswright_core::preparation::exclusions::atomic_write(manifest_path, json.as_bytes())
+    fs::atomic_write(manifest_path, json.as_bytes())
         .map_err(|error| format!("Could not write project manifest: {error}"))
 }
 
 fn read_manifest(manifest_path: &Path) -> Result<CorpusProjectManifest, String> {
     if let Some(root) = project_root_from_manifest_path(manifest_path)
-        && root
-            .join(PROJECT_DIR)
-            .join(PREPARATION_UPGRADE_FILE)
-            .exists()
+        && fs::exists(&root.join(PROJECT_DIR).join(PREPARATION_UPGRADE_FILE))
     {
         let _guard =
             corpuswright_core::preparation::exclusions::project_context::exclusions_file_lock()?;
@@ -982,10 +1084,10 @@ fn read_manifest(manifest_path: &Path) -> Result<CorpusProjectManifest, String> 
 }
 
 fn read_manifest_unlocked(manifest_path: &Path) -> Result<CorpusProjectManifest, String> {
-    if !manifest_path.exists() {
+    if !fs::exists(manifest_path) {
         return Err("This folder does not contain a CorpusWright project.".to_string());
     }
-    if !manifest_path.is_file() {
+    if !fs::is_file(manifest_path) {
         return Err("The CorpusWright project manifest is not a file.".to_string());
     }
     let content = fs::read_to_string(manifest_path)
@@ -1015,7 +1117,6 @@ pub(crate) fn project_version_for_root(root: &Path) -> Result<u32, String> {
 /// A pending first-exclusion write can only be interrupted between two whole-file
 /// replacements. If no decisions reached disk, restore the previous manifest bytes.
 fn recover_preparation_upgrade(root: &Path) -> Result<(), String> {
-    use corpuswright_core::preparation::exclusions::{atomic_write, load_exclusions};
     let marker = root.join(PROJECT_DIR).join(PREPARATION_UPGRADE_FILE);
     let old = match fs::read(&marker) {
         Ok(bytes) => bytes,
@@ -1028,24 +1129,20 @@ fn recover_preparation_upgrade(root: &Path) -> Result<(), String> {
         return Err("Invalid previous project version in preparation recovery file.".into());
     }
     if load_exclusions(root, false)?.entries.is_empty() {
-        atomic_write(&manifest_path_for_root(root), &old)?;
+        fs::atomic_write(&manifest_path_for_root(root), &old)?;
     } else if read_manifest_unlocked(&manifest_path_for_root(root))?.project_version != 3 {
         return Err(
             "Preparation upgrade was interrupted with inconsistent project metadata.".into(),
         );
     }
-    fs::remove_file(marker)
+    fs::remove_file(&marker)
         .map_err(|error| format!("Could not finish preparation upgrade recovery: {error}"))
 }
 
 /// Called under the exclusions file lock. Old projects are upgraded only when
 /// committing their first non-empty decision set. A recovery marker covers the
 /// interval between the atomic manifest and sidecar replacements.
-fn save_project_exclusion_set(
-    root: &Path,
-    set: &corpuswright_core::preparation::exclusions::PreparationExclusionSet,
-) -> Result<u32, String> {
-    use corpuswright_core::preparation::exclusions::{atomic_write, save_exclusions};
+fn save_project_exclusion_set(root: &Path, set: &PreparationExclusionSet) -> Result<u32, String> {
     let path = manifest_path_for_root(root);
     recover_preparation_upgrade(root)?;
     let mut manifest = read_manifest_unlocked(&path)?;
@@ -1059,19 +1156,20 @@ fn save_project_exclusion_set(
     let old =
         fs::read(&path).map_err(|error| format!("Could not read project metadata: {error}"))?;
     let marker = root.join(PROJECT_DIR).join(PREPARATION_UPGRADE_FILE);
-    atomic_write(&marker, &old)?;
+    fs::atomic_write(&marker, &old)?;
     manifest.project_version = 3;
-    manifest.updated_at = current_timestamp();
+    manifest.updated_at = now_rfc3339();
     let upgraded = serde_json::to_vec_pretty(&manifest).map_err(|error| error.to_string())?;
-    if let Err(error) = atomic_write(&path, &upgraded).and_then(|_| save_exclusions(root, set)) {
+    if let Err(error) = fs::atomic_write(&path, &upgraded).and_then(|_| save_exclusions(root, set))
+    {
         // If rollback is interrupted, opening through this version recovers from the marker.
-        atomic_write(&path, &old)?;
+        fs::atomic_write(&path, &old)?;
         fs::remove_file(&marker).map_err(|error| {
             format!("Could not remove preparation upgrade recovery file: {error}")
         })?;
         return Err(error);
     }
-    fs::remove_file(marker)
+    fs::remove_file(&marker)
         .map_err(|error| format!("Could not finish preparation upgrade: {error}"))?;
     Ok(manifest.project_version)
 }
@@ -1103,10 +1201,7 @@ fn active_project_from_manifest(
         .collect();
 
     settings::load_prepare_settings(&actual_root)?;
-    let set = corpuswright_core::preparation::exclusions::load_exclusions(
-        &actual_root,
-        manifest.project_version >= 3,
-    )?;
+    let set = load_exclusions(&actual_root, manifest.project_version >= 3)?;
     if manifest.project_version < 3 && !set.entries.is_empty() {
         return Err("This project contains preparation exclusions but its project version does not support them.".into());
     }
@@ -1129,6 +1224,9 @@ fn active_project_from_manifest(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use corpuswright_core::project::sources::{ProjectSource, load_project_source_manifest};
+    use std::fs;
+    use std::path::Path;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
@@ -1197,6 +1295,18 @@ mod tests {
         let _ = fs::remove_dir_all(path);
     }
 
+    fn path_to_string(path: &Path) -> String {
+        path.to_string_lossy().into_owned()
+    }
+
+    fn project_name_from_root(root: &Path) -> String {
+        root.file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or("CorpusWright Project")
+            .to_string()
+    }
+
     fn create_request(root: &Path) -> CreateCorpusProjectRequest {
         CreateCorpusProjectRequest {
             root_path: path_to_string(root),
@@ -1247,6 +1357,7 @@ mod tests {
         let remove = |s: &ProjectSource| s.path != b;
         for changed in [false, true] {
             let result = suspended
+                .0
                 .update(&root, "session".into(), &inventory, Some(&remove))
                 .unwrap();
             assert_eq!(result.removed_count, 2);
@@ -1260,6 +1371,7 @@ mod tests {
                 fs::write(&a, "New text").unwrap();
             }
             suspended
+                .0
                 .update(&root, "session".into(), &inventory, None)
                 .unwrap();
             let restored = load_project_source_manifest(&root).unwrap();
@@ -1287,6 +1399,7 @@ mod tests {
         suspended.clear();
         assert!(
             suspended
+                .0
                 .update(&root, "session".into(), &inventory, None)
                 .is_err()
         );

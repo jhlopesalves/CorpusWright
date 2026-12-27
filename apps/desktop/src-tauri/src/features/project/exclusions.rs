@@ -43,10 +43,12 @@ pub(crate) fn read_prepare_exclusions_command(
     cleaning_config: CleaningConfig,
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<PreparationExclusionReport, String> {
-    let root = validated_project_root(&root_path)?;
-    let records = load_project_source_records(root_path)?.files;
-    bind_preparation_project(&root, &records, &cache)?;
-    cache.preparation_report(&cleaning_config)
+    read_prepare_exclusions(
+        &root_path,
+        &cleaning_config,
+        &cache,
+        bind_preparation_project,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -65,7 +67,7 @@ pub(crate) fn replace_prepare_exclusions_command(
 ) -> Result<PreparationExclusionReport, String> {
     update_exclusions(
         root_path,
-        Decisions::Lines(exclusions),
+        PreparationDecisionChange::Lines(exclusions),
         cleaning_config,
         &cache,
         &analysis,
@@ -92,7 +94,7 @@ pub(crate) fn clear_prepare_exclusions_command(
 ) -> Result<PreparationExclusionReport, String> {
     update_exclusions(
         root_path,
-        Decisions::NoLines,
+        PreparationDecisionChange::NoLines,
         cleaning_config,
         &cache,
         &analysis,
@@ -121,7 +123,7 @@ pub(crate) fn replace_speaker_labels_command(
 ) -> Result<PreparationExclusionReport, String> {
     update_exclusions(
         root_path,
-        Decisions::Labels(labels),
+        PreparationDecisionChange::Labels(labels),
         cleaning_config,
         &cache,
         &analysis,
@@ -133,23 +135,10 @@ pub(crate) fn replace_speaker_labels_command(
     )
 }
 
-/// What a command changes in the decisions of a project.
-enum Decisions {
-    Lines(Vec<PreparationExclusions>),
-    Labels(Vec<SourceSpeakerLabels>),
-    NoLines,
-}
-
-/// The new decision for one text.
-enum Replacement {
-    Lines(Vec<PreparationLineRange>),
-    Labels(Vec<SpeakerLabel>),
-}
-
 #[allow(clippy::too_many_arguments)]
 fn update_exclusions(
     root_path: String,
-    decisions: Decisions,
+    decisions: PreparationDecisionChange,
     config: CleaningConfig,
     cache: &ExtractionCache,
     analysis: &AnalysisState,
@@ -159,9 +148,79 @@ fn update_exclusions(
     index_context: &ConcordanceIndexContextState,
     window: &Window,
 ) -> Result<PreparationExclusionReport, String> {
-    let root = validated_project_root(&root_path)?;
-    let records = load_project_source_records(root_path)?.files;
-    bind_preparation_project(&root, &records, cache)?;
+    let result = update_prepare_exclusions(
+        &root_path,
+        decisions,
+        &config,
+        cache,
+        bind_preparation_project,
+        || {
+            analysis.mark_stale();
+            annotation.cancel();
+            page_cache.clear();
+            collocation_cache.clear();
+            index_context.cancel();
+            index_context.clear();
+        },
+    )?;
+    if result.changed {
+        let _ = window.emit(
+            "prepare-exclusions-changed",
+            PreparationChanged {
+                root_path: result.root_path,
+                digest: result.digest,
+                project_version: result.project_version,
+            },
+        );
+    }
+    Ok(result.report)
+}
+
+/// What an update changes in the decisions of a project.
+pub(crate) enum PreparationDecisionChange {
+    Lines(Vec<PreparationExclusions>),
+    Labels(Vec<SourceSpeakerLabels>),
+    NoLines,
+}
+
+/// Outcome of a persistent exclusion or speaker-label update.
+pub(crate) struct PreparationUpdateResult {
+    pub report: PreparationExclusionReport,
+    pub root_path: PathBuf,
+    pub changed: bool,
+    pub digest: Option<String>,
+    pub project_version: u32,
+}
+
+/// The new decision for one text.
+enum Replacement {
+    Lines(Vec<PreparationLineRange>),
+    Labels(Vec<SpeakerLabel>),
+}
+
+pub(crate) fn read_prepare_exclusions(
+    root_path: &str,
+    cleaning_config: &CleaningConfig,
+    cache: &ExtractionCache,
+    bind: impl FnOnce(&Path, &[DocumentRecord], &ExtractionCache) -> Result<(), String>,
+) -> Result<PreparationExclusionReport, String> {
+    let root = validated_project_root(root_path)?;
+    let records = load_project_source_records(root_path.to_string())?.files;
+    bind(&root, &records, cache)?;
+    cache.preparation_report(cleaning_config)
+}
+
+pub(crate) fn update_prepare_exclusions(
+    root_path: &str,
+    decisions: PreparationDecisionChange,
+    config: &CleaningConfig,
+    cache: &ExtractionCache,
+    mut bind: impl FnMut(&Path, &[DocumentRecord], &ExtractionCache) -> Result<(), String>,
+    on_changed: impl FnOnce(),
+) -> Result<PreparationUpdateResult, String> {
+    let root = validated_project_root(root_path)?;
+    let records = load_project_source_records(root_path.to_string())?.files;
+    bind(&root, &records, cache)?;
     let (old_digest, new_digest, version) = {
         let version = project_version_for_root(&root)?;
         let _guard = exclusions_file_lock()?;
@@ -171,19 +230,19 @@ fn update_exclusions(
             return Err("Preparation exclusions changed. Read the current exclusions before replacing or clearing them.".into());
         }
         let replacements = match decisions {
-            Decisions::Lines(texts) => Some(
+            PreparationDecisionChange::Lines(texts) => Some(
                 texts
                     .into_iter()
                     .map(|text| (text.source_path, Replacement::Lines(text.ranges)))
                     .collect(),
             ),
-            Decisions::Labels(texts) => Some(
+            PreparationDecisionChange::Labels(texts) => Some(
                 texts
                     .into_iter()
                     .map(|text| (text.source_path, Replacement::Labels(text.labels)))
                     .collect(),
             ),
-            Decisions::NoLines => None,
+            PreparationDecisionChange::NoLines => None,
         };
         match replacements {
             Some(replacements) => {
@@ -195,7 +254,7 @@ fn update_exclusions(
                     .map(|source| source.id.clone())
                     .collect();
                 set = replaced_exclusions(&root, &records, &ids, set, replacements, |record| {
-                    original_text(record, &config, cache)
+                    original_text(record, config, cache)
                 })?;
             }
             None => set.clear_ranges()?,
@@ -208,26 +267,19 @@ fn update_exclusions(
         };
         (old_digest, new_digest, version)
     };
-    if old_digest != new_digest {
-        analysis.mark_stale();
-        annotation.cancel();
-        page_cache.clear();
-        collocation_cache.clear();
-        index_context.cancel();
-        index_context.clear();
+    let changed = old_digest != new_digest;
+    if changed {
+        on_changed();
     }
-    bind_preparation_project(&root, &records, cache)?;
-    if old_digest != new_digest {
-        let _ = window.emit(
-            "prepare-exclusions-changed",
-            PreparationChanged {
-                root_path: root,
-                digest: new_digest,
-                project_version: version,
-            },
-        );
-    }
-    cache.preparation_report(&config)
+    bind(&root, &records, cache)?;
+    let report = cache.preparation_report(config)?;
+    Ok(PreparationUpdateResult {
+        report,
+        root_path: root,
+        changed,
+        digest: new_digest,
+        project_version: version,
+    })
 }
 
 /// The decision set after replacing the lines or the labels of the given texts. A text left with

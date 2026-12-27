@@ -1,6 +1,7 @@
 //! Counts in the original extraction, independent of the order of cleaning rules.
 use crate::features::corpus::state::CorpusState;
 use corpuswright_core::CleaningConfig;
+use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::sources::cache::{
     DocumentTextMode, ExtractionCache, document_text_for_record,
 };
@@ -33,16 +34,20 @@ pub(crate) fn preparation_literal_counts_command(
     cache: tauri::State<'_, ExtractionCache>,
 ) -> Result<LiteralCounts, String> {
     let records = corpus.records_for_paths(source_paths, corpus_version)?;
+    preparation_literal_counts(&records, &cleaning_config, Some(&*cache))
+}
+
+fn preparation_literal_counts(
+    records: &[DocumentRecord],
+    cleaning_config: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
+) -> Result<LiteralCounts, String> {
     let patterns = &cleaning_config.remove_patterns;
     let mut custom = vec![0; patterns.len()];
     let mut markup = [0; KNOWN_INLINE_PATTERNS.len()];
     for record in records {
-        let original = document_text_for_record(
-            &record,
-            &cleaning_config,
-            DocumentTextMode::Original,
-            Some(&cache),
-        )?;
+        let original =
+            document_text_for_record(record, cleaning_config, DocumentTextMode::Original, cache)?;
         add_counts(&original.text, patterns, &mut custom);
         add_counts(&original.text, KNOWN_INLINE_PATTERNS, &mut markup);
     }

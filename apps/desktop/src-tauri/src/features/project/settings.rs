@@ -1,9 +1,8 @@
 //! Versioned, project-local cleaning settings. Exclusions have their own sidecar.
 use super::{PROJECT_DIR, validated_project_root};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
-use corpuswright_core::preparation::exclusions::atomic_write;
+use corpuswright_core::support::fs;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 const SETTINGS_FILE: &str = "prepare-settings.json";
@@ -53,15 +52,26 @@ pub(super) fn load_prepare_settings(root: &Path) -> Result<Option<CleaningConfig
 pub(crate) fn read_prepare_settings_command(
     root_path: String,
 ) -> Result<Option<CleaningConfig>, String> {
-    load_prepare_settings(&validated_project_root(&root_path)?)
+    read_prepare_settings(&root_path)
+}
+
+fn read_prepare_settings(root_path: &str) -> Result<Option<CleaningConfig>, String> {
+    load_prepare_settings(&validated_project_root(root_path)?)
 }
 
 #[tauri::command(async)]
 pub(crate) fn save_prepare_settings_command(
     root_path: String,
+    cleaning_config: CleaningConfig,
+) -> Result<(), String> {
+    save_prepare_settings(&root_path, cleaning_config)
+}
+
+fn save_prepare_settings(
+    root_path: &str,
     mut cleaning_config: CleaningConfig,
 ) -> Result<(), String> {
-    let root = validated_project_root(&root_path)?;
+    let root = validated_project_root(root_path)?;
     // An existing damaged or unsupported settings file must never be replaced.
     load_prepare_settings(&root)?;
     cleaning_config.prepare_exclusions_digest = None;
@@ -70,5 +80,5 @@ pub(crate) fn save_prepare_settings_command(
         cleaning_config,
     })
     .map_err(|error| format!("Could not serialise preparation settings: {error}"))?;
-    atomic_write(&settings_path(&root), &bytes)
+    fs::atomic_write(&settings_path(&root), &bytes)
 }

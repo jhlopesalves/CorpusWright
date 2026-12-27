@@ -1,6 +1,7 @@
 //! Read-only source discovery before a project is created.
 use super::{canonical_or_original, scan_source_folder};
 use corpuswright_core::project::sources::{ProjectSourceKind, kind_for_path};
+use corpuswright_core::support::fs;
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -15,6 +16,10 @@ pub(crate) struct ProjectIntake {
 
 #[tauri::command(async)]
 pub(crate) fn inspect_project_intake_command(paths: Vec<String>) -> Result<ProjectIntake, String> {
+    inspect_project_intake(paths)
+}
+
+fn inspect_project_intake(paths: Vec<String>) -> Result<ProjectIntake, String> {
     let mut files = BTreeSet::new();
     let mut skipped = 0;
     let roots: BTreeSet<_> = paths
@@ -22,7 +27,11 @@ pub(crate) fn inspect_project_intake_command(paths: Vec<String>) -> Result<Proje
         .map(PathBuf::from)
         .map(canonical_or_original)
         .collect();
-    let folders: BTreeSet<_> = roots.iter().filter(|path| path.is_dir()).cloned().collect();
+    let folders: BTreeSet<_> = roots
+        .iter()
+        .filter(|path| fs::is_dir(path))
+        .cloned()
+        .collect();
     for path in roots {
         // An explicitly selected descendant is already covered by its selected ancestor.
         if folders
@@ -31,7 +40,7 @@ pub(crate) fn inspect_project_intake_command(paths: Vec<String>) -> Result<Proje
         {
             continue;
         }
-        if path.is_dir() {
+        if fs::is_dir(&path) {
             let report = scan_source_folder(&path.to_string_lossy())?;
             skipped += report.files_ignored;
             for record in report.files {
@@ -45,7 +54,7 @@ pub(crate) fn inspect_project_intake_command(paths: Vec<String>) -> Result<Proje
                     files.insert(record.source_path);
                 }
             }
-        } else if path.is_file() && kind_for_path(&path) != ProjectSourceKind::Unknown {
+        } else if fs::is_file(&path) && kind_for_path(&path) != ProjectSourceKind::Unknown {
             files.insert(path);
         } else {
             skipped += 1;
