@@ -176,3 +176,40 @@ jobs:
             "$RUNNER_TEMP/corpuswright-web/corpuswright_web.js" \
             "$RUNNER_TEMP/corpuswright-web/corpuswright_web_bg.wasm" \
             "$RUNNER_TEMP/fixture.zip" "$RUNNER_TEMP/fixture/annotation-layer.v2.json.gz"
+
+  validation-benchmark:
+    name: Validation benchmark (offline quick)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: Swatinem/rust-cache@v2
+      - name: Prepare pinned dependencies
+        run: |
+          cargo fetch --locked
+          uv sync --locked --project benchmark
+          cargo build --locked --release -p corpuswright-benchmark
+      - name: Run offline quick benchmark
+        run: cargo xtask benchmark --quick
+
+  validation-pointer:
+    name: Validation plot profile
+    if: github.ref == 'refs/heads/validation'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          npm ci --prefix apps/desktop
+          uv sync --locked --project benchmark
+          cargo build --locked --release -p corpuswright-benchmark
+          uv run --locked --project benchmark python benchmark/profile_fixture.py
+          node benchmark/plot_profile.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validation-pointer
+          path: benchmark/raw/X3-pointer.json

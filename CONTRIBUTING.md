@@ -64,3 +64,12 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.123 --locked
 node website/build-playground.mjs ../playground-site/CorpusWright
 ```
+
+## Validation benchmark
+
+On Linux x86-64, with uv, DejaVu Sans, the WebAssembly target and wasm-bindgen as above:
+`cargo xtask benchmark --list` lists the experiments; `--area T2` runs one,
+and `--resume` retains completed checkpoints. Install the locked dependencies
+before `cargo xtask benchmark --quick`, which runs offline.
+The full command downloads the public material; `--scans PATH` supplies the
+original checksum-pinned development scan archive. Raw rows remain ignored by git.

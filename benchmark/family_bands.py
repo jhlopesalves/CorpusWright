@@ -19,9 +19,11 @@ def run(driver,source,draws=30):
     for i,doc in enumerate(counts):
         for term,count in doc.items():occurrences[term][i]=count
     driver.load(source,fetch(source))
-    result=[]
+    output_path=RAW/"K1-bands"/(source["corpus"]+".json")
+    result=json.loads(output_path.read_text()) if output_path.exists() else []
+    done={row["cell"] for row in result}
     for file in sorted((RAW/"K1").glob(source["corpus"]+"-*.json")):
-        if file.stem.endswith(("pilot","jackknife")):continue
+        if file.stem.endswith(("pilot","jackknife")) or file.stem in done:continue
         rows=json.loads(file.read_text())[:draws]
         if not rows:continue
         by_band=defaultdict(list)
@@ -62,6 +64,7 @@ def run(driver,source,draws=30):
                             "wilson":wilson(false,n),"covered":cluster_ratio_interval(covered,defined,PLAN["seed"]) if sum(defined) else None,
                             "withheld":tested-sum(defined),"false_keys":sum(r.get("keys",0) for r in rs)})
         result.append({"cell":file.stem,"draws":len(rows),"unmatched_for_concentration":unmatched,"bands":summary})
+        write_atomic(output_path,result)
         print(file.stem,len(rows),"unmatched",unmatched,flush=True)
     return result
 

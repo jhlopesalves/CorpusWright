@@ -962,3 +962,97 @@ mod tests {
         assert!(query_keyness(&corpus, &one, &cancel).is_err());
     }
 }
+
+/// A count-matrix entry point confined to the unpublished benchmark feature.
+/// Every exposure (including zero-count cells) participates. It calls the same
+/// row, likelihood, correction and shrinkage routines as the public query.
+#[cfg(feature = "benchmark")]
+pub fn benchmark_matrix(
+    lengths: &[u64],
+    side: &[bool],
+    counts: &[Vec<u64>],
+    diagnostics: bool,
+) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    if lengths.len() != side.len()
+        || lengths.contains(&0)
+        || side.iter().filter(|&&s| s).count() < 2
+        || side.iter().filter(|&&s| !s).count() < 2
+        || counts
+            .iter()
+            .any(|c| c.len() != lengths.len() || c.iter().zip(lengths).any(|(v, n)| v > n))
+    {
+        return Err("Invalid benchmark count matrix".into());
+    }
+    let exposures = lengths.iter().map(|&n| n as f64).collect::<Vec<_>>();
+    let split = Split::new(&exposures, side);
+    let words = counts
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            let total = c.iter().sum();
+            let cells = c
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| **v > 0)
+                .map(|(text, &count)| Cell { text, count })
+                .collect::<Vec<_>>();
+            if total < MIN_OCCURRENCES || cells.len() < MIN_TEXTS {
+                return None;
+            }
+            Some((
+                i,
+                Word {
+                    name: format!("type{i}"),
+                    cells,
+                    total,
+                },
+            ))
+        })
+        .collect::<Vec<_>>();
+    let results = words
+        .iter()
+        .map(|(_, w)| row(w, &split, StopwordLanguage::English))
+        .collect::<Vec<_>>();
+    let adjusted = model::adjust(
+        &results
+            .iter()
+            .map(|(r, _)| model::p_value(r.evidence))
+            .collect::<Vec<_>>(),
+    );
+    let posterior = shrink::shrink(
+        &results
+            .iter()
+            .map(|(_, s)| shrink::Estimate {
+                log2_ratio: s.log2_ratio,
+                variance: s.variance,
+            })
+            .collect::<Vec<_>>(),
+    );
+    let rows = words
+        .iter()
+        .zip(results)
+        .zip(adjusted)
+        .zip(posterior)
+        .map(|((((id, w), (mut r, _)), q), p)| {
+            r.adjusted_p = q;
+            r.is_key = q < KEY_THRESHOLD;
+            r.shrunken = p.mean;
+            r.shrunken_low = p.low;
+            r.shrunken_high = p.high;
+            let diagnostic = if diagnostics {
+                let (a, b, ca, cb) = split.partition(w);
+                let base = model::baseline(&split.all, &w.cells, w.total);
+                let e1 = Exposure::new(&split.a_lengths);
+                let e2 = Exposure::new(&split.b_lengths);
+                let (evidence, rate_a, rate_b, alpha) =
+                    model::fitted_rates(&base, [&e1, &e2], [&a, &b], [ca, cb]);
+                json!({"evidence":evidence,"rate_a":rate_a,"rate_b":rate_b,"dispersion":alpha})
+            } else {
+                serde_json::Value::Null
+            };
+            json!({"index":id,"row":r,"fitted":diagnostic})
+        })
+        .collect::<Vec<_>>();
+    Ok(json!({"rows":rows,"a":split.a,"b":split.b}))
+}

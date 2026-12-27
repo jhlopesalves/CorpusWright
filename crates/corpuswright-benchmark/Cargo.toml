@@ -8,6 +8,9 @@ license.workspace = true
 publish = false
 
 [dependencies]
-corpuswright-core = { path = "../corpuswright-core", default-features = false }
+corpuswright-core = { path = "../corpuswright-core", default-features = false, features = ["benchmark"] }
 corpuswright-web = { path = "../corpuswright-web" }
 serde_json.workspace = true
+
+[features]
+native = ["corpuswright-core/native-annotation", "corpuswright-core/native-extraction"]

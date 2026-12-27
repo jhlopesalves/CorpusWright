@@ -74,6 +74,8 @@ fn benchmark(args: &[String]) -> Result<()> {
         ]);
         if quick {
             build.arg("--offline");
+        } else {
+            build.args(["--features", "native"]);
         }
         run_named("benchmark driver", build)?;
     }

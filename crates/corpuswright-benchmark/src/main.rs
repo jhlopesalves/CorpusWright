@@ -4,6 +4,8 @@ use corpuswright_core::text::tokenisation::{TokenizationConfig, tokenize};
 use corpuswright_web::Workspace;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
+#[cfg(feature = "native")]
+mod native;
 
 fn string<'a>(request: &'a Value, name: &str) -> Result<&'a str, String> {
     request[name]
@@ -43,6 +45,20 @@ fn handle(workspace: &mut Workspace, input: &Value) -> Result<Value, String> {
                     .collect::<Vec<_>>()
             ))
         }
+        "keyness_matrix" => {
+            let lengths: Vec<u64> =
+                serde_json::from_value(input["lengths"].clone()).map_err(|e| e.to_string())?;
+            let side: Vec<bool> =
+                serde_json::from_value(input["side"].clone()).map_err(|e| e.to_string())?;
+            let counts: Vec<Vec<u64>> =
+                serde_json::from_value(input["counts"].clone()).map_err(|e| e.to_string())?;
+            corpuswright_core::analysis::keyness::benchmark_matrix(
+                &lengths,
+                &side,
+                &counts,
+                input["diagnostics"].as_bool().unwrap_or(false),
+            )
+        }
         "command" => workspace.command(
             string(input, "name")?,
             &input["args"],
@@ -54,11 +70,22 @@ fn handle(workspace: &mut Workspace, input: &Value) -> Result<Value, String> {
 
 fn main() -> io::Result<()> {
     let mut workspace = Workspace::new("en").expect("supported language");
+    #[cfg(feature = "native")]
+    let mut native = native::Native::new();
     let mut out = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lock().lines() {
         let response = serde_json::from_str::<Value>(&line?)
             .map_err(|err| err.to_string())
-            .and_then(|input| handle(&mut workspace, &input));
+            .and_then(|input| {
+                #[cfg(feature = "native")]
+                if matches!(
+                    input["op"].as_str(),
+                    Some("tag" | "ocr" | "extract" | "artifacts" | "clean")
+                ) {
+                    return native.handle(&input);
+                }
+                handle(&mut workspace, &input)
+            });
         let result = match response {
             Ok(value) => json!({"value":value}),
             Err(error) => json!({"error":error}),

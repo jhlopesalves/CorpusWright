@@ -382,3 +382,34 @@ mod tests {
         }
     }
 }
+
+/// Diagnostics for the unpublished benchmark only. Keep the production
+/// likelihood and its fitting path unchanged.
+#[cfg(feature = "benchmark")]
+pub(super) fn fitted_rates(
+    baseline: &Baseline,
+    exposures: [&Exposure<'_>; 2],
+    cells: [&[Cell]; 2],
+    counts: [u64; 2],
+) -> (f64, f64, f64, f64) {
+    let mut best = (f64::NEG_INFINITY, 0.0, 0.0, 0.0);
+    for (i, alpha) in alpha_grid().into_iter().enumerate() {
+        let likelihood = baseline.constants[i]
+            + rate_likelihood(exposures[0], cells[0], counts[0], alpha)
+            + rate_likelihood(exposures[1], cells[1], counts[1], alpha);
+        if likelihood > best.0 {
+            best = (
+                likelihood,
+                rate(exposures[0], cells[0], counts[0], alpha),
+                rate(exposures[1], cells[1], counts[1], alpha),
+                alpha,
+            );
+        }
+    }
+    (
+        (2.0 * (best.0 - baseline.null)).max(0.0),
+        best.1,
+        best.2,
+        best.3,
+    )
+}

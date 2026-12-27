@@ -11,6 +11,7 @@ publish = false
 default = ["native-annotation", "native-extraction"]
 native-extraction = ["dep:lopdf", "dep:pdfium-render", "dep:image", "dep:anyhow", "dep:lingua", "dep:dunce"]
 fuzzing = []
+benchmark = []
 native-annotation = ["dep:udpipe-rs"]
 
 [dependencies]
