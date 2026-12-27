@@ -11,6 +11,10 @@ from run import metadata, write_atomic
 def compact(path):
     d=json.loads(path.read_text())
     rows=d.pop("rows")
+    return compact_rows(d,rows)
+
+
+def compact_rows(d, rows):
     d["summary"]=summarise(rows,d["seed"],d["ratio"])
     d["comparisons"]=len(rows)
     d["smaller_range"]=[min(r["a_texts"] for r in rows),max(r["a_texts"] for r in rows)]

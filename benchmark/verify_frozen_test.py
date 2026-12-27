@@ -8,6 +8,7 @@ from driver import Driver,ROOT
 from material import sources,fetch
 from revise_keyness_tests import run_cell,PLAN_REVISION
 from run import write_atomic
+from sealed_journal import run_sealed_cell
 
 REPO = ROOT.parent
 FRESH = {
@@ -63,14 +64,63 @@ def load_fresh(driver,corpus,checkout):
                  source|{"groups":[{"name":k,"texts":len(v)} for k,v in groups.items()]})
     return source,selected
 
+def timing():
+    path=ROOT/"part-c-wikipedia-cost.json"
+    committed=git(REPO,"show","HEAD:benchmark/part-c-wikipedia-cost.json")
+    if committed!=path.read_bytes():
+        raise RuntimeError("Wikipedia timing decision is not committed")
+    decision=json.loads(committed)
+    assert set(decision["cells"])=={"20","40","80","160"}
+    for cell in decision["cells"].values():
+        assert cell["null_draws"] == (1000 if cell["seconds"]*3000>10800 else 3000)
+    return decision
+
+
+def offered(choice,corpus):
+    return choice["offered_cells"]+(choice["wikipedia_extra_cells"] if corpus=="portuguese-wikipedia" else [])
+
+
+def null_budget(choice,corpus,size,unequal):
+    return timing()["cells"][str(size)]["null_draws"] if corpus=="portuguese-wikipedia" and unequal else choice["null_draws"]
+
+
+def power_path(partition,corpus,size,unequal):
+    root=ROOT/"raw/C-test-revision"/partition/"planted"
+    stem=f"{corpus}-{int(unequal)}-{size}-4"
+    return (root/stem/"summary.json",root/stem/"extension.json") if partition=="fresh" else (root/(stem+".json"),root/(stem+".extension.json"))
+
+
+def run_power(run,driver,source,groups,size,unequal,choice,partition):
+    path,extension=power_path(partition,source["corpus"],size,unequal)
+    if extension.exists():
+        initial=json.loads(extension.read_text())
+        assert initial["initial_draws"]==choice["power_draws"]
+        assert initial["extended_draws"]==choice["maximum_power_draws"]
+        assert initial["lower"] <= choice["power_floor"] <= initial["upper"]
+        run(driver,source,groups,size,unequal,4.0,choice["maximum_power_draws"],partition)
+        return
+    answer=run(driver,source,groups,size,unequal,4.0,choice["power_draws"],partition)
+    if not answer:return
+    interval=answer["f"]["all"]["recovery"][1]
+    if interval is not None and interval[0] <= choice["power_floor"] <= interval[1]:
+        initial=json.loads(path.read_text())
+        # Preserve the original summary and evidence of the predeclared extension.
+        write_atomic(extension,{"initial_draws":choice["power_draws"],"extended_draws":choice["maximum_power_draws"],
+                                "lower":interval[0],"upper":interval[1],"initial_summary":initial["summary"]})
+        run(driver,source,groups,size,unequal,4.0,choice["maximum_power_draws"],partition)
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--corpus",required=True,choices=[*PLAN_REVISION["second_look"],*FRESH])
     p.add_argument("--executable",required=True,type=Path)
     p.add_argument("--checkout",type=Path)
+    p.add_argument("--design", choices=["equal", "unequal", "both"], default="both")
+    p.add_argument("--size", type=int, action="append")
     args=p.parse_args()
     choice=frozen()
     partition="fresh" if args.corpus in FRESH else "second-look"
+    if partition=="fresh":timing()
     with Driver(args.executable) as d:
         if partition=="fresh":
             if not args.checkout:raise ValueError("Pinned sparse checkout required")
@@ -79,9 +129,14 @@ def main():
             source=next(s for s in sources() if s["kind"]=="package" and s["corpus"]==args.corpus)
             d.load(source,fetch(source));groups=d.command("query_document_groups_command")
         # Draw budgets and sizes are part of the freeze. Re-executing only resumes the same seeds.
-        for cell in choice["offered_cells"]:
+        run = run_sealed_cell if partition == "fresh" else run_cell
+        for cell in offered(choice,args.corpus):
             size,unequal=cell["size"],cell["unequal"]
-            run_cell(d,source,groups,size,unequal,1.0,choice["null_draws"],partition)
-            run_cell(d,source,groups,size,unequal,4.0,choice["power_draws"],partition)
+            if args.design != "both" and unequal != (args.design == "unequal"):
+                continue
+            if args.size is not None and size not in args.size:
+                continue
+            run(d,source,groups,size,unequal,1.0,null_budget(choice,args.corpus,size,unequal),partition)
+            run_power(run,d,source,groups,size,unequal,choice,partition)
 
 if __name__=="__main__":main()

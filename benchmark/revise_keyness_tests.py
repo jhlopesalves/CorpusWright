@@ -87,6 +87,7 @@ def run_cell(driver, source, groups, size, unequal, ratio, draws, partition="dev
     d["summary"] = summarise(rows, seed, ratio)
     write_atomic(dest, d)
     print(name, size, unequal, ratio, len(rows), json.dumps(d["summary"]), flush=True)
+    return d["summary"]
 
 
 def main():
