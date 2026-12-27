@@ -80,7 +80,15 @@ fn main() -> io::Result<()> {
                 #[cfg(feature = "native")]
                 if matches!(
                     input["op"].as_str(),
-                    Some("tag" | "tag_readings" | "ocr" | "extract" | "artifacts" | "clean")
+                    Some(
+                        "tag"
+                            | "tag_readings"
+                            | "ocr"
+                            | "extract"
+                            | "extract_processed"
+                            | "artifacts"
+                            | "clean"
+                    )
                 ) {
                     return native.handle(&input);
                 }

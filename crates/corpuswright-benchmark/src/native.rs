@@ -1,7 +1,9 @@
 //! Native extraction and annotation entry points, unavailable in portable builds.
 use crate::string;
 use corpuswright_core::annotation::ModelManager;
-use corpuswright_core::sources::cache::ExtractionCache;
+use corpuswright_core::sources::cache::{
+    DocumentTextMode, ExtractionCache, document_text_for_record,
+};
 use corpuswright_core::sources::pdf::{PdfExtractionOptions, tesseract::Tesseract};
 use corpuswright_core::text::tokenisation::{TokenizationConfig, tokenize};
 use corpuswright_core::{
@@ -100,7 +102,7 @@ impl Native {
                     &c
                 )))
             }
-            "extract" => {
+            "extract" | "extract_processed" => {
                 let path = PathBuf::from(string(input, "path")?);
                 let document_type = match path.extension().and_then(|e| e.to_str()) {
                     Some("pdf") => DocumentType::Pdf,
@@ -119,6 +121,17 @@ impl Native {
                     pdf_profile: None,
                     ocr_quality: None,
                 };
+                if input["op"] == "extract_processed" {
+                    let result = document_text_for_record(
+                        &record,
+                        &config,
+                        DocumentTextMode::Processed,
+                        Some(&self.cache),
+                    )?;
+                    return Ok(
+                        json!({"text":result.text,"warnings":result.warnings,"pages":result.page_texts}),
+                    );
+                }
                 let entry = self.cache.get_or_extract(
                     &record,
                     Some(PdfExtractionOptions::from_cleaning_config(&config)),

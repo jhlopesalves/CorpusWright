@@ -51,6 +51,12 @@ def pdf_fixture(path,language,index,variant):
     return "\n".join(ref)
 
 
+def html_fixture(path, body, unit):
+    """Original T3 fixture: visible text plus an identifying final numeral."""
+    path.write_text("<html><body><p>"+html.escape(body)+"</p><p>"+str(unit+1)+"</p></body></html>",encoding="utf8")
+    return f"{body}\n{unit+1}"
+
+
 def run(driver):
     folder=ROOT/"material/generated/extraction";folder.mkdir(parents=True,exist_ok=True)
     rows=[]
@@ -68,7 +74,7 @@ def run(driver):
                     for sentence in text.splitlines():doc.add_paragraph(sentence)
                     doc.save(path)
                 elif kind=="html":
-                    path.write_text("<html><body><p>"+html.escape(body)+"</p><p>"+str(i+1)+"</p></body></html>",encoding="utf8")
+                    ref=html_fixture(path,body,i)
                 elif kind=="utf16le":
                     path.write_bytes(b"\xff\xfe"+text.encode("utf-16le"))
                 elif kind=="utf16be":

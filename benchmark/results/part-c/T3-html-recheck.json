@@ -1,0 +1,780 @@
+{
+  "schema": 1,
+  "area": "T3 HTML recheck",
+  "commit": "1f5982b76ef44029c2e3534e035f702fa6efa555",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "7ae87e7c9989637a5a33e3eabb778e178eb77afc",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "default": {
+      "extract_html": false,
+      "label": "Retained",
+      "frontend_source": "apps/desktop/src/app/cleaning-defaults.ts",
+      "core_source": "crates/corpuswright-core/src/preparation/cleaning/mod.rs",
+      "ui_label_source": "apps/desktop/src/features/prepare/screen/rules.ts"
+    },
+    "fixture_generator": "benchmark/extraction.py:html_fixture",
+    "prior_retained_verification": {
+      "files": 30,
+      "fields_per_file": 11,
+      "prior_raw_sha256": "42c2ef0d1b55af54b5e31760befaac32b2056d613bc7d2280006f42731a9808f"
+    },
+    "configuration": {
+      "collapse_blank_lines": false,
+      "expand_ligatures": false,
+      "extract_html": false,
+      "join_line_breaks": false,
+      "lowercase": false,
+      "normalize_irregular_line_breaks": false,
+      "normalize_line_endings": false,
+      "normalize_unicode": false,
+      "normalize_whitespace_line_endings": false,
+      "pdf_embedded_text_strategy": "PdfiumFlat",
+      "pdf_ocr_quality": "Balanced",
+      "pdf_text_source": "EmbeddedText",
+      "removal_rules": [],
+      "remove_comments": false,
+      "remove_doi_only_lines": false,
+      "remove_email_only_lines": false,
+      "remove_endnotes": false,
+      "remove_figure_table_captions": false,
+      "remove_footers": false,
+      "remove_footnotes": false,
+      "remove_headers": false,
+      "remove_invisible_controls": false,
+      "remove_isolated_page_markers": false,
+      "remove_obvious_extraction_noise": false,
+      "remove_page_delimiters": false,
+      "remove_page_indicators": false,
+      "remove_patterns": [],
+      "remove_pdf_code_like_blocks": false,
+      "remove_pdf_formula_like_lines": false,
+      "remove_pdf_page_labels": false,
+      "remove_pdf_symbol_heavy_artifacts": false,
+      "remove_repeated_pdf_headers_footers": false,
+      "remove_standalone_page_numbers": false,
+      "remove_standalone_roman_page_numbers": false,
+      "remove_table_of_contents": false,
+      "remove_url_only_lines": false,
+      "repair_wrapped_pdf_line_breaks": false,
+      "replace_diacritics": false,
+      "replace_patterns": [],
+      "table_extraction_strategy": "TabSeparated",
+      "trim_lines": false
+    },
+    "changed_configuration": {
+      "extract_html": true
+    },
+    "entry_point": "document_text_for_record(Processed) with the raw extraction cache",
+    "driver_sha256": "a790d0f070826f6e4c1fc269a3fc9bb737cf2a305df8036d8f8967dd458b9eb7",
+    "reference": "T3 invented visible text; strings scored after whitespace and punctuation normalisation",
+    "interval_unit": "fixture document, percentile bootstrap; the ten examples within each language repeat the same paragraph with different final numerals, so intervals do not establish general HTML accuracy",
+    "groups": {
+      "all": {
+        "Retained": {
+          "pages": 30,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 760,
+            "denominator": 760,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 30,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": {
+            "numerator": 60,
+            "denominator": 60,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 20,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "cer": {
+            "numerator": 1200,
+            "denominator": 4963,
+            "estimate": 0.24178924037880314,
+            "interval": [
+              0.24028834601521826,
+              0.2432609127762134
+            ],
+            "units": 30,
+            "median": 0.24242424242424243,
+            "worst_tenth": 0.24691358024691357,
+            "worst": 0.24691358024691357
+          },
+          "ordered_wer": {
+            "numerator": 240,
+            "denominator": 760,
+            "estimate": 0.3157894736842105,
+            "interval": [
+              0.3137254901960784,
+              0.31788079470198677
+            ],
+            "units": 30,
+            "median": 0.32,
+            "worst_tenth": 0.32,
+            "worst": 0.32
+          },
+          "counts": {
+            "reference_words": 760,
+            "observed_words": 1000,
+            "words_right": 760,
+            "accented_words": 60,
+            "accented_right": 60,
+            "reference_chars": 4963,
+            "char_errors": 1200,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 240
+          },
+          "exact_after_whitespace_normalisation": 0,
+          "equals_original": 30,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 30,
+          "files_with_character_errors_without_warning": 30
+        },
+        "Removed": {
+          "pages": 30,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 760,
+            "denominator": 760,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 30,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": {
+            "numerator": 60,
+            "denominator": 60,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 20,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "cer": {
+            "numerator": 0,
+            "denominator": 4963,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 30,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "ordered_wer": {
+            "numerator": 0,
+            "denominator": 760,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 30,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "counts": {
+            "reference_words": 760,
+            "observed_words": 760,
+            "words_right": 760,
+            "accented_words": 60,
+            "accented_right": 60,
+            "reference_chars": 4963,
+            "char_errors": 0,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 0
+          },
+          "exact_after_whitespace_normalisation": 30,
+          "equals_original": 0,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 0,
+          "files_with_character_errors_without_warning": 0
+        },
+        "paired_difference_removed_minus_retained": {
+          "words_right": {
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "numerator_difference": 0,
+            "denominator": 760
+          },
+          "char_errors": {
+            "estimate": -0.24178924037880314,
+            "interval": [
+              -0.24326091277621342,
+              -0.24028834601521826
+            ],
+            "numerator_difference": -1200,
+            "denominator": 4963
+          },
+          "word_errors": {
+            "estimate": -0.3157894736842105,
+            "interval": [
+              -0.31788079470198677,
+              -0.3137254901960784
+            ],
+            "numerator_difference": -240,
+            "denominator": 760
+          }
+        }
+      },
+      "en": {
+        "Retained": {
+          "pages": 10,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 250,
+            "denominator": 250,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": null,
+          "cer": {
+            "numerator": 400,
+            "denominator": 1651,
+            "estimate": 0.24227740763173833,
+            "interval": [
+              0.24198427102238354,
+              0.24242424242424243
+            ],
+            "units": 10,
+            "median": 0.24242424242424243,
+            "worst_tenth": 0.24242424242424243,
+            "worst": 0.24242424242424243
+          },
+          "ordered_wer": {
+            "numerator": 80,
+            "denominator": 250,
+            "estimate": 0.32,
+            "interval": [
+              0.32,
+              0.32
+            ],
+            "units": 10,
+            "median": 0.32,
+            "worst_tenth": 0.32,
+            "worst": 0.32
+          },
+          "counts": {
+            "reference_words": 250,
+            "observed_words": 330,
+            "words_right": 250,
+            "accented_words": 0,
+            "accented_right": 0,
+            "reference_chars": 1651,
+            "char_errors": 400,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 80
+          },
+          "exact_after_whitespace_normalisation": 0,
+          "equals_original": 10,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 10,
+          "files_with_character_errors_without_warning": 10
+        },
+        "Removed": {
+          "pages": 10,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 250,
+            "denominator": 250,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": null,
+          "cer": {
+            "numerator": 0,
+            "denominator": 1651,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 10,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "ordered_wer": {
+            "numerator": 0,
+            "denominator": 250,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 10,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "counts": {
+            "reference_words": 250,
+            "observed_words": 250,
+            "words_right": 250,
+            "accented_words": 0,
+            "accented_right": 0,
+            "reference_chars": 1651,
+            "char_errors": 0,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 0
+          },
+          "exact_after_whitespace_normalisation": 10,
+          "equals_original": 0,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 0,
+          "files_with_character_errors_without_warning": 0
+        },
+        "paired_difference_removed_minus_retained": {
+          "words_right": {
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "numerator_difference": 0,
+            "denominator": 250
+          },
+          "char_errors": {
+            "estimate": -0.24227740763173833,
+            "interval": [
+              -0.24242424242424243,
+              -0.24198427102238354
+            ],
+            "numerator_difference": -400,
+            "denominator": 1651
+          },
+          "word_errors": {
+            "estimate": -0.32,
+            "interval": [
+              -0.32,
+              -0.32
+            ],
+            "numerator_difference": -80,
+            "denominator": 250
+          }
+        }
+      },
+      "pt": {
+        "Retained": {
+          "pages": 10,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 260,
+            "denominator": 260,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": {
+            "numerator": 50,
+            "denominator": 50,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "cer": {
+            "numerator": 400,
+            "denominator": 1621,
+            "estimate": 0.24676125848241826,
+            "interval": [
+              0.24645717806531114,
+              0.24691358024691357
+            ],
+            "units": 10,
+            "median": 0.24691358024691357,
+            "worst_tenth": 0.24691358024691357,
+            "worst": 0.24691358024691357
+          },
+          "ordered_wer": {
+            "numerator": 80,
+            "denominator": 260,
+            "estimate": 0.3076923076923077,
+            "interval": [
+              0.3076923076923077,
+              0.3076923076923077
+            ],
+            "units": 10,
+            "median": 0.3076923076923077,
+            "worst_tenth": 0.3076923076923077,
+            "worst": 0.3076923076923077
+          },
+          "counts": {
+            "reference_words": 260,
+            "observed_words": 340,
+            "words_right": 260,
+            "accented_words": 50,
+            "accented_right": 50,
+            "reference_chars": 1621,
+            "char_errors": 400,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 80
+          },
+          "exact_after_whitespace_normalisation": 0,
+          "equals_original": 10,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 10,
+          "files_with_character_errors_without_warning": 10
+        },
+        "Removed": {
+          "pages": 10,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 260,
+            "denominator": 260,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": {
+            "numerator": 50,
+            "denominator": 50,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "cer": {
+            "numerator": 0,
+            "denominator": 1621,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 10,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "ordered_wer": {
+            "numerator": 0,
+            "denominator": 260,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 10,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "counts": {
+            "reference_words": 260,
+            "observed_words": 260,
+            "words_right": 260,
+            "accented_words": 50,
+            "accented_right": 50,
+            "reference_chars": 1621,
+            "char_errors": 0,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 0
+          },
+          "exact_after_whitespace_normalisation": 10,
+          "equals_original": 0,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 0,
+          "files_with_character_errors_without_warning": 0
+        },
+        "paired_difference_removed_minus_retained": {
+          "words_right": {
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "numerator_difference": 0,
+            "denominator": 260
+          },
+          "char_errors": {
+            "estimate": -0.24676125848241826,
+            "interval": [
+              -0.24691358024691357,
+              -0.24645717806531114
+            ],
+            "numerator_difference": -400,
+            "denominator": 1621
+          },
+          "word_errors": {
+            "estimate": -0.3076923076923077,
+            "interval": [
+              -0.3076923076923077,
+              -0.3076923076923077
+            ],
+            "numerator_difference": -80,
+            "denominator": 260
+          }
+        }
+      },
+      "fr": {
+        "Retained": {
+          "pages": 10,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 250,
+            "denominator": 250,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": {
+            "numerator": 10,
+            "denominator": 10,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "cer": {
+            "numerator": 400,
+            "denominator": 1691,
+            "estimate": 0.23654642223536368,
+            "interval": [
+              0.23626698168930893,
+              0.23668639053254437
+            ],
+            "units": 10,
+            "median": 0.23668639053254437,
+            "worst_tenth": 0.23668639053254437,
+            "worst": 0.23668639053254437
+          },
+          "ordered_wer": {
+            "numerator": 80,
+            "denominator": 250,
+            "estimate": 0.32,
+            "interval": [
+              0.32,
+              0.32
+            ],
+            "units": 10,
+            "median": 0.32,
+            "worst_tenth": 0.32,
+            "worst": 0.32
+          },
+          "counts": {
+            "reference_words": 250,
+            "observed_words": 330,
+            "words_right": 250,
+            "accented_words": 10,
+            "accented_right": 10,
+            "reference_chars": 1691,
+            "char_errors": 400,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 80
+          },
+          "exact_after_whitespace_normalisation": 0,
+          "equals_original": 10,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 10,
+          "files_with_character_errors_without_warning": 10
+        },
+        "Removed": {
+          "pages": 10,
+          "errors": 0,
+          "empty": 0,
+          "recovery": {
+            "numerator": 250,
+            "denominator": 250,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "accented_recovery": {
+            "numerator": 10,
+            "denominator": 10,
+            "estimate": 1.0,
+            "interval": [
+              1.0,
+              1.0
+            ],
+            "units": 10,
+            "median": 1.0,
+            "worst_tenth": 1.0,
+            "worst": 1.0
+          },
+          "cer": {
+            "numerator": 0,
+            "denominator": 1691,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 10,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "ordered_wer": {
+            "numerator": 0,
+            "denominator": 250,
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "units": 10,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          },
+          "counts": {
+            "reference_words": 250,
+            "observed_words": 250,
+            "words_right": 250,
+            "accented_words": 10,
+            "accented_right": 10,
+            "reference_chars": 1691,
+            "char_errors": 0,
+            "substitutions": 0,
+            "omissions": 0,
+            "insertions": 0
+          },
+          "exact_after_whitespace_normalisation": 10,
+          "equals_original": 0,
+          "warning_files": 0,
+          "warning_messages": [],
+          "files_with_word_errors_without_warning": 0,
+          "files_with_character_errors_without_warning": 0
+        },
+        "paired_difference_removed_minus_retained": {
+          "words_right": {
+            "estimate": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "numerator_difference": 0,
+            "denominator": 250
+          },
+          "char_errors": {
+            "estimate": -0.23654642223536368,
+            "interval": [
+              -0.23668639053254437,
+              -0.23626698168930893
+            ],
+            "numerator_difference": -400,
+            "denominator": 1691
+          },
+          "word_errors": {
+            "estimate": -0.32,
+            "interval": [
+              -0.32,
+              -0.32
+            ],
+            "numerator_difference": -80,
+            "denominator": 250
+          }
+        }
+      }
+    }
+  }
+}
