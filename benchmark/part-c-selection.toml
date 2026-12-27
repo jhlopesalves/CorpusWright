@@ -3,3 +3,9 @@ keyness_interval="jackknife-5-1.0"
 keyness_minimum_texts=5
 keyness_maximum_occurrence_share=1.0
 reason="Across 32 development cells of 1000 draws, ungated jackknife fails five small-group cells. The five-text gate passes all 23 offered cells and retains 25,454,627 defined intervals. A stricter share gate retains fewer intervals without improving the acceptance decision. A single text holding all occurrences is still undefined."
+
+[held_out_withholding]
+# The frozen procedure remains recorded and its held-out result is reported.
+# The failed regime is withheld, not recalibrated on the reserved corpora.
+keyness_interval = "Fewer than ten texts on the smaller side when the larger side has at least three times as many texts."
+failure = "AMALGUM, five texts against the rest: coverage 0.9081541011230754."
