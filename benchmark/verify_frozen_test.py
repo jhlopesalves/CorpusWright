@@ -9,6 +9,7 @@ from material import sources,fetch
 from revise_keyness_tests import run_cell,PLAN_REVISION
 from run import write_atomic
 from sealed_journal import run_sealed_cell
+from wikipedia_sample import SAMPLE_CORPUS, PLAN_PATH, MANIFEST_PATH, committed, load_sample
 
 REPO = ROOT.parent
 FRESH = {
@@ -77,10 +78,19 @@ def timing():
 
 
 def offered(choice,corpus):
+    if corpus == SAMPLE_CORPUS:
+        plan=committed(PLAN_PATH)
+        return [{"size":size,"unequal":True} for size in plan["draw_sizes"]]
     return choice["offered_cells"]+(choice["wikipedia_extra_cells"] if corpus=="portuguese-wikipedia" else [])
 
 
 def null_budget(choice,corpus,size,unequal):
+    if corpus == SAMPLE_CORPUS:
+        plan=committed(PLAN_PATH)
+        assert unequal and size in plan["draw_sizes"]
+        assert plan["power_draws"] == choice["power_draws"]
+        assert plan["power_extension_draws"] == choice["maximum_power_draws"]
+        return plan["null_draws"]
     return timing()["cells"][str(size)]["null_draws"] if corpus=="portuguese-wikipedia" and unequal else choice["null_draws"]
 
 
@@ -112,19 +122,19 @@ def run_power(run,driver,source,groups,size,unequal,choice,partition):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--corpus",required=True,choices=[*PLAN_REVISION["second_look"],*FRESH])
+    p.add_argument("--corpus",required=True,choices=[*PLAN_REVISION["second_look"],*FRESH,SAMPLE_CORPUS])
     p.add_argument("--executable",required=True,type=Path)
     p.add_argument("--checkout",type=Path)
     p.add_argument("--design", choices=["equal", "unequal", "both"], default="both")
     p.add_argument("--size", type=int, action="append")
     args=p.parse_args()
     choice=frozen()
-    partition="fresh" if args.corpus in FRESH else "second-look"
+    partition="fresh" if args.corpus in FRESH or args.corpus==SAMPLE_CORPUS else "second-look"
     if partition=="fresh":timing()
     with Driver(args.executable) as d:
         if partition=="fresh":
             if not args.checkout:raise ValueError("Pinned sparse checkout required")
-            source,groups=load_fresh(d,args.corpus,args.checkout)
+            source,groups=load_sample(d,args.checkout) if args.corpus==SAMPLE_CORPUS else load_fresh(d,args.corpus,args.checkout)
         else:
             source=next(s for s in sources() if s["kind"]=="package" and s["corpus"]==args.corpus)
             d.load(source,fetch(source));groups=d.command("query_document_groups_command")
@@ -132,6 +142,10 @@ def main():
         run = run_sealed_cell if partition == "fresh" else run_cell
         for cell in offered(choice,args.corpus):
             size,unequal=cell["size"],cell["unequal"]
+            # The full remainder attempt remains in raw evidence but is no
+            # longer the approved inference once the manifest is committed.
+            if args.corpus=="portuguese-wikipedia" and unequal and MANIFEST_PATH.exists():
+                continue
             if args.design != "both" and unequal != (args.design == "unequal"):
                 continue
             if args.size is not None and size not in args.size:

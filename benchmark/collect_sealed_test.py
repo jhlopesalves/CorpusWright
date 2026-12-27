@@ -8,6 +8,7 @@ from run import write_atomic
 from sealed_journal import records, summary_record
 from verify_frozen_test import FRESH, frozen, offered, null_budget, power_path
 from revise_keyness_tests import PLAN_REVISION
+from wikipedia_sample import SAMPLE_CORPUS, PLAN_PATH, MANIFEST_PATH, committed
 
 
 def load_cell(partition, corpus, size, unequal, ratio, draws):
@@ -41,21 +42,36 @@ def load_cell(partition, corpus, size, unequal, ratio, draws):
 
 def main():
     choice = frozen()
+    plan=committed(PLAN_PATH) if MANIFEST_PATH.exists() else None
+    sample=committed(MANIFEST_PATH) if plan else None
     output = {"frozen": choice, "fresh": [], "second-look": [],
               "status": [], "complete": False}
+    if sample:
+        output["wikipedia_sample"]={"plan":plan,"manifest_sha256":hashlib.sha256(MANIFEST_PATH.read_bytes()).hexdigest(),
+                                    "sample_sha256":sample["sample_sha256"],"strata":sample["strata"]}
+        output["incomplete_full_remainder"]=[]
+        root=ROOT/"raw/C-test-revision/fresh"
+        for area in ("null","planted"):
+            for directory in sorted((root/area).glob("portuguese-wikipedia-1-*")):
+                if directory.is_dir():
+                    output["incomplete_full_remainder"].append({"cell":directory.name,"draws":sum(1 for _ in records(directory)),
+                                                                 "complete":(directory/"summary.json").exists()})
     for partition, corpora in [("fresh", FRESH), ("second-look", PLAN_REVISION["second_look"])]:
         for corpus in corpora:
             for cell in offered(choice,corpus):
                 size, unequal = cell["size"], cell["unequal"]
+                actual = SAMPLE_CORPUS if sample and corpus=="portuguese-wikipedia" and unequal else corpus
                 # Until the timing record exists nothing in the fresh partition is eligible to run.
                 if corpus=="portuguese-wikipedia" and unequal and not (ROOT/"part-c-wikipedia-cost.json").exists():
                     null=None
                 else:
-                    null = load_cell(partition, corpus, size, unequal, 1.0, null_budget(choice,corpus,size,unequal))
-                _,extension=power_path(partition,corpus,size,unequal)
+                    null = load_cell(partition, actual, size, unequal, 1.0, null_budget(choice,actual,size,unequal))
+                _,extension=power_path(partition,actual,size,unequal)
                 power_draws=choice["maximum_power_draws"] if extension.exists() else choice["power_draws"]
-                power = load_cell(partition, corpus, size, unequal, 4.0, power_draws)
+                power = load_cell(partition, actual, size, unequal, 4.0, power_draws)
                 status = {"partition": partition, "corpus": corpus, **cell}
+                if actual!=corpus:
+                    status.update(source_corpus=actual,source_texts=sample["sample_articles"])
                 for key, result in [("null", null), ("power", power)]:
                     if result:
                         output[partition].append(result)

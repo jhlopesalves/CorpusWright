@@ -92,7 +92,7 @@ def run_sealed_cell(driver, source, groups, size, unequal, ratio, draws, partiti
     batch, rows = [], []
     # A full Wikipedia remainder is expensive; retain each completed draw
     # before another starts. Existing ten-draw batches remain readable.
-    batch_size = 1 if name == "portuguese-wikipedia" and unequal else 10
+    batch_size = 1 if name in ("portuguese-wikipedia", "portuguese-wikipedia-sample4096") and unequal else 10
     for draw, a, b, plant_seed in draw_schedule(groups, size, unequal, draws):
         if previous is not None:
             assert (previous["draw"], previous["a"], previous["b"], previous["plant_seed"]) == (draw, a, b, plant_seed)
