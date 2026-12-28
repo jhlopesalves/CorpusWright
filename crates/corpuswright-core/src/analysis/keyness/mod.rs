@@ -1,6 +1,10 @@
 //! Corpus comparison with the text as the statistical unit.
 
+#[cfg(feature = "benchmark")]
+mod benchmark;
 mod chance;
+#[cfg(feature = "benchmark")]
+pub use benchmark::BenchmarkVocabulary;
 mod model;
 mod parts;
 
@@ -1380,6 +1384,30 @@ pub fn benchmark_references(
     ratio: f64,
     cancel: &CancellationToken,
 ) -> Result<serde_json::Value, String> {
+    benchmark_references_impl(corpus, query, plant_seed, ratio, cancel, false)
+}
+
+/// The original reference, with the marked words exposed for exact parity tests.
+#[cfg(feature = "benchmark")]
+pub fn benchmark_reference_words(
+    corpus: &AnalysisCorpus,
+    query: &KeynessQuery,
+    plant_seed: u64,
+    ratio: f64,
+    cancel: &CancellationToken,
+) -> Result<serde_json::Value, String> {
+    benchmark_references_impl(corpus, query, plant_seed, ratio, cancel, true)
+}
+
+#[cfg(feature = "benchmark")]
+fn benchmark_references_impl(
+    corpus: &AnalysisCorpus,
+    query: &KeynessQuery,
+    plant_seed: u64,
+    ratio: f64,
+    cancel: &CancellationToken,
+    include_words: bool,
+) -> Result<serde_json::Value, String> {
     use rayon::prelude::*;
     use serde_json::json;
     if !ratio.is_finite() || ratio < 1.0 {
@@ -1467,6 +1495,7 @@ pub fn benchmark_references(
         })
         .collect::<Vec<_>>();
     let mut counts = Vec::with_capacity(5);
+    let mut marked_words = Vec::new();
     for method in 0..5 {
         let adjusted = model::adjust(&rows.iter().map(|r| r.1[method]).collect::<Vec<_>>());
         let mut recovered = [0_usize; 3];
@@ -1482,6 +1511,9 @@ pub fn benchmark_references(
                 continue;
             }
             marked += 1;
+            if include_words && method == 3 {
+                marked_words.push(words[r.0].name.clone());
+            }
             absent += usize::from(r.2);
             if selected[r.0] {
                 let band = raw_bands[r.0];
@@ -1498,9 +1530,11 @@ pub fn benchmark_references(
             "equal_direction":equal_direction}),
         );
     }
-    Ok(
-        json!({"a_texts":split.a.texts,"b_texts":split.b.texts,"tested":rows.len(),
+    let mut result = json!({"a_texts":split.a.texts,"b_texts":split.b.texts,"tested":rows.len(),
         "planted":planted,"one_side_eligible":rows.iter().filter(|r|r.2).count(),
-        "interval_available":rows.iter().filter(|r|r.4).count(),"methods":counts}),
-    )
+        "interval_available":rows.iter().filter(|r|r.4).count(),"methods":counts});
+    if include_words {
+        result["marked_words"] = json!(marked_words);
+    }
+    Ok(result)
 }
