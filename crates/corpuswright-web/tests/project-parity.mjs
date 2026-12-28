@@ -200,6 +200,11 @@ const nativeRun = spawnSync(nativeBin, [], {
 assert.equal(nativeRun.status, 0, `native fixture failed: ${nativeRun.stderr}`);
 const native = JSON.parse(nativeRun.stdout);
 
+const { createDefaultCleaningConfig } = await import(
+  "../../../apps/desktop/src/features/prepare/cleaning/config.ts"
+);
+const defaultCfg = createDefaultCleaningConfig();
+
 function normalise(value, root, sourcesRoot, intakeRoot) {
   if (typeof value === "string") {
     let out = value;
@@ -250,6 +255,32 @@ responses.create_corpus_project_command = call(ws, "create_corpus_project_comman
   },
 });
 
+const paths = fixtureFiles.map((file) => `${sourcesRoot}/${file.relativePath}`);
+const seedSources = () => fixtureFiles.forEach((file, index) => ws.seed_file(paths[index], new Uint8Array(file.bytes)));
+seedSources();
+responses.fast_import_project_source_files_command = call(ws, "fast_import_project_source_files_command", { rootPath, paths });
+responses.query_project_sources_command = call(ws, "query_project_sources_command", {
+  rootPath,
+  query: "",
+  statusFilter: null,
+  kindFilter: null,
+  offset: 0,
+  limit: 100,
+});
+responses.load_project_source_records_command = call(ws, "load_project_source_records_command", {
+  rootPath,
+});
+const readAll = (engine, cfg, processed) => {
+  const out = {};
+  for (let i = 0; i < fixtureFiles.length; i += 1) {
+    out[fixtureFiles[i].relativePath] = engine.read_document_text(paths[i], JSON.stringify(cfg), processed);
+  }
+  return out;
+};
+
+const originalTexts = readAll(ws, defaultCfg, false);
+const processedTextsBefore = readAll(ws, defaultCfg, true);
+
 // Simulate full browser reload: keep ONLY dirty persisted project files.
 const persisted = new Map();
 for (const entry of JSON.parse(ws.take_dirty_paths())) {
@@ -260,11 +291,30 @@ ws.clear_fs();
 for (const [p, bytes] of persisted.entries()) {
   ws.seed_file(p, bytes);
 }
+seedSources();
 
 const reopened = call(ws, "open_corpus_project_command", { path: rootPath });
+// The file of a text that was removed can be restored until the project is closed. Afterwards it
+// goes, and the others stay.
+const removedPath = paths[0];
+const project = JSON.parse(ws.command("query_project_sources_command", JSON.stringify({
+  rootPath, query: "", statusFilter: null, kindFilter: null, offset: 0, limit: 100,
+}), "2026-12-27T00:00:00Z"));
+assert.equal(ws.remove_files_left(rootPath), 0);
+call(ws, "remove_project_source_selection_command", {
+  rootPath, session: "one", allMatching: false, query: "",
+  ids: [project.items.find(({ path }) => path === removedPath).id], excludedIds: [],
+});
+const sourceFiles = () => JSON.parse(ws.list_files(sourcesRoot)).sort();
+assert.deepStrictEqual(sourceFiles(), [...paths].sort());
+assert.equal(ws.remove_files_left(rootPath), 1);
+assert.deepStrictEqual(sourceFiles(), paths.slice(1).sort());
+
 const browser = normalise(
   {
     responses,
+    originalTexts,
+    processedTextsBefore,
     reopened,
   },
   rootPath,
@@ -272,6 +322,8 @@ const browser = normalise(
   intakeRoot,
 );
 
+assert.deepStrictEqual(browser.originalTexts, native.originalTexts, "originalTexts mismatch");
+assert.deepStrictEqual(browser.processedTextsBefore, native.processedTextsBefore, "processedTextsBefore mismatch");
 assert.deepStrictEqual(browser.reopened, native.reopened, "reopened project mismatch");
 assert.deepStrictEqual(browser.responses, native.responses, "responses mismatch");
 

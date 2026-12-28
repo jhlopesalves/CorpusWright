@@ -1,10 +1,12 @@
 //! Native project and Prepare fixture driver for byte-for-byte parity checks.
 
+use corpuswright_core::CleaningConfig;
 use corpuswright_web::app::AppWorkspace;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::io::Read;
+use std::path::PathBuf;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,6 +61,24 @@ fn call(ws: &mut AppWorkspace, name: &str, args: Value) -> Value {
         .unwrap_or_else(|error| panic!("{name} failed: {error}"))
 }
 
+fn read_all_texts(
+    ws: &AppWorkspace,
+    paths: &[(String, PathBuf)],
+    config: &CleaningConfig,
+    processed: bool,
+) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for (rel, path) in paths {
+        let text = ws
+            .read_document_text(path, config, processed)
+            .unwrap_or_else(|error| {
+                panic!("read_document_text({rel}, {processed}) failed: {error}")
+            });
+        out.insert(rel.clone(), text);
+    }
+    out
+}
+
 fn main() {
     let mut stdin_buf = String::new();
     std::io::stdin().read_to_string(&mut stdin_buf).unwrap();
@@ -78,17 +98,24 @@ fn main() {
     let sources_root = project_root.join("sources");
     std::fs::create_dir_all(&sources_root).unwrap();
 
+    let mut staged: Vec<(String, PathBuf)> = Vec::new();
     for file in &input.files {
         let dest = sources_root.join(&file.relative_path);
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).unwrap();
         }
         std::fs::write(&dest, &file.bytes).unwrap();
+        staged.push((file.relative_path.clone(), dest.canonicalize().unwrap()));
     }
 
     let sources_root = sources_root.canonicalize().unwrap();
     let root_str = project_root.to_string_lossy().into_owned();
     let src_str = sources_root.to_string_lossy().into_owned();
+    let paths: Vec<String> = staged
+        .iter()
+        .map(|(_, p)| p.to_string_lossy().into_owned())
+        .collect();
+
     let mut ws = AppWorkspace::new();
     let mut responses = BTreeMap::new();
 
@@ -115,6 +142,39 @@ fn main() {
             }),
         ),
     );
+    responses.insert(
+        "fast_import_project_source_files_command",
+        call(
+            &mut ws,
+            "fast_import_project_source_files_command",
+            json!({ "rootPath": root_str, "paths": paths }),
+        ),
+    );
+    responses.insert(
+        "query_project_sources_command",
+        call(
+            &mut ws,
+            "query_project_sources_command",
+            json!({
+                "rootPath": root_str,
+                "query": "",
+                "statusFilter": null,
+                "kindFilter": null,
+                "offset": 0,
+                "limit": 100,
+            }),
+        ),
+    );
+    let loaded = call(
+        &mut ws,
+        "load_project_source_records_command",
+        json!({ "rootPath": root_str }),
+    );
+    responses.insert("load_project_source_records_command", loaded);
+    let default_cfg = CleaningConfig::default();
+    let original_texts = read_all_texts(&ws, &staged, &default_cfg, false);
+    let processed_before = read_all_texts(&ws, &staged, &default_cfg, true);
+
     // Simulated reload reading persisted files from disk.
     let mut reloaded_ws = AppWorkspace::new();
     let reopened = call(
@@ -124,6 +184,8 @@ fn main() {
     );
     let mut output = json!({
         "responses": responses,
+        "originalTexts": original_texts,
+        "processedTextsBefore": processed_before,
         "reopened": reopened,
     });
     normalise(&mut output, &root_str, &src_str);
