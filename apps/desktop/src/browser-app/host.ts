@@ -105,7 +105,6 @@ export function createBrowserProjectHost(): ProjectHost {
       dom.menuOpenFolderProject.classList.add("hidden");
       dom.menuOpenProject.classList.add("hidden");
       dom.btnOpenProject.hidden = true;
-      dom.menuSaveCorpus.classList.add("hidden");
 
       initNotices();
       wireDropZone(reading);

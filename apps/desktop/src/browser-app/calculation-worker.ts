@@ -8,7 +8,7 @@
  */
 import init, { BrowserAppWorkspace } from "virtual:corpuswright-wasm";
 import { failure } from "./failure";
-import type { CalculationRequest, ProjectChange, WorkerAnswer } from "./messages";
+import { EXPORT_CANCELLED, type CalculationRequest, type ExportedArchive, type ProjectChange, type WorkerAnswer } from "./messages";
 import { nextTurn, SLICE } from "./work";
 
 type Command = Extract<CalculationRequest, { kind: "command" }>;
@@ -28,10 +28,11 @@ interface Job {
 const KEYNESS = "query_keyness_command";
 const CHANCE = "query_keyness_chance_command";
 const BUILD = "build_analysis_corpus_command";
+const EXPORT = "export_corpus_command";
 const SCAN = "scan_repeated_passages_command";
 const LABELS = "speaker_labels_command";
 /** What the person waits for goes first, and what fills the screen follows. */
-const ORDER = [BUILD, KEYNESS, CHANCE, "preparation_text_summaries_command", SCAN, LABELS,
+const ORDER = [BUILD, EXPORT, KEYNESS, CHANCE, "preparation_text_summaries_command", SCAN, LABELS,
   "preparation_literal_counts_command", "cleaning_rule_effect_command"];
 /** Counts of the processed texts, which another decision or another setting makes useless. */
 const COUNTS = new Set(["preparation_text_summaries_command", "preparation_literal_counts_command", "cleaning_rule_effect_command"]);
@@ -41,6 +42,7 @@ const ALONE = new Set([BUILD, SCAN, LABELS]);
 const CANCELLED: Record<string, string> = {
   [BUILD]: "Analysis build cancelled.",
   [SCAN]: "The scan was cancelled.",
+  [EXPORT]: EXPORT_CANCELLED,
 };
 /** These leave a comparison of subcorpora that is running without a reader. */
 const END_KEYNESS = new Set([
@@ -112,7 +114,9 @@ function jobOf(engine: BrowserAppWorkspace, { id, command: name, args }: Command
     id, command: name, rank, settings: COUNTS.has(name) ? JSON.stringify(args.cleaningConfig) : null,
     step: () => {
       const answer = engine.step_work(id);
-      return answer === undefined ? undefined : JSON.parse(answer) as unknown;
+      if (answer === undefined) return undefined;
+      const value = JSON.parse(answer) as unknown;
+      return name === EXPORT ? { ...value as object, archive: engine.take_archive(id) } : value;
     },
     drop: () => engine.drop_work(id),
   };
@@ -146,7 +150,8 @@ function advance(engine: BrowserAppWorkspace, job: Job): void {
       const answer = job.step();
       if (answer !== undefined) {
         jobs = jobs.filter((other) => other !== job);
-        scope.postMessage({ id: job.id, answer });
+        const archive = job.command === EXPORT ? (answer as ExportedArchive).archive.buffer as ArrayBuffer : null;
+        scope.postMessage({ id: job.id, answer }, archive ? [archive] : []);
         return;
       }
     } while (performance.now() < until);

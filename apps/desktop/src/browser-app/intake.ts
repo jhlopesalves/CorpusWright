@@ -87,6 +87,14 @@ export async function stageFiles(
   return { root, paths: supported.map(({ path }) => `${root}/${path}`), folders: [...folders].map((name) => `${root}/${name}`) };
 }
 
+/** A file of settings goes the way of the others to the engine, which reads and checks it. */
+export async function stageSettings(file: File): Promise<string> {
+  const batch = `settings-${++batches}`;
+  const bytes = await file.arrayBuffer();
+  await askProject({ kind: "stage", batch, files: [{ path: file.name, bytes }] }, [bytes]);
+  return `/intake/${batch}/${file.name}`;
+}
+
 async function readEntry(entry: FileSystemEntry): Promise<ChosenFile[]> {
   if (entry.isFile) {
     const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));

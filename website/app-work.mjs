@@ -1,21 +1,24 @@
 /**
  * The long work of the browser application: that it shows how far it is, that it can be left with
- * nothing changed, and that a project is whole after a browser that ends in the middle of a write.
+ * nothing changed, what an export has, and that a project is whole after a browser that ends in the middle of a write.
  *
  * Usage: node website/app-work.mjs STAGE_DIR [SCENARIO...]
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
-  BROWSER, browserType, createProject, errorsOf, inventedCorpus, launch, launchOptions, openPage, pick, prepared,
+  BROWSER, browserType, createProject, errorsOf, INTERNAL, inventedCorpus, launch, launchOptions, openPage, pick, prepared,
   runScenarios, serve, SLOWER, temporaryFolder, watchStorage, writeFiles,
 } from "./app-harness.mjs";
+import { readZip } from "./app-zip.mjs";
 
 const [stageArgument, ...chosen] = process.argv.slice(2);
 if (!stageArgument) throw new Error("Usage: node website/app-work.mjs STAGE_DIR [SCENARIO...]");
 
+const SETTINGS = ".corpuswright/prepare-settings.json";
 const EXCLUSIONS = ".corpuswright/prepare-exclusions.json";
 /** The next command after a cancelled one is done within this time. */
 const NEXT_WITHIN = 500 * SLOWER;
@@ -115,6 +118,12 @@ const counted = async (page) => {
 const click = (page, selector) => page.evaluate((selector) => document.querySelector(selector).click(), selector);
 
 const chooseFolder = (page, folder) => pick(page, page.locator("#project-create-add-folder"), folder);
+
+/** Milliseconds until the browser has a file that the application gives. */
+async function downloaded(page, begin) {
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 120_000 }), begin()]);
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+}
 
 async function menu(page, item) {
   await page.locator("#app-menu-button").click();
@@ -251,6 +260,26 @@ const scenarios = {
     next("wordsAfterCancel", Date.now() - start);
     assert.deepEqual(await words.allInnerTexts(), former, "The former analysis must stay");
 
+    // An export.
+    await menu(page, "#menu-save-corpus");
+    let given = 0;
+    page.on("download", () => { given += 1; });
+    times.exporting = await leave("Exporting texts");
+    await state(page).filter({ hasText: "Export cancelled." }).waitFor({ timeout: NEXT_WITHIN });
+    assert.equal(await page.locator("#browser-work").isVisible(), false);
+    await page.locator('[data-view="prepare"]').click();
+    await page.locator("#prep-tab-texts").click();
+    await page.locator('#file-list button[data-action^="fold:"]').first().click();
+    start = Date.now();
+    await page.locator('#file-list button[data-action^="text:"]').nth(3).click();
+    await page.locator(".prep-reader article").filter({ hasText: /\w{4}/ }).waitFor();
+    next("textAfterCancel", Date.now() - start);
+    assert.equal(given, 0, "A cancelled export must give no file");
+    start = Date.now();
+    const { name } = await downloaded(page, () => menu(page, "#menu-save-corpus"));
+    times.exportAfterCancel = Date.now() - start;
+    assert.match(name, /^Cancelled_corpuswright_processed_\d{8}_\d{6}\.zip$/);
+
     // Files that are added to the open project.
     const more = join(folder, "more");
     await writeFiles(more, inventedCorpus({ texts: 4_400, words: 400, subcorpora: ["more"] }));
@@ -268,6 +297,54 @@ const scenarios = {
     times.addedAfterCancel = Date.now() - start;
     assert.deepEqual(errors, []);
     return times;
+  },
+
+  /** Settings go out as a file and come back, and the export has what the screen shows. */
+  async exports(folder) {
+    const { errors, page } = await visitor();
+    await writeFiles(folder, { ...inventedCorpus({ texts: 12, words: 300 }), "news/page.html": "<h1>One Title</h1><p>Words of a page.</p>" });
+    await createProject(page, folder, "Résumé: a corpus / two");
+    await page.locator("#prep-tab-cleaning").click();
+    for (const name of ["lowercase", "remove_url_only_lines"]) await page.locator(rule(name)).click();
+    await counted(page);
+    const settings = await downloaded(page, () => page.getByRole("button", { name: "Save settings" }).click());
+    assert.match(settings.name, /\.json$/);
+    const saved = JSON.parse(settings.bytes.toString());
+    assert.equal(JSON.stringify(saved).includes('"lowercase":true'), true);
+
+    await page.locator(rule("lowercase")).click();
+    // A rule with no effect on these texts is in a list that is closed.
+    await click(page, rule("normalize_unicode"));
+    await counted(page);
+    const load = async (bytes, name = "settings.json") => {
+      await pick(page, page.getByRole("button", { name: "Load settings" }), { name, mimeType: "application/json", buffer: bytes });
+    };
+    await load(settings.bytes);
+    await page.locator(`${rule("lowercase")}:checked`).waitFor();
+    assert.equal(await page.locator(rule("normalize_unicode")).isChecked(), false);
+    assert.ok(await page.evaluate((file) => window.storedWithin(file, ['"lowercase":true'], 5_000), SETTINGS) !== null);
+    // A file that is not one of settings changes nothing, and the page says so.
+    await load(Buffer.from("not settings"), "other.json");
+    await page.locator("#preparation .prep-alert").waitFor();
+    assert.ok(!INTERNAL.test(await page.locator("#preparation .prep-alert").innerText()));
+    await page.locator('#preparation [data-action="dismiss"]').click();
+    assert.equal(await page.locator(rule("lowercase")).isChecked(), true);
+
+    await page.locator("#prep-tab-repeated").click();
+    await page.locator(ALL).first().click();
+    assert.ok(await page.evaluate((file) => window.storedWithin(file, ['"entries":[{'], 5_000), EXCLUSIONS) !== null);
+    const { name, bytes } = await downloaded(page, () => menu(page, "#menu-save-corpus"));
+    const files = readZip(bytes);
+    const top = name.replace(/\.zip$/, "");
+    assert.deepEqual([...files.keys()].filter((path) => !path.startsWith(`${top}/`)), []);
+    const inside = [...files.keys()].map((path) => path.slice(top.length + 1));
+    assert.equal(inside.filter((path) => path.startsWith("texts/")).length, 13);
+    assert.ok(inside.includes("manifest.json"), inside.join());
+    const text = Buffer.from(files.get([...files.keys()].find((path) => path.endsWith("text-0001.txt")))).toString();
+    assert.equal(text, text.toLowerCase());
+    assert.ok(text.length > 1_000 && !text.includes("https://") && !text.includes("classroom"), text.slice(0, 200));
+    assert.deepEqual(errors, []);
+    return { name, files: inside.length };
   },
 
   /** The whole browser ends while a project is written. Afterwards the project is as before or as after. */

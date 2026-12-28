@@ -18,6 +18,7 @@ const PROJECT_COMMANDS = new Set([
   "confirm_project_source_folder_import_command",
   "remove_project_source_selection_command",
   "restore_project_sources_command",
+  "read_config_file_command",
   "read_prepare_settings_command",
   "save_prepare_settings_command",
   "load_repeated_artifact_decisions_command",
@@ -35,6 +36,7 @@ const PROJECT_COMMANDS = new Set([
 const CANCELS: Record<string, string> = {
   cancel_analysis_build_command: "build_analysis_corpus_command",
   cancel_repeated_artifacts_command: "scan_repeated_passages_command",
+  cancel_export_command: "export_corpus_command",
 };
 
 /** Commands that both follow: which texts are loaded. */

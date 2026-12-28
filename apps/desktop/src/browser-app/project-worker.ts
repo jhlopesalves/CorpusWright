@@ -201,6 +201,9 @@ async function run(engine: BrowserAppWorkspace, command: string, args: Record<st
       await leave(engine, [projectId]);
     }
     throw error;
+  } finally {
+    // A file of settings is read once.
+    if (command === "read_config_file_command") engine.remove_tree_clean(String(args.path).replace(/\/[^/]*$/, ""));
   }
   // The files of texts that were removed stay until the project is closed, to be restored.
   if (opened) engine.remove_files_left(projectFolder(projectId));

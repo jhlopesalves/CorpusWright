@@ -2,8 +2,8 @@
 import config from "../../src-tauri/tauri.conf.json";
 import type { ProjectHost } from "../app/project-host";
 import { createBrowserProjectHost } from "./host";
-import { ReadingCancelled, stageFiles } from "./intake";
-import { FILES_COMMAND, FOLDER_COMMAND, addFiles } from "./long-work";
+import { ReadingCancelled, stageFiles, stageSettings } from "./intake";
+import { EXPORT_COMMAND, FILES_COMMAND, FOLDER_COMMAND, addFiles, exportArchive } from "./long-work";
 import { choose, download } from "./transfer";
 import { invoke as ask, subscribe } from "./workers";
 
@@ -15,6 +15,15 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
     const { svg, suggestedName, contents, content, path } = args ?? {};
     download(String(svg ?? contents ?? content ?? ""), String(suggestedName ?? path ?? "corpuswright.svg"), "image/svg+xml");
     return undefined as T;
+  }
+  if (command === "save_config_file_command") {
+    download(String(args?.content ?? ""), String(args?.path), "application/json");
+    return undefined as T;
+  }
+  if (command === EXPORT_COMMAND) {
+    const { archive, ...report } = await exportArchive(args ?? {});
+    download(archive, `${args?.outputDir}.zip`, "application/zip");
+    return report as T;
   }
   if (command === FILES_COMMAND || command === FOLDER_COMMAND) return addFiles(() => ask<T>(command, args));
   return ask<T>(command, args);
@@ -31,13 +40,17 @@ export interface OpenDialogOptions {
   filters?: Array<{ name: string; extensions: string[] }>;
 }
 
+const wantsSettings = ({ filters }: OpenDialogOptions) =>
+  filters?.some(({ extensions }) => extensions.includes("json")) === true;
+
 export async function open(options: OpenDialogOptions = {}): Promise<string | string[] | null> {
   const files = await choose({
-    accept: ".txt,.html,.htm,.docx",
+    accept: wantsSettings(options) ? ".json" : ".txt,.html,.htm,.docx",
     directory: options.directory,
     multiple: options.directory === true || options.multiple !== false,
   });
   if (files.length === 0) return null;
+  if (wantsSettings(options)) return stageSettings(files[0]);
   const chosen = files.map((file) => ({ file, path: file.webkitRelativePath || file.name }));
   const staged = await stageFiles(chosen).catch((error: unknown) => {
     if (error instanceof ReadingCancelled) return "cancelled" as const;
@@ -49,7 +62,7 @@ export async function open(options: OpenDialogOptions = {}): Promise<string | st
   return options.multiple === false ? staged.paths[0] : staged.paths;
 }
 
-export async function save(options?: { defaultPath?: string }): Promise<string | null> {
+export async function save(options?: { defaultPath?: string; filters?: OpenDialogOptions["filters"] }): Promise<string | null> {
   return options?.defaultPath ?? null;
 }
 

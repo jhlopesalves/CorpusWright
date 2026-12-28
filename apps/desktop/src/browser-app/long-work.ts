@@ -1,9 +1,11 @@
 /** Commands of the application that take long here, with their progress and a way to leave them. */
+import type { ExportedArchive } from "./messages";
 import { showWork } from "./notices";
-import { askProject, cancelImport, subscribe } from "./workers";
+import { askProject, cancelImport, invoke, subscribe } from "./workers";
 
 export const FILES_COMMAND = "fast_import_project_source_files_command";
 export const FOLDER_COMMAND = "fast_import_project_source_folder_command";
+export const EXPORT_COMMAND = "export_corpus_command";
 
 interface Amount { current: number; total: number }
 
@@ -34,4 +36,9 @@ export async function addFiles<T>(work: () => Promise<T>): Promise<T> {
     await askProject({ kind: "clearIntake" }).catch(() => undefined);
     throw error;
   }
+}
+
+export function exportArchive(args: Record<string, unknown>): Promise<ExportedArchive> {
+  return shown("Exporting texts", "export-progress", () => void invoke("cancel_export_command"),
+    () => invoke<ExportedArchive>(EXPORT_COMMAND, args));
 }

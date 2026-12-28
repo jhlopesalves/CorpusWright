@@ -48,8 +48,16 @@ export type WorkerAnswer =
   | { event: string; payload: unknown }
   | { change: ProjectChange };
 
+/** The answer of an export: what was written, and the file. */
+export interface ExportedArchive {
+  files_exported: number;
+  warnings_count: number;
+  archive: Uint8Array;
+}
+
 /** What is said of a request that the person cancelled. */
 export const IMPORT_CANCELLED = "Import cancelled.";
+export const EXPORT_CANCELLED = "Export cancelled.";
 
 /** Whether the last changes of the open project are in the storage of the browser. */
 export const STORAGE_EVENT = "browser-storage-status";

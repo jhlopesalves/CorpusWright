@@ -13,6 +13,7 @@ declare module "virtual:corpuswright-wasm" {
     begin_work(id: number, name: string, arguments_: string, built_at: string): boolean;
     step_work(id: number): string | undefined;
     drop_work(id: number): void;
+    take_archive(id: number): Uint8Array | undefined;
     adopt_decisions(): void;
     command(name: string, arguments_: string, built_at: string): string;
   }
