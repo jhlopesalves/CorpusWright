@@ -2,7 +2,7 @@
 import { dom } from "../app/dom";
 import { state } from "../app/state";
 import { projectFolder, projectIdFromRoot, type Usage } from "./messages";
-import { showNotOpened } from "./notices";
+import { showNotOpened, showWork } from "./notices";
 import { parts } from "./work";
 import { askProject } from "./workers";
 
@@ -43,6 +43,9 @@ async function checkSize(chosen: readonly ChosenFile[]): Promise<void> {
     + `${files(chosen.length)}, ${megabytes(bytes)}.${already}`);
 }
 
+/** The person left the files that were being read. */
+export class ReadingCancelled extends Error {}
+
 /** Bring files into the memory of the project worker. Null when none of them can be opened. */
 export async function stageFiles(
   items: readonly ChosenFile[],
@@ -58,21 +61,27 @@ export async function stageFiles(
 
   const batch = `batch-${++batches}`;
   const root = `/intake/${batch}`;
+  let left = false;
+  const shown = showWork("Opening files", () => { left = true; });
   try {
-    for (const [, part] of parts(supported)) {
+    for (const [at, part] of parts(supported)) {
       const packed: Array<{ path: string; bytes: ArrayBuffer }> = [];
       for (const { file, path } of part) {
+        shown.at(at + packed.length, supported.length);
         try {
           packed.push({ path, bytes: await file.arrayBuffer() });
         } catch {
           throw Error(`${path} could not be read. No file was opened.`);
         }
+        if (left) throw new ReadingCancelled();
       }
       await askProject({ kind: "stage", batch, files: packed }, packed.map(({ bytes }) => bytes));
     }
   } catch (error) {
     await askProject({ kind: "clearIntake", folder: root });
     throw error;
+  } finally {
+    shown.end();
   }
   const folders = new Set(supported.filter(({ path }) => path.includes("/")).map(({ path }) => path.split("/")[0]));
   return { root, paths: supported.map(({ path }) => `${root}/${path}`), folders: [...folders].map((name) => `${root}/${name}`) };

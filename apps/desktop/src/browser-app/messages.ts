@@ -27,12 +27,19 @@ export type ProjectRequest =
   | { id: number; kind: "usage"; folder: string }
   | { id: number; kind: "list" }
   | { id: number; kind: "remove"; projectId: string }
+  /** Make a project with these files, or nothing at all. */
+  | { id: number; kind: "create"; request: { rootPath: string }; files: string[] }
   | { id: number; kind: "command"; command: string; args: Record<string, unknown> };
+
+/** Leave the files that are being brought into a project. It has no answer: the request that is left has one. */
+export interface CancelImport { kind: "cancel" }
 
 export type CalculationRequest =
   | { kind: "change"; change: ProjectChange }
   /** The settings that the screen shows now. Counts with other settings are of no use. */
   | { kind: "settings"; cleaningConfig: string }
+  /** Leave the work of a command. The request that is left is answered with an error. */
+  | { kind: "cancel"; command: string }
   | { id: number; kind: "command"; command: string; args: Record<string, unknown> };
 
 export type WorkerAnswer =
@@ -40,6 +47,9 @@ export type WorkerAnswer =
   | { id: number; error: string }
   | { event: string; payload: unknown }
   | { change: ProjectChange };
+
+/** What is said of a request that the person cancelled. */
+export const IMPORT_CANCELLED = "Import cancelled.";
 
 /** Whether the last changes of the open project are in the storage of the browser. */
 export const STORAGE_EVENT = "browser-storage-status";

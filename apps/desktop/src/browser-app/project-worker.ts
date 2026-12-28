@@ -13,6 +13,8 @@ import {
   projectFolder,
   projectIdFromRoot,
   STORAGE_EVENT,
+  IMPORT_CANCELLED,
+  type CancelImport,
   type FileChange,
   type ProjectChange,
   type ProjectRequest,
@@ -20,13 +22,13 @@ import {
 } from "./messages";
 import { listStored, loadStored, removeStored, storeChanges } from "./storage";
 import { failure } from "./failure";
-import { parts } from "./work";
+import { nextTurn, parts, SLICE } from "./work";
 
 const MANIFEST = ".corpuswright/project.json";
 const OPEN_ELSEWHERE = "This project is already open in another tab. A project is open in one tab at a time.";
 
 const scope = self as unknown as {
-  onmessage: ((event: MessageEvent<ProjectRequest>) => void) | null;
+  onmessage: ((event: MessageEvent<ProjectRequest | CancelImport>) => void) | null;
   postMessage(value: WorkerAnswer, transfer?: Transferable[]): void;
 };
 
@@ -128,39 +130,74 @@ async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<vo
 
 const IMPORTS = new Set(["fast_import_project_source_files_command", "fast_import_project_source_folder_command"]);
 let imports = 0;
+/** The import that is running, and whether the person has left it. */
+let importing: { left: boolean } | null = null;
 
-/** Bring files that were chosen into the folder of a project. The engine puts them back when this fails. */
-function bringFiles(engine: BrowserAppWorkspace, command: string, args: Record<string, unknown>): unknown {
+/**
+ * Bring files that were chosen into the folder of a project. The engine puts them back when this
+ * does not end, and writes nothing before it does.
+ */
+async function bringFiles(engine: BrowserAppWorkspace, command: string, args: Record<string, unknown>): Promise<unknown> {
   const id = ++imports;
-  engine.begin_work(id, command, JSON.stringify(args), new Date().toISOString());
-  for (;;) {
-    const answer = engine.step_work(id);
-    if (answer !== undefined) return JSON.parse(answer);
+  const running = { left: false };
+  importing = running;
+  try {
+    engine.begin_work(id, command, JSON.stringify(args), new Date().toISOString());
+    for (;;) {
+      const until = performance.now() + SLICE;
+      do {
+        const answer = engine.step_work(id);
+        if (answer !== undefined) return JSON.parse(answer);
+      } while (performance.now() < until);
+      for (const event of JSON.parse(engine.take_events()) as Array<{ event: string; payload: unknown }>) scope.postMessage(event);
+      await nextTurn();
+      if (!running.left) continue;
+      engine.drop_work(id);
+      throw Error(IMPORT_CANCELLED);
+    }
+  } finally {
+    importing = null;
   }
+}
+
+/** Make a project with its first files. Before all of them are in it, there is no project. */
+async function createProject(engine: BrowserAppWorkspace, request: { rootPath: string }, files: string[]): Promise<unknown> {
+  const projectId = projectIdFromRoot(request.rootPath);
+  if (!projectId) throw Error("The project has no folder.");
+  await claims.claim(projectId);
+  open.add(projectId);
+  let project: unknown;
+  try {
+    project = JSON.parse(engine.command("create_corpus_project_command", JSON.stringify({ request }), new Date().toISOString()));
+    if (files.length > 0) {
+      await bringFiles(engine, "fast_import_project_source_files_command", { rootPath: request.rootPath, paths: files });
+    }
+  } catch (error) {
+    engine.remove_tree_clean(projectFolder(projectId));
+    await leave(engine, [projectId]);
+    throw error;
+  }
+  changed(engine);
+  await leave(engine, [...open].filter((other) => other !== projectId));
+  return project;
 }
 
 const OPENING = new Set(["open_corpus_project_command", "upgrade_project_language_command"]);
 
 async function run(engine: BrowserAppWorkspace, command: string, args: Record<string, unknown>): Promise<unknown> {
-  const request = args.request as { rootPath?: string } | undefined;
-  const root = args.rootPath ?? args.path ?? request?.rootPath;
+  const root = args.rootPath ?? args.path;
   const projectId = typeof root === "string" ? projectIdFromRoot(root) : null;
-  const creating = command === "create_corpus_project_command";
   const opened = projectId !== null && !open.has(projectId) && OPENING.has(command);
-  if (projectId && creating) {
-    await claims.claim(projectId);
-    open.add(projectId);
-  } else if (projectId && OPENING.has(command)) await enter(engine, projectId);
+  if (projectId && OPENING.has(command)) await enter(engine, projectId);
   else if (projectId && !open.has(projectId)) throw Error("The project is not open.");
 
   let answer: unknown;
   try {
-    answer = IMPORTS.has(command) ? bringFiles(engine, command, args)
+    answer = IMPORTS.has(command) ? await bringFiles(engine, command, args)
       : JSON.parse(engine.command(command, JSON.stringify(args), new Date().toISOString()));
   } catch (error) {
     // A project that asks for its language stays open for the answer.
-    if (projectId && (creating || OPENING.has(command)) && !String(error).includes(PROJECT_LANGUAGE_UPGRADE_REQUIRED)) {
-      if (creating) engine.remove_tree_clean(projectFolder(projectId));
+    if (projectId && OPENING.has(command) && !String(error).includes(PROJECT_LANGUAGE_UPGRADE_REQUIRED)) {
       await leave(engine, [projectId]);
     }
     throw error;
@@ -169,7 +206,7 @@ async function run(engine: BrowserAppWorkspace, command: string, args: Record<st
   if (opened) engine.remove_files_left(projectFolder(projectId));
   changed(engine);
   if (command === "clear_corpus_command") await leave(engine, open);
-  else if (projectId && (creating || OPENING.has(command))) {
+  else if (projectId && OPENING.has(command)) {
     await leave(engine, [...open].filter((other) => other !== projectId));
   }
   return answer;
@@ -238,12 +275,18 @@ async function answer(request: ProjectRequest): Promise<unknown> {
     case "usage": return JSON.parse(engine.usage(request.folder));
     case "list": return listProjects(engine);
     case "remove": return removeProject(engine, request.projectId);
+    case "create": return createProject(engine, request.request, request.files);
     case "command": return run(engine, request.command, request.args);
   }
 }
 
 let last: Promise<unknown> = Promise.resolve();
 scope.onmessage = ({ data }) => {
+  // This one goes past the others, which wait for the import to end.
+  if (data.kind === "cancel") {
+    if (importing) importing.left = true;
+    return;
+  }
   const { id } = data;
   // One request after another. What a request wrote is waited for apart, and holds up no other.
   const turn = last.then(async () => {

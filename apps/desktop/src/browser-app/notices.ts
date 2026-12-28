@@ -21,7 +21,10 @@ storage.setAttribute("role", "alert");
 const notOpened = element("section");
 notOpened.id = "browser-not-opened";
 notOpened.setAttribute("role", "status");
-region.append(storage, notOpened);
+const work = element("section");
+work.id = "browser-work";
+work.hidden = true;
+region.append(storage, work, notOpened);
 
 let status: StorageStatus = "kept";
 let project = false;
@@ -36,6 +39,50 @@ export function initNotices(): void {
   document.querySelector(".frame-bar")!.append(region);
   draw();
   hideNotOpened();
+}
+
+/** Shorter work than this needs no word. In milliseconds. */
+const SHORT = 200;
+
+export interface ShownWork {
+  /** How many of the parts are done. */
+  at(done: number, total: number): void;
+  end(): void;
+}
+
+/** Show work that takes long, with how far it is and a way to leave it, until it ends. */
+export function showWork(name: string, cancel: () => void): ShownWork {
+  const title = element("p", name);
+  title.setAttribute("role", "status");
+  const meter = element("progress");
+  meter.setAttribute("aria-label", name);
+  // The numbers change many times a second, and only the name is announced.
+  const amount = element("span");
+  const stop = element("button", "Cancel");
+  stop.type = "button";
+  stop.setAttribute("aria-label", `Cancel: ${name}`);
+  stop.addEventListener("click", () => {
+    stop.disabled = true;
+    cancel();
+  });
+  const parts = [title, meter, amount, stop];
+  const timer = setTimeout(() => {
+    work.replaceChildren(...parts);
+    work.hidden = false;
+  }, SHORT);
+  return {
+    at(done, total) {
+      meter.max = Math.max(1, total);
+      meter.value = done;
+      amount.textContent = `${done.toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")}`;
+    },
+    end() {
+      clearTimeout(timer);
+      if (title.parentElement !== work) return;
+      work.replaceChildren();
+      work.hidden = true;
+    },
+  };
 }
 
 export function showStorage(next: StorageStatus): void {

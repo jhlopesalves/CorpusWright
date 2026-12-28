@@ -1,0 +1,376 @@
+/**
+ * The long work of the browser application: that it shows how far it is, that it can be left with
+ * nothing changed, and that a project is whole after a browser that ends in the middle of a write.
+ *
+ * Usage: node website/app-work.mjs STAGE_DIR [SCENARIO...]
+ */
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  BROWSER, browserType, createProject, errorsOf, inventedCorpus, launch, launchOptions, openPage, pick, prepared,
+  runScenarios, serve, SLOWER, temporaryFolder, watchStorage, writeFiles,
+} from "./app-harness.mjs";
+
+const [stageArgument, ...chosen] = process.argv.slice(2);
+if (!stageArgument) throw new Error("Usage: node website/app-work.mjs STAGE_DIR [SCENARIO...]");
+
+const EXCLUSIONS = ".corpuswright/prepare-exclusions.json";
+/** The next command after a cancelled one is done within this time. */
+const NEXT_WITHIN = 500 * SLOWER;
+
+const { server, address } = await serve(resolve(stageArgument));
+let browser = null;
+
+/** The Firefox of the tests says when it stops to collect memory. The driver writes it down, with the time. */
+const BROWSER_LOG = join(tmpdir(), `cw-browser-${process.pid}.log`);
+if (BROWSER === "firefox") {
+  Object.assign(process.env, { DEBUG: "pw:browser", DEBUG_FILE: BROWSER_LOG });
+  launchOptions.env = { ...process.env, MOZ_GCTIMER: "stderr", MOZ_CCTIMER: "stderr" };
+}
+
+/** With `slowly`, each slice of an import is followed by a pause, or it ends before anybody could leave it. */
+async function visitor({ slowly = false } = {}) {
+  browser ??= await launch();
+  const context = await browser.newContext({ viewport: { width: 1366, height: 820 }, acceptDownloads: true });
+  if (slowly) await context.route(/project-worker[^/]*\.js$/, async (route) => {
+    const answer = await route.fetch();
+    const pausing = `{ const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (...args) { setTimeout(() => post.apply(this, args), 150); }; }\n`;
+    await route.fulfill({ response: answer, body: pausing + await answer.text() });
+  });
+  await watchStorage(context);
+  await context.addInitScript(watchAnswers);
+  return { context, errors: errorsOf(context), page: await openPage(context, address) };
+}
+
+/** Runs in the page: how long the screen takes to answer, and how long the page answers nothing. */
+function watchAnswers() {
+  let last = performance.now();
+  let longest = 0;
+  let until = 0;
+  // As a click does, this goes before the timers and the messages that wait.
+  const beat = () => {
+    const now = performance.now();
+    if (now - last > longest) { longest = now - last; until = Date.now(); }
+    last = now;
+    scheduler.postTask(beat, { priority: "user-blocking", delay: 4 });
+  };
+  beat();
+  // The time in which the browser hands over thousands of files is not of the application.
+  document.addEventListener("change", ({ target }) => {
+    if (target.type === "file") { longest = 0; last = performance.now(); }
+  }, true);
+  /** The longest time without an answer to anything, since the last question. */
+  window.longestSilence = () => {
+    const answer = { ms: Math.round(longest), until: new Date(until).toISOString() };
+    longest = 0;
+    return answer;
+  };
+  // Chromium says what the page did in a time without an answer.
+  const slow = [];
+  try {
+    new PerformanceObserver((list) => {
+      for (const { duration, scripts } of list.getEntries()) {
+        if (duration > 80) slow.push(`${Math.round(duration)} ms: ${scripts.map((script) => `${Math.round(script.duration)} ms in ${script.invoker} at ${script.sourceURL.split("/").pop()}:${script.sourceCharPosition}, ${Math.round(script.forcedStyleAndLayoutDuration)} ms of layout`).join("; ")}`);
+      }
+    }).observe({ type: "long-animation-frame" });
+  } catch { /* Other browsers do not say it. */ }
+  window.slowFrames = () => slow.splice(0);
+  const painted = () => new Promise((done) => requestAnimationFrame(() => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = done;
+    channel.port2.postMessage(null);
+  }));
+  /** Milliseconds from a click until the screen shows something else. */
+  window.answered = async (selector) => {
+    const target = document.querySelector(selector);
+    if (!target) throw new Error(`There is no ${selector}`);
+    if (target.disabled) throw new Error(`${selector} is disabled`);
+    let changed = false;
+    const observer = new MutationObserver(() => { changed = true; });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    const box = target.type === "checkbox" ? target.checked : null;
+    const start = performance.now();
+    target.click();
+    changed ||= box !== null && target.checked !== box;
+    do await painted(); while (!changed && performance.now() - start < 5_000);
+    observer.disconnect();
+    if (!changed) throw new Error(`Nothing answers ${selector}`);
+    return Math.round(performance.now() - start);
+  };
+}
+
+const rule = (name) => `input[data-field="rule:${name}"]`;
+const ALL = '#preparation [data-action="bulk:sentence_fragment"]';
+const state = (page) => page.locator("#status-bar");
+const row = (page, name) => page.locator("#browser-work").filter({ hasText: name });
+const calm = (page) => page.waitForFunction(
+  () => !/Scanning|Extracting|Updating/.test(document.querySelector(".prep-top small").textContent), null, { timeout: 240_000 });
+const counted = async (page) => {
+  await calm(page);
+  await page.waitForFunction(() => !/Evaluating rules/.test(document.querySelector("#file-list").textContent), null, { timeout: 240_000 });
+};
+const click = (page, selector) => page.evaluate((selector) => document.querySelector(selector).click(), selector);
+
+const chooseFolder = (page, folder) => pick(page, page.locator("#project-create-add-folder"), folder);
+
+async function menu(page, item) {
+  await page.locator("#app-menu-button").click();
+  await page.locator(item).click();
+}
+
+const scenarios = {
+  /** Every long work is left once, in the middle, and what comes next is answered at once. */
+  async cancels(folder) {
+    const { errors, page } = await visitor({ slowly: true });
+    // Opening files is short, and needs as many as there can be.
+    const large = join(folder, "large");
+    const texts = join(folder, "texts");
+    await writeFiles(large, inventedCorpus({ texts: 4_900, words: 870 }));
+    await writeFiles(texts, inventedCorpus({ texts: 500, words: 4_000 }));
+    const times = {};
+    const next = (name, milliseconds) => {
+      times[name] = milliseconds;
+      assert.ok(milliseconds <= NEXT_WITHIN, `${name}: ${milliseconds} ms, and the limit is ${NEXT_WITHIN} ms`);
+    };
+    /** Leave the work in this row as soon as it shows a number, and say what it showed. */
+    const leave = async (name) => {
+      await row(page, name).locator("progress").waitFor({ state: "attached" });
+      return page.evaluate(async () => {
+        const work = document.querySelector("#browser-work");
+        while (!/[1-9]\d* of \d/.test(work.textContent)) await new Promise((done) => setTimeout(done, 1));
+        const shown = work.querySelector("span").textContent;
+        work.querySelector("button").click();
+        return shown;
+      });
+    };
+    const projects = () => page.evaluate(() => new Promise((done, failed) => {
+      const request = indexedDB.open("corpuswright-app-projects-v1");
+      request.onerror = () => failed(request.error);
+      request.onsuccess = () => {
+        const count = request.result.transaction("projects").objectStore("projects").count();
+        count.onsuccess = () => { request.result.close(); done(count.result); };
+      };
+    }));
+
+    // Opening the files, and bringing them into a project.
+    await chooseFolder(page, large);
+    times.opening = await leave("Opening files");
+    await page.locator("#project-create-add-folder:not([disabled])").waitFor({ timeout: NEXT_WITHIN });
+    assert.equal(await page.locator("#project-create-form").isVisible(), false);
+    await chooseFolder(page, large);
+    await page.locator("#project-create-form").waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator("#project-create-name").fill("Cancelled");
+    await page.locator("#project-create-language").selectOption("en");
+    await page.locator("#confirm-project-create-btn").click();
+    times.adding = await leave("Adding files to the project");
+    await page.getByText("Project creation cancelled.").first().waitFor({ timeout: NEXT_WITHIN });
+    assert.equal(await projects(), 0, "A project that was cancelled must not be in the browser");
+    assert.equal(await page.locator("#project-create-name").inputValue(), "Cancelled");
+    let start = Date.now();
+    await page.locator("#confirm-project-create-btn").click();
+    await page.locator("#prep-tab-cleaning").waitFor({ timeout: 60_000 });
+    times.createdAfterCancel = Date.now() - start;
+    await page.waitForFunction(() => document.querySelector("#prep-tab-texts small").textContent === "4,900");
+
+    // The rest with a corpus of the usual size.
+    await menu(page, "#menu-close-project");
+    await page.locator("#welcome-screen").waitFor({ state: "visible" });
+    await chooseFolder(page, texts);
+    await page.locator("#project-create-form").waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator("#project-create-name").fill("Cancelled");
+    await page.locator("#project-create-language").selectOption("en");
+    await page.locator("#confirm-project-create-btn").click();
+
+    // The repeated passages, before there are any.
+    const stop = page.locator('#preparation [data-action="stop-scan"]');
+    await stop.waitFor();
+    await page.waitForFunction(() => /Scanning.*[1-9]\d* of/.test(document.querySelector(".prep-top small").textContent), null, { timeout: 60_000 });
+    times.passages = (await page.locator(".prep-top small span").textContent()).match(/Scanning[^.]*/)[0];
+    await page.locator("#prep-tab-repeated").click();
+    await click(page, '#preparation [data-action="stop-scan"]');
+    start = Date.now();
+    await page.locator("#preparation").getByText("The repeated passages have not been scanned.").waitFor({ timeout: NEXT_WITHIN });
+    assert.equal(await stop.isVisible(), false);
+    next("passagesLeft", Date.now() - start);
+    assert.equal(await page.locator("#preparation .prep-alert").isVisible(), false, "A cancelled scan is not an error");
+    await page.getByRole("button", { name: "Scan the texts" }).click();
+    await page.locator(ALL).first().waitFor({ timeout: 120_000 });
+    await counted(page);
+
+    // Another scan leaves the passages that were there.
+    const passages = await page.locator("#file-list").innerText();
+    const minimum = await page.locator('[data-field="minimum"]').inputValue();
+    await page.locator('[data-field="minimum"]').fill("4");
+    await stop.waitFor();
+    await click(page, '#preparation [data-action="stop-scan"]');
+    await stop.waitFor({ state: "hidden" });
+    await page.waitForFunction((minimum) => document.querySelector('[data-field="minimum"]').value === minimum, minimum, { timeout: NEXT_WITHIN });
+    await calm(page);
+    assert.equal(await page.locator("#file-list").innerText(), passages);
+
+    // An analysis, first without one before it.
+    const build = async () => {
+      await page.locator("#preparation button[data-action=build]").click();
+      await page.waitForFunction(() => /[1-9]\d* of/.test(document.querySelector("#corpus-view .corpus-unbuilt")?.textContent ?? ""), null, { timeout: 60_000 });
+      return page.evaluate(async () => {
+        const panel = document.querySelector("#corpus-view .corpus-unbuilt");
+        const shown = panel.innerText.replace(/\s+/g, " ");
+        const start = performance.now();
+        [...panel.querySelectorAll("button")].find(({ textContent }) => textContent === "Cancel").click();
+        while (document.querySelector("#status-bar").textContent !== "Analysis corpus build cancelled.") await new Promise((done) => setTimeout(done, 1));
+        return { shown, milliseconds: Math.round(performance.now() - start) };
+      });
+    };
+    let left = await build();
+    times.building = left.shown;
+    next("buildLeft", left.milliseconds);
+    await page.locator("#corpus-view").getByRole("heading", { name: "Analysis not built" }).waitFor();
+    start = Date.now();
+    await page.locator("#corpus-view").getByRole("button", { name: "Build analysis" }).click();
+    await state(page).filter({ hasText: "Analysis built from processed text: 500 texts" }).waitFor({ timeout: 120_000 });
+    times.buildAfterCancel = Date.now() - start;
+    await page.locator('[data-view="words"]').click();
+    const words = page.locator("#words-view tr, #words-view [role=row]");
+    await words.nth(5).waitFor();
+    const former = await words.allInnerTexts();
+
+    // Then with one, which stays.
+    await page.locator('[data-view="prepare"]').click();
+    await page.locator("#prep-tab-cleaning").click();
+    await page.locator(rule("lowercase")).click();
+    await counted(page);
+    left = await build();
+    next("rebuildLeft", left.milliseconds);
+    await page.locator("#corpus-view .corpus-stale").waitFor();
+    start = Date.now();
+    await page.locator('[data-view="words"]').click();
+    await words.nth(5).waitFor({ timeout: NEXT_WITHIN });
+    next("wordsAfterCancel", Date.now() - start);
+    assert.deepEqual(await words.allInnerTexts(), former, "The former analysis must stay");
+
+    // Files that are added to the open project.
+    const more = join(folder, "more");
+    await writeFiles(more, inventedCorpus({ texts: 4_400, words: 400, subcorpora: ["more"] }));
+    const add = async () => {
+      if (!await page.locator('#preparation [data-action="folder"]').isVisible()) await page.locator('#preparation [data-action="add"]').click();
+      await pick(page, page.locator('#preparation [data-action="folder"]'), more);
+    };
+    await add();
+    times.addingMore = await leave("Adding files to the project");
+    await state(page).filter({ hasText: "Action cancelled." }).waitFor({ timeout: NEXT_WITHIN });
+    assert.equal(await page.locator("#prep-tab-texts small").textContent(), "500");
+    start = Date.now();
+    await add();
+    await page.waitForFunction(() => document.querySelector("#prep-tab-texts small").textContent === "4,900", null, { timeout: 60_000 });
+    times.addedAfterCancel = Date.now() - start;
+    assert.deepEqual(errors, []);
+    return times;
+  },
+
+  /** The whole browser ends while a project is written. Afterwards the project is as before or as after. */
+  async endings(folder) {
+    const texts = join(folder, "texts");
+    const more = join(folder, "more");
+    await writeFiles(texts, inventedCorpus({ texts: 300, words: 2_000 }));
+    await writeFiles(more, inventedCorpus({ texts: 200, words: 2_000, subcorpora: ["more"] }));
+    const type = await browserType();
+    const found = { creation: [], decisions: [], files: [] };
+
+    const start = async (profile) => {
+      const context = await type.launchPersistentContext(profile, { ...launchOptions, viewport: { width: 1366, height: 820 } });
+      await watchStorage(context);
+      const page = await openPage(context, address);
+      return { context, page };
+    };
+    /** End every process of the browser that uses this profile, with no warning. */
+    const end = async (context, profile) => {
+      const closed = context.waitForEvent("close").catch(() => undefined);
+      const processes = readdirSync("/proc").filter((name) => /^\d+$/.test(name)).filter((id) => {
+        try { return readFileSync(`/proc/${id}/cmdline`, "utf8").split("\0").some((part) => part.includes(profile)); } catch { return false; }
+      });
+      assert.ok(processes.length > 0, "The browser must be running when it is ended");
+      for (const id of processes) try { process.kill(Number(id), "SIGKILL"); } catch { /* It ended with another. */ }
+      await Promise.race([closed, new Promise((done) => setTimeout(done, 5_000))]);
+    };
+    const open = async (page) => {
+      const project = page.locator(".recent-project-name");
+      await project.or(page.locator(".recent-projects-empty")).first().waitFor();
+      // The address of the project opens it, and on the start screen its name does.
+      if (await project.count() === 0) return null;
+      if (await page.locator("#welcome-screen").isVisible()) await project.first().click();
+      await page.waitForFunction(() => /^\d+$/.test(document.querySelector("#prep-tab-texts small").textContent), null, { timeout: 60_000 });
+      await page.locator("#prep-tab-cleaning").click();
+      await page.locator(rule("lowercase")).waitFor();
+      assert.equal(await page.locator("#preparation .prep-alert").isVisible(), false, "The project must open without an error");
+      return Number(await page.locator("#prep-tab-texts small").textContent());
+    };
+
+    for (const wait of [60, 180, 350, 700]) {
+      const { folder: profile, remove } = await temporaryFolder();
+      try {
+        // While it is made.
+        let { context, page } = await start(profile);
+        await chooseFolder(page, texts);
+        await page.locator("#project-create-form").waitFor({ state: "visible", timeout: 60_000 });
+        await page.locator("#project-create-name").fill("Ended");
+        await page.locator("#project-create-language").selectOption("en");
+        await click(page, "#confirm-project-create-btn");
+        await page.waitForTimeout(wait);
+        await end(context, profile);
+        ({ context, page } = await start(profile));
+        let count = await open(page);
+        assert.ok(count === null || count === 300, `${count} texts are neither none nor all of them`);
+        found.creation.push(count ?? 0);
+        if (count === null) await createProject(page, texts, "Ended");
+
+        // While the exclusions and the rules change without a pause.
+        await page.locator("#prep-tab-repeated").click();
+        await page.locator(ALL).first().waitFor({ timeout: 120_000 });
+        await page.evaluate(([all, lowercase]) => {
+          const next = () => {
+            const button = document.querySelector(all);
+            if (button && !button.disabled) button.click();
+            document.querySelector("#prep-tab-cleaning").click();
+            document.querySelector(lowercase)?.click();
+            document.querySelector("#prep-tab-repeated").click();
+            setTimeout(next, 15);
+          };
+          next();
+        }, [ALL, rule("lowercase")]);
+        await page.waitForTimeout(600 + wait);
+        await end(context, profile);
+        ({ context, page } = await start(profile));
+        assert.equal(await open(page), 300);
+        const entries = (await page.evaluate((file) => window.storedFile(file), EXCLUSIONS))?.entries.length ?? 0;
+        assert.ok(entries === 0 || entries === 300, `${entries} texts have the exclusion, and neither none nor all of them`);
+        found.decisions.push(entries);
+        await page.locator("#prep-tab-repeated").click();
+        await page.locator(ALL, { hasText: entries ? "Retain all" : "Exclude all" }).first().waitFor({ timeout: 120_000 });
+
+        // While files are added.
+        await page.locator("#prep-tab-texts").click();
+        await page.locator('#preparation [data-action="add"]').click();
+        await pick(page, page.locator('#preparation [data-action="folder"]'), more);
+        await page.waitForTimeout(wait);
+        await end(context, profile);
+        ({ context, page } = await start(profile));
+        count = await open(page);
+        assert.ok(count === 300 || count === 500, `${count} texts are neither those before nor those after`);
+        found.files.push(count);
+        await prepared(page);
+        await context.close();
+      } finally {
+        await remove();
+      }
+    }
+    return found;
+  },
+};
+
+await runScenarios(scenarios, chosen);
+rmSync(BROWSER_LOG, { force: true });
+// A browser that was ended can leave a connection that never closes.
+process.exit();

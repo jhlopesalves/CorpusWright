@@ -56,6 +56,8 @@ let intakeGeneration = 0;
 let busy = false;
 let choosing = false;
 let scanning = false;
+/** Files that were dropped are being read by the host. */
+let reading = false;
 let pendingPaths: string[] = [];
 let browserProjectsRenderGeneration = 0;
 let projectLanguageUpgradeResolve: ((language: ProjectLanguage | null) => void) | null = null;
@@ -243,12 +245,12 @@ function renderLanguageOptions(select: HTMLSelectElement): void {
 
 /** Disable what cannot answer while files are chosen or inspected, or a project is opened. */
 function updateProjectControls(): void {
-  for (const control of [dom.projectCreateAddFiles, dom.projectCreateAddFolder]) setDisabled(control, busy || choosing || scanning);
+  for (const control of [dom.projectCreateAddFiles, dom.projectCreateAddFolder]) setDisabled(control, busy || choosing || scanning || reading);
   for (const control of [dom.projectCreateChangeRoot, dom.btnOpenProject, dom.menuNewProject,
     dom.menuOpenProject, dom.menuOpenFolderProject]) setDisabled(control, busy || choosing);
   setDisabled(dom.menuCloseProject, busy);
   const folder = projectHost?.managedStorage ? "browser" : draft.folder;
-  dom.projectCreateConfirm.disabled = busy || choosing || scanning || !folder ||
+  dom.projectCreateConfirm.disabled = busy || choosing || scanning || reading || !folder ||
     !projectCreationMetadataIsValid({
       name: dom.projectCreateName.value,
       language: dom.projectCreateLanguage.value,
@@ -401,6 +403,13 @@ async function createProject(): Promise<void> {
   try {
     await cancelAndWaitForExtraction();
     setWelcomeStatus("Creating project…");
+    if (projectHost) {
+      const made = await projectHost.createProject(request, files);
+      if (made) await activateProject(made, false);
+      else setWelcomeStatus("Project creation cancelled.");
+      if (made) recordRecentProject(made);
+      return;
+    }
     const project = await invoke<ActiveProject>("create_corpus_project_command", { request });
     await activateProject(project, false);
     recordRecentProject(project);
@@ -754,7 +763,10 @@ export function initProjectEntry(): void {
     closeProjectLanguageUpgradeDialog(language);
   });
 
-  projectHost?.setupStartScreen();
+  projectHost?.setupStartScreen((now) => {
+    reading = now;
+    updateProjectControls();
+  });
   const initialRoot = projectHost?.initialProjectRoot() ?? null;
   showWelcome();
   if (initialRoot) {

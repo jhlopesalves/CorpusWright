@@ -3,7 +3,7 @@
  * is stored, or its control is disabled. None is ignored.
  */
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { state, type ActiveProject } from "../../src/app/state";
 import type { CleaningConfig } from "../../src/generated/CleaningConfig";
 import type { PreparationExclusions } from "../../src/generated/PreparationExclusions";
@@ -14,7 +14,9 @@ import { invoke } from "../../src/features/prepare/ipc";
 import { initPreparation } from "../../src/features/prepare/screen/controller";
 
 vi.mock("../../src/features/prepare/ipc", () => ({ invoke: vi.fn(), listen: vi.fn(async () => () => undefined) }));
-vi.mock("../../src/features/analyse/workbench/build", () => ({ analysisStatus: () => "not-built", handleBuildAnalysisCorpus: vi.fn() }));
+vi.mock("../../src/features/analyse/workbench/build", () => ({
+  analysisBuildState: () => ({ building: false, progress: null }), analysisStatus: () => "not-built", handleBuildAnalysisCorpus: vi.fn(),
+}));
 vi.mock("../../src/features/prepare/cleaning/finder-decisions", () => ({ syncDecisionsWithActiveRules: vi.fn(async () => undefined) }));
 vi.mock("../../src/features/prepare/corpus/controller", () => ({
   loadCorpusFromProjectSources: vi.fn(), openDirectoryFromPicker: vi.fn(), openFilesFromPicker: vi.fn(), openSourcePdfHandlingDialog: vi.fn(),
@@ -86,6 +88,7 @@ class Core {
       case "save_prepare_settings_command": this.settings = args.cleaningConfig as CleaningConfig; return null;
       case "preparation_literal_counts_command":
         return { custom: (args.cleaningConfig as CleaningConfig).remove_patterns.map(() => 1), markup: [{ pattern: "&amp;", replacement: "&", count: 3 }] };
+      case "cancel_repeated_artifacts_command": return null;
       default: throw new Error(`Unmocked command ${command}`);
     }
   }
@@ -322,6 +325,53 @@ it("reads the texts again when a project is opened and they cannot be read", asy
   tab("repeated");
   await vi.waitFor(() => expect(find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(false));
   expect(find(".prep-alert")!.hidden).toBe(true);
+});
+
+describe("a scan that is cancelled in a browser", () => {
+  beforeEach(() => { document.documentElement.dataset.surface = "browser-app"; });
+  afterEach(() => { delete document.documentElement.dataset.surface; });
+
+  /** The calculation ends the scan with an error, as the desktop does. */
+  function leave({ core, find }: Screen) {
+    const button = find<HTMLButtonElement>('[data-action="stop-scan"]')!;
+    expect(button.hidden).toBe(false);
+    core.refuse = "scan_repeated_passages_command";
+    button.click();
+    core.letGo();
+  }
+
+  it("leaves the passages and the number of texts as they were", async () => {
+    const screen = await open();
+    screen.tab("repeated");
+    const before = screen.find("#file-list")!.innerHTML;
+    const field = screen.find<HTMLInputElement>('[data-field="minimum"]')!;
+    const minimum = field.value;
+    field.focus();
+    readings["the least number of texts changes"](screen);
+    expect(field.value).not.toBe(minimum);
+    await vi.waitFor(() => expect(screen.core.isWaiting()).toBe(true));
+    leave(screen);
+    await vi.waitFor(() => expect(field.value).toBe(minimum));
+    expect(screen.find("#file-list")!.innerHTML).toBe(before);
+    expect(screen.find<HTMLButtonElement>('[data-action="stop-scan"]')!.hidden).toBe(true);
+    expect(screen.find(".prep-alert")!.hidden).toBe(true);
+    expect(screen.find(".prep-top small")!.textContent).not.toContain("Scanning");
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith("cancel_repeated_artifacts_command");
+  });
+
+  it("offers the scan again when there was none before it", async () => {
+    const core = new Core();
+    core.hold("scan_repeated_passages_command");
+    const screen = await open(core, false);
+    screen.tab("repeated");
+    await vi.waitFor(() => expect(core.isWaiting()).toBe(true));
+    leave(screen);
+    await vi.waitFor(() => expect(screen.find("#file-list")!.textContent).toContain("The repeated passages have not been scanned."));
+    expect(screen.find(".prep-alert")!.hidden).toBe(true);
+    core.refuse = "";
+    screen.find('[data-action="scan"]')!.click();
+    await vi.waitFor(() => expect(screen.find('.prep-pass [data-action="exclude:0"]')).not.toBeNull());
+  });
 });
 
 it("scans the texts again after a scan of another extraction that failed", async () => {

@@ -333,6 +333,7 @@ fn browser_test(args: &[String]) -> Result<()> {
                     "projects",
                     vec!["website/app-projects.mjs", "target/site-app"],
                 ),
+                ("long work", vec!["website/app-work.mjs", "target/site-app"]),
             ] {
                 let mut script = node(&args);
                 script.env("BROWSER", browser);

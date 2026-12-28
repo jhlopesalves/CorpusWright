@@ -1,12 +1,11 @@
 /** The two workers of the page, and which of them answers a command. */
 import { ipcRejection } from "../app/ipc-error";
 import { effectiveCleaningConfig } from "../features/prepare/cleaning/effective-config";
-import type { CalculationRequest, ProjectRequest, WorkerAnswer } from "./messages";
+import { type CalculationRequest, type CancelImport, type ProjectRequest, type WorkerAnswer } from "./messages";
 
 /** Commands about the project itself, and about one text of it. */
 const PROJECT_COMMANDS = new Set([
   "inspect_project_intake_command",
-  "create_corpus_project_command",
   "open_corpus_project_command",
   "upgrade_project_language_command",
   "query_project_sources_command",
@@ -31,6 +30,12 @@ const PROJECT_COMMANDS = new Set([
   "speaker_label_places_command",
   "read_project_source_preview_command",
 ]);
+
+/** Commands that leave the work of another one. */
+const CANCELS: Record<string, string> = {
+  cancel_analysis_build_command: "build_analysis_corpus_command",
+  cancel_repeated_artifacts_command: "scan_repeated_passages_command",
+};
 
 /** Commands that both follow: which texts are loaded. */
 const SHARED_COMMANDS = new Set(["load_project_source_records_command", "clear_corpus_command"]);
@@ -89,8 +94,9 @@ function tell(message: Exclude<CalculationRequest, { id: number }>, transfer: Tr
 }
 
 /** A change reaches the calculations before the page has the answer of the command that made it. */
+const projects = new Worker(new URL("./project-worker.ts", import.meta.url), { type: "module" });
 const project = new Line<ProjectRequest>(
-  new Worker(new URL("./project-worker.ts", import.meta.url), { type: "module" }),
+  projects,
   (message) => {
     if (!("change" in message)) return;
     const { change } = message as Extract<WorkerAnswer, { change: unknown }>;
@@ -100,8 +106,17 @@ const project = new Line<ProjectRequest>(
 
 export const askProject = project.ask.bind(project) as typeof project.ask;
 
+/** Leave the files that are being brought into a project. */
+export function cancelImport(): void {
+  projects.postMessage({ kind: "cancel" } satisfies CancelImport);
+}
+
 export async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   const request = { kind: "command", command, args } as const;
+  if (command in CANCELS) {
+    tell({ kind: "cancel", command: CANCELS[command] });
+    return null as T;
+  }
   if (SHARED_COMMANDS.has(command)) {
     const [answer, copy] = await Promise.all([project.ask<T>(request), calculation.ask<T>(request)]);
     const version = (value: unknown) => (value as { corpusVersion?: number } | null)?.corpusVersion;

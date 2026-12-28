@@ -6,7 +6,7 @@ import type { CleaningRuleEffect } from "../../../generated/CleaningRuleEffect";
 import type { PreparationRule } from "../../../generated/PreparationRule";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { RepeatedArtifactScanProgress } from "../../../generated/RepeatedArtifactScanProgress";
-import { analysisStatus, handleBuildAnalysisCorpus } from "../../analyse/workbench/build";
+import { analysisBuildState, analysisStatus, handleBuildAnalysisCorpus } from "../../analyse/workbench/build";
 import { saveProjectCleaningConfig } from "../cleaning/project-settings";
 import { syncDecisionsWithActiveRules } from "../cleaning/finder-decisions";
 import { extractProjectPdfSources, loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
@@ -15,7 +15,7 @@ import { extractionActive, pendingExtractionPaths, cancelExtraction } from "../c
 import { requestSources, sourcesBusy } from "../corpus/request";
 import { clearProjectSourceSelection, loadProjectSourcesForActiveProject,
   rememberSelectedProjectSource, removeSelectedProjectSources, restorableCount, restoreProjectSources } from "../sources";
-import { Inspection, inventory } from "./inspection";
+import { cancelScan, Inspection, inventory } from "./inspection";
 import { candidate, Passages, type Material } from "./passages";
 import { coverage, type Item } from "./ranges";
 import { originalLines, Reader } from "./reader";
@@ -34,6 +34,7 @@ export function initPreparation() {
   const again = alertPanel.querySelector<HTMLButtonElement>('[data-action="read"]')!;
   const dismiss = alertPanel.querySelector<HTMLButtonElement>('[data-action="dismiss"]')!;
   const build = root.querySelector<HTMLButtonElement>('[data-action="build"]')!;
+  const stop = root.querySelector<HTMLButtonElement>('[data-action="stop-scan"]')!;
   const undo = root.querySelector<HTMLButtonElement>('[data-action="undo"]')!;
   let texts = new Texts([]);
   let passages = new Passages();
@@ -75,7 +76,7 @@ export function initPreparation() {
   const effects = new Map<PreparationRule, CleaningRuleEffect>();
   const pending = new Set<string>();
   const extracting = new Set<string>();
-  const readActions = new Set(["tab", "text", "close", "dismiss", "read", "processed", "original", "expand",
+  const readActions = new Set(["tab", "text", "close", "dismiss", "read", "stop-scan", "processed", "original", "expand",
     "prev", "forward", "fold", "next", "kind", "more", "go", "clear", "save", "cancel",
     "speaker-open", "speaker-more", "speaker-go"]);
   const readFields = new Set(["speaker", "written", "filter", "candidates", "tick", "pack", "all", "find", "query", "group", "position", "order"]);
@@ -167,6 +168,7 @@ export function initPreparation() {
       session.notApplied && `Exclusions not applied in ${plural(session.notApplied, "text")}: their extracted text has changed.`,
       status === "ready" && "Analysis up to date.", status === "stale" && "Settings changed since the last build.",
     ].filter(Boolean).join(" ");
+    stop.hidden = !scanBusy || !inBrowser();
     undo.hidden = !removed;
     undo.textContent = "Restore " + plural(removed, "removed text");
     build.hidden = status === "ready";
@@ -281,10 +283,22 @@ export function initPreparation() {
     } catch (error) {
       if (id !== scanId || owner !== session || !owner.current) return;
       passages.interrupted();
-      throw error;
+      // The list keeps what is written in the field that has the focus, and this number is not used.
+      const field = list.querySelector<HTMLInputElement>('[data-field="minimum"]');
+      if (field) field.value = String(passages.minimum);
+      if (scanBusy) throw error;
     } finally {
       if (id === scanId && owner === session && owner.current) { scanBusy = false; progress = ""; render(); }
     }
+  }
+
+  /** Leave the repeated passages as they were before the scan that is running. */
+  async function stopScan() {
+    if (!scanBusy) return;
+    scanBusy = false;
+    progress = "";
+    header();
+    await cancelScan();
   }
 
   let labelScan = 0;
@@ -581,6 +595,8 @@ export function initPreparation() {
       case "build":
         if (build.disabled) return;
         document.querySelector<HTMLButtonElement>('[data-view="corpus"]')!.click();
+        // There the build that is running has its own way to be cancelled.
+        if (inBrowser() && analysisBuildState().building) return;
         return handleBuildAnalysisCorpus();
       case "load": {
         const project = session;
@@ -599,6 +615,7 @@ export function initPreparation() {
       case "ocr": return requestSources(() => extract([source], source.status === "needs_ocr"));
       case "cancel": return cancelExtraction();
       case "scan": passages.missing = false; render(); return scan();
+      case "stop-scan": return stopScan();
       case "fold": if (texts.expanded.has(group)) texts.expanded.delete(group); else texts.expanded.add(group); break;
       case "next": texts.limits.set(group, (texts.limits.get(group) ?? 100) + 100); break;
       case "text": {

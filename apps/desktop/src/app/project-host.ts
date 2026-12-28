@@ -1,4 +1,6 @@
 /** Where the projects are when the application has no folders of the computer, as in a browser. */
+import type { ActiveProject } from "../generated/ActiveProject";
+import type { CreateCorpusProjectRequest } from "../generated/CreateCorpusProjectRequest";
 
 export interface BrowserProjectRecord {
   id: string;
@@ -11,7 +13,10 @@ export interface BrowserProjectRecord {
 
 export interface ProjectHost {
   readonly managedStorage: true;
-  setupStartScreen(): void;
+  /** `reading` is called when files that were dropped begin to be read, and when they have been. */
+  setupStartScreen(reading: (now: boolean) => void): void;
+  /** Make a project with its files. Null when the person cancels it, and then nothing was made. */
+  createProject(request: CreateCorpusProjectRequest, files: string[]): Promise<ActiveProject | null>;
   allocateRoot(): string;
   clearStagedIntake(): Promise<void>;
   listProjects(): Promise<BrowserProjectRecord[]>;

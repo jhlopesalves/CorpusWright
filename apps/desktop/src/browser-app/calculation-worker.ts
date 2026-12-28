@@ -1,9 +1,10 @@
 /**
  * The worker of the calculations: the counts of Prepare, the repeated passages and the analysis.
  *
- * It has its own copy of the project, which follows the worker of the project. Counts are taken a
- * few texts at a time, so that any other request is answered between two of them, and a count for
- * settings that are no longer those of the screen is dropped.
+ * It has its own copy of the project, which follows the worker of the project. What takes long is
+ * done a few texts at a time, so that any other request is answered between two of them, and work
+ * that is cancelled leaves nothing. A count for settings that are no longer those of the screen is
+ * dropped.
  */
 import init, { BrowserAppWorkspace } from "virtual:corpuswright-wasm";
 import { failure } from "./failure";
@@ -15,6 +16,7 @@ type Command = Extract<CalculationRequest, { kind: "command" }>;
 /** Work that is done in slices. A lower rank goes first. */
 interface Job {
   id: number;
+  command: string;
   rank: number;
   /** The cleaning settings of a count, or null for work that has none. */
   settings: string | null;
@@ -23,8 +25,23 @@ interface Job {
   drop(): void;
 }
 
-const KEYNESS = 0;
-const COUNTS = ["preparation_text_summaries_command", "preparation_literal_counts_command", "cleaning_rule_effect_command"];
+const KEYNESS = "query_keyness_command";
+const CHANCE = "query_keyness_chance_command";
+const BUILD = "build_analysis_corpus_command";
+const SCAN = "scan_repeated_passages_command";
+const LABELS = "speaker_labels_command";
+/** What the person waits for goes first, and what fills the screen follows. */
+const ORDER = [BUILD, KEYNESS, CHANCE, "preparation_text_summaries_command", SCAN, LABELS,
+  "preparation_literal_counts_command", "cleaning_rule_effect_command"];
+/** Counts of the processed texts, which another decision or another setting makes useless. */
+const COUNTS = new Set(["preparation_text_summaries_command", "preparation_literal_counts_command", "cleaning_rule_effect_command"]);
+/** The screen shows only the last of these. */
+const ALONE = new Set([BUILD, SCAN, LABELS]);
+/** What is said of work that is cancelled. The first is what the desktop says. */
+const CANCELLED: Record<string, string> = {
+  [BUILD]: "Analysis build cancelled.",
+  [SCAN]: "The scan was cancelled.",
+};
 /** These leave a comparison of subcorpora that is running without a reader. */
 const END_KEYNESS = new Set([
   "build_analysis_corpus_command", "query_keyness_command", "query_keyness_chance_command",
@@ -33,7 +50,7 @@ const END_KEYNESS = new Set([
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<CalculationRequest>) => void) | null;
-  postMessage(value: WorkerAnswer): void;
+  postMessage(value: WorkerAnswer, transfer?: Transferable[]): void;
 };
 
 const ready = init().then(() => new BrowserAppWorkspace());
@@ -43,6 +60,12 @@ let running = false;
 
 function command(engine: BrowserAppWorkspace, name: string, args: Record<string, unknown>): unknown {
   return JSON.parse(engine.command(name, JSON.stringify(args), new Date().toISOString()));
+}
+
+function tell(engine: BrowserAppWorkspace): void {
+  for (const event of JSON.parse(engine.take_events()) as Array<{ event: string; payload: unknown }>) {
+    scope.postMessage(event);
+  }
 }
 
 function drop(useless: (job: Job) => boolean, reason: string): void {
@@ -71,20 +94,22 @@ function follow(engine: BrowserAppWorkspace, change: ProjectChange): void {
 
 /** The work of a command that is done in slices, or null when it is answered at once. */
 function jobOf(engine: BrowserAppWorkspace, { id, command: name, args }: Command): Job | null {
-  if (name === "query_keyness_command" || name === "query_keyness_chance_command") {
-    const chance = name === "query_keyness_chance_command";
+  const rank = ORDER.indexOf(name);
+  if (rank < 0) return null;
+  if (name === KEYNESS || name === CHANCE) {
+    const chance = name === CHANCE;
     command(engine, chance ? "begin_keyness_chance" : "begin_keyness", args);
     const step = chance ? "step_keyness_chance" : "step_keyness";
     return {
-      id, rank: KEYNESS, settings: null,
+      id, command: name, rank, settings: null,
       step: () => command(engine, step, {}) ?? undefined,
       drop: () => undefined,
     };
   }
-  const rank = COUNTS.indexOf(name) + 1;
-  if (rank === 0 || !engine.begin_work(id, name, JSON.stringify(args), new Date().toISOString())) return null;
+  if (ALONE.has(name)) drop((job) => job.command === name, "The request was replaced by another.");
+  if (!engine.begin_work(id, name, JSON.stringify(args), new Date().toISOString())) return null;
   return {
-    id, rank, settings: JSON.stringify(args.cleaningConfig),
+    id, command: name, rank, settings: COUNTS.has(name) ? JSON.stringify(args.cleaningConfig) : null,
     step: () => {
       const answer = engine.step_work(id);
       return answer === undefined ? undefined : JSON.parse(answer) as unknown;
@@ -95,8 +120,9 @@ function jobOf(engine: BrowserAppWorkspace, { id, command: name, args }: Command
 
 function start(engine: BrowserAppWorkspace, request: Command): void {
   const { id, command: name, args } = request;
-  if (END_KEYNESS.has(name)) drop(({ rank }) => rank === KEYNESS, "Key words request was cancelled.");
-  if (name === "load_project_source_records_command" || name === "clear_corpus_command") dropCounts(() => true);
+  if (END_KEYNESS.has(name)) drop(({ command }) => command === KEYNESS || command === CHANCE, "Key words request was cancelled.");
+  // Whatever is running is about the texts that were loaded before.
+  if (name === "load_project_source_records_command" || name === "clear_corpus_command") drop(() => true, "The texts were loaded again.");
   try {
     const job = jobOf(engine, request);
     if (job) {
@@ -105,9 +131,7 @@ function start(engine: BrowserAppWorkspace, request: Command): void {
       return;
     }
     const answer = command(engine, name, args);
-    for (const event of JSON.parse(engine.take_events()) as Array<{ event: string; payload: unknown }>) {
-      scope.postMessage(event);
-    }
+    tell(engine);
     scope.postMessage({ id, answer });
   } catch (error) {
     scope.postMessage({ id, error: failure(error) });
@@ -115,7 +139,7 @@ function start(engine: BrowserAppWorkspace, request: Command): void {
 }
 
 /** Go on with the first job for a moment. */
-function advance(job: Job): void {
+function advance(engine: BrowserAppWorkspace, job: Job): void {
   const until = performance.now() + SLICE;
   try {
     do {
@@ -126,6 +150,7 @@ function advance(job: Job): void {
         return;
       }
     } while (performance.now() < until);
+    tell(engine);
   } catch (error) {
     jobs = jobs.filter((other) => other !== job);
     scope.postMessage({ id: job.id, error: failure(error) });
@@ -140,11 +165,12 @@ async function work(): Promise<void> {
     const request = waiting.shift();
     if (request?.kind === "command") start(engine, request);
     else if (request?.kind === "settings") dropCounts((settings) => settings !== request.cleaningConfig);
+    else if (request?.kind === "cancel") drop(({ command }) => command === request.command, CANCELLED[request.command]);
     else if (request?.kind === "change") {
       // What follows from a change that could not be read is said by the command that needs it.
       try { follow(engine, request.change); } catch (error) { console.warn(failure(error)); }
     } else if (jobs.length > 0) {
-      advance(jobs[0]);
+      advance(engine, jobs[0]);
       await nextTurn();
     } else break;
   }

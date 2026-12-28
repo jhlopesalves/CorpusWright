@@ -2,7 +2,8 @@
 import config from "../../src-tauri/tauri.conf.json";
 import type { ProjectHost } from "../app/project-host";
 import { createBrowserProjectHost } from "./host";
-import { stageFiles } from "./intake";
+import { ReadingCancelled, stageFiles } from "./intake";
+import { FILES_COMMAND, FOLDER_COMMAND, addFiles } from "./long-work";
 import { choose, download } from "./transfer";
 import { invoke as ask, subscribe } from "./workers";
 
@@ -15,6 +16,7 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
     download(String(svg ?? contents ?? content ?? ""), String(suggestedName ?? path ?? "corpuswright.svg"), "image/svg+xml");
     return undefined as T;
   }
+  if (command === FILES_COMMAND || command === FOLDER_COMMAND) return addFiles(() => ask<T>(command, args));
   return ask<T>(command, args);
 }
 
@@ -36,7 +38,12 @@ export async function open(options: OpenDialogOptions = {}): Promise<string | st
     multiple: options.directory === true || options.multiple !== false,
   });
   if (files.length === 0) return null;
-  const staged = await stageFiles(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })));
+  const chosen = files.map((file) => ({ file, path: file.webkitRelativePath || file.name }));
+  const staged = await stageFiles(chosen).catch((error: unknown) => {
+    if (error instanceof ReadingCancelled) return "cancelled" as const;
+    throw error;
+  });
+  if (staged === "cancelled") return null;
   if (!staged) throw Error("No file was opened.");
   if (options.directory) return staged.folders[0] ?? staged.root;
   return options.multiple === false ? staged.paths[0] : staged.paths;

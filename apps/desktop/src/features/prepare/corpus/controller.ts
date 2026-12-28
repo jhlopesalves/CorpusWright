@@ -144,6 +144,15 @@ export async function loadCorpusFromProjectSources(preserveSelection = false): P
   }
 }
 
+function failedImport(what: "files" | "folder", error: unknown): void {
+  if (/cancelled/i.test(String(error))) {
+    dom.statusBar.textContent = "Action cancelled.";
+    return;
+  }
+  dom.statusBar.textContent = `Error importing source ${what}: ${error}`;
+  console.error(error);
+}
+
 /** Bring files into the open project, after what is still being done with the files of another. */
 export async function registerFilesForActiveProject(selected: string[]): Promise<void> {
   await queueSources(() => importFiles(selected));
@@ -193,8 +202,7 @@ async function importFiles(selected: string[]): Promise<void> {
       await loadCorpusFromProjectSources();
     }
   } catch (error) {
-    dom.statusBar.textContent = `Error importing source files: ${error}`;
-    console.error(error);
+    failedImport("files", error);
   }
 }
 
@@ -247,8 +255,7 @@ async function importFolder(selected: string): Promise<void> {
       await loadCorpusFromProjectSources();
     }
   } catch (error) {
-    dom.statusBar.textContent = `Error importing source folder: ${error}`;
-    console.error(error);
+    failedImport("folder", error);
   }
 }
 

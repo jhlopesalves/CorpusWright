@@ -7,6 +7,12 @@
   font-size: var(--cw-type-corpus-control-size);
 }
 #browser-storage-status { margin: 0; font-weight: var(--cw-weight-semibold); }
+#browser-work:not([hidden]) { display: flex; align-items: center; gap: 14px; }
+#browser-work p { margin: 0; }
+#browser-work progress { flex: 0 1 240px; accent-color: var(--cw-corpus-accent); }
+#browser-work span { color: var(--cw-corpus-soft); font-variant-numeric: tabular-nums; }
+#browser-work button { min-height: 32px; margin-left: auto; color: var(--cw-corpus-accent); font-weight: var(--cw-weight-semibold); }
+#browser-work button:disabled { opacity: .45; }
 #browser-not-opened:not([hidden]) { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; }
 #browser-not-opened p { margin: 0; }
 #browser-not-opened ul { max-height: 96px; margin: 4px 0 8px; padding: 0; overflow: auto; list-style: none; overflow-wrap: anywhere; color: var(--cw-corpus-soft); }

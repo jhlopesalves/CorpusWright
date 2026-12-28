@@ -37,6 +37,9 @@ export async function inventory(project: ActiveProject) {
   return sources;
 }
 
+/** The scan of repeated passages ends with an error, and leaves nothing behind. */
+export const cancelScan = () => invoke("cancel_repeated_artifacts_command");
+
 /** Each instance owns a single loaded corpus. Only decisions returned by a
  * successful write can supply the digest and ranges for the following edit. */
 export class Inspection {

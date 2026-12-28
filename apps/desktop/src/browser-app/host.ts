@@ -1,14 +1,19 @@
 import { dom } from "../app/dom";
 import type { BrowserProjectRecord, ProjectHost } from "../app/project-host";
 import "./browser-app.css";
-import { droppedFiles, stageFiles } from "./intake";
-import { projectFolder, projectIdFromRoot, STORAGE_EVENT, type StorageStatus } from "./messages";
+import type { ActiveProject } from "../generated/ActiveProject";
+import { droppedFiles, ReadingCancelled, stageFiles } from "./intake";
+import { bringFiles } from "./long-work";
+import { IMPORT_CANCELLED, projectFolder, projectIdFromRoot, STORAGE_EVENT, type StorageStatus } from "./messages";
 import { hideNotOpened, initNotices, projectShown, showStorage } from "./notices";
 import { askProject, emit, subscribe } from "./workers";
 
 let dragDepth = 0;
+/** One drop after another. */
+let drops: Promise<void> = Promise.resolve();
+let dropping = 0;
 
-function wireDropZone(): void {
+function wireDropZone(reading: (now: boolean) => void): void {
   const zone = dom.projectCreateSources;
   zone.addEventListener("dragenter", (event) => {
     event.preventDefault();
@@ -26,16 +31,27 @@ function wireDropZone(): void {
     dragDepth = 0;
     emit("tauri://drag-leave", undefined);
     if (!event.dataTransfer) return;
-    void droppedFiles(event.dataTransfer).then(stageFiles).then(
-      (staged) => {
+    // What was dropped can be asked for only during the event.
+    const files = droppedFiles(event.dataTransfer);
+    files.catch(() => undefined);
+    dropping += 1;
+    reading(true);
+    drops = drops.then(async () => {
+      try {
+        const staged = await stageFiles(await files);
         if (staged) emit("tauri://drag-drop", { paths: staged.folders.length > 0 ? staged.folders : staged.paths });
-      },
-      (error: unknown) => {
+      } catch (error) {
+        if (error instanceof ReadingCancelled) return;
         dom.welcomeStatus.textContent = error instanceof Error ? error.message : String(error);
         dom.welcomeStatus.classList.add("is-error");
-      },
-    );
+      } finally {
+        dropping -= 1;
+        reading(dropping > 0);
+      }
+    });
   });
+  // Anywhere else the browser would open the file in the place of the application.
+  for (const name of ["dragover", "drop"]) window.addEventListener(name, (event) => event.preventDefault());
 }
 
 /** Ask before a project is removed, in a dialogue like the others of the application. */
@@ -73,7 +89,7 @@ export function createBrowserProjectHost(): ProjectHost {
   return {
     managedStorage: true,
 
-    setupStartScreen(): void {
+    setupStartScreen(reading): void {
       const heading = document.getElementById("recent-projects-title")!;
       heading.textContent = "Projects in this browser";
       const note = document.createElement("p");
@@ -92,8 +108,17 @@ export function createBrowserProjectHost(): ProjectHost {
       dom.menuSaveCorpus.classList.add("hidden");
 
       initNotices();
-      wireDropZone();
+      wireDropZone(reading);
       subscribe(STORAGE_EVENT, ({ payload }) => showStorage(payload as StorageStatus));
+    },
+
+    async createProject(request, files): Promise<ActiveProject | null> {
+      try {
+        return await bringFiles(() => askProject<ActiveProject>({ kind: "create", request, files }));
+      } catch (error) {
+        if (error === IMPORT_CANCELLED) return null;
+        throw error;
+      }
     },
 
     allocateRoot: () => projectFolder(crypto.randomUUID()),
