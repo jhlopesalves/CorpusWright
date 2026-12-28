@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use ts_rs::TS;
 
 /// Current on-disk schema version for project source inventories.
@@ -537,6 +537,7 @@ pub fn source_manifest_path(project_root: impl AsRef<Path>) -> PathBuf {
 pub fn load_project_source_manifest(
     project_root: impl AsRef<Path>,
 ) -> Result<ProjectSourceManifest, String> {
+    let project_root = project_root.as_ref();
     let manifest_path = source_manifest_path(project_root);
     if !fs::exists(&manifest_path) {
         return Ok(ProjectSourceManifest::default());
@@ -544,7 +545,7 @@ pub fn load_project_source_manifest(
 
     let content = fs::read_to_string(&manifest_path)
         .map_err(|error| format!("Could not read project source inventory: {error}"))?;
-    let manifest: ProjectSourceManifest = serde_json::from_str(&content)
+    let mut manifest: ProjectSourceManifest = serde_json::from_str(&content)
         .map_err(|error| format!("Project source inventory is not valid JSON: {error}"))?;
     if manifest.version != SOURCE_MANIFEST_VERSION {
         return Err(format!(
@@ -552,7 +553,40 @@ pub fn load_project_source_manifest(
             manifest.version
         ));
     }
+    for source in &mut manifest.sources {
+        if !source.path.has_root() && !is_windows_path(&source.path.to_string_lossy()) {
+            source.path = path_inside_project(project_root, &source.path)?;
+        }
+    }
     Ok(manifest)
+}
+
+/// A project that came from a file has paths relative to its folder, wherever that is.
+fn path_inside_project(project_root: &Path, relative: &Path) -> Result<PathBuf, String> {
+    let mut path = project_root.to_path_buf();
+    for part in relative.components() {
+        match part {
+            Component::Normal(name) => path.push(name),
+            Component::CurDir => {}
+            _ => {
+                return Err(format!(
+                    "Project source inventory has a path outside the project: {}",
+                    relative.display()
+                ));
+            }
+        }
+    }
+    Ok(path)
+}
+
+/// Whether a path begins with a drive or a share of Windows, on any system.
+pub(super) fn is_windows_path(path: &str) -> bool {
+    match path.as_bytes() {
+        [b'\\', b'\\', ..] => true,
+        [drive, b':'] => drive.is_ascii_alphabetic(),
+        [drive, b':', b'\\' | b'/', ..] => drive.is_ascii_alphabetic(),
+        _ => false,
+    }
 }
 
 /// Persists a project's source inventory inside the metadata folder.
@@ -1025,11 +1059,18 @@ pub fn stable_project_source_id(
 ) -> String {
     let project_root = canonical_or_original(project_root.as_ref().to_path_buf());
     let source_path = source_path_for_storage(&project_root, source_path.as_ref());
-    let basis = match source_path.strip_prefix(&project_root) {
-        Ok(relative) => format!("project:{}", normalise_path_for_id(relative)),
-        Err(_) => format!("absolute:{}", normalise_path_for_id(&source_path)),
-    };
+    match source_path.strip_prefix(&project_root) {
+        Ok(relative) => id_inside_project(relative),
+        Err(_) => source_id(&format!("absolute:{}", normalise_path_for_id(&source_path))),
+    }
+}
 
+/// The ID of a source by its path inside the project, which is the same wherever the project is.
+pub(super) fn id_inside_project(relative: &Path) -> String {
+    source_id(&format!("project:{}", normalise_path_for_id(relative)))
+}
+
+fn source_id(basis: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(basis.as_bytes());
     let digest = format!("{:x}", hasher.finalize());
