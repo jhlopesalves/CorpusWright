@@ -145,6 +145,24 @@ impl Workspace {
         })
     }
 
+    /// Resolve a single benchmark text by the same source and preparation path
+    /// as a normal analysis build, without retaining unrelated documents.
+    #[cfg(feature = "benchmark")]
+    pub fn benchmark_processed_text(
+        language: &str,
+        path: &str,
+        text: String,
+        config: &CleaningConfig,
+    ) -> Result<String, String> {
+        let mut workspace = Self::new(language)?;
+        workspace.add_text(path, text)?;
+        let resolved = workspace.sources[0].resolve(config);
+        resolved
+            .text
+            .filter(|text| !text.trim().is_empty())
+            .ok_or_else(|| "The source has no usable analysis text.".to_string())
+    }
+
     pub fn add_text(&mut self, path: &str, text: String) -> Result<(), String> {
         let path = PathBuf::from(path);
         if path.as_os_str().is_empty()
@@ -765,7 +783,6 @@ impl Workspace {
                     .as_ref()
                     .expect("vocabulary prepared")
                     .measure(
-                        corpus,
                         &query,
                         argument(args, "plantSeed")?,
                         argument(args, "ratio")?,

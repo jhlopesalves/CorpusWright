@@ -1,14 +1,18 @@
 //! Repeated, decision-only measurements of the frozen key word rule.
 
+use super::super::concordance::analysis_word_tokens;
 use super::*;
+use crate::text::tokenisation::TokenizationConfig;
 use rayon::prelude::*;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 /// Normalised vocabulary and merged document postings, reused across draws.
 pub struct BenchmarkVocabulary {
     class: FrequencyTokenClass,
     names: Vec<String>,
     postings: Vec<Vec<(usize, u64)>>,
+    lengths: Vec<u64>,
 }
 
 impl BenchmarkVocabulary {
@@ -52,6 +56,11 @@ impl BenchmarkVocabulary {
             class,
             names,
             postings,
+            lengths: corpus
+                .documents
+                .iter()
+                .map(|d| d.summary.token_count)
+                .collect(),
         }
     }
 
@@ -59,11 +68,27 @@ impl BenchmarkVocabulary {
         self.class
     }
 
-    fn prepare(&self, corpus: &AnalysisCorpus, query: &KeynessQuery) -> Result<Prepared, String> {
-        let (a, na) = selected_document_mask(corpus, &query.a);
+    fn selected_mask(&self, selection: &AnalysisDocumentSelection) -> (Vec<bool>, usize) {
+        let mut mask = vec![selection.all_documents; self.lengths.len()];
+        let ids = if selection.all_documents {
+            &selection.excluded_ids
+        } else {
+            &selection.ids
+        };
+        for &id in ids {
+            if let Some(v) = mask.get_mut(id) {
+                *v = !selection.all_documents;
+            }
+        }
+        let count = mask.iter().filter(|&&v| v).count();
+        (mask, count)
+    }
+
+    fn prepare(&self, query: &KeynessQuery) -> Result<Prepared, String> {
+        let (a, na) = self.selected_mask(&query.a);
         let b = query.b.as_ref().map_or_else(
             || a.iter().map(|v| !v).collect::<Vec<_>>(),
-            |b| selected_document_mask(corpus, b).0,
+            |b| self.selected_mask(b).0,
         );
         if a.iter().zip(&b).any(|(&a, &b)| a && b) {
             return Err("The two groups must not share texts.".into());
@@ -74,15 +99,18 @@ impl BenchmarkVocabulary {
         let mut ids = Vec::new();
         let mut side = Vec::new();
         let mut lengths = Vec::new();
-        let mut by_word = vec![Vec::<Cell>::new(); self.names.len()];
+        let mut by_word = BTreeMap::<usize, Vec<Cell>>::new();
         for (id, &first) in a.iter().enumerate() {
             if first || b[id] {
                 let index = ids.len();
                 ids.push(id);
                 side.push(first);
-                lengths.push(corpus.documents[id].summary.token_count as f64);
+                lengths.push(self.lengths[id] as f64);
                 for &(word, count) in &self.postings[id] {
-                    by_word[word].push(Cell { text: index, count });
+                    by_word
+                        .entry(word)
+                        .or_default()
+                        .push(Cell { text: index, count });
                 }
             }
         }
@@ -92,7 +120,6 @@ impl BenchmarkVocabulary {
         }
         let words = by_word
             .into_iter()
-            .enumerate()
             .filter_map(|(i, cells)| {
                 let total = cells.iter().map(|c| c.count).sum();
                 (total >= MIN_OCCURRENCES && cells.len() >= MIN_TEXTS).then(|| Word {
@@ -113,7 +140,6 @@ impl BenchmarkVocabulary {
     /// Rule f only. The full family is retained even when no fit is needed.
     pub fn measure(
         &self,
-        corpus: &AnalysisCorpus,
         query: &KeynessQuery,
         plant_seed: u64,
         ratio: f64,
@@ -122,7 +148,7 @@ impl BenchmarkVocabulary {
             return Err("Invalid planted ratio".into());
         }
         let tick = std::time::Instant::now();
-        let prepared = self.prepare(corpus, query)?;
+        let prepared = self.prepare(query)?;
         let split = Split::new(&prepared.lengths, &prepared.a);
         let prepare_seconds = tick.elapsed().as_secs_f64();
         // SplitMix64: selection and thinning use an independent, explicit seed.
@@ -257,5 +283,98 @@ impl BenchmarkVocabulary {
             "seconds_by_stage":{"prepare":prepare_seconds,"planting":planting_seconds,
                 "evaluate":evaluation_seconds,"adjust":adjust.elapsed().as_secs_f64()}
         }))
+    }
+}
+
+/// Construct the same benchmark postings directly from processed whole texts.
+/// Only the counts, exposures and sorted, folded vocabulary used by rule f
+/// are retained; unrelated overview and concordance data are not built.
+pub struct BenchmarkVocabularyBuilder {
+    class: FrequencyTokenClass,
+    ids: HashMap<String, usize>,
+    names: Vec<String>,
+    totals: Vec<u64>,
+    documents: Vec<usize>,
+    postings: Vec<Vec<(usize, u64)>>,
+    lengths: Vec<u64>,
+}
+
+impl BenchmarkVocabularyBuilder {
+    pub fn new(class: FrequencyTokenClass) -> Self {
+        Self {
+            class,
+            ids: HashMap::new(),
+            names: Vec::new(),
+            totals: Vec::new(),
+            documents: Vec::new(),
+            postings: Vec::new(),
+            lengths: Vec::new(),
+        }
+    }
+    pub fn push(&mut self, text: &str, config: &TokenizationConfig) -> u64 {
+        let tokens = analysis_word_tokens(text, 0, config);
+        let length = tokens.len() as u64;
+        let mut counts = HashMap::<usize, u64>::new();
+        for token in tokens {
+            let name = type_key(&token.surface, true);
+            if !token_matches_class(&name, self.class) {
+                continue;
+            }
+            let id = if let Some(&id) = self.ids.get(&name) {
+                id
+            } else {
+                let id = self.names.len();
+                self.ids.insert(name.clone(), id);
+                self.names.push(name);
+                self.totals.push(0);
+                self.documents.push(0);
+                id
+            };
+            *counts.entry(id).or_default() += 1;
+        }
+        let mut posting = Vec::with_capacity(counts.len());
+        for (id, count) in counts {
+            self.totals[id] += count;
+            self.documents[id] += 1;
+            posting.push((id, count));
+        }
+        self.postings.push(posting);
+        self.lengths.push(length);
+        length
+    }
+    pub fn finish(mut self) -> BenchmarkVocabulary {
+        let mut retained: Vec<_> = self
+            .names
+            .iter()
+            .enumerate()
+            .filter(|(id, _)| {
+                self.totals[*id] >= MIN_OCCURRENCES && self.documents[*id] >= MIN_TEXTS
+            })
+            .map(|(id, name)| (name.clone(), id))
+            .collect();
+        retained.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        let mut remap = vec![None; self.names.len()];
+        let mut names = Vec::with_capacity(retained.len());
+        for (name, old) in retained {
+            remap[old] = Some(names.len());
+            names.push(name);
+        }
+        for posting in &mut self.postings {
+            posting.retain_mut(|(id, _)| {
+                if let Some(new) = remap[*id] {
+                    *id = new;
+                    true
+                } else {
+                    false
+                }
+            });
+            posting.sort_unstable_by_key(|(id, _)| *id);
+        }
+        BenchmarkVocabulary {
+            class: self.class,
+            names,
+            postings: self.postings,
+            lengths: self.lengths,
+        }
     }
 }

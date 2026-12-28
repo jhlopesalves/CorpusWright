@@ -4,7 +4,7 @@
 mod benchmark;
 mod chance;
 #[cfg(feature = "benchmark")]
-pub use benchmark::BenchmarkVocabulary;
+pub use benchmark::{BenchmarkVocabulary, BenchmarkVocabularyBuilder};
 mod model;
 mod parts;
 
