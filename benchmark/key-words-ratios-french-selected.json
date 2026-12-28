@@ -1,0 +1,318 @@
+{
+  "corpus": "french-wikipedia",
+  "revision": "3e1f92c331f318af862b87e2319ed5dc26d80f5d",
+  "version": "20231101.fr",
+  "licence": "CC BY-SA 4.0",
+  "texts": 19468,
+  "words": 9376942,
+  "sha256": "b1889a9af79cb1a4aeac2be91a7d8918863c1509162679108c022b4bb82db79e",
+  "manifest_sha256": "be2122ff31d4a8056c2ff8359bb2b51fdffc3dffda01c97d09b744ace0b6b14a",
+  "shards": [
+    {
+      "source": {
+        "path": "20231101.fr/train-00000-of-00017.parquet",
+        "bytes": 769165548,
+        "sha256": "da77fab28b8ce151ebe14d5af0099270b73f54853993f1d4fe980b6b6fc0645b"
+      },
+      "stats": {
+        "source rows": 150862,
+        "screened text": 66426,
+        "no footer": 5536,
+        "uncertain end": 47159,
+        "title or length": 26128,
+        "word length": 3299,
+        "not sustained prose": 1287,
+        "accepted": 1027,
+        "written": 1027
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00001-of-00017.parquet",
+        "bytes": 421583910,
+        "sha256": "ca9b223e6c3c34042100b04586e025ead68c5eedad3ec5cf1bb85dfb24f91ffb"
+      },
+      "stats": {
+        "source rows": 150862,
+        "title or length": 38128,
+        "no footer": 6165,
+        "uncertain end": 44124,
+        "screened text": 56133,
+        "accepted": 1105,
+        "written": 1105,
+        "word length": 3973,
+        "not sustained prose": 1234
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00002-of-00017.parquet",
+        "bytes": 348323642,
+        "sha256": "b051aa3da29efdb86285fc3409320b04241955d318719a561d21a92eac91b36e"
+      },
+      "stats": {
+        "source rows": 150862,
+        "screened text": 55151,
+        "uncertain end": 38335,
+        "title or length": 42924,
+        "accepted": 1281,
+        "written": 1281,
+        "word length": 4682,
+        "no footer": 7282,
+        "not sustained prose": 1207
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00003-of-00017.parquet",
+        "bytes": 296428023,
+        "sha256": "be440861a953f608ea70155d9d6de8a7dc8a2070ce6e0ba98f8a6d770cd36c7a"
+      },
+      "stats": {
+        "source rows": 150862,
+        "accepted": 1097,
+        "written": 1097,
+        "screened text": 50246,
+        "title or length": 53286,
+        "uncertain end": 33210,
+        "no footer": 7034,
+        "word length": 4885,
+        "not sustained prose": 1104
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00004-of-00017.parquet",
+        "bytes": 283697339,
+        "sha256": "0b4eecda234b178cb4fa8bdcbfffae431cfb4e46543b0234707005ba55749074"
+      },
+      "stats": {
+        "source rows": 150862,
+        "screened text": 49490,
+        "uncertain end": 32836,
+        "title or length": 54873,
+        "not sustained prose": 1029,
+        "no footer": 6099,
+        "word length": 5448,
+        "accepted": 1087,
+        "written": 1087
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00005-of-00017.parquet",
+        "bytes": 258843380,
+        "sha256": "a2c85232223a3da7a0230ba964b166bd72eda0df66651b1a215e03555433f40b"
+      },
+      "stats": {
+        "source rows": 150862,
+        "uncertain end": 32017,
+        "no footer": 5327,
+        "accepted": 1005,
+        "written": 1005,
+        "screened text": 45049,
+        "title or length": 60733,
+        "not sustained prose": 1083,
+        "word length": 5648
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00006-of-00017.parquet",
+        "bytes": 219187256,
+        "sha256": "ddf770d278f935ebae0c76702b544fb6fc55c2e8e3d198a1a31a3cc8432e5b64"
+      },
+      "stats": {
+        "source rows": 150862,
+        "title or length": 68520,
+        "no footer": 4081,
+        "screened text": 41176,
+        "uncertain end": 29808,
+        "accepted": 910,
+        "written": 910,
+        "word length": 5407,
+        "not sustained prose": 960
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00007-of-00017.parquet",
+        "bytes": 216022856,
+        "sha256": "baff43aa5235c09b128915062f2865d3fcef29973423f388b155de1add7588df"
+      },
+      "stats": {
+        "source rows": 150862,
+        "title or length": 64276,
+        "uncertain end": 31894,
+        "screened text": 43329,
+        "no footer": 3890,
+        "accepted": 925,
+        "written": 925,
+        "word length": 5549,
+        "not sustained prose": 999
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00008-of-00017.parquet",
+        "bytes": 204905052,
+        "sha256": "8016348933803a1e9b67b4ccbdc52418edf88b5b64b63b570ff9698a0d21b44f"
+      },
+      "stats": {
+        "source rows": 150862,
+        "title or length": 68819,
+        "uncertain end": 31058,
+        "screened text": 40769,
+        "no footer": 3342,
+        "word length": 5192,
+        "accepted": 847,
+        "written": 847,
+        "not sustained prose": 835
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00009-of-00017.parquet",
+        "bytes": 205056704,
+        "sha256": "6a8ceb194b77396d41178fd2275e997f6de4d93c243032289f85d22787610158"
+      },
+      "stats": {
+        "source rows": 150861,
+        "title or length": 67588,
+        "screened text": 41982,
+        "not sustained prose": 768,
+        "uncertain end": 32457,
+        "word length": 4562,
+        "no footer": 2608,
+        "accepted": 896,
+        "written": 896
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00010-of-00017.parquet",
+        "bytes": 204977310,
+        "sha256": "d1ddb117c735b0fb5682db3fecf8f0210e5e9bfbcdfbed139961ac4e9f7e2dfa"
+      },
+      "stats": {
+        "source rows": 150861,
+        "word length": 4410,
+        "uncertain end": 30770,
+        "title or length": 69926,
+        "screened text": 42148,
+        "no footer": 1912,
+        "accepted": 930,
+        "written": 930,
+        "not sustained prose": 765
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00011-of-00017.parquet",
+        "bytes": 168714731,
+        "sha256": "9f22117719b41a8b4fbf08ba02112fb5395335822904850619a7bbbeedf16512"
+      },
+      "stats": {
+        "source rows": 150861,
+        "title or length": 59987,
+        "uncertain end": 24307,
+        "screened text": 59458,
+        "no footer": 1181,
+        "accepted": 939,
+        "written": 939,
+        "word length": 4373,
+        "not sustained prose": 616
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00012-of-00017.parquet",
+        "bytes": 210280297,
+        "sha256": "9d7a9094c3623f7d3da87cd63a6e15987e018ee3daf842467dd8a1f7dcd15993"
+      },
+      "stats": {
+        "source rows": 150861,
+        "screened text": 47646,
+        "title or length": 65345,
+        "uncertain end": 29003,
+        "word length": 5438,
+        "not sustained prose": 836,
+        "accepted": 1346,
+        "written": 1346,
+        "no footer": 1247
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00013-of-00017.parquet",
+        "bytes": 214272535,
+        "sha256": "108ff7e8cf6cbf638ce0c6579673c4628333612c4ddafd2ec5e715014310c518"
+      },
+      "stats": {
+        "source rows": 150861,
+        "title or length": 63477,
+        "screened text": 50530,
+        "uncertain end": 27949,
+        "accepted": 1619,
+        "written": 1619,
+        "not sustained prose": 1051,
+        "word length": 5089,
+        "no footer": 1146
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00014-of-00017.parquet",
+        "bytes": 221881001,
+        "sha256": "ee0b40acc439f1103f2c38fca057a7f7b094c5f2e13cf1a15c3677ef66bc841d"
+      },
+      "stats": {
+        "source rows": 150861,
+        "title or length": 57299,
+        "screened text": 53760,
+        "uncertain end": 29446,
+        "word length": 5934,
+        "accepted": 2026,
+        "written": 2026,
+        "not sustained prose": 1381,
+        "no footer": 1015
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00015-of-00017.parquet",
+        "bytes": 185553661,
+        "sha256": "6fd9b03e0ac2849574d8fd73b4222c972d2d1e2ab589c374a069f7b11cd1ad89"
+      },
+      "stats": {
+        "source rows": 150861,
+        "uncertain end": 28865,
+        "word length": 4551,
+        "screened text": 40837,
+        "title or length": 73087,
+        "accepted": 1487,
+        "written": 1487,
+        "no footer": 1112,
+        "not sustained prose": 922
+      }
+    },
+    {
+      "source": {
+        "path": "20231101.fr/train-00016-of-00017.parquet",
+        "bytes": 185595041,
+        "sha256": "2a9a349f8afa8a2010caf9c2c3471dc6c22f4c724bb6190b85b2e1790dd9358c"
+      },
+      "stats": {
+        "source rows": 150861,
+        "title or length": 76273,
+        "uncertain end": 26296,
+        "word length": 4479,
+        "screened text": 40561,
+        "accepted": 941,
+        "written": 941,
+        "no footer": 1539,
+        "not sustained prose": 772
+      }
+    }
+  ]
+}
