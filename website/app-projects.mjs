@@ -1,14 +1,14 @@
 /**
- * The projects of the browser application: that every decision is kept while the corpus is counted,
- * and what is said of files that are not opened.
+ * The projects of the browser application: that every decision is kept while the corpus is counted
+ * and with two tabs, and what is said of files that are not opened.
  *
  * Usage: node website/app-projects.mjs STAGE_DIR [SCENARIO...]
  */
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import {
-  createProject, end, errorsOf, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve, SLOWER,
-  watchStorage, writeFiles,
+  BROWSER, createProject, end, errorsOf, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve,
+  SLOWER, watchStorage, writeFiles,
 } from "./app-harness.mjs";
 
 const [stageArgument, ...chosen] = process.argv.slice(2);
@@ -64,6 +64,11 @@ async function excludedAlone(page) {
   await all.filter({ hasText: "Exclude all" }).waitFor();
   await calm(page);
   return Math.max(excluded, retained);
+}
+
+async function smallProject(page, folder, name = "Small corpus") {
+  await writeFiles(folder, inventedCorpus({ texts: 12, words: 300 }));
+  await createProject(page, folder, name);
 }
 
 async function closeProject(page) {
@@ -198,6 +203,55 @@ const scenarios = {
     assert.ok(await page.evaluate(([file]) => window.storedWithin(file, ['"lowercase":true'], 5_000), [SETTINGS]) !== null);
     assert.deepEqual(errors, []);
     return times;
+  },
+
+  async tabs(folder) {
+    const { errors, open } = await visitor();
+    const first = await open();
+    await smallProject(first, folder);
+    const projectAddress = first.url();
+    assert.match(projectAddress, /#project=/);
+
+    const refused = async (page) => {
+      await page.getByText("This project is already open in another tab.").first().waitFor();
+      assert.equal(await page.locator("#welcome-screen").isVisible(), true, "The second tab must not show the project");
+    };
+    const second = await open();
+    await second.locator(".recent-project-name", { hasText: "Small corpus" }).click();
+    await refused(second);
+
+    // A project that is open elsewhere is not removed either.
+    await second.getByRole("button", { name: "Remove from this browser" }).click();
+    await second.getByRole("button", { name: "Remove project" }).click();
+    await second.getByText("This project is open in another tab. It was not removed.").first().waitFor();
+    await first.locator("#prep-tab-cleaning").click();
+    inTime("A rule in the first tab", await changeStored(first, rule("lowercase"), SETTINGS, ['"lowercase":true']));
+
+    // Closed in the first tab, it opens in the second.
+    await first.close();
+    await second.locator(".recent-project-name", { hasText: "Small corpus" }).click();
+    await prepared(second);
+    await second.locator("#prep-tab-cleaning").click();
+    assert.equal(await checked(second, "lowercase"), true);
+
+    const third = await open();
+    await third.locator(".recent-project-name", { hasText: "Small corpus" }).click();
+    await refused(third);
+    // A crash frees the project too. Only Chromium crashes on command.
+    if (BROWSER === "chromium") {
+      const session = await second.context().newCDPSession(second);
+      const crash = second.waitForEvent("crash");
+      void session.send("Page.crash").catch(() => undefined);
+      await crash;
+    } else await second.close();
+    await third.locator(".recent-project-name", { hasText: "Small corpus" }).click();
+    await prepared(third);
+    // The project closed on the start screen is free as well.
+    await closeProject(third);
+    const fourth = await open();
+    await fourth.locator(".recent-project-name", { hasText: "Small corpus" }).click();
+    await prepared(fourth);
+    assert.deepEqual(errors, []);
   },
 
   async files(folder) {

@@ -7,6 +7,7 @@
 import init, { BrowserAppWorkspace } from "virtual:corpuswright-wasm";
 import type { BrowserProjectRecord } from "../app/project-host";
 import { PROJECT_LANGUAGE_UPGRADE_REQUIRED } from "../features/project/errors";
+import { Claims } from "./claims";
 import { Keeper } from "./keeper";
 import {
   projectFolder,
@@ -22,6 +23,7 @@ import { failure } from "./failure";
 import { parts } from "./work";
 
 const MANIFEST = ".corpuswright/project.json";
+const OPEN_ELSEWHERE = "This project is already open in another tab. A project is open in one tab at a time.";
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<ProjectRequest>) => void) | null;
@@ -29,6 +31,7 @@ const scope = self as unknown as {
 };
 
 const ready = init().then(() => new BrowserAppWorkspace());
+const claims = new Claims();
 /** The projects that this tab has open. There are two only while one takes the place of another. */
 const open = new Set<string>();
 
@@ -89,11 +92,12 @@ function tell({ files = [], dropped = [], decisions = false }: Partial<ProjectCh
   ));
 }
 
-/** Take a project out of memory, once the storage has all of it. */
+/** Take a project out of memory and leave it to the other tabs, once the storage has all of it. */
 function drop(engine: BrowserAppWorkspace, projectId: string): void {
   if (open.has(projectId) || keeper.waitsFor(projectId)) return;
   engine.remove_tree_clean(projectFolder(projectId));
   tell({ dropped: [projectFolder(projectId)] });
+  claims.release(projectId);
 }
 
 async function leave(engine: BrowserAppWorkspace, projectIds: Iterable<string>): Promise<void> {
@@ -105,15 +109,21 @@ async function leave(engine: BrowserAppWorkspace, projectIds: Iterable<string>):
 
 async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<void> {
   if (open.has(projectId)) return;
-  if (!inMemory(engine, projectId)) {
-    const files = await loadStored(projectId).catch(() => {
-      throw Error("The project could not be read from the browser's storage.");
-    });
-    if (files.length === 0) throw Error("The project is no longer in this browser.");
-    for (const { path, bytes } of files) engine.seed_file(path, bytes);
-    tell({ files });
+  if (!await claims.claim(projectId)) throw Error(OPEN_ELSEWHERE);
+  try {
+    if (!inMemory(engine, projectId)) {
+      const files = await loadStored(projectId).catch(() => {
+        throw Error("The project could not be read from the browser's storage.");
+      });
+      if (files.length === 0) throw Error("The project is no longer in this browser.");
+      for (const { path, bytes } of files) engine.seed_file(path, bytes);
+      tell({ files });
+    }
+    open.add(projectId);
+  } catch (error) {
+    claims.release(projectId);
+    throw error;
   }
-  open.add(projectId);
 }
 
 const IMPORTS = new Set(["fast_import_project_source_files_command", "fast_import_project_source_folder_command"]);
@@ -138,6 +148,7 @@ async function run(engine: BrowserAppWorkspace, command: string, args: Record<st
   const creating = command === "create_corpus_project_command";
   const opened = projectId !== null && !open.has(projectId) && OPENING.has(command);
   if (projectId && creating) {
+    await claims.claim(projectId);
     open.add(projectId);
   } else if (projectId && OPENING.has(command)) await enter(engine, projectId);
   else if (projectId && !open.has(projectId)) throw Error("The project is not open.");
@@ -198,10 +209,14 @@ async function listProjects(engine: BrowserAppWorkspace): Promise<BrowserProject
 }
 
 async function removeProject(engine: BrowserAppWorkspace, projectId: string): Promise<void> {
+  if (!await claims.claim(projectId)) {
+    throw Error("This project is open in another tab. It was not removed.");
+  }
   await keeper.settled();
   try {
     await removeStored(projectId);
   } catch {
+    if (!open.has(projectId) && !keeper.waitsFor(projectId)) claims.release(projectId);
     throw Error("The storage of the browser refused the removal. The project was not removed.");
   }
   keeper.forget(projectId);
