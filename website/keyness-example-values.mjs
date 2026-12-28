@@ -1,0 +1,27 @@
+/** Compute the worked example and preview counts directly through the browser core. */
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import {pathToFileURL} from "node:url";
+import {resolve} from "node:path";
+const [app,stage,output]=process.argv.slice(2).map(v=>resolve(v));
+const {initSync,BrowserWorkspace}=await import(pathToFileURL(app+"/target/playground-engine/corpuswright_web.js"));
+initSync({module:fs.readFileSync(app+"/target/playground-engine/corpuswright_web_bg.wasm")});
+const cat=JSON.parse(fs.readFileSync(stage+"/catalogue.json"));
+const c=cat.corpora.find(c=>c.id==="british-english"), w=new BrowserWorkspace("en");
+w.load_package(fs.readFileSync(stage+"/"+c.package.file),c.package.sha256);
+const config=JSON.parse(fs.readFileSync(app+"/benchmark/cleaning.json"));
+const call=(name,args)=>JSON.parse(w.command(name,JSON.stringify({corpusVersion:1,cleaningConfig:config,...args}),"1970-01-01T00:00:00Z"));
+const overview=call("build_analysis_corpus_command",{request:{indices:null,corpusVersion:1,buildSignature:c.package.sha256,cleaningConfig:config}});
+const groups=call("query_document_groups_command",{});
+console.log("counts",overview.documentCount,overview.totalTokens,overview.totalTypes,"groups",groups.map(g=>[g.name,g.documentIds.length,g.tokenCount]));
+const selection=ids=>({allDocuments:false,ids,excludedIds:[]});
+const a=groups.find(g=>g.name==="fiction"),b=groups.find(g=>g.name==="non-fiction");
+assert.ok(a&&b);const query={a:selection(a.documentIds),b:selection(b.documentIds),tokenClass:"alphabetic",language:"en"};
+const result=call("query_keyness_command",{query});
+const detail=word=>call("query_keyness_word_command",{query:{comparison:query,word}});
+const yes=detail("yes"), nature=detail("nature");
+const rows=Object.fromEntries(["yes","nature","of","upon"].map(word=>[word,result.rows.find(r=>r.word===word)]));
+const top=result.rows.filter(r=>r.isKey&&r.ratio>1).slice(0,12).map(r=>r.word);
+const data={overview:{texts:overview.documentCount,tokens:overview.totalTokens,types:overview.totalTypes},groups:groups.map(g=>({name:g.name,tokens:g.tokenCount,texts:g.documentIds.length})),result:{keyWords:result.keyWords,wordsCompared:result.wordsCompared,a:result.a,b:result.b,testAvailable:result.testAvailable},rows,yes,nature,top};
+fs.writeFileSync(output,JSON.stringify(data,null,2));
+console.log(JSON.stringify({result:data.result,rows,top,yes:yes.shuffle,nature:nature.b.sort((a,b)=>b.occurrences-a.occurrences).slice(0,2)},null,2));

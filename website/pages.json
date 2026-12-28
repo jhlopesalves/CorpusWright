@@ -143,6 +143,29 @@
       }
     },
     {
+      "source": "validation.html",
+      "output": "concepts/validation.html",
+      "navigation": "Validation",
+      "heading": "Validation",
+      "title": "Validation: CorpusWright",
+      "description": "Measured errors, uncertainty and limits of corpus preparation and analysis.",
+      "contents": [
+        [
+          "Evidence",
+          [
+            "validation-principle",
+            "validation-corpus",
+            "validation-files",
+            "validation-tokens",
+            "validation-annotation",
+            "validation-collocates",
+            "validation-ngrams",
+            "validation-key"
+          ]
+        ]
+      ]
+    },
+    {
       "source": "playground.html",
       "output": "playground/index.html",
       "navigation": "Playground",
