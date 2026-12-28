@@ -7,6 +7,8 @@ import { performance } from "node:perf_hooks";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const [stage, output] = process.argv.slice(2).map(v => resolve(v));
 const { chromium, firefox, webkit } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
@@ -84,7 +86,8 @@ async function noOverflow(page) {
 }
 try {
   for (const [engine, type] of Object.entries({chromium, firefox, webkit})) {
-    const browser = await type.launch({headless:true});
+    if(process.env.PLAYGROUND_BROWSER_ENGINE && process.env.PLAYGROUND_BROWSER_ENGINE!==engine)continue;
+    const browser = await type.launch({headless:true,...(engine==="chromium"&&process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
     try {
       const context = await browser.newContext({viewport:{width:1440,height:900}, acceptDownloads:true});
       const page = await context.newPage();
@@ -389,6 +392,37 @@ try {
         const noStorage=await browser.newContext();
         await noStorage.addInitScript(()=>Object.defineProperty(window,"indexedDB",{get(){throw Error("Storage blocked");}}));
         const storagePage=await noStorage.newPage();
+        await landing(storagePage);
+        // A valid transfer whose catalogue counts precede the tokenisation change.
+        const cataloguePattern="**/corpuswright-corpora/catalogue.json";
+        await storagePage.route(cataloguePattern,route=>{
+          const older=structuredClone(corpora);
+          older[0].analysis.tokens++;
+          return route.fulfill({json:{format:1,corpora:older}});
+        });
+        await landing(storagePage);
+        await storagePage.locator(`button[data-corpus="${fixture.id}"]`).click();
+        await storagePage.locator("#playground-status").filter({hasText:"The corpus was downloaded, but its counts differ from the catalogue. The catalogue needs updating."}).waitFor();
+        await storagePage.unroute(cataloguePattern);
+        // A correctly downloaded annotation, with a manifest from the old tokeniser.
+        const oldAnnotation=JSON.parse(gunzipSync(await readFile(join(stage,"corpuswright-corpora",fixture.analysis.annotation.file))));
+        oldAnnotation.manifest.tokenization.version="1";
+        const raw=Buffer.from(JSON.stringify(oldAnnotation));
+        const compressed=gzipSync(raw);
+        const older=structuredClone(corpora);
+        Object.assign(older[0].analysis.annotation,{bytes:compressed.length,uncompressedBytes:raw.length,sha256:createHash("sha256").update(compressed).digest("hex")});
+        const annotationPattern="**/"+fixture.analysis.annotation.file;
+        await storagePage.route(cataloguePattern,route=>route.fulfill({json:{format:1,corpora:older}}));
+        await storagePage.route(annotationPattern,route=>route.fulfill({body:compressed}));
+        await landing(storagePage);
+        await enter(storagePage,older[0]);
+        await frame(storagePage).locator('[data-view="words"]').click();
+        for(const unit of ["Lemmas","Parts of speech"]){
+          await frame(storagePage).getByRole("tab",{name:unit,exact:true}).click();
+          await frame(storagePage).getByText("The downloaded annotation does not match this version of the corpus. It needs updating.",{exact:true}).waitFor();
+        }
+        await storagePage.unroute(cataloguePattern);
+        await storagePage.unroute(annotationPattern);
         await landing(storagePage);
         // A corrupted transfer must never become a usable corpus.
         await storagePage.route("**/"+fixture.package.file, route=>route.fulfill({body:"corrupt"}));

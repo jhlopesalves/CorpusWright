@@ -10,7 +10,7 @@ export interface AnnotatedCorpus {
   languages: readonly string[];
 }
 
-type Absent = Exclude<AnnotationScreenState, { kind: "ready" | "running" | "unknown" | "download" | "downloadFailed" | "unavailable" }>;
+type Absent = Exclude<AnnotationScreenState, { kind: "ready" | "running" | "unknown" | "download" | "downloadFailed" | "packagedStale" | "unavailable" }>;
 type Running = Extract<AnnotationScreenState, { kind: "running" }>;
 
 const HEADINGS: Record<Absent["kind"], string> = {
@@ -42,6 +42,10 @@ export class AnnotationView {
     }
     if (state.kind === "downloadFailed") {
       this.#replace("downloadFailed", html("p", {role:"alert"}, "The corpus could not be downloaded."), button("corpus-do", "Try again", this.#act));
+      return false;
+    }
+    if (state.kind === "packagedStale") {
+      this.#replace("packagedStale", html("p", {role:"alert"}, "The downloaded annotation does not match this version of the corpus. It needs updating."));
       return false;
     }
     if (state.kind === "unavailable") {

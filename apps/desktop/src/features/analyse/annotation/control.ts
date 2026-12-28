@@ -20,6 +20,7 @@ export type AnnotationLayerTransientState =
 export type AnnotationScreenState =
   | { kind: "download"; read: number; total: number }
   | { kind: "downloadFailed" }
+  | { kind: "packagedStale" }
   | { kind: "unavailable" }
   | { kind: "unknown" }
   | { kind: "ready" }
