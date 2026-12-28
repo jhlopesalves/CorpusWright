@@ -1,6 +1,7 @@
 /**
  * The long work of the browser application: that it shows how far it is, that it can be left with
- * nothing changed, what an export has, and that a project is whole after a browser that ends in the middle of a write.
+ * nothing changed, that a click is answered during it, what an export has, and that a project is
+ * whole after a browser that ends in the middle of a write.
  *
  * Usage: node website/app-work.mjs STAGE_DIR [SCENARIO...]
  */
@@ -20,6 +21,8 @@ if (!stageArgument) throw new Error("Usage: node website/app-work.mjs STAGE_DIR 
 
 const SETTINGS = ".corpuswright/prepare-settings.json";
 const EXCLUSIONS = ".corpuswright/prepare-exclusions.json";
+/** The longest wait for an answer on the screen. In milliseconds. */
+const ANSWERED_WITHIN = 100;
 /** The next command after a cancelled one is done within this time. */
 const NEXT_WITHIN = 500 * SLOWER;
 
@@ -31,6 +34,13 @@ const BROWSER_LOG = join(tmpdir(), `cw-browser-${process.pid}.log`);
 if (BROWSER === "firefox") {
   Object.assign(process.env, { DEBUG: "pw:browser", DEBUG_FILE: BROWSER_LOG });
   launchOptions.env = { ...process.env, MOZ_GCTIMER: "stderr", MOZ_CCTIMER: "stderr" };
+}
+/** Its stops of 50 ms or more, the longest first. */
+function collections() {
+  let log = "";
+  try { log = readFileSync(BROWSER_LOG, "utf8"); } catch { /* Nothing was written. */ }
+  return log.split("\n").map((line) => ({ line: line.trim().slice(0, 200), ms: Number(line.match(/pause\D{0,12}([\d.]+) ?ms/i)?.[1]) }))
+    .filter(({ ms }) => ms >= 50).sort((a, b) => b.ms - a.ms).slice(0, 6).map(({ line }) => line);
 }
 
 /** With `slowly`, each slice of an import is followed by a pause, or it ends before anybody could leave it. */
@@ -477,6 +487,95 @@ const scenarios = {
       }
     }
     return found;
+  },
+
+  /** A corpus of the size of British English, and one at the limits of the application. */
+  async clicks(folder) {
+    const measured = {};
+    const frames = [];
+    const measure = async (name, place) => {
+      // A browser of its own: another would still have to clear the memory of the tests before this one.
+      await browser?.close();
+      browser = null;
+      const { context, errors, page } = await visitor();
+      const answers = {};
+      const silences = {};
+      const silent = async (phase) => {
+        const { ms, until } = await page.evaluate(() => window.longestSilence());
+        silences[phase] = ms;
+        if (ms > ANSWERED_WITHIN) console.log(`${name}, ${phase}: nothing answered for ${ms} ms, until ${until}`);
+        frames.push(...(await page.evaluate(() => window.slowFrames())).map((frame) => `${name}, ${phase}, ${frame}`));
+      };
+      const answer = async (what, selector) => {
+        await page.locator(selector).first().waitFor({ timeout: 240_000 });
+        answers[what] = await page.evaluate((selector) => window.answered(selector), selector);
+      };
+      await silent("start");
+      await createProject(page, place, name);
+      await silent("opening");
+      // While everything is counted for the first time, and then after each change.
+      // At the limit the Firefox of the tests would need many minutes to come to rest.
+      const short = BROWSER === "firefox" && name.startsWith("limit");
+      for (const during of short ? ["during counts"] : ["during counts", "at rest"]) {
+        await answer(`Cleaning rules, ${during}`, "#prep-tab-cleaning");
+        await answer(`a rule, ${during}`, rule(during === "at rest" ? "remove_url_only_lines" : "lowercase"));
+        await answer(`Texts, ${during}`, "#prep-tab-texts");
+        await answer(`a subcorpus, ${during}`, '#file-list button[data-action^="fold:"][aria-expanded="false"]');
+        await answer(`a text, ${during}`, '#file-list button[data-action^="text:"]');
+        await answer(`select all, ${during}`, '#file-list input[data-field="all"]');
+        await answer(`select none, ${during}`, '#file-list input[data-field="all"]');
+        await answer(`Speakers, ${during}`, "#prep-tab-speakers");
+        await answer(`Repeated passages, ${during}`, "#prep-tab-repeated");
+        await answer(`Exclude all, ${during}`, `${ALL}:not([disabled])`);
+        await answer(`Retain all, ${during}`, `${ALL}:not([disabled])`);
+        await silent(`clicks ${during}`);
+        if (short) continue;
+        await page.locator("#prep-tab-cleaning").click();
+        await counted(page);
+        await silent(`counts, ${during}`);
+      }
+      await answer("Build analysis", "#preparation button[data-action=build]:not([disabled])");
+      await answer("Words, during the build", '[data-view="words"]');
+      await answer("Prepare, during the build", '[data-view="prepare"]');
+      await state(page).filter({ hasText: "Analysis built from processed text" }).waitFor({ timeout: 240_000 });
+      await silent("build");
+      for (const view of ["corpus", "words", "search", "ngrams", "keyness", "prepare"]) await answer(view, `[data-view="${view}"]`);
+      await silent("screens");
+      const file = page.waitForEvent("download", { timeout: 240_000 });
+      await answer("the menu", "#app-menu-button");
+      await answer("Export", "#menu-save-corpus");
+      await answer("Texts, during the export", "#prep-tab-texts");
+      await file.catch(async (error) => { throw Error(`${error.message}\n${name}: ${await state(page).textContent()}`); });
+      await silent("export");
+      assert.deepEqual(errors, []);
+      await context.close();
+      return { answers, silences };
+    };
+    // Every answer must come in time. The Firefox of the tests also stops by itself, at the limit and
+    // not in every run, where an ordinary Firefox does not: app-times.mjs measures that one. What it
+    // says of its memory is printed below, and only the times without a question are not judged.
+    const lateIn = ({ answers, silences }) => Object.entries({
+      ...answers,
+      ...(BROWSER === "firefox" ? {} : Object.fromEntries(Object.entries(silences).map(([phase, ms]) => [`nothing answered in ${phase}`, ms]))),
+    }).filter(([, ms]) => ms > ANSWERED_WITHIN);
+    const late = [];
+    for (const [name, corpus] of Object.entries({ british: { texts: 523, words: 3_750 }, limit: { texts: 4_900, words: 870 } })) {
+      const place = join(folder, name);
+      await writeFiles(place, inventedCorpus(corpus));
+      measured[name] = await measure(name, place);
+      const first = lateIn(measured[name]);
+      if (first.length === 0) continue;
+      // A wait of the application comes again, and one of the computer that the test shares does not.
+      const second = measured[`${name}, again`] = await measure(`${name}, again`, place);
+      const again = new Map(lateIn(second));
+      for (const [what, ms] of first) {
+        console.log(`Later than ${ANSWERED_WITHIN} ms: ${name}: ${what}: ${ms} ms, and ${again.has(what) ? `then ${again.get(what)} ms` : "not again"}`);
+        if (again.has(what)) late.push(`${name}: ${what}: ${ms} ms, then ${again.get(what)} ms`);
+      }
+    }
+    for (const line of collections()) console.log(`memory: ${line}`);
+    if (late.length > 0) throw new Error(`Later than ${ANSWERED_WITHIN} ms:\n${late.join("\n")}\nThe slow frames:\n${frames.join("\n")}\n${JSON.stringify(measured)}`);
+    return measured;
   },
 };
 
