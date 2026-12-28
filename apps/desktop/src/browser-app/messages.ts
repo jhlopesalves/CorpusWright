@@ -6,8 +6,18 @@ export interface FileChange {
   bytes: Uint8Array | null;
 }
 
+export interface Usage {
+  files: number;
+  bytes: number;
+}
+
 export type ProjectRequest =
   | { id: number; kind: "stage"; batch: string; files: Array<{ path: string; bytes: ArrayBuffer }> }
+  /** Give up the files that were chosen, or those of one choice. */
+  | { id: number; kind: "clearIntake"; folder?: string }
+  | { id: number; kind: "usage"; folder: string }
+  | { id: number; kind: "list" }
+  | { id: number; kind: "remove"; projectId: string }
   | { id: number; kind: "command"; command: string; args: Record<string, unknown> };
 
 export type WorkerAnswer =

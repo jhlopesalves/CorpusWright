@@ -1,5 +1,6 @@
 import { setDisabled } from "../../../app/availability";
 import { state } from "../../../app/state";
+import { inBrowser } from "../../../app/surface";
 import type { CleaningConfig } from "../../../generated/CleaningConfig";
 import type { CleaningRuleEffect } from "../../../generated/CleaningRuleEffect";
 import type { PreparationRule } from "../../../generated/PreparationRule";
@@ -188,6 +189,8 @@ export function initPreparation() {
     header();
     draw(tools, tab === "texts" ? texts.tools() : tab === "repeated" ? passages.tools(texts.groups)
       : tab === "speakers" ? speakers.tools()
+      // The browser has no settings files yet.
+      : inBrowser() ? ""
       : '<button class="prep-plain" data-action="load">Load settings</button><button class="prep-plain" data-action="save">Save settings</button>');
     const group = passages.group && texts.groups.get(passages.group === "." ? "" : passages.group);
     const html = tab === "texts" ? texts.render(passages, reader.path, extracting)

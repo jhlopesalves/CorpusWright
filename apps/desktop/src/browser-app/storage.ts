@@ -85,6 +85,11 @@ async function transaction<T>(
   }
 }
 
+export function listStored(): Promise<BrowserProjectRecord[]> {
+  return transaction("readonly", (projects) =>
+    answered(projects.getAll() as IDBRequest<BrowserProjectRecord[]>));
+}
+
 export function loadStored(projectId: string): Promise<Array<{ path: string; bytes: Uint8Array }>> {
   return transaction("readonly", async (_, files) => {
     const rows = await answered(
@@ -104,5 +109,13 @@ export function storeChanges(project: BrowserProjectRecord, changes: FileChange[
       if (bytes === null) await answered(files.delete([project.id, relative]));
       else await answered(files.put({ projectId: project.id, path: relative, bytes } satisfies StoredFile));
     }));
+  });
+}
+
+export function removeStored(projectId: string): Promise<void> {
+  return transaction("readwrite", async (projects, files) => {
+    const keys = await answered(files.index(FILES_BY_PROJECT).getAllKeys(projectId));
+    await answered(projects.delete(projectId));
+    await Promise.all(keys.map(async (key) => { await answered(files.delete(key)); }));
   });
 }

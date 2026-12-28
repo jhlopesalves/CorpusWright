@@ -31,6 +31,7 @@ import {
 import { dom } from "../../../app/dom";
 import { effectiveCleaningConfig } from "../../prepare/cleaning/effective-config";
 import { state } from "../../../app/state";
+import { inBrowser } from "../../../app/surface";
 import {
   inputTextSourceLabel,
   pluralise,
@@ -211,6 +212,7 @@ async function refreshAnnotationCacheAvailability(
 }
 
 export function ensureAnnotationCacheAvailability(corpus: AnalysisCorpus | null): void {
+  if (inBrowser()) return;
   if (!corpus) {
     annotationCacheProbeKey = null;
     return;
@@ -237,6 +239,7 @@ export function ensureAnnotationCacheAvailability(corpus: AnalysisCorpus | null)
 
 /** What Words shows of the annotation. */
 export function currentAnnotationState(): AnnotationScreenState {
+  if (inBrowser()) return { kind: "unavailable" };
   const corpus = state.analysisCorpus;
   const probed = corpus?.annotationAvailable || annotationCacheProbeKey !== null || (corpus !== null && analysisIsStale(corpus));
   return annotationScreenState(probed ? annotationCacheStateForUi(corpus) : null, annotationBuildTransient);

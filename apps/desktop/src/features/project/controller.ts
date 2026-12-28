@@ -4,7 +4,7 @@
  * Project activation resets corpus-owned feature state before source inventory and prepared text
  * are loaded for the new root.
  */
-import { invoke, open, listen } from "./ipc";
+import { invoke, open, listen, projectHost, type BrowserProjectRecord } from "./ipc";
 import { PROJECT_LANGUAGE_UPGRADE_REQUIRED } from "./errors";
 
 import {
@@ -57,6 +57,7 @@ let busy = false;
 let choosing = false;
 let scanning = false;
 let pendingPaths: string[] = [];
+let browserProjectsRenderGeneration = 0;
 let projectLanguageUpgradeResolve: ((language: ProjectLanguage | null) => void) | null = null;
 
 function isRecentProject(value: unknown): value is RecentProject {
@@ -101,6 +102,10 @@ function writeRecentProjects(projects: RecentProject[]): void {
 }
 
 function recordRecentProject(project: ActiveProject): void {
+  if (projectHost) {
+    renderRecentProjects();
+    return;
+  }
   const now = new Date().toISOString();
   const projects = readRecentProjects().filter((recent) => recent.rootPath !== project.rootPath);
   projects.unshift({
@@ -150,6 +155,7 @@ function showWelcome(message = ""): void {
   setWelcomeStatus(message);
   renderRecentProjects();
   closeAppMenu();
+  projectHost?.onProjectActivated(null);
 }
 
 async function activateProject(project: ActiveProject, scanSourceRoot: boolean): Promise<void> {
@@ -206,6 +212,10 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   if (migrationStatus) {
     dom.statusBar.textContent = `${dom.statusBar.textContent} ${migrationStatus}`;
   }
+  if (projectHost) {
+    dom.projectContextPath.textContent = projectHost.displayLocation(project);
+    projectHost.onProjectActivated(project);
+  }
 }
 
 async function chooseProjectFolder(cancelMessage: string): Promise<string | null> {
@@ -237,11 +247,12 @@ function updateProjectControls(): void {
   for (const control of [dom.projectCreateChangeRoot, dom.btnOpenProject, dom.menuNewProject,
     dom.menuOpenProject, dom.menuOpenFolderProject]) setDisabled(control, busy || choosing);
   setDisabled(dom.menuCloseProject, busy);
-  dom.projectCreateConfirm.disabled = busy || choosing || scanning || !draft.folder ||
+  const folder = projectHost?.managedStorage ? "browser" : draft.folder;
+  dom.projectCreateConfirm.disabled = busy || choosing || scanning || !folder ||
     !projectCreationMetadataIsValid({
       name: dom.projectCreateName.value,
       language: dom.projectCreateLanguage.value,
-      folder: draft.folder,
+      folder,
     });
 }
 
@@ -271,6 +282,7 @@ function resetDraft(): void {
   draft = new IntakeDraft();
   pendingPaths = [];
   scanning = false;
+  if (projectHost) void projectHost.clearStagedIntake();
   renderLanguageOptions(dom.projectCreateLanguage);
   dom.projectCreateLanguage.prepend(new Option("Select", ""));
   dom.projectCreateLanguage.value = "";
@@ -375,9 +387,10 @@ async function changeProjectFolder(): Promise<void> {
 async function createProject(): Promise<void> {
   if (busy || choosing || scanning || dom.projectCreateConfirm.disabled) return;
   const language = projectLanguageFromValue(dom.projectCreateLanguage.value);
-  if (!language || !draft.folder) return;
+  const rootPath = projectHost?.managedStorage ? projectHost.allocateRoot() : draft.folder;
+  if (!language || !rootPath) return;
   const request: CreateCorpusProjectRequest = {
-    rootPath: draft.folder,
+    rootPath,
     name: dom.projectCreateName.value.trim(),
     language,
     description: normaliseProjectDescription(dom.projectCreateDescription.value),
@@ -543,7 +556,87 @@ async function handleCloseProject(): Promise<void> {
   showWelcome("Project closed.");
 }
 
+function formatProjectSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatProjectDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+async function removeBrowserProject(project: BrowserProjectRecord): Promise<void> {
+  if (busy || !projectHost) return;
+  try {
+    const removed = await projectHost.removeProject(project, async () => {
+      if (state.activeProject?.rootPath === project.rootPath) await handleCloseProject();
+    });
+    if (!removed) return;
+    setWelcomeStatus("Project removed from this browser.");
+    dom.projectCreateAddFolder.focus();
+  } catch (error) {
+    setWelcomeStatus(formatError(error), true);
+  }
+  renderBrowserProjects();
+}
+
+function renderBrowserProjects(): void {
+  const host = projectHost;
+  if (!host) return;
+  const generation = ++browserProjectsRenderGeneration;
+  void host.listProjects().then((projects) => {
+    if (generation !== browserProjectsRenderGeneration) return;
+    dom.recentProjectsList.replaceChildren();
+    if (projects.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "recent-projects-empty";
+      empty.textContent = "No projects in this browser.";
+      dom.recentProjectsList.appendChild(empty);
+      return;
+    }
+
+    for (const project of projects) {
+      const row = document.createElement("div");
+      row.className = "recent-project-row";
+
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "recent-project-open";
+      openButton.addEventListener("click", () => {
+        void openProjectAt(project.rootPath);
+      });
+
+      const name = document.createElement("span");
+      name.className = "recent-project-name";
+      name.textContent = project.name;
+
+      const meta = document.createElement("span");
+      meta.className = "recent-project-meta";
+      meta.textContent = `${formatProjectDate(project.updatedAt)}, ${formatProjectSize(project.totalBytes)}`;
+      meta.id = `recent-project-path-${dom.recentProjectsList.childElementCount}`;
+      openButton.append(name);
+      openButton.setAttribute("aria-describedby", meta.id);
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "recent-project-remove";
+      removeButton.textContent = "Remove from this browser";
+      removeButton.addEventListener("click", () => { void removeBrowserProject(project); });
+
+      row.append(openButton, removeButton, meta);
+      dom.recentProjectsList.appendChild(row);
+    }
+  });
+}
+
 function renderRecentProjects(): void {
+  if (projectHost) {
+    renderBrowserProjects();
+    return;
+  }
   dom.recentProjectsList.replaceChildren();
   const projects = readRecentProjects();
   if (projects.length === 0) {
@@ -661,5 +754,12 @@ export function initProjectEntry(): void {
     closeProjectLanguageUpgradeDialog(language);
   });
 
+  projectHost?.setupStartScreen();
+  const initialRoot = projectHost?.initialProjectRoot() ?? null;
   showWelcome();
+  if (initialRoot) {
+    void initialRoot.then((root) => {
+      if (root && !state.activeProject) void openProjectAt(root);
+    });
+  }
 }

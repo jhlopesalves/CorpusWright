@@ -12,6 +12,7 @@ import type { ProjectLanguage } from "../../../generated/ProjectLanguage.js";
 import { openProjectSource } from "../../prepare/corpus/file-list";
 import { findProjectSource, sourceHasExtractedText } from "../../prepare/sources";
 import { state, type ViewId } from "../../../app/state";
+import { inBrowser } from "../../../app/surface";
 import { initViewNavigation, renderViewNavigation } from "../../../app/view-navigation";
 import { CorpusScreen } from "../corpus/screen";
 import type { AnalysisScreenState } from "../states";
@@ -243,7 +244,7 @@ function renderNgramsView(): void {
   ngramsScreen.render({
     ...analysisScreenState(), run: currentAnalysisRun(), build: analysisBuild(),
     scope: textChoice.scope, project: state.activeProject?.name ?? "",
-    annotation: currentAnnotationState().kind,
+    annotation: currentAnnotationState().kind, local: inBrowser(),
   });
 }
 

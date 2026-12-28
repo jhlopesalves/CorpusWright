@@ -1,9 +1,12 @@
 /** The door between the application and the browser, in the place of the one to the desktop. */
 import config from "../../src-tauri/tauri.conf.json";
+import type { ProjectHost } from "../app/project-host";
+import { createBrowserProjectHost } from "./host";
 import { stageFiles } from "./intake";
 import { choose, download } from "./transfer";
 import { invoke as ask, subscribe } from "./workers";
 
+export type { BrowserProjectRecord, ProjectHost } from "../app/project-host";
 export type UnlistenFn = () => void;
 
 export async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -53,3 +56,5 @@ export async function openUrl(address: string): Promise<void> {
     window.open(url.href, "_blank", "noopener,noreferrer");
   }
 }
+
+export const projectHost: ProjectHost = createBrowserProjectHost();

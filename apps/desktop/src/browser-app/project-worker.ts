@@ -11,7 +11,7 @@ import {
   type StorageStatus,
   type WorkerAnswer,
 } from "./messages";
-import { loadStored, StorageUnavailable, storeChanges } from "./storage";
+import { listStored, loadStored, removeStored, StorageUnavailable, storeChanges } from "./storage";
 import { failure } from "./failure";
 
 const MANIFEST = ".corpuswright/project.json";
@@ -181,6 +181,37 @@ async function changed(engine: BrowserAppWorkspace): Promise<void> {
   for (const [projectId, paths] of dirty) await store(engine, projectId, paths);
 }
 
+/** False while the storage does not even list its projects. */
+let listed = true;
+
+async function listProjects(engine: BrowserAppWorkspace): Promise<BrowserProjectRecord[]> {
+  let stored: BrowserProjectRecord[] = [];
+  try {
+    stored = await listStored();
+    if (!listed) scope.postMessage({ event: STORAGE_EVENT, payload: status });
+    listed = true;
+  } catch {
+    if (status === "kept") scope.postMessage({ event: STORAGE_EVENT, payload: "unavailable" });
+    listed = false;
+  }
+  // A project that the storage refused is still in memory.
+  const waiting = [...refused].map((projectId) => describe(engine, projectId));
+  const ids = new Set(waiting.map(({ id }) => id));
+  return [...waiting, ...stored.filter(({ id }) => !ids.has(id))]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+async function removeProject(engine: BrowserAppWorkspace, projectId: string): Promise<void> {
+  try {
+    await removeStored(projectId);
+  } catch {
+    throw Error("The storage of the browser refused the removal. The project was not removed.");
+  }
+  refused.delete(projectId);
+  open.delete(projectId);
+  drop(engine, projectId);
+}
+
 async function answer(request: ProjectRequest): Promise<unknown> {
   const engine = await ready;
   switch (request.kind) {
@@ -189,6 +220,12 @@ async function answer(request: ProjectRequest): Promise<unknown> {
         engine.seed_file(`/intake/${request.batch}/${path}`, new Uint8Array(bytes));
       }
       return null;
+    case "clearIntake":
+      engine.remove_tree_clean(request.folder ?? "/intake");
+      return null;
+    case "usage": return JSON.parse(engine.usage(request.folder));
+    case "list": return listProjects(engine);
+    case "remove": return removeProject(engine, request.projectId);
     case "command": return run(engine, request.command, request.args);
   }
 }
