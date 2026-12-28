@@ -4,6 +4,7 @@
 //! source and processed identities, preparation configuration, decode policy, tokenisation, and
 //! warnings required to audit the exported snapshot.
 
+pub mod archive;
 pub mod manifest;
 
 use crate::corpus::{DocumentRecord, DocumentType};
@@ -17,7 +18,7 @@ use crate::sources::cache::{
 use crate::sources::decode::{
     DECODE_POLICY_VERSION, DecodeStrategy, SourceEncoding, decode_source_bytes,
 };
-use chrono::{SecondsFormat, Utc};
+use crate::support::steps::{InSteps, Pace};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -25,6 +26,12 @@ use std::path::{Component, Path, PathBuf};
 use ts_rs::TS;
 
 pub use crate::export::manifest::ManifestFileRecord as ExportedFileRecord;
+
+const TEXTS_DIR: &str = "texts";
+const MANIFEST_FILE: &str = "manifest.json";
+const WARNINGS_FILE: &str = "warnings.json";
+const CONFIG_FILE: &str = "config.json";
+const README_FILE: &str = "README.txt";
 
 fn speaker_labels_record(files: &[ManifestFileRecord]) -> Option<ExportSpeakerLabels> {
     let labels = files
@@ -140,7 +147,7 @@ pub fn export_corpus(
         })?;
     }
 
-    let texts_dir = output_dir.join("texts");
+    let texts_dir = output_dir.join(TEXTS_DIR);
     fs::create_dir_all(&texts_dir).map_err(|error| ExportError::Io {
         path: texts_dir.clone(),
         message: error.to_string(),
@@ -148,11 +155,7 @@ pub fn export_corpus(
 
     // Output paths are allocated in corpus order before workers start. Collision suffixes therefore
     // depend on stable document identity and remain reproducible across Rayon schedules.
-    let mut used_paths = HashSet::new();
-    let mut relative_output_paths = Vec::with_capacity(records.len());
-    for record in records.iter() {
-        relative_output_paths.push(unique_output_relative_path(record, &mut used_paths));
-    }
+    let relative_output_paths = relative_output_paths(records);
 
     use rayon::prelude::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -164,157 +167,11 @@ pub fn export_corpus(
         .par_iter()
         .zip(relative_output_paths.par_iter())
         .map(|(record, relative_path)| {
-            let source_bytes = fs::read(&record.source_path).map_err(|error| ExportError::Io {
-                path: record.source_path.clone(),
-                message: error.to_string(),
-            })?;
-            let source_hash_sha256 = crate::support::hash::sha256_hex(&source_bytes);
-            let decoded_source = matches!(
-                record.document_type,
-                DocumentType::Text | DocumentType::Html
-            )
-            .then(|| decode_source_bytes(&source_bytes));
-
-            let mut file_warnings = Vec::new();
-            let mut warnings = Vec::new();
-
-            let pdf_options = if record.document_type == DocumentType::Pdf {
-                Some(
-                    crate::sources::pdf::PdfExtractionOptions::raw_from_record_and_cleaning_config(
-                        record,
-                        cleaning_config,
-                    ),
-                )
-            } else {
-                None
-            };
-
-            let extraction_method = match record.document_type {
-                DocumentType::Text => Some("plain_text".to_string()),
-                DocumentType::Html => Some("html2text".to_string()),
-                DocumentType::Docx => Some("docx_zip_wordprocessingml".to_string()),
-                DocumentType::Pdf => match pdf_options
-                    .expect("PDF options are present for PDF records")
-                    .text_source
-                {
-                    PdfTextSource::Ocr => Some("pdf_legacy_mixed_ocr".to_string()),
-                    PdfTextSource::ForceOcr => Some("pdf_force_ocr".to_string()),
-                    PdfTextSource::EmbeddedText => match cleaning_config.pdf_embedded_text_strategy
-                    {
-                        PdfEmbeddedTextStrategy::PdfiumFlat => Some("pdfium_flat".to_string()),
-                        PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn => {
-                            Some("pdfium_visual_single_column".to_string())
-                        }
-                        PdfEmbeddedTextStrategy::PdfiumVisualColumnsExperimental => {
-                            Some("pdfium_visual_columns_experimental".to_string())
-                        }
-                    },
-                },
-            };
-
-            let manifest_output_path = PathBuf::from("texts").join(relative_path);
-
-            let raw = if let Some(decoded) = &decoded_source {
-                CacheEntry {
-                    extracted_text: decoded.text.clone(),
-                    warnings: Vec::new(),
-                    page_count: None,
-                    page_texts: None,
-                }
-            } else {
-                match raw_document_entry(
-                    record,
-                    cleaning_config,
-                    DocumentTextMode::Processed,
-                    cache,
-                ) {
-                    Ok(entry) => entry,
-                    Err(message) if cleaning_config.prepare_exclusions_digest.is_some() => {
-                        return Err(ExportError::Io {
-                            path: record.source_path.clone(),
-                            message,
-                        });
-                    }
-                    Err(message) => {
-                        let kind = if record.document_type == DocumentType::Pdf {
-                            "PDF"
-                        } else {
-                            "DOCX"
-                        };
-                        let msg = format!("Failed to extract {kind} text: {message}");
-                        file_warnings.push(msg.clone());
-                        warnings.push(ExportWarning {
-                            source_path: Some(record.source_path.clone()),
-                            output_path: Some(manifest_output_path.clone()),
-                            kind: ExportWarningKind::ExtractionError,
-                            message: msg,
-                        });
-                        CacheEntry {
-                            extracted_text: String::new(),
-                            warnings: Vec::new(),
-                            page_count: None,
-                            page_texts: None,
-                        }
-                    }
-                }
-            };
-            let original_char_count = raw.extracted_text.chars().count();
-            let page_count = raw.page_count;
-            let document = document_text_from_cache_entry(
-                record,
-                cleaning_config,
-                DocumentTextMode::Processed,
-                raw,
-                cache,
-            )
-            .map_err(|message| ExportError::Io {
-                path: record.source_path.clone(),
-                message,
-            })?;
-            let applied_exclusion_ranges = document.applied_exclusion_ranges;
-            let speaker_labels_not_counted = match document.speaker_labels {
-                SpeakerLabelOutcome::Marked { labels, .. } if labels > 0 => Some(labels),
-                _ => None,
-            };
-            for message in document.warnings {
-                file_warnings.push(message.clone());
-                warnings.push(ExportWarning {
-                    source_path: Some(record.source_path.clone()),
-                    output_path: Some(manifest_output_path.clone()),
-                    kind: export_extraction_warning_kind(&message),
-                    message,
-                });
-            }
-            let processed_text = document.text;
-            let processed_bytes = processed_text.as_bytes();
-            let processed_hash_sha256 = crate::support::hash::sha256_hex(processed_bytes);
-
-            if decoded_source
-                .as_ref()
-                .is_some_and(|decoded| decoded.had_utf8_error)
-            {
-                let message =
-                    "Source was not valid UTF-8 and was recovered with Windows-1252 fallback."
-                        .to_string();
-                file_warnings.push(message.clone());
-                warnings.push(ExportWarning {
-                    source_path: Some(record.source_path.clone()),
-                    output_path: Some(manifest_output_path.clone()),
-                    kind: ExportWarningKind::InvalidUtf8,
-                    message,
-                });
-            }
-
-            let (detected_encoding, decode_strategy, replacement_char_count) =
-                if let Some(decoded) = decoded_source.as_ref() {
-                    (
-                        decoded.detected_encoding,
-                        decoded.decode_strategy,
-                        decoded.replacement_char_count,
-                    )
-                } else {
-                    (SourceEncoding::Utf8, DecodeStrategy::Utf8Strict, 0)
-                };
+            let ExportedText {
+                record: manifest_record,
+                warnings,
+                text,
+            } = export_text(record, relative_path, cleaning_config, cache)?;
 
             let output_path = texts_dir.join(relative_path);
             if let Some(parent) = output_path.parent() {
@@ -324,43 +181,14 @@ pub fn export_corpus(
                 })?;
             }
 
-            fs::write(&output_path, processed_bytes).map_err(|error| ExportError::Io {
+            fs::write(&output_path, &text).map_err(|error| ExportError::Io {
                 path: output_path.clone(),
                 message: error.to_string(),
             })?;
 
-            let manifest_record = ManifestFileRecord {
-                source_path: record.source_path.clone(),
-                relative_path: record.relative_path.clone(),
-                document_type: record.document_type.clone(),
-                output_path: manifest_output_path,
-                source_size_bytes: record.size_bytes,
-                original_char_count,
-                applied_exclusion_ranges: cleaning_config
-                    .prepare_exclusions_digest
-                    .as_ref()
-                    .map(|_| applied_exclusion_ranges),
-                speaker_labels_not_counted,
-                processed_char_count: processed_text.chars().count(),
-                source_hash_sha256,
-                processed_hash_sha256,
-                decode_policy_version: DECODE_POLICY_VERSION,
-                detected_encoding,
-                decode_strategy,
-                replacement_char_count,
-                warnings: file_warnings,
-                extraction_method,
-                page_count,
-            };
-
             let current_count = processed_count.fetch_add(1, Ordering::SeqCst) + 1;
             if let Some(cb) = &progress_callback {
-                let display_name = record
-                    .relative_path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("unknown");
-                cb(current_count, display_name);
+                cb(current_count, display_name(record));
             }
 
             Ok((manifest_record, warnings))
@@ -375,12 +203,253 @@ pub fn export_corpus(
         warnings.append(&mut file_warnings);
     }
 
-    let manifest = ExportManifest {
+    let manifest = export_manifest(
+        exported_files.clone(),
+        warnings.len(),
+        cleaning_config,
+        options,
+    );
+
+    let manifest_path = output_dir.join(MANIFEST_FILE);
+    write_json(&manifest_path, &manifest)?;
+
+    let warnings_path = output_dir.join(WARNINGS_FILE);
+    write_json(&warnings_path, &warnings)?;
+
+    let config_path = output_dir.join(CONFIG_FILE);
+    write_json(&config_path, cleaning_config)?;
+
+    let readme_path = output_dir.join(README_FILE);
+    fs::write(&readme_path, readme_text(&options.app_name)).map_err(|error| ExportError::Io {
+        path: readme_path.clone(),
+        message: error.to_string(),
+    })?;
+
+    Ok(ExportReport {
+        output_dir: output_dir.to_path_buf(),
+        texts_dir,
+        manifest_path,
+        warnings_path,
+        config_path,
+        readme_path,
+        files_exported: manifest.files_exported,
+        warnings_count: manifest.warnings_count,
+        exported_files,
+        warnings,
+        manifest,
+    })
+}
+
+/// One text of an export: what is written of it, and what the manifest says of it.
+struct ExportedText {
+    record: ManifestFileRecord,
+    warnings: Vec<ExportWarning>,
+    text: String,
+}
+
+fn export_text(
+    record: &DocumentRecord,
+    relative_path: &Path,
+    cleaning_config: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
+) -> Result<ExportedText, ExportError> {
+    let source_bytes =
+        crate::support::fs::read(&record.source_path).map_err(|error| ExportError::Io {
+            path: record.source_path.clone(),
+            message: error.to_string(),
+        })?;
+    let source_hash_sha256 = crate::support::hash::sha256_hex(&source_bytes);
+    let decoded_source = matches!(
+        record.document_type,
+        DocumentType::Text | DocumentType::Html
+    )
+    .then(|| decode_source_bytes(&source_bytes));
+
+    let mut file_warnings = Vec::new();
+    let mut warnings = Vec::new();
+
+    let pdf_options = if record.document_type == DocumentType::Pdf {
+        Some(
+            crate::sources::pdf::PdfExtractionOptions::raw_from_record_and_cleaning_config(
+                record,
+                cleaning_config,
+            ),
+        )
+    } else {
+        None
+    };
+
+    let extraction_method = match record.document_type {
+        DocumentType::Text => Some("plain_text".to_string()),
+        DocumentType::Html => Some("html2text".to_string()),
+        DocumentType::Docx => Some("docx_zip_wordprocessingml".to_string()),
+        DocumentType::Pdf => match pdf_options
+            .expect("PDF options are present for PDF records")
+            .text_source
+        {
+            PdfTextSource::Ocr => Some("pdf_legacy_mixed_ocr".to_string()),
+            PdfTextSource::ForceOcr => Some("pdf_force_ocr".to_string()),
+            PdfTextSource::EmbeddedText => match cleaning_config.pdf_embedded_text_strategy {
+                PdfEmbeddedTextStrategy::PdfiumFlat => Some("pdfium_flat".to_string()),
+                PdfEmbeddedTextStrategy::PdfiumVisualSingleColumn => {
+                    Some("pdfium_visual_single_column".to_string())
+                }
+                PdfEmbeddedTextStrategy::PdfiumVisualColumnsExperimental => {
+                    Some("pdfium_visual_columns_experimental".to_string())
+                }
+            },
+        },
+    };
+
+    let manifest_output_path = PathBuf::from(TEXTS_DIR).join(relative_path);
+
+    let raw = if let Some(decoded) = &decoded_source {
+        CacheEntry {
+            extracted_text: decoded.text.clone(),
+            warnings: Vec::new(),
+            page_count: None,
+            page_texts: None,
+        }
+    } else {
+        match raw_document_entry(record, cleaning_config, DocumentTextMode::Processed, cache) {
+            Ok(entry) => entry,
+            Err(message) if cleaning_config.prepare_exclusions_digest.is_some() => {
+                return Err(ExportError::Io {
+                    path: record.source_path.clone(),
+                    message,
+                });
+            }
+            Err(message) => {
+                let kind = if record.document_type == DocumentType::Pdf {
+                    "PDF"
+                } else {
+                    "DOCX"
+                };
+                let msg = format!("Failed to extract {kind} text: {message}");
+                file_warnings.push(msg.clone());
+                warnings.push(ExportWarning {
+                    source_path: Some(record.source_path.clone()),
+                    output_path: Some(manifest_output_path.clone()),
+                    kind: ExportWarningKind::ExtractionError,
+                    message: msg,
+                });
+                CacheEntry {
+                    extracted_text: String::new(),
+                    warnings: Vec::new(),
+                    page_count: None,
+                    page_texts: None,
+                }
+            }
+        }
+    };
+    let original_char_count = raw.extracted_text.chars().count();
+    let page_count = raw.page_count;
+    let document = document_text_from_cache_entry(
+        record,
+        cleaning_config,
+        DocumentTextMode::Processed,
+        raw,
+        cache,
+    )
+    .map_err(|message| ExportError::Io {
+        path: record.source_path.clone(),
+        message,
+    })?;
+    let applied_exclusion_ranges = document.applied_exclusion_ranges;
+    let speaker_labels_not_counted = match document.speaker_labels {
+        SpeakerLabelOutcome::Marked { labels, .. } if labels > 0 => Some(labels),
+        _ => None,
+    };
+    for message in document.warnings {
+        file_warnings.push(message.clone());
+        warnings.push(ExportWarning {
+            source_path: Some(record.source_path.clone()),
+            output_path: Some(manifest_output_path.clone()),
+            kind: export_extraction_warning_kind(&message),
+            message,
+        });
+    }
+    let processed_text = document.text;
+    let processed_bytes = processed_text.as_bytes();
+    let processed_hash_sha256 = crate::support::hash::sha256_hex(processed_bytes);
+
+    if decoded_source
+        .as_ref()
+        .is_some_and(|decoded| decoded.had_utf8_error)
+    {
+        let message =
+            "Source was not valid UTF-8 and was recovered with Windows-1252 fallback.".to_string();
+        file_warnings.push(message.clone());
+        warnings.push(ExportWarning {
+            source_path: Some(record.source_path.clone()),
+            output_path: Some(manifest_output_path.clone()),
+            kind: ExportWarningKind::InvalidUtf8,
+            message,
+        });
+    }
+
+    let (detected_encoding, decode_strategy, replacement_char_count) =
+        if let Some(decoded) = decoded_source.as_ref() {
+            (
+                decoded.detected_encoding,
+                decoded.decode_strategy,
+                decoded.replacement_char_count,
+            )
+        } else {
+            (SourceEncoding::Utf8, DecodeStrategy::Utf8Strict, 0)
+        };
+
+    let manifest_record = ManifestFileRecord {
+        source_path: record.source_path.clone(),
+        relative_path: record.relative_path.clone(),
+        document_type: record.document_type.clone(),
+        output_path: manifest_output_path,
+        source_size_bytes: record.size_bytes,
+        original_char_count,
+        applied_exclusion_ranges: cleaning_config
+            .prepare_exclusions_digest
+            .as_ref()
+            .map(|_| applied_exclusion_ranges),
+        speaker_labels_not_counted,
+        processed_char_count: processed_text.chars().count(),
+        source_hash_sha256,
+        processed_hash_sha256,
+        decode_policy_version: DECODE_POLICY_VERSION,
+        detected_encoding,
+        decode_strategy,
+        replacement_char_count,
+        warnings: file_warnings,
+        extraction_method,
+        page_count,
+    };
+
+    Ok(ExportedText {
+        record: manifest_record,
+        warnings,
+        text: processed_text,
+    })
+}
+
+fn display_name(record: &DocumentRecord) -> &str {
+    record
+        .relative_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("unknown")
+}
+
+fn export_manifest(
+    exported_files: Vec<ManifestFileRecord>,
+    warnings_count: usize,
+    cleaning_config: &CleaningConfig,
+    options: &ExportOptions,
+) -> ExportManifest {
+    ExportManifest {
         app_name: options.app_name.clone(),
         app_version: options.app_version.clone(),
-        export_timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+        export_timestamp: crate::support::now_rfc3339(),
         files_exported: exported_files.len(),
-        warnings_count: warnings.len(),
+        warnings_count,
         cleaning_config: cleaning_config.clone(),
         preparation_exclusions: cleaning_config
             .prepare_exclusions_digest
@@ -400,37 +469,63 @@ pub fn export_corpus(
         decode_policy_version: DECODE_POLICY_VERSION,
         tokenization: crate::text::tokenisation::TokenizationManifest::default(),
         type_key_version: Some(crate::text::tokenisation::TYPE_KEY_VERSION),
-        files: exported_files.clone(),
-    };
+        files: exported_files,
+    }
+}
 
-    let manifest_path = output_dir.join("manifest.json");
-    write_json(&manifest_path, &manifest)?;
+fn relative_output_paths(records: &[DocumentRecord]) -> Vec<PathBuf> {
+    let mut used_paths = HashSet::new();
+    records
+        .iter()
+        .map(|record| unique_output_relative_path(record, &mut used_paths))
+        .collect()
+}
 
-    let warnings_path = output_dir.join("warnings.json");
-    write_json(&warnings_path, &warnings)?;
-
-    let config_path = output_dir.join("config.json");
-    write_json(&config_path, cleaning_config)?;
-
-    let readme_path = output_dir.join("README.txt");
-    fs::write(&readme_path, readme_text(&options.app_name)).map_err(|error| ExportError::Io {
-        path: readme_path.clone(),
-        message: error.to_string(),
+/// Hands over the files of an export one after another, in steps: the texts, and then the files
+/// that describe them. Their names and their contents are those that `export_corpus` writes.
+pub async fn export_corpus_in_steps(
+    records: &[DocumentRecord],
+    cleaning_config: &CleaningConfig,
+    options: &ExportOptions,
+    cache: Option<&ExtractionCache>,
+    mut write: impl FnMut(&Path, &[u8]) -> Result<(), ExportError>,
+    mut progress: impl FnMut(usize, &str),
+) -> Result<ExportManifest, ExportError> {
+    let scoped = preparation_cache(cache, cleaning_config).map_err(|message| ExportError::Io {
+        path: PathBuf::new(),
+        message,
     })?;
-
-    Ok(ExportReport {
-        output_dir: output_dir.to_path_buf(),
-        texts_dir,
-        manifest_path,
-        warnings_path,
-        config_path,
-        readme_path,
-        files_exported: manifest.files_exported,
-        warnings_count: manifest.warnings_count,
-        exported_files,
-        warnings,
-        manifest,
-    })
+    let mut exported_files = Vec::with_capacity(records.len());
+    let mut warnings = Vec::new();
+    for (record, relative_path) in records.iter().zip(relative_output_paths(records)) {
+        InSteps.pause().await;
+        let mut exported = export_text(record, &relative_path, cleaning_config, scoped.as_ref())?;
+        write(
+            &Path::new(TEXTS_DIR).join(relative_path),
+            exported.text.as_bytes(),
+        )?;
+        exported_files.push(exported.record);
+        warnings.append(&mut exported.warnings);
+        progress(exported_files.len(), display_name(record));
+    }
+    let manifest = export_manifest(exported_files, warnings.len(), cleaning_config, options);
+    write(
+        Path::new(MANIFEST_FILE),
+        &json_bytes(Path::new(MANIFEST_FILE), &manifest)?,
+    )?;
+    write(
+        Path::new(WARNINGS_FILE),
+        &json_bytes(Path::new(WARNINGS_FILE), &warnings)?,
+    )?;
+    write(
+        Path::new(CONFIG_FILE),
+        &json_bytes(Path::new(CONFIG_FILE), cleaning_config)?,
+    )?;
+    write(
+        Path::new(README_FILE),
+        readme_text(&options.app_name).as_bytes(),
+    )?;
+    Ok(manifest)
 }
 
 fn validate_output_path(records: &[DocumentRecord], output_dir: &Path) -> Result<(), ExportError> {
@@ -664,12 +759,17 @@ fn export_extraction_warning_kind(message: &str) -> ExportWarningKind {
     }
 }
 
-fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), ExportError> {
-    let json = serde_json::to_string_pretty(value).map_err(|error| ExportError::Json {
+fn json_bytes<T: Serialize>(path: &Path, value: &T) -> Result<Vec<u8>, ExportError> {
+    let mut json = serde_json::to_vec_pretty(value).map_err(|error| ExportError::Json {
         path: path.to_path_buf(),
         message: error.to_string(),
     })?;
-    fs::write(path, format!("{json}\n")).map_err(|error| ExportError::Io {
+    json.push(b'\n');
+    Ok(json)
+}
+
+fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), ExportError> {
+    fs::write(path, json_bytes(path, value)?).map_err(|error| ExportError::Io {
         path: path.to_path_buf(),
         message: error.to_string(),
     })
