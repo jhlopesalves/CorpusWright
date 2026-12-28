@@ -30,6 +30,8 @@ export class Passages {
   group = "";
   order = "words";
   focus = -1;
+  /** The list on the screen is of texts that are being read again: their lines may be others. */
+  stale = false;
   open = new Map<string, boolean>();
   limits = new Map<string, number>();
   visible = new Map<string, Material[]>();
@@ -39,6 +41,7 @@ export class Passages {
     this.paths = report.texts;
     this.items = [...report.passages, ...report.lines];
     this.focus = -1;
+    this.stale = false;
     this.byPath.clear();
     this.bodies.clear();
     for (const item of this.items) {

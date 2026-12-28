@@ -27,6 +27,7 @@ export function clearStateForLoad(): void {
   state.projectCorpusFileCount = 0;
   clearProjectSourceSelection();
   state.currentCorpusRoot = null;
+  window.dispatchEvent(new Event("corpuswright:prepare-loading"));
 }
 
 function importCompletionMessage(review: ProjectSourceImportReview, update: ProjectSourceImportResult): string {
