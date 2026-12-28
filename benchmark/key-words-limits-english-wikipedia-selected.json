@@ -1,0 +1,25 @@
+{
+  "corpus": "english-wikipedia",
+  "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+  "version": "20231101.en",
+  "licence": "CC BY-SA 4.0; retain source article URLs",
+  "texts": 185571,
+  "words": 95668997,
+  "groups": {
+    "articles": 185571
+  },
+  "sha256": "f3a67d2913090bd517a0bd9620118bacf17d6a4648d42b63a0765d4e7977d56b",
+  "stats": {
+    "source rows": 6407814,
+    "screened text": 1878169,
+    "title or length": 2519121,
+    "uncertain end": 1261091,
+    "not sustained prose": 85983,
+    "accepted": 185573,
+    "written": 185571,
+    "word length": 434604,
+    "no footer": 43273,
+    "duplicate": 2
+  },
+  "manifest_sha256": "650e8c2489cb7d48004811066c762cd626a9da89d1b69f854412a25707ac073a"
+}
