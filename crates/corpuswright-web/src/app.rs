@@ -34,14 +34,16 @@ use corpuswright_core::project::exclusions::{
     PreparationDecisionChange, bind_project_preparation, read_prepare_exclusions,
     update_prepare_exclusions,
 };
+use corpuswright_core::project::file::{ProjectFileLimits, read_project_file, write_project_file};
 use corpuswright_core::project::intake::inspect_project_intake;
 use corpuswright_core::project::manifest::{
-    ProjectSourceInventoryState, confirm_project_source_files_import,
-    confirm_project_source_folder_import, create_corpus_project, fast_import_project_source_files,
-    fast_import_project_source_folder, initialise_folder_as_corpus_project,
-    load_project_source_records, load_repeated_artifact_decisions, open_corpus_project,
-    project_language_for_root, query_project_source_selection_action_summary,
-    query_project_sources, review_project_source_files_import, review_project_source_folder_import,
+    PROJECT_LANGUAGE_UPGRADE_REQUIRED, ProjectSourceInventoryState,
+    confirm_project_source_files_import, confirm_project_source_folder_import,
+    create_corpus_project, fast_import_project_source_files, fast_import_project_source_folder,
+    initialise_folder_as_corpus_project, load_project_source_records,
+    load_repeated_artifact_decisions, open_corpus_project, project_language_for_root,
+    query_project_source_selection_action_summary, query_project_sources,
+    review_project_source_files_import, review_project_source_folder_import,
     save_repeated_artifact_decisions, upgrade_project_language, validated_project_root,
 };
 use corpuswright_core::project::settings::{read_prepare_settings, save_prepare_settings};
@@ -64,6 +66,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -126,6 +129,47 @@ struct BuiltAnalysis {
 }
 
 type Work = Steps<Result<Finished, String>>;
+
+const PROJECT_FILE_PROGRESS: &str = "project-file-progress";
+
+fn amount(current: usize, total: usize) -> Value {
+    json!({ "current": current, "total": total })
+}
+
+/// The folder of a project that came from a file. It goes away when the project cannot be opened.
+struct NewProject<'a> {
+    root: &'a Path,
+    kept: bool,
+}
+
+impl NewProject<'_> {
+    /// Read the records as the application reads them when the project opens.
+    fn check(mut self) -> Result<(), String> {
+        let path = self.root.to_string_lossy();
+        match open_corpus_project(&path) {
+            // An old project asks for its language when it opens.
+            Err(error) if error == PROJECT_LANGUAGE_UPGRADE_REQUIRED => {}
+            opened => {
+                opened?;
+                let records = load_project_source_records(&path)?.files;
+                bind_project_preparation(self.root, &records, &ExtractionCache::new(), None)?;
+                read_prepare_settings(&path)?;
+                load_repeated_artifact_decisions(&path)?;
+            }
+        }
+        self.kept = true;
+        Ok(())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Drop for NewProject<'_> {
+    fn drop(&mut self) {
+        if !self.kept {
+            corpuswright_core::support::fs::memory::remove_tree_clean(self.root);
+        }
+    }
+}
 
 pub struct AppWorkspace {
     inventory: ProjectSourceInventoryState,
@@ -210,6 +254,7 @@ impl AppWorkspace {
             }
             "scan_repeated_passages_command" => Some(self.scan_work(args)?),
             "export_corpus_command" => Some(self.export_work(args)?),
+            "write_project_file_command" => Some(self.project_file_work(args)?),
             #[cfg(target_arch = "wasm32")]
             "fast_import_project_source_files_command"
             | "fast_import_project_source_folder_command" => Some(self.import_work(args)?),
@@ -387,6 +432,60 @@ impl AppWorkspace {
                 }),
             })
         }))
+    }
+
+    /// The project of a folder as one `.zip` file.
+    fn project_file_work(&self, args: &Value) -> Result<Work, String> {
+        let root = validated_project_root(&argument::<String>(args, "rootPath")?)?;
+        let folder: String = argument(args, "folder")?;
+        let time: String = argument(args, "time")?;
+        let board = self.progress.clone();
+        Ok(Steps::new(async move {
+            let bytes = write_project_file(
+                &root,
+                &folder,
+                &time,
+                |current, total| board.write(PROJECT_FILE_PROGRESS, amount(current, total)),
+                &InSteps,
+            )
+            .await?;
+            Ok(Finished::Archive {
+                bytes,
+                answer: json!({}),
+            })
+        }))
+    }
+
+    /// Start to bring the project of a file into a folder that has none. The folder appears whole
+    /// with the last step, or not at all.
+    pub fn begin_open_file(
+        &mut self,
+        id: u32,
+        file: impl Read + Seek + 'static,
+        root: PathBuf,
+        limits: ProjectFileLimits,
+    ) {
+        let board = self.progress.clone();
+        self.work.insert(
+            id,
+            Steps::new(async move {
+                let project = read_project_file(
+                    file,
+                    limits,
+                    |current, total| board.write(PROJECT_FILE_PROGRESS, amount(current, total)),
+                    &InSteps,
+                )
+                .await?;
+                let pdf_files = project.pdf_files.clone();
+                let written = NewProject {
+                    root: &root,
+                    kept: false,
+                };
+                project.write(&root)?;
+                written.check()?;
+                value(pdf_files).map(Finished::Answer)
+            }),
+        );
     }
 
     /// Read the exclusions and the speaker labels of the open project again, after another
@@ -1581,6 +1680,27 @@ impl BrowserAppWorkspace {
             .step_work(id)
             .map(|answer| answer.map(|answer| answer.to_string()))
             .map_err(|error| JsValue::from_str(&error))
+    }
+
+    /// Start to open a project file. The work ends with the names of the PDF files, which are left
+    /// out.
+    pub fn begin_open_file(
+        &mut self,
+        id: u32,
+        file: crate::project_file::FileBytes,
+        root: &str,
+        most_texts: usize,
+        most_bytes: f64,
+    ) {
+        self.inner.begin_open_file(
+            id,
+            crate::project_file::FileReader::new(file),
+            PathBuf::from(root),
+            ProjectFileLimits {
+                texts: most_texts,
+                bytes: most_bytes as u64,
+            },
+        );
     }
 
     pub fn drop_work(&mut self, id: u32) {

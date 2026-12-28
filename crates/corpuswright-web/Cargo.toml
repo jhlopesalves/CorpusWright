@@ -19,6 +19,10 @@ benchmark = ["corpuswright-core/benchmark"]
 name = "project_fixture"
 required-features = ["projects"]
 
+[[example]]
+name = "project_commands"
+required-features = ["projects"]
+
 [dependencies]
 corpuswright-core = { path = "../corpuswright-core", default-features = false }
 serde.workspace = true

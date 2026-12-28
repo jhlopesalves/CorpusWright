@@ -24,6 +24,8 @@ use std::sync::Arc;
 pub mod app;
 #[cfg(all(feature = "projects", target_arch = "wasm32"))]
 pub use app::BrowserAppWorkspace;
+#[cfg(all(feature = "projects", target_arch = "wasm32"))]
+mod project_file;
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
