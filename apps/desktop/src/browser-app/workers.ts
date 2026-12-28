@@ -1,7 +1,9 @@
 /** The two workers of the page, and which of them answers a command. */
+import { DECISION_EVENT, type DecisionOnItsWay } from "../app/decisions";
 import { ipcRejection } from "../app/ipc-error";
 import { effectiveCleaningConfig } from "../features/prepare/cleaning/effective-config";
-import { type CalculationRequest, type CancelImport, type ProjectRequest, type WorkerAnswer } from "./messages";
+import * as journal from "./journal";
+import { projectIdFromRoot, type CalculationRequest, type CancelImport, type ProjectRequest, type WorkerAnswer } from "./messages";
 
 /** Commands about the project itself, and about one text of it. */
 const PROJECT_COMMANDS = new Set([
@@ -108,9 +110,35 @@ const project = new Line<ProjectRequest>(
 
 export const askProject = project.ask.bind(project) as typeof project.ask;
 
+window.addEventListener(DECISION_EVENT, (event) => {
+  const { command, rootPath, args, stored } = (event as CustomEvent<DecisionOnItsWay>).detail;
+  const projectId = projectIdFromRoot(rootPath);
+  if (projectId) stored.catch(() => undefined).finally(journal.note(projectId, command, args));
+});
+
 /** Leave the files that are being brought into a project. */
 export function cancelImport(): void {
   projects.postMessage({ kind: "cancel" } satisfies CancelImport);
+}
+
+/** Do what a page before this one could not finish. A decision that no longer fits is left out. */
+async function finish(projectId: string, rootPath: string): Promise<boolean> {
+  const left = journal.unfinished(projectId);
+  for (const { command, args } of left) {
+    try {
+      let { cleaningConfig } = args as { cleaningConfig: Record<string, unknown> };
+      if (command !== "save_prepare_settings_command") {
+        // The decisions before this one gave the exclusions another checksum.
+        const { digest } = await project.ask<{ digest: string | null }>({
+          kind: "command", command: "read_prepare_exclusions_command", args: { rootPath, cleaningConfig },
+        });
+        cleaningConfig = { ...cleaningConfig, prepare_exclusions_digest: digest };
+      }
+      await project.ask({ kind: "command", command, args: { ...args, rootPath, cleaningConfig } });
+    } catch (error) { console.warn(error); }
+  }
+  journal.forget(projectId);
+  return left.length > 0;
 }
 
 export async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -126,8 +154,13 @@ export async function invoke<T>(command: string, args: Record<string, unknown> =
     return answer;
   }
   if (!PROJECT_COMMANDS.has(command)) return calculation.ask<T>(request);
-  if (command === "save_prepare_settings_command") {
+  const projectId = projectIdFromRoot(String(args.rootPath ?? args.path ?? ""));
+  if (projectId && command === "save_prepare_settings_command") {
     tell({ kind: "settings", cleaningConfig: JSON.stringify(effectiveCleaningConfig()) });
   }
-  return project.ask<T>(request);
+  const answer = await project.ask<T>(request);
+  if (projectId && command === "open_corpus_project_command" && await finish(projectId, String(args.path))) {
+    return project.ask<T>(request);
+  }
+  return answer;
 }

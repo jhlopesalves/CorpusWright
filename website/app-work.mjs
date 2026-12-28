@@ -347,6 +347,39 @@ const scenarios = {
     return { name, files: inside.length };
   },
 
+  /** A decision that is made in the instant before the page goes is there when it comes back. */
+  async instants(folder) {
+    const { errors, page } = await visitor();
+    await writeFiles(folder, inventedCorpus({ texts: 500, words: 4_000 }));
+    await createProject(page, folder, "Large corpus");
+    const again = async (selectors) => {
+      const loaded = page.waitForEvent("load");
+      await page.evaluate((selectors) => {
+        for (const selector of selectors) document.querySelector(selector).click();
+        location.reload();
+      }, selectors);
+      await loaded;
+      await prepared(page);
+    };
+    const three = ["lowercase", "remove_url_only_lines", "remove_figure_table_captions"];
+    await page.locator("#prep-tab-cleaning").click();
+    await page.locator(rule("lowercase")).waitFor();
+    await again(three.map(rule));
+    await page.locator("#prep-tab-cleaning").click();
+    for (const name of three) assert.equal(await page.locator(rule(name)).isChecked(), true, `${name} must be there after the reload`);
+
+    await page.locator("#prep-tab-repeated").click();
+    await page.locator(ALL).first().waitFor({ timeout: 120_000 });
+    await again([ALL, "#prep-tab-cleaning", rule("normalize_unicode")]);
+    await page.locator("#prep-tab-cleaning").click();
+    assert.equal(await page.locator(rule("normalize_unicode")).isChecked(), true);
+    await page.locator("#prep-tab-repeated").click();
+    await page.locator(ALL, { hasText: "Retain all" }).waitFor({ timeout: 120_000 });
+    assert.equal((await page.evaluate((file) => window.storedFile(file), EXCLUSIONS)).entries.length, 500);
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("corpuswright-unfinished")).length), 0);
+    assert.deepEqual(errors, []);
+  },
+
   /** The whole browser ends while a project is written. Afterwards the project is as before or as after. */
   async endings(folder) {
     const texts = join(folder, "texts");

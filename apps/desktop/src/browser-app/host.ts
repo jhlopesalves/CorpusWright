@@ -3,6 +3,7 @@ import type { BrowserProjectRecord, ProjectHost } from "../app/project-host";
 import "./browser-app.css";
 import type { ActiveProject } from "../generated/ActiveProject";
 import { droppedFiles, ReadingCancelled, stageFiles } from "./intake";
+import * as journal from "./journal";
 import { bringFiles } from "./long-work";
 import { IMPORT_CANCELLED, projectFolder, projectIdFromRoot, STORAGE_EVENT, type StorageStatus } from "./messages";
 import { hideNotOpened, initNotices, projectShown, showStorage } from "./notices";
@@ -108,7 +109,10 @@ export function createBrowserProjectHost(): ProjectHost {
 
       initNotices();
       wireDropZone(reading);
-      subscribe(STORAGE_EVENT, ({ payload }) => showStorage(payload as StorageStatus));
+      subscribe(STORAGE_EVENT, ({ payload }) => {
+        journal.storageSaid(payload as StorageStatus);
+        showStorage(payload as StorageStatus);
+      });
     },
 
     async createProject(request, files): Promise<ActiveProject | null> {
@@ -133,6 +137,7 @@ export function createBrowserProjectHost(): ProjectHost {
       if (!await askRemoval(project.name)) return false;
       await close();
       await askProject({ kind: "remove", projectId: project.id });
+      journal.forget(project.id);
       return true;
     },
 
