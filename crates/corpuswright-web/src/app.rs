@@ -14,7 +14,10 @@ use corpuswright_core::corpus::preview::{
 };
 use corpuswright_core::corpus::search::search_corpus;
 use corpuswright_core::corpus::word_count::count_words_for_record;
+use corpuswright_core::export::archive::ExportArchive;
+use corpuswright_core::export::{ExportError, ExportOptions, export_corpus_in_steps};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
+use corpuswright_core::preparation::counting::{CountedMaterial, SteppedCount};
 use corpuswright_core::preparation::inspection::{
     PreparationExclusions, PreparationLineRange, cleaning_rule_effect, preparation_blocks,
     preparation_text_summaries,
@@ -47,10 +50,15 @@ use corpuswright_core::project::sources::{
     ProjectSourceQuery, ProjectSourceSelectionDescriptor, ProjectSourceStatus,
 };
 use corpuswright_core::project::suspension::SuspendedProjectSources;
+#[cfg(target_arch = "wasm32")]
+use corpuswright_core::project::{
+    manifest::ProjectSourceFastImportResult,
+    sources::{ProjectSourceManifest, add_project_source_paths_in_steps},
+};
 use corpuswright_core::sources::cache::{
     DocumentText, DocumentTextMode, ExtractionCache, document_text_for_record,
 };
-use corpuswright_core::support::steps::Steps;
+use corpuswright_core::support::steps::{InSteps, Pace, Steps};
 use corpuswright_core::{ProjectLanguage, resolve_effective_document_languages};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -101,6 +109,12 @@ impl ProgressBoard {
 enum Finished {
     Answer(Value),
     Analysis(Box<BuiltAnalysis>),
+    Archive {
+        bytes: Vec<u8>,
+        answer: Value,
+    },
+    #[cfg(target_arch = "wasm32")]
+    Import(Box<FinishedImport>),
 }
 
 struct BuiltAnalysis {
@@ -125,6 +139,9 @@ pub struct AppWorkspace {
     analysis_preparation_cache: Option<ExtractionCache>,
     events: Vec<EmittedEvent>,
     progress: ProgressBoard,
+    work: HashMap<u32, Work>,
+    /// The files of the exports that have ended, until they are taken.
+    archives: HashMap<u32, Vec<u8>>,
 }
 
 impl Default for AppWorkspace {
@@ -147,6 +164,8 @@ impl AppWorkspace {
             analysis_preparation_cache: None,
             events: Vec::new(),
             progress: ProgressBoard::default(),
+            work: HashMap::new(),
+            archives: HashMap::new(),
         }
     }
 
@@ -176,7 +195,56 @@ impl AppWorkspace {
             .map(|doc| doc.text)
     }
 
-    fn accept(&mut self, finished: Finished) -> Result<Value, String> {
+    /// Start the work of a command that takes long, under a number of the caller. False for a
+    /// command that is answered at once.
+    pub fn begin_work(
+        &mut self,
+        id: u32,
+        name: &str,
+        args: &Value,
+        built_at: &str,
+    ) -> Result<bool, String> {
+        let work = match name {
+            "build_analysis_corpus_command" => {
+                Some(self.analysis_work(argument(args, "request")?, built_at)?)
+            }
+            "scan_repeated_passages_command" => Some(self.scan_work(args)?),
+            "export_corpus_command" => Some(self.export_work(args)?),
+            #[cfg(target_arch = "wasm32")]
+            "fast_import_project_source_files_command"
+            | "fast_import_project_source_folder_command" => Some(self.import_work(args)?),
+            _ => self.count_work(name, args)?,
+        };
+        let begun = work.is_some();
+        self.work.extend(work.map(|work| (id, work)));
+        Ok(begun)
+    }
+
+    /// Go on with a work for one step. The answer comes with the last one, and ends the work.
+    pub fn step_work(&mut self, id: u32) -> Result<Option<Value>, String> {
+        let work = self
+            .work
+            .get_mut(&id)
+            .ok_or_else(|| "The work is not running.".to_string())?;
+        let Some(finished) = work.step() else {
+            return Ok(None);
+        };
+        self.work.remove(&id);
+        self.accept(id, finished?).map(Some)
+    }
+
+    /// Leave a work that is no longer needed. Nothing of it stays.
+    pub fn drop_work(&mut self, id: u32) {
+        self.work.remove(&id);
+        self.archives.remove(&id);
+    }
+
+    /// The file of an export that has ended.
+    pub fn take_archive(&mut self, id: u32) -> Option<Vec<u8>> {
+        self.archives.remove(&id)
+    }
+
+    fn accept(&mut self, id: u32, finished: Finished) -> Result<Value, String> {
         match finished {
             Finished::Answer(answer) => Ok(answer),
             Finished::Analysis(built) => {
@@ -192,6 +260,15 @@ impl AppWorkspace {
                 self.analysis_state = AnalysisBuildStateKind::Ready;
                 Ok(overview)
             }
+            Finished::Archive { bytes, answer } => {
+                self.archives.insert(id, bytes);
+                Ok(answer)
+            }
+            #[cfg(target_arch = "wasm32")]
+            Finished::Import(import) => {
+                self.inventory.replace(&import.root, import.manifest);
+                value(import.result)
+            }
         }
     }
 
@@ -199,9 +276,32 @@ impl AppWorkspace {
     fn work_at_once(&mut self, mut work: Work) -> Result<Value, String> {
         loop {
             if let Some(finished) = work.step() {
-                return self.accept(finished?);
+                return self.accept(0, finished?);
             }
         }
+    }
+
+    fn count_work(&self, name: &str, args: &Value) -> Result<Option<Work>, String> {
+        let material = match name {
+            "cleaning_rule_effect_command" => CountedMaterial::RuleEffect(argument(args, "rule")?),
+            "preparation_text_summaries_command" => CountedMaterial::TextSummaries,
+            "preparation_literal_counts_command" => CountedMaterial::Literals,
+            "speaker_labels_command" => CountedMaterial::SpeakerLabels,
+            _ => return Ok(None),
+        };
+        let transient: Option<Vec<PreparationExclusions>> = opt_argument(args, "exclusions")?;
+        if transient.is_some_and(|exclusions| !exclusions.is_empty()) {
+            return Ok(None);
+        }
+        let records = self.preparation_records(args)?;
+        let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+        let mut count = SteppedCount::new(&records, &cleaning_config, material, Some(&self.cache))?;
+        Ok(Some(Steps::new(async move {
+            while count.step()? {
+                InSteps.pause().await;
+            }
+            value(count.finish()).map(Finished::Answer)
+        })))
     }
 
     fn scan_work(&self, args: &Value) -> Result<Work, String> {
@@ -226,6 +326,80 @@ impl AppWorkspace {
         }))
     }
 
+    /// The export of the texts as one `.zip` file, with the names and the contents of the folder
+    /// that the desktop application writes.
+    fn export_work(&self, args: &Value) -> Result<Work, String> {
+        let corpus_version: u64 = argument(args, "corpusVersion")?;
+        let records = match opt_argument::<Vec<usize>>(args, "indices")? {
+            Some(indices) => self.records_for_indices(&indices, corpus_version)?,
+            None => {
+                self.check_corpus_version(corpus_version)?;
+                self.records.clone()
+            }
+        };
+        let output_dir: String = argument(args, "outputDir")?;
+        let folder = output_dir
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_string();
+        let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+        let cache = self.cache.clone();
+        let board = self.progress.clone();
+        Ok(Steps::new(async move {
+            let total = records.len();
+            let mut archive = ExportArchive::new(&folder);
+            let manifest = export_corpus_in_steps(
+                &records,
+                &cleaning_config,
+                &ExportOptions::default(),
+                Some(&cache),
+                |path, contents| {
+                    archive
+                        .add(path, contents)
+                        .map_err(|message| ExportError::Io {
+                            path: path.to_path_buf(),
+                            message,
+                        })
+                },
+                |current, current_file| {
+                    board.write(
+                        "export-progress",
+                        json!({ "current": current, "total": total, "current_file": current_file }),
+                    );
+                },
+            )
+            .await
+            .map_err(|error| match error {
+                ExportError::Io { message, .. } => {
+                    format!("File system error during save: {message}")
+                }
+                ExportError::Json { message, .. } => {
+                    format!("Error generating manifest: {message}")
+                }
+                other => format!("{other:?}"),
+            })?;
+            Ok(Finished::Archive {
+                bytes: archive.finish()?,
+                answer: json!({
+                    "files_exported": manifest.files_exported,
+                    "warnings_count": manifest.warnings_count,
+                }),
+            })
+        }))
+    }
+
+    /// Read the exclusions and the speaker labels of the open project again, after another
+    /// workspace has written them.
+    pub fn adopt_decisions(&mut self) -> Result<(), String> {
+        let Some(root) = self.corpus_root.clone() else {
+            return Ok(());
+        };
+        bind_project_preparation(&root, &self.records, &self.cache, None)?;
+        self.mark_analysis_stale();
+        Ok(())
+    }
+
     fn emit<T: Serialize>(&mut self, event: &str, payload: T) {
         if let Ok(payload) = serde_json::to_value(payload) {
             self.events.push(EmittedEvent {
@@ -236,6 +410,8 @@ impl AppWorkspace {
     }
 
     fn clear_corpus(&mut self) {
+        self.work.clear();
+        self.archives.clear();
         self.suspended.clear();
         self.clear_analysis();
         self.cache.clear();
@@ -1139,6 +1315,160 @@ fn project_source_has_previewable_text(source: &ProjectSource) -> bool {
 }
 
 #[cfg(target_arch = "wasm32")]
+struct FinishedImport {
+    root: PathBuf,
+    manifest: ProjectSourceManifest,
+    result: ProjectSourceFastImportResult,
+}
+
+/// Files that were chosen, on their way into the folder of the project. They go back to where they
+/// were when the import does not end.
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct MovedFiles {
+    moves: Vec<(PathBuf, PathBuf, bool)>,
+    kept: bool,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl MovedFiles {
+    fn add(&mut self, source: PathBuf, sources_dir: &Path) -> Result<PathBuf, String> {
+        use corpuswright_core::support::fs::memory;
+        let name = source.to_string_lossy().into_owned();
+        let bytes =
+            memory::get_file(&source).ok_or_else(|| format!("Staged file missing: {name}"))?;
+        let destination =
+            disambiguate_destination(sources_dir, strip_intake_prefix(&name)?, &bytes);
+        let new = memory::get_file(&destination).is_none();
+        if new {
+            memory::put_file(&destination, bytes);
+        }
+        memory::remove_file_clean(&source);
+        self.moves.push((source, destination.clone(), new));
+        Ok(destination)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Drop for MovedFiles {
+    fn drop(&mut self) {
+        use corpuswright_core::support::fs::memory;
+        if self.kept {
+            return;
+        }
+        for (source, destination, new) in self.moves.drain(..).rev() {
+            if let Some(bytes) = memory::get_file(&destination) {
+                memory::seed_file(&source, bytes);
+            }
+            if new {
+                memory::remove_file_clean(&destination);
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl AppWorkspace {
+    /// Bring the chosen files, or those of a chosen folder, into the project.
+    fn import_work(&self, args: &Value) -> Result<Work, String> {
+        use corpuswright_core::support::fs::memory;
+        let root = validated_project_root(&argument::<String>(args, "rootPath")?)?;
+        let chosen: Vec<PathBuf> = match opt_argument::<Vec<String>>(args, "paths")? {
+            Some(paths) => paths
+                .iter()
+                .map(|path| PathBuf::from(path.replace('\\', "/")))
+                .collect(),
+            None => {
+                let folder = argument::<String>(args, "folderPath")?.replace('\\', "/");
+                memory::list_files(Path::new(folder.trim_end_matches('/')))
+            }
+        };
+        let board = self.progress.clone();
+        Ok(Steps::new(async move {
+            let total = chosen.len();
+            let sources_dir = root.join("sources");
+            let mut moved = MovedFiles::default();
+            let mut paths = Vec::with_capacity(total);
+            let report = |current| {
+                board.write(
+                    "project-source-import-progress",
+                    json!({ "current": current, "total": total, "status": "registering" }),
+                );
+            };
+            for path in chosen {
+                paths.push(if path.starts_with("/intake") {
+                    moved.add(path, &sources_dir)?
+                } else {
+                    path
+                });
+                InSteps.pause().await;
+            }
+            let update =
+                add_project_source_paths_in_steps(&root, paths, |current, _| report(current))
+                    .await?;
+            moved.kept = true;
+            Ok(Finished::Import(Box::new(FinishedImport {
+                root,
+                manifest: update.manifest,
+                result: ProjectSourceFastImportResult {
+                    imported: true,
+                    requires_pdf_handling: false,
+                    added_count: update.added_count,
+                    duplicate_count: update.duplicate_count,
+                    ignored_count: 0,
+                },
+            })))
+        }))
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn strip_intake_prefix(path: &str) -> Result<&str, String> {
+    let stripped = path
+        .strip_prefix("/intake/")
+        .ok_or_else(|| "Path is not staged under /intake/.".to_string())?;
+    let (_, rest) = stripped
+        .split_once('/')
+        .ok_or_else(|| "Invalid staged intake path.".to_string())?;
+    if rest.is_empty() || rest.split('/').any(|part| part == ".." || part.is_empty()) {
+        return Err("Invalid staged intake path.".to_string());
+    }
+    Ok(rest)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn disambiguate_destination(base: &Path, relative: &str, incoming: &[u8]) -> PathBuf {
+    use corpuswright_core::support::fs::memory;
+    let candidate = base.join(relative);
+    match memory::get_file(&candidate) {
+        None => candidate,
+        Some(existing) if existing == incoming => candidate,
+        Some(_) => {
+            let rel_path = Path::new(relative);
+            let parent = rel_path.parent().unwrap_or_else(|| Path::new(""));
+            let stem = rel_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("file");
+            let ext = rel_path.extension().and_then(|e| e.to_str());
+            let mut n = 2usize;
+            loop {
+                let name = match ext {
+                    Some(ext) if !ext.is_empty() => format!("{stem}-{n}.{ext}"),
+                    _ => format!("{stem}-{n}"),
+                };
+                let alt = base.join(parent).join(name);
+                match memory::get_file(&alt) {
+                    None => return alt,
+                    Some(existing) if existing == incoming => return alt,
+                    Some(_) => n += 1,
+                }
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub struct BrowserAppWorkspace {
     inner: AppWorkspace,
@@ -1229,6 +1559,42 @@ impl BrowserAppWorkspace {
             .map(|file| file.len)
             .sum();
         json!({ "files": files.len(), "bytes": bytes }).to_string()
+    }
+
+    pub fn begin_work(
+        &mut self,
+        id: u32,
+        name: &str,
+        arguments: &str,
+        built_at: &str,
+    ) -> Result<bool, JsValue> {
+        let args: Value = serde_json::from_str(arguments)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        self.inner
+            .begin_work(id, name, &args, built_at)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    /// The answer of a work that has ended, and nothing while there is more to do.
+    pub fn step_work(&mut self, id: u32) -> Result<Option<String>, JsValue> {
+        self.inner
+            .step_work(id)
+            .map(|answer| answer.map(|answer| answer.to_string()))
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    pub fn drop_work(&mut self, id: u32) {
+        self.inner.drop_work(id);
+    }
+
+    pub fn take_archive(&mut self, id: u32) -> Option<Vec<u8>> {
+        self.inner.take_archive(id)
+    }
+
+    pub fn adopt_decisions(&mut self) -> Result<(), JsValue> {
+        self.inner
+            .adopt_decisions()
+            .map_err(|error| JsValue::from_str(&error))
     }
 
     pub fn take_events(&mut self) -> String {

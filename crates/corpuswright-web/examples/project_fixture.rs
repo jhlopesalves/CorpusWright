@@ -1,6 +1,10 @@
 //! Native project and Prepare fixture driver for byte-for-byte parity checks.
 
 use corpuswright_core::CleaningConfig;
+use corpuswright_core::export::{ExportOptions, export_corpus};
+use corpuswright_core::project::exclusions::bind_project_preparation;
+use corpuswright_core::project::manifest::load_project_source_records;
+use corpuswright_core::sources::cache::ExtractionCache;
 use corpuswright_web::app::AppWorkspace;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -433,7 +437,39 @@ fn main() {
         }),
     );
 
+    // The folder that the desktop application writes.
+    let export_root = base.join("export");
+    let records = load_project_source_records(&root_str).unwrap().files;
+    let cache = ExtractionCache::new();
+    bind_project_preparation(&project_root, &records, &cache, None).unwrap();
+    export_corpus(
+        &records,
+        &export_root,
+        &active_cfg,
+        &ExportOptions::default(),
+        None,
+        Some(&cache),
+    )
+    .unwrap();
+    let mut exported = BTreeMap::new();
+    let mut folders = vec![export_root.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let name = path.strip_prefix(&export_root).unwrap();
+                exported.insert(
+                    name.to_string_lossy().replace('\\', "/"),
+                    std::fs::read_to_string(&path).unwrap(),
+                );
+            }
+        }
+    }
+
     let mut output = json!({
+        "exported": exported,
         "responses": responses,
         "originalTexts": original_texts,
         "processedTextsBefore": processed_before,

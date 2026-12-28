@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { readZip } from "../../../website/app-zip.mjs";
 
 const [nativeBin, bindingPath, wasmPath] = process.argv.slice(2);
 if (!nativeBin || !bindingPath || !wasmPath) {
@@ -238,6 +239,7 @@ ws.clear_fs();
 for (const file of fixtureFiles) {
   ws.seed_file(`${intakeRoot}/${file.relativePath}`, new Uint8Array(file.bytes));
 }
+const intakePaths = fixtureFiles.map((f) => `${intakeRoot}/${f.relativePath}`);
 
 function call(engine, name, args) {
   return JSON.parse(engine.command(name, JSON.stringify(args), "2026-12-27T00:00:00Z"));
@@ -256,10 +258,31 @@ responses.create_corpus_project_command = call(ws, "create_corpus_project_comman
   },
 });
 
+/** Do the work of a command step by step, and leave it after some steps when that is asked. */
+let works = 0;
+function work(engine, name, args, leaveAfter = Infinity) {
+  const id = ++works;
+  assert.equal(engine.begin_work(id, name, JSON.stringify(args), "2026-12-27T00:00:00Z"), true, name);
+  for (let steps = 1; ; steps += 1) {
+    const answer = engine.step_work(id);
+    if (answer !== undefined) return { id, steps, answer: JSON.parse(answer) };
+    if (steps >= leaveAfter) {
+      engine.drop_work(id);
+      return { id, steps, answer: undefined };
+    }
+  }
+}
+
+// An import that is left in the middle leaves the files where they were, and nothing in the project.
+const IMPORT = "fast_import_project_source_files_command";
+const before = ws.list_files("/");
+for (let steps = 1; steps <= 2 * intakePaths.length; steps += 1) {
+  assert.equal(work(ws, IMPORT, { rootPath, paths: intakePaths }, steps).answer, undefined);
+  assert.equal(ws.list_files("/"), before, `the files after an import that was left at step ${steps}`);
+}
+responses[IMPORT] = work(ws, IMPORT, { rootPath, paths: intakePaths }).answer;
+assert.equal(ws.list_files("/intake"), "[]");
 const paths = fixtureFiles.map((file) => `${sourcesRoot}/${file.relativePath}`);
-const seedSources = () => fixtureFiles.forEach((file, index) => ws.seed_file(paths[index], new Uint8Array(file.bytes)));
-seedSources();
-responses.fast_import_project_source_files_command = call(ws, "fast_import_project_source_files_command", { rootPath, paths });
 responses.query_project_sources_command = call(ws, "query_project_sources_command", {
   rootPath,
   query: "",
@@ -310,6 +333,27 @@ responses.preparation_blocks_command = call(ws, "preparation_blocks_command", {
   ranges: [],
 });
 
+// The application has a second workspace for its counts. It loads the same texts, follows the
+// decisions of the first, and works text by text: the answers must be those of the whole commands.
+const follower = new BrowserAppWorkspace();
+call(follower, "load_project_source_records_command", { rootPath });
+function sameWork(cfg, label) {
+  const args = { sourcePaths: paths, corpusVersion, cleaningConfig: cfg, exclusions: [] };
+  for (const [name, more] of [
+    ["preparation_text_summaries_command", {}],
+    ["preparation_literal_counts_command", {}],
+    ["cleaning_rule_effect_command", { rule: "lowercase" }],
+    ["cleaning_rule_effect_command", { rule: "remove_url_only_lines" }],
+    ["speaker_labels_command", {}],
+    ["scan_repeated_passages_command", { config: { minimumTexts: 2, memoryCeilingBytes: 1_288_490_188 } }],
+  ]) {
+    const { steps, answer } = work(follower, name, { ...args, ...more });
+    assert.ok(steps > paths.length, `${name} must take a step for each text`);
+    assert.deepStrictEqual(answer, call(ws, name, { ...args, ...more }), `${label}: ${name}`);
+  }
+}
+sameWork(defaultCfg, "before the decisions");
+
 const readAll = (engine, cfg, processed) => {
   const out = {};
   for (let i = 0; i < fixtureFiles.length; i += 1) {
@@ -341,6 +385,9 @@ const replaced = call(ws, "replace_prepare_exclusions_command", {
 });
 activeCfg.prepare_exclusions_digest = replaced.digest;
 responses.replace_prepare_exclusions_command = replaced;
+follower.adopt_decisions();
+sameWork(activeCfg, "after the decisions");
+
 const processedTextsAfter = readAll(ws, activeCfg, true);
 const all = { allDocuments: true, ids: [], excludedIds: [] };
 responses.build_analysis_corpus_command = call(ws, "build_analysis_corpus_command", {
@@ -391,7 +438,38 @@ responses.search_concordance_command = call(ws, "search_concordance_command", {
   },
 });
 
+assertSameAnalysis();
+function assertSameAnalysis() {
+  const request = { indices: null, corpusVersion, buildSignature: "parity-a", cleaningConfig: activeCfg };
+  const profile = () => call(follower, "query_corpus_profile_command", { cleaningConfig: activeCfg });
+  const { buildDurationMs: _, ...followed } = work(follower, "build_analysis_corpus_command", { request }).answer;
+  // A build that is left keeps the analysis before it.
+  const former = profile();
+  for (const steps of [1, paths.length + 1, 2 * paths.length + 1]) {
+    assert.equal(work(follower, "build_analysis_corpus_command", { request }, steps).answer, undefined);
+    assert.deepStrictEqual(profile(), former, `the analysis after a build that was left at step ${steps}`);
+  }
+  const { buildDurationMs: __, ...whole } = responses.build_analysis_corpus_command;
+  assert.deepStrictEqual(followed, whole, "the analysis of the second workspace");
+}
+
 const dec = new TextDecoder();
+
+// The export has, in one folder, the files that the desktop application writes.
+const exportFolder = "Parity_corpuswright_processed_20261227_101112";
+const exportWork = work(follower, "export_corpus_command", {
+  indices: null, corpusVersion, outputDir: exportFolder, cleaningConfig: activeCfg,
+});
+assert.equal(exportWork.answer.files_exported, paths.length);
+const exported = {};
+for (const [name, contents] of readZip(follower.take_archive(exportWork.id))) {
+  assert.ok(name.startsWith(`${exportFolder}/`), name);
+  exported[name.slice(exportFolder.length + 1)] = dec.decode(contents);
+}
+assert.equal(follower.take_archive(exportWork.id), undefined);
+work(follower, "export_corpus_command", {
+  indices: null, corpusVersion, outputDir: exportFolder, cleaningConfig: activeCfg,
+}, 2);
 const settingsFile = dec.decode(ws.read_file(`${rootPath}/.corpuswright/prepare-settings.json`));
 const exclusionsFile = dec.decode(ws.read_file(`${rootPath}/.corpuswright/prepare-exclusions.json`));
 
@@ -405,7 +483,6 @@ ws.clear_fs();
 for (const [p, bytes] of persisted.entries()) {
   ws.seed_file(p, bytes);
 }
-seedSources();
 
 const reopened = call(ws, "open_corpus_project_command", { path: rootPath });
 const reopenedSettings = call(ws, "read_prepare_settings_command", { rootPath });
@@ -444,6 +521,7 @@ assert.deepStrictEqual(sourceFiles(), paths.slice(1).sort());
 
 const browser = normalise(
   {
+    exported,
     responses,
     originalTexts,
     processedTextsBefore,
@@ -469,6 +547,15 @@ assert.strictEqual(browser.settingsFile, native.settingsFile, "prepare-settings.
 assert.deepStrictEqual(browser.reopened, native.reopened, "reopened project mismatch");
 assert.deepStrictEqual(browser.reopenedSettings, native.reopenedSettings, "reopenedSettings mismatch");
 assert.deepStrictEqual(browser.reloadedExclusions, native.reloadedExclusions, "reloadedExclusions mismatch");
+
+// Two things of an export are of its place and of its time: the folder of the sources, which is
+// normalised above, and the moment.
+const withoutTime = (files) => ({
+  ...files, "manifest.json": files["manifest.json"].replace(/"export_timestamp": "[^"]+"/, '"export_timestamp": "<TIME>"'),
+});
+assert.deepStrictEqual(Object.keys(browser.exported).sort(), Object.keys(native.exported).sort(), "the names in the export");
+assert.deepStrictEqual(withoutTime(browser.exported), withoutTime(native.exported), "the contents of the export");
+
 function diffPaths(actual, expected, path = "$", out = []) {
   if (Object.is(actual, expected)) return out;
   if (typeof actual !== typeof expected || actual === null || expected === null) {
@@ -529,6 +616,7 @@ console.log(
   JSON.stringify({
     ok: true,
     commandsCompared: Object.keys(browser.responses).length,
+    exportedFilesCompared: Object.keys(browser.exported).length,
     textsCompared: Object.keys(browser.processedTextsAfter).length,
     projectVersionAfterExclusion: browser.reopened.projectVersion,
     floatDifferences: floatDiffs.length,
