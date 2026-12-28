@@ -20,6 +20,11 @@ use std::collections::HashMap;
 use std::path::{Component, PathBuf};
 use std::sync::Arc;
 
+#[cfg(feature = "projects")]
+pub mod app;
+#[cfg(all(feature = "projects", target_arch = "wasm32"))]
+pub use app::BrowserAppWorkspace;
+
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 

@@ -7,7 +7,8 @@ import { pathToFileURL } from "node:url";
 const [native, binding, wasm, ...directories] = process.argv.slice(2);
 if (!native || !binding || !wasm)
   throw new Error("Usage: node parity.mjs NATIVE BINDING WASM [CORPUS_PATH...]");
-const { default: init, BrowserWorkspace } = await import(pathToFileURL(binding).href);
+const { default: init, BrowserWorkspace, ...others } = await import(pathToFileURL(binding).href);
+assert.equal("BrowserAppWorkspace" in others, false, "the engine of the Playground has no projects");
 await init({ module_or_path: await readFile(wasm) });
 
 const all = { allDocuments: true, ids: [], excludedIds: [] };
