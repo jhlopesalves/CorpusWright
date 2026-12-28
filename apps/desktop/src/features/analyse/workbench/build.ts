@@ -482,8 +482,8 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
   analysisBuildInProgress = true;
   analysisBuildProgress = null;
   const buildGeneration = analysisBuildGeneration.next();
-  state.analysisCorpus = null;
-  analysisReplaced();
+  // The former analysis stays until there is another, and a build that is cancelled leaves
+  // everything as it was.
   renderAnalyseWorkbench();
   dom.statusBar.textContent = "Building the analysis";
 
@@ -522,14 +522,18 @@ export async function handleBuildAnalysisCorpus(): Promise<void> {
     if (!analysisBuildGeneration.isCurrent(buildGeneration)) {
       return;
     }
+    const message = `${error}`;
+    if (message.toLowerCase().includes("cancelled")) {
+      // The screens draw an analysis again after a build, but one without tokens only when it is new.
+      if (state.analysisCorpus?.totalTokens === 0) analysisReplaced();
+      dom.statusBar.textContent = "Analysis corpus build cancelled.";
+      return;
+    }
     state.analysisCorpus = null;
     analysisReplaced();
-    const message = `${error}`;
     analysisNotice = {
       kind: "warning",
-      message: message.toLowerCase().includes("cancelled")
-        ? "Analysis corpus build cancelled."
-        : `Analysis build failed: ${message}`,
+      message: `Analysis build failed: ${message}`,
     };
     dom.statusBar.textContent = analysisNotice.message;
   } finally {
