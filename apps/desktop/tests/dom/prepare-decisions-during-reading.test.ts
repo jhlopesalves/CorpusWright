@@ -266,3 +266,86 @@ it("offers no passage of a project that opens until they are read", async () => 
   core.letGo();
   await vi.waitFor(() => expect(find('.prep-pass [data-action="exclude:0"]')).not.toBeNull());
 });
+
+/** After another extraction is chosen, the texts cannot be read. */
+async function unreadable(failed: string) {
+  const screen = await open();
+  screen.tab("cleaning");
+  screen.core.refuse = failed;
+  screen.find('[data-action="option:extract_html=true"]')!.click();
+  const read = () => screen.find<HTMLButtonElement>('[data-action="read"]')!;
+  await vi.waitFor(() => expect(read().hidden).toBe(false));
+  return { ...screen, read, said: () => screen.find('[role="alert"]')!.textContent };
+}
+
+it("says that the texts could not be read, and reads them again", async () => {
+  const { core, find, tab, read, said } = await unreadable("read_prepare_exclusions_command");
+  expect(said()).toBe("The texts could not be read. Exclusions and speaker labels are unavailable until they are read. Error: The disk is full.");
+  expect(core.settings?.extract_html).toBe(true);
+  tab("repeated");
+  await pause();
+  // Nothing done in the meantime takes the message away.
+  expect(said()).toContain("could not be read");
+  expect(find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(true);
+  read().click();
+  await vi.waitFor(() => expect(read().hidden).toBe(false));
+  expect(said()).toContain("could not be read");
+  core.refuse = "";
+  read().click();
+  await vi.waitFor(() => expect(find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(false));
+  expect(find(".prep-alert")!.hidden).toBe(true);
+  find('.prep-pass [data-action="exclude:0"]')!.click();
+  await vi.waitFor(() => expect(core.exclusions.size).toBe(3));
+  tab("speakers");
+  find('[data-action="speakers"]')!.click();
+  await vi.waitFor(() => expect(core.labels.size).toBe(3));
+});
+
+it("reads the texts with the next change of the settings, after a reading that failed", async () => {
+  const { core, find, tab, read } = await unreadable("read_prepare_exclusions_command");
+  core.refuse = "";
+  find('[data-field="rule:lowercase"]')!.click();
+  await vi.waitFor(() => expect(core.settings).toMatchObject({ lowercase: true, extract_html: true }));
+  await vi.waitFor(() => expect(read().hidden).toBe(true));
+  tab("repeated");
+  await vi.waitFor(() => expect(find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(false));
+});
+
+it("reads the texts again when a project is opened and they cannot be read", async () => {
+  const core = new Core();
+  core.refuse = "read_prepare_exclusions_command";
+  const { find, tab } = await open(core, false);
+  const read = find<HTMLButtonElement>('[data-action="read"]')!;
+  await vi.waitFor(() => expect(read.hidden).toBe(false));
+  core.refuse = "";
+  read.click();
+  tab("repeated");
+  await vi.waitFor(() => expect(find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(false));
+  expect(find(".prep-alert")!.hidden).toBe(true);
+});
+
+it("scans the texts again after a scan of another extraction that failed", async () => {
+  const screen = await open();
+  screen.tab("cleaning");
+  screen.core.refuse = "scan_repeated_passages_command";
+  screen.find('[data-action="option:extract_html=true"]')!.click();
+  await vi.waitFor(() => expect(screen.find('[role="alert"]')!.textContent).toContain("The disk is full."));
+  screen.tab("repeated");
+  await vi.waitFor(() => expect(screen.find("#file-list")!.textContent).toContain("The repeated passages have not been scanned."));
+  screen.core.refuse = "";
+  screen.find('[data-action="scan"]')!.click();
+  await vi.waitFor(() => expect(screen.find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(false));
+});
+
+it("keeps the list and its number of texts when another number cannot be scanned", async () => {
+  const screen = await open();
+  screen.tab("repeated");
+  await vi.waitFor(() => expect(screen.find('.prep-pass [data-action="exclude:0"]')).not.toBeNull());
+  const field = screen.find<HTMLInputElement>('[data-field="minimum"]')!;
+  screen.core.refuse = "scan_repeated_passages_command";
+  field.value = "2";
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  await vi.waitFor(() => expect(screen.find('[role="alert"]')!.textContent).toContain("The disk is full."));
+  expect(screen.find<HTMLInputElement>('[data-field="minimum"]')!.value).toBe("3");
+  expect(screen.find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(false);
+});

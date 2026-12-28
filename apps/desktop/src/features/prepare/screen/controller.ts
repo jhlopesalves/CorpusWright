@@ -30,6 +30,8 @@ export function initPreparation() {
   const tools = root.querySelector<HTMLElement>(".prep-tabs .prep-tools")!;
   const alert = root.querySelector<HTMLElement>('[role="alert"]')!;
   const alertPanel = alert.parentElement!;
+  const again = alertPanel.querySelector<HTMLButtonElement>('[data-action="read"]')!;
+  const dismiss = alertPanel.querySelector<HTMLButtonElement>('[data-action="dismiss"]')!;
   const build = root.querySelector<HTMLButtonElement>('[data-action="build"]')!;
   const undo = root.querySelector<HTMLButtonElement>('[data-action="undo"]')!;
   let texts = new Texts([]);
@@ -54,6 +56,8 @@ export function initPreparation() {
   let written: Promise<void> = Promise.resolve();
   /** The exclusions of the project have not been read since the texts, or their extraction, changed. */
   let unread = false;
+  /** Why they could not be read, until they are. */
+  let notRead = "";
   let extractionId = 0;
   let updating = false;
   let expanded = false;
@@ -64,7 +68,7 @@ export function initPreparation() {
   const effects = new Map<PreparationRule, CleaningRuleEffect>();
   const pending = new Set<string>();
   const extracting = new Set<string>();
-  const readActions = new Set(["tab", "text", "close", "dismiss", "processed", "original", "expand",
+  const readActions = new Set(["tab", "text", "close", "dismiss", "read", "processed", "original", "expand",
     "prev", "forward", "fold", "next", "kind", "more", "go", "clear", "save", "cancel",
     "speaker-open", "speaker-more", "speaker-go"]);
   const readFields = new Set(["speaker", "written", "filter", "candidates", "tick", "pack", "all", "find", "query", "group", "position", "order"]);
@@ -99,21 +103,35 @@ export function initPreparation() {
   }
   const positions = new Map<string, number>();
 
+  /** What failed last. That the texts could not be read stays beside it until they are read. */
+  let failure = "";
+  let failures = 0;
+  function showFailures() {
+    alert.textContent = [notRead, failure].filter(Boolean).join(" ");
+    alertPanel.hidden = !notRead && !failure;
+    if (!notRead && document.activeElement === again) root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    again.hidden = !notRead;
+    dismiss.hidden = !failure;
+  }
+
   function fail(error: unknown) {
-    alert.textContent = String(error);
-    alertPanel.hidden = false;
+    failure = String(error);
+    failures++;
+    showFailures();
   }
 
   function clearError() {
-    alert.textContent = "";
-    alertPanel.hidden = true;
+    failure = "";
+    showFailures();
   }
 
   function run(task: () => Promise<unknown>) {
     const id = ++actionId;
     const owner = session;
+    const earlier = failures;
     const current = () => id === actionId && owner === session && owner?.current;
-    void task().then(() => { if (current()) clearError(); },
+    // Work that the action started may have failed by itself, and that stays on the screen.
+    void task().then(() => { if (current() && failures === earlier) clearError(); },
       error => { if (current()) fail(error); });
   }
 
@@ -251,7 +269,9 @@ export function initPreparation() {
       if (reader.path) reader.layout(session, passages);
       await filterContent();
     } catch (error) {
-      if (id === scanId && owner === session && owner.current) throw error;
+      if (id !== scanId || owner !== session || !owner.current) return;
+      passages.interrupted();
+      throw error;
     } finally {
       if (id === scanId && owner === session && owner.current) { scanBusy = false; progress = ""; render(); }
     }
@@ -363,9 +383,9 @@ export function initPreparation() {
       root.querySelector(".prep-top p")!.textContent = "";
       root.querySelector(".prep-top small span")!.textContent = "";
     }
-    clearError();
     pending.clear(); effects.clear(); syncExtraction(); occurrences = null;
-    scanBusy = false; progress = ""; applying = saving = 0; unread = false;
+    scanBusy = false; progress = ""; applying = saving = 0; unread = false; notRead = "";
+    clearError();
     if (!project) return;
     const sources = await inventory(project);
     if (id !== loadId || state.activeProject !== project) return;
@@ -383,16 +403,11 @@ export function initPreparation() {
     const reading = ++extractionId;
     updating = true;
     render();
-    await session.read();
-    if (id !== loadId || !session.current) return;
     if (reader.path && !texts.index.has(reader.path)) reader.close();
     if (!reader.path && window.innerWidth >= 1000) reader.path = session.paths[0] ?? sources[0]?.path ?? "";
     // Another extraction chosen in the meantime reads them itself.
-    if (reading === extractionId) {
-      unread = false;
-      void scan().catch(fail);
-      void readLabels().catch(fail);
-    }
+    await readExclusions(session, reading);
+    if (id !== loadId || !session.current) return;
     await refresh();
   }
 
@@ -414,15 +429,42 @@ export function initPreparation() {
     }
   }
 
-  /** Read again what depends on the extraction of the texts. */
-  async function readAgain(owner: Inspection, config: CleaningConfig, id: number) {
-    progress = "Extracting text"; header();
-    await owner.read();
-    if (id !== extractionId || owner !== session || !owner.current || state.activeCleaningConfig !== config) return false;
+  /** Read what depends on the extraction of the texts. A failure stays on the screen, with the way to repeat this. */
+  async function readExclusions(owner: Inspection, id: number) {
+    const config = state.activeCleaningConfig;
+    const current = () => id === extractionId && owner === session && owner.current && state.activeCleaningConfig === config;
+    notRead = "";
+    showFailures();
+    try { await owner.read(); } catch (error) {
+      if (!current()) return false;
+      notRead = `The texts could not be read. Exclusions and speaker labels are unavailable until they are read. ${String(error)}`;
+      progress = "";
+      updating = owner.hasPending;
+      showFailures();
+      render();
+      return false;
+    }
+    if (!current()) return false;
     unread = false;
     void scan().catch(fail);
-    void readLabels().catch(fail);
+    void readLabels().catch(error => {
+      if (!current()) return;
+      notRead = `The speaker labels could not be read. ${String(error)}`;
+      showFailures();
+    });
     return true;
+  }
+
+  async function readAgain(owner: Inspection, id: number) {
+    progress = "Extracting text"; header();
+    return readExclusions(owner, id);
+  }
+
+  /** The way out of a reading that failed. */
+  async function repeatReading() {
+    const owner = session;
+    if (!notRead || !owner?.current) return;
+    if (await readAgain(owner, ++extractionId)) await refresh();
   }
 
   async function apply(config: CleaningConfig, extraction = false) {
@@ -445,6 +487,8 @@ export function initPreparation() {
       // This change also finishes one of the extraction that it overtakes.
       extraction = unread;
       if (extraction) {
+        notRead = "";
+        showFailures();
         // The decisions made until now are about the extraction that is still on the screen.
         await earlier;
         await owner.settle();
@@ -461,7 +505,7 @@ export function initPreparation() {
       try { await saveProjectCleaningConfig(config); } catch (error) {
         if (owner.current && state.activeCleaningConfig === config) {
           state.activeCleaningConfig = previous; render();
-          if (extraction) await readAgain(owner, previous, id);
+          if (extraction) await readAgain(owner, id);
         }
         throw error;
       }
@@ -469,7 +513,7 @@ export function initPreparation() {
       await syncDecisionsWithActiveRules();
       if (!owner.current || state.activeCleaningConfig !== config) return;
       if (extraction) {
-        if (!await readAgain(owner, config, id)) return;
+        if (!await readAgain(owner, id)) return;
       } else if (speakers.hasChosen) void readLabels().catch(fail);
       release();
       await refresh(owner.paths, extraction);
@@ -502,6 +546,7 @@ export function initPreparation() {
     if (extractionActive() && !readActions.has(key)) return;
     const i = Number(arg);
     if (key === "dismiss") { clearError(); return; }
+    if (key === "read") return repeatReading();
     if (!session?.current) return;
     const config = state.activeCleaningConfig;
     const item = passages.items[i];
@@ -537,6 +582,7 @@ export function initPreparation() {
       case "handling": case "extract": return openSourcePdfHandlingDialog(() => session.settle());
       case "ocr": return requestSources(() => extract([source], source.status === "needs_ocr"));
       case "cancel": return cancelExtraction();
+      case "scan": passages.missing = false; render(); return scan();
       case "fold": if (texts.expanded.has(group)) texts.expanded.delete(group); else texts.expanded.add(group); break;
       case "next": texts.limits.set(group, (texts.limits.get(group) ?? 100) + 100); break;
       case "text": {

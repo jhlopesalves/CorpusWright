@@ -25,6 +25,10 @@ export class Passages {
   items: Material[] = [];
   byPath = new Map<string, { item: Material; start: number; end: number }[]>();
   minimum = 3;
+  /** The number of texts for which the list was made. */
+  scanned = 3;
+  /** The repeated passages of the texts on the screen were never found, or a scan of them did not end. */
+  missing = false;
   query = "";
   position = "";
   group = "";
@@ -41,7 +45,8 @@ export class Passages {
     this.paths = report.texts;
     this.items = [...report.passages, ...report.lines];
     this.focus = -1;
-    this.stale = false;
+    this.stale = this.missing = false;
+    this.scanned = this.minimum;
     this.byPath.clear();
     this.bodies.clear();
     for (const item of this.items) {
@@ -51,6 +56,14 @@ export class Passages {
         this.byPath.get(path)!.push({ item, start, end });
       }
     }
+  }
+
+  /** After a scan that did not end: the list before it stays, unless it is of another extraction. */
+  interrupted() {
+    this.minimum = this.scanned;
+    if (!this.stale) return;
+    this.load({ texts: [], passages: [], lines: [] });
+    this.stale = this.missing = true;
   }
 
   tools(groups: Map<string, { name: string }>) {
@@ -63,6 +76,7 @@ export class Passages {
 
   render(saved: Decisions, groupPaths?: Set<string>) {
     this.visible.clear();
+    if (this.missing) return '<p class="prep-empty">The repeated passages have not been scanned.</p><button class="prep-plain" data-action="scan">Scan the texts</button>';
     const query = this.query.trim().toLowerCase();
     const narrowed = Boolean(query || groupPaths || this.position);
     const rows = this.items.filter(item => (!this.position || item.place === this.position)
