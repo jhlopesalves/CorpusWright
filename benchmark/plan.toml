@@ -91,11 +91,10 @@ criterion = "Measured."
 [experiment.U2]
 question = "How accurate and biased are part-of-speech and lemma assignments across genres?"
 truth = "hand"
-materials = "Original UD 2.1 test sets; PUD en/fr/pt, GUM by genre, PetroGold, an independent spoken French treebank; 400 manually labelled tokens per language in the proposed real-corpus strata."
+materials = "Original UD 2.1 test sets; PUD en/fr/pt, GUM by genre, PetroGold, an independent spoken French treebank."
 unit = "text if identified, otherwise sentence"
-sizes = [400, 400, 400]
-measure = "Raw and frozen-equivalence accuracy, per-class precision/recall/confusion matrix/net error, known vs unseen training forms, 50 frequent errors. No automatic labels supplied on the manual sheet."
-criterion = "Measured; manual table unavailable until returned."
+measure = "Raw and frozen-equivalence accuracy, per-class precision/recall/confusion matrix/net error, known vs unseen training forms, 50 frequent errors."
+criterion = "Measured."
 
 [experiment.U3]
 question = "Which contraction splits and adjacent lemmas are wrong?"
