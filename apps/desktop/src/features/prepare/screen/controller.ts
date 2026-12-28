@@ -45,7 +45,10 @@ export function initPreparation() {
   let actionId = 0;
   let progress = "";
   let scanBusy = false;
+  /** Changes of the settings that are not over, with their counts. */
   let applying = 0;
+  /** Those that are not written yet. A decision about the texts waits only for these, and not for the counts. */
+  let saving = 0;
   let updating = false;
   let expanded = false;
   let shift = false;
@@ -258,7 +261,7 @@ export function initPreparation() {
 
   async function decideLabels(change: ReturnType<Speakers["chooseAll"]>) {
     const owner = session;
-    if (applying || extractionActive() || !change.length) { render(); return; }
+    if (saving || extractionActive() || !change.length) { render(); return; }
     const operation = owner.changeLabels(change);
     updating = true; render();
     if (reader.path) reader.show(speakers, await owner.labelPlaces(reader.path));
@@ -334,7 +337,7 @@ export function initPreparation() {
     }
     clearError();
     pending.clear(); effects.clear(); syncExtraction(); occurrences = null;
-    scanBusy = false; progress = ""; applying = 0;
+    scanBusy = false; progress = ""; applying = saving = 0;
     if (!project) return;
     const sources = await inventory(project);
     if (id !== loadId || state.activeProject !== project) return;
@@ -361,7 +364,7 @@ export function initPreparation() {
 
   async function decide(items: Item[], exclude: boolean, restore = false) {
     const owner = session;
-    if (applying || extractionActive()) return;
+    if (saving || extractionActive()) return;
     const operation = owner.change(restore ? [reader.path] : passages.paths, restore ? [] : passages.items, new Set(items), exclude);
     updating = true; render();
     if (reader.path) reader.layout(owner, passages);
@@ -378,6 +381,12 @@ export function initPreparation() {
     const owner = session;
     const previous = state.activeCleaningConfig;
     applying++;
+    saving++;
+    let written = false;
+    const release = () => {
+      if (!written && owner === session && owner.current) { saving--; header(); }
+      written = true;
+    };
     if (extraction) await owner.settle();
     if (!owner.current) return;
     state.activeCleaningConfig = config;
@@ -398,8 +407,10 @@ export function initPreparation() {
         void scan().catch(fail);
         void readLabels().catch(fail);
       } else if (speakers.hasChosen) void readLabels().catch(fail);
+      release();
       await refresh(owner.paths, extraction);
     } finally {
+      release();
       if (owner === session && owner.current) { applying--; header(); }
     }
   }
