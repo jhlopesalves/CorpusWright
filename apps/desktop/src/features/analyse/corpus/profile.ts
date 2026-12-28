@@ -6,6 +6,8 @@ import type {
   MattrWitness,
   OverviewDistributionResult,
 } from "../ipc";
+import { inBrowser } from "../../../app/surface";
+import { inTurns } from "../../../app/turns";
 import type { OverviewGlossaryId } from "../overview/glossary";
 import type { BuiltCorpus, TextSize } from "./answers";
 import { lorenzCurve, predictedTypes } from "./derived";
@@ -105,7 +107,9 @@ export class ProfileView {
       profile.widespreadTypes.totalCount === 0
         ? "None in this corpus."
         : `${counted(profile.widespreadTypes.totalCount, "type", "types")}, with DP.${listed(profile.widespreadTypes)}`);
-    for (const id of ["lorenz", "spectrum", "zipf", "coverage", "bands"]) this.#figures.get(id)?.draw(true);
+    const drawn = ["lorenz", "spectrum", "zipf", "coverage", "bands"].map((id) => () => this.#figures.get(id)?.draw(true));
+    if (inBrowser()) inTurns(drawn);
+    else for (const draw of drawn) draw();
   }
 
   receiveLengths(lengths: OverviewDistributionResult): void {
