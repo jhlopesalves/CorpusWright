@@ -18,9 +18,10 @@ import {
   type FileChange,
   type ProjectChange,
   type ProjectRequest,
+  type StorageState,
   type WorkerAnswer,
 } from "./messages";
-import { listStored, loadStored, removeStored, storeChanges } from "./storage";
+import { listStored, loadStored, missingOf, removeStored, storeChanges } from "./storage";
 import { failure } from "./failure";
 import { nextTurn, parts, SLICE } from "./work";
 
@@ -36,6 +37,8 @@ const ready = init().then(() => new BrowserAppWorkspace());
 const claims = new Claims();
 /** The projects that this tab has open. There are two only while one takes the place of another. */
 const open = new Set<string>();
+/** The projects in memory that the storage has, or had. */
+const stored = new Set<string>();
 
 function filesBelow(engine: BrowserAppWorkspace, folder: string): string[] {
   return JSON.parse(engine.list_files(folder)) as string[];
@@ -74,15 +77,33 @@ function contents(engine: BrowserAppWorkspace, paths: readonly string[]): FileCh
 const keeper: Keeper = new Keeper({
   async store(projectId, paths) {
     const engine = await ready;
-    await storeChanges(describe(engine, projectId), contents(engine, paths));
+    await storeChanges(describe(engine, projectId), contents(engine, paths), stored.has(projectId));
+    stored.add(projectId);
   },
-  report(status) {
-    scope.postMessage({ event: STORAGE_EVENT, payload: status });
-  },
+  report: () => saidOfStorage(),
   kept(projectId) {
     if (!open.has(projectId)) void ready.then((engine) => drop(engine, projectId));
   },
 });
+
+/** False while the storage does not even list its projects. */
+let listed = true;
+
+function saidOfStorage(): void {
+  const { state } = keeper;
+  const status = state.status === "kept" && !listed ? "unavailable" : state.status;
+  scope.postMessage({ event: STORAGE_EVENT, payload: { ...state, status } satisfies StorageState });
+}
+
+/** How often the page looks whether the storage still has the open project, in milliseconds. */
+const LOOK = 5_000;
+setInterval(() => {
+  const kept = [...open].filter((projectId) => stored.has(projectId) && !keeper.state.erased.includes(projectId));
+  if (kept.length === 0) return;
+  missingOf(kept).then((missing) => {
+    for (const projectId of missing) if (open.has(projectId)) keeper.lose(projectId);
+  }).catch(() => undefined);
+}, LOOK);
 
 /** The page passes this on, and answers clicks between two parts of it. */
 function tell({ files = [], dropped = [], decisions = false }: Partial<ProjectChange>): void {
@@ -96,7 +117,8 @@ function tell({ files = [], dropped = [], decisions = false }: Partial<ProjectCh
 
 /** Take a project out of memory and leave it to the other tabs, once the storage has all of it. */
 function drop(engine: BrowserAppWorkspace, projectId: string): void {
-  if (open.has(projectId) || keeper.waitsFor(projectId)) return;
+  if (open.has(projectId) || keeper.holds(projectId)) return;
+  stored.delete(projectId);
   engine.remove_tree_clean(projectFolder(projectId));
   tell({ dropped: [projectFolder(projectId)] });
   claims.release(projectId);
@@ -120,6 +142,7 @@ async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<vo
       if (files.length === 0) throw Error("The project is no longer in this browser.");
       for (const { path, bytes } of files) engine.seed_file(path, bytes);
       tell({ files });
+      stored.add(projectId);
     }
     open.add(projectId);
   } catch (error) {
@@ -228,23 +251,23 @@ function changed(engine: BrowserAppWorkspace): void {
   for (const event of events) scope.postMessage(event);
 }
 
-/** False while the storage does not even list its projects. */
-let listed = true;
-
 async function listProjects(engine: BrowserAppWorkspace): Promise<BrowserProjectRecord[]> {
-  let stored: BrowserProjectRecord[] = [];
+  let records: BrowserProjectRecord[] = [];
+  const before = listed;
   try {
-    stored = await listStored();
-    if (!listed) scope.postMessage({ event: STORAGE_EVENT, payload: keeper.status });
+    records = await listStored();
     listed = true;
   } catch {
-    if (keeper.status === "kept") scope.postMessage({ event: STORAGE_EVENT, payload: "unavailable" });
     listed = false;
   }
-  // A project that the storage refused is still in memory.
-  const waiting = [...keeper.projects()].map((projectId) => describe(engine, projectId));
-  const ids = new Set(waiting.map(({ id }) => id));
-  return [...waiting, ...stored.filter(({ id }) => !ids.has(id))]
+  if (listed !== before) saidOfStorage();
+  // A project that the storage does not have is still in memory.
+  const { refused, erased } = keeper.state;
+  const held = [...keeper.held()].map((projectId) => ({
+    ...describe(engine, projectId), kept: !refused.includes(projectId) && !erased.includes(projectId),
+  }));
+  const ids = new Set(held.map(({ id }) => id));
+  return [...held, ...records.filter(({ id }) => !ids.has(id))]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -256,7 +279,7 @@ async function removeProject(engine: BrowserAppWorkspace, projectId: string): Pr
   try {
     await removeStored(projectId);
   } catch {
-    if (!open.has(projectId) && !keeper.waitsFor(projectId)) claims.release(projectId);
+    if (!open.has(projectId) && !keeper.holds(projectId)) claims.release(projectId);
     throw Error("The storage of the browser refused the removal. The project was not removed.");
   }
   keeper.forget(projectId);

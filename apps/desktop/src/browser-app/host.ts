@@ -5,14 +5,16 @@ import type { ActiveProject } from "../generated/ActiveProject";
 import { droppedFiles, ReadingCancelled, stageFiles } from "./intake";
 import * as journal from "./journal";
 import { bringFiles } from "./long-work";
-import { IMPORT_CANCELLED, projectFolder, projectIdFromRoot, STORAGE_EVENT, type StorageStatus } from "./messages";
-import { hideNotOpened, initNotices, projectShown, showStorage } from "./notices";
+import { IMPORT_CANCELLED, projectFolder, projectIdFromRoot, STORAGE_EVENT, type StorageState } from "./messages";
+import { hideNotOpened, initNotices, placeOfProject, projectShown, showStorage } from "./notices";
 import { askProject, emit, subscribe } from "./workers";
 
 let dragDepth = 0;
 /** One drop after another. */
 let drops: Promise<void> = Promise.resolve();
 let dropping = 0;
+/** What the storage said last. */
+let storage: StorageState | null = null;
 
 function wireDropZone(reading: (now: boolean) => void): void {
   const zone = dom.projectCreateSources;
@@ -110,8 +112,9 @@ export function createBrowserProjectHost(): ProjectHost {
       initNotices();
       wireDropZone(reading);
       subscribe(STORAGE_EVENT, ({ payload }) => {
-        journal.storageSaid(payload as StorageStatus);
-        showStorage(payload as StorageStatus);
+        storage = payload as StorageState;
+        journal.storageSaid(storage);
+        showStorage(storage);
       });
     },
 
@@ -131,7 +134,11 @@ export function createBrowserProjectHost(): ProjectHost {
       await askProject({ kind: "clearIntake" }).catch(() => undefined);
     },
 
-    listProjects: () => askProject<BrowserProjectRecord[]>({ kind: "list" }),
+    async listProjects(): Promise<BrowserProjectRecord[]> {
+      const projects = await askProject<BrowserProjectRecord[]>({ kind: "list" });
+      if (storage?.status !== "unavailable") journal.leaveOnly(projects.map(({ id }) => id));
+      return projects;
+    },
 
     async removeProject(project, close): Promise<boolean> {
       if (!await askRemoval(project.name)) return false;
@@ -141,11 +148,12 @@ export function createBrowserProjectHost(): ProjectHost {
       return true;
     },
 
-    displayLocation: () => "Kept in this browser",
+    displayLocation: placeOfProject,
 
     onProjectActivated(project): void {
-      projectShown(project !== null);
-      showInAddress(project && projectIdFromRoot(project.rootPath));
+      const projectId = project && projectIdFromRoot(project.rootPath);
+      projectShown(projectId);
+      showInAddress(projectId);
     },
 
     async initialProjectRoot(): Promise<string | null> {

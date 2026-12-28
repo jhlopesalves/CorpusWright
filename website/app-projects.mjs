@@ -1,13 +1,13 @@
 /**
- * The projects of the browser application: that every decision is kept while the corpus is counted
- * and with two tabs, and what is said of files that are not opened.
+ * The projects of the browser application: that every decision is kept while the corpus is counted,
+ * after a write that fails and with two tabs, and what is said of files that are not opened.
  *
  * Usage: node website/app-projects.mjs STAGE_DIR [SCENARIO...]
  */
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import {
-  BROWSER, createProject, end, errorsOf, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve,
+  BROWSER, createProject, end, errorsOf, INTERNAL, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve,
   SLOWER, watchStorage, writeFiles,
 } from "./app-harness.mjs";
 
@@ -31,6 +31,8 @@ async function visitor() {
 const rule = (name) => `input[data-field="rule:${name}"]`;
 const checked = (page, name) => page.locator(rule(name)).isChecked();
 const evaluating = (page) => page.locator("#preparation").getByText("Evaluating rules on");
+const storageStatus = (page) => page.locator("#browser-storage-status");
+
 /** Click in the page itself, and measure until the storage has the change. */
 function changeStored(page, selector, file, expected) {
   return page.evaluate(async ({ selector, file, expected, limit }) => {
@@ -203,6 +205,59 @@ const scenarios = {
     assert.ok(await page.evaluate(([file]) => window.storedWithin(file, ['"lowercase":true'], 5_000), [SETTINGS]) !== null);
     assert.deepEqual(errors, []);
     return times;
+  },
+
+  /** The storage refuses writes on command, in the worker that writes. */
+  async refusals(folder) {
+    const { context, errors, open } = await visitor();
+    await context.route(/worker[^/]*\.js$/, async (route) => {
+      const answer = await route.fetch();
+      const refusing = `{ const put = IDBObjectStore.prototype.put; let refusals = 0;
+        new BroadcastChannel("refusals").onmessage = ({ data }) => { refusals = data; };
+        IDBObjectStore.prototype.put = function (...args) {
+          if (refusals > 0) { refusals -= 1; throw new DOMException("Refused by the test", "QuotaExceededError"); }
+          return put.apply(this, args);
+        }; }\n`;
+      await route.fulfill({ response: answer, body: refusing + await answer.text() });
+    });
+    const page = await open();
+    const refuse = (times) => page.evaluate((count) => {
+      new BroadcastChannel("refusals").postMessage(count);
+      return new Promise((done) => setTimeout(done, 100));
+    }, times);
+    await smallProject(page, folder);
+    assert.equal(await storageStatus(page).isVisible(), false);
+    await page.locator("#prep-tab-cleaning").click();
+
+    // A write that fails once.
+    await refuse(1);
+    await page.locator(rule("lowercase")).click();
+    await storageStatus(page).filter({ hasText: "This project is not being kept. The browser's storage is full." }).waitFor();
+    await storageStatus(page).waitFor({ state: "hidden" });
+    assert.ok(JSON.stringify(await page.evaluate((file) => window.storedFile(file), SETTINGS)).includes('"lowercase":true'));
+
+    // Writes that always fail: the work goes on, and the page says that it is not kept.
+    await refuse(1e9);
+    await page.locator(rule("remove_url_only_lines")).click();
+    await storageStatus(page).waitFor({ state: "visible" });
+    await page.locator(rule("remove_figure_table_captions")).click();
+    await page.waitForTimeout(3_500);
+    assert.equal(await storageStatus(page).isVisible(), true, "The warning must stay while nothing is kept");
+    assert.ok(!INTERNAL.test(await storageStatus(page).textContent()));
+    assert.equal(await checked(page, "remove_figure_table_captions"), true);
+    const stored = await page.evaluate((file) => window.storedFile(file), SETTINGS);
+    assert.equal(stored.cleaning_config.remove_url_only_lines, false, "The test must have refused the write");
+
+    // The storage works again: everything that waited is written, with no further change.
+    await refuse(0);
+    await storageStatus(page).waitFor({ state: "hidden", timeout: 40_000 });
+    await page.reload();
+    await prepared(page);
+    await page.locator("#prep-tab-cleaning").click();
+    for (const name of ["lowercase", "remove_url_only_lines", "remove_figure_table_captions"]) {
+      assert.equal(await checked(page, name), true, `${name} must be there after the reload`);
+    }
+    assert.deepEqual(errors, []);
   },
 
   async tabs(folder) {

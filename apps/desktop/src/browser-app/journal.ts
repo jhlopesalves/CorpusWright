@@ -5,7 +5,7 @@
  * instant takes the worker with it. What the project does not have at that moment is therefore
  * noted in the storage that a page writes at once, and is done when the project opens again.
  */
-import type { StorageStatus } from "./messages";
+import type { StorageState } from "./messages";
 
 export interface Noted {
   command: string;
@@ -18,7 +18,7 @@ const BEGINNING = "corpuswright-unfinished-";
 let last = 0;
 /** The decisions on their way, by project, in the order in which they were made. */
 const open = new Map<string, Array<{ id: number; command: string; args(): Record<string, unknown>; done: boolean }>>();
-let kept = true;
+let refused = new Set<string>();
 /** The projects of which this page noted something. */
 const written = new Set<string>();
 
@@ -40,7 +40,7 @@ window.addEventListener("pagehide", () => {
 });
 
 function cross(projectId: string): void {
-  const left = (open.get(projectId) ?? []).filter(({ done }) => !done || !kept);
+  const left = (open.get(projectId) ?? []).filter(({ done }) => !done || refused.has(projectId));
   open.set(projectId, left);
   // A page can come back after it was hidden, and go on.
   if (written.has(projectId)) write(projectId);
@@ -59,8 +59,8 @@ export function note(projectId: string, command: string, args: () => Record<stri
 }
 
 /** While the storage refuses the project, what the project has is not kept yet. */
-export function storageSaid(status: StorageStatus): void {
-  kept = status !== "failed";
+export function storageSaid(state: StorageState): void {
+  refused = new Set(state.refused);
   for (const projectId of open.keys()) cross(projectId);
 }
 
@@ -73,6 +73,16 @@ export function unfinished(projectId: string): Noted[] {
   } catch {
     return [];
   }
+}
+
+/** Projects that the browser no longer has leave nothing behind. */
+export function leaveOnly(projectIds: readonly string[]): void {
+  const known = new Set(projectIds.map((projectId) => BEGINNING + projectId));
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(BEGINNING) && !known.has(key)) localStorage.removeItem(key);
+    }
+  } catch { /* Without this storage there is nothing to leave. */ }
 }
 
 export function forget(projectId: string): void {

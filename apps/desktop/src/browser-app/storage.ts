@@ -21,6 +21,9 @@ interface StoredFile {
 /** The storage could not be opened at all, unlike a write that was refused. */
 export class StorageUnavailable extends Error {}
 
+/** The storage no longer has a project that it had: the data of the browser was cleared. */
+export class ProjectErased extends Error {}
+
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const unavailable = (reason: unknown) => reject(new StorageUnavailable(String(reason)));
@@ -99,10 +102,22 @@ export function loadStored(projectId: string): Promise<Array<{ path: string; byt
   });
 }
 
-/** Write what changed in a project, all of it or nothing. */
-export function storeChanges(project: BrowserProjectRecord, changes: FileChange[]): Promise<void> {
+/** Which of these projects the storage does not have. */
+export function missingOf(projectIds: readonly string[]): Promise<string[]> {
+  return transaction("readonly", async (projects) => {
+    const stored = new Set(await answered(projects.getAllKeys()));
+    return projectIds.filter((projectId) => !stored.has(projectId));
+  });
+}
+
+/**
+ * Write what changed in a project, all of it or nothing. The changes of a project that is `stored`
+ * are no whole project, and are not written where the rest was erased.
+ */
+export function storeChanges(project: BrowserProjectRecord, changes: FileChange[], stored: boolean): Promise<void> {
   const prefix = `${projectFolder(project.id)}/`;
   return transaction("readwrite", async (projects, files) => {
+    if (stored && await answered(projects.getKey(project.id)) === undefined) throw new ProjectErased();
     await answered(projects.put(project));
     await Promise.all(changes.map(async ({ path, bytes }) => {
       const relative = path.slice(prefix.length);

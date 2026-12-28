@@ -46,12 +46,24 @@ it("keeps only the last settings", async () => {
 
 it("keeps a decision that the project has while the storage refuses the project", async () => {
   const first = await page();
-  first.storageSaid("failed");
+  first.storageSaid({ status: "failed", refused: ["one"], erased: [] });
   first.note("one", SETTINGS, () => ({ cleaningConfig: "a" }))();
   expect((await page()).unfinished("one")).toHaveLength(1);
-  first.storageSaid("kept");
+  first.storageSaid({ status: "kept", refused: [], erased: [] });
   expect((await page()).unfinished("one")).toEqual([]);
   expect(localStorage.length).toBe(0);
+});
+
+it("leaves nothing of a project that the browser no longer has", async () => {
+  const first = await page();
+  first.note("one", SETTINGS, () => ({}));
+  first.note("two", SETTINGS, () => ({}));
+  localStorage.setItem("another", "1");
+  const second = await page();
+  second.leaveOnly(["two"]);
+  expect(second.unfinished("one")).toEqual([]);
+  expect(second.unfinished("two")).toHaveLength(1);
+  expect(localStorage.getItem("another")).toBe("1");
 });
 
 it("leaves out what it cannot read", async () => {

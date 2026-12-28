@@ -1,8 +1,13 @@
 /** What the page has to say that no screen of the application says, below the bar of the window. */
-import type { StorageStatus } from "./messages";
+import { dom } from "../app/dom";
+import type { StorageState, StorageStatus } from "./messages";
 
-const NOT_KEPT: Record<Exclude<StorageStatus, "kept">, string> = {
+type Reason = Exclude<StorageStatus, "kept"> | "erased";
+
+const NOT_KEPT: Record<Reason, string> = {
   unavailable: "This project is not being kept. The browser has no storage available.",
+  full: "This project is not being kept. The browser's storage is full.",
+  erased: "This project is not being kept. The browser's data was cleared.",
   failed: "The last changes are not stored yet. The browser refused them, and storing is tried again.",
 };
 const NO_STORAGE = "The browser has no storage available. New projects are not kept.";
@@ -26,14 +31,28 @@ work.id = "browser-work";
 work.hidden = true;
 region.append(storage, work, notOpened);
 
-let status: StorageStatus = "kept";
-let project = false;
+let state: StorageState = { status: "kept", refused: [], erased: [] };
+/** The open project. */
+let project: string | null = null;
 let left: { pdf: string[]; other: string[] } = { pdf: [], other: [] };
 
-function draw(): void {
-  storage.textContent = status === "kept" ? "" : project ? NOT_KEPT[status] : NO_STORAGE;
-  storage.hidden = status === "kept";
+/** Why the storage does not have the open project as it is now. */
+function reason(): Reason | null {
+  if (project === null) return null;
+  if (state.erased.includes(project)) return "erased";
+  return state.status !== "kept" && state.refused.includes(project) ? state.status : null;
 }
+
+function draw(): void {
+  const now = reason();
+  if (now) storage.textContent = NOT_KEPT[now];
+  else storage.textContent = project === null && state.status === "unavailable" ? NO_STORAGE : "";
+  storage.hidden = storage.textContent === "";
+  if (project !== null) dom.projectContextPath.textContent = placeOfProject();
+}
+
+/** Where the open project is. */
+export const placeOfProject = (): string => (reason() ? "Not kept in this browser" : "Kept in this browser");
 
 export function initNotices(): void {
   document.querySelector(".frame-bar")!.append(region);
@@ -85,14 +104,14 @@ export function showWork(name: string, cancel: () => void): ShownWork {
   };
 }
 
-export function showStorage(next: StorageStatus): void {
-  status = next;
+export function showStorage(next: StorageState): void {
+  state = next;
   draw();
 }
 
 /** Without a project there is nothing that could be lost yet. */
-export function projectShown(shown: boolean): void {
-  project = shown;
+export function projectShown(projectId: string | null): void {
+  project = projectId;
   draw();
 }
 

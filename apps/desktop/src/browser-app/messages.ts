@@ -59,10 +59,19 @@ export interface ExportedArchive {
 export const IMPORT_CANCELLED = "Import cancelled.";
 export const EXPORT_CANCELLED = "Export cancelled.";
 
-/** Whether the last changes of the open project are in the storage of the browser. */
+/** Which projects the storage of the browser does not have as they are now, and why. */
 export const STORAGE_EVENT = "browser-storage-status";
 
-export type StorageStatus = "kept" | "unavailable" | "failed";
+export type StorageStatus = "kept" | "unavailable" | "full" | "failed";
+
+export interface StorageState {
+  /** What became of the last write. */
+  status: StorageStatus;
+  /** The projects with changes that were refused. They are tried again. */
+  refused: string[];
+  /** The projects that the storage had, and lost. They are only in memory. */
+  erased: string[];
+}
 
 export function projectIdFromRoot(rootPath: string): string | null {
   return rootPath.replace(/\\/g, "/").match(/^\/projects\/([^/]+)(?:\/|$)/)?.[1] ?? null;

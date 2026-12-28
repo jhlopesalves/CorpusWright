@@ -9,6 +9,8 @@ export interface BrowserProjectRecord {
   updatedAt: string;
   totalBytes: number;
   fileCount: number;
+  /** False for a project that is only in memory. */
+  kept?: boolean;
 }
 
 export interface ProjectHost {
