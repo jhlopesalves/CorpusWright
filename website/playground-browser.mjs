@@ -331,13 +331,13 @@ try {
       assert.deepEqual(requests.slice(selected),[]);
       await page.reload();
       await page.locator("#playground-frame").waitFor({state:"detached"});
-      // An invented, unannotated local project with two groups of five texts.
+      // An invented, unannotated local project within the marking limits.
       const localDirectory=await mkdtemp(join(tmpdir(),"cw-keywords-"));
       try {
         for(const side of ["a","b"]){
           await mkdir(join(localDirectory,side));
-          for(let i=0;i<5;i++)await writeFile(join(localDirectory,side,i+".txt"),
-            (side==="a"?"yes alpha common the ":"no beta common the ").repeat(20+i));
+          for(let i=0;i<20;i++)await writeFile(join(localDirectory,side,i+".txt"),
+            (side==="a"?"yes alpha common the garden garden garden garden ":"no beta common the garden ").repeat(20+i)+"garden ".repeat(i%3));
         }
         await page.getByRole("tab",{name:"Texts from this computer"}).click();
         await page.locator('[data-own-language="en"]').click();

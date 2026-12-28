@@ -37,13 +37,14 @@ const MIN_OCCURRENCES: u64 = 20;
 const MIN_TEXTS: usize = 5;
 const KEY_THRESHOLD: f64 = 0.01;
 const MIN_MARKING_TEXTS: usize = 20;
-const MAX_MARKING_TEXTS: usize = 320;
-const MAX_MARKING_RATIO: usize = 1;
+const MAX_MARKING_TEXTS: usize = 160;
+const MAX_MARKING_RATIO: usize = 4;
 
 /// The group sizes for which the comparison met the prespecified validation limits.
 fn marking_available(a: usize, b: usize) -> bool {
     let (smaller, larger) = (a.min(b), a.max(b));
-    (MIN_MARKING_TEXTS..=MAX_MARKING_TEXTS).contains(&smaller)
+    smaller >= MIN_MARKING_TEXTS
+        && larger <= MAX_MARKING_TEXTS
         && larger <= smaller.saturating_mul(MAX_MARKING_RATIO)
 }
 
@@ -872,15 +873,33 @@ mod tests {
 
     #[test]
     fn marking_limits_are_symmetric_and_inclusive() {
+        assert!(!marking_available(19, 19));
         assert!(!marking_available(19, 20));
         assert!(!marking_available(20, 19));
         assert!(marking_available(20, 20));
-        assert!(marking_available(320, 320));
-        assert!(!marking_available(321, 321));
+        assert!(marking_available(20, 21));
+        assert!(marking_available(20, 79));
+        assert!(marking_available(20, 80));
+        assert!(!marking_available(20, 81));
+        assert!(marking_available(21, 20));
         assert!(marking_available(21, 21));
-        assert!(marking_available(319, 319));
-        assert!(!marking_available(20, 21));
-        assert!(!marking_available(21, 20));
+        assert!(marking_available(40, 160));
+        assert!(!marking_available(40, 161));
+        assert!(marking_available(79, 20));
+        assert!(marking_available(80, 20));
+        assert!(!marking_available(81, 20));
+        assert!(marking_available(159, 160));
+        assert!(marking_available(160, 40));
+        assert!(marking_available(160, 159));
+        assert!(marking_available(160, 160));
+        assert!(!marking_available(160, 161));
+        assert!(!marking_available(161, 40));
+        assert!(!marking_available(161, 160));
+        assert!(!marking_available(161, 161));
+        assert!(!marking_available(320, 320));
+        assert!(!marking_available(320, 321));
+        assert!(!marking_available(321, 320));
+        assert!(!marking_available(321, 321));
     }
 
     #[test]
