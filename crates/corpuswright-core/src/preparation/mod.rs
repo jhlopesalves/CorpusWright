@@ -6,6 +6,7 @@ pub mod inspection;
 pub mod literals;
 pub mod repeated_artifacts;
 pub mod repeated_passages;
+pub mod settings_file;
 pub mod speaker_labels;
 
 /// Map reliable PDF pages to zero-based half-open ranges in the original flat
