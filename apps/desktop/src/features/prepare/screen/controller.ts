@@ -482,10 +482,11 @@ export function initPreparation() {
   async function extract(sources: ProjectSource[], ocr = false) {
     const owner = session;
     const paths = sources.filter(source => source.kind === "pdf").map(source => source.path);
-    if (!paths.length || extractionActive() || applying) return;
+    if (!paths.length || extractionActive()) return;
+    // The extraction uses the settings, and not the counts. These go on until the extracted text is loaded.
+    if (saving) await written;
     await owner.settle();
-    if (!owner.current) return;
-    revision++; scanId++; countId++; queryId++; scanBusy = false;
+    if (owner !== session || !owner.current) return;
     await extractProjectPdfSources(paths, ocr ? "force_ocr" : null,
       "Balanced");
   }
