@@ -393,5 +393,31 @@ it("shows observed counts and ratios when the test is not available",async()=>{
   open();await settle();click("Table");
   expect(host.querySelectorAll("tbody tr")).toHaveLength(3);
   expect(host.textContent).toContain("Not tested");
-  expect(host.textContent).toContain("The test is unavailable");
+  expect(host.querySelector(".key-legend")?.textContent).toContain("No marks: the groups have 6 and 8 texts.");
+});
+
+it("opens the first permitted pair in list order, preserving explicit questions",async()=>{
+  const sized=[20,19,80,160].map((n,i)=>({name:`Group ${i}`,ids:Array.from({length:n},(_,j)=>i*200+j),tokens:(i+1)*100,path:String(i)}));
+  open(WHOLE_CORPUS,sized,list,279);await settle();
+  expect(asked("query_keyness_command").at(-1)?.[1].query).toMatchObject({a:{ids:sized[0].ids},b:{ids:sized[2].ids}});
+  await choose("Compared with","rest");
+  open(WHOLE_CORPUS,sized,list,279);await settle();
+  expect(asked("query_keyness_command").at(-1)?.[1].query.b).toBeNull();
+  page.restore({a:"Group 3",b:"Group 1",view:"words",word:"garden"});
+  open(WHOLE_CORPUS,sized,list,279);await settle();
+  expect(asked("query_keyness_command").at(-1)?.[1].query.b.ids).toEqual(sized[1].ids);
+});
+
+it("shows evidence in grey and no test claim when marks are unavailable",async()=>{
+  const rows=answer.rows.map(r=>({...r,isKey:false,adjustedP:null}));
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows,keyWords:0,testAvailable:false,a:{texts:82,tokens:600},b:{texts:440,tokens:600}}));
+  open();await settle();
+  expect(host.querySelector(".key-legend")?.textContent).toContain("No marks: the groups have 82 and 440 texts.");
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("3 words compared.");
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).not.toContain("key words among");
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).not.toContain("from 20 to 160");
+  click("Words");
+  expect(host.querySelectorAll(".key-poster.neutral").length).toBeGreaterThan(0);
+  expect(host.querySelectorAll(".key-poster.a,.key-poster.b")).toHaveLength(0);
+  expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("None is marked.");
 });

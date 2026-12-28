@@ -18,7 +18,7 @@ import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interva
 
 const VIEWS: ReadonlyArray<readonly [KeynessView,string]> = [["estimates","Estimates"],["texts","Texts"],["table","Table"],["words","Words"]];
 const METHODS: Record<KeynessView, string> = {
-  estimates:"The model assumes a negative binomial distribution for the occurrences of a word in each text, with the tokens of the text as exposure. Evidence is twice the difference of the log likelihoods for one rate per group and one rate for all texts. Key words have adjusted p-values below 0.01 (Benjamini and Hochberg) and agreement between fitted and observed directions. Grey words are the other words compared. The likelihood ratio uses the square root and a conservative t reference with degrees of freedom equal to the smaller group size minus one, capped at 19. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t. A word absent from one group has no ratio and no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words with similar numbers of occurrences, and is kept from widening as occurrences increase. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 on the ratio scale and fitted to words with a defined variance (Stephens 2017). The posterior interval is a normal approximation.",
+  estimates:"The model assumes a negative binomial distribution for the occurrences of a word in each text, with the tokens of the text as exposure. Evidence is twice the difference of the log likelihoods for one rate per group and one rate for all texts. The mark uses the larger of two p-values, that of the likelihood ratio and that of the comparison of the logarithmic rates between texts. The p-values are adjusted for all the words compared. Key words have adjusted p-values below 0.01 (Benjamini and Hochberg), occurrences in both groups, and agreement between fitted and observed directions. Grey words are the other words compared. Words with few occurrences are seldom marked, even when the difference is large. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t. A word absent from one group has no ratio and no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words with similar numbers of occurrences, and is kept from widening as occurrences increase. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 on the ratio scale and fitted to words with a defined variance (Stephens 2017). The posterior interval is a normal approximation.",
   texts:"Each point gives the share of texts containing the word in each group. The small figures show its occurrences in every text. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t.",
   table:CAPTIONS.table+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). Words with fewer than 20 occurrences or in fewer than five texts are left out. The method finds differences between the texts collected and does not explain them.",
   words:CAPTIONS.words+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). A word absent from one group has no ratio and no interval.",
@@ -42,6 +42,8 @@ export const overlap=(a:readonly number[],b:readonly number[]):boolean=>{const i
 const decimal=(value:number|null)=>value===null?"":value.toFixed(2);
 type Sort = "evidence" | "ratio" | "shrunk" | "ca" | "cb" | "ra" | "rb" | "ta" | "tb";
 const PAGE=40;
+// Mirrors the core marking limits solely to choose the initial question.
+const canMark=(a:number,b:number):boolean=>Math.min(a,b)>=20&&Math.max(a,b)<=160&&Math.max(a,b)<=4*Math.min(a,b);
 
 export class KeynessPage {
   readonly question = html("div",{class:"keyness key-question"});
@@ -132,6 +134,7 @@ export class KeynessPage {
     if(this.#scope!==state.scope||changed||!groups.some(g=>g.id===this.#aId)){
       const preferred=state.scope.subcorpus!==null?`g${state.scope.subcorpus}`:state.scope.ids!==null?OWN:groups.filter(g=>g.id!==OWN).reduce<Group|null>((best,g)=>!best||g.tokens>best.tokens?g:best,null)?.id;
       this.#aId=preferred??groups[0]?.id??"";this.#bId=OTHER;
+      if(state.scope.ids===null)this.#defaultPair();
     }
     this.#scope=state.scope;this.#include=state.list.include;this.#hide=state.list.hideStopwords;
     const restoring=this.#pending!==undefined;
@@ -143,7 +146,7 @@ export class KeynessPage {
         if(this.#chosen!==p.word){this.#chosen=p.word;this.#word=null;this.#lines=[];this.#wordRevision++;}
       }else{
         this.#aId=groups.filter(g=>g.id!==OWN).reduce<Group|null>((best,g)=>!best||g.tokens>best.tokens?g:best,null)?.id??groups[0]?.id??"";
-        this.#bId=OTHER;this.#view="estimates";this.#kind="observed";this.#rate="none";this.#chosen=null;this.#word=null;this.#lines=[];this.#wordRevision++;
+        this.#bId=OTHER;if(state.scope.ids===null)this.#defaultPair();this.#view="estimates";this.#kind="observed";this.#rate="none";this.#chosen=null;this.#word=null;this.#lines=[];this.#wordRevision++;
       }
     }
     if(this.#rate==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";
@@ -161,6 +164,13 @@ export class KeynessPage {
   isKey(word:string):boolean|null{return this.#result?this.#result.rows.find(r=>r.word===word)?.isKey??null:null;}
   /** Choose a word that is compared. False when it is not. */
   choose(word:string):boolean{if(!this.#rows().some(r=>r.word===word))return false;this.#pick(word);return true;}
+  #defaultPair():void{
+    const groups=this.#groups.filter(g=>g.id!==OWN);
+    for(const [i,a] of groups.entries()){
+      const b=groups.slice(i+1).find(b=>canMark(a.ids.length,b.ids.length)&&!overlap(a.ids,b.ids));
+      if(b){this.#aId=a.id;this.#bId=b.id;return;}
+    }
+  }
   #name(id:string):string{return id===OTHER?"the other texts":this.#groups.find(g=>g.id===id)?.name??"";}
   #labels():readonly[string,string]{return [this.#name(this.#aId),titleCase(this.#name(this.#bId))];}
   #allowedB():Group[]{const a=this.#groups.find(g=>g.id===this.#aId);return this.#groups.filter(g=>a&&g.id!==a.id&&!overlap(a.ids,g.ids));}
@@ -263,6 +273,7 @@ export class KeynessPage {
       this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
     this.#tools.hidden=false;
     this.#legend.append(...([r.a,r.b] as const).map((g,i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(g.tokens)} tokens in ${whole(g.texts)} texts`)));
+    if(!r.testAvailable)this.#legend.append(html("p",{},`No marks: the groups have ${whole(r.a.texts)} and ${whole(r.b.texts)} texts. Key words are marked when each group has from 20 to 160 texts and the larger has at most four times as many as the smaller.`));
     if(this.#message)this.#legend.append(html("p",{role:"status"},this.#message));
     const rows=this.#rows();
     if(this.#chosen&&!rows.some(row=>row.word===this.#chosen)){this.#chosen=(rows.find(row=>row.isKey)??rows[0])?.word??null;this.#word=null;this.#lines=[];this.#announce(true);this.#readWord();}
@@ -289,14 +300,13 @@ export class KeynessPage {
         }
       }
       if(this.#view==="estimates"){this.#renderShuffle();const values=this.#chance?.keyWordsByChance??[],mean=values.reduce((sum,n)=>sum+n,0)/Math.max(1,values.length);
-        this.#caption.textContent=`${whole(r.keyWords)} key words among ${whole(r.wordsCompared)}. ${values.length?`In ${values.length} full comparisons of shuffled texts, the numbers of key words were ${values.map(whole).join(", ")} (${rate(mean)} on average). `:""}${CAPTIONS.estimates}${this.#kind==="observed"
+        this.#caption.textContent=`${r.testAvailable?`${whole(r.keyWords)} key words among ${whole(r.wordsCompared)}.`:`${whole(r.wordsCompared)} words compared.`} ${values.length?`In ${values.length} full comparisons of shuffled texts, the numbers of key words were ${values.map(whole).join(", ")} (${rate(mean)} on average). `:""}${CAPTIONS.estimates}${this.#kind==="observed"
           ?`${rows.some(absent)?" Only here: words absent from the other group, which have no ratio.":""}${this.#chance?.bands.length?` Grey area: 95% and 99% of ratios pooled by frequency band over ${whole(this.#chance!.shuffles)} text shuffles.`:""}`
           :` Shrunken ratios: pulled towards 1 using the calibrated variance. The posterior interval is a normal approximation. ${whole(rows.filter(r=>r.shrunken===null).length)} words have no shrunken ratio.`}`;
       }else if(this.#view==="texts"){this.#sideHost.append(this.#list());this.#caption.textContent=CAPTIONS.texts;void this.#previews();}
-      else this.#caption.textContent=`${CAPTIONS.words} ${whole(this.#plot.points.length)} of ${whole(r.keyWords)} key words, those with most evidence.`;
+      else this.#caption.textContent=`${CAPTIONS.words} ${this.#keys().length?`${whole(this.#plot.points.length)} of ${whole(r.keyWords)} key words, those with most evidence.`:`${whole(this.#plot.points.length)} of ${whole(rows.length)} words, those with most evidence. None is marked.`}`;
     }
     if(rows.some(r=>r.ratio!==null&&r.low===null))this.#caption.textContent+=" Intervals require five texts on each side, or ten on the smaller side when the larger has at least three times as many. Zero variation and occurrences confined to one text also give no interval.";
-    if(!r.testAvailable)this.#caption.textContent+=" The test is unavailable when both groups contain more than 40 texts, or when the smaller contains 20 to 39 texts and the larger at least three times as many. Counts and ratios remain available.";
     if(this.#chanceMessage)this.#caption.textContent+=` ${this.#chanceMessage}`;
     const hidden=Math.max(0,r.keyWords-this.#keys().length);
     if(hidden)this.#caption.textContent+=` ${whole(hidden)} key words hidden.`;

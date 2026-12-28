@@ -244,7 +244,9 @@ export function textsPlot(result: KeynessResult, rows: KeynessRow[], groups: Lab
 
 /** Poster layout preserves the log-ratio coordinate; displacement is only perpendicular to it. */
 export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labels, choice:RateChoice, width: number, height: number, tall: boolean): KeyPlot {
-  const keys = rows.filter(r => r.isKey), chosen = [keys.filter(r => side(r) === "a").slice(0, tall ? 70 : 170), keys.filter(r => side(r) === "b").slice(0, tall ? 70 : 170)] as const;
+  const keys = rows.filter(r => r.isKey);
+  const candidates = keys.length ? keys : [...rows].sort((a,b)=>b.evidence-a.evidence);
+  const chosen = [candidates.filter(r => side(r) !== "b").slice(0, tall ? 70 : 170), candidates.filter(r => side(r) === "b").slice(0, tall ? 70 : 170)] as const;
   const extents = chosen.map(group => Math.max(Math.log2(6), ...group.filter(r => !absent(r)).map(r => Math.abs(r.log2Ratio))) * 1.05);
   const room = tall ? 58 : Math.min(126, width * .1), axis = tall ? height : width;
   const edges = chosen.map(g => g.some(absent) ? room : 18);
@@ -270,7 +272,7 @@ export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labe
     }
   }
   for(const row of chosen.flat().sort((a,b)=>b.evidence-a.evidence)){
-    const s=side(row)==="a"?0:1, sign=s===0?-1:1;
+    const s=side(row)==="b"?1:0, sign=s===0?-1:1;
     const pos=mid+sign*(absent(row)?extents[s]*step+edges[s]*.55:Math.abs(row.log2Ratio)*step);
     const size=Math.max(13,Math.min(tall?34:50,(tall?11:12)+(Math.log10(Math.max(proportional(row.a.occurrences,result.a.tokens,1e6),proportional(row.b.occurrences,result.b.tokens,1e6),8))-.9)*(tall?6.6:10.5)));
     const w=measure(row.word,size)+10,h=size*1.08, centre=tall?width/2:(height-34)/2;
@@ -279,8 +281,8 @@ export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labe
       const rect=[x-w/2,y-h/2,x+w/2,y+h/2];
       if(rect[0]<4||rect[2]>width-4||rect[1]<22||rect[3]>height-(tall?22:38))continue;
       if(seen.some(b=>rect[0]<b[2]&&rect[2]>b[0]&&rect[1]<b[3]&&rect[3]>b[1]))continue;
-      seen.push(rect); points.push({row,x,y,radius:Math.max(w,h)/2,key:true});
-      const mark=svg("text",{class:`key-poster ${side(row)}`,x,y:y+size*.3,"text-anchor":"middle","data-key-word":row.word},row.word,svg("title",{},pointTitle(row,result,groups,choice)));
+      seen.push(rect); points.push({row,x,y,radius:Math.max(w,h)/2,key:row.isKey});
+      const mark=svg("text",{class:`key-poster ${row.isKey?side(row):"neutral"}`,x,y:y+size*.3,"text-anchor":"middle","data-key-word":row.word},row.word,svg("title",{},pointTitle(row,result,groups,choice)));
       mark.style.setProperty("--cw-type-keyness-poster-size",`${size}px`);marks.push(mark);break;
     }
   }
