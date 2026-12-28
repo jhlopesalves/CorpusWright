@@ -6,7 +6,9 @@ use super::manifest::{
 };
 use crate::corpus::DocumentRecord;
 use crate::preparation::cleaning::CleaningConfig;
-use crate::preparation::exclusions::project_context::exclusions_file_lock;
+use crate::preparation::exclusions::project_context::{
+    ProjectPreparation, ProjectSourceReader, exclusions_file_lock,
+};
 use crate::preparation::exclusions::{
     PreparationExclusionReport, PreparationExclusionSet, SourceSpeakerLabels, load_exclusions,
     resolve_exclusions,
@@ -19,6 +21,7 @@ use crate::sources::cache::{DocumentTextMode, ExtractionCache, document_text_for
 use crate::text::speaker_labels::SpeakerLabel;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// What an update changes in the decisions of a project.
 pub enum PreparationDecisionChange {
@@ -40,6 +43,31 @@ pub struct PreparationUpdateResult {
 enum Replacement {
     Lines(Vec<PreparationLineRange>),
     Labels(Vec<SpeakerLabel>),
+}
+
+/// Bind registered project sources and an optional persisted PDF reader to the cache.
+pub fn bind_project_preparation(
+    root: &Path,
+    records: &[DocumentRecord],
+    cache: &ExtractionCache,
+    pdf_reader: Option<Arc<ProjectSourceReader>>,
+) -> Result<(), String> {
+    let inventory = load_project_source_manifest(root)?;
+    let ids = inventory
+        .sources
+        .iter()
+        .filter(|source| source.kind != ProjectSourceKind::Unknown)
+        .map(|source| source.id.clone())
+        .collect();
+    let project = ProjectPreparation::new(
+        root.to_path_buf(),
+        project_version_for_root(root)? >= 3,
+        records.to_vec(),
+        ids,
+        pdf_reader,
+    )?;
+    cache.bind_preparation_project(project);
+    Ok(())
 }
 
 pub fn read_prepare_exclusions(

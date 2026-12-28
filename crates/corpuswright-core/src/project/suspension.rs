@@ -28,6 +28,10 @@ struct History {
 pub struct SuspendedProjectSources(Mutex<History>);
 
 impl SuspendedProjectSources {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
     pub fn clear(&self) {
         *self.0.lock().unwrap_or_else(|err| err.into_inner()) = History::default();
     }

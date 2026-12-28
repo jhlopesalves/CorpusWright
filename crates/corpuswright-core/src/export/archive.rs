@@ -1,4 +1,4 @@
-//! An export as one `.zip` file, for a place that has no folders to write in.
+//! An export or a project as one `.zip` file, for a place that has no folders to write in.
 
 use std::io::{Cursor, Write};
 use std::path::Path;
@@ -15,7 +15,12 @@ pub struct ExportArchive {
 impl ExportArchive {
     /// `folder` ends with the time of the export, as `_YYYYMMDD_HHMMSS`, and its files have it too.
     pub fn new(folder: &str) -> Self {
-        let options = match time_of(folder) {
+        Self::dated(folder, folder)
+    }
+
+    /// The same with a folder of any name, and the time beside it as `YYYYMMDD_HHMMSS`.
+    pub fn dated(folder: &str, time: &str) -> Self {
+        let options = match time_of(time) {
             Some(time) => SimpleFileOptions::default().last_modified_time(time),
             None => SimpleFileOptions::default(),
         };

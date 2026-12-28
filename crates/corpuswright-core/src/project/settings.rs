@@ -6,7 +6,7 @@ use crate::support::fs;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-const SETTINGS_FILE: &str = "prepare-settings.json";
+pub(super) const SETTINGS_FILE: &str = "prepare-settings.json";
 const SETTINGS_VERSION: u32 = 1;
 
 #[derive(Deserialize)]

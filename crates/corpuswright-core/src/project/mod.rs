@@ -4,6 +4,7 @@
 //! import, preparation, preview, and analysis orchestration.
 
 pub mod exclusions;
+pub mod file;
 pub mod intake;
 pub mod manifest;
 pub mod settings;
