@@ -349,3 +349,32 @@ it("keeps the list and its number of texts when another number cannot be scanned
   expect(screen.find<HTMLInputElement>('[data-field="minimum"]')!.value).toBe("3");
   expect(screen.find<HTMLButtonElement>('.prep-pass [data-action="exclude:0"]')!.disabled).toBe(false);
 });
+
+describe("a control that is pressed", () => {
+  const press = (target: HTMLElement) => target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+  const release = (target: HTMLElement) => target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+
+  it.each(["a click", "no click"])("stays where it is until it is released, with %s", async ending => {
+    const core = new Core();
+    core.hold("cleaning_rule_effect_command");
+    const screen = await open(core);
+    screen.tab("cleaning");
+    await vi.waitFor(() => expect(core.isWaiting()).toBe(true));
+    const list = screen.find("#file-list")!;
+    const before = list.innerHTML;
+    expect(before).toContain("Evaluating rules");
+    const box = screen.find<HTMLInputElement>('[data-field="rule:lowercase"]')!;
+    screen.find("#prep-tab-cleaning")!.focus();
+    press(box);
+    box.focus();
+    core.letGo();
+    await pause();
+    await pause();
+    expect(list.innerHTML).toBe(before);
+    release(box);
+    if (ending === "a click") box.click();
+    await vi.waitFor(() => expect(list.textContent).not.toContain("Evaluating rules"));
+    expect(box.checked).toBe(ending === "a click");
+    expect(core.settings?.lowercase ?? false).toBe(ending === "a click");
+  });
+});

@@ -62,6 +62,10 @@ export function initPreparation() {
   let updating = false;
   let expanded = false;
   let shift = false;
+  /** While a control of the lists is pressed nothing moves under the pointer, or the click would miss it. */
+  let pressed = false;
+  /** What changed during the press is drawn after it. */
+  let postponed = false;
   /** Occurrences in the original texts: only another extraction changes them. */
   let occurrences: Map<string, number> | null = null;
   let markup: InlineMarkup[] = [];
@@ -178,6 +182,7 @@ export function initPreparation() {
   }
 
   function render() {
+    if (pressed) { postponed = true; return; }
     speakers.arrange(texts);
     if (!session?.current) return;
     header();
@@ -712,7 +717,21 @@ export function initPreparation() {
     const box = (event.target as Element).closest<HTMLInputElement>('input[type="checkbox"]');
     if (box && event.shiftKey) { event.preventDefault(); box.focus(); }
   };
+  root.addEventListener("pointerdown", event => {
+    pressed = event.button === 0 && [list, tools].some(part => part.contains(event.target as Node));
+  }, true);
+  const released = (event: Event) => {
+    // A press takes the focus from another control, which is not the end of it. That of the window is.
+    if (!pressed || event.type === "blur" && event.target !== window) return;
+    // The click comes first.
+    setTimeout(() => {
+      pressed = false;
+      if (postponed) { postponed = false; render(); }
+    });
+  };
+  for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, released, true);
   root.onclick = event => {
+    pressed = false;
     const control = (event.target as Element).closest<HTMLElement>("[data-action]");
     if (control) run(() => action(control.dataset.action!, control));
   };
