@@ -22,6 +22,7 @@ struct FixtureInput {
     language: String,
     description: Option<String>,
     files: Vec<InputFile>,
+    search_query: String,
 }
 
 fn normalise(value: &mut Value, root: &str, sources_root: &str) {
@@ -170,10 +171,225 @@ fn main() {
         "load_project_source_records_command",
         json!({ "rootPath": root_str }),
     );
+    let corpus_version = loaded["corpusVersion"].as_u64().unwrap();
     responses.insert("load_project_source_records_command", loaded);
+    responses.insert(
+        "read_prepare_settings_command",
+        call(
+            &mut ws,
+            "read_prepare_settings_command",
+            json!({ "rootPath": root_str }),
+        ),
+    );
+
     let default_cfg = CleaningConfig::default();
+    responses.insert(
+        "preparation_text_summaries_command",
+        call(
+            &mut ws,
+            "preparation_text_summaries_command",
+            json!({
+                "sourcePaths": paths,
+                "corpusVersion": corpus_version,
+                "cleaningConfig": default_cfg,
+                "exclusions": [],
+            }),
+        ),
+    );
+    let passages = call(
+        &mut ws,
+        "scan_repeated_passages_command",
+        json!({
+            "sourcePaths": paths,
+            "corpusVersion": corpus_version,
+            "cleaningConfig": default_cfg,
+            "config": { "minimumTexts": 3, "memoryCeilingBytes": 1_288_490_188u64 },
+        }),
+    );
+    responses.insert("scan_repeated_passages_command", passages.clone());
+    responses.insert(
+        "cleaning_rule_effect_command",
+        call(
+            &mut ws,
+            "cleaning_rule_effect_command",
+            json!({
+                "sourcePaths": paths,
+                "corpusVersion": corpus_version,
+                "cleaningConfig": default_cfg,
+                "rule": "lowercase",
+                "exclusions": [],
+            }),
+        ),
+    );
+    responses.insert(
+        "preparation_literal_counts_command",
+        call(
+            &mut ws,
+            "preparation_literal_counts_command",
+            json!({
+                "sourcePaths": paths,
+                "corpusVersion": corpus_version,
+                "cleaningConfig": default_cfg,
+            }),
+        ),
+    );
+    responses.insert(
+        "speaker_labels_command",
+        call(
+            &mut ws,
+            "speaker_labels_command",
+            json!({
+                "sourcePaths": paths,
+                "corpusVersion": corpus_version,
+                "cleaningConfig": default_cfg,
+            }),
+        ),
+    );
+    responses.insert(
+        "preparation_blocks_command",
+        call(
+            &mut ws,
+            "preparation_blocks_command",
+            json!({
+                "sourcePath": paths[0],
+                "corpusVersion": corpus_version,
+                "cleaningConfig": default_cfg,
+                "ranges": [],
+            }),
+        ),
+    );
+
     let original_texts = read_all_texts(&ws, &staged, &default_cfg, false);
     let processed_before = read_all_texts(&ws, &staged, &default_cfg, true);
+
+    let mut active_cfg = CleaningConfig {
+        lowercase: true,
+        ..CleaningConfig::default()
+    };
+    call(
+        &mut ws,
+        "save_prepare_settings_command",
+        json!({ "rootPath": root_str, "cleaningConfig": active_cfg }),
+    );
+
+    let text_paths = passages["texts"].as_array().unwrap();
+    let candidate = passages["passages"]
+        .as_array()
+        .and_then(|arr| arr.first())
+        .or_else(|| passages["lines"].as_array().and_then(|arr| arr.first()))
+        .expect("fixture must contain a repeated passage or line candidate");
+    let mut grouped: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for place in candidate["places"].as_array().unwrap() {
+        let idx = place["text"].as_u64().unwrap() as usize;
+        let p = text_paths[idx].as_str().unwrap().to_string();
+        grouped.entry(p).or_default().push(json!({
+            "start": place["start"],
+            "end": place["end"],
+        }));
+    }
+    let exclusions: Vec<Value> = grouped
+        .into_iter()
+        .map(|(source_path, ranges)| json!({ "sourcePath": source_path, "ranges": ranges }))
+        .collect();
+
+    let replaced = call(
+        &mut ws,
+        "replace_prepare_exclusions_command",
+        json!({
+            "rootPath": root_str,
+            "exclusions": exclusions,
+            "cleaningConfig": active_cfg,
+        }),
+    );
+    active_cfg.prepare_exclusions_digest = replaced["digest"].as_str().map(ToOwned::to_owned);
+    responses.insert("replace_prepare_exclusions_command", replaced);
+
+    let processed_after = read_all_texts(&ws, &staged, &active_cfg, true);
+    let all = json!({ "allDocuments": true, "ids": [], "excludedIds": [] });
+    responses.insert(
+        "build_analysis_corpus_command",
+        call(
+            &mut ws,
+            "build_analysis_corpus_command",
+            json!({
+                "request": {
+                    "indices": null,
+                    "corpusVersion": corpus_version,
+                    "buildSignature": "parity-a",
+                    "cleaningConfig": active_cfg,
+                }
+            }),
+        ),
+    );
+    responses.insert(
+        "query_corpus_profile_command",
+        call(
+            &mut ws,
+            "query_corpus_profile_command",
+            json!({ "cleaningConfig": active_cfg }),
+        ),
+    );
+    responses.insert(
+        "query_document_groups_command",
+        call(
+            &mut ws,
+            "query_document_groups_command",
+            json!({ "cleaningConfig": active_cfg }),
+        ),
+    );
+    responses.insert(
+        "query_frequency_list_command",
+        call(
+            &mut ws,
+            "query_frequency_list_command",
+            json!({
+                "cleaningConfig": active_cfg,
+                "query": {
+                    "selection": all,
+                    "query": "",
+                    "matchMode": "contains",
+                    "minimumFrequency": 1,
+                    "tokenClass": "all",
+                    "hideStopwords": false,
+                    "groupBy": "surface",
+                    "caseFold": true,
+                    "language": input.language,
+                    "posFilter": null,
+                    "sortKey": "frequency",
+                    "sortDirection": "desc",
+                    "offset": 0,
+                    "limit": 30,
+                },
+            }),
+        ),
+    );
+    responses.insert(
+        "search_concordance_command",
+        call(
+            &mut ws,
+            "search_concordance_command",
+            json!({
+                "cleaningConfig": active_cfg,
+                "query": {
+                    "selection": all,
+                    "query": input.search_query,
+                    "windowTokens": 5,
+                    "offset": 0,
+                    "limit": 20,
+                    "includeRows": true,
+                    "includeDistribution": true,
+                    "distributionLimit": 20,
+                    "sortKeys": ["right1", "left1"],
+                },
+            }),
+        ),
+    );
+
+    let settings_file =
+        std::fs::read_to_string(project_root.join(".corpuswright/prepare-settings.json")).unwrap();
+    let exclusions_file =
+        std::fs::read_to_string(project_root.join(".corpuswright/prepare-exclusions.json"))
+            .unwrap();
 
     // Simulated reload reading persisted files from disk.
     let mut reloaded_ws = AppWorkspace::new();
@@ -182,11 +398,53 @@ fn main() {
         "open_corpus_project_command",
         json!({ "path": root_str }),
     );
+    let reopened_settings = call(
+        &mut reloaded_ws,
+        "read_prepare_settings_command",
+        json!({ "rootPath": root_str }),
+    );
+    let mut reloaded_cfg: CleaningConfig =
+        serde_json::from_value(reopened_settings.clone()).unwrap();
+    let reloaded_corpus = call(
+        &mut reloaded_ws,
+        "load_project_source_records_command",
+        json!({ "rootPath": root_str }),
+    );
+    let reloaded_ver = reloaded_corpus["corpusVersion"].as_u64().unwrap();
+    let reloaded_exclusions = call(
+        &mut reloaded_ws,
+        "read_prepare_exclusions_command",
+        json!({ "rootPath": root_str, "cleaningConfig": reloaded_cfg }),
+    );
+    reloaded_cfg.prepare_exclusions_digest = reloaded_exclusions["digest"]
+        .as_str()
+        .map(ToOwned::to_owned);
+    let processed_reload = read_all_texts(&reloaded_ws, &staged, &reloaded_cfg, true);
+    let reloaded_overview = call(
+        &mut reloaded_ws,
+        "build_analysis_corpus_command",
+        json!({
+            "request": {
+                "indices": null,
+                "corpusVersion": reloaded_ver,
+                "buildSignature": "parity-a-reload",
+                "cleaningConfig": reloaded_cfg,
+            }
+        }),
+    );
+
     let mut output = json!({
         "responses": responses,
         "originalTexts": original_texts,
         "processedTextsBefore": processed_before,
+        "processedTextsAfter": processed_after,
+        "processedTextsAfterReload": processed_reload,
         "reopened": reopened,
+        "reopenedSettings": reopened_settings,
+        "reloadedExclusions": reloaded_exclusions,
+        "reloadedOverview": reloaded_overview,
+        "settingsFile": settings_file,
+        "exclusionsFile": exclusions_file,
     });
     normalise(&mut output, &root_str, &src_str);
     println!("{}", serde_json::to_string(&output).unwrap());

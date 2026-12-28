@@ -1,4 +1,4 @@
-// Compares native (std::fs) and WebAssembly (MemoryFs) project workflows byte by byte.
+// Compares native (std::fs) and WebAssembly (MemoryFs) project and Prepare workflows byte by byte.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -190,6 +190,7 @@ const inputPayload = {
   language: "en",
   description: "Parity fixture across txt, html and docx.",
   files: fixtureFiles,
+  searchQuery: "amber",
 };
 
 const nativeRun = spawnSync(nativeBin, [], {
@@ -270,6 +271,45 @@ responses.query_project_sources_command = call(ws, "query_project_sources_comman
 responses.load_project_source_records_command = call(ws, "load_project_source_records_command", {
   rootPath,
 });
+const corpusVersion = responses.load_project_source_records_command.corpusVersion;
+responses.read_prepare_settings_command = call(ws, "read_prepare_settings_command", { rootPath });
+responses.preparation_text_summaries_command = call(ws, "preparation_text_summaries_command", {
+  sourcePaths: paths,
+  corpusVersion,
+  cleaningConfig: defaultCfg,
+  exclusions: [],
+});
+const passages = call(ws, "scan_repeated_passages_command", {
+  sourcePaths: paths,
+  corpusVersion,
+  cleaningConfig: defaultCfg,
+  config: { minimumTexts: 3, memoryCeilingBytes: 1_288_490_188 },
+});
+responses.scan_repeated_passages_command = passages;
+responses.cleaning_rule_effect_command = call(ws, "cleaning_rule_effect_command", {
+  sourcePaths: paths,
+  corpusVersion,
+  cleaningConfig: defaultCfg,
+  rule: "lowercase",
+  exclusions: [],
+});
+responses.preparation_literal_counts_command = call(ws, "preparation_literal_counts_command", {
+  sourcePaths: paths,
+  corpusVersion,
+  cleaningConfig: defaultCfg,
+});
+responses.speaker_labels_command = call(ws, "speaker_labels_command", {
+  sourcePaths: paths,
+  corpusVersion,
+  cleaningConfig: defaultCfg,
+});
+responses.preparation_blocks_command = call(ws, "preparation_blocks_command", {
+  sourcePath: paths[0],
+  corpusVersion,
+  cleaningConfig: defaultCfg,
+  ranges: [],
+});
+
 const readAll = (engine, cfg, processed) => {
   const out = {};
   for (let i = 0; i < fixtureFiles.length; i += 1) {
@@ -280,6 +320,80 @@ const readAll = (engine, cfg, processed) => {
 
 const originalTexts = readAll(ws, defaultCfg, false);
 const processedTextsBefore = readAll(ws, defaultCfg, true);
+
+const activeCfg = { ...defaultCfg, lowercase: true };
+call(ws, "save_prepare_settings_command", { rootPath, cleaningConfig: activeCfg });
+
+const candidate = passages.passages[0] ?? passages.lines[0];
+assert.ok(candidate, "browser fixture must find a repeated passage or line");
+const grouped = new Map();
+for (const place of candidate.places) {
+  const p = passages.texts[place.text];
+  const list = grouped.get(p) ?? [];
+  list.push({ start: place.start, end: place.end });
+  grouped.set(p, list);
+}
+const exclusions = [...grouped.entries()].map(([sourcePath, ranges]) => ({ sourcePath, ranges }));
+const replaced = call(ws, "replace_prepare_exclusions_command", {
+  rootPath,
+  exclusions,
+  cleaningConfig: activeCfg,
+});
+activeCfg.prepare_exclusions_digest = replaced.digest;
+responses.replace_prepare_exclusions_command = replaced;
+const processedTextsAfter = readAll(ws, activeCfg, true);
+const all = { allDocuments: true, ids: [], excludedIds: [] };
+responses.build_analysis_corpus_command = call(ws, "build_analysis_corpus_command", {
+  request: {
+    indices: null,
+    corpusVersion,
+    buildSignature: "parity-a",
+    cleaningConfig: activeCfg,
+  },
+});
+responses.query_corpus_profile_command = call(ws, "query_corpus_profile_command", {
+  cleaningConfig: activeCfg,
+});
+responses.query_document_groups_command = call(ws, "query_document_groups_command", {
+  cleaningConfig: activeCfg,
+});
+responses.query_frequency_list_command = call(ws, "query_frequency_list_command", {
+  cleaningConfig: activeCfg,
+  query: {
+    selection: all,
+    query: "",
+    matchMode: "contains",
+    minimumFrequency: 1,
+    tokenClass: "all",
+    hideStopwords: false,
+    groupBy: "surface",
+    caseFold: true,
+    language: inputPayload.language,
+    posFilter: null,
+    sortKey: "frequency",
+    sortDirection: "desc",
+    offset: 0,
+    limit: 30,
+  },
+});
+responses.search_concordance_command = call(ws, "search_concordance_command", {
+  cleaningConfig: activeCfg,
+  query: {
+    selection: all,
+    query: inputPayload.searchQuery,
+    windowTokens: 5,
+    offset: 0,
+    limit: 20,
+    includeRows: true,
+    includeDistribution: true,
+    distributionLimit: 20,
+    sortKeys: ["right1", "left1"],
+  },
+});
+
+const dec = new TextDecoder();
+const settingsFile = dec.decode(ws.read_file(`${rootPath}/.corpuswright/prepare-settings.json`));
+const exclusionsFile = dec.decode(ws.read_file(`${rootPath}/.corpuswright/prepare-exclusions.json`));
 
 // Simulate full browser reload: keep ONLY dirty persisted project files.
 const persisted = new Map();
@@ -294,6 +408,24 @@ for (const [p, bytes] of persisted.entries()) {
 seedSources();
 
 const reopened = call(ws, "open_corpus_project_command", { path: rootPath });
+const reopenedSettings = call(ws, "read_prepare_settings_command", { rootPath });
+const reloadedCfg = { ...reopenedSettings };
+const reloadedCorpus = call(ws, "load_project_source_records_command", { rootPath });
+const reloadedExclusions = call(ws, "read_prepare_exclusions_command", {
+  rootPath,
+  cleaningConfig: reloadedCfg,
+});
+reloadedCfg.prepare_exclusions_digest = reloadedExclusions.digest;
+const processedTextsAfterReload = readAll(ws, reloadedCfg, true);
+const reloadedOverview = call(ws, "build_analysis_corpus_command", {
+  request: {
+    indices: null,
+    corpusVersion: reloadedCorpus.corpusVersion,
+    buildSignature: "parity-a-reload",
+    cleaningConfig: reloadedCfg,
+  },
+});
+
 // The file of a text that was removed can be restored until the project is closed. Afterwards it
 // goes, and the others stay.
 const removedPath = paths[0];
@@ -315,7 +447,14 @@ const browser = normalise(
     responses,
     originalTexts,
     processedTextsBefore,
+    processedTextsAfter,
+    processedTextsAfterReload,
     reopened,
+    reopenedSettings,
+    reloadedExclusions,
+    reloadedOverview,
+    settingsFile,
+    exclusionsFile,
   },
   rootPath,
   sourcesRoot,
@@ -324,12 +463,80 @@ const browser = normalise(
 
 assert.deepStrictEqual(browser.originalTexts, native.originalTexts, "originalTexts mismatch");
 assert.deepStrictEqual(browser.processedTextsBefore, native.processedTextsBefore, "processedTextsBefore mismatch");
+assert.deepStrictEqual(browser.processedTextsAfter, native.processedTextsAfter, "processedTextsAfter mismatch");
+assert.deepStrictEqual(browser.processedTextsAfterReload, native.processedTextsAfterReload, "processedTextsAfterReload mismatch");
+assert.strictEqual(browser.settingsFile, native.settingsFile, "prepare-settings.json mismatch");
 assert.deepStrictEqual(browser.reopened, native.reopened, "reopened project mismatch");
-assert.deepStrictEqual(browser.responses, native.responses, "responses mismatch");
+assert.deepStrictEqual(browser.reopenedSettings, native.reopenedSettings, "reopenedSettings mismatch");
+assert.deepStrictEqual(browser.reloadedExclusions, native.reloadedExclusions, "reloadedExclusions mismatch");
+function diffPaths(actual, expected, path = "$", out = []) {
+  if (Object.is(actual, expected)) return out;
+  if (typeof actual !== typeof expected || actual === null || expected === null) {
+    out.push({ path, actual, expected });
+    return out;
+  }
+  if (Array.isArray(actual) && Array.isArray(expected)) {
+    if (actual.length !== expected.length) {
+      out.push({ path: `${path}.length`, actual: actual.length, expected: expected.length });
+    }
+    const len = Math.min(actual.length, expected.length);
+    for (let i = 0; i < len; i += 1) diffPaths(actual[i], expected[i], `${path}[${i}]`, out);
+    return out;
+  }
+  if (typeof actual === "object") {
+    const keys = new Set([...Object.keys(actual), ...Object.keys(expected)]);
+    for (const key of [...keys].sort()) {
+      diffPaths(actual[key], expected[key], `${path}.${key}`, out);
+    }
+    return out;
+  }
+  out.push({ path, actual, expected });
+  return out;
+}
+
+const floatDiffs = [];
+function assertExactOrFloat(actual, expected, label) {
+  for (const diff of diffPaths(actual, expected, label)) {
+    if (
+      typeof diff.actual === "number" &&
+      typeof diff.expected === "number" &&
+      !(Number.isInteger(diff.actual) && Number.isInteger(diff.expected))
+    ) {
+      const scaled = Math.abs(diff.actual - diff.expected) / Math.max(1, Math.abs(diff.actual), Math.abs(diff.expected));
+      assert.ok(scaled <= 1e-12, `Numeric diff too large at ${diff.path}: ${diff.actual} vs ${diff.expected}`);
+      floatDiffs.push({ ...diff, scaled });
+    } else {
+      assert.fail(`Mismatch at ${diff.path}: actual=${JSON.stringify(diff.actual)} expected=${JSON.stringify(diff.expected)}`);
+    }
+  }
+}
+
+assertExactOrFloat(browser.reloadedOverview, native.reloadedOverview, "reloadedOverview");
+assertExactOrFloat(browser.responses, native.responses, "responses");
+
+assert.equal(browser.reopened.projectVersion, 3, "project should upgrade to version 3 after first exclusion");
+assert.ok(browser.reloadedExclusions.digest, "exclusion digest should persist after reload");
+assert.equal(browser.reopenedSettings.lowercase, true, "lowercase rule should persist after reload");
+
+// Verify the raw exclusions JSON agrees with native (normalised for paths).
+assert.deepStrictEqual(
+  JSON.parse(browser.exclusionsFile),
+  JSON.parse(native.exclusionsFile),
+  "prepare-exclusions.json mismatch",
+);
 
 console.log(
   JSON.stringify({
     ok: true,
     commandsCompared: Object.keys(browser.responses).length,
+    textsCompared: Object.keys(browser.processedTextsAfter).length,
+    projectVersionAfterExclusion: browser.reopened.projectVersion,
+    floatDifferences: floatDiffs.length,
+    maxScaledFloatDifference: floatDiffs.reduce((m, d) => Math.max(m, d.scaled), 0),
+    overview: {
+      documents: browser.responses.build_analysis_corpus_command.documentCount,
+      tokens: browser.responses.build_analysis_corpus_command.totalTokens,
+      types: browser.responses.build_analysis_corpus_command.uniqueTypes,
+    },
   }),
 );

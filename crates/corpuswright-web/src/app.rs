@@ -1,6 +1,13 @@
 //! Project and Prepare workspace runtime shared by native parity fixtures and WebAssembly.
 
 use crate::{Workspace, argument, value};
+use corpuswright_core::analysis::commands::{
+    AnalysisBuildEnvironment, AnalysisBuildRequest, checked_corpus, concordance_document,
+};
+use corpuswright_core::analysis::{
+    AnalysisCorpus, ConcordanceDocument, CorpusOverviewContext, build_analysis_corpus_in_steps,
+    resolve_analysis_input,
+};
 use corpuswright_core::corpus::DocumentRecord;
 use corpuswright_core::corpus::preview::{
     PreviewOptions, preview_file_with_config, preview_files_with_config, preview_processed_files,
@@ -8,38 +15,103 @@ use corpuswright_core::corpus::preview::{
 use corpuswright_core::corpus::search::search_corpus;
 use corpuswright_core::corpus::word_count::count_words_for_record;
 use corpuswright_core::preparation::cleaning::CleaningConfig;
-use corpuswright_core::project::exclusions::bind_project_preparation;
+use corpuswright_core::preparation::inspection::{
+    PreparationExclusions, PreparationLineRange, cleaning_rule_effect, preparation_blocks,
+    preparation_text_summaries,
+};
+use corpuswright_core::preparation::literals::preparation_literal_counts;
+use corpuswright_core::preparation::repeated_passages::{
+    PassageScanConfig, scan_repeated_passages_in_steps,
+};
+use corpuswright_core::preparation::settings_file::read_settings_file;
+use corpuswright_core::preparation::speaker_labels::{
+    speaker_label_places, speaker_labels_of_texts, written_speaker_labels,
+};
+use corpuswright_core::project::exclusions::{
+    PreparationDecisionChange, bind_project_preparation, read_prepare_exclusions,
+    update_prepare_exclusions,
+};
 use corpuswright_core::project::intake::inspect_project_intake;
 use corpuswright_core::project::manifest::{
     ProjectSourceInventoryState, confirm_project_source_files_import,
     confirm_project_source_folder_import, create_corpus_project, fast_import_project_source_files,
     fast_import_project_source_folder, initialise_folder_as_corpus_project,
-    load_project_source_records, open_corpus_project,
-    query_project_source_selection_action_summary, query_project_sources,
-    review_project_source_files_import, review_project_source_folder_import,
-    upgrade_project_language, validated_project_root,
+    load_project_source_records, load_repeated_artifact_decisions, open_corpus_project,
+    project_language_for_root, query_project_source_selection_action_summary,
+    query_project_sources, review_project_source_files_import, review_project_source_folder_import,
+    save_repeated_artifact_decisions, upgrade_project_language, validated_project_root,
 };
+use corpuswright_core::project::settings::{read_prepare_settings, save_prepare_settings};
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceKind, ProjectSourcePreviewItem, ProjectSourcePreviewViewport,
     ProjectSourceQuery, ProjectSourceSelectionDescriptor, ProjectSourceStatus,
 };
 use corpuswright_core::project::suspension::SuspendedProjectSources;
 use corpuswright_core::sources::cache::{
-    DocumentTextMode, ExtractionCache, document_text_for_record,
+    DocumentText, DocumentTextMode, ExtractionCache, document_text_for_record,
 };
+use corpuswright_core::support::steps::Steps;
+use corpuswright_core::{ProjectLanguage, resolve_effective_document_languages};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+enum AnalysisBuildStateKind {
+    NotBuilt,
+    Ready,
+    Stale,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct EmittedEvent {
     pub event: String,
     pub payload: Value,
 }
+
+/// How far each work has gone. Only the last word counts: nobody can read the ones between.
+#[derive(Clone, Default)]
+struct ProgressBoard(Rc<RefCell<BTreeMap<&'static str, Value>>>);
+
+impl ProgressBoard {
+    fn write(&self, event: &'static str, payload: impl Serialize) {
+        if let Ok(payload) = serde_json::to_value(payload) {
+            self.0.borrow_mut().insert(event, payload);
+        }
+    }
+
+    fn take(&self) -> impl Iterator<Item = EmittedEvent> {
+        std::mem::take(&mut *self.0.borrow_mut())
+            .into_iter()
+            .map(|(event, payload)| EmittedEvent {
+                event: event.to_string(),
+                payload,
+            })
+    }
+}
+
+/// What work leaves when it ends. Until then nothing of the workspace has changed.
+enum Finished {
+    Answer(Value),
+    Analysis(Box<BuiltAnalysis>),
+}
+
+struct BuiltAnalysis {
+    language: ProjectLanguage,
+    corpus: AnalysisCorpus,
+    documents: Vec<ConcordanceDocument>,
+    corpus_version: u64,
+    preparation_cache: ExtractionCache,
+}
+
+type Work = Steps<Result<Finished, String>>;
 
 pub struct AppWorkspace {
     inventory: ProjectSourceInventoryState,
@@ -49,7 +121,10 @@ pub struct AppWorkspace {
     corpus_root: Option<PathBuf>,
     corpus_version: u64,
     analysis: Workspace,
+    analysis_state: AnalysisBuildStateKind,
+    analysis_preparation_cache: Option<ExtractionCache>,
     events: Vec<EmittedEvent>,
+    progress: ProgressBoard,
 }
 
 impl Default for AppWorkspace {
@@ -68,12 +143,17 @@ impl AppWorkspace {
             corpus_root: None,
             corpus_version: 0,
             analysis: Workspace::new("en").expect("english language is valid"),
+            analysis_state: AnalysisBuildStateKind::NotBuilt,
+            analysis_preparation_cache: None,
             events: Vec::new(),
+            progress: ProgressBoard::default(),
         }
     }
 
     pub fn take_events(&mut self) -> Vec<EmittedEvent> {
-        std::mem::take(&mut self.events)
+        let mut events = std::mem::take(&mut self.events);
+        events.extend(self.progress.take());
+        events
     }
 
     pub fn read_document_text(
@@ -96,6 +176,56 @@ impl AppWorkspace {
             .map(|doc| doc.text)
     }
 
+    fn accept(&mut self, finished: Finished) -> Result<Value, String> {
+        match finished {
+            Finished::Answer(answer) => Ok(answer),
+            Finished::Analysis(built) => {
+                let overview = value(built.corpus.overview())?;
+                self.clear_analysis();
+                self.analysis.set_built_analysis(
+                    built.language,
+                    built.corpus,
+                    built.documents,
+                    built.corpus_version,
+                );
+                self.analysis_preparation_cache = Some(built.preparation_cache);
+                self.analysis_state = AnalysisBuildStateKind::Ready;
+                Ok(overview)
+            }
+        }
+    }
+
+    /// Do the work of a command to its end.
+    fn work_at_once(&mut self, mut work: Work) -> Result<Value, String> {
+        loop {
+            if let Some(finished) = work.step() {
+                return self.accept(finished?);
+            }
+        }
+    }
+
+    fn scan_work(&self, args: &Value) -> Result<Work, String> {
+        let records = self.preparation_records(args)?;
+        let config: PassageScanConfig = argument(args, "config")?;
+        let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+        let cache = self.cache.clone();
+        let board = self.progress.clone();
+        Ok(Steps::new(async move {
+            let report = scan_repeated_passages_in_steps(
+                &records,
+                &config,
+                &cleaning_config,
+                Some(&cache),
+                |progress| board.write("repeated-passage-scan-progress", progress),
+            )
+            .await
+            .map_err(|error| {
+                serde_json::to_string(&error).unwrap_or_else(|_| format!("{error:?}"))
+            })?;
+            value(report).map(Finished::Answer)
+        }))
+    }
+
     fn emit<T: Serialize>(&mut self, event: &str, payload: T) {
         if let Ok(payload) = serde_json::to_value(payload) {
             self.events.push(EmittedEvent {
@@ -107,9 +237,25 @@ impl AppWorkspace {
 
     fn clear_corpus(&mut self) {
         self.suspended.clear();
+        self.clear_analysis();
         self.cache.clear();
         self.records.clear();
         self.corpus_root = None;
+    }
+
+    fn clear_analysis(&mut self) {
+        self.analysis.clear_analysis();
+        self.analysis_state = AnalysisBuildStateKind::NotBuilt;
+        self.analysis_preparation_cache = None;
+    }
+
+    fn mark_analysis_stale(&mut self) {
+        let was_built = self.analysis.analysis_corpus().is_some()
+            || self.analysis_state == AnalysisBuildStateKind::Stale;
+        self.clear_analysis();
+        if was_built {
+            self.analysis_state = AnalysisBuildStateKind::Stale;
+        }
     }
 
     fn check_corpus_version(&self, corpus_version: u64) -> Result<(), String> {
@@ -211,6 +357,176 @@ impl AppWorkspace {
             self.check_corpus_version(corpus_version)?;
             Ok(self.records.clone())
         }
+    }
+
+    /// The build of the analysis. The one before it stays in use until this one ends.
+    fn analysis_work(&self, request: AnalysisBuildRequest, built_at: &str) -> Result<Work, String> {
+        let records = match request.indices {
+            Some(ref indices) => self.records_for_indices(indices, request.corpus_version)?,
+            None => {
+                self.check_corpus_version(request.corpus_version)?;
+                self.records.clone()
+            }
+        };
+        if records.is_empty() {
+            return Err("No text is available for analysis.".to_string());
+        }
+        let project_root = self.corpus_root.clone();
+
+        let overview_context = if let Some(root) = project_root.as_deref() {
+            let summary = self.inventory.summary(root)?;
+            CorpusOverviewContext {
+                sources_in_project: Some(summary.total_count),
+                sources_with_warnings: Some(summary.warning_count),
+                failed_sources: summary.status_counts.failed,
+                config_version: None,
+                metadata_attached: false,
+            }
+        } else {
+            CorpusOverviewContext {
+                sources_in_project: Some(records.len()),
+                sources_with_warnings: None,
+                failed_sources: 0,
+                config_version: None,
+                metadata_attached: false,
+            }
+        };
+
+        let language = match project_root.as_deref() {
+            Some(root) => project_language_for_root(root)?,
+            None => corpuswright_core::ProjectLanguage::En,
+        };
+        let language_overrides = if project_root.is_some() {
+            resolve_effective_document_languages(language, &records)
+        } else {
+            HashMap::new()
+        };
+
+        let preparation_cache = self.cache.for_preparation(&request.cleaning_config)?;
+        let cleaning_config = request.cleaning_config;
+        let corpus_version = request.corpus_version;
+        let options = AnalysisBuildEnvironment {
+            built_at: built_at.to_string(),
+            overview_context,
+            udpipe_model_dir: None,
+            language_overrides,
+            annotation_cache_root: None,
+        }
+        .options(request.build_signature, &cleaning_config);
+        let board = self.progress.clone();
+
+        Ok(Steps::new(async move {
+            let resolve = |record: &DocumentRecord| {
+                let text = |record: &DocumentRecord, cleaning: &CleaningConfig, mode| {
+                    document_text_for_record(record, cleaning, mode, Some(&preparation_cache))
+                        .map(DocumentText::into_analysis_text)
+                };
+                resolve_analysis_input(
+                    record,
+                    &cleaning_config,
+                    |record, cleaning| text(record, cleaning, DocumentTextMode::Processed),
+                    |record, cleaning| text(record, cleaning, DocumentTextMode::Original),
+                )
+            };
+            // The texts are prepared once, for the counts and for the concordance.
+            let mut prepared = HashMap::with_capacity(records.len());
+            let corpus = build_analysis_corpus_in_steps(
+                &records,
+                options,
+                |record| {
+                    let resolution = resolve(record);
+                    prepared.insert(
+                        record.source_path.to_string_lossy().into_owned(),
+                        resolution.clone(),
+                    );
+                    Ok(resolution)
+                },
+                |progress| board.write("analysis-build-progress", progress),
+            )
+            .await
+            .map_err(|error| error.to_string())?;
+            if corpus.document_count() == 0 {
+                return Err("No usable text is available for analysis.".to_string());
+            }
+            let by_path: HashMap<_, _> = records
+                .iter()
+                .map(|record| (record.source_path.to_string_lossy(), record))
+                .collect();
+            let documents = corpus
+                .document_summaries()
+                .map(|summary| {
+                    let record = by_path.get(summary.source_path.as_str())?;
+                    let resolution = prepared.remove(&summary.source_path)?;
+                    concordance_document(record, summary.id, resolution)
+                })
+                .collect::<Option<Vec<_>>>()
+                .ok_or("A text is missing from the corpus.")?;
+            Ok(Finished::Analysis(Box::new(BuiltAnalysis {
+                language,
+                corpus,
+                documents,
+                corpus_version,
+                preparation_cache: preparation_cache.clone(),
+            })))
+        }))
+    }
+
+    fn analysis_build_status(&self, cleaning_config: &CleaningConfig) -> Value {
+        if let Some(cache) = &self.analysis_preparation_cache
+            && let Err(error) = cache.validate_preparation_digest(cleaning_config)
+        {
+            return json!({
+                "state": AnalysisBuildStateKind::Stale,
+                "progress": null,
+                "error": error,
+                "overview": null,
+            });
+        }
+        let stale = self
+            .analysis
+            .analysis_corpus()
+            .is_some_and(|corpus| corpus.is_stale_for_cleaning_config(cleaning_config));
+        json!({
+            "state": if stale { AnalysisBuildStateKind::Stale } else { self.analysis_state },
+            "progress": null,
+            "error": null,
+            "overview": (!stale)
+                .then(|| self.analysis.analysis_corpus().map(AnalysisCorpus::overview))
+                .flatten(),
+        })
+    }
+
+    fn update_exclusions(
+        &mut self,
+        root_path: &str,
+        decisions: PreparationDecisionChange,
+        cleaning_config: &CleaningConfig,
+    ) -> Result<Value, String> {
+        let mut changed = false;
+        let result = update_prepare_exclusions(
+            root_path,
+            decisions,
+            cleaning_config,
+            &self.cache,
+            |root, records, cache| bind_project_preparation(root, records, cache, None),
+            || {
+                changed = true;
+            },
+        )?;
+        if changed {
+            self.mark_analysis_stale();
+        }
+        if result.changed {
+            self.emit(
+                "prepare-exclusions-changed",
+                json!({
+                    "rootPath": result.root_path,
+                    "digest": result.digest,
+                    "projectVersion": result.project_version,
+                }),
+            );
+        }
+        value(result.report)
     }
 
     pub fn command(&mut self, name: &str, args: &Value, built_at: &str) -> Result<Value, String> {
@@ -326,8 +642,73 @@ impl AppWorkspace {
                 argument(args, "session")?,
                 &self.inventory,
             )?),
+            "read_prepare_settings_command" => value(read_prepare_settings(&argument::<String>(
+                args, "rootPath",
+            )?)?),
+            "read_config_file_command" => value(read_settings_file(Path::new(
+                &argument::<String>(args, "path")?,
+            ))?),
+            "save_prepare_settings_command" => {
+                save_prepare_settings(
+                    &argument::<String>(args, "rootPath")?,
+                    argument(args, "cleaningConfig")?,
+                )?;
+                Ok(Value::Null)
+            }
+            "load_repeated_artifact_decisions_command" => value(load_repeated_artifact_decisions(
+                &argument::<String>(args, "rootPath")?,
+            )?),
+            "save_repeated_artifact_decisions_command" => {
+                save_repeated_artifact_decisions(
+                    &argument::<String>(args, "rootPath")?,
+                    &argument::<String>(args, "content")?,
+                    &argument::<String>(args, "expectedContent")?,
+                )?;
+                Ok(Value::Null)
+            }
+            "read_prepare_exclusions_command" => {
+                let root_path: String = argument(args, "rootPath")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let report = read_prepare_exclusions(
+                    &root_path,
+                    &cleaning_config,
+                    &self.cache,
+                    |root, records, cache| bind_project_preparation(root, records, cache, None),
+                )?;
+                value(report)
+            }
+            "replace_prepare_exclusions_command" => {
+                let root_path: String = argument(args, "rootPath")?;
+                let exclusions: Vec<PreparationExclusions> = argument(args, "exclusions")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                self.update_exclusions(
+                    &root_path,
+                    PreparationDecisionChange::Lines(exclusions),
+                    &cleaning_config,
+                )
+            }
+            "clear_prepare_exclusions_command" => {
+                let root_path: String = argument(args, "rootPath")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                self.update_exclusions(
+                    &root_path,
+                    PreparationDecisionChange::NoLines,
+                    &cleaning_config,
+                )
+            }
+            "replace_speaker_labels_command" => {
+                let root_path: String = argument(args, "rootPath")?;
+                let labels = argument(args, "labels")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                self.update_exclusions(
+                    &root_path,
+                    PreparationDecisionChange::Labels(labels),
+                    &cleaning_config,
+                )
+            }
             "load_project_source_records_command" => {
                 let root_path: String = argument(args, "rootPath")?;
+                self.clear_analysis();
                 self.cache.clear();
                 let report = match load_project_source_records(&root_path) {
                     Ok(report) => report,
@@ -357,6 +738,101 @@ impl AppWorkspace {
             "clear_corpus_command" => {
                 self.clear_corpus();
                 Ok(Value::Null)
+            }
+            "preparation_text_summaries_command" => {
+                let records = self.preparation_records(args)?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let exclusions: Vec<PreparationExclusions> = argument(args, "exclusions")?;
+                value(preparation_text_summaries(
+                    &records,
+                    &cleaning_config,
+                    &exclusions,
+                    Some(&self.cache),
+                )?)
+            }
+            "preparation_blocks_command" => {
+                let source_path: PathBuf = argument(args, "sourcePath")?;
+                let corpus_version: u64 = argument(args, "corpusVersion")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let ranges: Vec<PreparationLineRange> = argument(args, "ranges")?;
+                let records = self.records_for_paths(&[source_path], corpus_version)?;
+                let record = records
+                    .first()
+                    .ok_or_else(|| "Text is not in the current corpus.".to_string())?;
+                value(preparation_blocks(
+                    record,
+                    &cleaning_config,
+                    &ranges,
+                    Some(&self.cache),
+                )?)
+            }
+            "cleaning_rule_effect_command" => {
+                let records = self.preparation_records(args)?;
+                let rule = argument(args, "rule")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let exclusions: Vec<PreparationExclusions> = argument(args, "exclusions")?;
+                value(cleaning_rule_effect(
+                    &records,
+                    &cleaning_config,
+                    rule,
+                    &exclusions,
+                    Some(&self.cache),
+                )?)
+            }
+            "scan_repeated_passages_command" => {
+                let work = self.scan_work(args)?;
+                self.work_at_once(work)
+            }
+            "preparation_literal_counts_command" => {
+                let source_paths: Vec<PathBuf> = argument(args, "sourcePaths")?;
+                let corpus_version: u64 = argument(args, "corpusVersion")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let records = self.records_for_paths(&source_paths, corpus_version)?;
+                value(preparation_literal_counts(
+                    &records,
+                    &cleaning_config,
+                    Some(&self.cache),
+                )?)
+            }
+            "speaker_labels_command" => {
+                let source_paths: Vec<PathBuf> = argument(args, "sourcePaths")?;
+                let corpus_version: u64 = argument(args, "corpusVersion")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let records = self.records_for_paths(&source_paths, corpus_version)?;
+                value(speaker_labels_of_texts(
+                    &records,
+                    &cleaning_config,
+                    Some(&self.cache),
+                )?)
+            }
+            "speaker_label_places_command" => {
+                let source_path: PathBuf = argument(args, "sourcePath")?;
+                let corpus_version: u64 = argument(args, "corpusVersion")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let records = self.records_for_paths(&[source_path], corpus_version)?;
+                let record = records
+                    .first()
+                    .ok_or_else(|| "Text is not in the current corpus.".to_string())?;
+                value(speaker_label_places(
+                    record,
+                    &cleaning_config,
+                    Some(&self.cache),
+                )?)
+            }
+            "written_speaker_labels_command" => {
+                let source_paths: Vec<PathBuf> = argument(args, "sourcePaths")?;
+                let source_path: PathBuf = argument(args, "sourcePath")?;
+                let written: String = argument(args, "written")?;
+                let corpus_version: u64 = argument(args, "corpusVersion")?;
+                let cleaning_config: CleaningConfig = argument(args, "cleaningConfig")?;
+                let records = self.records_for_paths(&source_paths, corpus_version)?;
+                value(written_speaker_labels(
+                    &records,
+                    &source_path,
+                    &written,
+                    &cleaning_config,
+                    Some(&self.cache),
+                )?)
             }
             "preview_files_command" => {
                 let indices: Vec<usize> = argument(args, "indices")?;
@@ -580,7 +1056,37 @@ impl AppWorkspace {
                     "totalCount": total_count,
                 }))
             }
-            _ => self.analysis.command(name, args, built_at),
+            "build_analysis_corpus_command" => {
+                let work = self.analysis_work(argument(args, "request")?, built_at)?;
+                self.work_at_once(work)
+            }
+            "get_analysis_build_status_command" => {
+                let config: CleaningConfig = argument(args, "cleaningConfig")?;
+                Ok(self.analysis_build_status(&config))
+            }
+            _ => {
+                if !matches!(
+                    name,
+                    "parse_ngrams_input_command"
+                        | "cancel_concordance_command"
+                        | "cancel_ngrams_command"
+                        | "cancel_keyness_command"
+                        | "step_keyness"
+                        | "step_keyness_chance"
+                ) && let Some(config_value) = args.get("cleaningConfig")
+                {
+                    let config: CleaningConfig = serde_json::from_value(config_value.clone())
+                        .map_err(|error| format!("cleaningConfig: {error}"))?;
+                    if let Some(cache) = &self.analysis_preparation_cache {
+                        cache.validate_preparation_digest(&config)?;
+                    }
+                    if self.analysis_state == AnalysisBuildStateKind::Stale {
+                        return Err("The analysis corpus is stale because processing settings changed. Rebuild it before querying.".into());
+                    }
+                    checked_corpus(self.analysis.analysis_corpus(), &config)?;
+                }
+                self.analysis.command(name, args, built_at)
+            }
         }
     }
 }
