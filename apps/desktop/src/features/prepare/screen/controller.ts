@@ -278,9 +278,14 @@ export function initPreparation() {
   }
 
   let labelScan = 0;
+  /** The labels of all the texts are being read. */
+  let allLabels = false;
   /** Reads the speaker labels of some texts, or of all of them. */
   async function readLabels(paths?: string[]) {
     const id = ++labelScan;
+    // Some texts asked for while all are read do not take the place of the others.
+    if (!paths) allLabels = true;
+    else if (allLabels) paths = undefined;
     const owner = session;
     await owner.settle();
     const current = () => id === labelScan && owner === session && owner.current;
@@ -290,6 +295,7 @@ export function initPreparation() {
     try { answer = asked.length ? await owner.speakerLabels(asked) : []; }
     catch (error) { if (current()) throw error; return; }
     if (!current()) return;
+    if (!paths) allLabels = false;
     speakers.load(answer, asked);
     render();
     await showLabels();
