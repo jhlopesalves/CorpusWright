@@ -1,0 +1,29 @@
+schema = 1
+base = "525a1c46d78b9fbe05ce141498cffcb96d3a7f1b"
+frozen_test = "884c59f09169cd6f160563113abd55cfbedbb241"
+method = "Rule f alone, unchanged: max(original chi-square likelihood-ratio p, Welch-Satterthwaite jackknife log-rate p), BH at 0.01 over the original eligible family, unavailable p=1, guard direction after BH. Words occurring in only one group have no mark; counts remain visible."
+minimum_smaller_texts = 20
+sizes = [20, 40, 80, 160, 320, 800]
+ratios = [1, 2, 4, 8]
+corpora = ["plos-scholarly", "brazil-federal-laws", "portuguese-wikipedia", "french-wikipedia"]
+design = "Disjoint whole texts sampled without replacement from one eligible source subcorpus with >= size*(1+ratio) texts. Alternate eligible source subcorpora in name order; randomly allocate the smaller group and the larger group. Eligibility and allocation do not depend on word counts or outcomes."
+reuse = "Reuse all already recorded ratio-1 cells in PLOS, federal laws and Portuguese Wikipedia, taking f alone. No new draws at those cells. Other cells exist only where the source subcorpus has enough texts."
+source = "Retain the same pinned PLOS, federal laws and Portuguese Wikipedia corpora and processing as in the accepted report. French Wikipedia, never opened for the study, prepared by the corresponding Portuguese Wikipedia source protocol, with source version, selected files and hashes recorded before token loading."
+null_draws = 3000
+power_draws = 300
+power_extension_draws = 1000
+plant_ratio = 4.0
+draw_seed_base = 2026122801
+plant_seed_base = 202612280200000
+timing_seed_base = 2026122803
+draw_seeds = "Each corpus and size-ratio cell gets its own deterministic seed from draw_seed_base plus 1000*corpus_index + 10*size_index + ratio_index, indices follow the arrays above, zero based. Plant seeds are plant_seed_base + 100000*cell_index + draw index; same group allocations and planting seed for null and power, extended without changing original draws. Timing-only allocations use timing_seed_base and are excluded from inference."
+family_limit = 0.02
+wilson_upper_limit = 0.03
+power_floor = 0.05
+power_interval = "Whole comparison percentile bootstrap, 10000 resamples; initial 300; extend once to 1000 if interval includes 0.05. Report total recovery and 20–49, 50–199, 200+ frequency bands; denominator all planted types, even if ineligible afterwards."
+null_decision = "Each measured corpus at a size and ratio must have false-mark comparisons <= 2% and Wilson upper < 3%."
+power_decision = "Fail a size and ratio on power if recovery is below 5% in at least two corpora, counting an interval still including 5% after extension as not demonstrating the floor. Do not pool corpora."
+ratio_decision = "Select the largest of 8, 4, 2 and 1 for which every measured size passes and all smaller ratios pass. If no ratio passes, no word is marked."
+size_decision = "If 800 fails and smaller sizes pass, cap size at 320. Failure at any other size lowers permitted ratio, not the size. Intermediate sizes and ratios accepted only when both neighbours pass. No further candidate and no criterion change after results."
+timing = "Before inferential runs, time ten draws of slowest feasible cells, using separate timing seeds and discard inferential outcomes. Measure null and planted execution and estimate total workload with available worker capacity. If the projected full run exceeds 12 wall-clock hours, stop and report the estimate; do not start the full runs. No reduction of draws without new approval."
+publication = "Local validation branch only. No publication or push. All reader-facing wording for approval."
