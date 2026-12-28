@@ -6,6 +6,7 @@
 //! same frequency and against the mean when the occurrences are placed at random among the tokens.
 
 use super::build::{AnalysisBuildError, AnalysisDocument};
+use crate::support::steps::{Pace, on_many_threads};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -39,10 +40,11 @@ struct DocumentLength {
 }
 
 /// Computes the references of each frequency, which must be in ascending order without repeats.
-pub(super) fn dispersion_references(
+pub(super) async fn dispersion_references<P: Pace>(
     frequencies: Vec<u64>,
     documents: &[AnalysisDocument],
     cancel: &AtomicBool,
+    pace: &P,
 ) -> Result<Vec<DispersionReference>, AnalysisBuildError> {
     let lengths = document_lengths(
         documents
@@ -50,19 +52,25 @@ pub(super) fn dispersion_references(
             .map(|document| document.summary.token_count),
     );
     let total_tokens = total_tokens(&lengths);
-    frequencies
-        .into_par_iter()
-        .map(|frequency| {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(AnalysisBuildError::Cancelled);
-            }
-            Ok(DispersionReference {
-                frequency,
-                lowest_dispersion: lowest_dispersion(frequency, &lengths, total_tokens),
-                random_dispersion: random_dispersion(frequency, &lengths, total_tokens),
-            })
+    let reference = |frequency| {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(AnalysisBuildError::Cancelled);
+        }
+        Ok(DispersionReference {
+            frequency,
+            lowest_dispersion: lowest_dispersion(frequency, &lengths, total_tokens),
+            random_dispersion: random_dispersion(frequency, &lengths, total_tokens),
         })
-        .collect()
+    };
+    if on_many_threads::<P>() {
+        return frequencies.into_par_iter().map(reference).collect();
+    }
+    let mut references = Vec::with_capacity(frequencies.len());
+    for frequency in frequencies {
+        pace.pause().await;
+        references.push(reference(frequency)?);
+    }
+    Ok(references)
 }
 
 /// Finds the reference of a frequency that occurs in the corpus.

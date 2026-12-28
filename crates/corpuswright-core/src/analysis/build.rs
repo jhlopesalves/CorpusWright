@@ -19,6 +19,7 @@ use super::overview::{
 use crate::annotation::LemmaTable;
 use crate::corpus::{DocumentRecord, DocumentType};
 use crate::preparation::cleaning::CleaningConfig;
+use crate::support::steps::{AtOnce, InSteps, Pace, complete, on_many_threads};
 use crate::text::language::detect_and_resolve;
 use crate::text::tokenisation::TokenizationConfig;
 use rayon::prelude::*;
@@ -314,6 +315,30 @@ where
         .map(|product| product.corpus)
 }
 
+/// The same index in steps, one text after another.
+pub async fn build_analysis_corpus_in_steps<TextLoader, Progress>(
+    records: &[DocumentRecord],
+    options: AnalysisBuildOptions,
+    load_text: TextLoader,
+    report_progress: Progress,
+) -> Result<AnalysisCorpus, AnalysisBuildError>
+where
+    TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
+    Progress: FnMut(AnalysisBuildProgress),
+{
+    build(
+        records,
+        options,
+        &AtomicBool::new(false),
+        load_text,
+        report_progress,
+        false,
+        &InSteps,
+    )
+    .await
+    .map(|product| product.corpus)
+}
+
 pub(crate) fn compare_document_records(
     left: &DocumentRecord,
     right: &DocumentRecord,
@@ -327,9 +352,41 @@ pub(super) fn build_analysis_corpus_with_mapping<TextLoader, Progress>(
     records: &[DocumentRecord],
     options: AnalysisBuildOptions,
     cancel: &AtomicBool,
+    load_text: TextLoader,
+    report_progress: Progress,
+    parallel_map: bool,
+) -> Result<AnalysisBuildProduct, AnalysisBuildError>
+where
+    TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
+    Progress: FnMut(AnalysisBuildProgress),
+{
+    complete(build(
+        records,
+        options,
+        cancel,
+        load_text,
+        report_progress,
+        parallel_map,
+        &AtOnce,
+    ))
+}
+
+async fn checkpoint(cancel: &AtomicBool, pace: &impl Pace) -> Result<(), AnalysisBuildError> {
+    pace.pause().await;
+    if cancel.load(AtomicOrdering::Relaxed) {
+        return Err(AnalysisBuildError::Cancelled);
+    }
+    Ok(())
+}
+
+async fn build<TextLoader, Progress, P: Pace>(
+    records: &[DocumentRecord],
+    options: AnalysisBuildOptions,
+    cancel: &AtomicBool,
     mut load_text: TextLoader,
     mut report_progress: Progress,
     parallel_map: bool,
+    pace: &P,
 ) -> Result<AnalysisBuildProduct, AnalysisBuildError>
 where
     TextLoader: FnMut(&DocumentRecord) -> Result<AnalysisInputResolution, String>,
@@ -373,9 +430,7 @@ where
 
     let mut loaded_inputs = Vec::with_capacity(records.len());
     for (record_index, (original_record_index, record)) in ordered_records.into_iter().enumerate() {
-        if cancel.load(AtomicOrdering::Relaxed) {
-            return Err(AnalysisBuildError::Cancelled);
-        }
+        checkpoint(cancel, pace).await?;
         let resolution = load_text(record).map_err(AnalysisBuildError::Message)?;
         let text = match resolution.provenance {
             AnalysisInputProvenance::Processed => {
@@ -418,14 +473,30 @@ where
         });
     }
 
-    let mapped_inputs = map_loaded_analysis_inputs(
-        loaded_inputs,
-        &language_overrides,
-        cancel,
-        parallel_map,
-        &tokenization,
-        cache_enabled,
-    )?;
+    let map = |input| {
+        map_loaded_analysis_input(
+            input,
+            &language_overrides,
+            cancel,
+            &tokenization,
+            cache_enabled,
+        )
+    };
+    // On one thread each text is mapped when its turn comes to be merged, and otherwise all of
+    // them first.
+    let mapped_inputs = if !on_many_threads::<P>() {
+        Vec::new()
+    } else if parallel_map {
+        std::mem::take(&mut loaded_inputs)
+            .into_par_iter()
+            .map(map)
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        std::mem::take(&mut loaded_inputs)
+            .into_iter()
+            .map(map)
+            .collect::<Result<Vec<_>, _>>()?
+    };
 
     let mut documents = Vec::with_capacity(records.len().saturating_sub(skipped_documents));
     let mut terms = Vec::<AnalysisTerm>::new();
@@ -449,11 +520,13 @@ where
         current_phase: AnalysisBuildPhase::Tokenising,
     });
 
-    for (record_index, input) in mapped_inputs.iter().enumerate() {
-        if cancel.load(AtomicOrdering::Relaxed) {
-            return Err(AnalysisBuildError::Cancelled);
-        }
-        if let MappedAnalysisInput::Ready(mapped_document) = input {
+    let mapped_inputs = mapped_inputs
+        .into_iter()
+        .map(Ok)
+        .chain(loaded_inputs.into_iter().map(map));
+    for (record_index, input) in mapped_inputs.enumerate() {
+        checkpoint(cancel, pace).await?;
+        if let MappedAnalysisInput::Ready(mapped_document) = &input? {
             let document_id = u32::try_from(documents.len()).map_err(|_| {
                 AnalysisBuildError::Message(
                     "Analysis contains more than u32::MAX documents.".to_string(),
@@ -541,9 +614,9 @@ where
         types_seen: terms.len(),
         current_phase: AnalysisBuildPhase::ComputingDispersion,
     });
-    for term in &mut terms {
-        if cancel.load(AtomicOrdering::Relaxed) {
-            return Err(AnalysisBuildError::Cancelled);
+    for (index, term) in terms.iter_mut().enumerate() {
+        if index % 1024 == 0 {
+            checkpoint(cancel, pace).await?;
         }
         term.dispersion = compute_dispersion(
             &term.document_counts,
@@ -555,7 +628,8 @@ where
     let mut frequencies = terms.iter().map(|term| term.frequency).collect::<Vec<_>>();
     frequencies.sort_unstable();
     frequencies.dedup();
-    let dispersion_references = dispersion_references(frequencies, &documents, cancel)?;
+    let dispersion_references =
+        dispersion_references(frequencies, &documents, cancel, pace).await?;
 
     report_progress(AnalysisBuildProgress {
         files_done: records.len(),
@@ -587,7 +661,9 @@ where
             document_ends,
             overview_context,
         },
-    );
+        pace,
+    )
+    .await;
 
     let documents_signature = format!("{:x}", documents_hasher.finalize());
     let mut corpus = AnalysisCorpus {
@@ -623,43 +699,6 @@ where
         #[cfg(test)]
         terms,
     })
-}
-
-fn map_loaded_analysis_inputs<'record>(
-    loaded_inputs: Vec<LoadedAnalysisInput<'record>>,
-    language_overrides: &HashMap<usize, String>,
-    cancel: &AtomicBool,
-    parallel_map: bool,
-    tokenization_config: &TokenizationConfig,
-    cache_enabled: bool,
-) -> Result<Vec<MappedAnalysisInput<'record>>, AnalysisBuildError> {
-    if parallel_map {
-        loaded_inputs
-            .into_par_iter()
-            .map(|input| {
-                map_loaded_analysis_input(
-                    input,
-                    language_overrides,
-                    cancel,
-                    tokenization_config,
-                    cache_enabled,
-                )
-            })
-            .collect()
-    } else {
-        loaded_inputs
-            .into_iter()
-            .map(|input| {
-                map_loaded_analysis_input(
-                    input,
-                    language_overrides,
-                    cancel,
-                    tokenization_config,
-                    cache_enabled,
-                )
-            })
-            .collect()
-    }
 }
 
 fn map_loaded_analysis_input<'record>(

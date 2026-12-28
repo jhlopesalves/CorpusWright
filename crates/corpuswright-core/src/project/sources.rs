@@ -7,6 +7,7 @@ use crate::corpus::preview::FilePreview;
 use crate::preparation::cleaning::{PdfOcrQuality, PdfTextSource};
 use crate::sources::pdf::audit::{PdfAuditQuality, PdfAuditSuggestedProfile, audit_pdf_files};
 use crate::support::fs;
+use crate::support::steps::{AtOnce, InSteps, Pace, complete};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -586,13 +587,14 @@ pub fn review_project_source_paths(
 ) -> Result<ProjectSourceImportReview, String> {
     let project_root = project_root.as_ref();
     let manifest = load_project_source_manifest(project_root)?;
-    Ok(build_project_source_import_review(
+    Ok(complete(build_project_source_import_review(
         project_root,
         &manifest,
         paths,
         ignored_count,
         None,
-    ))
+        &AtOnce,
+    )))
 }
 
 /// Registers paths while reporting how many candidates have completed preflight.
@@ -606,14 +608,34 @@ pub fn add_project_source_paths_with_progress(
     paths: Vec<PathBuf>,
     mut progress: impl FnMut(usize, usize),
 ) -> Result<ProjectSourceUpdate, String> {
-    add_project_source_paths_with_pdf_handling_and_progress(
+    complete(register_sources(
         project_root.as_ref(),
         paths,
         ProjectSourceImportPolicy::Recommended,
         PdfOcrQuality::Balanced,
         Vec::new(),
         Some(&mut progress),
+        &AtOnce,
+    ))
+}
+
+/// The same registration in steps. The inventory is written with the last one, so that work
+/// dropped before it has changed nothing.
+pub async fn add_project_source_paths_in_steps(
+    project_root: &Path,
+    paths: Vec<PathBuf>,
+    mut progress: impl FnMut(usize, usize),
+) -> Result<ProjectSourceUpdate, String> {
+    register_sources(
+        project_root,
+        paths,
+        ProjectSourceImportPolicy::Recommended,
+        PdfOcrQuality::Balanced,
+        Vec::new(),
+        Some(&mut progress),
+        &InSteps,
     )
+    .await
 }
 
 /// Registers paths as project sources, runs lightweight preflight, and skips duplicates.
@@ -668,26 +690,29 @@ pub fn add_project_source_paths_with_pdf_handling(
     ocr_quality: PdfOcrQuality,
     pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverride>,
 ) -> Result<ProjectSourceUpdate, String> {
-    add_project_source_paths_with_pdf_handling_and_progress(
+    complete(register_sources(
         project_root.as_ref(),
         paths,
         pdf_policy,
         ocr_quality,
         pdf_handling_overrides,
         None,
-    )
+        &AtOnce,
+    ))
 }
 
-fn add_project_source_paths_with_pdf_handling_and_progress(
+async fn register_sources(
     project_root: &Path,
     paths: Vec<PathBuf>,
     pdf_policy: ProjectSourceImportPolicy,
     ocr_quality: PdfOcrQuality,
     pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverride>,
     progress: Option<&mut dyn FnMut(usize, usize)>,
+    pace: &impl Pace,
 ) -> Result<ProjectSourceUpdate, String> {
     let mut manifest = load_project_source_manifest(project_root)?;
-    let review = build_project_source_import_review(project_root, &manifest, paths, 0, progress);
+    let review =
+        build_project_source_import_review(project_root, &manifest, paths, 0, progress, pace).await;
     let duplicate_count = review.duplicate_count;
     let added_count = review.candidates.len();
     let handling_by_source_id = pdf_handling_overrides
@@ -1120,12 +1145,13 @@ pub fn default_extraction_route_for_kind(kind: ProjectSourceKind) -> ProjectSour
     }
 }
 
-fn build_project_source_import_review(
+async fn build_project_source_import_review<P: Pace>(
     project_root: &Path,
     manifest: &ProjectSourceManifest,
     paths: Vec<PathBuf>,
     ignored_count: usize,
     mut progress: Option<&mut dyn FnMut(usize, usize)>,
+    pace: &P,
 ) -> ProjectSourceImportReview {
     let mut seen_ids: HashSet<String> = manifest
         .sources
@@ -1148,11 +1174,12 @@ fn build_project_source_import_review(
         }
 
         let current = index + 1;
-        if (current % 250 == 0 || current == total)
+        if (P::IN_STEPS || current % 250 == 0 || current == total)
             && let Some(report) = progress.as_deref_mut()
         {
             report(current, total);
         }
+        pace.pause().await;
     }
 
     candidates.sort_by(|a, b| a.path.cmp(&b.path));

@@ -3,6 +3,7 @@
 pub mod cancellation;
 pub mod fs;
 pub mod hash;
+pub mod steps;
 
 // Browser workers use the performance clock; native callers retain std's monotonic clock.
 #[cfg(not(target_arch = "wasm32"))]

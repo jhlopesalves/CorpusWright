@@ -9,10 +9,14 @@ use super::inspection::{
 };
 use super::literals::{LiteralCounts, LiteralTally};
 use super::ordered_records;
+use super::speaker_labels::{TextSpeakerLabels, chosen_labels, speaker_labels_of_text};
 use crate::CleaningConfig;
 use crate::corpus::DocumentRecord;
 use crate::sources::cache::{ExtractionCache, preparation_cache};
+use crate::text::speaker_labels::SpeakerLabel;
 use serde::Serialize;
+use std::collections::HashMap;
+use std::path::PathBuf;
 
 /// What is counted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +24,7 @@ pub enum CountedMaterial {
     RuleEffect(PreparationRule),
     TextSummaries,
     Literals,
+    SpeakerLabels,
 }
 
 /// The answer of a finished count, in the form of the function that counts at once.
@@ -29,12 +34,17 @@ pub enum CountAnswer {
     RuleEffect(CleaningRuleEffect),
     TextSummaries(Vec<PreparationTextSummary>),
     Literals(LiteralCounts),
+    SpeakerLabels(Vec<TextSpeakerLabels>),
 }
 
 enum Progress {
     RuleEffect(RuleEffectCount),
     TextSummaries(Vec<PreparationTextSummary>),
     Literals(LiteralTally),
+    SpeakerLabels {
+        chosen: HashMap<PathBuf, Vec<SpeakerLabel>>,
+        texts: Vec<TextSpeakerLabels>,
+    },
 }
 
 /// A count that has not ended.
@@ -54,17 +64,22 @@ impl SteppedCount {
         cache: Option<&ExtractionCache>,
     ) -> Result<Self, String> {
         let records: Vec<_> = ordered_records(records).into_iter().cloned().collect();
+        let cache = preparation_cache(cache, config)?;
         Ok(Self {
             records: records.into_iter(),
             config: config.clone(),
-            cache: preparation_cache(cache, config)?,
             progress: match material {
                 CountedMaterial::RuleEffect(rule) => {
                     Progress::RuleEffect(RuleEffectCount::new(rule))
                 }
                 CountedMaterial::TextSummaries => Progress::TextSummaries(Vec::new()),
                 CountedMaterial::Literals => Progress::Literals(LiteralTally::new(config)),
+                CountedMaterial::SpeakerLabels => Progress::SpeakerLabels {
+                    chosen: chosen_labels(cache.as_ref()),
+                    texts: Vec::new(),
+                },
             },
+            cache,
         })
     }
 
@@ -80,6 +95,14 @@ impl SteppedCount {
                 summaries.push(text_summary(&record, &self.config, &[], cache)?);
             }
             Progress::Literals(tally) => tally.add(&record, &self.config, cache)?,
+            Progress::SpeakerLabels { chosen, texts } => {
+                texts.extend(speaker_labels_of_text(
+                    &record,
+                    &self.config,
+                    cache,
+                    chosen,
+                )?);
+            }
         }
         Ok(true)
     }
@@ -90,6 +113,7 @@ impl SteppedCount {
             Progress::RuleEffect(count) => CountAnswer::RuleEffect(count.finish()),
             Progress::TextSummaries(summaries) => CountAnswer::TextSummaries(summaries),
             Progress::Literals(tally) => CountAnswer::Literals(tally.finish()),
+            Progress::SpeakerLabels { texts, .. } => CountAnswer::SpeakerLabels(texts),
         }
     }
 }
@@ -100,6 +124,7 @@ mod tests {
     use crate::corpus::scan_directory;
     use crate::preparation::inspection::{cleaning_rule_effect, preparation_text_summaries};
     use crate::preparation::literals::preparation_literal_counts;
+    use crate::preparation::speaker_labels::speaker_labels_of_texts;
 
     fn counted(
         records: &[DocumentRecord],
@@ -155,5 +180,13 @@ mod tests {
             counted(&records, &config, CountedMaterial::Literals, &cache),
             (CountAnswer::Literals(whole), 3)
         );
+        let whole = speaker_labels_of_texts(&records, &config, Some(&cache)).unwrap();
+        let (CountAnswer::SpeakerLabels(mut stepped), 3) =
+            counted(&records, &config, CountedMaterial::SpeakerLabels, &cache)
+        else {
+            panic!("the labels are counted text by text");
+        };
+        stepped.sort_by(|a, b| b.source_path.cmp(&a.source_path));
+        assert_eq!(stepped, whole);
     }
 }

@@ -370,43 +370,36 @@ pub fn classify(item: &Item) -> (PassageKind, PassageReason) {
 }
 
 /// Layout evidence used to distinguish a recurring line from a sentence fragment.
+#[derive(Default)]
 pub(super) struct TextLayout {
     folded: Vec<bool>,
     spaced: Vec<bool>,
 }
 impl TextLayout {
-    pub(super) fn new(split: &[Vec<&str>]) -> Self {
+    /// Add the next text, which has to be done in the order of the texts.
+    pub(super) fn add(&mut self, text: &[&str]) {
         // A text with lines broken by the width of the page: most are nearly as long as the longest ones, and those are not very long.
-        let folded: Vec<bool> = split
+        let mut sizes: Vec<usize> = text
             .iter()
-            .map(|text| {
-                let mut sizes: Vec<usize> = text
-                    .iter()
-                    .map(|line| line.chars().count())
-                    .filter(|&size| size > 0)
-                    .collect();
-                sizes.sort_unstable();
-                let Some(&wide) = sizes.get(sizes.len() * 9 / 10) else {
-                    return false;
-                };
+            .map(|line| line.chars().count())
+            .filter(|&size| size > 0)
+            .collect();
+        sizes.sort_unstable();
+        self.folded
+            .push(sizes.get(sizes.len() * 9 / 10).is_some_and(|&wide| {
                 (35..=110).contains(&wide)
                     && sizes.iter().filter(|&&size| size * 10 >= wide * 6).count() * 2
                         >= sizes.len()
-            })
-            .collect();
+            }));
         // In a double-spaced text a blank line separates nothing.
-        let spaced: Vec<bool> = split
-            .iter()
-            .map(|text| {
-                let full = text.iter().filter(|line| !line.is_empty()).count();
-                text.windows(2)
-                    .filter(|pair| !pair[0].is_empty() && pair[1].is_empty())
-                    .count()
-                    * 10
-                    >= full * 9
-            })
-            .collect();
-        Self { folded, spaced }
+        let full = text.iter().filter(|line| !line.is_empty()).count();
+        self.spaced.push(
+            text.windows(2)
+                .filter(|pair| !pair[0].is_empty() && pair[1].is_empty())
+                .count()
+                * 10
+                >= full * 9,
+        );
     }
     pub(super) fn around(&self, split: &[Vec<&str>], places: &[PassagePlace]) -> Around {
         let step = places.len().div_ceil(24).max(1);
