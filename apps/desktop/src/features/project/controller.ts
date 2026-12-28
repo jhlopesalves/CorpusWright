@@ -12,6 +12,7 @@ import {
   registerFilesForActiveProject,
   registerFolderForActiveProject,
 } from "../prepare/corpus/controller";
+import { setDisabled } from "../../app/availability";
 import { dom } from "../../app/dom";
 import { cancelAndWaitForExtraction } from "../prepare/corpus/extraction";
 import { closeAppMenu } from "../../app/theme";
@@ -230,8 +231,13 @@ function renderLanguageOptions(select: HTMLSelectElement): void {
   );
 }
 
-function updateProjectCreationConfirmState(): void {
-  dom.projectCreateConfirm.disabled = busy || scanning || !draft.folder ||
+/** Disable what cannot answer while files are chosen or inspected, or a project is opened. */
+function updateProjectControls(): void {
+  for (const control of [dom.projectCreateAddFiles, dom.projectCreateAddFolder]) setDisabled(control, busy || choosing || scanning);
+  for (const control of [dom.projectCreateChangeRoot, dom.btnOpenProject, dom.menuNewProject,
+    dom.menuOpenProject, dom.menuOpenFolderProject]) setDisabled(control, busy || choosing);
+  setDisabled(dom.menuCloseProject, busy);
+  dom.projectCreateConfirm.disabled = busy || choosing || scanning || !draft.folder ||
     !projectCreationMetadataIsValid({
       name: dom.projectCreateName.value,
       language: dom.projectCreateLanguage.value,
@@ -257,7 +263,7 @@ function renderDraft(): void {
     dom.projectCreateSourcesList.append(clear);
   }
   dom.projectCreateCancel.hidden = !state.activeProject && !draft.paths.length;
-  updateProjectCreationConfirmState();
+  updateProjectControls();
 }
 
 function resetDraft(): void {
@@ -310,7 +316,7 @@ async function inspectPaths(paths: string[]): Promise<void> {
   scanning = true;
   dom.projectCreateSourceSummary.textContent = "Inspecting files…";
   dom.projectCreateCancel.hidden = false;
-  updateProjectCreationConfirmState();
+  updateProjectControls();
   try {
     const intake = await invoke<ProjectIntake>("inspect_project_intake_command", { paths: next });
     if (generation !== intakeGeneration) return;
@@ -326,34 +332,35 @@ async function inspectPaths(paths: string[]): Promise<void> {
   } finally {
     if (generation === intakeGeneration) {
       scanning = false;
-      updateProjectCreationConfirmState();
+      updateProjectControls();
     }
   }
 }
 
 async function chooseSources(directory: boolean): Promise<void> {
   if (busy || choosing || scanning) return;
-  const generation = intakeGeneration;
-  choosing = true;
+  // Files dropped in the meantime belong to the same draft, and the chosen ones join them.
+  const target = draft;
+  setChoosing(true);
   try {
     const selected = await open({ directory, multiple: !directory });
-    if (generation === intakeGeneration && selected !== null) {
+    if (target === draft && selected !== null) {
       await inspectPaths(Array.isArray(selected) ? selected : [selected]);
     }
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
 async function changeProjectFolder(): Promise<void> {
   if (busy || choosing) return;
-  choosing = true;
-  const generation = intakeGeneration;
+  setChoosing(true);
+  const target = draft;
   try {
     const folder = await chooseProjectFolder("Project folder selection cancelled.");
-    if (generation !== intakeGeneration || !folder) return;
+    if (target !== draft || !folder) return;
     draft.name = dom.projectCreateName.value;
     draft.chooseFolder(folder);
     renderDraft();
@@ -361,7 +368,7 @@ async function changeProjectFolder(): Promise<void> {
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
@@ -392,10 +399,15 @@ async function createProject(): Promise<void> {
   }
 }
 
+function setChoosing(value: boolean): void {
+  choosing = value;
+  updateProjectControls();
+}
+
 function setBusy(value: boolean): void {
   busy = value;
   dom.welcomeScreen.inert = value;
-  updateProjectCreationConfirmState();
+  updateProjectControls();
 }
 
 function updateProjectLanguageUpgradeConfirmState(): void {
@@ -458,7 +470,7 @@ async function openProjectFromPath(path: string, scanSourceRoot: boolean): Promi
 
 async function handleOpenProject(): Promise<void> {
   if (busy || choosing) return;
-  choosing = true;
+  setChoosing(true);
   try {
     const selected = await chooseProjectFolder("Open project cancelled.");
     if (selected === null) return;
@@ -466,7 +478,7 @@ async function handleOpenProject(): Promise<void> {
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
@@ -485,7 +497,7 @@ async function openProjectAt(path: string): Promise<void> {
 
 async function handleOpenFolderAsProject(): Promise<void> {
   if (busy || choosing) return;
-  choosing = true;
+  setChoosing(true);
   try {
     const selected = await chooseProjectFolder("Open folder as project cancelled.");
     if (selected === null) return;
@@ -503,7 +515,7 @@ async function handleOpenFolderAsProject(): Promise<void> {
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
@@ -600,8 +612,8 @@ export function initProjectEntry(): void {
   dom.menuCloseProject.addEventListener("click", () => {
     if (!busy) void handleCloseProject();
   });
-  dom.projectCreateName.addEventListener("input", updateProjectCreationConfirmState);
-  dom.projectCreateLanguage.addEventListener("change", updateProjectCreationConfirmState);
+  dom.projectCreateName.addEventListener("input", updateProjectControls);
+  dom.projectCreateLanguage.addEventListener("change", updateProjectControls);
   dom.projectCreateForm.addEventListener("submit", event => {
     event.preventDefault();
     void createProject();

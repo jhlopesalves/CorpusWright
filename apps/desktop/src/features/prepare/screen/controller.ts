@@ -1,3 +1,4 @@
+import { setDisabled } from "../../../app/availability";
 import { state } from "../../../app/state";
 import type { CleaningConfig } from "../../../generated/CleaningConfig";
 import type { CleaningRuleEffect } from "../../../generated/CleaningRuleEffect";
@@ -10,6 +11,7 @@ import { syncDecisionsWithActiveRules } from "../cleaning/finder-decisions";
 import { extractProjectPdfSources, loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
 import { listen } from "../ipc";
 import { extractionActive, pendingExtractionPaths, cancelExtraction } from "../corpus/extraction";
+import { requestSources, sourcesBusy } from "../corpus/request";
 import { clearProjectSourceSelection, loadProjectSourcesForActiveProject,
   rememberSelectedProjectSource, removeSelectedProjectSources, restorableCount, restoreProjectSources } from "../sources";
 import { Inspection, inventory } from "./inspection";
@@ -70,6 +72,9 @@ export function initPreparation() {
   const passageDecisions = new Set(["exclude", "retain", "bulk", "go", "line"]);
   const textDecisions = new Set([...passageDecisions, "restore", "speakers", "speaker-undo", "speaker-write", "speaker-one", "speaker-group"]);
 
+  /** What asks for something about the files of the project: one request is answered at a time. */
+  const sourceActions = new Set(["files", "folder", "extract", "handling", "ocr"]);
+
   /** Whether the project is not in a state that a decision could change. */
   const closed = () => extractionActive() || Boolean(session && !session.current);
 
@@ -80,9 +85,10 @@ export function initPreparation() {
       const action = control.dataset.action?.split(":")[0] ?? "";
       const field = control.dataset.field?.split(":")[0] ?? "";
       const locked = closed() && !readActions.has(action) && !readFields.has(field)
-        || unread && textDecisions.has(action || field) || passages.stale && passageDecisions.has(action || field);
-      if (locked && !control.disabled) { control.disabled = true; control.dataset.locked = ""; }
-      else if (!locked && control.dataset.locked !== undefined) { control.disabled = false; delete control.dataset.locked; }
+        || unread && textDecisions.has(action || field) || passages.stale && passageDecisions.has(action || field)
+        || sourcesBusy() && sourceActions.has(action);
+      if (locked && !control.disabled) { setDisabled(control, true); control.dataset.locked = ""; }
+      else if (!locked && control.dataset.locked !== undefined) { setDisabled(control, false); delete control.dataset.locked; }
     });
   }
   reader.painted = restrict;
@@ -528,9 +534,8 @@ export function initPreparation() {
       case "clear": clearProjectSourceSelection(); texts.last = ""; break;
       case "remove": if (await removeSelectedProjectSources()) await reload(); return;
       case "undo": if (await restoreProjectSources()) await reload(); return;
-      case "handling": await session.settle(); return openSourcePdfHandlingDialog("change-handling");
-      case "extract": await session.settle(); return openSourcePdfHandlingDialog("re-extract");
-      case "ocr": return extract([source], source.status === "needs_ocr");
+      case "handling": case "extract": return openSourcePdfHandlingDialog(() => session.settle());
+      case "ocr": return requestSources(() => extract([source], source.status === "needs_ocr"));
       case "cancel": return cancelExtraction();
       case "fold": if (texts.expanded.has(group)) texts.expanded.delete(group); else texts.expanded.add(group); break;
       case "next": texts.limits.set(group, (texts.limits.get(group) ?? 100) + 100); break;
@@ -712,6 +717,7 @@ export function initPreparation() {
   };
   document.addEventListener("selectionchange", offer);
   root.querySelector(".prep-reader")!.addEventListener("scroll", () => { if (!pick.hidden) offer(); }, true);
+  window.addEventListener("corpuswright:sources-busy", () => restrict());
   window.addEventListener("corpuswright:prepare-loading", () => { build.disabled = true; restrict(); });
   window.addEventListener("corpuswright:prepare-loaded", () => void load().catch(fail));
   window.addEventListener("corpuswright:prepare-open", event => {

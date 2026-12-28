@@ -211,6 +211,12 @@
   background: var(--cw-frame-menu-hover);
 }
 
+.frame-bar .app-menu-item:disabled {
+  background: none;
+  cursor: default;
+  opacity: 0.45;
+}
+
 /* The planned views leave their room to the choice of texts. */
 @container frame-bar (max-width: 92rem) or (max-width: 1040px) {
   .frame-mark:has(~ .scope-anchor:not([hidden])) {

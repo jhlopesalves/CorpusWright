@@ -67,6 +67,7 @@
   font-weight: var(--cw-weight-semibold);
 }
 .welcome-screen :where(button:not(.primary-btn)):hover { text-decoration: underline; }
+.welcome-screen button:disabled { opacity: .45; cursor: default; text-decoration: none; }
 .project-drop button:not(.primary-btn) { color: var(--cw-corpus-field-accent); }
 .project-drop .primary-btn {
   background: var(--cw-corpus-field-accent);

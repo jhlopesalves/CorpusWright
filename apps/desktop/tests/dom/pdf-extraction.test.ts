@@ -45,7 +45,7 @@ async function extract(sources: ProjectSource[], prepare: () => Promise<unknown>
     return { summary: { root: "/project" }, corpusVersion: 2, recordCount: sources.length };
   });
   initCorpusHandlers();
-  const done = openSourcePdfHandlingDialog("re-extract");
+  const done = openSourcePdfHandlingDialog();
   await vi.waitFor(() => expect(el<HTMLDialogElement>("#source-import-modal").open).toBe(true));
   return { done, sent: () => invoke.mock.calls.find(([command]) => command === "prepare_project_pdf_sources_command")?.[1] };
 }
