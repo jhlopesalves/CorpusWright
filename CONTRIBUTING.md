@@ -42,12 +42,14 @@ The PDFium step applies to Linux and macOS, with `linux-x64`, `macos-arm64` or `
 ```sh
 cargo xtask check                 # formatting, Clippy, tests and binding drift for every part
 cargo xtask check --scope core    # one part only: core, desktop or frontend
-cargo xtask browser-test          # the interface in a browser
+cargo xtask browser-test          # the interface, and the application that runs in a browser
 cargo xtask website-check         # the website, and whether docs/ is up to date
 cargo xtask release-preflight     # repository policy and release metadata
 cargo xtask security              # cargo-deny and npm audit
 cargo xtask help                  # the full list of tasks
 ```
+
+The tests of the application that runs in a browser use Playwright 1.62.1 with its Chromium and its Firefox, through the variable `PLAYWRIGHT_MODULE`, and the tools of the Playground named below. `cargo xtask browser-test --scope interface` leaves them out. `node website/app-times.mjs target/site-app` measures the application in any other browser.
 
 ## Website and Playground
 
