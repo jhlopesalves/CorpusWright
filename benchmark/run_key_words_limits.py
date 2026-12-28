@@ -10,7 +10,8 @@ import tomllib
 
 import numpy as np
 
-from driver import Driver, ROOT, selection
+from driver import ROOT, selection
+from stream_driver import StreamDriver
 from run import write_atomic
 import run_key_words_ratios as protocol
 import collect_key_words_ratios as audit_protocol
@@ -33,6 +34,15 @@ def freeze():
     raw=git_bytes(PLAN_PATH)
     assert raw==PLAN_PATH.read_bytes() and hashlib.sha256(raw).hexdigest()==PLAN_SHA
     return PLAN_SHA
+
+
+def execution_record():
+    path=ROOT/"key-words-limits-stream-parity.json"
+    assert git_bytes(path)==path.read_bytes()
+    record=json.loads(path.read_text())
+    assert record["plan_sha256"]==PLAN_SHA and record["prior_binary_sha256"]==EXECUTABLE_SHA
+    assert record["draws"]==240 and record["marks"]==2972 and record["mismatches"]==0
+    return record
 
 
 def cell_index(corpus,smaller,ratio):
@@ -70,8 +80,9 @@ def load_source(driver,corpus,root):
     assert h.hexdigest()==manifest["sha256"]
     assert max(map(len,groups.values()))>=640
     driver.call("reset",language="en")
-    for r in records:
+    for i,r in enumerate(records,1):
         driver.call("text",path=r["path"],text=(root/r["path"]).read_text(encoding="utf-8"))
+        if i%10000==0:print(corpus,"streamed",i,"of",len(records),flush=True)
     driver.build(manifest["sha256"])
     observed=driver.command("query_document_groups_command")
     expected={k:set(v) for k,v in groups.items()}
@@ -107,6 +118,7 @@ def run(driver,source,groups,root):
     decision=json.loads(git_bytes(decision_path))
     assert decision_path.read_bytes()==git_bytes(decision_path)
     assert decision["plan_sha256"]==PLAN_SHA and decision["maximum_projected_wall_hours"]<=12
+    assert decision["executable_sha256"]==execution_record()["binary_sha256"]
     write_atomic(root/f"{source['corpus']}-source.json",source|{"groups":groups})
     for size,ratio in DESIGNS:
         stem=root/source["corpus"]/f"{size}-{ratio}"
@@ -156,15 +168,16 @@ def main():
     freeze()
     if a.mode=="audit":
         result=audit(a.root);write_atomic(a.out,result);print("Audited",len(result["cells"]),"cells;",result["new_draws"],"draws; limit",result["limit"],flush=True);return
-    assert hashlib.sha256(a.executable.read_bytes()).hexdigest()==EXECUTABLE_SHA
+    expected=execution_record()["binary_sha256"]
+    assert hashlib.sha256(a.executable.read_bytes()).hexdigest()==expected
     tick=time.perf_counter()
-    with Driver(a.executable) as driver:
+    with StreamDriver(a.executable) as driver:
         source,groups=load_source(driver,a.corpus,a.source)
         print(source,"groups",{g["name"]:len(g["documentIds"]) for g in groups},flush=True)
         build_seconds=time.perf_counter()-tick
         if a.mode=="timing":
             rows=timing(driver,source,groups)
-            write_atomic(a.out,{"source":source,"build_seconds":build_seconds,"cells":rows,"executable_sha256":EXECUTABLE_SHA})
+            write_atomic(a.out,{"source":source,"build_seconds":build_seconds,"cells":rows,"executable_sha256":expected})
         else:run(driver,source,groups,a.root)
 
 
