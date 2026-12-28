@@ -1,0 +1,95 @@
+{
+  "revision": "3e1f92c331f318af862b87e2319ed5dc26d80f5d",
+  "version": "20231101.fr",
+  "snapshot": "2023-11-01",
+  "url": "https://huggingface.co/datasets/wikimedia/wikipedia/tree/3e1f92c331f318af862b87e2319ed5dc26d80f5d/20231101.fr",
+  "licence": "CC BY-SA 4.0",
+  "status": "Source metadata pinned; no article loaded.",
+  "shards": [
+    {
+      "path": "20231101.fr/train-00000-of-00017.parquet",
+      "bytes": 769165548,
+      "sha256": "da77fab28b8ce151ebe14d5af0099270b73f54853993f1d4fe980b6b6fc0645b"
+    },
+    {
+      "path": "20231101.fr/train-00001-of-00017.parquet",
+      "bytes": 421583910,
+      "sha256": "ca9b223e6c3c34042100b04586e025ead68c5eedad3ec5cf1bb85dfb24f91ffb"
+    },
+    {
+      "path": "20231101.fr/train-00002-of-00017.parquet",
+      "bytes": 348323642,
+      "sha256": "b051aa3da29efdb86285fc3409320b04241955d318719a561d21a92eac91b36e"
+    },
+    {
+      "path": "20231101.fr/train-00003-of-00017.parquet",
+      "bytes": 296428023,
+      "sha256": "be440861a953f608ea70155d9d6de8a7dc8a2070ce6e0ba98f8a6d770cd36c7a"
+    },
+    {
+      "path": "20231101.fr/train-00004-of-00017.parquet",
+      "bytes": 283697339,
+      "sha256": "0b4eecda234b178cb4fa8bdcbfffae431cfb4e46543b0234707005ba55749074"
+    },
+    {
+      "path": "20231101.fr/train-00005-of-00017.parquet",
+      "bytes": 258843380,
+      "sha256": "a2c85232223a3da7a0230ba964b166bd72eda0df66651b1a215e03555433f40b"
+    },
+    {
+      "path": "20231101.fr/train-00006-of-00017.parquet",
+      "bytes": 219187256,
+      "sha256": "ddf770d278f935ebae0c76702b544fb6fc55c2e8e3d198a1a31a3cc8432e5b64"
+    },
+    {
+      "path": "20231101.fr/train-00007-of-00017.parquet",
+      "bytes": 216022856,
+      "sha256": "baff43aa5235c09b128915062f2865d3fcef29973423f388b155de1add7588df"
+    },
+    {
+      "path": "20231101.fr/train-00008-of-00017.parquet",
+      "bytes": 204905052,
+      "sha256": "8016348933803a1e9b67b4ccbdc52418edf88b5b64b63b570ff9698a0d21b44f"
+    },
+    {
+      "path": "20231101.fr/train-00009-of-00017.parquet",
+      "bytes": 205056704,
+      "sha256": "6a8ceb194b77396d41178fd2275e997f6de4d93c243032289f85d22787610158"
+    },
+    {
+      "path": "20231101.fr/train-00010-of-00017.parquet",
+      "bytes": 204977310,
+      "sha256": "d1ddb117c735b0fb5682db3fecf8f0210e5e9bfbcdfbed139961ac4e9f7e2dfa"
+    },
+    {
+      "path": "20231101.fr/train-00011-of-00017.parquet",
+      "bytes": 168714731,
+      "sha256": "9f22117719b41a8b4fbf08ba02112fb5395335822904850619a7bbbeedf16512"
+    },
+    {
+      "path": "20231101.fr/train-00012-of-00017.parquet",
+      "bytes": 210280297,
+      "sha256": "9d7a9094c3623f7d3da87cd63a6e15987e018ee3daf842467dd8a1f7dcd15993"
+    },
+    {
+      "path": "20231101.fr/train-00013-of-00017.parquet",
+      "bytes": 214272535,
+      "sha256": "108ff7e8cf6cbf638ce0c6579673c4628333612c4ddafd2ec5e715014310c518"
+    },
+    {
+      "path": "20231101.fr/train-00014-of-00017.parquet",
+      "bytes": 221881001,
+      "sha256": "ee0b40acc439f1103f2c38fca057a7f7b094c5f2e13cf1a15c3677ef66bc841d"
+    },
+    {
+      "path": "20231101.fr/train-00015-of-00017.parquet",
+      "bytes": 185553661,
+      "sha256": "6fd9b03e0ac2849574d8fd73b4222c972d2d1e2ab589c374a069f7b11cd1ad89"
+    },
+    {
+      "path": "20231101.fr/train-00016-of-00017.parquet",
+      "bytes": 185595041,
+      "sha256": "2a9a349f8afa8a2010caf9c2c3471dc6c22f4c724bb6190b85b2e1790dd9358c"
+    }
+  ]
+}
