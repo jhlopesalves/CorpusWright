@@ -60,6 +60,8 @@ export function initPreparation() {
   /** Why they could not be read, until they are. */
   let notRead = "";
   let extractionId = 0;
+  /** In the browser the counts are apart, and the analysis does not wait for them either. */
+  const countsApart = inBrowser();
   let updating = false;
   let expanded = false;
   let shift = false;
@@ -168,7 +170,7 @@ export function initPreparation() {
     undo.hidden = !removed;
     undo.textContent = "Restore " + plural(removed, "removed text");
     build.hidden = status === "ready";
-    build.disabled = updating || session.hasPending || applying > 0 || !session.paths.length || extractionActive();
+    build.disabled = (countsApart ? saving > 0 : updating || applying > 0) || session.hasPending || !session.paths.length || extractionActive();
     build.textContent = status === "stale" ? "Rebuild analysis" : "Build analysis";
     const config = state.activeCleaningConfig;
     const counts = [texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,

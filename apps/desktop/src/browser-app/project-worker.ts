@@ -1,32 +1,36 @@
-/** The worker of the page: the engine, the files of the open project and their storage. */
+/**
+ * The worker of the project: its files, its decisions and the text that is being read.
+ *
+ * It never calculates over the whole corpus, so that a decision is written as soon as it is made.
+ * The worker of the calculations receives every change from here.
+ */
 import init, { BrowserAppWorkspace } from "virtual:corpuswright-wasm";
 import type { BrowserProjectRecord } from "../app/project-host";
 import { PROJECT_LANGUAGE_UPGRADE_REQUIRED } from "../features/project/errors";
+import { Keeper } from "./keeper";
 import {
   projectFolder,
   projectIdFromRoot,
   STORAGE_EVENT,
   type FileChange,
+  type ProjectChange,
   type ProjectRequest,
-  type StorageStatus,
   type WorkerAnswer,
 } from "./messages";
-import { listStored, loadStored, removeStored, StorageUnavailable, storeChanges } from "./storage";
+import { listStored, loadStored, removeStored, storeChanges } from "./storage";
 import { failure } from "./failure";
+import { parts } from "./work";
 
 const MANIFEST = ".corpuswright/project.json";
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<ProjectRequest>) => void) | null;
-  postMessage(value: WorkerAnswer): void;
+  postMessage(value: WorkerAnswer, transfer?: Transferable[]): void;
 };
 
 const ready = init().then(() => new BrowserAppWorkspace());
 /** The projects that this tab has open. There are two only while one takes the place of another. */
 const open = new Set<string>();
-/** Those with changes that the storage refused. They stay in memory. */
-const refused = new Set<string>();
-let status: StorageStatus = "kept";
 
 function filesBelow(engine: BrowserAppWorkspace, folder: string): string[] {
   return JSON.parse(engine.list_files(folder)) as string[];
@@ -62,17 +66,41 @@ function contents(engine: BrowserAppWorkspace, paths: readonly string[]): FileCh
   });
 }
 
-/** Take a project out of memory, once the storage has all of it. */
-function drop(engine: BrowserAppWorkspace, projectId: string): void {
-  if (open.has(projectId) || refused.has(projectId)) return;
-  engine.remove_tree_clean(projectFolder(projectId));
+const keeper: Keeper = new Keeper({
+  async store(projectId, paths) {
+    const engine = await ready;
+    await storeChanges(describe(engine, projectId), contents(engine, paths));
+  },
+  report(status) {
+    scope.postMessage({ event: STORAGE_EVENT, payload: status });
+  },
+  kept(projectId) {
+    if (!open.has(projectId)) void ready.then((engine) => drop(engine, projectId));
+  },
+});
+
+/** The page passes this on, and answers clicks between two parts of it. */
+function tell({ files = [], dropped = [], decisions = false }: Partial<ProjectChange>): void {
+  const some = [...parts(files)].map(([, part]) => part);
+  if (some.length === 0) some.push([]);
+  some.forEach((part, i) => scope.postMessage(
+    { change: { files: part, dropped: i === 0 ? dropped : [], decisions: decisions && i === some.length - 1 } },
+    part.flatMap(({ bytes }) => (bytes ? [bytes.buffer as ArrayBuffer] : [])),
+  ));
 }
 
-function leave(engine: BrowserAppWorkspace, projectIds: Iterable<string>): void {
-  for (const projectId of [...projectIds]) {
-    open.delete(projectId);
-    drop(engine, projectId);
-  }
+/** Take a project out of memory, once the storage has all of it. */
+function drop(engine: BrowserAppWorkspace, projectId: string): void {
+  if (open.has(projectId) || keeper.waitsFor(projectId)) return;
+  engine.remove_tree_clean(projectFolder(projectId));
+  tell({ dropped: [projectFolder(projectId)] });
+}
+
+async function leave(engine: BrowserAppWorkspace, projectIds: Iterable<string>): Promise<void> {
+  const left = [...projectIds];
+  for (const projectId of left) open.delete(projectId);
+  await keeper.settled();
+  for (const projectId of left) drop(engine, projectId);
 }
 
 async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<void> {
@@ -83,6 +111,7 @@ async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<vo
     });
     if (files.length === 0) throw Error("The project is no longer in this browser.");
     for (const { path, bytes } of files) engine.seed_file(path, bytes);
+    tell({ files });
   }
   open.add(projectId);
 }
@@ -100,21 +129,6 @@ function bringFiles(engine: BrowserAppWorkspace, command: string, args: Record<s
   }
 }
 
-const KEYNESS = new Map([
-  ["query_keyness_command", "keyness"],
-  ["query_keyness_chance_command", "keyness_chance"],
-]);
-
-/** The engine compares subcorpora in steps. */
-function compare(engine: BrowserAppWorkspace, name: string, args: Record<string, unknown>): unknown {
-  const now = new Date().toISOString();
-  engine.command(`begin_${name}`, JSON.stringify(args), now);
-  for (;;) {
-    const answer = JSON.parse(engine.command(`step_${name}`, "{}", now)) as unknown;
-    if (answer !== null) return answer;
-  }
-}
-
 const OPENING = new Set(["open_corpus_project_command", "upgrade_project_language_command"]);
 
 async function run(engine: BrowserAppWorkspace, command: string, args: Record<string, unknown>): Promise<unknown> {
@@ -123,62 +137,44 @@ async function run(engine: BrowserAppWorkspace, command: string, args: Record<st
   const projectId = typeof root === "string" ? projectIdFromRoot(root) : null;
   const creating = command === "create_corpus_project_command";
   const opened = projectId !== null && !open.has(projectId) && OPENING.has(command);
-  if (projectId && creating) open.add(projectId);
-  else if (projectId && OPENING.has(command)) await enter(engine, projectId);
+  if (projectId && creating) {
+    open.add(projectId);
+  } else if (projectId && OPENING.has(command)) await enter(engine, projectId);
   else if (projectId && !open.has(projectId)) throw Error("The project is not open.");
 
   let answer: unknown;
   try {
-    const keyness = KEYNESS.get(command);
     answer = IMPORTS.has(command) ? bringFiles(engine, command, args)
-      : keyness ? compare(engine, keyness, args)
       : JSON.parse(engine.command(command, JSON.stringify(args), new Date().toISOString()));
   } catch (error) {
     // A project that asks for its language stays open for the answer.
     if (projectId && (creating || OPENING.has(command)) && !String(error).includes(PROJECT_LANGUAGE_UPGRADE_REQUIRED)) {
       if (creating) engine.remove_tree_clean(projectFolder(projectId));
-      leave(engine, [projectId]);
+      await leave(engine, [projectId]);
     }
     throw error;
   }
   // The files of texts that were removed stay until the project is closed, to be restored.
   if (opened) engine.remove_files_left(projectFolder(projectId));
-  await changed(engine);
-  if (command === "clear_corpus_command") leave(engine, open);
+  changed(engine);
+  if (command === "clear_corpus_command") await leave(engine, open);
   else if (projectId && (creating || OPENING.has(command))) {
-    leave(engine, [...open].filter((other) => other !== projectId));
+    await leave(engine, [...open].filter((other) => other !== projectId));
   }
   return answer;
 }
 
-function say(next: StorageStatus): void {
-  if (status === next) return;
-  status = next;
-  scope.postMessage({ event: STORAGE_EVENT, payload: status });
-}
-
-/** Write what the last command changed in a project, with what was refused before. */
-async function store(engine: BrowserAppWorkspace, projectId: string, paths: string[]): Promise<void> {
-  const changed = refused.has(projectId) ? filesBelow(engine, projectFolder(projectId)) : [];
-  try {
-    await storeChanges(describe(engine, projectId), contents(engine, [...new Set([...changed, ...paths])]));
-    refused.delete(projectId);
-    if (refused.size === 0) say("kept");
-  } catch (error) {
-    refused.add(projectId);
-    say(error instanceof StorageUnavailable ? "unavailable" : "failed");
+/** Pass on what the last command changed, and have it written. */
+function changed(engine: BrowserAppWorkspace): void {
+  const events = JSON.parse(engine.take_events()) as Array<{ event: string; payload: unknown }>;
+  const dirty = (JSON.parse(engine.take_dirty_paths()) as Array<{ path: string }>).map(({ path }) => path);
+  const decisions = events.some(({ event }) => event === "prepare-exclusions-changed");
+  if (dirty.length > 0 || decisions) tell({ files: contents(engine, dirty), decisions });
+  if (dirty.length > 0) {
+    keeper.note(dirty);
+    void keeper.flush();
   }
-}
-
-/** Pass on the events of the last command, and write its changes. */
-async function changed(engine: BrowserAppWorkspace): Promise<void> {
-  for (const event of JSON.parse(engine.take_events()) as Array<{ event: string; payload: unknown }>) scope.postMessage(event);
-  const dirty = new Map<string, string[]>();
-  for (const { path } of JSON.parse(engine.take_dirty_paths()) as Array<{ path: string }>) {
-    const projectId = projectIdFromRoot(path);
-    if (projectId) dirty.set(projectId, [...dirty.get(projectId) ?? [], path]);
-  }
-  for (const [projectId, paths] of dirty) await store(engine, projectId, paths);
+  for (const event of events) scope.postMessage(event);
 }
 
 /** False while the storage does not even list its projects. */
@@ -188,26 +184,27 @@ async function listProjects(engine: BrowserAppWorkspace): Promise<BrowserProject
   let stored: BrowserProjectRecord[] = [];
   try {
     stored = await listStored();
-    if (!listed) scope.postMessage({ event: STORAGE_EVENT, payload: status });
+    if (!listed) scope.postMessage({ event: STORAGE_EVENT, payload: keeper.status });
     listed = true;
   } catch {
-    if (status === "kept") scope.postMessage({ event: STORAGE_EVENT, payload: "unavailable" });
+    if (keeper.status === "kept") scope.postMessage({ event: STORAGE_EVENT, payload: "unavailable" });
     listed = false;
   }
   // A project that the storage refused is still in memory.
-  const waiting = [...refused].map((projectId) => describe(engine, projectId));
+  const waiting = [...keeper.projects()].map((projectId) => describe(engine, projectId));
   const ids = new Set(waiting.map(({ id }) => id));
   return [...waiting, ...stored.filter(({ id }) => !ids.has(id))]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 async function removeProject(engine: BrowserAppWorkspace, projectId: string): Promise<void> {
+  await keeper.settled();
   try {
     await removeStored(projectId);
   } catch {
     throw Error("The storage of the browser refused the removal. The project was not removed.");
   }
-  refused.delete(projectId);
+  keeper.forget(projectId);
   open.delete(projectId);
   drop(engine, projectId);
 }
@@ -233,9 +230,14 @@ async function answer(request: ProjectRequest): Promise<unknown> {
 let last: Promise<unknown> = Promise.resolve();
 scope.onmessage = ({ data }) => {
   const { id } = data;
-  // One request after another.
-  last = last.then(() => answer(data)).then(
-    (value) => scope.postMessage({ id, answer: value }),
-    (error: unknown) => scope.postMessage({ id, error: failure(error) }),
-  );
+  // One request after another. What a request wrote is waited for apart, and holds up no other.
+  const turn = last.then(async () => {
+    const value = await answer(data);
+    return { value, written: keeper.settled() };
+  });
+  last = turn.catch(() => undefined);
+  void turn.then(async ({ value, written }) => {
+    await written;
+    scope.postMessage({ id, answer: value });
+  }).catch((error: unknown) => scope.postMessage({ id, error: failure(error) }));
 };

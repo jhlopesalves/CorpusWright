@@ -1,9 +1,18 @@
-/** What the page and its worker say to each other. */
+/** What the page and its two workers say to each other. */
 
-/** A file of a project, or its absence, as a command leaves it. */
+/** A file of a project, or its absence, as the project worker leaves it after a command. */
 export interface FileChange {
   path: string;
   bytes: Uint8Array | null;
+}
+
+/** What a command changed in the project, for the worker that calculates. */
+export interface ProjectChange {
+  files: FileChange[];
+  /** Folders that are no longer in memory. */
+  dropped: string[];
+  /** The exclusions or the speaker labels are others. */
+  decisions: boolean;
 }
 
 export interface Usage {
@@ -20,10 +29,17 @@ export type ProjectRequest =
   | { id: number; kind: "remove"; projectId: string }
   | { id: number; kind: "command"; command: string; args: Record<string, unknown> };
 
+export type CalculationRequest =
+  | { kind: "change"; change: ProjectChange }
+  /** The settings that the screen shows now. Counts with other settings are of no use. */
+  | { kind: "settings"; cleaningConfig: string }
+  | { id: number; kind: "command"; command: string; args: Record<string, unknown> };
+
 export type WorkerAnswer =
   | { id: number; answer: unknown }
   | { id: number; error: string }
-  | { event: string; payload: unknown };
+  | { event: string; payload: unknown }
+  | { change: ProjectChange };
 
 /** Whether the last changes of the open project are in the storage of the browser. */
 export const STORAGE_EVENT = "browser-storage-status";

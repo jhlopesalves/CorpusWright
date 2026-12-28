@@ -12,6 +12,8 @@ declare module "virtual:corpuswright-wasm" {
     take_events(): string;
     begin_work(id: number, name: string, arguments_: string, built_at: string): boolean;
     step_work(id: number): string | undefined;
+    drop_work(id: number): void;
+    adopt_decisions(): void;
     command(name: string, arguments_: string, built_at: string): string;
   }
   export default function init(): Promise<unknown>;
