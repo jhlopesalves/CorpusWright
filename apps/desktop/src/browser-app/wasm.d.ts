@@ -1,0 +1,18 @@
+declare module "virtual:corpuswright-wasm" {
+  export class BrowserAppWorkspace {
+    constructor();
+    free(): void;
+    seed_file(path: string, bytes: Uint8Array): void;
+    read_file(path: string): Uint8Array;
+    remove_tree_clean(prefix: string): void;
+    remove_files_left(root: string): number;
+    list_files(prefix: string): string;
+    usage(prefix: string): string;
+    take_dirty_paths(): string;
+    take_events(): string;
+    begin_work(id: number, name: string, arguments_: string, built_at: string): boolean;
+    step_work(id: number): string | undefined;
+    command(name: string, arguments_: string, built_at: string): string;
+  }
+  export default function init(): Promise<unknown>;
+}

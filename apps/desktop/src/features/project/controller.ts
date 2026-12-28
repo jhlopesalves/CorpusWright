@@ -5,6 +5,7 @@
  * are loaded for the new root.
  */
 import { invoke, open, listen } from "./ipc";
+import { PROJECT_LANGUAGE_UPGRADE_REQUIRED } from "./errors";
 
 import {
   clearStateForLoad,
@@ -48,7 +49,6 @@ interface RecentProjectsStore {
 const RECENT_PROJECTS_KEY = "corpuswright.recentProjects.v1";
 const MAX_RECENT_PROJECTS = 10;
 const MISSING_PROJECT_MANIFEST_ERROR = "does not contain a CorpusWright project";
-const PROJECT_LANGUAGE_UPGRADE_REQUIRED = "Project language upgrade required.";
 
 let projectActivationGeneration = 0;
 let draft = new IntakeDraft();

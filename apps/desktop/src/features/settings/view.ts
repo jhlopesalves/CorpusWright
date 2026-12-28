@@ -45,7 +45,7 @@ export function citation(version: string) {
 }
 
 export function aboutPage(version: string) {
-  return `<div class="settings-about"><img src="/icoico.png" alt="" width="56" height="56"><div>
+  return `<div class="settings-about"><img src="${import.meta.env.BASE_URL}icoico.png" alt="" width="56" height="56"><div>
     <p class="settings-about-name">CorpusWright</p><p class="settings-note">Version ${version}</p></div></div>
     <p>Corpus linguistics software for text preparation, description and concordancing. Corpora are processed on this computer.</p>
     <p>Created and maintained by Jhonatan H. Lopes. MIT licence.</p>
