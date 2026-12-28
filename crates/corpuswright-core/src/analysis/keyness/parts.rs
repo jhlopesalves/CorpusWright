@@ -213,7 +213,7 @@ pub(in crate::analysis) fn rate(counts: &[u64], tokens: &[u64]) -> Option<Rate> 
 pub(in crate::analysis) struct Comparison {
     pub(in crate::analysis) low: f64,
     pub(in crate::analysis) high: f64,
-    p: f64,
+    pub(super) p: f64,
 }
 
 /// Difference of logarithmic rates, its standard error and Welch degrees of freedom.
@@ -227,7 +227,6 @@ fn comparison_parameters(a: &Rate, b: &Rate) -> Option<(f64, f64, f64)> {
     Some((a.log - b.log, variance.sqrt(), freedom))
 }
 
-#[cfg(feature = "benchmark")]
 pub(super) fn compare_p(a: &Rate, b: &Rate) -> Option<f64> {
     let (difference, error, freedom) = comparison_parameters(a, b)?;
     Some(student_p(difference / error, freedom))

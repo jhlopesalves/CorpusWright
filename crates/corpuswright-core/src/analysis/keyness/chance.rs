@@ -1,8 +1,8 @@
 //! Deterministic permutations of complete texts.
 
 use super::{
-    KEY_THRESHOLD, KeynessQuery, Prepared, Split, Word, model, opposing_direction, plot_ratio,
-    reference_p,
+    KEY_THRESHOLD, KeynessQuery, Prepared, Split, Word, interval_rate, marking_available, model,
+    opposing_direction, parts, plot_ratio,
 };
 use crate::CancellationToken;
 use crate::analysis::AnalysisCorpus;
@@ -140,6 +140,13 @@ fn band(rate: f64) -> Option<usize> {
 
 fn shuffled_evidence(word: &Word, split: &Split<'_>, base: &model::Baseline) -> (f64, bool) {
     let (a, b, ca, cb) = split.partition(word);
+    let jackknife = interval_rate(&a, &split.a_lengths)
+        .zip(interval_rate(&b, &split.b_lengths))
+        .and_then(|(a, b)| parts::compare_p(&a, &b))
+        .unwrap_or(1.0);
+    if ca == 0 || cb == 0 || jackknife >= KEY_THRESHOLD {
+        return (jackknife, false);
+    }
     let exposures = [
         &model::Exposure {
             lengths: &split.a_lengths,
@@ -152,7 +159,7 @@ fn shuffled_evidence(word: &Word, split: &Split<'_>, base: &model::Baseline) -> 
     ];
     let (evidence, ra, rb, _) = model::fitted_rates(base, exposures, [&a, &b], [ca, cb]);
     (
-        reference_p(evidence, split.a.texts, split.b.texts).unwrap_or(1.0),
+        jackknife.max(model::p_value(evidence)),
         opposing_direction(ca, cb, split.a.tokens, split.b.tokens, ra, rb),
     )
 }
@@ -226,7 +233,7 @@ impl KeynessChanceWork {
             values.try_reserve_exact(capacity).map_err(|_| "Chance area unavailable: the ratio buffers could not be allocated. Observed results remain available.".to_string())?;
         }
         let capacity = prepared.words.len();
-        let test_available = reference_p(0.0, na, prepared.ids.len() - na).is_some();
+        let test_available = marking_available(na, prepared.ids.len() - na);
         Ok(Self {
             prepared,
             deal,

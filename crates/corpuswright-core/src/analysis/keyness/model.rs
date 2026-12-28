@@ -223,7 +223,6 @@ pub(super) fn evidence(
 
 /// Chi-squared survival function for one degree of freedom, Q(1/2, evidence/2).
 /// A power series near zero and continued fraction in the tail avoid subtracting tiny p-values.
-#[cfg(any(test, feature = "benchmark"))]
 pub(super) fn p_value(evidence: f64) -> f64 {
     let x = evidence / 2.0;
     if x <= 0.0 {

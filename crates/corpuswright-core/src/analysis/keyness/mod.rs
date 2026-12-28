@@ -36,6 +36,16 @@ use ts_rs::TS;
 const MIN_OCCURRENCES: u64 = 20;
 const MIN_TEXTS: usize = 5;
 const KEY_THRESHOLD: f64 = 0.01;
+const MIN_MARKING_TEXTS: usize = 20;
+const MAX_MARKING_TEXTS: usize = 320;
+const MAX_MARKING_RATIO: usize = 1;
+
+/// The group sizes for which the comparison met the prespecified validation limits.
+fn marking_available(a: usize, b: usize) -> bool {
+    let (smaller, larger) = (a.min(b), a.max(b));
+    (MIN_MARKING_TEXTS..=MAX_MARKING_TEXTS).contains(&smaller)
+        && larger <= smaller.saturating_mul(MAX_MARKING_RATIO)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -336,6 +346,7 @@ fn plot_ratio(ca: u64, cb: u64, ta: u64, tb: u64) -> f64 {
 
 /// Conservative reference for the square root of the likelihood ratio.
 /// The cap is selected on development material; this is not an exact t statistic.
+#[cfg(any(test, feature = "benchmark"))]
 fn reference_p(evidence: f64, a: usize, b: usize) -> Option<f64> {
     let (smaller, larger) = (a.min(b), a.max(b));
     // The reserved AMALGUM 20-versus-rest test could not meet the
@@ -358,13 +369,18 @@ fn row(
     word: &Word,
     split: &Split<'_>,
     lang: StopwordLanguage,
-) -> (KeynessRow, Option<shrink::Estimate>) {
+) -> (KeynessRow, Option<shrink::Estimate>, f64) {
     let (a, b, ca, cb) = split.partition(word);
     let rates = ratio_interval_available(split.a.texts, split.b.texts)
         .then(|| interval_rate(&a, &split.a_lengths).zip(interval_rate(&b, &split.b_lengths)))
         .flatten();
     let interval = rates.as_ref().and_then(|(a, b)| parts::compare(a, b));
     let (evidence, fitted_rate_a, fitted_rate_b, _) = split.fit(word, &a, &b, ca, cb);
+    // The maximum of the two references is corrected over every eligible type.
+    // An absent or undefined rate comparison contributes one to the family.
+    let marking_p = interval
+        .as_ref()
+        .map_or(1.0, |comparison| comparison.p.max(model::p_value(evidence)));
     let log2 = plot_ratio(ca, cb, split.a.tokens, split.b.tokens);
     let ratio = (ca != 0 && cb != 0).then(|| log2.exp2());
     let estimate = interval
@@ -402,6 +418,7 @@ fn row(
             shrunken_high: None,
         },
         estimate,
+        marking_p,
     )
 }
 
@@ -411,6 +428,7 @@ pub struct KeynessWork {
     language: StopwordLanguage,
     rows: Vec<KeynessRow>,
     estimates: Vec<Option<shrink::Estimate>>,
+    marking_p: Vec<f64>,
     finished: bool,
 }
 
@@ -427,6 +445,7 @@ impl KeynessWork {
             language: StopwordLanguage::from_subtag(query.language.as_deref()),
             rows: Vec::with_capacity(capacity),
             estimates: Vec::with_capacity(capacity),
+            marking_p: Vec::with_capacity(capacity),
             finished: false,
         })
     }
@@ -464,9 +483,10 @@ impl KeynessWork {
         };
         #[cfg(target_arch = "wasm32")]
         let results: Result<Vec<_>, _> = prepared.words[start..end].iter().map(calculate).collect();
-        for (row, estimate) in results? {
+        for (row, estimate, p) in results? {
             self.rows.push(row);
             self.estimates.push(estimate);
+            self.marking_p.push(p);
         }
         if end < prepared.words.len() {
             return Ok(None);
@@ -474,18 +494,17 @@ impl KeynessWork {
         self.finished = true;
         let mut rows = std::mem::take(&mut self.rows);
         let estimates = std::mem::take(&mut self.estimates);
-        let adjusted = model::adjust(
-            &rows
-                .iter()
-                .map(|r| reference_p(r.evidence, split.a.texts, split.b.texts).unwrap_or(1.0))
-                .collect::<Vec<_>>(),
-        );
+        let test_available = marking_available(split.a.texts, split.b.texts);
+        let adjusted = model::adjust(&std::mem::take(&mut self.marking_p));
         let available = estimates.iter().flatten().copied().collect::<Vec<_>>();
         let mut fitted = shrink::shrink(&available).into_iter();
         let posterior = estimates.iter().map(|v| v.and_then(|_| fitted.next()));
         for ((r, p), s) in rows.iter_mut().zip(adjusted).zip(posterior) {
-            r.adjusted_p = reference_p(0.0, split.a.texts, split.b.texts).map(|_| p);
-            r.is_key = r.adjusted_p.is_some_and(|q| q < KEY_THRESHOLD) && !r.direction_disagreement;
+            r.adjusted_p = test_available.then_some(p);
+            r.is_key = r.adjusted_p.is_some_and(|q| q < KEY_THRESHOLD)
+                && r.a.occurrences > 0
+                && r.b.occurrences > 0
+                && !r.direction_disagreement;
             r.shrunken = s.map(|v| v.mean);
             r.shrunken_low = s.map(|v| v.low);
             r.shrunken_high = s.map(|v| v.high);
@@ -502,7 +521,7 @@ impl KeynessWork {
                 .then_with(|| a.word.cmp(&b.word))
         });
         Ok(Some(KeynessResult {
-            test_available: reference_p(0.0, split.a.texts, split.b.texts).is_some(),
+            test_available,
             a: split.a,
             b: split.b,
             words_compared: rows.len(),
@@ -812,6 +831,58 @@ mod tests {
             excluded_ids: vec![],
         }
     }
+
+    #[test]
+    fn marking_uses_two_references_and_never_marks_an_absent_word() {
+        let paths: Vec<String> = (0..40).map(|i| format!("text{i:03}.txt")).collect();
+        let bodies: Vec<String> = (0..40)
+            .map(|i| {
+                let contrast = if i < 20 { 30 + i % 3 } else { 3 + i % 2 };
+                let absent = if i < 20 { 10 } else { 0 };
+                format!(
+                    "{}{}{}",
+                    "contrast ".repeat(contrast),
+                    "onlyword ".repeat(absent),
+                    "filler ".repeat(100 - contrast - absent)
+                )
+            })
+            .collect();
+        let texts: Vec<_> = paths
+            .iter()
+            .zip(&bodies)
+            .map(|(p, b)| (p.as_str(), b.as_str()))
+            .collect();
+        let corpus = corpus_for(&texts);
+        let query = KeynessQuery {
+            a: select((0..20).collect()),
+            b: None,
+            token_class: FrequencyTokenClass::Alphabetic,
+            language: Some("en".into()),
+        };
+        let result = query_keyness(&corpus, &query, &CancellationToken::new()).unwrap();
+        assert_eq!(result.test_available, marking_available(20, 20));
+        let contrast = result.rows.iter().find(|r| r.word == "contrast").unwrap();
+        let absent = result.rows.iter().find(|r| r.word == "onlyword").unwrap();
+        assert_eq!(contrast.is_key, result.test_available);
+        assert!(!absent.is_key);
+        assert_eq!(absent.b.occurrences, 0);
+        assert!(contrast.ratio.is_some() && contrast.low.is_some() && contrast.high.is_some());
+        assert_eq!(absent.adjusted_p, result.test_available.then_some(1.0));
+    }
+
+    #[test]
+    fn marking_limits_are_symmetric_and_inclusive() {
+        assert!(!marking_available(19, 20));
+        assert!(!marking_available(20, 19));
+        assert!(marking_available(20, 20));
+        assert!(marking_available(320, 320));
+        assert!(!marking_available(321, 321));
+        assert!(marking_available(21, 21));
+        assert!(marking_available(319, 319));
+        assert!(!marking_available(20, 21));
+        assert!(!marking_available(21, 20));
+    }
+
     #[test]
     fn finite_reference_is_capped_and_withholds_untested_larger_sizes() {
         assert!((reference_p(4.0, 5, 100).unwrap() - 0.11611652351681554).abs() < 1e-12);
@@ -850,7 +921,7 @@ mod tests {
                 true, true, true, true, true, false, false, false, false, false,
             ],
         );
-        let (r, e) = row(&word, &split, StopwordLanguage::English);
+        let (r, e, _) = row(&word, &split, StopwordLanguage::English);
         assert!(r.low.is_some() && r.high.is_some() && e.is_some());
         let split = Split::new(
             &lengths,
@@ -858,7 +929,7 @@ mod tests {
                 true, true, true, true, false, false, false, false, false, false,
             ],
         );
-        let (r, e) = row(&word, &split, StopwordLanguage::English);
+        let (r, e, _) = row(&word, &split, StopwordLanguage::English);
         assert!(r.ratio.is_some() && r.low.is_none() && e.is_none());
     }
 
@@ -1021,7 +1092,7 @@ mod tests {
 
     #[test]
     fn identical_groups_have_no_key_word_and_chance_band_is_zero() {
-        let names: Vec<String> = (0..10).map(|i| format!("text{i}.txt")).collect();
+        let names: Vec<String> = (0..40).map(|i| format!("text{i}.txt")).collect();
         let text = format!(
             "{}{}",
             "alpha beta gamma delta epsilon zeta eta theta ".repeat(8),
@@ -1033,7 +1104,7 @@ mod tests {
             .collect();
         let corpus = corpus_for(&texts);
         let query = KeynessQuery {
-            a: select((0..5).collect()),
+            a: select((0..20).collect()),
             b: None,
             token_class: FrequencyTokenClass::IncludeSingles,
             language: None,
@@ -1045,6 +1116,10 @@ mod tests {
         assert!(result.rows.iter().all(|r| r.evidence < 1e-10));
         assert!(result.rows.iter().all(|r| r.ratio == Some(1.0)));
         let chance = query_keyness_chance(&corpus, &query, &cancel).unwrap();
+        assert_eq!(
+            chance.key_words_by_chance.len(),
+            if marking_available(20, 20) { 10 } else { 0 }
+        );
         assert!(chance.key_words_by_chance.iter().all(|&n| n == 0));
         // Eight equally frequent words populate one band. The much more frequent
         // filler lies outside the specified band range.
@@ -1232,7 +1307,7 @@ mod tests {
             .unwrap()
         );
         let chance = query_keyness_chance(&corpus, &query, &cancel).unwrap();
-        assert_eq!(chance.key_words_by_chance.len(), 10);
+        assert!(chance.key_words_by_chance.is_empty());
         assert_eq!(
             chance,
             query_keyness_chance(&corpus, &query, &cancel).unwrap()
@@ -1329,7 +1404,10 @@ pub fn benchmark_matrix(
         .collect::<Vec<_>>();
     let results = words
         .iter()
-        .map(|(_, w)| row(w, &split, StopwordLanguage::English))
+        .map(|(_, w)| {
+            let (row, estimate, _) = row(w, &split, StopwordLanguage::English);
+            (row, estimate)
+        })
         .collect::<Vec<_>>();
     let adjusted = model::adjust(
         &results
