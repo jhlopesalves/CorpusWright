@@ -22,24 +22,55 @@ pub struct LiteralCounts {
     pub markup: Vec<InlineMarkup>,
 }
 
+/// The occurrences of the literals, added text by text.
+pub(super) struct LiteralTally {
+    custom: Vec<usize>,
+    markup: Vec<usize>,
+}
+
+impl LiteralTally {
+    pub(super) fn new(cleaning_config: &CleaningConfig) -> Self {
+        Self {
+            custom: vec![0; cleaning_config.remove_patterns.len()],
+            markup: vec![0; KNOWN_INLINE_PATTERNS.len()],
+        }
+    }
+
+    pub(super) fn add(
+        &mut self,
+        record: &DocumentRecord,
+        cleaning_config: &CleaningConfig,
+        cache: Option<&ExtractionCache>,
+    ) -> Result<(), String> {
+        let original =
+            document_text_for_record(record, cleaning_config, DocumentTextMode::Original, cache)?;
+        add_counts(
+            &original.text,
+            &cleaning_config.remove_patterns,
+            &mut self.custom,
+        );
+        add_counts(&original.text, KNOWN_INLINE_PATTERNS, &mut self.markup);
+        Ok(())
+    }
+
+    pub(super) fn finish(self) -> LiteralCounts {
+        LiteralCounts {
+            custom: self.custom,
+            markup: inline_markup(&self.markup),
+        }
+    }
+}
+
 pub fn preparation_literal_counts(
     records: &[DocumentRecord],
     cleaning_config: &CleaningConfig,
     cache: Option<&ExtractionCache>,
 ) -> Result<LiteralCounts, String> {
-    let patterns = &cleaning_config.remove_patterns;
-    let mut custom = vec![0; patterns.len()];
-    let mut markup = [0; KNOWN_INLINE_PATTERNS.len()];
+    let mut tally = LiteralTally::new(cleaning_config);
     for record in records {
-        let original =
-            document_text_for_record(record, cleaning_config, DocumentTextMode::Original, cache)?;
-        add_counts(&original.text, patterns, &mut custom);
-        add_counts(&original.text, KNOWN_INLINE_PATTERNS, &mut markup);
+        tally.add(record, cleaning_config, cache)?;
     }
-    Ok(LiteralCounts {
-        custom,
-        markup: inline_markup(&markup),
-    })
+    Ok(tally.finish())
 }
 
 fn add_counts(text: &str, patterns: &[impl AsRef<str>], counts: &mut [usize]) {

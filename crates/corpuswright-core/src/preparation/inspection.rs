@@ -129,40 +129,42 @@ pub struct PreparationTextSummary {
     pub spans: Vec<PreparationLineRange>,
 }
 
-/// Count one rule's effects after any transient location-specific exclusions.
-pub fn cleaning_rule_effect(
-    records: &[DocumentRecord],
-    extraction: &CleaningConfig,
-    rule: PreparationRule,
-    exclusions: &[PreparationExclusions],
-    cache: Option<&ExtractionCache>,
-) -> Result<CleaningRuleEffect, String> {
-    let scoped_cache = preparation_cache(cache, extraction)?;
-    let cache = scoped_cache.as_ref();
-    let mut effect = CleaningRuleEffect {
-        rule,
-        removed: 0,
-        changed: 0,
-        texts: 0,
-        example: None,
-    };
-    let mut most = 0;
-    let config = rule.config();
-    let exclusions = exclusions_by_path(records, exclusions)?;
-    for record in ordered_records(records) {
+/// The effect of one rule, added text by text.
+pub(super) struct RuleEffectCount {
+    effect: CleaningRuleEffect,
+    config: CleaningConfig,
+    most: usize,
+}
+
+impl RuleEffectCount {
+    pub(super) fn new(rule: PreparationRule) -> Self {
+        Self {
+            effect: CleaningRuleEffect {
+                rule,
+                removed: 0,
+                changed: 0,
+                texts: 0,
+                example: None,
+            },
+            config: rule.config(),
+            most: 0,
+        }
+    }
+
+    pub(super) fn add(
+        &mut self,
+        record: &DocumentRecord,
+        extraction: &CleaningConfig,
+        ranges: &[PreparationLineRange],
+        cache: Option<&ExtractionCache>,
+    ) -> Result<(), String> {
         let raw = document_text_for_record(record, extraction, DocumentTextMode::Original, cache)?;
         let original: Vec<_> = raw.text.lines().collect();
-        let cut = combined_cut(
-            record,
-            &raw.text,
-            ranges_for(&exclusions, &record.source_path),
-            extraction,
-            cache,
-        )?;
+        let cut = combined_cut(record, &raw.text, ranges, extraction, cache)?;
         let kept = retained_text(&original, &cut);
-        let cleaned = processed_text(record, &raw, &kept, &cut, &config)?;
+        let cleaned = processed_text(record, &raw, &kept, &cut, &self.config)?;
         if kept == cleaned {
-            continue;
+            return Ok(());
         }
         let old: Vec<_> = kept
             .lines()
@@ -180,17 +182,40 @@ pub fn cleaning_rule_effect(
         };
         let total = removed + changed;
         if total == 0 {
-            continue;
+            return Ok(());
         }
-        effect.removed += removed;
-        effect.changed += changed;
-        effect.texts += 1;
-        if total > most {
-            most = total;
-            effect.example = Some(record.source_path.clone());
+        self.effect.removed += removed;
+        self.effect.changed += changed;
+        self.effect.texts += 1;
+        if total > self.most {
+            self.most = total;
+            self.effect.example = Some(record.source_path.clone());
         }
+        Ok(())
     }
-    Ok(effect)
+
+    pub(super) fn finish(self) -> CleaningRuleEffect {
+        self.effect
+    }
+}
+
+/// Count one rule's effects after any transient location-specific exclusions.
+pub fn cleaning_rule_effect(
+    records: &[DocumentRecord],
+    extraction: &CleaningConfig,
+    rule: PreparationRule,
+    exclusions: &[PreparationExclusions],
+    cache: Option<&ExtractionCache>,
+) -> Result<CleaningRuleEffect, String> {
+    let scoped_cache = preparation_cache(cache, extraction)?;
+    let cache = scoped_cache.as_ref();
+    let exclusions = exclusions_by_path(records, exclusions)?;
+    let mut count = RuleEffectCount::new(rule);
+    for record in ordered_records(records) {
+        let ranges = ranges_for(&exclusions, &record.source_path);
+        count.add(record, extraction, ranges, cache)?;
+    }
+    Ok(count.finish())
 }
 
 /// Compare the original text with the output of the normal document cleaner.
@@ -222,39 +247,43 @@ pub fn preparation_text_summaries(
     ordered_records(records)
         .into_iter()
         .map(|record| {
-            let raw = document_text_for_record(record, config, DocumentTextMode::Original, cache)?;
-            let original: Vec<_> = raw.text.lines().collect();
-            let cut = combined_cut(
-                record,
-                &raw.text,
-                ranges_for(&exclusions, &record.source_path),
-                config,
-                cache,
-            )?;
-            // Persisted decisions follow the route of the analysis. Transient ones have no labels.
-            let transient = !ranges_for(&exclusions, &record.source_path).is_empty();
-            let (after, speakers) = if transient {
-                (
-                    words(&inspection_text(record, &raw, &cut, config, cache)?),
-                    0,
-                )
-            } else {
-                let cleaned =
-                    document_text_for_record(record, config, DocumentTextMode::Processed, cache)?;
-                let all = words(&cleaned.text);
-                let counted = words(&cleaned.into_analysis_text());
-                (counted, all - counted)
-            };
-            Ok(PreparationTextSummary {
-                source_path: record.source_path.clone(),
-                lines: original.len(),
-                before: words(&raw.text),
-                after,
-                speakers,
-                spans: excluded_ranges(&cut),
-            })
+            let ranges = ranges_for(&exclusions, &record.source_path);
+            text_summary(record, config, ranges, cache)
         })
         .collect()
+}
+
+/// The lexical counts of one text, with the cache of the active project.
+pub(super) fn text_summary(
+    record: &DocumentRecord,
+    config: &CleaningConfig,
+    ranges: &[PreparationLineRange],
+    cache: Option<&ExtractionCache>,
+) -> Result<PreparationTextSummary, String> {
+    let raw = document_text_for_record(record, config, DocumentTextMode::Original, cache)?;
+    let original: Vec<_> = raw.text.lines().collect();
+    let cut = combined_cut(record, &raw.text, ranges, config, cache)?;
+    // Persisted decisions follow the route of the analysis. Transient ones have no labels.
+    let transient = !ranges.is_empty();
+    let (after, speakers) = if transient {
+        (
+            words(&inspection_text(record, &raw, &cut, config, cache)?),
+            0,
+        )
+    } else {
+        let cleaned = document_text_for_record(record, config, DocumentTextMode::Processed, cache)?;
+        let all = words(&cleaned.text);
+        let counted = words(&cleaned.into_analysis_text());
+        (counted, all - counted)
+    };
+    Ok(PreparationTextSummary {
+        source_path: record.source_path.clone(),
+        lines: original.len(),
+        before: words(&raw.text),
+        after,
+        speakers,
+        spans: excluded_ranges(&cut),
+    })
 }
 
 fn exclusions_by_path<'a>(
