@@ -201,8 +201,21 @@ impl PreparationExclusionSet {
         original: &str,
         ranges: Vec<PreparationLineRange>,
     ) -> Result<(), String> {
+        self.change_ranges(source_id, original, ranges)?;
+        self.canonicalise()
+    }
+
+    /// The same for one of many sources. The set is canonical again after `canonicalise`, which
+    /// goes through every entry and is done once, after the last of them.
+    pub(crate) fn change_ranges(
+        &mut self,
+        source_id: String,
+        original: &str,
+        ranges: Vec<PreparationLineRange>,
+    ) -> Result<(), String> {
         let ranges = merge_ranges(ranges, Some(original.lines().count()))?;
-        self.replace_with(source_id, original, |entry| entry.ranges = ranges)
+        self.change(source_id, original, |entry| entry.ranges = ranges);
+        Ok(())
     }
 
     /// Replace the speaker labels of a source that are not counted. Its excluded lines stay when
@@ -213,15 +226,26 @@ impl PreparationExclusionSet {
         original: &str,
         labels: Vec<SpeakerLabel>,
     ) -> Result<(), String> {
-        self.replace_with(source_id, original, |entry| entry.labels = labels)
+        self.change_labels(source_id, original, labels);
+        self.canonicalise()
     }
 
-    fn replace_with(
+    /// The same for one of many sources, as `change_ranges`.
+    pub(crate) fn change_labels(
+        &mut self,
+        source_id: String,
+        original: &str,
+        labels: Vec<SpeakerLabel>,
+    ) {
+        self.change(source_id, original, |entry| entry.labels = labels);
+    }
+
+    fn change(
         &mut self,
         source_id: String,
         original: &str,
         change: impl FnOnce(&mut StoredPreparationExclusion),
-    ) -> Result<(), String> {
+    ) {
         let extraction_sha256 = sha256_hex(original.as_bytes());
         let previous = self
             .entries
@@ -244,7 +268,6 @@ impl PreparationExclusionSet {
         if !entry.ranges.is_empty() || !entry.labels.is_empty() {
             self.entries.push(entry);
         }
-        self.canonicalise()
     }
 
     /// Remove every excluded line and keep the speaker labels.

@@ -174,8 +174,8 @@ fn replaced_exclusions(
             .ok_or_else(|| format!("Text is not registered in this project: {}", path.display()))?;
         let original = original(record)?;
         match replacement {
-            Replacement::Lines(ranges) => set.replace(id, &original, ranges)?,
-            Replacement::Labels(labels) => set.replace_labels(id, &original, labels)?,
+            Replacement::Lines(ranges) => set.change_ranges(id, &original, ranges)?,
+            Replacement::Labels(labels) => set.change_labels(id, &original, labels),
         }
     }
     set.canonicalise()?;
@@ -229,6 +229,38 @@ mod tests {
         replaced_exclusions(root, &records, &ids, set.clone(), replacements, |record| {
             std::fs::read_to_string(&record.source_path).map_err(|error| error.to_string())
         })
+    }
+
+    #[test]
+    fn many_texts_at_once_change_as_one_after_another() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let paths: Vec<_> = (0..12)
+            .map(|number| {
+                let path = root.join(format!("{number}.txt"));
+                std::fs::write(&path, format!("notice\nAnn: {number}\nBob: two")).unwrap();
+                path
+            })
+            .collect();
+        let changes = |step: usize| {
+            paths.iter().enumerate().map(move |(at, path)| match step {
+                0 => chosen(path, &[(1, 1), (0, 0)]),
+                1 => speakers(path, &["Bob", "Ann", "Bob"]),
+                _ if at % 2 == 0 => chosen(path, &[]),
+                _ => speakers(path, &[]),
+            })
+        };
+        let (mut at_once, mut in_turn) = Default::default();
+        for step in 0..3 {
+            at_once = replace(&root, &at_once, changes(step).collect()).unwrap();
+            for change in changes(step) {
+                in_turn = replace(&root, &in_turn, vec![change]).unwrap();
+            }
+            assert_eq!(at_once, in_turn);
+            assert_eq!(at_once.entries.len(), paths.len());
+        }
+        let unnamed = replace(&root, &at_once, vec![speakers(&paths[1], &[" "])]);
+        assert!(unnamed.unwrap_err().contains("Empty speaker label"));
     }
 
     #[test]
