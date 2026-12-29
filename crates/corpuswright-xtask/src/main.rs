@@ -47,7 +47,7 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         "generate-ocr-fixtures" => generate_ocr_fixtures(&args[1..]),
         "documentation-dossier" => documentation_dossier(&args[1..]),
         "security" => security(),
-        "browser-test" => run_named("frontend browser tests", npm(&["run", "test:browser"])),
+        "browser-test" => browser_test(&args[1..]),
         "package-linux" => package_linux(&args[1..]),
         "annotate-playground" => annotate_playground(&args[1..]),
         "playground-lemmas" => playground_lemmas(&args[1..]),
@@ -128,7 +128,7 @@ fn print_help() {
          cargo xtask generate-ocr-fixtures --output <path>\n\
          cargo xtask documentation-dossier --corpus-dir <path> --output <path> [--include-source-text] [--skip-figures]\n\
          cargo xtask security\n\
-         cargo xtask browser-test\n\
+         cargo xtask browser-test [--scope interface|application]\n\
          cargo xtask package-linux [--install-smoke]\n\
          cargo xtask annotate-playground PACKAGE OUTPUT MODEL_DIR CORE_REVISION\n\
          cargo xtask playground-lemmas ANNOTATION OUTPUT\n\
@@ -248,6 +248,104 @@ fn check(args: &[String]) -> Result<()> {
         run_named("working-tree whitespace", git(&["diff", "--check"]))?;
     }
     println!("CorpusWright check passed for scope {scope:?}.");
+    Ok(())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BrowserScope {
+    All,
+    /// The screens of the desktop application, with invented answers.
+    Interface,
+    /// The application that runs in a browser, with its own engine and storage.
+    Application,
+}
+
+fn browser_test(args: &[String]) -> Result<()> {
+    let scope = option_value(args, "--scope")?
+        .map(|scope| match scope.as_str() {
+            "interface" => Ok(BrowserScope::Interface),
+            "application" => Ok(BrowserScope::Application),
+            other => Err(anyhow!("unknown browser test scope `{other}`")),
+        })
+        .transpose()?
+        .unwrap_or(BrowserScope::All);
+    reject_unknown_flags(args, &["--scope"])?;
+    if scope != BrowserScope::Interface && env::var_os("PLAYWRIGHT_MODULE").is_none() {
+        bail!(
+            "the application is tested with Playwright: set PLAYWRIGHT_MODULE to the index.mjs \
+             of playwright 1.62.1, or run the other tests with `--scope interface`"
+        );
+    }
+    if scope != BrowserScope::Application {
+        run_named("frontend browser tests", npm(&["run", "test:browser"]))?;
+    }
+    if scope != BrowserScope::Interface {
+        run_named(
+            "browser application",
+            node(&["website/build-app.mjs", "target/site-app/CorpusWright"]),
+        )?;
+        run_named(
+            "native projects",
+            cargo(&[
+                "build",
+                "--locked",
+                "--release",
+                "-p",
+                "corpuswright-web",
+                "--features",
+                "projects",
+                "--example",
+                "project_fixture",
+                "--example",
+                "project_commands",
+            ]),
+        )?;
+        run_named(
+            "native and WebAssembly projects",
+            node(&[
+                "--experimental-strip-types",
+                "crates/corpuswright-web/tests/project-parity.mjs",
+                "target/release/examples/project_fixture",
+                "target/browser-app-engine/corpuswright_web.js",
+                "target/browser-app-engine/corpuswright_web_bg.wasm",
+            ]),
+        )?;
+        run_named(
+            "projects between the computer and the browser",
+            node(&[
+                "--experimental-strip-types",
+                "crates/corpuswright-web/tests/project-exchange.mjs",
+                "target/release/examples/project_commands",
+                "target/browser-app-engine/corpuswright_web.js",
+                "target/browser-app-engine/corpuswright_web_bg.wasm",
+            ]),
+        )?;
+        // One failure does not hide those of the other scripts.
+        let mut failures = Vec::new();
+        for browser in ["chromium", "firefox"] {
+            let screens = format!("target/site-app-screens/{browser}");
+            for (name, args) in [
+                (
+                    "workflow",
+                    vec!["website/app-browser.mjs", "target/site-app", &screens],
+                ),
+                (
+                    "projects",
+                    vec!["website/app-projects.mjs", "target/site-app"],
+                ),
+            ] {
+                let mut script = node(&args);
+                script.env("BROWSER", browser);
+                let label = format!("browser application {name} in {browser}");
+                if let Err(error) = run_named(&label, script) {
+                    failures.push(error.to_string());
+                }
+            }
+        }
+        if !failures.is_empty() {
+            bail!("{}", failures.join("\n"));
+        }
+    }
     Ok(())
 }
 
