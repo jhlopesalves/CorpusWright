@@ -64,6 +64,7 @@ pub enum ProjectSourceExtractionRoute {
     Unsupported,
     #[default]
     Undecided,
+    ByPageOrigin,
 }
 
 /// Selected PDF handling for a PDF project source.
@@ -77,6 +78,7 @@ pub enum ProjectSourcePdfProfile {
     OcrRescue,
     ForceOcr,
     NoAutomaticOcr,
+    ByPageOrigin,
 }
 
 /// Batch PDF policy applied when confirming an import review.
@@ -438,6 +440,8 @@ pub fn project_source_matches_query(source: &ProjectSource, query: &str) -> bool
         ProjectSourceExtractionRoute::EmbeddedText => "embedded text",
         ProjectSourceExtractionRoute::OcrIfNeeded => "ocr if needed",
         ProjectSourceExtractionRoute::ForceOcr => "force ocr",
+
+        ProjectSourceExtractionRoute::ByPageOrigin => "by kind of page",
         ProjectSourceExtractionRoute::OcrRequired => "ocr required",
         ProjectSourceExtractionRoute::PlainText => "plain text",
         ProjectSourceExtractionRoute::DocxExtract => "docx extract",
@@ -1095,6 +1099,8 @@ impl ProjectSourceExtractionRoute {
             Self::EmbeddedText => Some(PdfTextSource::EmbeddedText),
             Self::OcrIfNeeded | Self::OcrRequired => Some(PdfTextSource::Ocr),
             Self::ForceOcr => Some(PdfTextSource::ForceOcr),
+
+            Self::ByPageOrigin => Some(PdfTextSource::ByPageOrigin),
             Self::PlainText
             | Self::DocxExtract
             | Self::HtmlExtract
@@ -1111,6 +1117,8 @@ impl ProjectSourcePdfProfile {
                 ProjectSourceExtractionRoute::EmbeddedText
             }
             Self::OcrRescue | Self::ForceOcr => ProjectSourceExtractionRoute::ForceOcr,
+
+            Self::ByPageOrigin => ProjectSourceExtractionRoute::ByPageOrigin,
         }
     }
 }
@@ -1136,8 +1144,17 @@ fn normalise_loaded_pdf_handling(
             Some(ProjectSourcePdfProfile::ForceOcr),
             ProjectSourceExtractionRoute::ForceOcr,
         ),
+
+        Some(ProjectSourcePdfProfile::ByPageOrigin) => (
+            Some(ProjectSourcePdfProfile::ByPageOrigin),
+            ProjectSourceExtractionRoute::ByPageOrigin,
+        ),
         Some(profile) => (Some(profile), extraction_route),
         None => match extraction_route {
+            ProjectSourceExtractionRoute::ByPageOrigin => (
+                Some(ProjectSourcePdfProfile::ByPageOrigin),
+                extraction_route,
+            ),
             ProjectSourceExtractionRoute::OcrIfNeeded
             | ProjectSourceExtractionRoute::OcrRequired => (
                 Some(ProjectSourcePdfProfile::ForceOcr),
@@ -1295,6 +1312,9 @@ fn set_pdf_source_planned_status_for_profile(
     profile: ProjectSourcePdfProfile,
 ) {
     match profile {
+        ProjectSourcePdfProfile::ByPageOrigin => {
+            set_source_status(source, ProjectSourceStatus::NeedsOcr, &["ocr_required"]);
+        }
         ProjectSourcePdfProfile::OcrRescue | ProjectSourcePdfProfile::ForceOcr => {
             set_source_status(
                 source,
@@ -1321,6 +1341,8 @@ fn successful_pdf_review_reason(source: &ProjectSource) -> Option<&'static str> 
 
     match source.pdf_profile {
         Some(ProjectSourcePdfProfile::LayoutHeavy) => Some("layout_heavy_profile"),
+
+        Some(ProjectSourcePdfProfile::ByPageOrigin) => None,
         Some(ProjectSourcePdfProfile::OcrRescue | ProjectSourcePdfProfile::ForceOcr) => {
             Some("ocr_generated")
         }

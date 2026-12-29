@@ -30,6 +30,7 @@ const methods: [Profile, string][] = [
   // Joins the lines of neighbouring columns: named for the files that have it, no longer offered.
   ["layout_heavy", "Embedded text, ordered by layout (withdrawn)"],
   ["force_ocr", "OCR of all pages"],
+  ["by_page_origin", "By kind of page"],
   ["no_automatic_ocr", "Embedded text only (no automatic OCR)"],
 ];
 const canonical = (profile: ProjectSourcePdfProfile): Profile => profile === "ocr_rescue" ? "force_ocr" : profile;
@@ -83,7 +84,7 @@ export function showPdfDialogue(review: ProjectSourceImportReview, stored: boole
     const selector = focus && dialog.contains(focus) ? focus.id ? "#" + focus.id :
       [...Object.entries(focus.dataset)].map(([key, value]) => `[data-${key}="${value}"]`)[0] : undefined;
     const scroll = dialog.querySelector(".pdf-file-list")?.scrollTop ?? 0;
-    const ocr = items.filter(item => item.selected === "force_ocr");
+    const ocr = items.filter(item => item.selected === "force_ocr" || item.selected === "by_page_origin");
     const spellingWarning = ocr.length > 0;
     const changed = items.some(item => item.selected !== item.baseline);
     dialog.innerHTML = `<form method="dialog">

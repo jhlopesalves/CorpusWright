@@ -27,6 +27,8 @@ pub(crate) struct PersistedProjectSourceText {
     entry: CacheEntry,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ocr_metadata: Vec<crate::features::pdf::service::MaterializedPageOcr>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    page_methods: Vec<corpuswright_core::sources::pdf::PdfPageExtractionMethod>,
 }
 
 pub(crate) fn project_source_text_cache_matches_record(
@@ -58,6 +60,22 @@ pub(crate) fn read_project_source_text_cache(
     let persisted = serde_json::from_str::<PersistedProjectSourceText>(&json).ok()?;
     if project_source_text_cache_matches_record(&persisted, project_root, record, cleaning_config) {
         Some(persisted.entry)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn read_project_source_page_methods(
+    root: &Path,
+    record: &DocumentRecord,
+    config: &CleaningConfig,
+) -> Option<Vec<corpuswright_core::sources::pdf::PdfPageExtractionMethod>> {
+    let id = project_source_id_for_record(root, record);
+    let persisted: PersistedProjectSourceText =
+        serde_json::from_slice(&std::fs::read(project_source_text_cache_path(root, &id)).ok()?)
+            .ok()?;
+    if project_source_text_cache_matches_record(&persisted, root, record, config) {
+        Some(persisted.page_methods)
     } else {
         None
     }
@@ -190,12 +208,33 @@ pub(crate) fn project_source_id_for_record(project_root: &Path, record: &Documen
     stable_project_source_id(project_root, &record.source_path)
 }
 
+#[cfg(test)]
 pub(crate) fn persist_project_source_text_cache(
     project_root: &Path,
     record: &DocumentRecord,
     pdf_options: PdfExtractionOptions,
     entry: &CacheEntry,
     ocr_metadata: &[crate::features::pdf::service::MaterializedPageOcr],
+    source_sha256: &str,
+) -> Result<(), String> {
+    persist_project_source_text_cache_with_methods(
+        project_root,
+        record,
+        pdf_options,
+        entry,
+        ocr_metadata,
+        &[],
+        source_sha256,
+    )
+}
+
+pub(crate) fn persist_project_source_text_cache_with_methods(
+    project_root: &Path,
+    record: &DocumentRecord,
+    pdf_options: PdfExtractionOptions,
+    entry: &CacheEntry,
+    ocr_metadata: &[crate::features::pdf::service::MaterializedPageOcr],
+    page_methods: &[corpuswright_core::sources::pdf::PdfPageExtractionMethod],
     source_sha256: &str,
 ) -> Result<(), String> {
     verify_source(&record.source_path, source_sha256)?;
@@ -213,10 +252,97 @@ pub(crate) fn persist_project_source_text_cache(
         pdf_options,
         entry: entry.clone(),
         ocr_metadata: ocr_metadata.to_vec(),
+        page_methods: page_methods.to_vec(),
     };
     let json = serde_json::to_string_pretty(&persisted)
         .map_err(|error| format!("Could not serialise extracted source text: {error}"))?;
     corpuswright_core::preparation::exclusions::atomic_write(&cache_path, json.as_bytes())
+}
+
+/// Version 1 does not bind the cached text to the source bytes. Re-read the file
+/// with its recorded route and accept an upgrade only when its previous answer
+/// (including page methods and OCR evidence) is reproduced.
+#[derive(Deserialize)]
+struct LegacyProjectSourceText {
+    version: u32,
+    source_id: String,
+    pdf_options: PdfExtractionOptions,
+    entry: CacheEntry,
+    #[serde(default)]
+    ocr_metadata: Vec<crate::features::pdf::service::MaterializedPageOcr>,
+    #[serde(default)]
+    page_methods: Vec<corpuswright_core::sources::pdf::PdfPageExtractionMethod>,
+}
+
+fn verify_legacy_source_text(
+    root: &Path,
+    record: &DocumentRecord,
+    source_id: &str,
+    json: &str,
+) -> Result<PersistedProjectSourceText, String> {
+    use crate::features::pdf::service::materialize_pdf_record;
+    use corpuswright_core::CancellationToken;
+    use corpuswright_core::preparation::cleaning::PdfTextSource;
+    use corpuswright_core::sources::pdf::tesseract::Tesseract;
+
+    let legacy: LegacyProjectSourceText = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    if legacy.version != 1 || legacy.source_id != source_id {
+        return Err("Invalid legacy source text cache.".into());
+    }
+    let config = CleaningConfig::default();
+    let options = PdfExtractionOptions::raw_from_record_and_cleaning_config(record, &config);
+    if legacy.pdf_options != options {
+        return Err("Legacy source text refers to another extraction method.".into());
+    }
+    let engine = if matches!(
+        options.text_source,
+        PdfTextSource::ForceOcr | PdfTextSource::ByPageOrigin
+    ) {
+        Some(
+            Tesseract::bundled(crate::features::project::project_language_for_root(root)?)
+                .map_err(|e| e.to_string())?,
+        )
+    } else {
+        None
+    };
+    // Rechecking must not populate the active cache with an unaccepted result.
+    let scratch = ExtractionCache::new();
+    let read = materialize_pdf_record(
+        None,
+        record,
+        0,
+        1,
+        "Recorded method",
+        &config,
+        &scratch,
+        &CancellationToken::new(),
+        engine.as_ref(),
+        Some(root),
+    )?;
+    if read.entry != legacy.entry
+        || read.page_methods != legacy.page_methods
+        || read.ocr_metadata != legacy.ocr_metadata
+    {
+        return Err("The previous PDF extraction could not be reproduced.".into());
+    }
+    persist_project_source_text_cache_with_methods(
+        root,
+        record,
+        options,
+        &read.entry,
+        &read.ocr_metadata,
+        &read.page_methods,
+        &read.source_sha256,
+    )?;
+    Ok(PersistedProjectSourceText {
+        version: PROJECT_SOURCE_TEXT_CACHE_VERSION,
+        source_id: source_id.to_owned(),
+        source_sha256: read.source_sha256,
+        pdf_options: options,
+        entry: read.entry,
+        ocr_metadata: read.ocr_metadata,
+        page_methods: read.page_methods,
+    })
 }
 
 pub(crate) fn hydrate_project_source_text_cache(
@@ -234,12 +360,18 @@ pub(crate) fn hydrate_project_source_text_cache(
         let Ok(json) = std::fs::read_to_string(&cache_path) else {
             continue;
         };
-        let Ok(persisted) = serde_json::from_str::<PersistedProjectSourceText>(&json) else {
-            eprintln!(
-                "Ignoring invalid project source text cache: {}",
-                cache_path.display()
-            );
-            continue;
+        let persisted = match serde_json::from_str::<PersistedProjectSourceText>(&json) {
+            Ok(record) => record,
+            Err(_) => match verify_legacy_source_text(project_root, record, &source_id, &json) {
+                Ok(record) => record,
+                Err(error) => {
+                    eprintln!(
+                        "Ignoring invalid project source text cache: {}: {error}",
+                        cache_path.display()
+                    );
+                    continue;
+                }
+            },
         };
         if persisted.version != PROJECT_SOURCE_TEXT_CACHE_VERSION
             || persisted.source_id != source_id
@@ -291,6 +423,51 @@ mod tests {
             pdf_profile: Some(ProjectSourcePdfProfile::Standard),
             ocr_quality: None,
         }
+    }
+
+    #[test]
+    fn legacy_pdf_cache_is_upgraded_only_after_exact_reextraction() {
+        let root = unique_temp_dir("legacy-pdf-cache");
+        fs::create_dir_all(&root).unwrap();
+        let mut record = project_pdf_record(&root, "paper.pdf");
+        let bytes = corpuswright_test_support::born_digital_pdf_bytes(&["NOTICE", "body"]).unwrap();
+        fs::write(&record.source_path, &bytes).unwrap();
+        record.size_bytes = bytes.len() as u64;
+        let config = CleaningConfig::default();
+        let options = PdfExtractionOptions::raw_from_record_and_cleaning_config(&record, &config);
+        let expected = ExtractionCache::new()
+            .get_or_extract(&record, Some(options), &config)
+            .unwrap();
+        assert!(expected.extracted_text.contains("body"));
+        let id = project_source_id_for_record(&root, &record);
+        let path = project_source_text_cache_path(&root, &id);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut legacy = serde_json::json!({
+            "version": 1, "source_id": id, "size_bytes": record.size_bytes,
+            "modified_time_secs": null, "pdf_options": options, "entry": expected
+        });
+        legacy["entry"]["extracted_text"] = serde_json::json!("Other reading");
+        let invalid = serde_json::to_vec(&legacy).unwrap();
+        fs::write(&path, &invalid).unwrap();
+        let cache = ExtractionCache::new();
+        hydrate_project_source_text_cache(&root, std::slice::from_ref(&record), &cache);
+        assert_eq!(fs::read(&path).unwrap(), invalid);
+        assert!(cache.try_get(&record, Some(options), &config).is_none());
+        legacy["entry"] = serde_json::to_value(&expected).unwrap();
+        fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
+        hydrate_project_source_text_cache(&root, std::slice::from_ref(&record), &cache);
+        assert_eq!(
+            read_project_source_text_cache(&root, &record, &config),
+            Some(expected)
+        );
+        let persisted: PersistedProjectSourceText =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(persisted.version, PROJECT_SOURCE_TEXT_CACHE_VERSION);
+        assert_eq!(
+            persisted.source_sha256,
+            source_digest(&record.source_path).unwrap()
+        );
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

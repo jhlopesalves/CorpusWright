@@ -21,27 +21,37 @@ pub fn recognise_pdf(
     path: &Path,
     previous: Option<&FileRecognition>,
     cancel: &CancellationToken,
+    progress: impl FnMut(usize, usize),
+) -> Result<FileRecognition, Cancelled> {
+    cancel.check()?;
+    match std::fs::read(path) {
+        Ok(bytes) => recognise_pdf_bytes(&bytes, previous, cancel, progress),
+        Err(_) => Ok(FileRecognition {
+            rule_version: RECOGNITION_RULE_VERSION,
+            digest: String::new(),
+            measured: PdfRecognition::empty(RecognitionReason::CannotRead),
+            moved_to: previous.and_then(|old| old.moved_to),
+        }),
+    }
+}
+
+/// Use the same digest and input bytes for recognition and extraction.
+pub fn recognise_pdf_bytes(
+    bytes: &[u8],
+    previous: Option<&FileRecognition>,
+    cancel: &CancellationToken,
     mut progress: impl FnMut(usize, usize),
 ) -> Result<FileRecognition, Cancelled> {
     cancel.check()?;
-    let (digest, measured) = match std::fs::read(path) {
-        Ok(bytes) => {
-            let digest = format!("{:x}", Sha256::digest(&bytes));
-            if let Some(old) = previous
-                && old.rule_version == RECOGNITION_RULE_VERSION
-                && old.digest == digest
-                && old.measured.reason != Some(RecognitionReason::MissingPdfium)
-            {
-                return Ok(old.clone());
-            }
-            let measured = measure_pdf(&bytes, cancel, &mut progress)?;
-            (digest, measured)
-        }
-        Err(_) => (
-            String::new(),
-            PdfRecognition::empty(RecognitionReason::CannotRead),
-        ),
-    };
+    let digest = format!("{:x}", Sha256::digest(bytes));
+    if let Some(old) = previous
+        && old.rule_version == RECOGNITION_RULE_VERSION
+        && old.digest == digest
+        && old.measured.reason != Some(RecognitionReason::MissingPdfium)
+    {
+        return Ok(old.clone());
+    }
+    let measured = measure_pdf(bytes, cancel, &mut progress)?;
     Ok(FileRecognition {
         rule_version: RECOGNITION_RULE_VERSION,
         digest,

@@ -5,7 +5,7 @@ use ts_rs::TS;
 
 pub const RECOGNITION_RULE_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum PdfKind {
@@ -96,7 +96,7 @@ pub struct FileRecognition {
 #[cfg(feature = "native-extraction")]
 mod native;
 #[cfg(feature = "native-extraction")]
-pub use native::recognise_pdf;
+pub use native::{recognise_pdf, recognise_pdf_bytes};
 
 #[cfg(feature = "native-extraction")]
 impl PageRecognition {
