@@ -157,7 +157,7 @@ $$\mathrm{logDice}=14+\log_2\frac{2O}{f_1+f_2}$$
 </section>
 
 <section id="keyness"><h2>Key words</h2>
-<p>Key words are marked when two statistical comparisons support a difference in rates between groups. The <a href="#validation-key">tested limits</a> govern whether marks are available. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
+<p>Key words are the words marked for a difference in rates between two groups of texts. A mark requires the support of two statistical comparisons and is available only within the <a href="#validation-key">tested limits</a>. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
 <h3>Model</h3>
 <p>The frequency of a word varies from text to text more than it would if its occurrences were independent (<a href="#references">Church &amp; Gale, 1995</a>). The $f_i$ occurrences among the $N_i$ tokens of text $i$ therefore follow a negative binomial distribution, with rate $r$ and variation between texts $\alpha$:</p>
 $$f_i\sim\mathrm{NB}(rN_i,\alpha)$$
@@ -166,7 +166,7 @@ $$\mathrm{Var}(f_i)=rN_i+\alpha\,(rN_i)^2$$
 <h3>Evidence</h3>
 <p>The model is fitted twice, with one rate for all the texts, and with one rate for each group. With $L_0$ and $L_1$ as the likelihoods of the two, the evidence is their likelihood ratio:</p>
 $$2\,(\ln L_1-\ln L_0)$$
-<p>The likelihood ratio measures evidence in the fitted model. Its p-value uses a chi-squared distribution with one degree of freedom. A p-value measures how unusual the result would be under the model without a difference. The mark uses the larger of this p-value and the p-value from the comparison based on leaving out one text at a time. The values are adjusted for the number of words compared (<a href="#references">Benjamini &amp; Hochberg, 1995</a>). A mark requires an adjusted p-value below 1%, occurrences in both groups, and no conflict between the fitted and observed directions.</p>
+<p>The likelihood ratio measures evidence in the fitted model. Its p-value uses a chi-squared distribution with one degree of freedom. A p-value is the probability, under the model without a difference, of a result at least as extreme as the one observed. The mark uses the larger of this p-value and the p-value from the comparison based on leaving out one text at a time. The values are adjusted for the number of words compared (<a href="#references">Benjamini &amp; Hochberg, 1995</a>). A mark requires an adjusted p-value below 1%, occurrences in both groups, and no conflict between the fitted and observed directions.</p>
 <p>The marking limits and the measured frequency of false marks and missed differences are given in <a href="validation.html#validation-key">Validation</a>.</p>
 <h3>Ratio of the two groups</h3>
 <p>The ratio divides the observed rate in one group by the observed rate in the other. The variance of the logarithm of each rate is estimated by leaving out one whole text at a time. Let $V_A$ and $V_B$ be these variances, with $n_A$ and $n_B$ texts in the corresponding groups. Since the groups share no texts, the standard error and Welch–Satterthwaite degrees of freedom are:</p>

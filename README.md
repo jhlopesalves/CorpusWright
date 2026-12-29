@@ -115,7 +115,7 @@ Two groups of texts compared by their words and by their parts of speech. The co
 | Dispersion | Unnormalised deviation of proportions | Gries, 2008; Lijffijt & Gries, 2012 |
 | Lexical diversity | Moving-average type-token ratio and measure of textual lexical diversity | Covington & McFall, 2010; McCarthy & Jarvis, 2010 |
 | Collocation | Association within a context window | Evert, 2008; Hardie, 2014 |
-| Key words | Ratio of rates, observed or shrunken; two statistical comparisons of each eligible word, adjusted for the number compared ([tested limits](https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-key)) | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
+| Key words | Negative binomial likelihood ratio and comparison of rates between texts, adjusted for the number of words compared ([tested limits](https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-key)); ratio of rates, observed or shrunken | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
 | Key parts of speech | Occurrences above or below those expected, and ratio of rates with a jackknife interval over the texts | Efron & Stein, 1981; Benjamini & Hochberg, 1995 |
 | N-grams | Confidence intervals from the variation between texts, and association between adjacent words | Evert, 2006; Williams, 2000; Rychlý, 2008 |
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |
