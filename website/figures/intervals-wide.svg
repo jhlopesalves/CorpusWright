@@ -1,21 +1,38 @@
-<svg role="img" aria-label="Occurrences of original and transmission, 208 each. From the texts, the intervals are 171 to 253 and 105 to 411. With independent occurrences, both would be 182 to 238." viewBox="0 0 843 268">
-<line class="grid" x1="2.0" x2="2.0" y1="6" y2="222"/>
-<text x="2.0" y="242" text-anchor="start">0</text>
-<line class="grid" x1="184.9" x2="184.9" y1="6" y2="222"/>
-<text x="184.9" y="242" text-anchor="middle">100</text>
-<line class="grid" x1="367.8" x2="367.8" y1="6" y2="222"/>
-<text x="367.8" y="242" text-anchor="middle">200</text>
-<line class="grid" x1="550.7" x2="550.7" y1="6" y2="222"/>
-<text x="550.7" y="242" text-anchor="middle">300</text>
-<line class="grid" x1="733.6" x2="733.6" y1="6" y2="222"/>
-<text x="733.6" y="242" text-anchor="middle">400</text>
-<text class="cited halo" x="0" y="30">original</text><text class="say halo" x="843" y="30" text-anchor="end">122 texts</text>
-<path class="curve" d="M315.0 60H464.3M315.0 53v14M464.3 53v14"/><circle class="dot" cx="382.4" cy="60" r="5"/>
-<text class="say halo" x="473.3" y="64">171 to 253</text>
-<path class="limit" stroke-opacity=".55" d="M334.1 86H437.8M334.1 81v10M437.8 81v10"/><text class="halo" x="446.8" y="90">182 to 238</text>
-<text class="cited halo" x="0" y="138">transmission</text><text class="say halo" x="843" y="138" text-anchor="end">28 texts</text>
-<path class="curve" d="M194.6 168H753.5M194.6 161v14M753.5 161v14"/><circle class="dot" cx="382.4" cy="168" r="5"/>
-<text class="say halo" x="185.6" y="172" text-anchor="end">105 to 411</text>
-<path class="limit" stroke-opacity=".55" d="M334.1 194H437.8M334.1 189v10M437.8 189v10"/><text class="halo" x="446.8" y="198">182 to 238</text>
-<line class="base" x1="0" x2="825" y1="222" y2="222"/><text x="825" y="264" text-anchor="end">Occurrences</text>
+<svg role="img" aria-label="Occurrence intervals for original and transmission, each with 208 occurrences; the intervals calculated across texts differ." viewBox="0 0 843 268">
+<line class="grid" x1="2.0" x2="2.0" y1="6.0" y2="222.0"/>
+<text x="2.0" y="242.0" text-anchor="start">0</text>
+<line class="grid" x1="159.9" x2="159.9" y1="6.0" y2="222.0"/>
+<text x="159.9" y="242.0" text-anchor="middle">100</text>
+<line class="grid" x1="317.8" x2="317.8" y1="6.0" y2="222.0"/>
+<text x="317.8" y="242.0" text-anchor="middle">200</text>
+<line class="grid" x1="475.8" x2="475.8" y1="6.0" y2="222.0"/>
+<text x="475.8" y="242.0" text-anchor="middle">300</text>
+<line class="grid" x1="633.7" x2="633.7" y1="6.0" y2="222.0"/>
+<text x="633.7" y="242.0" text-anchor="middle">400</text>
+<line class="grid" x1="791.6" x2="791.6" y1="6.0" y2="222.0"/>
+<text x="791.6" y="242.0" text-anchor="middle">500</text>
+<text x="0.0" y="30.0" text-anchor="start" class="cited halo">original</text>
+<text x="843.0" y="30.0" text-anchor="end" class="say halo">122 texts</text>
+<line class="curve" x1="271.7" x2="402.0" y1="60.0" y2="60.0"/>
+<line class="curve" x1="271.7" x2="271.7" y1="54.0" y2="66.0"/>
+<line class="curve" x1="402.0" x2="402.0" y1="54.0" y2="66.0"/>
+<circle class="dot" cx="330.5" cy="60.0" r="5.0"/>
+<text x="408.0" y="64.0" text-anchor="start" class="say halo">171 to 253</text>
+<line class="limit" x1="287.4" x2="378.3" y1="86.0" y2="86.0"/>
+<line class="limit" x1="287.4" x2="287.4" y1="80.0" y2="92.0"/>
+<line class="limit" x1="378.3" x2="378.3" y1="80.0" y2="92.0"/>
+<text x="384.3" y="90.0" text-anchor="start" class="say halo">181 to 238</text>
+<text x="0.0" y="138.0" text-anchor="start" class="cited halo">transmission</text>
+<text x="843.0" y="138.0" text-anchor="end" class="say halo">28 texts</text>
+<line class="curve" x1="153.4" x2="714.8" y1="168.0" y2="168.0"/>
+<line class="curve" x1="153.4" x2="153.4" y1="162.0" y2="174.0"/>
+<line class="curve" x1="714.8" x2="714.8" y1="162.0" y2="174.0"/>
+<circle class="dot" cx="330.5" cy="168.0" r="5.0"/>
+<text x="147.4" y="172.0" text-anchor="end" class="say halo">96 to 451</text>
+<line class="limit" x1="287.4" x2="378.3" y1="194.0" y2="194.0"/>
+<line class="limit" x1="287.4" x2="287.4" y1="188.0" y2="200.0"/>
+<line class="limit" x1="378.3" x2="378.3" y1="188.0" y2="200.0"/>
+<text x="384.3" y="198.0" text-anchor="start" class="say halo">181 to 238</text>
+<line class="base" x1="0.0" x2="825.0" y1="222.0" y2="222.0"/>
+<text x="825.0" y="264.0" text-anchor="end">Occurrences</text>
 </svg>

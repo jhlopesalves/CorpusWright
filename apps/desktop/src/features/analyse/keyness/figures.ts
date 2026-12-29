@@ -47,7 +47,7 @@ export const interval = (row: KeynessRow): string => {
 export const ratio = (row: KeynessRow): string => absent(row) ? "only here" : times(row.log2Ratio);
 export const CAPTIONS = {
   estimates: "Colour: key words. Grey: the other words compared.",
-  texts: "All the words compared, by the share of texts that contain them. In grey, words that do not separate the groups.",
+  texts: "Share of texts containing each word, by group. Grey identifies words without a mark.",
   table: "Evidence: twice the difference of the log likelihoods of the negative binomial model. DP: Gries's deviation of proportions among the texts of each group. Shrunken: the ratio pulled towards 1 in proportion to its uncertainty.",
   words: "Place: how many times more frequent the word is on its side; the line in the middle is the same rate. Size: its occurrences in proportion to the tokens of its side.",
 };

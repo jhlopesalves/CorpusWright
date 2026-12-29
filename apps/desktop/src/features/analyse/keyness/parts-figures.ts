@@ -104,7 +104,7 @@ export function textsOfPart(part: KeynessPartResult, row: KeynessPartsRow, resul
   for (const tick of ticksY) marks.push(line(left, y(tick), right, y(tick), "key-grid"), svg("text", { class: "key-axis", x: left - 8 * scale, y: y(tick) + 4.5, "text-anchor": "end" }, whole(tick)));
   let last = -99;
   for (const tick of ticksX) { marks.push(line(x(tick), top, x(tick), floor, "key-grid")); if (x(tick) - last > 44 * scale) { last = x(tick); marks.push(svg("text", { class: "key-axis", x: last, y: floor + 19 * scale, "text-anchor": "middle" }, whole(tick))); } }
-  marks.push(svg("text", { class: "key-axis", x: 0, y: 14 * scale }, "Occurrences"), svg("text", { class: "key-axis", x: right, y: height - 6 * scale, "text-anchor": "end" }, "Tokens of the text"));
+  marks.push(svg("text", { class: "key-axis", x: 0, y: 14 * scale }, "Occurrences"), svg("text", { class: "key-axis", x: right, y: height - 6 * scale, "text-anchor": "end" }, "Annotated parts in the text"));
   if (none) marks.push(svg("text", { class: "key-axis", x: left - 8 * scale, y: floor - 6 * scale, "text-anchor": "end" }, "none"));
   const points: TextPoint[] = [];
   for (const side of ["b", "a"] as const) marks.push(svg("g", { class: `search-dots ${side}` }, ...all.filter((each) => each.side === side).map((each) => {

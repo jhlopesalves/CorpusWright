@@ -81,7 +81,7 @@ describe("Keyness", () => {
     expect(root.querySelectorAll(".part-interval")).toHaveLength(2);
     expect(root.querySelector(".part-detail")!.textContent).toContain("90 occurrences in Stories, 48 expected at the rate of the other texts.");
     expect(root.querySelector(".part-detail")!.textContent).toContain("1.86 times more frequent in Stories. 95% interval: 1.40 to 2.50.");
-    expect(root.querySelector(".key-side-host")!.textContent).toContain("One text has 50% of the tokens of Stories.");
+    expect(root.querySelector(".key-side-host")!.textContent).toContain("One text has 50% of the annotated parts in Stories.");
   });
 
   it("does not claim a difference whose interval includes 1", async () => {
@@ -115,7 +115,7 @@ describe("Keyness", () => {
 
   it("says where subcorpora come from when there are none", async () => {
     screen.render(state(undefined, [])); await settle();
-    expect(root.textContent).toContain("They come from the folders of the texts.");
+    expect(root.textContent).toContain("They come from the first folder below the path shared by all texts.");
     expect(asked("query_keyness_command")).toHaveLength(0);
   });
 });

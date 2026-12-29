@@ -1,4 +1,4 @@
-<svg role="img" aria-label="MATTR of the 522 texts, from 0.36 to 0.76, with a median of 0.69." viewBox="0 0 843 320">
+<svg role="img" aria-label="MATTR of 522 texts, from 0.36 to 0.76, with a median of 0.69." viewBox="0 0 843 320">
 <line class="grid" x1="64.0" x2="825.0" y1="272.0" y2="272.0"/>
 <text x="55.0" y="276.0" text-anchor="end">0</text>
 <line class="grid" x1="64.0" x2="825.0" y1="211.5" y2="211.5"/>
@@ -30,19 +30,19 @@
 <line class="tick" x1="825.0" x2="825.0" y1="272.0" y2="277.0"/>
 <text x="825.0" y="292.0" text-anchor="middle">0.80</text>
 <line class="base" x1="64.0" x2="825.0" y1="272.0" y2="272.0"/>
-<text x="64.0" y="14.0">Texts</text>
+<text x="64.0" y="14.0" text-anchor="start">Texts</text>
 <text x="825.0" y="314.0" text-anchor="end">MATTR, windows of 100 tokens</text>
-<rect class="ink" x="64.7" y="270.8" width="40.9" height="1.2"/>
-<rect class="ink" x="318.4" y="270.8" width="40.9" height="1.2"/>
-<rect class="ink" x="402.9" y="259.9" width="40.9" height="12.1"/>
-<rect class="ink" x="445.2" y="246.6" width="40.9" height="25.4"/>
-<rect class="ink" x="487.5" y="233.3" width="40.9" height="38.7"/>
-<rect class="ink" x="529.8" y="195.8" width="40.9" height="76.2"/>
-<rect class="ink" x="572.0" y="171.6" width="40.9" height="100.4"/>
-<rect class="ink" x="614.3" y="151.0" width="40.9" height="121.0"/>
-<rect class="ink" x="656.6" y="99.0" width="40.9" height="173.0"/>
-<rect class="ink" x="698.9" y="198.2" width="40.9" height="73.8"/>
-<rect class="ink" x="741.1" y="263.5" width="40.9" height="8.5"/>
+<rect class="ink" x="64.6" y="270.8" width="41.1" height="1.2"/>
+<rect class="ink" x="318.3" y="270.8" width="41.1" height="1.2"/>
+<rect class="ink" x="402.8" y="259.9" width="41.1" height="12.1"/>
+<rect class="ink" x="445.1" y="246.6" width="41.1" height="25.4"/>
+<rect class="ink" x="487.4" y="233.3" width="41.1" height="38.7"/>
+<rect class="ink" x="529.7" y="195.8" width="41.1" height="76.2"/>
+<rect class="ink" x="571.9" y="171.6" width="41.1" height="100.4"/>
+<rect class="ink" x="614.2" y="152.2" width="41.1" height="119.8"/>
+<rect class="ink" x="656.5" y="97.8" width="41.1" height="174.2"/>
+<rect class="ink" x="698.8" y="198.2" width="41.1" height="73.8"/>
+<rect class="ink" x="741.0" y="263.5" width="41.1" height="8.5"/>
 <line class="med" x1="638.5" x2="638.5" y1="24.0" y2="272.0"/>
-<text x="629.5" y="36.0" text-anchor="end" class="say halo">Median 0.69</text>
+<text x="630.5" y="24.0" text-anchor="end" class="say halo">Median 0.69</text>
 </svg>

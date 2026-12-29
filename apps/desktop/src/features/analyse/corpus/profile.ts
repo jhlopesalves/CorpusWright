@@ -158,7 +158,7 @@ export class ProfileView {
           `${whole(population.includedInAnalysis)} of ${whole(population.sourcesInProject ?? population.includedInAnalysis)}`,
           "documentUnit"),
         this.#measure("Empty or failed", whole(population.emptyOrFailed)),
-        this.#measure("With warnings", whole(population.sourcesWithWarnings ?? 0)),
+        this.#measure("With warnings", population.sourcesWithWarnings === null ? "Not available" : whole(population.sourcesWithWarnings)),
         this.#measure("Numeric-only types", whole(quality.numericOnlyCount)),
         this.#measure("Single-character types", whole(quality.singleCharacterCount ?? 0)),
       ], [

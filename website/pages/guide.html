@@ -1,6 +1,6 @@
 <section id="new-project"><h2>New project</h2>
 <p>A project starts from a folder or from separate files. It has a name, a language and an optional description. The language determines the list of stopwords and the model for lemmas and parts of speech.</p>
-<p>When the files come from several folders, each folder becomes a subcorpus. A corpus in a single folder has none.</p>
+<p>Each subcorpus corresponds to the first folder below the path shared by all texts. Texts directly in that path form a group. There are no subcorpora when there is only one group.</p>
 <p>The list of files, the exclusions and the cleaning rules are stored in the project folder. Source files stay in place and are never modified.</p>
 {{picture start|New project, with an area for files or a folder and the list of projects.}}
 </section>
@@ -8,10 +8,10 @@
 <table class="facts"><thead><tr><th scope="col">Format</th><th scope="col">Text extracted</th></tr></thead><tbody>
 <tr><th scope="row">Plain text <small>.txt</small></th><td>The whole file, in UTF-8 or Windows-1252.</td></tr>
 <tr><th scope="row">HTML <small>.html, .htm</small></th><td>The text with its markup, which can be removed.</td></tr>
-<tr><th scope="row">Word <small>.docx</small></th><td>The body text. Headers, footers, notes, comments and tables of contents can be excluded.</td></tr>
+<tr><th scope="row">Word <small>.docx</small></th><td>The body text. Headers, footers, notes, comments and tables of contents can be excluded. Tables can be retained with tabs, converted to paragraphs or excluded.</td></tr>
 <tr><th scope="row">PDF <small>.pdf</small></th><td>The embedded text, or OCR for scanned pages. The result depends on the quality of the source and on the extraction chosen.</td></tr>
 </tbody></table>
-<p>When PDF files are added, they are grouped by what they contain, and each group has its extraction method: embedded text, or OCR of all pages. OCR reads English, Portuguese and French, in the language of the project, and runs on the computer. OCR may replace an old or unusual spelling with a modern one. The extraction runs in the background, and each text is available as soon as it is ready.</p>
+<p>PDF files are grouped by their contents: embedded text, scanned pages or undetermined. The extraction method can be set for a group or an individual file: embedded text with automatic OCR where needed, embedded text without OCR, or OCR of all pages. Extraction can be deferred or repeated. OCR reads English, Portuguese and French, in the language of the project, and runs on the computer. OCR may replace an old or unusual spelling with a modern one. The extraction runs in the background, and each text is available as soon as it is ready.</p>
 </section>
 <section id="texts"><h2>Texts</h2>
 <p>The list gives each text with its number of tokens and a strip that represents it from start to end. Outlined segments are candidates for exclusion, and filled segments are excluded.</p>
@@ -39,18 +39,18 @@
 </section>
 <section id="frequency-list"><h2>Words</h2>
 <p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and its occurrences in each subcorpus, with a line at the number expected from the tokens of the subcorpus. It is grouped by word, lemma, part of speech or stem. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
-<p>The list is filtered by part of a word, by its beginning, by exact form or by regular expression, and by minimum frequency. Stopwords can be hidden. A rate per 10,000, per 100,000 or per million tokens can be added to the frequency.</p>
+<p>The list can be filtered by part of a word, by its beginning, by exact form, by regular expression (a pattern of characters) and by a minimum number of occurrences. Matching can distinguish letter case. The list starts with alphabetic types of two or more characters; single letters, numbers or all types can also be included. Stopwords can be hidden. A rate per 10,000, per 100,000 or per million tokens can be added to the occurrences.</p>
 <p>A type in the list opens its search. A lemma or a stem opens under its row, with its forms and the five texts with most occurrences; a part of speech opens in the same way, with its lemmas.</p>
 <p>Words, Search and N-grams describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to the three.</p>
 {{picture words|The frequency list without stopwords.}}
 </section>
 <section id="concordance"><h2>Search: concordance</h2>
-<p>A search takes a word or a phrase. The concordance has one line for each occurrence, with the query aligned at the centre, a layout also called keyword in context (KWIC). The strip above the lines represents the corpus from start to end, with one mark per occurrence, or as density above 4,000 occurrences.</p>
+<p>A search takes a word or a phrase. The concordance has one line for each occurrence, with the query aligned at the centre, a layout also called keyword in context (KWIC). The strip divides the corpus into intervals and marks those containing occurrences. Above 4,000 occurrences, the shade shows their density relative to the most crowded interval.</p>
 <p>Lines are sorted by left context, by right context or in corpus order, or by up to three positions chosen above them, from the third word on the left to the third on the right. The most frequent words on each side of the query filter the lines, and each line opens a longer passage of its text.</p>
 {{picture search|Concordance of sort of, sorted by left context.}}
 </section>
 <section id="collocates"><h2>Search: collocates</h2>
-<p>Collocates are the forms that occur near the query, by default within five tokens on each side. The window has from one to twenty tokens, on the left, on the right or on both sides. The plot gives the co-occurrences of each form and its log ratio. The list adds its position around the query and is ranked by one of six measures of association or by co-occurrences.</p>
+<p>Collocates are the forms that occur near the query, by default within five tokens on each side. The window has from one to twenty tokens, on the left, on the right or on both sides. The plot shows co-occurrences and the log ratio where both rates can be compared. The list adds positions up to five tokens on either side. It can be ordered by co-occurrences, occurrences in the selected texts or a measure of association. The default G² order includes only forms more frequent inside than outside the windows.</p>
 <p>Each collocate opens with its expected frequency, the six measures, the numbers from which they are calculated and its lines.</p>
 <p>The measures are defined in <a href="#collocation">Collocation</a>.</p>
 {{picture collocates|Collocates of sort of, by frequency and log ratio, with the list ranked by G².}}
@@ -60,15 +60,15 @@
 {{picture spread|Occurrences of sort of in each text, by subcorpus.}}
 </section>
 <section id="phrases"><h2>N-grams: phrases</h2>
-<p>N-grams compares up to six words or phrases, separated by commas. Each one can contain the signs below. The list beside the field gives them with examples in the language of the project.</p>
+<p>N-grams compares up to six words or phrases, separated by commas. Each one can contain the signs below. The list beside the field gives examples in the language of the project. The Playground also compares all its English corpora or all its Portuguese corpora; selection of individual texts applies to the open corpus.</p>
 <table class="facts"><thead><tr><th scope="col">Query</th><th scope="col">Occurrences found</th></tr></thead><tbody>
-<tr><th scope="row">[bring] about</th><td>All the forms of the word: <em>bring about</em>, <em>brought about</em>, <em>bringing about</em>. Requires annotation.</td></tr>
-<tr><th scope="row">succeed in *ing</th><td>Any letters in the place of the asterisk.</td></tr>
-<tr><th scope="row">look * to</th><td>Any word between the two.</td></tr>
+<tr><th scope="row">[bring] about</th><td>Forms associated with the lemma <em>bring</em>, such as <em>brought</em> and <em>bringing</em>. Requires annotation. Ambiguous forms follow the grouping described in <a href="#n-grams">Methods</a>.</td></tr>
+<tr><th scope="row">succeed in *ing</th><td>Zero or more characters in place of the asterisk.</td></tr>
+<tr><th scope="row">look * to</th><td>One token (a word or a number) between the two.</td></tr>
 <tr><th scope="row">make|do a mistake</th><td>Either word.</td></tr>
 <tr><th scope="row">[pick] ... up</th><td>Up to four words between the two, in the same sentence.</td></tr>
 <tr><th scope="row">. however</th><td>The beginning of a sentence. A separate full stop after the phrase finds the end.</td></tr>
-<tr><th scope="row">look at @fiction</th><td>Only the subcorpora whose names begin with <em>fiction</em>.</td></tr>
+<tr><th scope="row">look at @fiction</th><td>Only subcorpora or corpora whose names begin with <em>fiction</em>.</td></tr>
 </tbody></table>
 <p>Capital and lower-case letters are counted together. The words of a phrase have no punctuation between them, whereas Search also finds the phrase across punctuation.</p>
 <table class="facts"><thead><tr><th scope="col">View</th><th scope="col">Content</th></tr></thead><tbody>
@@ -79,7 +79,7 @@
 <tr><th scope="row">Concordance</th><td>One line for each occurrence, with its text beside it.</td></tr>
 <tr><th scope="row">Statistics</th><td>The values of the other views in one table, and the association between two words.</td></tr>
 </tbody></table>
-<p>A neighbouring word or a form opens its lines. The figures can be saved as SVG. In the Playground, corpora with dated texts also have a view by period, with the occurrences, their intervals and the number expected in each period.</p>
+<p>A neighbouring word or a form opens its lines. The figures can be saved as SVG. The Time view compares periods of 5, 10 or 20 years in a single corpus with comparable dates (currently Machado de Assis or US presidents). Rates omit periods with fewer than 1,500 tokens. Smoothed rates have no intervals.</p>
 <p>The measures are defined in <a href="#n-grams">N-grams</a>.</p>
 {{picture ngrams|Kind of and sort of compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens.}}
 </section>
@@ -89,18 +89,18 @@
 {{picture sequences|Recurrent sequences of three words in British English: my hon friend, secretary of state, the secretary of. Each has its occurrences, texts, DP and occurrences by subcorpus.}}
 </section>
 <section id="key-words"><h2>Keyness: key words</h2>
-<p>Keyness compares two groups of texts, chosen in the sentence at the top of the screen: a subcorpus, or the texts selected in Words or Search, against another subcorpus or all the other texts. Subcorpora come from the folders of the texts. Each group has at least two texts.</p>
-<p>Key words are the words whose rates separate one group from the other. They have four views:</p>
+<p>Keyness compares two groups of texts, chosen in the sentence at the top of the screen: a subcorpus, or the texts selected in Words or Search, against another subcorpus or all the other texts. Subcorpora come from the folders of the texts. Each group needs at least two texts for a descriptive comparison.</p>
+<p>A mark identifies evidence of a difference between the groups. Marks are available only within the <a href="#validation-key">tested limits</a>, and a word without a mark may still differ. Key words has four views:</p>
 <table class="facts"><tbody>
-<tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area contains the ratios that result when the texts are shuffled between the groups.</td></tr>
+<tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area summarises ratios after shuffling the groups; it does not determine the marks.</td></tr>
 <tr><th scope="row">Texts</th><td>Every word compared, by the share of the texts that contain it in each group, and a list with the occurrences of each key word in every text.</td></tr>
-<tr><th scope="row">Table</th><td>The key words with their ratio, interval, evidence, occurrences, texts and DP in each group.</td></tr>
-<tr><th scope="row">Words</th><td>The key words with most evidence, or the words with most evidence if none is marked, placed by ratio and sized by occurrences.</td></tr>
+<tr><th scope="row">Table</th><td>Marked words and words with conflicting fitted and observed directions. All compared words can be displayed, and are shown when marks are unavailable. The columns include ratios, intervals, evidence, adjusted p-values, occurrences, texts and DP.</td></tr>
+<tr><th scope="row">Words</th><td>Words placed by rate ratio and sized by the higher of their two rates. Marked words with most evidence take precedence.</td></tr>
 </tbody></table>
 {{picture keywords|Fiction against Non-fiction books: 243 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.}}
 <p>A word chosen in one view stays chosen in the others. Below the views are its occurrences in each text of the two groups and in each subcorpus, and it opens in Search. The figures can be saved as SVG.</p>
 <p>The ratio is the observed one or the shrunken one, and a rate can be added to the occurrences. Stopwords are included unless they are hidden. The comparison is made by word, without lemmas or stems.</p>
-<p>The model, the ratio and the shuffles are defined in <a href="#keyness">Key words</a>, in Methods. The Keyness screen is available in the Playground, and in the desktop application from version 0.1.0-beta.5. In version 0.1.0-beta.4, Key words is part of Words.</p>
+<p>The model, the ratio and the shuffles are defined in <a href="#keyness">Key words</a>, in Methods. Keyness is available in the Playground and as a separate desktop screen from version 0.1.0-beta.5.</p>
 {{picture keywords-texts|Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked.}}
 </section>
 <section id="key-parts-of-speech"><h2>Keyness: key parts of speech</h2>
@@ -119,13 +119,24 @@
 <section id="settings"><h2>Settings</h2>
 <p>Settings open beside the current screen, and each change applies at once: theme, contrast, text size and the typeface of the corpus. Charis SIL supplies the phonetic symbols that the chosen typeface lacks. The panel also lists the keyboard shortcuts, the version, the citation and the licences.</p>
 </section>
-<section id="source-build"><h2>Build from source</h2>
-<p>A build from source requires Rust, Node.js 22.6 or later and the Tauri prerequisites for the system.</p>
+<section id="source-build"><h2>Source build</h2>
+<p>A source build requires Rust (through rustup), Python 3.12 or later, Node.js 22.6 or later and the <a href="https://v2.tauri.app/start/prerequisites/">Tauri prerequisites</a> for the system. The OCR build also needs a C++ toolchain and Git. On Linux it needs curl, zip, unzip and tar.</p>
 <pre tabindex="0"><code>git clone https://github.com/jhlopesalves/CorpusWright.git
 cd CorpusWright
-node scripts/fetch-pdfium.cjs macos-arm64 --output-dir apps/desktop/src-tauri/resources/ocr
-cd apps/desktop
+node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr</code></pre>
+<p>PDFium is fetched on Linux and macOS using the system’s value in the table. The Windows library is included in the repository. The following commands build the pinned OCR executable, verify its libraries and language models, and install them in the application. The commands run from the repository root with the system’s target and triplet.</p>
+<div class="scroll"><table class="facts"><thead><tr><th scope="col">System</th><th scope="col">PDFium</th><th scope="col">Triplet</th><th scope="col">Rust target</th></tr></thead><tbody>
+<tr><th scope="row">Linux x64</th><td><code>linux-x64</code></td><td><code>x64-linux</code></td><td><code>x86_64-unknown-linux-gnu</code></td></tr>
+<tr><th scope="row">macOS x64</th><td><code>macos-x64</code></td><td><code>x64-osx</code></td><td><code>x86_64-apple-darwin</code></td></tr>
+<tr><th scope="row">macOS Apple silicon</th><td><code>macos-arm64</code></td><td><code>arm64-osx</code></td><td><code>aarch64-apple-darwin</code></td></tr>
+<tr><th scope="row">Windows x64</th><td>Included</td><td><code>x64-windows-static</code></td><td><code>x86_64-pc-windows-msvc</code></td></tr>
+</tbody></table></div>
+<pre tabindex="0"><code>python3 scripts/ocr-packaging/prepare-dependencies.py target/ocr-vcpkg x64-linux
+python3 scripts/ocr-packaging/stage-ocr-sidecar.py sidecar --vcpkg-root target/ocr-vcpkg --installed target/ocr-vcpkg/installed --triplet x64-linux --max-glibc 2.41 --output target/ocr
+python3 scripts/ocr-packaging/install-release-ocr.py --payload target/ocr --tauri apps/desktop/src-tauri --target x86_64-unknown-linux-gnu</code></pre>
+<p>The example is for Linux with glibc 2.41. The value of <code>--max-glibc</code> is the host version printed by <code>getconf GNU_LIBC_VERSION</code>. The option applies only to Linux. On Windows the Python command is <code>python</code> rather than <code>python3</code>. The first command needs a directory that does not yet exist.</p>
+<pre tabindex="0"><code>cd apps/desktop
 npm ci
 npm run tauri dev</code></pre>
-<p>The PDFium step applies to macOS and Linux, with <code>macos-arm64</code>, <code>macos-x64</code> or <code>linux-x64</code>. The Windows library is included in the repository.</p>
+<p>The executable and the three verified language models are required for the desktop build. The operating system's Tesseract installation is not used.</p>
 </section>

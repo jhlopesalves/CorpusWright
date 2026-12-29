@@ -18,10 +18,10 @@ import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interva
 
 const VIEWS: ReadonlyArray<readonly [KeynessView,string]> = [["estimates","Estimates"],["texts","Texts"],["table","Table"],["words","Words"]];
 const METHODS: Record<KeynessView, string> = {
-  estimates:"The model assumes a negative binomial distribution for the occurrences of a word in each text, with the tokens of the text as exposure. Evidence is twice the difference of the log likelihoods for one rate per group and one rate for all texts. The mark uses the larger of two p-values, that of the likelihood ratio and that of the comparison of the logarithmic rates between texts. The p-values are adjusted for all the words compared. Key words have adjusted p-values below 0.01 (Benjamini and Hochberg), occurrences in both groups, and agreement between fitted and observed directions. Grey words are the other words compared. Words with few occurrences are seldom marked, even when the difference is large. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t. A word absent from one group has no ratio and no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words with similar numbers of occurrences, and is kept from widening as occurrences increase. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 on the ratio scale and fitted to words with a defined variance (Stephens 2017). The posterior interval is a normal approximation.",
-  texts:"Each point gives the share of texts containing the word in each group. The small figures show its occurrences in every text. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t.",
-  table:CAPTIONS.table+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). Words with fewer than 20 occurrences or in fewer than five texts are left out. The method finds differences between the texts collected and does not explain them.",
-  words:CAPTIONS.words+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). A word absent from one group has no ratio and no interval.",
+  estimates:"Occurrences are modelled with a negative binomial distribution, which allows variation between texts; the rate divides occurrences by tokens. Evidence compares the fit of one rate for both groups with separate rates. Two statistical comparisons give p-values, each the probability of a result at least as extreme if the rates were equal. The larger p-value is adjusted for the number of words compared. A mark requires an adjusted p-value below 0.01, occurrences in both groups and no opposition between the group favoured by the model and the group with the higher observed rate. Words with few occurrences are seldom marked, even when the difference is large. The 95% ratio interval measures variation when one text is excluded at a time. The grey bands show the 95th and 99th percentiles of absolute log ratios from 300 random reallocations of texts, grouped by frequency and smoothed so the bands do not widen. They do not determine marks. A shrunken ratio is drawn towards 1 according to its uncertainty.",
+  texts:"Each point represents the share of texts containing the word in each group. The small figures show its occurrences by text.",
+  table:CAPTIONS.table+" Marks use both statistical comparisons described under Estimates. Words with fewer than 20 occurrences or occurring in fewer than five texts are excluded.",
+  words:CAPTIONS.words+" Marks use both statistical comparisons described under Estimates. A word absent from one group has neither a ratio nor an interval.",
 };
 interface Group { id: string; name: string; ids: number[]; tokens: number; path?: string | null }
 export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null; include?: FrequencyTokenClass; hideStopwords?: boolean; ratioKind?: RatioKind; rate?: RateChoice; /** The part of speech chosen in the second tab. */ part?: string }
@@ -33,7 +33,7 @@ const FORMULAS: Record<KeynessView, readonly string[]> = {
   table:[String.raw`2(\ln L_1-\ln L_0),\quad R=\frac{r_A}{r_B},\quad DP=\frac{1}{2}\sum_d\left|\frac{k_d}{K}-\frac{t_d}{\sum t_d}\right|`],
   words:[String.raw`R=\frac{r_A}{r_B},\quad r=\frac{k}{t}`],
 };
-const NO_GROUPS = "Keyness compares two groups of texts. This corpus has no subcorpora. They come from the folders of the texts. Texts selected in Words or Search can also be compared with the others.";
+const NO_GROUPS = "Keyness compares two groups of texts. This corpus has no subcorpora. They come from the first folder below the path shared by all texts. Texts selected in Words or Search can also be compared with the others.";
 const OTHER = "rest";
 const OWN = "selected";
 const titleCase=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
@@ -197,7 +197,7 @@ export class KeynessPage {
     }
     this.#queryKey=key;const revision=++this.#revision;this.#wordRevision++;this.#listRevision++;
     this.#comparison=query;this.#result=null;this.#chance=null;this.#chanceMessage="";this.#word=null;this.#lines=[];this.#details.clear();this.#mini.clear();this.#page=0;
-    this.#message=!a?NO_GROUPS:a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
+    this.#message=!a?NO_GROUPS:a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"A descriptive comparison requires at least two texts in each group.":"Loading key words";
     const valid=!!query&&a!.ids.length>=2&&(b?b.ids.length:this.#total-a!.ids.length)>=2;
     this.#comparisonState=valid?"pending":"idle";
     this.#render();const cancelled=cancelKeyness().catch(()=>{});
@@ -258,7 +258,10 @@ export class KeynessPage {
     this.#views.set(this.#view);this.#ratioField.set(this.#kind);this.#rateField.set(this.#rate);this.#ratioField.element.hidden=this.#view!=="estimates";
     if(this.#method.dataset.view!==this.#view){
       this.#method.dataset.view=this.#view;
-      this.#method.replaceChildren(html("p",{},METHODS[this.#view]),...FORMULAS[this.#view].map(formula=>{
+      this.#method.replaceChildren(html("p",{},METHODS[this.#view]),html("p", {},
+        html("a", { class: "key-link", href: "https://jhlopesalves.com/CorpusWright/concepts/overview.html#keyness", target: "_blank", rel: "noopener" }, "Methods: Key words"),
+        " and ", html("a", { class: "key-link", href: "https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-key", target: "_blank", rel: "noopener" }, "Validation: Key words")),
+        ...FORMULAS[this.#view].map(formula=>{
         const box=html("div",{class:"key-formula"});box.innerHTML=katex.renderToString(formula,{displayMode:true,throwOnError:false});return box;
       }));
     }this.#save.hidden=this.#view==="table";this.#save.disabled=!this.#result;
