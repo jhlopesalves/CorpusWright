@@ -4,9 +4,11 @@ mod archive;
 pub use archive::csv_archive;
 mod csv;
 mod excel;
+mod word;
 mod xml;
 pub use csv::csv;
 pub use excel::{EXCEL_ROWS, xlsx};
+pub use word::docx;
 
 /// A cell preserves the type of the answer, including an absent estimate.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -38,6 +40,10 @@ pub struct ResultFile {
     pub rows: Vec<Vec<Cell>>,
     /// Ordered fields, with missing information omitted by the caller.
     pub record: Vec<(String, String)>,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub speaker_labels: bool,
     #[serde(default)]
     pub concordance: bool,
     #[serde(default)]
