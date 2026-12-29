@@ -5,6 +5,8 @@
  * open. Its scroll, its open method, its tables and the point kept open are therefore still there
  * when the reader returns.
  */
+import { inBrowser } from "../../../app/surface";
+import { inTurns } from "../../../app/turns";
 import type { CleaningConfig } from "../../../generated/CleaningConfig.js";
 import type { CorpusOverview, DocumentGroup } from "../ipc";
 import type { OverviewGlossaryId } from "../overview/glossary";
@@ -238,8 +240,10 @@ class CorpusPage {
   }
 
   draw(again = false): void {
-    this.#map.draw(again);
-    this.#profile.draw(again);
+    const figures = [this.#map, ...this.#profile.figures];
+    // In the browser the screen shows itself first, and then its figures one by one.
+    if (inBrowser()) inTurns(figures.map((figure) => () => figure.draw(again)));
+    else for (const figure of figures) figure.draw(again);
   }
 
   /** Escape closes the last thing that was opened: first a point, then the method. */

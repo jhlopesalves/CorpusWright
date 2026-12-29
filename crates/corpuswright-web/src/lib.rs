@@ -20,6 +20,13 @@ use std::collections::HashMap;
 use std::path::{Component, PathBuf};
 use std::sync::Arc;
 
+#[cfg(feature = "projects")]
+pub mod app;
+#[cfg(all(feature = "projects", target_arch = "wasm32"))]
+pub use app::BrowserAppWorkspace;
+#[cfg(all(feature = "projects", target_arch = "wasm32"))]
+mod project_file;
+
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
@@ -1077,6 +1084,52 @@ impl Workspace {
             }
             _ => Err(format!("Command unavailable: {name}")),
         }
+    }
+}
+
+/// The analysis of a project, which the workspace of the application builds.
+#[cfg(feature = "projects")]
+impl Workspace {
+    pub(crate) fn set_built_analysis(
+        &mut self,
+        language: ProjectLanguage,
+        corpus: AnalysisCorpus,
+        documents: Vec<ConcordanceDocument>,
+        corpus_version: u64,
+    ) {
+        self.language = language;
+        self.keyness_chance = None;
+        self.keyness_work = None;
+        self.documents = documents;
+        self.corpus_version = Some(corpus_version);
+        self.search = ConcordanceSearchContext::default();
+        self.collocations = None;
+        self.ngrams_sequence_cache.clear();
+        self.ngrams_slice = None;
+        self.ngrams_combined.clear();
+        self.ngrams_extra.clear();
+        self.ngrams_group = None;
+        self.corpus = Some(corpus);
+    }
+
+    pub(crate) fn clear_analysis(&mut self) {
+        self.keyness_chance = None;
+        self.keyness_work = None;
+        self.corpus = None;
+        self.documents.clear();
+        self.corpus_version = None;
+        self.search = ConcordanceSearchContext::default();
+        self.collocations = None;
+        self.ngrams_sequence_cache.clear();
+        self.ngrams_lemmas = None;
+        self.ngrams_slice = None;
+        self.ngrams_combined.clear();
+        self.ngrams_extra.clear();
+        self.ngrams_group = None;
+    }
+
+    pub(crate) fn analysis_corpus(&self) -> Option<&AnalysisCorpus> {
+        self.corpus.as_ref()
     }
 }
 

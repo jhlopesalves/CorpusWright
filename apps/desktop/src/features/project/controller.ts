@@ -4,7 +4,8 @@
  * Project activation resets corpus-owned feature state before source inventory and prepared text
  * are loaded for the new root.
  */
-import { invoke, open, listen } from "./ipc";
+import { invoke, open, listen, projectHost, type BrowserProjectRecord, type ProjectHost } from "./ipc";
+import { PROJECT_LANGUAGE_UPGRADE_REQUIRED } from "./errors";
 
 import {
   clearStateForLoad,
@@ -12,6 +13,7 @@ import {
   registerFilesForActiveProject,
   registerFolderForActiveProject,
 } from "../prepare/corpus/controller";
+import { setDisabled } from "../../app/availability";
 import { dom } from "../../app/dom";
 import { cancelAndWaitForExtraction } from "../prepare/corpus/extraction";
 import { closeAppMenu } from "../../app/theme";
@@ -47,7 +49,6 @@ interface RecentProjectsStore {
 const RECENT_PROJECTS_KEY = "corpuswright.recentProjects.v1";
 const MAX_RECENT_PROJECTS = 10;
 const MISSING_PROJECT_MANIFEST_ERROR = "does not contain a CorpusWright project";
-const PROJECT_LANGUAGE_UPGRADE_REQUIRED = "Project language upgrade required.";
 
 let projectActivationGeneration = 0;
 let draft = new IntakeDraft();
@@ -55,7 +56,10 @@ let intakeGeneration = 0;
 let busy = false;
 let choosing = false;
 let scanning = false;
+/** Files that were dropped are being read by the host. */
+let reading = false;
 let pendingPaths: string[] = [];
+let browserProjectsRenderGeneration = 0;
 let projectLanguageUpgradeResolve: ((language: ProjectLanguage | null) => void) | null = null;
 
 function isRecentProject(value: unknown): value is RecentProject {
@@ -100,6 +104,10 @@ function writeRecentProjects(projects: RecentProject[]): void {
 }
 
 function recordRecentProject(project: ActiveProject): void {
+  if (projectHost) {
+    renderRecentProjects();
+    return;
+  }
   const now = new Date().toISOString();
   const projects = readRecentProjects().filter((recent) => recent.rootPath !== project.rootPath);
   projects.unshift({
@@ -149,6 +157,7 @@ function showWelcome(message = ""): void {
   setWelcomeStatus(message);
   renderRecentProjects();
   closeAppMenu();
+  projectHost?.onProjectActivated(null);
 }
 
 async function activateProject(project: ActiveProject, scanSourceRoot: boolean): Promise<void> {
@@ -205,6 +214,10 @@ async function activateProject(project: ActiveProject, scanSourceRoot: boolean):
   if (migrationStatus) {
     dom.statusBar.textContent = `${dom.statusBar.textContent} ${migrationStatus}`;
   }
+  if (projectHost) {
+    dom.projectContextPath.textContent = projectHost.displayLocation(project);
+    projectHost.onProjectActivated(project);
+  }
 }
 
 async function chooseProjectFolder(cancelMessage: string): Promise<string | null> {
@@ -230,12 +243,18 @@ function renderLanguageOptions(select: HTMLSelectElement): void {
   );
 }
 
-function updateProjectCreationConfirmState(): void {
-  dom.projectCreateConfirm.disabled = busy || scanning || !draft.folder ||
+/** Disable what cannot answer while files are chosen or inspected, or a project is opened. */
+function updateProjectControls(): void {
+  for (const control of [dom.projectCreateAddFiles, dom.projectCreateAddFolder]) setDisabled(control, busy || choosing || scanning || reading);
+  for (const control of [dom.projectCreateChangeRoot, dom.btnOpenProject, dom.menuNewProject,
+    dom.menuOpenProject, dom.menuOpenFolderProject]) setDisabled(control, busy || choosing);
+  setDisabled(dom.menuCloseProject, busy);
+  const folder = projectHost?.managedStorage ? "browser" : draft.folder;
+  dom.projectCreateConfirm.disabled = busy || choosing || scanning || reading || !folder ||
     !projectCreationMetadataIsValid({
       name: dom.projectCreateName.value,
       language: dom.projectCreateLanguage.value,
-      folder: draft.folder,
+      folder,
     });
 }
 
@@ -257,7 +276,7 @@ function renderDraft(): void {
     dom.projectCreateSourcesList.append(clear);
   }
   dom.projectCreateCancel.hidden = !state.activeProject && !draft.paths.length;
-  updateProjectCreationConfirmState();
+  updateProjectControls();
 }
 
 function resetDraft(): void {
@@ -265,6 +284,7 @@ function resetDraft(): void {
   draft = new IntakeDraft();
   pendingPaths = [];
   scanning = false;
+  if (projectHost) void projectHost.clearStagedIntake();
   renderLanguageOptions(dom.projectCreateLanguage);
   dom.projectCreateLanguage.prepend(new Option("Select", ""));
   dom.projectCreateLanguage.value = "";
@@ -310,7 +330,7 @@ async function inspectPaths(paths: string[]): Promise<void> {
   scanning = true;
   dom.projectCreateSourceSummary.textContent = "Inspecting files…";
   dom.projectCreateCancel.hidden = false;
-  updateProjectCreationConfirmState();
+  updateProjectControls();
   try {
     const intake = await invoke<ProjectIntake>("inspect_project_intake_command", { paths: next });
     if (generation !== intakeGeneration) return;
@@ -326,34 +346,35 @@ async function inspectPaths(paths: string[]): Promise<void> {
   } finally {
     if (generation === intakeGeneration) {
       scanning = false;
-      updateProjectCreationConfirmState();
+      updateProjectControls();
     }
   }
 }
 
 async function chooseSources(directory: boolean): Promise<void> {
   if (busy || choosing || scanning) return;
-  const generation = intakeGeneration;
-  choosing = true;
+  // Files dropped in the meantime belong to the same draft, and the chosen ones join them.
+  const target = draft;
+  setChoosing(true);
   try {
     const selected = await open({ directory, multiple: !directory });
-    if (generation === intakeGeneration && selected !== null) {
+    if (target === draft && selected !== null) {
       await inspectPaths(Array.isArray(selected) ? selected : [selected]);
     }
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
 async function changeProjectFolder(): Promise<void> {
   if (busy || choosing) return;
-  choosing = true;
-  const generation = intakeGeneration;
+  setChoosing(true);
+  const target = draft;
   try {
     const folder = await chooseProjectFolder("Project folder selection cancelled.");
-    if (generation !== intakeGeneration || !folder) return;
+    if (target !== draft || !folder) return;
     draft.name = dom.projectCreateName.value;
     draft.chooseFolder(folder);
     renderDraft();
@@ -361,16 +382,17 @@ async function changeProjectFolder(): Promise<void> {
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
 async function createProject(): Promise<void> {
   if (busy || choosing || scanning || dom.projectCreateConfirm.disabled) return;
   const language = projectLanguageFromValue(dom.projectCreateLanguage.value);
-  if (!language || !draft.folder) return;
+  const rootPath = projectHost?.managedStorage ? projectHost.allocateRoot() : draft.folder;
+  if (!language || !rootPath) return;
   const request: CreateCorpusProjectRequest = {
-    rootPath: draft.folder,
+    rootPath,
     name: dom.projectCreateName.value.trim(),
     language,
     description: normaliseProjectDescription(dom.projectCreateDescription.value),
@@ -381,6 +403,13 @@ async function createProject(): Promise<void> {
   try {
     await cancelAndWaitForExtraction();
     setWelcomeStatus("Creating project…");
+    if (projectHost) {
+      const made = await projectHost.createProject(request, files);
+      if (made) await activateProject(made, false);
+      else setWelcomeStatus("Project creation cancelled.");
+      if (made) recordRecentProject(made);
+      return;
+    }
     const project = await invoke<ActiveProject>("create_corpus_project_command", { request });
     await activateProject(project, false);
     recordRecentProject(project);
@@ -392,10 +421,15 @@ async function createProject(): Promise<void> {
   }
 }
 
+function setChoosing(value: boolean): void {
+  choosing = value;
+  updateProjectControls();
+}
+
 function setBusy(value: boolean): void {
   busy = value;
   dom.welcomeScreen.inert = value;
-  updateProjectCreationConfirmState();
+  updateProjectControls();
 }
 
 function updateProjectLanguageUpgradeConfirmState(): void {
@@ -456,17 +490,40 @@ async function openProjectFromPath(path: string, scanSourceRoot: boolean): Promi
   recordRecentProject(project);
 }
 
+/** Open a project file where projects have no folders. The open project stays until the other is complete. */
+async function openProjectFile(host: ProjectHost): Promise<void> {
+  const file = await host.chooseProjectFile();
+  if (!file) return;
+  setBusy(true);
+  try {
+    setWelcomeStatus("Opening project…");
+    const rootPath = await host.openProjectFile(file);
+    if (rootPath === null) setWelcomeStatus("Open project cancelled.");
+    else await openProjectFromPath(rootPath, false);
+  } catch (error) {
+    // The project may be in the list by now.
+    renderRecentProjects();
+    throw error;
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function handleOpenProject(): Promise<void> {
   if (busy || choosing) return;
-  choosing = true;
+  setChoosing(true);
   try {
+    if (projectHost) {
+      await openProjectFile(projectHost);
+      return;
+    }
     const selected = await chooseProjectFolder("Open project cancelled.");
     if (selected === null) return;
     await openProjectAt(selected);
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
@@ -485,7 +542,7 @@ async function openProjectAt(path: string): Promise<void> {
 
 async function handleOpenFolderAsProject(): Promise<void> {
   if (busy || choosing) return;
-  choosing = true;
+  setChoosing(true);
   try {
     const selected = await chooseProjectFolder("Open folder as project cancelled.");
     if (selected === null) return;
@@ -503,7 +560,7 @@ async function handleOpenFolderAsProject(): Promise<void> {
   } catch (error) {
     setWelcomeStatus(formatError(error), true);
   } finally {
-    choosing = false;
+    setChoosing(false);
   }
 }
 
@@ -531,7 +588,100 @@ async function handleCloseProject(): Promise<void> {
   showWelcome("Project closed.");
 }
 
+function formatProjectSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatProjectDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+async function removeBrowserProject(project: BrowserProjectRecord): Promise<void> {
+  if (busy || !projectHost) return;
+  try {
+    const removed = await projectHost.removeProject(project, async () => {
+      if (state.activeProject?.rootPath === project.rootPath) await handleCloseProject();
+    });
+    if (!removed) return;
+    setWelcomeStatus("Project removed from this browser.");
+    dom.projectCreateAddFolder.focus();
+  } catch (error) {
+    setWelcomeStatus(formatError(error), true);
+  }
+  renderBrowserProjects();
+}
+
+function renderBrowserProjects(): void {
+  const host = projectHost;
+  if (!host) return;
+  const generation = ++browserProjectsRenderGeneration;
+  void host.listProjects().then((projects) => {
+    if (generation !== browserProjectsRenderGeneration) return;
+    dom.recentProjectsList.replaceChildren();
+    if (projects.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "recent-projects-empty";
+      empty.textContent = "No projects in this browser.";
+      dom.recentProjectsList.appendChild(empty);
+      return;
+    }
+
+    for (const project of projects) {
+      const row = document.createElement("div");
+      row.className = "recent-project-row";
+
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "recent-project-open";
+      openButton.addEventListener("click", () => {
+        void openProjectAt(project.rootPath);
+      });
+
+      const name = document.createElement("span");
+      name.className = "recent-project-name";
+      name.textContent = project.name;
+
+      const meta = document.createElement("span");
+      meta.className = "recent-project-meta";
+      meta.textContent = `${formatProjectDate(project.updatedAt)}, ${formatProjectSize(project.totalBytes)}`
+        + (project.kept === false ? ", not kept in this browser" : "");
+      meta.id = `recent-project-path-${dom.recentProjectsList.childElementCount}`;
+      openButton.append(name);
+      openButton.setAttribute("aria-describedby", meta.id);
+
+      name.id = `recent-project-name-${dom.recentProjectsList.childElementCount}`;
+      const actions = document.createElement("div");
+      actions.className = "recent-project-actions";
+      for (const [label, act] of [
+        ["Download project", () => host.downloadProject(project)],
+        ["Remove from this browser", () => removeBrowserProject(project)],
+      ] as const) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "recent-project-remove";
+        button.textContent = label;
+        button.setAttribute("aria-describedby", name.id);
+        button.addEventListener("click", () => { void act(); });
+        actions.append(button);
+      }
+
+      row.append(openButton, meta, actions);
+      dom.recentProjectsList.appendChild(row);
+    }
+  }).finally(() => {
+    if (generation === browserProjectsRenderGeneration) dom.btnOpenProject.classList.remove("waits-for-list");
+  });
+}
+
 function renderRecentProjects(): void {
+  if (projectHost) {
+    renderBrowserProjects();
+    return;
+  }
   dom.recentProjectsList.replaceChildren();
   const projects = readRecentProjects();
   if (projects.length === 0) {
@@ -600,8 +750,8 @@ export function initProjectEntry(): void {
   dom.menuCloseProject.addEventListener("click", () => {
     if (!busy) void handleCloseProject();
   });
-  dom.projectCreateName.addEventListener("input", updateProjectCreationConfirmState);
-  dom.projectCreateLanguage.addEventListener("change", updateProjectCreationConfirmState);
+  dom.projectCreateName.addEventListener("input", updateProjectControls);
+  dom.projectCreateLanguage.addEventListener("change", updateProjectControls);
   dom.projectCreateForm.addEventListener("submit", event => {
     event.preventDefault();
     void createProject();
@@ -649,5 +799,15 @@ export function initProjectEntry(): void {
     closeProjectLanguageUpgradeDialog(language);
   });
 
+  projectHost?.setupStartScreen((now) => {
+    reading = now;
+    updateProjectControls();
+  });
+  const initialRoot = projectHost?.initialProjectRoot() ?? null;
   showWelcome();
+  if (initialRoot) {
+    void initialRoot.then((root) => {
+      if (root && !state.activeProject) void openProjectAt(root);
+    });
+  }
 }

@@ -67,6 +67,7 @@
   font-weight: var(--cw-weight-semibold);
 }
 .welcome-screen :where(button:not(.primary-btn)):hover { text-decoration: underline; }
+.welcome-screen button:disabled { opacity: .45; cursor: default; text-decoration: none; }
 .project-drop button:not(.primary-btn) { color: var(--cw-corpus-field-accent); }
 .project-drop .primary-btn {
   background: var(--cw-corpus-field-accent);
@@ -150,6 +151,18 @@
 .recent-project-name { font: var(--cw-weight-regular) var(--cw-type-corpus-group-size)/1.25 var(--cw-font-title); overflow-wrap: anywhere; }
 .recent-project-path { grid-column: 1/-1; color: var(--cw-corpus-soft); font-size: var(--cw-type-help-size); overflow-wrap: anywhere; }
 .welcome-screen .recent-project-remove { position: relative; z-index: 1; min-height: 32px; white-space: nowrap; font-size: var(--cw-type-help-size); color: var(--cw-corpus-soft); }
+.browser-storage-note {
+  margin: -10px 0 18px;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-body-compact-size);
+  line-height: 1.45;
+}
+.recent-project-meta {
+  grid-column: 1/-1;
+  color: var(--cw-corpus-soft);
+  font-size: var(--cw-type-help-size);
+  overflow-wrap: anywhere;
+}
 @media (max-width: 1000px) {
   .welcome-content { grid-template-columns: minmax(0, 1fr); }
   .recent-projects { padding-top: 0; }

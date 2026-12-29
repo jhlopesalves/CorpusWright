@@ -7,6 +7,7 @@
 use super::build::{AnalysisBuildMetadata, AnalysisDocument, AnalysisTerm, document_name};
 use super::dispersion_reference::{DispersionReference, reference_for};
 use super::input::AnalysisInputSource;
+use crate::support::steps::Pace;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -1643,11 +1644,12 @@ fn analysis_input_label(processed_documents: usize, fallback_documents: usize) -
     }
 }
 
-pub(super) fn build_overview(
+pub(super) async fn build_overview(
     documents: &[AnalysisDocument],
     terms: &[AnalysisTerm],
     dispersion_references: &[DispersionReference],
     metadata: AnalysisBuildMetadata,
+    pace: &impl Pace,
 ) -> CorpusOverview {
     let total_tokens = metadata.total_tokens;
     let mut sorted_documents = documents
@@ -1692,6 +1694,7 @@ pub(super) fn build_overview(
         effective_documents,
     );
 
+    pace.pause().await;
     let mut hapax_count = 0usize;
     let mut dis_legomena = 0usize;
     let mut band_3_to_9_count = 0usize;
@@ -1720,6 +1723,7 @@ pub(super) fn build_overview(
     }
     let total_types = terms.len();
 
+    pace.pause().await;
     let frequent_terms = terms
         .iter()
         .filter(|term| term.frequency >= FREQUENT_TERM_THRESHOLD)
@@ -1808,6 +1812,7 @@ pub(super) fn build_overview(
             df_at_least_90pct_samples.consider(term);
         }
     }
+    pace.pause().await;
     let mut document_frequencies = terms
         .iter()
         .map(|term| term.document_frequency as u64)
@@ -1829,6 +1834,7 @@ pub(super) fn build_overview(
     let lexical_severity = lexical_severity(total_tokens, total_types);
     let dispersion_severity = dispersion_severity(document_count, frequent_terms.len(), median_dp);
 
+    pace.pause().await;
     let mut ranked_terms = terms.iter().collect::<Vec<_>>();
     ranked_terms.sort_by(|left, right| {
         compare_type_sample(left.frequency, &left.token, right.frequency, &right.token)
@@ -1841,6 +1847,7 @@ pub(super) fn build_overview(
         .iter()
         .map(|term| term.token.clone())
         .collect::<Vec<_>>();
+    pace.pause().await;
     let top_10_coverage = coverage_at(&frequencies, 10, total_tokens);
     let top_100_coverage = coverage_at(&frequencies, 100, total_tokens);
     let top_1000_coverage = coverage_at(&frequencies, 1_000, total_tokens);
@@ -1851,14 +1858,18 @@ pub(super) fn build_overview(
         entropy_metrics(&frequencies, total_tokens);
     let (frequency_spectrum, frequency_spectrum_truncated, frequency_spectrum_total) =
         frequency_spectrum(&frequencies);
+    pace.pause().await;
     let rank_frequency = rank_frequency_summary(&frequencies, &rank_tokens, total_tokens);
+    pace.pause().await;
     let vocabulary_growth = vocabulary_growth_summary(
         &mean_vocabulary_growth(terms, metadata.document_ends.len(), total_tokens),
         &metadata.growth_checkpoints,
         &metadata.document_ends,
     );
+    pace.pause().await;
     let universal_types = universal_types(&ranked_terms, df_at_least_90pct_threshold);
     let profile_buckets = dispersion_profile_buckets(terms, document_count, total_types);
+    pace.pause().await;
     let plane = dispersion_plane(terms, document_count);
     let roster = dispersion_roster(&ranked_terms);
 

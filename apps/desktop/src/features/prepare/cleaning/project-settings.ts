@@ -1,3 +1,4 @@
+import { announceDecision } from "../../../app/decisions";
 import { state } from "../../../app/state";
 import type { CleaningConfig } from "../../../generated/CleaningConfig.js";
 import { invoke } from "../ipc";
@@ -24,6 +25,7 @@ export function saveProjectCleaningConfig(config: CleaningConfig = state.activeC
     invoke<void>("save_prepare_settings_command", { rootPath, cleaningConfig })
   );
   pendingWrites.set(rootPath, write);
+  announceDecision({ command: "save_prepare_settings_command", rootPath, args: () => ({ cleaningConfig }), stored: write });
   const clear = () => {
     if (pendingWrites.get(rootPath) === write) pendingWrites.delete(rootPath);
   };

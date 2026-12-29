@@ -146,7 +146,7 @@
           <header class="prep-top">
             <h1></h1>
             <div class="prep-state">
-              <div><p role="status"></p><small><span></span> <button class="prep-link" data-action="undo" hidden></button></small></div>
+              <div><p role="status"></p><small><span></span> <button class="prep-link" data-action="stop-scan" hidden>Cancel</button> <button class="prep-link" data-action="undo" hidden></button></small></div>
               <button class="primary-btn" data-action="build">Build analysis</button>
             </div>
           </header>
@@ -164,7 +164,7 @@
             <progress max="1" aria-label="PDF extraction progress"></progress>
             <button type="button" class="prep-plain">Cancel</button>
           </div>
-          <div class="prep-alert" hidden><span role="alert"></span><button data-action="dismiss" aria-label="Close error">×</button></div>
+          <div class="prep-alert" hidden><span role="alert"></span><button class="prep-plain" data-action="read" hidden>Read again</button><button data-action="dismiss" aria-label="Close error">×</button></div>
           <div class="prep-stage">
             <div id="file-list" role="tabpanel" aria-labelledby="prep-tab-texts"></div>
             <aside class="prep-reader" aria-label="The text">

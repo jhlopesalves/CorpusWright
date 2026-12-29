@@ -41,49 +41,56 @@ pub fn speaker_labels_of_texts(
     cache: Option<&ExtractionCache>,
 ) -> Result<Vec<TextSpeakerLabels>, String> {
     let scoped = preparation_cache(cache, config)?;
-    let chosen = scoped
-        .as_ref()
-        .map(ExtractionCache::speaker_labels)
-        .unwrap_or_default();
-    let chosen = chosen
-        .iter()
-        .map(|text| (text.source_path.as_path(), text.labels.as_slice()))
-        .collect::<HashMap<_, _>>();
+    let chosen = chosen_labels(scoped.as_ref());
     let texts = records
         .par_iter()
-        .map(|record| {
-            let Some(text) = original_text(record, config, scoped.as_ref()) else {
-                return Ok(None);
-            };
-            let found = recurring_labels(&text);
-            let decided = chosen
-                .get(record.source_path.as_path())
-                .copied()
-                .unwrap_or_default();
-            if found.is_none() && decided.is_empty() {
-                return Ok(None);
-            }
-            let not_applied = !decided.is_empty()
-                && matches!(
-                    document_text_for_record(
-                        record,
-                        config,
-                        DocumentTextMode::Processed,
-                        scoped.as_ref(),
-                    )?
-                    .speaker_labels,
-                    SpeakerLabelOutcome::NotApplied
-                );
-            Ok(Some(TextSpeakerLabels {
-                source_path: record.source_path.clone(),
-                speakers: found.as_ref().is_some_and(|found| found.speakers),
-                found: found.map(|found| found.labels).unwrap_or_default(),
-                chosen: count_chosen(&text, decided),
-                not_applied,
-            }))
-        })
+        .map(|record| speaker_labels_of_text(record, config, scoped.as_ref(), &chosen))
         .collect::<Result<Vec<_>, String>>()?;
     Ok(texts.into_iter().flatten().collect())
+}
+
+/// Those that are not counted, by text.
+pub(super) fn chosen_labels(
+    scoped: Option<&ExtractionCache>,
+) -> HashMap<PathBuf, Vec<SpeakerLabel>> {
+    scoped
+        .map(ExtractionCache::speaker_labels)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|text| (text.source_path, text.labels))
+        .collect()
+}
+
+pub(super) fn speaker_labels_of_text(
+    record: &DocumentRecord,
+    config: &CleaningConfig,
+    scoped: Option<&ExtractionCache>,
+    chosen: &HashMap<PathBuf, Vec<SpeakerLabel>>,
+) -> Result<Option<TextSpeakerLabels>, String> {
+    let Some(text) = original_text(record, config, scoped) else {
+        return Ok(None);
+    };
+    let found = recurring_labels(&text);
+    let decided = chosen
+        .get(&record.source_path)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    if found.is_none() && decided.is_empty() {
+        return Ok(None);
+    }
+    let not_applied = !decided.is_empty()
+        && matches!(
+            document_text_for_record(record, config, DocumentTextMode::Processed, scoped)?
+                .speaker_labels,
+            SpeakerLabelOutcome::NotApplied
+        );
+    Ok(Some(TextSpeakerLabels {
+        source_path: record.source_path.clone(),
+        speakers: found.as_ref().is_some_and(|found| found.speakers),
+        found: found.map(|found| found.labels).unwrap_or_default(),
+        chosen: count_chosen(&text, decided),
+        not_applied,
+    }))
 }
 
 /// A text that cannot be read has no labels to show. The other screens say why it cannot.

@@ -11,6 +11,8 @@ publish = false
 default = ["native-annotation", "native-extraction"]
 native-extraction = ["dep:lopdf", "dep:pdfium-render", "dep:image", "dep:anyhow", "dep:lingua", "dep:dunce"]
 fuzzing = []
+# Files kept in memory, for projects in a WebAssembly build.
+memory-files = []
 benchmark = []
 native-annotation = ["dep:udpipe-rs"]
 
@@ -47,7 +49,7 @@ dunce = { version = "1.0.5", optional = true }
 zip = "9.10.1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 web-time = "1.1.0"
 
 [dev-dependencies]

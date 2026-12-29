@@ -1,18 +1,21 @@
+import { setDisabled } from "../../../app/availability";
 import { state } from "../../../app/state";
+import { inBrowser } from "../../../app/surface";
 import type { CleaningConfig } from "../../../generated/CleaningConfig";
 import type { CleaningRuleEffect } from "../../../generated/CleaningRuleEffect";
 import type { PreparationRule } from "../../../generated/PreparationRule";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { RepeatedArtifactScanProgress } from "../../../generated/RepeatedArtifactScanProgress";
-import { analysisStatus, handleBuildAnalysisCorpus } from "../../analyse/workbench/build";
+import { analysisBuildState, analysisStatus, handleBuildAnalysisCorpus } from "../../analyse/workbench/build";
 import { saveProjectCleaningConfig } from "../cleaning/project-settings";
 import { syncDecisionsWithActiveRules } from "../cleaning/finder-decisions";
 import { extractProjectPdfSources, loadCorpusFromProjectSources, openDirectoryFromPicker, openFilesFromPicker, openSourcePdfHandlingDialog } from "../corpus/controller";
 import { listen } from "../ipc";
 import { extractionActive, pendingExtractionPaths, cancelExtraction } from "../corpus/extraction";
+import { requestSources, sourcesBusy } from "../corpus/request";
 import { clearProjectSourceSelection, loadProjectSourcesForActiveProject,
   rememberSelectedProjectSource, removeSelectedProjectSources, restorableCount, restoreProjectSources } from "../sources";
-import { Inspection, inventory } from "./inspection";
+import { cancelScan, Inspection, inventory } from "./inspection";
 import { candidate, Passages, type Material } from "./passages";
 import { coverage, type Item } from "./ranges";
 import { originalLines, Reader } from "./reader";
@@ -28,7 +31,10 @@ export function initPreparation() {
   const tools = root.querySelector<HTMLElement>(".prep-tabs .prep-tools")!;
   const alert = root.querySelector<HTMLElement>('[role="alert"]')!;
   const alertPanel = alert.parentElement!;
+  const again = alertPanel.querySelector<HTMLButtonElement>('[data-action="read"]')!;
+  const dismiss = alertPanel.querySelector<HTMLButtonElement>('[data-action="dismiss"]')!;
   const build = root.querySelector<HTMLButtonElement>('[data-action="build"]')!;
+  const stop = root.querySelector<HTMLButtonElement>('[data-action="stop-scan"]')!;
   const undo = root.querySelector<HTMLButtonElement>('[data-action="undo"]')!;
   let texts = new Texts([]);
   let passages = new Passages();
@@ -45,41 +51,95 @@ export function initPreparation() {
   let actionId = 0;
   let progress = "";
   let scanBusy = false;
+  /** Changes of the settings that are not over, with their counts. */
   let applying = 0;
+  /** Those that are not written yet. A decision about the texts waits only for these, and not for the counts. */
+  let saving = 0;
+  let written: Promise<void> = Promise.resolve();
+  /** The exclusions of the project have not been read since the texts, or their extraction, changed. */
+  let unread = false;
+  /** Why they could not be read, until they are. */
+  let notRead = "";
+  let extractionId = 0;
+  /** In the browser the counts are apart, and the analysis does not wait for them either. */
+  const countsApart = inBrowser();
   let updating = false;
   let expanded = false;
   let shift = false;
+  /** While a control of the lists is pressed nothing moves under the pointer, or the click would miss it. */
+  let pressed = false;
+  /** What changed during the press is drawn after it. */
+  let postponed = false;
   /** Occurrences in the original texts: only another extraction changes them. */
   let occurrences: Map<string, number> | null = null;
   let markup: InlineMarkup[] = [];
   const effects = new Map<PreparationRule, CleaningRuleEffect>();
   const pending = new Set<string>();
   const extracting = new Set<string>();
-  const readActions = new Set(["tab", "text", "close", "dismiss", "processed", "original", "expand",
+  const readActions = new Set(["tab", "text", "close", "dismiss", "read", "stop-scan", "processed", "original", "expand",
     "prev", "forward", "fold", "next", "kind", "more", "go", "clear", "save", "cancel",
     "speaker-open", "speaker-more", "speaker-go"]);
   const readFields = new Set(["speaker", "written", "filter", "candidates", "tick", "pack", "all", "find", "query", "group", "position", "order"]);
+  /** What is decided about the lines of a text, and what about the repeated passages alone. */
+  const passageDecisions = new Set(["exclude", "retain", "bulk", "go", "line"]);
+  const textDecisions = new Set([...passageDecisions, "restore", "speakers", "speaker-undo", "speaker-write", "speaker-one", "speaker-group"]);
+
+  /** What asks for something about the files of the project: one request is answered at a time. */
+  const sourceActions = new Set(["files", "folder", "extract", "handling", "ocr"]);
+
+  /** Whether the project is not in a state that a decision could change. */
+  const closed = () => extractionActive() || Boolean(session && !session.current);
+
+  /** Disable the controls whose decision could not be kept now, and enable them again afterwards. */
+  function restrict(part: HTMLElement = root) {
+    part.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("button[data-action], input[data-field], select[data-field]").forEach(control => {
+      if (control === build) return;
+      const action = control.dataset.action?.split(":")[0] ?? "";
+      const field = control.dataset.field?.split(":")[0] ?? "";
+      const locked = closed() && !readActions.has(action) && !readFields.has(field)
+        || unread && textDecisions.has(action || field) || passages.stale && passageDecisions.has(action || field)
+        || sourcesBusy() && sourceActions.has(action);
+      if (locked && !control.disabled) { setDisabled(control, true); control.dataset.locked = ""; }
+      else if (!locked && control.dataset.locked !== undefined) { setDisabled(control, false); delete control.dataset.locked; }
+    });
+  }
+  reader.painted = restrict;
+
   function syncExtraction() {
     extracting.clear();
     for (const path of pendingExtractionPaths()) extracting.add(path);
   }
   const positions = new Map<string, number>();
 
+  /** What failed last. That the texts could not be read stays beside it until they are read. */
+  let failure = "";
+  let failures = 0;
+  function showFailures() {
+    alert.textContent = [notRead, failure].filter(Boolean).join(" ");
+    alertPanel.hidden = !notRead && !failure;
+    if (!notRead && document.activeElement === again) root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    again.hidden = !notRead;
+    dismiss.hidden = !failure;
+  }
+
   function fail(error: unknown) {
-    alert.textContent = String(error);
-    alertPanel.hidden = false;
+    failure = String(error);
+    failures++;
+    showFailures();
   }
 
   function clearError() {
-    alert.textContent = "";
-    alertPanel.hidden = true;
+    failure = "";
+    showFailures();
   }
 
   function run(task: () => Promise<unknown>) {
     const id = ++actionId;
     const owner = session;
+    const earlier = failures;
     const current = () => id === actionId && owner === session && owner?.current;
-    void task().then(() => { if (current()) clearError(); },
+    // Work that the action started may have failed by itself, and that stays on the screen.
+    void task().then(() => { if (current() && failures === earlier) clearError(); },
       error => { if (current()) fail(error); });
   }
 
@@ -108,10 +168,11 @@ export function initPreparation() {
       session.notApplied && `Exclusions not applied in ${plural(session.notApplied, "text")}: their extracted text has changed.`,
       status === "ready" && "Analysis up to date.", status === "stale" && "Settings changed since the last build.",
     ].filter(Boolean).join(" ");
+    stop.hidden = !scanBusy || !inBrowser();
     undo.hidden = !removed;
     undo.textContent = "Restore " + plural(removed, "removed text");
     build.hidden = status === "ready";
-    build.disabled = updating || session.hasPending || applying > 0 || !session.paths.length || extractionActive();
+    build.disabled = (countsApart ? saving > 0 : updating || applying > 0) || session.hasPending || !session.paths.length || extractionActive();
     build.textContent = status === "stale" ? "Rebuild analysis" : "Build analysis";
     const config = state.activeCleaningConfig;
     const counts = [texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
@@ -126,6 +187,7 @@ export function initPreparation() {
   }
 
   function render() {
+    if (pressed) { postponed = true; return; }
     speakers.arrange(texts);
     if (!session?.current) return;
     header();
@@ -138,13 +200,7 @@ export function initPreparation() {
       : tab === "speakers" ? speakers.render(texts, reader.path)
       : cleaning(state.activeCleaningConfig, texts.sources, session.paths.length, effects, occurrences ?? new Map(), markup, draft, expanded);
     draw(list, html);
-    if (extractionActive()) {
-      root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("button[data-action], input[data-field], select[data-field]").forEach(control => {
-        const action = control.dataset.action?.split(":")[0];
-        const field = control.dataset.field?.split(":")[0];
-        if ((action && !readActions.has(action)) || (field && !readFields.has(field))) control.disabled = true;
-      });
-    }
+    restrict();
   }
 
   async function countRules() {
@@ -223,16 +279,35 @@ export function initPreparation() {
       if (reader.path) reader.layout(session, passages);
       await filterContent();
     } catch (error) {
-      if (id === scanId && owner === session && owner.current) throw error;
+      if (id !== scanId || owner !== session || !owner.current) return;
+      passages.interrupted();
+      // The list keeps what is written in the field that has the focus, and this number is not used.
+      const field = list.querySelector<HTMLInputElement>('[data-field="minimum"]');
+      if (field) field.value = String(passages.minimum);
+      if (scanBusy) throw error;
     } finally {
       if (id === scanId && owner === session && owner.current) { scanBusy = false; progress = ""; render(); }
     }
   }
 
+  /** Leave the repeated passages as they were before the scan that is running. */
+  async function stopScan() {
+    if (!scanBusy) return;
+    scanBusy = false;
+    progress = "";
+    header();
+    await cancelScan();
+  }
+
   let labelScan = 0;
+  /** The labels of all the texts are being read. */
+  let allLabels = false;
   /** Reads the speaker labels of some texts, or of all of them. */
   async function readLabels(paths?: string[]) {
     const id = ++labelScan;
+    // Some texts asked for while all are read do not take the place of the others.
+    if (!paths) allLabels = true;
+    else if (allLabels) paths = undefined;
     const owner = session;
     await owner.settle();
     const current = () => id === labelScan && owner === session && owner.current;
@@ -242,6 +317,7 @@ export function initPreparation() {
     try { answer = asked.length ? await owner.speakerLabels(asked) : []; }
     catch (error) { if (current()) throw error; return; }
     if (!current()) return;
+    if (!paths) allLabels = false;
     speakers.load(answer, asked);
     render();
     await showLabels();
@@ -258,7 +334,9 @@ export function initPreparation() {
 
   async function decideLabels(change: ReturnType<Speakers["chooseAll"]>) {
     const owner = session;
-    if (applying || extractionActive() || !change.length) { render(); return; }
+    if (!change.length || unread || extractionActive()) { render(); return; }
+    if (saving) await written;
+    if (owner !== session || !owner.current) return;
     const operation = owner.changeLabels(change);
     updating = true; render();
     if (reader.path) reader.show(speakers, await owner.labelPlaces(reader.path));
@@ -324,6 +402,7 @@ export function initPreparation() {
     revision++; scanId++; countId++; queryId++; actionId++;
     const project = state.activeProject;
     const same = project && session?.project === project;
+    restrict();
     if (!same) {
       tab = "texts"; draft = ""; expanded = false; positions.clear();
       reader.close(); passages = new Passages(); texts = new Texts([]); speakers = new Speakers();
@@ -332,9 +411,9 @@ export function initPreparation() {
       root.querySelector(".prep-top p")!.textContent = "";
       root.querySelector(".prep-top small span")!.textContent = "";
     }
-    clearError();
     pending.clear(); effects.clear(); syncExtraction(); occurrences = null;
-    scanBusy = false; progress = ""; applying = 0;
+    scanBusy = false; progress = ""; applying = saving = 0; unread = false; notRead = "";
+    clearError();
     if (!project) return;
     const sources = await inventory(project);
     if (id !== loadId || state.activeProject !== project) return;
@@ -348,21 +427,25 @@ export function initPreparation() {
       texts.summaries = new Map([...previous.summaries].filter(([path]) => eligible.has(path)));
     }
     passages.load({ texts: [], passages: [], lines: [] });
+    passages.stale = unread = true;
+    const reading = ++extractionId;
     updating = true;
     render();
-    await session.read();
-    if (id !== loadId || !session.current) return;
     if (reader.path && !texts.index.has(reader.path)) reader.close();
     if (!reader.path && window.innerWidth >= 1000) reader.path = session.paths[0] ?? sources[0]?.path ?? "";
-    void scan().catch(fail);
-    void readLabels().catch(fail);
+    // Another extraction chosen in the meantime reads them itself.
+    await readExclusions(session, reading);
+    if (id !== loadId || !session.current) return;
     await refresh();
   }
 
   async function decide(items: Item[], exclude: boolean, restore = false) {
     const owner = session;
-    if (applying || extractionActive()) return;
-    const operation = owner.change(restore ? [reader.path] : passages.paths, restore ? [] : passages.items, new Set(items), exclude);
+    const [paths, others] = restore ? [[reader.path], []] : [passages.paths, passages.items];
+    if (unread || extractionActive()) return;
+    if (saving) await written;
+    if (owner !== session || !owner.current) return;
+    const operation = owner.change(paths, others, new Set(items), exclude);
     updating = true; render();
     if (reader.path) reader.layout(owner, passages);
     try {
@@ -374,32 +457,96 @@ export function initPreparation() {
     }
   }
 
+  /** Read what depends on the extraction of the texts. A failure stays on the screen, with the way to repeat this. */
+  async function readExclusions(owner: Inspection, id: number) {
+    const config = state.activeCleaningConfig;
+    const current = () => id === extractionId && owner === session && owner.current && state.activeCleaningConfig === config;
+    notRead = "";
+    showFailures();
+    try { await owner.read(); } catch (error) {
+      if (!current()) return false;
+      notRead = `The texts could not be read. Exclusions and speaker labels are unavailable until they are read. ${String(error)}`;
+      progress = "";
+      updating = owner.hasPending;
+      showFailures();
+      render();
+      return false;
+    }
+    if (!current()) return false;
+    unread = false;
+    void scan().catch(fail);
+    void readLabels().catch(error => {
+      if (!current()) return;
+      notRead = `The speaker labels could not be read. ${String(error)}`;
+      showFailures();
+    });
+    return true;
+  }
+
+  async function readAgain(owner: Inspection, id: number) {
+    progress = "Extracting text"; header();
+    return readExclusions(owner, id);
+  }
+
+  /** The way out of a reading that failed. */
+  async function repeatReading() {
+    const owner = session;
+    if (!notRead || !owner?.current) return;
+    if (await readAgain(owner, ++extractionId)) await refresh();
+  }
+
   async function apply(config: CleaningConfig, extraction = false) {
     const owner = session;
-    const previous = state.activeCleaningConfig;
+    let previous = state.activeCleaningConfig;
     applying++;
-    if (extraction) await owner.settle();
-    if (!owner.current) return;
-    state.activeCleaningConfig = config;
-    if (extraction) occurrences = null;
-    render();
+    saving++;
+    const earlier = written;
+    let finish = () => {};
+    written = Promise.all([earlier, new Promise<void>(resolve => { finish = resolve; })]).then(() => undefined);
+    let held = true;
+    const release = () => {
+      if (held && owner === session && owner.current) { saving--; header(); }
+      held = false;
+      finish();
+    };
     try {
+      if (extraction) { extractionId++; scanId++; unread = passages.stale = true; restrict(); }
+      const id = extractionId;
+      // This change also finishes one of the extraction that it overtakes.
+      extraction = unread;
+      if (extraction) {
+        notRead = "";
+        showFailures();
+        // The decisions made until now are about the extraction that is still on the screen.
+        await earlier;
+        await owner.settle();
+        if (state.activeCleaningConfig !== previous) {
+          const before = previous;
+          previous = state.activeCleaningConfig;
+          config = { ...previous, ...Object.fromEntries(Object.entries(config).filter(([key, value]) => before[key as keyof CleaningConfig] !== value)) };
+        }
+      }
+      if (!owner.current) return;
+      state.activeCleaningConfig = config;
+      if (extraction) occurrences = null;
+      render();
       try { await saveProjectCleaningConfig(config); } catch (error) {
-        if (owner.current && state.activeCleaningConfig === config) { state.activeCleaningConfig = previous; render(); }
+        if (owner.current && state.activeCleaningConfig === config) {
+          state.activeCleaningConfig = previous; render();
+          if (extraction) await readAgain(owner, id);
+        }
         throw error;
       }
       if (!owner.current || state.activeCleaningConfig !== config) return;
       await syncDecisionsWithActiveRules();
       if (!owner.current || state.activeCleaningConfig !== config) return;
       if (extraction) {
-        progress = "Extracting text"; header();
-        await owner.read();
-        if (!owner.current || state.activeCleaningConfig !== config) return;
-        void scan().catch(fail);
-        void readLabels().catch(fail);
+        if (!await readAgain(owner, id)) return;
       } else if (speakers.hasChosen) void readLabels().catch(fail);
+      release();
       await refresh(owner.paths, extraction);
     } finally {
+      release();
       if (owner === session && owner.current) { applying--; header(); }
     }
   }
@@ -413,10 +560,11 @@ export function initPreparation() {
   async function extract(sources: ProjectSource[], ocr = false) {
     const owner = session;
     const paths = sources.filter(source => source.kind === "pdf").map(source => source.path);
-    if (!paths.length || extractionActive() || applying) return;
+    if (!paths.length || extractionActive()) return;
+    // The extraction uses the settings, and not the counts. These go on until the extracted text is loaded.
+    if (saving) await written;
     await owner.settle();
-    if (!owner.current) return;
-    revision++; scanId++; countId++; queryId++; scanBusy = false;
+    if (owner !== session || !owner.current) return;
     await extractProjectPdfSources(paths, ocr ? "force_ocr" : null,
       "Balanced");
   }
@@ -426,6 +574,7 @@ export function initPreparation() {
     if (extractionActive() && !readActions.has(key)) return;
     const i = Number(arg);
     if (key === "dismiss") { clearError(); return; }
+    if (key === "read") return repeatReading();
     if (!session?.current) return;
     const config = state.activeCleaningConfig;
     const item = passages.items[i];
@@ -444,6 +593,8 @@ export function initPreparation() {
       case "build":
         if (build.disabled) return;
         document.querySelector<HTMLButtonElement>('[data-view="corpus"]')!.click();
+        // There the build that is running has its own way to be cancelled.
+        if (inBrowser() && analysisBuildState().building) return;
         return handleBuildAnalysisCorpus();
       case "load": {
         const project = session;
@@ -458,10 +609,11 @@ export function initPreparation() {
       case "clear": clearProjectSourceSelection(); texts.last = ""; break;
       case "remove": if (await removeSelectedProjectSources()) await reload(); return;
       case "undo": if (await restoreProjectSources()) await reload(); return;
-      case "handling": await session.settle(); return openSourcePdfHandlingDialog("change-handling");
-      case "extract": await session.settle(); return openSourcePdfHandlingDialog("re-extract");
-      case "ocr": return extract([source], source.status === "needs_ocr");
+      case "handling": case "extract": return openSourcePdfHandlingDialog(() => session.settle());
+      case "ocr": return requestSources(() => extract([source], source.status === "needs_ocr"));
       case "cancel": return cancelExtraction();
+      case "scan": passages.missing = false; render(); return scan();
+      case "stop-scan": return stopScan();
       case "fold": if (texts.expanded.has(group)) texts.expanded.delete(group); else texts.expanded.add(group); break;
       case "next": texts.limits.set(group, (texts.limits.get(group) ?? 100) + 100); break;
       case "text": {
@@ -502,12 +654,12 @@ export function initPreparation() {
       case "more": passages.limits.set(arg, (passages.limits.get(arg) ?? 12) + 50); break;
       case "bulk": {
         const items = passages.visible.get(arg) ?? [];
-        if (scanBusy || !items.length) return;
+        if (passages.stale || !items.length) return;
         const projected = session.projected;
         return decide(items, items.some(entry => !coverage(entry, passages.paths, projected).all));
       }
       case "exclude": case "retain": case "go": {
-        if (!item || scanBusy) return;
+        if (!item || passages.stale) return;
         passages.focus = i;
         // Stay in the open text when the material occurs there.
         const place = item.places.find(entry => passages.paths[entry.text] === reader.path) ?? item.places[0];
@@ -585,7 +737,21 @@ export function initPreparation() {
     const box = (event.target as Element).closest<HTMLInputElement>('input[type="checkbox"]');
     if (box && event.shiftKey) { event.preventDefault(); box.focus(); }
   };
+  root.addEventListener("pointerdown", event => {
+    pressed = event.button === 0 && [list, tools].some(part => part.contains(event.target as Node));
+  }, true);
+  const released = (event: Event) => {
+    // A press takes the focus from another control, which is not the end of it. That of the window is.
+    if (!pressed || event.type === "blur" && event.target !== window) return;
+    // The click comes first.
+    setTimeout(() => {
+      pressed = false;
+      if (postponed) { postponed = false; render(); }
+    });
+  };
+  for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, released, true);
   root.onclick = event => {
+    pressed = false;
     const control = (event.target as Element).closest<HTMLElement>("[data-action]");
     if (control) run(() => action(control.dataset.action!, control));
   };
@@ -642,6 +808,8 @@ export function initPreparation() {
   };
   document.addEventListener("selectionchange", offer);
   root.querySelector(".prep-reader")!.addEventListener("scroll", () => { if (!pick.hidden) offer(); }, true);
+  window.addEventListener("corpuswright:sources-busy", () => restrict());
+  window.addEventListener("corpuswright:prepare-loading", () => { build.disabled = true; restrict(); });
   window.addEventListener("corpuswright:prepare-loaded", () => void load().catch(fail));
   window.addEventListener("corpuswright:prepare-open", event => {
     const source = (event as CustomEvent<ProjectSource>).detail;

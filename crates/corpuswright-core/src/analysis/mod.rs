@@ -28,6 +28,7 @@ pub(crate) use build::compare_document_records;
 pub use build::{
     AnalysisBuildError, AnalysisBuildOptions, AnalysisBuildPhase, AnalysisBuildProgress,
     AnalysisCorpus, AnalysisDocumentSelection, AnalysisDocumentSummary, build_analysis_corpus,
+    build_analysis_corpus_in_steps,
 };
 
 pub use annotation_build::{

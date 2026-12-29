@@ -47,10 +47,12 @@ export class ScopeControl {
   }
 
   render(): void {
-    const { anchor, button } = this.#elements;
+    const { anchor, button, menu } = this.#elements;
     const { name } = this.#choice.scope;
     anchor.hidden = this.#choice.documentCount < 2;
     if (anchor.hidden) this.close();
+    // The subcorpora can arrive when the menu is open.
+    else if (!menu.hidden) this.#open();
     button.querySelector("span")!.textContent = name ?? "Whole corpus";
     button.classList.toggle("is-chosen", name !== null);
   }

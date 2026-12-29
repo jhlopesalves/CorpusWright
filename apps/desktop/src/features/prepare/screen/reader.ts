@@ -55,6 +55,8 @@ export class Reader {
   private speakers: Speakers | null = null;
   /** What the Speakers tab puts above the text. */
   extra: ((path: string) => string) | null = null;
+  /** Called after the controls or the lines are drawn. */
+  painted: ((container: HTMLElement) => void) | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -152,6 +154,7 @@ export class Reader {
       ${icon("prev", "Previous")}${icon("forward", "Next")}</div>${this.extra?.(source.path) ?? ""}`;
     draw(this.controls, html);
     this.steps();
+    this.painted?.(this.controls);
   }
 
   private found() {
@@ -348,6 +351,7 @@ export class Reader {
     }).join("");
     draw(el, spacer(this.heights.offset(from), "before") + body
       + spacer(this.heights.offset(this.rows.length) - this.heights.offset(end), "after"));
+    this.painted?.(el);
     let changed = false;
     el.querySelectorAll<HTMLElement>("[data-row]").forEach(node => {
       changed = this.heights.measure(Number(node.dataset.row), node.getBoundingClientRect().height) || changed;

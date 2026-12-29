@@ -160,47 +160,46 @@ impl ExtractionKey {
 
 /// Read a source snapshot and reject an observable concurrent change.
 fn read_source(path: &std::path::Path) -> Result<Vec<u8>, String> {
-    let before = std::fs::metadata(path).map_err(|e| format!("Failed to read file: {e}"))?;
-    let bytes = std::fs::read(path).map_err(|e| format!("Failed to read file: {e}"))?;
-    let after = std::fs::metadata(path).map_err(|e| format!("Failed to read file: {e}"))?;
-    if before.len() != after.len()
-        || after.len() != bytes.len() as u64
-        || before.modified().ok() != after.modified().ok()
-    {
-        return Err("Source changed while being read. Read it again.".into());
-    }
+    let mut bytes = Vec::new();
+    read_unchanged(path, |part| bytes.extend_from_slice(part))?;
     Ok(bytes)
+}
+
+/// Read a source together with the digest of its bytes.
+fn read_identified(path: &std::path::Path) -> Result<(Vec<u8>, String), String> {
+    let bytes = read_source(path)?;
+    let digest = crate::support::fs::known_digest(path)
+        .unwrap_or_else(|| crate::support::hash::sha256_hex(&bytes));
+    Ok((bytes, digest))
 }
 
 /// Digest the current source, without trusting a modification timestamp or scan size.
 pub fn source_digest(path: &std::path::Path) -> Result<String, String> {
     use sha2::{Digest, Sha256};
-    use std::io::Read;
-    let mut file = std::fs::File::open(path).map_err(|e| format!("Failed to read file: {e}"))?;
-    let before = file
-        .metadata()
-        .map_err(|e| format!("Failed to read file: {e}"))?;
-    let mut hasher = Sha256::new();
-    let mut buffer = [0_u8; 64 * 1024];
-    let mut read = 0_u64;
-    loop {
-        let len = file
-            .read(&mut buffer)
-            .map_err(|e| format!("Failed to read file: {e}"))?;
-        if len == 0 {
-            break;
-        }
-        hasher.update(&buffer[..len]);
-        read += len as u64;
+    if let Some(digest) = crate::support::fs::known_digest(path) {
+        return Ok(digest);
     }
-    let after = std::fs::metadata(path).map_err(|e| format!("Failed to read file: {e}"))?;
-    if before.len() != after.len()
-        || after.len() != read
-        || before.modified().ok() != after.modified().ok()
-    {
+    let mut hasher = Sha256::new();
+    read_unchanged(path, |part| hasher.update(part))?;
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+/// Read a source part by part, and reject it when it changes meanwhile.
+fn read_unchanged(path: &std::path::Path, mut take: impl FnMut(&[u8])) -> Result<(), String> {
+    use crate::support::fs;
+    let failed = |error: std::io::Error| format!("Failed to read file: {error}");
+    let before = fs::metadata(path).map_err(failed)?;
+    let mut read = 0_u64;
+    fs::read_parts(path, |part| {
+        read += part.len() as u64;
+        take(part);
+    })
+    .map_err(failed)?;
+    let after = fs::metadata(path).map_err(failed)?;
+    if before.len != after.len || after.len != read || before.modified != after.modified {
         return Err("Source changed while being read. Read it again.".into());
     }
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(())
 }
 
 /// Reject results whose input is no longer the current source.
@@ -478,8 +477,7 @@ impl ExtractionCache {
         pdf_options: Option<PdfExtractionOptions>,
         cleaning_config: &CleaningConfig,
     ) -> Result<(CacheEntry, String), String> {
-        let bytes = read_source(&record.source_path)?;
-        let digest = crate::support::hash::sha256_hex(&bytes);
+        let (bytes, digest) = read_identified(&record.source_path)?;
         let key = ExtractionKey::from_digest(record, pdf_options, cleaning_config, digest.clone());
 
         {
@@ -1060,8 +1058,7 @@ fn extract_text_from_record(
     pdf_options: Option<PdfExtractionOptions>,
     cleaning_config: &CleaningConfig,
 ) -> Result<CacheEntry, String> {
-    let bytes = read_source(&record.source_path)?;
-    let digest = crate::support::hash::sha256_hex(&bytes);
+    let (bytes, digest) = read_identified(&record.source_path)?;
     let entry = extract_source_bytes(&bytes, record, pdf_options, cleaning_config)?;
     verify_source(&record.source_path, &digest)?;
     Ok(entry)

@@ -26,6 +26,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 fn main() {
     if let Err(error) = dispatch(env::args().skip(1).collect()) {
@@ -47,7 +48,7 @@ fn dispatch(args: Vec<String>) -> Result<()> {
         "generate-ocr-fixtures" => generate_ocr_fixtures(&args[1..]),
         "documentation-dossier" => documentation_dossier(&args[1..]),
         "security" => security(),
-        "browser-test" => run_named("frontend browser tests", npm(&["run", "test:browser"])),
+        "browser-test" => browser_test(&args[1..]),
         "package-linux" => package_linux(&args[1..]),
         "annotate-playground" => annotate_playground(&args[1..]),
         "playground-lemmas" => playground_lemmas(&args[1..]),
@@ -128,7 +129,7 @@ fn print_help() {
          cargo xtask generate-ocr-fixtures --output <path>\n\
          cargo xtask documentation-dossier --corpus-dir <path> --output <path> [--include-source-text] [--skip-figures]\n\
          cargo xtask security\n\
-         cargo xtask browser-test\n\
+         cargo xtask browser-test [--scope interface|application]\n\
          cargo xtask package-linux [--install-smoke]\n\
          cargo xtask annotate-playground PACKAGE OUTPUT MODEL_DIR CORE_REVISION\n\
          cargo xtask playground-lemmas ANNOTATION OUTPUT\n\
@@ -248,6 +249,115 @@ fn check(args: &[String]) -> Result<()> {
         run_named("working-tree whitespace", git(&["diff", "--check"]))?;
     }
     println!("CorpusWright check passed for scope {scope:?}.");
+    Ok(())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BrowserScope {
+    All,
+    /// The screens of the desktop application, with invented answers.
+    Interface,
+    /// The application that runs in a browser, with its own engine and storage.
+    Application,
+}
+
+fn browser_test(args: &[String]) -> Result<()> {
+    let scope = option_value(args, "--scope")?
+        .map(|scope| match scope.as_str() {
+            "interface" => Ok(BrowserScope::Interface),
+            "application" => Ok(BrowserScope::Application),
+            other => Err(anyhow!("unknown browser test scope `{other}`")),
+        })
+        .transpose()?
+        .unwrap_or(BrowserScope::All);
+    reject_unknown_flags(args, &["--scope"])?;
+    if scope != BrowserScope::Interface && env::var_os("PLAYWRIGHT_MODULE").is_none() {
+        bail!(
+            "the application is tested with Playwright: set PLAYWRIGHT_MODULE to the index.mjs \
+             of playwright 1.62.1, or run the other tests with `--scope interface`"
+        );
+    }
+    if scope != BrowserScope::Application {
+        run_named("frontend browser tests", npm(&["run", "test:browser"]))?;
+    }
+    if scope != BrowserScope::Interface {
+        run_named(
+            "browser application",
+            node(&["website/build-app.mjs", "target/site-app/CorpusWright"]),
+        )?;
+        run_named(
+            "native projects",
+            cargo(&[
+                "build",
+                "--locked",
+                "--release",
+                "-p",
+                "corpuswright-web",
+                "--features",
+                "projects",
+                "--example",
+                "project_fixture",
+                "--example",
+                "project_commands",
+            ]),
+        )?;
+        run_named(
+            "native and WebAssembly projects",
+            node(&[
+                "--experimental-strip-types",
+                "crates/corpuswright-web/tests/project-parity.mjs",
+                "target/release/examples/project_fixture",
+                "target/browser-app-engine/corpuswright_web.js",
+                "target/browser-app-engine/corpuswright_web_bg.wasm",
+            ]),
+        )?;
+        run_named(
+            "projects between the computer and the browser",
+            node(&[
+                "--experimental-strip-types",
+                "crates/corpuswright-web/tests/project-exchange.mjs",
+                "target/release/examples/project_commands",
+                "target/browser-app-engine/corpuswright_web.js",
+                "target/browser-app-engine/corpuswright_web_bg.wasm",
+            ]),
+        )?;
+        // One failure does not hide those of the other scripts.
+        let mut failures = Vec::new();
+        for browser in ["chromium", "firefox"] {
+            let screens = format!("target/site-app-screens/{browser}");
+            for (name, args) in [
+                (
+                    "workflow",
+                    vec!["website/app-browser.mjs", "target/site-app", &screens],
+                ),
+                (
+                    "projects",
+                    vec!["website/app-projects.mjs", "target/site-app"],
+                ),
+                (
+                    "project files",
+                    vec![
+                        "--experimental-strip-types",
+                        "website/app-files.mjs",
+                        "target/site-app",
+                        "target/release/examples/project_commands",
+                        &screens,
+                    ],
+                ),
+                ("long work", vec!["website/app-work.mjs", "target/site-app"]),
+            ] {
+                let mut script = node(&args);
+                script.env("BROWSER", browser);
+                let label = format!("browser application {name} in {browser}");
+                if let Err(error) = run_named_within(&label, script, LONGEST_BROWSER_SCRIPT) {
+                    failures.push(error.to_string());
+                }
+            }
+        }
+        if !failures.is_empty() {
+            bail!("{}", failures.join("\n"));
+        }
+    }
     Ok(())
 }
 
@@ -734,6 +844,34 @@ fn run_named(label: &str, mut command: Command) -> Result<()> {
     Ok(())
 }
 
+/// The browser scripts end within seven minutes, and each has a shorter limit for its scenarios.
+const LONGEST_BROWSER_SCRIPT: Duration = Duration::from_secs(20 * 60);
+
+/// Run a command that must not wait without an end, and say which one it was.
+fn run_named_within(label: &str, mut command: Command, limit: Duration) -> Result<()> {
+    println!("==> {label}");
+    command.current_dir(repository_root());
+    let start = Instant::now();
+    let mut child = command.spawn().with_context(|| format!("start {label}"))?;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            if !status.success() {
+                bail!("{label} failed with {status}");
+            }
+            return Ok(());
+        }
+        if start.elapsed() >= limit {
+            child.kill()?;
+            child.wait()?;
+            bail!(
+                "{label} did not end after {} minutes: it stopped after the last line that it wrote above",
+                limit.as_secs() / 60
+            );
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
 fn cargo(args: &[&str]) -> Command {
     command("cargo", args)
 }
@@ -770,4 +908,17 @@ fn command_available(program: &str, args: &[&str]) -> bool {
 fn path_arg(path: &Path) -> Result<&str> {
     path.to_str()
         .ok_or_else(|| anyhow!("path is not valid UTF-8: {}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_command_that_does_not_end_is_stopped_and_named() {
+        let waiting = node(&["-e", "setInterval(() => {}, 1000)"]);
+        let error = run_named_within("a script", waiting, Duration::from_millis(300)).unwrap_err();
+        assert!(error.to_string().starts_with("a script did not end"));
+        assert!(run_named_within("a script", node(&["-e", ""]), Duration::from_secs(60)).is_ok());
+    }
 }

@@ -7,8 +7,8 @@ pub mod preview;
 pub mod search;
 pub mod word_count;
 
+use crate::support::fs;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
@@ -89,12 +89,12 @@ pub enum ScanError {
 /// Unrecognized files are skipped but included in the ignored count.
 pub fn scan_directory(root: impl AsRef<Path>) -> Result<ScanReport, ScanError> {
     let root = root.as_ref();
-    if !root.exists() {
+    if !fs::exists(root) {
         return Err(ScanError::MissingRoot {
             path: root.to_path_buf(),
         });
     }
-    if !root.is_dir() {
+    if !fs::is_dir(root) {
         return Err(ScanError::NotDirectory {
             path: root.to_path_buf(),
         });
@@ -111,9 +111,9 @@ pub fn scan_directory(root: impl AsRef<Path>) -> Result<ScanReport, ScanError> {
         .filter_map(|path| {
             if let Some(document_type) = document_type_for_path(&path) {
                 let size_bytes = fs::metadata(&path)
-                    .map(|metadata| metadata.len())
+                    .map(|metadata| metadata.len)
                     .unwrap_or(0);
-                let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
+                let source_path = fs::canonicalize_or_original(path.clone());
                 let relative_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
 
                 Some(DocumentRecord {
@@ -176,8 +176,8 @@ pub fn load_files(paths: Vec<PathBuf>) -> Result<ScanReport, ScanError> {
         .into_par_iter()
         .filter_map(|path| {
             if let Some(document_type) = document_type_for_path(&path) {
-                let size_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                let source_path = path.canonicalize().unwrap_or_else(|_| path.clone());
+                let size_bytes = fs::metadata(&path).map(|m| m.len).unwrap_or(0);
+                let source_path = fs::canonicalize_or_original(path.clone());
                 let relative_path = path
                     .file_name()
                     .map(PathBuf::from)
@@ -232,14 +232,8 @@ fn get_all_paths(dir: &Path, paths: &mut Vec<PathBuf>) -> Result<(), ScanError> 
         message: error.to_string(),
     })?;
 
-    for entry in entries {
-        let entry = entry.map_err(|error| ScanError::Io {
-            path: dir.to_path_buf(),
-            message: error.to_string(),
-        })?;
-        let path = entry.path();
-
-        if path.is_dir() {
+    for path in entries {
+        if fs::is_dir(&path) {
             get_all_paths(&path, paths)?;
         } else {
             paths.push(path);
@@ -276,6 +270,7 @@ fn count_document_types(files: &[DocumentRecord]) -> DocumentTypeCounts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::fs::File;
     use tempfile::tempdir;
 

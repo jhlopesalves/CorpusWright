@@ -107,6 +107,16 @@ describe("the button in the bar", () => {
     expect(all(".texts-row [data-text]", dialogue)).toHaveLength(8);
   });
 
+  it("adds the subcorpora to a menu that is open when they arrive", () => {
+    start([], 8);
+    button.click();
+    expect(words("#menu button")).toEqual(["Whole corpus8 texts", "Selected texts"]);
+    choice.receive(groups, 8);
+    expect(menu.hidden).toBe(false);
+    expect(all("#menu [data-scope]").map((each) => each.dataset.scope)).toEqual(["whole", "0", "1", "own"]);
+    expect(document.activeElement).toBe(one("[data-scope='whole']"));
+  });
+
   it("is used with the keyboard", () => {
     button.click();
     press(document.activeElement!, "ArrowDown");

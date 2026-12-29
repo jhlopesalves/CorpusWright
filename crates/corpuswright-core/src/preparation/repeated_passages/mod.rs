@@ -12,6 +12,7 @@ use crate::preparation::repeated_artifacts::{
 };
 use crate::sources::cache::{DocumentTextMode, ExtractionCache, document_text_for_record};
 use crate::sources::structured_document::StructuredDocument;
+use crate::support::steps::{AtOnce, InSteps, Pace, complete};
 use crate::text::normalisation::normalize_line_for_repeated_artifact as normalise;
 use kinds::{Around, Item, TextLayout, classify};
 pub use kinds::{PassageKind, PassageReason};
@@ -111,7 +112,11 @@ struct PreparationText {
     page_edges: BTreeSet<usize>,
 }
 
-fn checkpoint(cancel: &CancellationFlag) -> Result<(), RepeatedArtifactScanError> {
+async fn checkpoint(
+    cancel: &CancellationFlag,
+    pace: &impl Pace,
+) -> Result<(), RepeatedArtifactScanError> {
+    pace.pause().await;
     cancel
         .check()
         .map_err(|_| RepeatedArtifactScanError::Cancelled)
@@ -139,7 +144,36 @@ pub fn scan_repeated_passages(
     cleaning: &CleaningConfig,
     cache: Option<&ExtractionCache>,
     cancel: &CancellationFlag,
+    progress: impl FnMut(RepeatedArtifactScanProgress),
+) -> Result<RepeatedPassageReport, RepeatedArtifactScanError> {
+    complete(scan(
+        records, config, cleaning, cache, cancel, progress, &AtOnce,
+    ))
+}
+
+/// The same scan in steps.
+pub async fn scan_repeated_passages_in_steps(
+    records: &[DocumentRecord],
+    config: &PassageScanConfig,
+    cleaning: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
+    progress: impl FnMut(RepeatedArtifactScanProgress),
+) -> Result<RepeatedPassageReport, RepeatedArtifactScanError> {
+    let cancel = CancellationFlag::new();
+    scan(
+        records, config, cleaning, cache, &cancel, progress, &InSteps,
+    )
+    .await
+}
+
+async fn scan(
+    records: &[DocumentRecord],
+    config: &PassageScanConfig,
+    cleaning: &CleaningConfig,
+    cache: Option<&ExtractionCache>,
+    cancel: &CancellationFlag,
     mut progress: impl FnMut(RepeatedArtifactScanProgress),
+    pace: &impl Pace,
 ) -> Result<RepeatedPassageReport, RepeatedArtifactScanError> {
     let records = ordered_records(records);
     let mut report = RepeatedPassageReport {
@@ -160,7 +194,7 @@ pub fn scan_repeated_passages(
     );
     let total = records.len();
     for (index, record) in records.into_iter().enumerate() {
-        checkpoint(cancel)?;
+        checkpoint(cancel, pace).await?;
         let extracted =
             document_text_for_record(record, cleaning, DocumentTextMode::Original, cache)?;
         maximum_line_bytes =
@@ -204,7 +238,9 @@ pub fn scan_repeated_passages(
             total,
         );
     }
-    report.find(&documents, config, cancel, &mut progress)?;
+    report
+        .find(&documents, config, cancel, &mut progress, pace)
+        .await?;
     Ok(report)
 }
 
@@ -220,24 +256,28 @@ fn opening(line: &str) -> Option<String> {
     (words.len() > 5).then(|| words[..5].join(" "))
 }
 impl RepeatedPassageReport {
-    fn find(
+    async fn find(
         &mut self,
         documents: &[PreparationText],
         config: &PassageScanConfig,
         cancel: &CancellationFlag,
         progress: &mut impl FnMut(RepeatedArtifactScanProgress),
+        pace: &impl Pace,
     ) -> Result<(), RepeatedArtifactScanError> {
         let min_texts = config.minimum_texts.max(2);
-        checkpoint(cancel)?;
+        checkpoint(cancel, pace).await?;
         if documents.is_empty() {
             return Ok(());
         }
-        let split: Vec<Vec<&str>> = documents
-            .iter()
-            .map(|raw| raw.text.lines().map(str::trim).collect())
-            .collect();
+        let mut split: Vec<Vec<&str>> = Vec::with_capacity(documents.len());
+        let mut layout = TextLayout::default();
+        for raw in documents {
+            checkpoint(cancel, pace).await?;
+            let text: Vec<&str> = raw.text.lines().map(str::trim).collect();
+            layout.add(&text);
+            split.push(text);
+        }
         let lengths: Vec<usize> = split.iter().map(Vec::len).collect();
-        let layout = TextLayout::new(&split);
         report_progress(
             progress,
             RepeatedArtifactScanPhase::Filtering,
@@ -247,10 +287,10 @@ impl RepeatedPassageReport {
         let mut lines: HashMap<&str, BTreeSet<usize>> = HashMap::new();
         let mut openings: HashMap<String, BTreeSet<usize>> = HashMap::new();
         for (id, text) in split.iter().enumerate() {
-            checkpoint(cancel)?;
+            checkpoint(cancel, pace).await?;
             for (at, line) in text.iter().enumerate() {
                 if at % 1024 == 0 {
-                    checkpoint(cancel)?;
+                    checkpoint(cancel, pace).await?;
                 }
                 if line.chars().count() < 2 {
                     continue;
@@ -272,109 +312,105 @@ impl RepeatedPassageReport {
                 .get(line)
                 .is_some_and(|texts| texts.len() >= min_texts)
         };
-        let groups = passage_groups(&split, &lines, &openings, min_texts, cancel)?;
+        let groups = passage_groups(&split, &lines, &openings, min_texts, cancel, pace).await?;
         let mut covered: Vec<HashSet<usize>> = vec![HashSet::new(); split.len()];
-        self.passages = groups
-            .into_iter()
-            .filter(|group| {
-                group
-                    .iter()
-                    .map(|run| run.text)
-                    .collect::<HashSet<_>>()
-                    .len()
-                    >= min_texts
-            })
-            .map(|group| {
-                let mut word_count = 0;
-                for run in &group {
-                    checkpoint(cancel)?;
-                    covered[run.text].extend(run.start..=run.end);
-                    // Token boundaries cannot cross line breaks. Counting one line at a
-                    // time avoids a second allocation proportional to a whole passage.
-                    for (index, line) in split[run.text][run.start..=run.end].iter().enumerate() {
-                        if index % 1024 == 0 {
-                            checkpoint(cancel)?;
-                        }
-                        word_count += words(line);
+        for group in groups.into_iter().filter(|group| {
+            group
+                .iter()
+                .map(|run| run.text)
+                .collect::<HashSet<_>>()
+                .len()
+                >= min_texts
+        }) {
+            let mut word_count = 0;
+            for run in &group {
+                checkpoint(cancel, pace).await?;
+                covered[run.text].extend(run.start..=run.end);
+                // Token boundaries cannot cross line breaks. Counting one line at a
+                // time avoids a second allocation proportional to a whole passage.
+                for (index, line) in split[run.text][run.start..=run.end].iter().enumerate() {
+                    if index % 1024 == 0 {
+                        checkpoint(cancel, pace).await?;
                     }
+                    word_count += words(line);
                 }
-                let sample = &group[0];
-                let body = &split[sample.text][sample.start..=sample.end];
-                let mut position: Vec<f64> = group
+            }
+            let sample = &group[0];
+            let body = &split[sample.text][sample.start..=sample.end];
+            let mut position: Vec<f64> = group
+                .iter()
+                .map(|run| (run.start + run.end) as f64 / 2.0 / split[run.text].len() as f64)
+                .collect();
+            position.sort_by(f64::total_cmp);
+            // Up to three lines may come before a passage at the start of a text, or after one at its end.
+            let edge = |near: &dyn Fn(&Run) -> usize| {
+                group.iter().filter(|run| near(run) <= 3).count() * 5 >= group.len() * 4
+            };
+            let filled = |lines: &[&str]| lines.iter().filter(|line| !line.is_empty()).count();
+            let place = if edge(&|run| filled(&split[run.text][..run.start])) {
+                PassagePosition::Start
+            } else if edge(&|run| filled(&split[run.text][run.end + 1..])) {
+                PassagePosition::End
+            } else {
+                PassagePosition::Inside
+            };
+            let filled_body: Vec<&str> = body
+                .iter()
+                .copied()
+                .filter(|line| !line.is_empty())
+                .collect();
+            let texts = group
+                .iter()
+                .map(|run| run.text)
+                .collect::<HashSet<_>>()
+                .len();
+            let (kind, reason) = classify(&Item {
+                lines: filled_body,
+                passage: true,
+                occurrences: group.len(),
+                texts,
+                place,
+                places: group
                     .iter()
-                    .map(|run| (run.start + run.end) as f64 / 2.0 / split[run.text].len() as f64)
-                    .collect();
-                position.sort_by(f64::total_cmp);
-                // Up to three lines may come before a passage at the start of a text, or after one at its end.
-                let edge = |near: &dyn Fn(&Run) -> usize| {
-                    group.iter().filter(|run| near(run) <= 3).count() * 5 >= group.len() * 4
-                };
-                let filled = |lines: &[&str]| lines.iter().filter(|line| !line.is_empty()).count();
-                let place = if edge(&|run| filled(&split[run.text][..run.start])) {
-                    PassagePosition::Start
-                } else if edge(&|run| filled(&split[run.text][run.end + 1..])) {
-                    PassagePosition::End
-                } else {
-                    PassagePosition::Inside
-                };
-                let filled_body: Vec<&str> = body
+                    .map(|run| (run.text, run.start, split[run.text][run.start]))
+                    .collect(),
+                lengths: &lengths,
+                around: Around::default(),
+                page_edge_share: group
                     .iter()
-                    .copied()
-                    .filter(|line| !line.is_empty())
-                    .collect();
-                let texts = group
+                    .filter(|run| {
+                        documents[run.text].page_edges.contains(&run.start)
+                            && documents[run.text].page_edges.contains(&run.end)
+                    })
+                    .count() as f64
+                    / group.len() as f64,
+            });
+            checkpoint(cancel, pace).await?;
+            self.passages.push(RepeatedPassage {
+                kind,
+                reason,
+                place,
+                first: body[0].into(),
+                last: body[body.len() - 1].into(),
+                lines: body.iter().filter(|line| !line.is_empty()).count(),
+                texts,
+                texts_total: split.len(),
+                varying: body
                     .iter()
-                    .map(|run| run.text)
-                    .collect::<HashSet<_>>()
-                    .len();
-                let (kind, reason) = classify(&Item {
-                    lines: filled_body,
-                    passage: true,
-                    occurrences: group.len(),
-                    texts,
-                    place,
-                    places: group
-                        .iter()
-                        .map(|run| (run.text, run.start, split[run.text][run.start]))
-                        .collect(),
-                    lengths: &lengths,
-                    around: Around::default(),
-                    page_edge_share: group
-                        .iter()
-                        .filter(|run| {
-                            documents[run.text].page_edges.contains(&run.start)
-                                && documents[run.text].page_edges.contains(&run.end)
-                        })
-                        .count() as f64
-                        / group.len() as f64,
-                });
-                checkpoint(cancel)?;
-                Ok(RepeatedPassage {
-                    kind,
-                    reason,
-                    place,
-                    first: body[0].into(),
-                    last: body[body.len() - 1].into(),
-                    lines: body.iter().filter(|line| !line.is_empty()).count(),
-                    texts,
-                    texts_total: split.len(),
-                    varying: body
-                        .iter()
-                        .filter(|line| !line.is_empty() && !exact(line))
-                        .count(),
-                    position: position[position.len() / 2],
-                    words: word_count,
-                    places: group
-                        .iter()
-                        .map(|run| PassagePlace {
-                            text: run.text,
-                            start: run.start,
-                            end: run.end,
-                        })
-                        .collect(),
-                })
-            })
-            .collect::<Result<Vec<_>, RepeatedArtifactScanError>>()?;
+                    .filter(|line| !line.is_empty() && !exact(line))
+                    .count(),
+                position: position[position.len() / 2],
+                words: word_count,
+                places: group
+                    .iter()
+                    .map(|run| PassagePlace {
+                        text: run.text,
+                        start: run.start,
+                        end: run.end,
+                    })
+                    .collect(),
+            });
+        }
         self.passages
             .sort_by_key(|passage| std::cmp::Reverse(passage.words));
         // What is left: single lines, grouped as the finder groups them, with numbers set aside.
@@ -386,10 +422,10 @@ impl RepeatedPassageReport {
             documents.len(),
         );
         for (id, text) in split.iter().enumerate() {
-            checkpoint(cancel)?;
+            checkpoint(cancel, pace).await?;
             for (at, line) in text.iter().enumerate() {
                 if at % 1024 == 0 {
-                    checkpoint(cancel)?;
+                    checkpoint(cancel, pace).await?;
                 }
                 if line.chars().count() < 2 || covered[id].contains(&at) {
                     continue;
@@ -409,82 +445,78 @@ impl RepeatedPassageReport {
                 documents.len(),
             );
         }
-        self.lines = single
-            .into_values()
-            .filter(|(_, places)| {
-                places.len() >= 3
-                    && (places.len() >= 5
-                        || places
-                            .iter()
-                            .map(|place| place.text)
-                            .collect::<HashSet<_>>()
-                            .len()
-                            >= config.minimum_texts.max(1))
-            })
-            .map(|(forms, places)| {
-                let line = split[places[0].text][places[0].start];
-                let texts = places
+        for (forms, places) in single.into_values().filter(|(_, places)| {
+            places.len() >= 3
+                && (places.len() >= 5
+                    || places
+                        .iter()
+                        .map(|place| place.text)
+                        .collect::<HashSet<_>>()
+                        .len()
+                        >= config.minimum_texts.max(1))
+        }) {
+            let line = split[places[0].text][places[0].start];
+            let texts = places
+                .iter()
+                .map(|place| place.text)
+                .collect::<HashSet<_>>()
+                .len();
+            // At the start: among the first three lines of the text with words in them. At the end: among the last three.
+            let edge = |near: &dyn Fn(&PassagePlace) -> bool| {
+                places.iter().filter(|place| near(place)).count() * 5 >= places.len() * 4
+            };
+            let place = if edge(&|place| {
+                split[place.text][..place.start]
                     .iter()
-                    .map(|place| place.text)
-                    .collect::<HashSet<_>>()
-                    .len();
-                // At the start: among the first three lines of the text with words in them. At the end: among the last three.
-                let edge = |near: &dyn Fn(&PassagePlace) -> bool| {
-                    places.iter().filter(|place| near(place)).count() * 5 >= places.len() * 4
-                };
-                let place = if edge(&|place| {
-                    split[place.text][..place.start]
-                        .iter()
-                        .filter(|line| !line.is_empty())
-                        .take(4)
-                        .count()
-                        < 3
-                }) {
-                    PassagePosition::Start
-                } else if edge(&|place| {
-                    split[place.text][place.end + 1..]
-                        .iter()
-                        .filter(|line| !line.is_empty())
-                        .take(4)
-                        .count()
-                        < 3
-                }) {
-                    PassagePosition::End
-                } else {
-                    PassagePosition::Inside
-                };
-                let (kind, reason) = classify(&Item {
-                    lines: vec![line],
-                    passage: false,
-                    occurrences: places.len(),
-                    texts,
-                    place,
-                    places: places
-                        .iter()
-                        .map(|at| (at.text, at.start, split[at.text][at.start]))
-                        .collect(),
-                    lengths: &lengths,
-                    around: layout.around(&split, &places),
-                    page_edge_share: places
-                        .iter()
-                        .filter(|place| documents[place.text].page_edges.contains(&place.start))
-                        .count() as f64
-                        / places.len() as f64,
-                });
-                checkpoint(cancel)?;
-                Ok(RepeatedLine {
-                    kind,
-                    reason,
-                    place,
-                    words: words(line) * places.len(),
-                    line: line.into(),
-                    forms: forms.len(),
-                    occurrences: places.len(),
-                    texts,
-                    places,
-                })
-            })
-            .collect::<Result<Vec<_>, RepeatedArtifactScanError>>()?;
+                    .filter(|line| !line.is_empty())
+                    .take(4)
+                    .count()
+                    < 3
+            }) {
+                PassagePosition::Start
+            } else if edge(&|place| {
+                split[place.text][place.end + 1..]
+                    .iter()
+                    .filter(|line| !line.is_empty())
+                    .take(4)
+                    .count()
+                    < 3
+            }) {
+                PassagePosition::End
+            } else {
+                PassagePosition::Inside
+            };
+            let (kind, reason) = classify(&Item {
+                lines: vec![line],
+                passage: false,
+                occurrences: places.len(),
+                texts,
+                place,
+                places: places
+                    .iter()
+                    .map(|at| (at.text, at.start, split[at.text][at.start]))
+                    .collect(),
+                lengths: &lengths,
+                around: layout.around(&split, &places),
+                page_edge_share: places
+                    .iter()
+                    .filter(|place| documents[place.text].page_edges.contains(&place.start))
+                    .count() as f64
+                    / places.len() as f64,
+            });
+            checkpoint(cancel, pace).await?;
+            self.lines.push(RepeatedLine {
+                kind,
+                reason,
+                place,
+                words: words(line) * places.len(),
+                line: line.into(),
+                forms: forms.len(),
+                occurrences: places.len(),
+                texts,
+                places,
+            });
+        }
 
         // A conversation has at least two people in it: a single name in capitals is more likely a heading.
         let with: Vec<HashSet<usize>> = self
@@ -498,6 +530,7 @@ impl RepeatedPassageReport {
             .iter_mut()
             .filter(|single| single.kind == PassageKind::SpeakerLabel)
         {
+            checkpoint(cancel, pace).await?;
             if with
                 .iter()
                 .filter(|texts| {
@@ -520,7 +553,7 @@ impl RepeatedPassageReport {
                 .cmp(&a.occurrences)
                 .then_with(|| a.line.cmp(&b.line))
         });
-        checkpoint(cancel)?;
+        checkpoint(cancel, pace).await?;
         Ok(())
     }
 }
@@ -535,12 +568,13 @@ struct Run {
     matched: usize,
     has_distinctive_exact_line: bool,
 }
-fn passage_groups(
+async fn passage_groups(
     split: &[Vec<&str>],
     lines: &HashMap<&str, BTreeSet<usize>>,
     openings: &HashMap<String, BTreeSet<usize>>,
     minimum_texts: usize,
     cancel: &CancellationFlag,
+    pace: &impl Pace,
 ) -> Result<Vec<Vec<Run>>, RepeatedArtifactScanError> {
     let most = lines.values().map(BTreeSet::len).max().unwrap_or(0) as f64;
     let exact = |line: &str| {
@@ -570,7 +604,7 @@ fn passage_groups(
     };
     let mut runs: Vec<Run> = Vec::new();
     for (id, text) in split.iter().enumerate() {
-        checkpoint(cancel)?;
+        checkpoint(cancel, pace).await?;
         let mut from = 0;
         while from < text.len() {
             let mut active_run: Option<(Run, &BTreeSet<usize>)> = None;
@@ -579,7 +613,7 @@ fn passage_groups(
             let mut next = text.len();
             for (at, &line) in text.iter().enumerate().skip(from) {
                 if at % 1024 == 0 {
-                    checkpoint(cancel)?;
+                    checkpoint(cancel, pace).await?;
                 }
                 if line.is_empty() {
                     continue;
@@ -645,7 +679,7 @@ fn passage_groups(
     for run in runs.into_iter().filter(|run| {
         run.keys.len() > 1 && run.has_distinctive_exact_line && run.matched * 3 >= run.lines * 2
     }) {
-        checkpoint(cancel)?;
+        checkpoint(cancel, pace).await?;
         let same = |other: &Run| {
             let shared = run.keys.intersection(&other.keys).count() as f64;
             shared / (run.keys.len() + other.keys.len()) as f64 * 2.0 >= 0.6

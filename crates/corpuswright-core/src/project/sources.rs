@@ -6,12 +6,13 @@
 use crate::corpus::preview::FilePreview;
 use crate::preparation::cleaning::{PdfOcrQuality, PdfTextSource};
 use crate::sources::pdf::audit::{PdfAuditQuality, PdfAuditSuggestedProfile, audit_pdf_files};
+use crate::support::fs;
+use crate::support::steps::{AtOnce, InSteps, Pace, complete};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use ts_rs::TS;
 
 /// Current on-disk schema version for project source inventories.
@@ -536,14 +537,15 @@ pub fn source_manifest_path(project_root: impl AsRef<Path>) -> PathBuf {
 pub fn load_project_source_manifest(
     project_root: impl AsRef<Path>,
 ) -> Result<ProjectSourceManifest, String> {
+    let project_root = project_root.as_ref();
     let manifest_path = source_manifest_path(project_root);
-    if !manifest_path.exists() {
+    if !fs::exists(&manifest_path) {
         return Ok(ProjectSourceManifest::default());
     }
 
     let content = fs::read_to_string(&manifest_path)
         .map_err(|error| format!("Could not read project source inventory: {error}"))?;
-    let manifest: ProjectSourceManifest = serde_json::from_str(&content)
+    let mut manifest: ProjectSourceManifest = serde_json::from_str(&content)
         .map_err(|error| format!("Project source inventory is not valid JSON: {error}"))?;
     if manifest.version != SOURCE_MANIFEST_VERSION {
         return Err(format!(
@@ -551,7 +553,40 @@ pub fn load_project_source_manifest(
             manifest.version
         ));
     }
+    for source in &mut manifest.sources {
+        if !source.path.has_root() && !is_windows_path(&source.path.to_string_lossy()) {
+            source.path = path_inside_project(project_root, &source.path)?;
+        }
+    }
     Ok(manifest)
+}
+
+/// A project that came from a file has paths relative to its folder, wherever that is.
+fn path_inside_project(project_root: &Path, relative: &Path) -> Result<PathBuf, String> {
+    let mut path = project_root.to_path_buf();
+    for part in relative.components() {
+        match part {
+            Component::Normal(name) => path.push(name),
+            Component::CurDir => {}
+            _ => {
+                return Err(format!(
+                    "Project source inventory has a path outside the project: {}",
+                    relative.display()
+                ));
+            }
+        }
+    }
+    Ok(path)
+}
+
+/// Whether a path begins with a drive or a share of Windows, on any system.
+pub(super) fn is_windows_path(path: &str) -> bool {
+    match path.as_bytes() {
+        [b'\\', b'\\', ..] => true,
+        [drive, b':'] => drive.is_ascii_alphabetic(),
+        [drive, b':', b'\\' | b'/', ..] => drive.is_ascii_alphabetic(),
+        _ => false,
+    }
 }
 
 /// Persists a project's source inventory inside the metadata folder.
@@ -586,13 +621,14 @@ pub fn review_project_source_paths(
 ) -> Result<ProjectSourceImportReview, String> {
     let project_root = project_root.as_ref();
     let manifest = load_project_source_manifest(project_root)?;
-    Ok(build_project_source_import_review(
+    Ok(complete(build_project_source_import_review(
         project_root,
         &manifest,
         paths,
         ignored_count,
         None,
-    ))
+        &AtOnce,
+    )))
 }
 
 /// Registers paths while reporting how many candidates have completed preflight.
@@ -606,14 +642,34 @@ pub fn add_project_source_paths_with_progress(
     paths: Vec<PathBuf>,
     mut progress: impl FnMut(usize, usize),
 ) -> Result<ProjectSourceUpdate, String> {
-    add_project_source_paths_with_pdf_handling_and_progress(
+    complete(register_sources(
         project_root.as_ref(),
         paths,
         ProjectSourceImportPolicy::Recommended,
         PdfOcrQuality::Balanced,
         Vec::new(),
         Some(&mut progress),
+        &AtOnce,
+    ))
+}
+
+/// The same registration in steps. The inventory is written with the last one, so that work
+/// dropped before it has changed nothing.
+pub async fn add_project_source_paths_in_steps(
+    project_root: &Path,
+    paths: Vec<PathBuf>,
+    mut progress: impl FnMut(usize, usize),
+) -> Result<ProjectSourceUpdate, String> {
+    register_sources(
+        project_root,
+        paths,
+        ProjectSourceImportPolicy::Recommended,
+        PdfOcrQuality::Balanced,
+        Vec::new(),
+        Some(&mut progress),
+        &InSteps,
     )
+    .await
 }
 
 /// Registers paths as project sources, runs lightweight preflight, and skips duplicates.
@@ -668,26 +724,29 @@ pub fn add_project_source_paths_with_pdf_handling(
     ocr_quality: PdfOcrQuality,
     pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverride>,
 ) -> Result<ProjectSourceUpdate, String> {
-    add_project_source_paths_with_pdf_handling_and_progress(
+    complete(register_sources(
         project_root.as_ref(),
         paths,
         pdf_policy,
         ocr_quality,
         pdf_handling_overrides,
         None,
-    )
+        &AtOnce,
+    ))
 }
 
-fn add_project_source_paths_with_pdf_handling_and_progress(
+async fn register_sources(
     project_root: &Path,
     paths: Vec<PathBuf>,
     pdf_policy: ProjectSourceImportPolicy,
     ocr_quality: PdfOcrQuality,
     pdf_handling_overrides: Vec<ProjectSourcePdfHandlingOverride>,
     progress: Option<&mut dyn FnMut(usize, usize)>,
+    pace: &impl Pace,
 ) -> Result<ProjectSourceUpdate, String> {
     let mut manifest = load_project_source_manifest(project_root)?;
-    let review = build_project_source_import_review(project_root, &manifest, paths, 0, progress);
+    let review =
+        build_project_source_import_review(project_root, &manifest, paths, 0, progress, pace).await;
     let duplicate_count = review.duplicate_count;
     let added_count = review.candidates.len();
     let handling_by_source_id = pdf_handling_overrides
@@ -941,13 +1000,13 @@ pub fn preflight_project_source(source: &mut ProjectSource) {
     source.kind = kind_for_path(&source.path);
     source.last_checked_at = Some(current_timestamp());
 
-    if !source.path.exists() {
+    if !fs::exists(&source.path) {
         source.extraction_route = default_extraction_route_for_kind(source.kind);
         set_source_status(source, ProjectSourceStatus::Failed, &["missing_file"]);
         return;
     }
 
-    if !source.path.is_file() {
+    if !fs::is_file(&source.path) {
         source.extraction_route = ProjectSourceExtractionRoute::Unsupported;
         set_source_status(
             source,
@@ -967,7 +1026,7 @@ pub fn preflight_project_source(source: &mut ProjectSource) {
         return;
     }
 
-    match fs::File::open(&source.path) {
+    match fs::can_open_read(&source.path) {
         Ok(_) => {}
         Err(error) if error.kind() == ErrorKind::PermissionDenied => {
             source.extraction_route = default_extraction_route_for_kind(source.kind);
@@ -1000,11 +1059,18 @@ pub fn stable_project_source_id(
 ) -> String {
     let project_root = canonical_or_original(project_root.as_ref().to_path_buf());
     let source_path = source_path_for_storage(&project_root, source_path.as_ref());
-    let basis = match source_path.strip_prefix(&project_root) {
-        Ok(relative) => format!("project:{}", normalise_path_for_id(relative)),
-        Err(_) => format!("absolute:{}", normalise_path_for_id(&source_path)),
-    };
+    match source_path.strip_prefix(&project_root) {
+        Ok(relative) => id_inside_project(relative),
+        Err(_) => source_id(&format!("absolute:{}", normalise_path_for_id(&source_path))),
+    }
+}
 
+/// The ID of a source by its path inside the project, which is the same wherever the project is.
+pub(super) fn id_inside_project(relative: &Path) -> String {
+    source_id(&format!("project:{}", normalise_path_for_id(relative)))
+}
+
+fn source_id(basis: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(basis.as_bytes());
     let digest = format!("{:x}", hasher.finalize());
@@ -1120,12 +1186,13 @@ pub fn default_extraction_route_for_kind(kind: ProjectSourceKind) -> ProjectSour
     }
 }
 
-fn build_project_source_import_review(
+async fn build_project_source_import_review<P: Pace>(
     project_root: &Path,
     manifest: &ProjectSourceManifest,
     paths: Vec<PathBuf>,
     ignored_count: usize,
     mut progress: Option<&mut dyn FnMut(usize, usize)>,
+    pace: &P,
 ) -> ProjectSourceImportReview {
     let mut seen_ids: HashSet<String> = manifest
         .sources
@@ -1148,11 +1215,12 @@ fn build_project_source_import_review(
         }
 
         let current = index + 1;
-        if (current % 250 == 0 || current == total)
+        if (P::IN_STEPS || current % 250 == 0 || current == total)
             && let Some(report) = progress.as_deref_mut()
         {
             report(current, total);
         }
+        pace.pause().await;
     }
 
     candidates.sort_by(|a, b| a.path.cmp(&b.path));
@@ -1390,11 +1458,11 @@ fn append_reason_code_once(reason_codes: &mut Vec<String>, reason_code: &str) {
 }
 
 fn current_timestamp() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    crate::support::now_rfc3339()
 }
 
 fn canonical_or_original(path: PathBuf) -> PathBuf {
-    path.canonicalize().unwrap_or(path)
+    fs::canonicalize_or_original(path)
 }
 
 fn source_path_for_storage(project_root: &Path, source_path: &Path) -> PathBuf {
@@ -1428,6 +1496,7 @@ fn extension_for_path(path: impl AsRef<Path>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use tempfile::tempdir;
 
     fn source_for_test(path: PathBuf, kind: ProjectSourceKind) -> ProjectSource {

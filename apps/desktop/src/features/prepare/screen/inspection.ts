@@ -11,6 +11,7 @@ import type { SpeakerLabelPlaces } from "../../../generated/SpeakerLabelPlaces";
 import type { TextSpeakerLabels } from "../../../generated/TextSpeakerLabels";
 import type { WrittenSpeakerLabels } from "../../../generated/WrittenSpeakerLabels";
 import type { RepeatedPassageReport } from "../../../generated/RepeatedPassageReport";
+import { announceDecision } from "../../../app/decisions";
 import { state } from "../../../app/state";
 import { effectiveCleaningConfig } from "../cleaning/effective-config";
 import { invoke } from "../ipc";
@@ -36,6 +37,9 @@ export async function inventory(project: ActiveProject) {
   }
   return sources;
 }
+
+/** The scan of repeated passages ends with an error, and leaves nothing behind. */
+export const cancelScan = () => invoke("cancel_repeated_artifacts_command");
 
 /** Each instance owns a single loaded corpus. Only decisions returned by a
  * successful write can supply the digest and ranges for the following edit. */
@@ -102,6 +106,8 @@ export class Inspection {
 
   change(paths: string[], items: Item[], chosen: Set<Item>, exclude: boolean) {
     const edit = { paths, items, chosen, exclude };
+    const before = this.projected;
+    const cleaningConfig = effectiveCleaningConfig();
     this.editVersion++;
     this.pending.push(edit);
     const operation = this.writes.then(async () => {
@@ -117,6 +123,8 @@ export class Inspection {
       this.accept(report);
       return exclusions.map(entry => entry.sourcePath);
     }).finally(() => { this.pending = this.pending.filter(entry => entry !== edit); });
+    announceDecision({ command: "replace_prepare_exclusions_command", rootPath: this.project.rootPath, stored: operation,
+      args: () => ({ cleaningConfig, exclusions: replacements(paths, before, items, chosen, exclude) }) });
     this.writes = operation.then(() => undefined, () => undefined);
     return operation;
   }
@@ -135,6 +143,9 @@ export class Inspection {
       }));
       return labels.map(entry => entry.sourcePath);
     }).finally(() => { this.labelWrites--; });
+    const cleaningConfig = effectiveCleaningConfig();
+    if (labels.length) announceDecision({ command: "replace_speaker_labels_command", rootPath: this.project.rootPath, stored: operation,
+      args: () => ({ cleaningConfig, labels }) });
     this.writes = operation.then(() => undefined, () => undefined);
     return operation;
   }

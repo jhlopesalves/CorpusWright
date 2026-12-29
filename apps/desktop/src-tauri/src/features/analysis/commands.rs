@@ -258,9 +258,6 @@ pub(crate) async fn build_analysis_corpus_command(
         return Err("No text is available for analysis.".to_string());
     }
     ensure_analysis_not_building(&analysis)?;
-    // The former analysis and what was kept for its queries go together.
-    index_context.clear();
-    collocation_cache.clear();
 
     let overview_context = if let Some(root) = project_root.as_deref() {
         let summary = inventory.summary(root)?;
@@ -289,21 +286,12 @@ pub(crate) async fn build_analysis_corpus_command(
     let cancel = analysis.cancel.begin();
     // Each build receives a generation before background work begins. Progress and completion may
     // update shared state only while that generation remains current.
-    let build_generation = {
-        let mut inner = match write_checked(&analysis.inner, ANALYSIS_STATE_RESOURCE) {
-            Ok(inner) => inner,
-            Err(error) => {
-                analysis.cancel.finish(&cancel);
-                return Err(error.into_command_error());
-            }
-        };
-        inner.generation = analysis.next_generation();
-        inner.state = AnalysisBuildStateKind::Building;
-        inner.progress = None;
-        inner.error = None;
-        inner.corpus = None;
-        inner.preparation_cache = None;
-        inner.generation
+    let build_generation = match analysis.begin_build() {
+        Ok(generation) => generation,
+        Err(error) => {
+            analysis.cancel.finish(&cancel);
+            return Err(error);
+        }
     };
 
     let analysis_inner = analysis.inner.clone();
@@ -365,28 +353,21 @@ pub(crate) async fn build_analysis_corpus_command(
     if read_checked(&analysis.inner, ANALYSIS_STATE_RESOURCE)?.generation != build_generation {
         return Err("Analysis build cancelled.".to_string());
     }
-    match task_result {
+    let answer = match task_result {
         Ok(Ok(corpus)) => {
             let overview = corpus.overview().clone();
             if overview.document_count == 0 {
                 let message = "No usable text is available for analysis.".to_string();
-                let mut inner = write_checked(&analysis.inner, ANALYSIS_STATE_RESOURCE)?;
-                inner.state = AnalysisBuildStateKind::Failed;
-                inner.error = Some(message.clone());
-                return Err(message);
+                analysis.fail_build(&message)?;
+                Err(message)
+            } else {
+                analysis.finish_build(corpus, live_cache)?;
+                Ok(overview)
             }
-            let mut inner = write_checked(&analysis.inner, ANALYSIS_STATE_RESOURCE)?;
-            inner.state = AnalysisBuildStateKind::Ready;
-            inner.error = None;
-            inner.corpus = Some(Arc::new(corpus));
-            inner.preparation_cache = Some(live_cache);
-            Ok(overview)
         }
         Ok(Err(AnalysisBuildError::Cancelled)) => {
-            let mut inner = write_checked(&analysis.inner, ANALYSIS_STATE_RESOURCE)?;
-            inner.state = AnalysisBuildStateKind::Cancelled;
-            inner.error = None;
-            Err("Analysis build cancelled.".to_string())
+            analysis.leave_build()?;
+            return Err("Analysis build cancelled.".to_string());
         }
         Ok(Err(error)) => {
             let message = error.to_string();
@@ -394,9 +375,7 @@ pub(crate) async fn build_analysis_corpus_command(
                 "[desktop-error] boundary=analysis_build code={}",
                 crate::runtime::error::classify_message(&message).code()
             );
-            let mut inner = write_checked(&analysis.inner, ANALYSIS_STATE_RESOURCE)?;
-            inner.state = AnalysisBuildStateKind::Failed;
-            inner.error = Some(message.clone());
+            analysis.fail_build(&message)?;
             Err(message)
         }
         Err(error) => {
@@ -405,12 +384,14 @@ pub(crate) async fn build_analysis_corpus_command(
                 "[desktop-error] boundary=analysis_build code={}",
                 crate::runtime::error::classify_message(&message).code()
             );
-            let mut inner = write_checked(&analysis.inner, ANALYSIS_STATE_RESOURCE)?;
-            inner.state = AnalysisBuildStateKind::Failed;
-            inner.error = Some(message.clone());
+            analysis.fail_build(&message)?;
             Err(message)
         }
-    }
+    };
+    // The former analysis has gone, and what was kept for its queries goes with it.
+    index_context.clear();
+    collocation_cache.clear();
+    answer
 }
 
 #[tauri::command(async)]
@@ -941,6 +922,52 @@ mod tests {
         assert_eq!(profile.coverage_curve.last().unwrap().cumulative_share, 1.0);
         assert_eq!(profile.numeric_only_types.total_count, 1);
         assert_eq!(profile.widespread_types.total_count, 2);
+    }
+
+    #[test]
+    fn a_cancelled_build_leaves_the_analysis_before_it() {
+        let cleaning = CleaningConfig::default();
+        let former = ready_analysis_state(&[("a.txt", "one two two")], &cleaning);
+        let kept = former.corpus(&cleaning).unwrap();
+        former.begin_build().unwrap();
+        assert!(matches!(
+            former.status(&cleaning).state,
+            AnalysisBuildStateKind::Building
+        ));
+        assert!(ensure_analysis_not_building(&former).is_err());
+        assert!(Arc::ptr_eq(&kept, &former.corpus(&cleaning).unwrap()));
+        former.leave_build().unwrap();
+        let status = former.status(&cleaning);
+        assert_eq!(status.state, AnalysisBuildStateKind::Ready);
+        assert_eq!(status.overview.unwrap().total_tokens, 3);
+        assert!(Arc::ptr_eq(&kept, &former.corpus(&cleaning).unwrap()));
+
+        // Without one before it there is none afterwards, and a failure leaves none either.
+        let first = AnalysisState::new();
+        first.begin_build().unwrap();
+        first.leave_build().unwrap();
+        assert_eq!(
+            first.status(&cleaning).state,
+            AnalysisBuildStateKind::Cancelled
+        );
+        assert!(first.corpus(&cleaning).is_err());
+        former.begin_build().unwrap();
+        former.fail_build("No memory.").unwrap();
+        assert_eq!(
+            former.status(&cleaning).state,
+            AnalysisBuildStateKind::Failed
+        );
+        assert!(former.corpus(&cleaning).is_err());
+
+        // A decision during a build takes the former analysis away, as it does at rest.
+        let decided = ready_analysis_state(&[("a.txt", "one two two")], &cleaning);
+        decided.begin_build().unwrap();
+        decided.mark_stale();
+        assert_eq!(
+            decided.status(&cleaning).state,
+            AnalysisBuildStateKind::Stale
+        );
+        assert!(decided.corpus(&cleaning).is_err());
     }
 
     #[test]

@@ -179,6 +179,65 @@ jobs:
             "$RUNNER_TEMP/corpuswright-web/corpuswright_web_bg.wasm" \
             "$RUNNER_TEMP/fixture.zip" "$RUNNER_TEMP/fixture/annotation-layer.v2.json.gz"
 
+  browser-application:
+    name: Application in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Activate pinned Rust toolchain
+        run: |
+          rustc --version
+          rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install pinned wasm-bindgen
+        run: |
+          curl --fail --location --silent --show-error \
+            https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.123/wasm-bindgen-0.2.123-x86_64-unknown-linux-musl.tar.gz \
+            --output "$RUNNER_TEMP/wasm-bindgen.tar.gz"
+          echo "80fc5c1d5c128fd67e99b14318eeabf79dfbadf459ece2d38ba93a82e55730c6  $RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum --check
+          tar -xf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-bindgen-0.2.123-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - run: npm ci --prefix apps/desktop
+      - name: Install the browsers of the tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-test" --no-save --package-lock=false playwright@1.62.1
+          node "$RUNNER_TEMP/browser-test/node_modules/playwright/cli.js" install --with-deps chromium firefox
+      - name: Build the application and test its projects
+        # It takes 15 to 26 minutes. Each script has a shorter limit of its own, which says where it stopped.
+        timeout-minutes: 60
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/browser-test/node_modules/playwright/index.mjs
+        run: cargo xtask browser-test --scope application
+      - name: Measure the application in both browsers and in an ordinary Firefox
+        if: always()
+        run: |
+          modules="$RUNNER_TEMP/browser-test/node_modules/playwright/index.mjs"
+          path_of() { node --input-type=module -e "const p = await import('$modules'); console.log(p[process.argv[1]].executablePath())" "$1"; }
+          node website/app-times.mjs target/site-app --program "$(path_of firefox)" --headless --profile PROFILE --no-remote
+          for corpus in "" --limit; do
+            node website/app-times.mjs target/site-app $corpus --program "$(path_of chromium)" --headless --no-sandbox --disable-dev-shm-usage --user-data-dir=PROFILE
+            node website/app-times.mjs target/site-app $corpus --program firefox --headless --profile PROFILE --no-remote
+          done
+          # A folder of texts that have nothing in common.
+          mkdir -p "$RUNNER_TEMP/texts/letters" "$RUNNER_TEMP/texts/news"
+          for number in $(seq 40); do
+            folder=$([ $((number % 2)) = 0 ] && echo letters || echo news)
+            openssl rand -base64 6000 | tr -dc 'a-z \n' | fold -w 7 | paste -sd ' ' | fold -s -w 80 > "$RUNNER_TEMP/texts/$folder/$number.txt"
+          done
+          node website/app-times.mjs target/site-app --corpus "$RUNNER_TEMP/texts" --program "$(path_of chromium)" --headless --no-sandbox --disable-dev-shm-usage --user-data-dir=PROFILE
+      - name: Retain screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-application-screenshots
+          path: target/site-app-screens
+          if-no-files-found: ignore
+
   validation-benchmark:
     name: Validation benchmark (offline quick)
     runs-on: ubuntu-24.04

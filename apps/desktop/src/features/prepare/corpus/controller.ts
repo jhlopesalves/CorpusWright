@@ -19,14 +19,14 @@ import type { ProjectCorpusLoadResult } from "./types";
 import { effectiveCleaningConfig } from "../cleaning/effective-config";
 import { showPdfDialogue } from "./pdf-dialog";
 import { extractionActive, initExtraction, startExtraction } from "./extraction";
-
-let decisionPending = false;
+import { queueSources, requestSources } from "./request";
 
 export function clearStateForLoad(): void {
   state.currentCorpusVersion = 0;
   state.projectCorpusFileCount = 0;
   clearProjectSourceSelection();
   state.currentCorpusRoot = null;
+  window.dispatchEvent(new Event("corpuswright:prepare-loading"));
 }
 
 function importCompletionMessage(review: ProjectSourceImportReview, update: ProjectSourceImportResult): string {
@@ -144,10 +144,23 @@ export async function loadCorpusFromProjectSources(preserveSelection = false): P
   }
 }
 
+function failedImport(what: "files" | "folder", error: unknown): void {
+  if (/cancelled/i.test(String(error))) {
+    dom.statusBar.textContent = "Action cancelled.";
+    return;
+  }
+  dom.statusBar.textContent = `Error importing source ${what}: ${error}`;
+  console.error(error);
+}
+
+/** Bring files into the open project, after what is still being done with the files of another. */
 export async function registerFilesForActiveProject(selected: string[]): Promise<void> {
+  await queueSources(() => importFiles(selected));
+}
+
+async function importFiles(selected: string[]): Promise<void> {
   const project = state.activeProject;
-  if (!project || extractionActive() || decisionPending) return;
-  decisionPending = true;
+  if (!project || extractionActive()) return;
 
   try {
     dom.statusBar.textContent = "Inspecting selected source files…";
@@ -189,15 +202,18 @@ export async function registerFilesForActiveProject(selected: string[]): Promise
       await loadCorpusFromProjectSources();
     }
   } catch (error) {
-    dom.statusBar.textContent = `Error importing source files: ${error}`;
-    console.error(error);
-  } finally { decisionPending = false; }
+    failedImport("files", error);
+  }
 }
 
+/** Bring a folder into the open project, after what is still being done with the files of another. */
 export async function registerFolderForActiveProject(selected: string): Promise<void> {
+  await queueSources(() => importFolder(selected));
+}
+
+async function importFolder(selected: string): Promise<void> {
   const project = state.activeProject;
-  if (!project || extractionActive() || decisionPending) return;
-  decisionPending = true;
+  if (!project || extractionActive()) return;
 
   try {
     dom.statusBar.textContent = "Inspecting source folder…";
@@ -239,12 +255,15 @@ export async function registerFolderForActiveProject(selected: string): Promise<
       await loadCorpusFromProjectSources();
     }
   } catch (error) {
-    dom.statusBar.textContent = `Error importing source folder: ${error}`;
-    console.error(error);
-  } finally { decisionPending = false; }
+    failedImport("folder", error);
+  }
 }
 
 export async function openDirectoryFromPicker(): Promise<void> {
+  await requestSources(chooseFolder);
+}
+
+async function chooseFolder(): Promise<void> {
   const selected = await open({
     directory: true,
     multiple: false,
@@ -254,10 +273,14 @@ export async function openDirectoryFromPicker(): Promise<void> {
     return;
   }
 
-  await registerFolderForActiveProject(selected);
+  await importFolder(selected);
 }
 
 export async function openFilesFromPicker(): Promise<void> {
+  await requestSources(chooseFiles);
+}
+
+async function chooseFiles(): Promise<void> {
   const selected = await open({
     multiple: true,
     filters: [{ name: "Supported Documents", extensions: ["txt", "html", "htm", "docx", "pdf"] }]
@@ -267,7 +290,7 @@ export async function openFilesFromPicker(): Promise<void> {
     return;
   }
 
-  await registerFilesForActiveProject(selected);
+  await importFiles(selected);
 }
 
 export async function extractProjectPdfSources(paths: string[], profile: ProjectSourcePdfProfile | null = null,
@@ -281,12 +304,16 @@ export async function extractProjectPdfSources(paths: string[], profile: Project
   });
 }
 
-export async function openSourcePdfHandlingDialog(_mode: "re-extract" | "change-handling"): Promise<void> {
+/** Check the selected PDF files, once the decisions that are being stored are over. */
+export async function openSourcePdfHandlingDialog(settled = async () => {}): Promise<void> {
+  await requestSources(async () => { await settled(); await checkSelectedPdfs(); });
+}
+
+async function checkSelectedPdfs(): Promise<void> {
   const project = state.activeProject;
-  if (!project || extractionActive() || decisionPending) return;
+  if (!project || extractionActive()) return;
   const selected = selectedProjectSources().filter(source => source.kind === "pdf");
   if (!selected.length) return;
-  decisionPending = true;
   const paths = selected.map(source => source.path);
   try {
     dom.statusBar.textContent = "Checking selected PDFs…";
@@ -310,7 +337,7 @@ export async function openSourcePdfHandlingDialog(_mode: "re-extract" | "change-
     else dom.statusBar.textContent = `Saved PDF handling for ${paths.length.toLocaleString()} files.`;
   } catch (error) {
     dom.statusBar.textContent = `PDF handling error: ${error}`;
-  } finally { decisionPending = false; }
+  }
 }
 
 export function initCorpusHandlers(): void { initExtraction(); }

@@ -1,6 +1,6 @@
 use crate::runtime::cancellation::ActiveCancellation;
 use crate::runtime::identity::{AnalysisGeneration, AnalysisGenerationSequence};
-use crate::runtime::sync::{read_checked, reset_to};
+use crate::runtime::sync::{read_checked, reset_to, write_checked};
 pub(crate) use corpuswright_core::analysis::commands::AnalysisBuildRequest;
 use corpuswright_core::analysis::{AnalysisCorpus, CorpusOverview};
 use corpuswright_core::preparation::cleaning::CleaningConfig;
@@ -106,6 +106,52 @@ impl AnalysisState {
             .clone())
     }
 
+    /// Begin a build. The analysis before it stays in use until another one takes its place.
+    pub(crate) fn begin_build(&self) -> Result<AnalysisGeneration, String> {
+        let mut inner = write_checked(&self.inner, ANALYSIS_STATE_RESOURCE)?;
+        inner.generation = self.next_generation();
+        inner.state = AnalysisBuildStateKind::Building;
+        inner.progress = None;
+        inner.error = None;
+        Ok(inner.generation)
+    }
+
+    pub(crate) fn finish_build(
+        &self,
+        corpus: AnalysisCorpus,
+        preparation_cache: ExtractionCache,
+    ) -> Result<(), String> {
+        let mut inner = write_checked(&self.inner, ANALYSIS_STATE_RESOURCE)?;
+        inner.state = AnalysisBuildStateKind::Ready;
+        inner.error = None;
+        inner.corpus = Some(Arc::new(corpus));
+        inner.preparation_cache = Some(preparation_cache);
+        Ok(())
+    }
+
+    /// A build that was cancelled leaves everything as it was before it.
+    pub(crate) fn leave_build(&self) -> Result<(), String> {
+        let mut inner = write_checked(&self.inner, ANALYSIS_STATE_RESOURCE)?;
+        inner.state = if inner.corpus.is_some() {
+            AnalysisBuildStateKind::Ready
+        } else {
+            AnalysisBuildStateKind::Cancelled
+        };
+        inner.progress = None;
+        inner.error = None;
+        Ok(())
+    }
+
+    /// After a build that failed there is no analysis.
+    pub(crate) fn fail_build(&self, message: &str) -> Result<(), String> {
+        let mut inner = write_checked(&self.inner, ANALYSIS_STATE_RESOURCE)?;
+        inner.state = AnalysisBuildStateKind::Failed;
+        inner.error = Some(message.to_string());
+        inner.corpus = None;
+        inner.preparation_cache = None;
+        Ok(())
+    }
+
     pub(crate) fn reusable_corpus_for_annotation(&self) -> Option<Arc<AnalysisCorpus>> {
         let Ok(inner) = read_checked(&self.inner, ANALYSIS_STATE_RESOURCE) else {
             return None;
@@ -154,6 +200,14 @@ impl AnalysisState {
                 };
             }
         };
+        if inner.state == AnalysisBuildStateKind::Building {
+            return AnalysisBuildStatus {
+                state: AnalysisBuildStateKind::Building,
+                progress: inner.progress.clone(),
+                error: None,
+                overview: None,
+            };
+        }
         if let Some(cache) = &inner.preparation_cache
             && let Err(error) = cache.validate_preparation_digest(cleaning_config)
         {

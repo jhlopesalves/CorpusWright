@@ -10,6 +10,19 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Projects and Prepare, for the application in the browser. The Playground is built without them.
+projects = ["corpuswright-core/memory-files"]
+benchmark = ["corpuswright-core/benchmark"]
+
+[[example]]
+name = "project_fixture"
+required-features = ["projects"]
+
+[[example]]
+name = "project_commands"
+required-features = ["projects"]
+
 [dependencies]
 corpuswright-core = { path = "../corpuswright-core", default-features = false }
 serde.workspace = true
@@ -17,6 +30,3 @@ serde_json.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.123"
-
-[features]
-benchmark = ["corpuswright-core/benchmark"]
