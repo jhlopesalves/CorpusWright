@@ -8,6 +8,7 @@ use crate::corpus::DocumentRecord;
 use crate::sources::cache::{
     CacheEntry, DocumentTextMode, ExtractionCache, document_text_for_record,
 };
+use crate::support::fs::{FileTime, known_write};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -24,9 +25,11 @@ pub fn exclusions_file_lock() -> Result<MutexGuard<'static, ()>, String> {
 pub type ProjectSourceReader =
     dyn Fn(&DocumentRecord, &CleaningConfig) -> Option<CacheEntry> + Send + Sync;
 
+/// What tells the contents of a source from any others.
 #[derive(Clone, PartialEq, Eq)]
-struct SourceStamp {
-    sha256: String,
+enum SourceStamp {
+    Sha256(String),
+    Written(FileTime),
 }
 
 struct CachedResolution {
@@ -95,9 +98,12 @@ impl ProjectPreparation {
         self.records
             .iter()
             .map(|record| {
-                crate::sources::cache::source_digest(&record.source_path)
-                    .ok()
-                    .map(|sha256| SourceStamp { sha256 })
+                let path = &record.source_path;
+                known_write(path).map(SourceStamp::Written).or_else(|| {
+                    crate::sources::cache::source_digest(path)
+                        .ok()
+                        .map(SourceStamp::Sha256)
+                })
             })
             .collect()
     }

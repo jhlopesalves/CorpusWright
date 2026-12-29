@@ -165,9 +165,20 @@ fn read_source(path: &std::path::Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// Read a source together with the digest of its bytes.
+fn read_identified(path: &std::path::Path) -> Result<(Vec<u8>, String), String> {
+    let bytes = read_source(path)?;
+    let digest = crate::support::fs::known_digest(path)
+        .unwrap_or_else(|| crate::support::hash::sha256_hex(&bytes));
+    Ok((bytes, digest))
+}
+
 /// Digest the current source, without trusting a modification timestamp or scan size.
 pub fn source_digest(path: &std::path::Path) -> Result<String, String> {
     use sha2::{Digest, Sha256};
+    if let Some(digest) = crate::support::fs::known_digest(path) {
+        return Ok(digest);
+    }
     let mut hasher = Sha256::new();
     read_unchanged(path, |part| hasher.update(part))?;
     Ok(format!("{:x}", hasher.finalize()))
@@ -466,8 +477,7 @@ impl ExtractionCache {
         pdf_options: Option<PdfExtractionOptions>,
         cleaning_config: &CleaningConfig,
     ) -> Result<(CacheEntry, String), String> {
-        let bytes = read_source(&record.source_path)?;
-        let digest = crate::support::hash::sha256_hex(&bytes);
+        let (bytes, digest) = read_identified(&record.source_path)?;
         let key = ExtractionKey::from_digest(record, pdf_options, cleaning_config, digest.clone());
 
         {
@@ -1048,8 +1058,7 @@ fn extract_text_from_record(
     pdf_options: Option<PdfExtractionOptions>,
     cleaning_config: &CleaningConfig,
 ) -> Result<CacheEntry, String> {
-    let bytes = read_source(&record.source_path)?;
-    let digest = crate::support::hash::sha256_hex(&bytes);
+    let (bytes, digest) = read_identified(&record.source_path)?;
     let entry = extract_source_bytes(&bytes, record, pdf_options, cleaning_config)?;
     verify_source(&record.source_path, &digest)?;
     Ok(entry)

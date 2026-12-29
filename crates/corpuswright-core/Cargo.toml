@@ -11,6 +11,8 @@ publish = false
 default = ["native-annotation", "native-extraction"]
 native-extraction = ["dep:lopdf", "dep:pdfium-render", "dep:image", "dep:anyhow", "dep:lingua", "dep:dunce"]
 fuzzing = []
+# Files kept in memory, for projects in a WebAssembly build.
+memory-files = []
 benchmark = []
 native-annotation = ["dep:udpipe-rs"]
 
