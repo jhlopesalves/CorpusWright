@@ -1,3 +1,4 @@
+import { SITE } from "../../../shared/site";
 /** The comparison, its four views and the word shared by them. */
 import { labelNodes } from "../../../shared/speaker-labels";
 import katex from "katex";
@@ -259,8 +260,8 @@ export class KeynessPage {
     if(this.#method.dataset.view!==this.#view){
       this.#method.dataset.view=this.#view;
       this.#method.replaceChildren(html("p",{},METHODS[this.#view]),html("p", {},
-        html("a", { class: "key-link", href: "https://jhlopesalves.com/CorpusWright/concepts/overview.html#keyness", target: "_blank", rel: "noopener" }, "Methods: Key words"),
-        " and ", html("a", { class: "key-link", href: "https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-key", target: "_blank", rel: "noopener" }, "Validation: Key words")),
+        html("a", { class: "key-link", href: SITE + "concepts/overview.html#keyness", target: "_blank", rel: "noopener" }, "Methods: Key words"),
+        " and ", html("a", { class: "key-link", href: SITE + "concepts/validation.html#validation-key", target: "_blank", rel: "noopener" }, "Validation: Key words")),
         ...FORMULAS[this.#view].map(formula=>{
         const box=html("div",{class:"key-formula"});box.innerHTML=katex.renderToString(formula,{displayMode:true,throwOnError:false});return box;
       }));
