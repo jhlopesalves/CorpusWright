@@ -114,6 +114,16 @@ describe("the numbers on the screen", () => {
       .toBe("The longest text accounts for 32.0% of the tokens and the three longest for 64.0%. Effective number of texts: 5.4 of 8.");
   });
 
+  it("distinguishes an unknown extraction warning count from zero", async () => {
+    for (const [count, expected] of [[null, "Not available"], [0, "0"], [3, "3"]] as const) {
+      screen.render({ ...built, overview: {
+        ...overview, population: { ...overview.population, sourcesWithWarnings: count },
+      } });
+      await settle();
+      expect(measures("quality")["With warnings"]).toBe(expected);
+    }
+  });
+
   it("are the core's own where the core gives them", () => {
     const { frequencyConcentration: frequency, lexicalSpectrum: lexical, dispersion } = overview;
     expect(measures("vocabulary")["Median MATTR"]).toBe(lexical.mattrMedian!.toFixed(2));
