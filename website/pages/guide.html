@@ -119,13 +119,24 @@
 <section id="settings"><h2>Settings</h2>
 <p>Settings open beside the current screen, and each change applies at once: theme, contrast, text size and the typeface of the corpus. Charis SIL supplies the phonetic symbols that the chosen typeface lacks. The panel also lists the keyboard shortcuts, the version, the citation and the licences.</p>
 </section>
-<section id="source-build"><h2>Build from source</h2>
-<p>A build from source requires Rust, Node.js 22.6 or later and the Tauri prerequisites for the system.</p>
+<section id="source-build"><h2>Source build</h2>
+<p>Install Rust with rustup, Python 3.12 or later, Node.js 22.6 or later and the <a href="https://v2.tauri.app/start/prerequisites/">Tauri prerequisites</a> for the system. The OCR build also needs a C++ toolchain and Git. On Linux it needs curl, zip, unzip and tar.</p>
 <pre tabindex="0"><code>git clone https://github.com/jhlopesalves/CorpusWright.git
 cd CorpusWright
-node scripts/fetch-pdfium.cjs macos-arm64 --output-dir apps/desktop/src-tauri/resources/ocr
-cd apps/desktop
+node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr</code></pre>
+<p>Fetch PDFium for the system in the table, omitting this step on Windows where the library is included. The following commands build the pinned OCR executable, verify its libraries and language models, and install them in the application. Run them from the repository root with the target and triplet of the system.</p>
+<div class="scroll"><table class="facts"><thead><tr><th scope="col">System</th><th scope="col">PDFium</th><th scope="col">Triplet</th><th scope="col">Rust target</th></tr></thead><tbody>
+<tr><th scope="row">Linux x64</th><td><code>linux-x64</code></td><td><code>x64-linux</code></td><td><code>x86_64-unknown-linux-gnu</code></td></tr>
+<tr><th scope="row">macOS x64</th><td><code>macos-x64</code></td><td><code>x64-osx</code></td><td><code>x86_64-apple-darwin</code></td></tr>
+<tr><th scope="row">macOS Apple silicon</th><td><code>macos-arm64</code></td><td><code>arm64-osx</code></td><td><code>aarch64-apple-darwin</code></td></tr>
+<tr><th scope="row">Windows x64</th><td>Included</td><td><code>x64-windows-static</code></td><td><code>x86_64-pc-windows-msvc</code></td></tr>
+</tbody></table></div>
+<pre tabindex="0"><code>python3 scripts/ocr-packaging/prepare-dependencies.py target/ocr-vcpkg x64-linux
+python3 scripts/ocr-packaging/stage-ocr-sidecar.py sidecar --vcpkg-root target/ocr-vcpkg --installed target/ocr-vcpkg/installed --triplet x64-linux --max-glibc 2.41 --output target/ocr
+python3 scripts/ocr-packaging/install-release-ocr.py --payload target/ocr --tauri apps/desktop/src-tauri --target x86_64-unknown-linux-gnu</code></pre>
+<p>The example is for Linux with glibc 2.41. Set <code>--max-glibc</code> to the host version printed by <code>getconf GNU_LIBC_VERSION</code>; omit it on macOS and Windows. On Windows, use <code>python</code> instead of <code>python3</code>. The first command needs a directory that does not yet exist.</p>
+<pre tabindex="0"><code>cd apps/desktop
 npm ci
 npm run tauri dev</code></pre>
-<p>The PDFium step applies to macOS and Linux, with <code>macos-arm64</code>, <code>macos-x64</code> or <code>linux-x64</code>. The Windows library is included in the repository.</p>
+<p>The executable and the three verified language models are required for the desktop build. The operating system's Tesseract installation is not used.</p>
 </section>

@@ -24,18 +24,7 @@ legacy/pyside/                     CorpusAid, the earlier PySide prototype, froz
 
 ## Build
 
-Requirements: Rust, Node.js 22.6 or later and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) of the system. The Rust toolchain is pinned in `rust-toolchain.toml`, and rustup installs it on first use.
-
-```sh
-git clone https://github.com/jhlopesalves/CorpusWright.git
-cd CorpusWright
-node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr
-cd apps/desktop
-npm ci
-npm run tauri dev
-```
-
-The PDFium step applies to Linux and macOS, with `linux-x64`, `macos-arm64` or `macos-x64`. The Windows library is already in the repository. Without PDFium, CorpusWright reads PDF files through a reduced fallback, records a warning for each affected file and cannot run OCR.
+The [source build instructions](https://jhlopesalves.com/CorpusWright/quick-start.html#source-build) cover PDFium, the pinned OCR executable and language models, and the desktop build. The Rust toolchain is pinned in `rust-toolchain.toml`, and rustup installs it on first use.
 
 ## Checks
 
