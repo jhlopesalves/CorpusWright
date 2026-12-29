@@ -1,3 +1,5 @@
+import { TYPE_CLASSES } from "../words/names";
+import { keynessExport } from "../../result-export/keyness";
 import { SITE } from "../../../shared/site";
 /** The comparison, its four views and the word shared by them. */
 import { labelNodes } from "../../../shared/speaker-labels";
@@ -161,6 +163,26 @@ export class KeynessPage {
     const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
     if(!a||a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2)return null;
     return {query:{a:selected(a.ids),b:b?selected(b.ids):null},names:[this.#name(this.#aId),this.#name(this.#bId)]};
+  }
+  exportSource(){
+    const result=this.#result;
+    if(!result||!this.#rows().length||!this.#comparison)return null;
+    let rows=this.#rows();
+    if(this.#view==="table")rows=this.#sorted(rows);
+    else if(this.#view==="texts"){
+      const direction=this.#listSide, order=this.#listOrder;
+      rows=[...rows].sort((a,b)=>Number(side(b)===direction)-Number(side(a)===direction)||
+        (order==="ratio"?Math.abs(b.log2Ratio)-Math.abs(a.log2Ratio):order==="frequency"?b[direction].occurrences-a[direction].occurrences:0)||b.evidence-a.evidence);
+    }
+    const marked=rows.filter(row=>row.isKey);
+    return keynessExport({identity:JSON.stringify([this.#build.corpusVersion,this.#comparison,this.#hide,this.#view,this.#kind,this.#rate,this.#order,this.#ascending,this.#listOrder,this.#listSide]),
+      addressable:this.#aId!==OWN&&this.#order==="evidence"&&!this.#ascending&&this.#listOrder==="evidence"&&this.#listSide==="a",
+      result, rows, marked, labels:this.#labels(), ratio:this.#kind, rate:this.#rate,
+      settings:[["Selection",this.#labels().join(" against ")],
+        ...(this.#aId===OWN?[["Group A text numbers",this.#comparison.a.ids.map(i=>i+1).join(", ")] as [string,string]]:[]),
+        ...(this.#bId===OWN&&this.#comparison.b?[["Group B text numbers",this.#comparison.b.ids.map(i=>i+1).join(", ")] as [string,string]]:[]),
+        ["Include",TYPE_CLASSES.find(([id])=>id===this.#include)![1]],["Stopwords",this.#hide?"Excluded":"Included"],["Minimum occurrences","At least 20 in total across at least five distinct texts in the two groups combined"],
+        ["Order",this.#view==="table"?({evidence:"Evidence",ratio:"Magnitude of ratio",shrunk:"Magnitude of shrunken ratio",ca:"Occurrences, "+this.#labels()[0],cb:"Occurrences, "+this.#labels()[1],ra:"Rate, "+this.#labels()[0],rb:"Rate, "+this.#labels()[1],ta:"Proportion of texts, "+this.#labels()[0],tb:"Proportion of texts, "+this.#labels()[1]}[this.#order])+(this.#ascending?", ascending":", descending"):this.#view==="texts"?"More frequent in "+this.#labels()[this.#listSide==="a"?0:1]+" first; "+({evidence:"Evidence",ratio:"Magnitude of ratio",frequency:"Occurrences, "+this.#labels()[this.#listSide==="a"?0:1]}[this.#listOrder])+", descending":"Evidence, descending"]]});
   }
   isKey(word:string):boolean|null{return this.#result?this.#result.rows.find(r=>r.word===word)?.isKey??null:null;}
   /** Choose a word that is compared. False when it is not. */

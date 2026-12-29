@@ -442,7 +442,7 @@ async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;
 initAppearance();initThemeToggle();initAppChrome();initViewNavigation(view=>{if(view!=="prepare")openView(view);});
 initSettingsPanel({version:"0.1.0",about:false,sample:async()=>null});
 initResultExport({
-  source:()=>!ready?null:route.view==="words"?wordsScreen.exportSource():route.view==="search"?searchScreen.exportSource():null,
+  source:()=>!ready?null:route.view==="words"?wordsScreen.exportSource():route.view==="search"?searchScreen.exportSource():route.view==="keyness"?keynessScreen.exportSource():null,
   context:()=>corpus&&!building?{name,overview:corpus,config,...(item&&!own?{version:item.version,checksum:item.package.sha256,address:SITE+"playground/"+format(route),licence:item.licence.name,sourceCitation:item.citation}:{})}:null,
 });
 const scopeControl=new ScopeControl({anchor:dom.scopeAnchor,button:dom.scopeButton,menu:dom.scopeMenu},choice,texts,message=>{dom.statusBar.textContent=message;},()=>openView("keyness"));
