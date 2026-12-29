@@ -6,6 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   BROWSER, createProject, end, errorsOf, INTERNAL, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve,
   SLOWER, watchStorage, writeFiles,
@@ -220,9 +221,17 @@ const scenarios = {
     const box = page.locator(rule("lowercase"));
     await box.waitFor();
     const place = () => box.evaluate((node) => { const { x, y, width } = node.getBoundingClientRect(); return { x: x + width / 2, y: y + width / 2 }; });
-    const before = await place();
-    await page.mouse.move(before.x, before.y);
-    await page.mouse.down();
+    // A count that arrives between the look and the press can still move the list. The press is then made again.
+    let before;
+    for (let presses = 1; ; presses += 1) {
+      before = await place();
+      await page.mouse.move(before.x, before.y);
+      await page.mouse.down();
+      if (isDeepStrictEqual(await place(), before)) break;
+      assert.ok(presses < 10, "The list never stands still for a press");
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
     assert.equal(await evaluating(page).isVisible(), true, "The counts must still be under way");
     await page.waitForTimeout(1_500 * Math.min(SLOWER, 5));
     assert.deepEqual(await place(), before, "Nothing must move while the box is pressed");
