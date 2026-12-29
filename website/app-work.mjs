@@ -247,6 +247,16 @@ const scenarios = {
     times.building = left.shown;
     next("buildLeft", left.milliseconds);
     await page.locator("#corpus-view").getByRole("heading", { name: "Analysis not built" }).waitFor();
+    // Once the analysis is said to be built, the views in the bar stay where they are.
+    const places = () => page.evaluate(() => [...document.querySelectorAll("#view-navigation [data-view]")].map((view) => Math.round(view.getBoundingClientRect().left)));
+    await page.evaluate(() => {
+      const status = document.querySelector("#status-bar");
+      window.placesWhenBuilt = null;
+      new MutationObserver(() => {
+        if (!status.textContent.startsWith("Analysis built")) return;
+        window.placesWhenBuilt ??= [...document.querySelectorAll("#view-navigation [data-view]")].map((view) => Math.round(view.getBoundingClientRect().left));
+      }).observe(status, { childList: true, characterData: true, subtree: true });
+    });
     start = Date.now();
     await page.locator("#corpus-view").getByRole("button", { name: "Build analysis" }).click();
     await state(page).filter({ hasText: "Analysis built from processed text: 500 texts" }).waitFor({ timeout: 120_000 });
@@ -255,6 +265,8 @@ const scenarios = {
     const words = page.locator("#words-view tr, #words-view [role=row]");
     await words.nth(5).waitFor();
     const former = await words.allInnerTexts();
+    assert.equal(await page.locator("#scope-button").isVisible(), true);
+    assert.deepEqual(await page.evaluate(() => window.placesWhenBuilt), await places(), "The views in the bar moved after the build");
 
     // Then with one, which stays.
     await page.locator('[data-view="prepare"]').click();

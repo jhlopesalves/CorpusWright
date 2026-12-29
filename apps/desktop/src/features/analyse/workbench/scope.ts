@@ -32,6 +32,9 @@ export async function resetTextChoice(): Promise<void> {
   textChoice.reset();
   const { analysisCorpus: overview, analysisConfig: config } = state;
   if (!overview || !config) return;
+  // The button of the choice comes with the analysis. If it came with the subcorpora, a moment later,
+  // it would move the views beside it from under the pointer.
+  textChoice.receive([], overview.documentCount);
   // Without its subcorpora the corpus can still be described whole, or text by text.
   const groups = await askAnalysis(() => queryDocumentGroups(config)).catch(() => []);
   if (builds.isCurrent(build)) textChoice.receive(groups, overview.documentCount);
