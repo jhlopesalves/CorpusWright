@@ -96,7 +96,7 @@ impl ThresholdMethod {
     }
 }
 
-fn raster_dpi(height: u32, page_height_points: f64) -> u32 {
+pub(super) fn raster_dpi(height: u32, page_height_points: f64) -> u32 {
     // PDF dimensions are in points. Use the actual rendered height rather
     // than the requested 200 dpi, since large pages are clamped.
     (f64::from(height) * 72.0 / page_height_points.max(1.0))
@@ -271,6 +271,17 @@ impl Tesseract {
 
     pub fn identity(&self) -> &OcrModelIdentity {
         &self.identity
+    }
+
+    pub(super) fn recognise_raster(
+        &self,
+        pixels: &[u8],
+        width: u32,
+        height: u32,
+        dpi: u32,
+        cancel: &AtomicBool,
+    ) -> anyhow::Result<OcrRecognition> {
+        self.recognise(pixels, width, height, dpi, ThresholdMethod::Sauvola, cancel)
     }
 
     /// Recognise one grayscale page, with both text and word confidence from

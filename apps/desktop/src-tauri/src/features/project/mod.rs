@@ -5,6 +5,8 @@ pub(crate) mod intake;
 pub(crate) mod recognition;
 pub(crate) mod settings;
 pub(crate) mod suspension;
+pub(crate) mod trial;
+pub(crate) mod trial_worker;
 
 use corpuswright_core::corpus::ScanReport;
 use corpuswright_core::preparation::cleaning::PdfOcrQuality;
