@@ -298,5 +298,5 @@ fn median(mut values: Vec<f64>) -> f64 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "native-extraction"))]
 mod tests;
