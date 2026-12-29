@@ -32,14 +32,14 @@ Cleaning changes the text that is counted. CorpusWright keeps the preparation, t
 
 The [Playground](https://jhlopesalves.com/CorpusWright/playground/) opens built-in corpora in the browser, without an account or an installation. Its page lists them, with the contents, the size, the source, the licence and the citation of each. Some licences exclude commercial use.
 
-It is CorpusWright itself: the same core and the same Corpus, Words, Search and N-grams. Each corpus has its map of frequency and dispersion, its frequency list by word, lemma, part of speech or stem, its concordance lines, collocates and recurrent sequences, and the key words and key parts of speech of its subcorpora.
+Corpus, Words, Search, N-grams and Keyness use the desktop application’s analysis core. Each corpus has its map of frequency and dispersion, its frequency list by word, lemma, part of speech or stem, its concordance lines, collocates and recurrent sequences, and the key words and key parts of speech of its subcorpora.
 
 <a href="https://jhlopesalves.com/CorpusWright/playground/#machado/search/olhos/lines"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/playground-dark.webp">
   <img src="docs/assets/pictures/playground-light.webp" width="100%" alt="The Playground with the works of Machado de Assis. Concordance of olhos, sorted by right context: 3,965 occurrences in 210 of 246 texts.">
 </picture></a>
 
-Plain text, HTML and Word files from the computer can also be opened, up to 30 MB, without lemmas or parts of speech. They are read in the browser and are not uploaded. PDF files, OCR and preparation belong to the desktop application.
+Plain text, HTML and Word files can be analysed in the browser without uploading them. The files and the extracted texts each have a total limit of 30 MB. HTML markup is removed, and detected speaker labels can be excluded from the counts. PDF files, OCR, other preparation rules and annotation of local texts require the desktop application.
 
 ## Desktop application
 
@@ -92,7 +92,7 @@ Up to six words or phrases compared by frequency, with 95% confidence intervals,
 
 ### Keyness
 
-Two groups of texts compared by their words and by their parts of speech. Each difference is given with the ratio of the rates, its 95% interval and the occurrences in every text.
+Two groups of texts compared by their words and by their parts of speech. The comparison includes occurrences in every text, with a rate ratio and a 95% interval where available.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/keywords-dark.webp">
@@ -115,7 +115,7 @@ Two groups of texts compared by their words and by their parts of speech. Each d
 | Dispersion | Unnormalised deviation of proportions | Gries, 2008; Lijffijt & Gries, 2012 |
 | Lexical diversity | Moving-average type-token ratio and measure of textual lexical diversity | Covington & McFall, 2010; McCarthy & Jarvis, 2010 |
 | Collocation | Association within a context window | Evert, 2008; Hardie, 2014 |
-| Key words | Negative binomial likelihood ratio between two groups of texts, and ratio of rates, observed or shrunken | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
+| Key words | Ratio of rates, observed or shrunken; two statistical comparisons of each eligible word, adjusted for the number compared ([tested limits](https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-key)) | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
 | Key parts of speech | Occurrences above or below those expected, and ratio of rates with a jackknife interval over the texts | Efron & Stein, 1981; Benjamini & Hochberg, 1995 |
 | N-grams | Confidence intervals from the variation between texts, and association between adjacent words | Evert, 2006; Williams, 2000; Rychlý, 2008 |
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |

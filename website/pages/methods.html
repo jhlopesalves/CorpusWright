@@ -29,7 +29,7 @@
 <h3>Speaker labels</h3>
 <p>In transcripts and plays, a label at the beginning of a paragraph names whoever speaks. A label left out of the counts stays visible in the text and is not a token. The window of collocates passes over it, and no n-gram crosses it. In British English, the labels of Meetings and Parliament are left out: {{lab}} tokens in {{labt}} texts.</p>
 <h3>Lemmas and parts of speech</h3>
-<p>Lemmas and parts of speech come from automatic annotation, which is a separate step. A contraction is one token and is annotated in its parts: the Portuguese <em>do</em> is the preposition <em>de</em> and the determiner <em>o</em>, and <em>doesn't</em> is <em>do</em> and <em>not</em>. It counts once in the lemma and in the part of speech of each part. The parts of speech therefore add up to more than the tokens, and rates are still calculated from the tokens.</p>
+<p>Lemmas and parts of speech come from automatic annotation, which is a separate step. A contraction is one token and is annotated in its parts: the Portuguese <em>do</em> is the preposition <em>de</em> and the determiner <em>o</em>, and <em>doesn't</em> is <em>do</em> and <em>not</em>. It counts once in the lemma and in the part of speech of each part. Annotations can therefore outnumber tokens. Words uses the number of tokens as the denominator for rates. <a href="#keyness-parts">Key parts of speech</a> uses the number of annotated parts instead.</p>
 <p>Accuracy, boundary disagreement, ambiguous contractions and dominant-lemma grouping are measured in <a href="#validation-annotation">Validation</a>.</p>
 </section>
 
@@ -121,7 +121,7 @@ $$O=\begin{pmatrix}c&W-c\\F-c&N-W-F+c\end{pmatrix}$$
 <p>An n-gram is a sequence of $n$ consecutive words. The N-grams screen counts the sequences that a query describes and lists those that recur in a corpus.</p>
 <h3>Limits of a sequence</h3>
 <p>A sequence has no punctuation between its words and does not pass from one sentence or paragraph to the next. The sign <code>...</code> admits up to four words between two others, with or without punctuation, in the same sentence. The end of a sentence is found by a rule, with lists of abbreviations for the three languages.</p>
-<p>A word in square brackets stands for all the forms of a lemma. Each form belongs to the lemma that it has most often in the annotation, and a contraction to the lemma of each of its parts. The {{left}} occurrences of <em>left</em> in British English are therefore counted with <em>leave</em>, including those that name a side.</p>
+<p>A word in square brackets matches forms whose most frequent annotated lemma is that word. A contraction can also match a second lemma if assigned that part in more than half of its annotated occurrences. The {{left}} occurrences of <em>left</em> in British English are therefore counted with <em>leave</em>, including those that name a side.</p>
 <h3>Interval of a frequency</h3>
 <p>Occurrences in the same text are not independent, because a corpus is a collection of texts and not of separate words (<a href="#references">Evert, 2006</a>). For $D$ texts, $f$ occurrences and $N$ tokens, the rate is $r=f/N$. Let $l_i$ be the logarithm of the rate after removing text $i$, and let $\bar l$ be the mean of these deletion values.</p>
 $$l_i=\ln\frac{f-f_i}{N-N_i}$$
@@ -139,7 +139,7 @@ $$\nu=\frac{(s_1^2+s_2^2)^2}{s_1^4/(D_1-1)+s_2^4/(D_2-1)}$$
 <p>The words beside a single phrase are ordered by frequency. With two or more phrases, one is compared with the others, and the words are chosen by G², defined in <a href="#collocation">Collocation</a>. The rows of the table are the phrase and the others, and its columns are the occurrences with and without the word.</p>
 <p>The log ratio compares the two shares. With the word beside $a_1$ of the $n_1$ occurrences of the phrase, and beside $a_2$ of the $n_2$ occurrences of the others:</p>
 $$\log_2\frac{(a_1+0.5)/(n_1+1)}{(a_2+0.5)/(n_2+1)}$$
-<p>The constants give a value to words that occur on one side only. A word found in a single text is not shown. The neighbours are the word immediately before or after, or the lemmas within five words in the same sentence, without stopwords and counted once for each occurrence.</p>
+<p>The constants give a value to words that occur on one side only. In a comparison, a neighbour must occur in at least two texts. Immediate neighbours can be words, punctuation or sentence boundaries. The wider window covers five tokens on either side within the sentence, excluding stopwords. It counts lemmas where annotated, otherwise forms, once per occurrence of the phrase.</p>
 <h3>Association between two words</h3>
 <p>For two words side by side, with frequencies $f_1$ and $f_2$ and $O$ occurrences together, the expected number is $E=f_1f_2/N$. Statistics gives $E$, MI and logDice (<a href="#references">Rychlý, 2008</a>):</p>
 $$\mathrm{MI}=\log_2\frac{O}{E}$$
@@ -157,7 +157,7 @@ $$\mathrm{logDice}=14+\log_2\frac{2O}{f_1+f_2}$$
 </section>
 
 <section id="keyness"><h2>Key words</h2>
-<p>Key words are the words whose rates in two groups of texts differ by more than the variation among the texts explains. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
+<p>Key words are marked when two statistical comparisons support a difference in rates between groups. The <a href="#validation-key">tested limits</a> govern whether marks are available. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
 <h3>Model</h3>
 <p>The frequency of a word varies from text to text more than it would if its occurrences were independent (<a href="#references">Church &amp; Gale, 1995</a>). The $f_i$ occurrences among the $N_i$ tokens of text $i$ therefore follow a negative binomial distribution, with rate $r$ and variation between texts $\alpha$:</p>
 $$f_i\sim\mathrm{NB}(rN_i,\alpha)$$
@@ -166,7 +166,7 @@ $$\mathrm{Var}(f_i)=rN_i+\alpha\,(rN_i)^2$$
 <h3>Evidence</h3>
 <p>The model is fitted twice, with one rate for all the texts, and with one rate for each group. With $L_0$ and $L_1$ as the likelihoods of the two, the evidence is their likelihood ratio:</p>
 $$2\,(\ln L_1-\ln L_0)$$
-<p>The likelihood ratio is evidence from the fitted model. Its p-value uses a chi-squared distribution with one degree of freedom. The mark uses the larger of two p-values, that of the likelihood ratio and that of the comparison of the logarithmic rates between texts. The p-values are adjusted for all the words compared (<a href="#references">Benjamini &amp; Hochberg, 1995</a>). A mark requires an adjusted p-value below 1%, occurrences in both groups, and agreement between the fitted and observed directions.</p>
+<p>The likelihood ratio measures evidence in the fitted model. Its p-value uses a chi-squared distribution with one degree of freedom. A p-value measures how unusual the result would be under the model without a difference. The mark uses the larger of this p-value and the p-value from the comparison based on leaving out one text at a time. The values are adjusted for the number of words compared (<a href="#references">Benjamini &amp; Hochberg, 1995</a>). A mark requires an adjusted p-value below 1%, occurrences in both groups, and no conflict between the fitted and observed directions.</p>
 <p>The marking limits and the measured frequency of false marks and missed differences are given in <a href="validation.html#validation-key">Validation</a>.</p>
 <h3>Ratio of the two groups</h3>
 <p>The ratio divides the observed rate in one group by the observed rate in the other. The variance of the logarithm of each rate is estimated by leaving out one whole text at a time. Let $V_A$ and $V_B$ be these variances, with $n_A$ and $n_B$ texts in the corresponding groups. Since the groups share no texts, the standard error and Welch–Satterthwaite degrees of freedom are:</p>
@@ -176,11 +176,11 @@ $$\nu=\frac{(V_A+V_B)^2}{V_A^2/(n_A-1)+V_B^2/(n_B-1)}$$
 $$\frac{r_A}{r_B}\,e^{\pm t_{0.975,\nu}s}$$
 <p>An interval requires at least five texts in each group. It is withheld for a smaller group of five to nine texts when the larger has at least three times as many, because the reserved coverage test failed. It is also withheld if one text holds all occurrences in a group or the combined deletion variance is zero. A word absent from one group has no ratio or interval. Its evidence is calculated as for other words, and in the figures it is placed apart.</p>
 <h3>Shuffles of the texts</h3>
-<p>The texts of the two groups are dealt at random into two groups of the same sizes, and the ratios are calculated again. The shuffled groups have no relation to the origin of the texts, and their differences are those of chance.</p>
-<ul class="steps"><li>In 300 shuffles, the ratios of words with similar numbers of occurrences give the grey area, with 95% and 99% of them. A word absent from one group counts there as half an occurrence.</li><li>Where a test is available, it is repeated in ten shuffles; the mean number of marks in those shuffles is a descriptive comparison with the number observed.</li><li>For the chosen word, 2,000 shuffles give the distribution of its ratio.</li></ul>
+<p>The texts of the two groups are dealt at random into two groups of the same sizes, and the ratios are calculated again. The ratios describe variation after random reassignment; any dependence among the texts remains.</p>
+<ul class="steps"><li>The grey bands summarise the 95th and 99th percentiles of absolute log ratios for words of similar frequency, over 300 shuffles. The bands are smoothed so that they do not widen with frequency. A word absent from one group counts there as half an occurrence. The bands do not determine the marks.</li><li>Where a test is available, it is repeated in ten shuffles; the mean number of marks in those shuffles is a descriptive comparison with the number observed.</li><li>For the chosen word, 2,000 shuffles give the distribution of its ratio.</li></ul>
 <p>Of the {{knb}} occurrences of <em>nature</em> in Non-fiction books, {{knt}} are in one text, <cite>The Concept of Nature</cite>. Its shuffled ratios form two hills, one for each group that can receive that text.</p>
 <h3>Shrunken ratio</h3>
-<p>The largest ratios often belong to words with few occurrences, whose ratios are the least precise. The shrunken ratio moves each one towards 1 in proportion to its uncertainty (<a href="#references">Stephens, 2017</a>). The amount is estimated from all the words compared, with a mixture of normal distributions centred at zero on the logarithmic scale.</p>
+<p>The largest ratios often belong to words with few occurrences, whose ratios are the least precise. The shrunken ratio moves each one towards 1 in proportion to its uncertainty (<a href="#references">Stephens, 2017</a>). The amount is estimated from words with an available ratio variance, whether marked or not. The model is a mixture of normal distributions centred at zero on the logarithmic scale.</p>
 <p>A shrunken ratio is calculated only where the variance is available. Its interval is a posterior approximation, not the confidence interval of the observed ratio.</p>
 <p>In a test with the texts divided into halves, the ratios of one half were used to predict those of the other. Shrinkage reduced the root mean square error of the binary logarithm of the ratio from 1.67 to 1.38 in British English and from 1.61 to 1.32 in Carolina.</p>
 <h3>Interpretation of key words</h3>
@@ -190,9 +190,9 @@ $$\frac{r_A}{r_B}\,e^{\pm t_{0.975,\nu}s}$$
 </section>
 
 <section id="keyness-parts"><h2>Key parts of speech</h2>
-<p>The parts of speech of two groups of texts are compared with another method, because there are few of them and together they cover every token. A contraction counts once in each of its parts, here and in the tokens of the groups.</p>
+<p>Parts of speech are compared using a different method. The number in each group is the total of its annotated parts, not its surface tokens. Each annotated part of a contraction counts separately.</p>
 <h3>Difference from the number expected</h3>
-<p>With $f_A$ occurrences among the $N_A$ tokens of the first group, and $f_B$ among $N_B$ in the second, the number expected is that of the first group at the rate of the second:</p>
+<p>With $f_A$ occurrences among the $N_A$ annotated parts of the first group, and $f_B$ among $N_B$ in the second, the number expected is that of the first group at the rate of the second:</p>
 $$E=N_A\,\frac{f_B}{N_B}$$
 $$d=f_A-E$$
 <p>Over all the parts of speech, the differences $d$ sum to zero. A group with more pronouns than expected therefore has fewer occurrences of other parts of speech, and no difference is read in isolation.</p>
@@ -247,7 +247,7 @@ $$\mathrm{MTLD}=\frac{N}{k+\dfrac{1-r}{1-0.72}}$$
 $$\ln f(r)=b+m\ln r$$
 <p>Here $r$ is the rank, $f(r)$ the frequency, $m$ the slope and $b$ the intercept. By convention, the first three ranks and the types that occur once are not fitted.</p>
 <p>Every rank has the same weight, and most ranks belong to rare types. The slope of −{{zs}} therefore describes the rare types. From rank 4 to rank 1,000 the slope is −{{zs1}}. At rank 4 the line predicts {{z4p}} occurrences, against {{z4o}} observed.</p>
-<p>$R^2$, {{zr}} in this example, measures the distance between the points and the line on the logarithmic scale. Many distributions that do not follow a power law also have a high $R^2$ (<a href="#references">Clauset, Shalizi &amp; Newman, 2009</a>).</p>
+<p>$R^2$, {{zr}} in this example, gives the share of variation in log frequencies accounted for by the fitted line. Many distributions that do not follow a power law also have a high $R^2$ (<a href="#references">Clauset, Shalizi &amp; Newman, 2009</a>).</p>
 </section>
 
 <section id="vocabulary-growth"><h2>Vocabulary growth</h2>
@@ -268,7 +268,7 @@ $$H=-\sum_{i=1}^{V}p_i\log_2 p_i$$
 <figure class="plot worked" id="example-entropy" style="--c:var(--t5)">
 <div class="two">{{drawing entropy-equal}}{{drawing entropy-unequal}}</div>
 <figcaption>Four types in each distribution. On the left of each heading, the entropy; on the right, the number of equally frequent types with that entropy.</figcaption></figure>
-<p>Normalised entropy, $H/\log_2 V$, divides by that maximum and lies between 0 and 1. In the example it is 1 for the first distribution and 0.68 for the second.</p>
+<p>Normalised entropy, $H/\log_2 V$, divides by that maximum and lies between 0 and 1. It is undefined for fewer than two types. In the example it is 1 for the first distribution and 0.68 for the second.</p>
 <p>The entropy-equivalent vocabulary, $2^H$, is the number of equally frequent types with the same entropy (<a href="#references">Hill, 1973</a>, p. 428). The {{V}} types of British English have an entropy of {{H}} bits, that of {{H2}} equally frequent types. Their normalised entropy is {{HJ}}.</p>
 <p>The shares are those observed. In a sample they tend to underestimate the entropy of the population, and more so in small samples (<a href="#references">Paninski, 2003</a>). Values from corpora of different sizes are not directly comparable, normalised or not. The order of the words has no effect on them.</p>
 </section>
