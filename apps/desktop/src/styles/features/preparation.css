@@ -430,3 +430,58 @@
   #preparation .prep-extraction { grid-template-columns: minmax(0, 1fr) auto; }
   #preparation .prep-extraction progress { grid-column: 1/-1; grid-row: 2; }
 }
+
+/* File intake: batch strip, recognition evidence and extraction trials. */
+#preparation[data-prepare-tab=files] .prep-tools { display: none; }
+#preparation[data-prepare-tab=files] h1 { font-size: var(--cw-type-ngrams-query-size); }
+#preparation .prep-file-strip { display: flex; align-items: start; gap: 4px; padding: 6px var(--gutter) 0; }
+#preparation .prep-file-strip[hidden], #preparation .prep-files[hidden], #preparation .prep-stage[hidden] { display: none; }
+#preparation .prep-file-strip button { flex: var(--files-weight, 1) 1 0; min-width: 14px; min-height: 44px; border-radius: 0; text-align: left; overflow: hidden; }
+#preparation .prep-file-strip i { display: block; height: 22px; border-radius: 3px; border: 1px solid var(--cw-corpus-line); background: var(--cw-corpus-wash); }
+#preparation .prep-file-strip button[data-state=ready] i, #preparation .prep-file-strip button[data-state=accepted] i { background: var(--accent); }
+#preparation .prep-file-strip button[data-state=aside] i, #preparation .prep-file-strip button[data-state=out] i { background: var(--muted); }
+#preparation .prep-file-strip [aria-current=true] i { outline: 2px solid var(--accent); outline-offset: 2px; }
+#preparation .prep-file-strip small { display: block; padding-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--cw-type-corpus-label-size); color: var(--muted); }
+#preparation .prep-files { flex: 1; overflow: auto; min-height: 0; container-type: inline-size; padding: 0 var(--gutter); }
+#preparation .files-layout { display: grid; grid-template-columns: minmax(240px, 29fr) minmax(0, 71fr); gap: clamp(12px, 2.4vw, 34px); }
+#preparation .files-batches { padding: 12px 0; min-width: 0; }
+#preparation .files-batch { width: 100%; display: grid; text-align: start; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 64px; border-radius: 7px; padding: 10px; }
+#preparation .files-batch[aria-current=true] { background: var(--cw-corpus-accent-wash); }
+#preparation .files-batch svg { width: 32px; height: 42px; color: var(--muted); }
+#preparation .files-batch b, #preparation .files-method b { display: block; font-weight: var(--cw-weight-semibold); overflow-wrap: anywhere; }
+#preparation .files-batch small, #preparation .files-method small, #preparation .files-list small { display: block; font-size: var(--cw-type-corpus-label-size); color: var(--muted); }
+#preparation .files-batch em { color: var(--muted); font-size: var(--cw-type-corpus-label-size); font-style: normal; }
+#preparation .files-batch em[data-state=check] { color: var(--exclusion); }
+#preparation .files-detail { min-width: 0; border-left: 1px solid var(--cw-corpus-line); padding: 18px 0 0 clamp(12px, 2.4vw, 34px); }
+#preparation .files-detail h2 { font: var(--cw-weight-regular) var(--cw-type-corpus-heading-size)/1.12 var(--cw-font-reading); overflow-wrap: anywhere; }
+#preparation .files-about { color: var(--muted); font-size: var(--cw-type-corpus-control-size); margin: 8px 0 14px; max-width: 74ch; }
+#preparation .files-turn { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--cw-corpus-line); }
+#preparation .files-method { display: grid; grid-template-columns: 18px minmax(110px, 1fr) minmax(0, 1.5fr) minmax(76px, auto); align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--cw-corpus-line); border-radius: 7px; width: 100%; min-height: 60px; text-align: left; margin: 8px 0; }
+#preparation .files-method[aria-checked=true] { border-color: var(--accent); background: var(--cw-corpus-wash); }
+#preparation .files-method i { border: 1px solid var(--muted); width: 16px; height: 16px; border-radius: 50%; }
+#preparation .files-method[aria-checked=true] i { border: 5px solid var(--accent); }
+#preparation .files-footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 0; margin-top: 18px; background: var(--cw-corpus-surface); border-top: 1px solid var(--cw-corpus-line); }
+#preparation .files-footer p { margin-right: auto; color: var(--muted); font-size: var(--cw-type-corpus-control-size); }
+#preparation .files-list { max-height: 60vh; overflow: auto; overflow-anchor: none; }
+#preparation .files-list ul { margin: 0; padding: 0; list-style: none; }
+#preparation .files-before, #preparation .files-after { height: var(--files-spacer, 0px); }
+#preparation .files-list li { height: var(--files-row-height, 112px); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(55px, auto) minmax(105px, 1fr); gap: 8px; align-items: center; border-bottom: 1px solid var(--cw-corpus-line); font-size: var(--cw-type-corpus-control-size); overflow: hidden; }
+#preparation .files-list li span { min-width: 0; overflow-wrap: anywhere; max-height: 100%; overflow: auto; }
+#preparation .files-list li b { font: var(--cw-weight-regular) var(--cw-type-prepare-sentence-size)/1.25 var(--cw-font-reading); }
+#preparation .files-list[data-compact=true] li { grid-template-columns: minmax(0, 2fr) minmax(52px, 1fr); }
+#preparation .files-list[data-compact=true] li b { display: block; font-size: var(--cw-type-corpus-entry-size); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#preparation .files-list[data-compact=true] li small { line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#preparation .files-list select { min-width: 0; max-width: 100%; }
+@container (max-width: 850px) {
+  #preparation .files-layout { display: block; }
+  #preparation .files-detail { padding-left: 0; border-left: 0; border-top: 1px solid var(--cw-corpus-line); }
+  #preparation .files-batches { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 240px), 1fr)); }
+}
+@container (max-width: 580px) {
+  #preparation .files-method { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr); }
+  #preparation .files-list li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #preparation .files-list:not([data-compact=true]) li span:nth-child(2) { grid-row: 2; }
+  #preparation .files-list select { grid-column: 2; grid-row: 2; }
+  #preparation .files-footer p { flex-basis: 100%; }
+  #preparation .files-footer .primary-btn { flex: 1; text-align: center; }
+}

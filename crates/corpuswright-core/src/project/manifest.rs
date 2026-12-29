@@ -469,12 +469,14 @@ pub fn fast_import_project_source_files(
     let root = validated_project_root(root_path)?;
     let paths = paths.into_iter().map(PathBuf::from).collect::<Vec<_>>();
     if paths_require_pdf_handling(&paths) {
+        let result = super::batch::register_files(&root, paths)?;
+        inventory.replace(&root, load_project_source_manifest(&root)?);
         return Ok(ProjectSourceFastImportResult {
-            imported: false,
+            imported: true,
             requires_pdf_handling: true,
-            added_count: 0,
-            duplicate_count: 0,
-            ignored_count: 0,
+            added_count: result.added_count,
+            duplicate_count: result.duplicate_count,
+            ignored_count: result.ignored_count,
         });
     }
 
@@ -516,12 +518,19 @@ pub fn fast_import_project_source_folder(
     });
     let report = scan_source_folder(folder_path)?;
     if report.summary.document_type_counts.pdf > 0 {
+        let files = report
+            .files
+            .into_iter()
+            .map(|record| record.source_path)
+            .collect();
+        let result = super::batch::register_files(&root, files)?;
+        inventory.replace(&root, load_project_source_manifest(&root)?);
         return Ok(ProjectSourceFastImportResult {
-            imported: false,
+            imported: true,
             requires_pdf_handling: true,
-            added_count: 0,
-            duplicate_count: 0,
-            ignored_count: report.files_ignored,
+            added_count: result.added_count,
+            duplicate_count: result.duplicate_count,
+            ignored_count: report.files_ignored + result.ignored_count,
         });
     }
 

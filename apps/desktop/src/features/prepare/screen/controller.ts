@@ -19,8 +19,9 @@ import { cancelScan, Inspection, inventory } from "./inspection";
 import { candidate, Passages, type Material } from "./passages";
 import { coverage, type Item } from "./ranges";
 import { originalLines, Reader } from "./reader";
-import { Speakers } from "./speakers";
 import { cleaning, convertMarkup, loadSettings, rules, saveSettings, type InlineMarkup } from "./rules";
+import { FilesScreen } from "./files";
+import { Speakers } from "./speakers";
 import { Texts } from "./texts";
 import { draw, number, plural } from "./view";
 
@@ -41,6 +42,26 @@ export function initPreparation() {
   let speakers = new Speakers();
   let session: Inspection;
   let tab = "texts";
+  let requestedTab: string | null = null;
+  const stage = root.querySelector<HTMLElement>(".prep-stage")!;
+  const filePane = root.querySelector<HTMLElement>("#prep-files-pane")!;
+  const strip = root.querySelector<HTMLElement>(".prep-file-strip")!;
+  const files = new FilesScreen(filePane, strip, header, reload, async () => {
+    const owner = session;
+    if (saving) await written;
+    await owner.settle();
+    return owner === session && owner.current;
+  });
+  function selectTab(next: string) {
+    if (next === "files" && inBrowser()) next = "texts";
+    if (tab === "files" && next !== "files") files.close();
+    tab = next;
+    reader.extra = tab === "speakers" ? path => speakers.field(path, answered) : null;
+    speakers.forget(); answered = false;
+    if (tab === "speakers") reader.processed = false;
+    if (next === "files" && state.activeProject)
+      void files.open(state.activeProject.rootPath).catch(fail);
+  }
   let draft = "";
   let selection = "";
   let revision = 0;
@@ -85,7 +106,7 @@ export function initPreparation() {
   const textDecisions = new Set([...passageDecisions, "restore", "speakers", "speaker-undo", "speaker-write", "speaker-one", "speaker-group"]);
 
   /** What asks for something about the files of the project: one request is answered at a time. */
-  const sourceActions = new Set(["files", "folder", "extract", "handling", "ocr"]);
+  const sourceActions = new Set(["files", "folder", "extract", "handling", "ocr", "aside", "restore", "accept"]);
 
   /** Whether the project is not in a state that a decision could change. */
   const closed = () => extractionActive() || Boolean(session && !session.current);
@@ -98,7 +119,7 @@ export function initPreparation() {
       const field = control.dataset.field?.split(":")[0] ?? "";
       const locked = closed() && !readActions.has(action) && !readFields.has(field)
         || unread && textDecisions.has(action || field) || passages.stale && passageDecisions.has(action || field)
-        || sourcesBusy() && sourceActions.has(action);
+        || sourcesBusy() && (sourceActions.has(action) || field === "move");
       if (locked && !control.disabled) { setDisabled(control, true); control.dataset.locked = ""; }
       else if (!locked && control.dataset.locked !== undefined) { setDisabled(control, false); delete control.dataset.locked; }
     });
@@ -144,6 +165,7 @@ export function initPreparation() {
   }
 
   function header() {
+    if (tab === "files") restrict(filePane);
     if (!session?.current) return;
     const status = analysisStatus();
     const totals = [...texts.summaries.values()];
@@ -175,13 +197,22 @@ export function initPreparation() {
     build.disabled = (countsApart ? saving > 0 : updating || applying > 0) || session.hasPending || !session.paths.length || extractionActive();
     build.textContent = status === "stale" ? "Rebuild analysis" : "Build analysis";
     const config = state.activeCleaningConfig;
-    const counts = [texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
+    if (tab === "files") {
+      root.querySelector(".prep-top p")!.textContent = files.status;
+      root.querySelector(".prep-top small span")!.textContent = files.detail;
+      build.hidden = inBrowser() && !files.extractionCount;
+      build.disabled = !files.extractionCount || files.blocked || extractionActive() || sourcesBusy();
+      build.textContent = "Extract " + plural(files.extractionCount, "file");
+      undo.hidden = true;
+    }
+    const counts = [files.size || texts.sources.length, texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
       rules.filter(([key]) => config[key]).length + config.remove_patterns.length + config.removal_rules.length, speakers.count];
-    root.querySelectorAll<HTMLElement>('[role="tab"]').forEach((button, index) => {
+    root.querySelectorAll<HTMLElement>('.prep-tabs [role="tab"]').forEach((button, index) => {
+      button.hidden = inBrowser() && button.dataset.action === "tab:files";
       const active = button.dataset.action === "tab:" + tab;
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
-      if (active) list.setAttribute("aria-labelledby", button.id);
+      if (active && tab !== "files") list.setAttribute("aria-labelledby", button.id);
       button.querySelector("small")!.textContent = counts[index] ? number(counts[index]) : "";
     });
   }
@@ -190,7 +221,11 @@ export function initPreparation() {
     if (pressed) { postponed = true; return; }
     speakers.arrange(texts);
     if (!session?.current) return;
+    root.dataset.prepareTab = tab;
+    stage.hidden = tab === "files";
+    filePane.hidden = strip.hidden = tab !== "files";
     header();
+    if (tab === "files") { draw(tools, ""); restrict(); return; }
     draw(tools, tab === "texts" ? texts.tools() : tab === "repeated" ? passages.tools(texts.groups)
       : tab === "speakers" ? speakers.tools()
       : '<button class="prep-plain" data-action="load">Load settings</button><button class="prep-plain" data-action="save">Save settings</button>');
@@ -404,7 +439,7 @@ export function initPreparation() {
     const same = project && session?.project === project;
     restrict();
     if (!same) {
-      tab = "texts"; draft = ""; expanded = false; positions.clear();
+      files.reset(); selectTab("texts"); draft = ""; expanded = false; positions.clear();
       reader.close(); passages = new Passages(); texts = new Texts([]); speakers = new Speakers();
       list.replaceChildren(); tools.replaceChildren(); markup = [];
       root.querySelector("h1")!.textContent = project?.name ?? "";
@@ -418,6 +453,8 @@ export function initPreparation() {
     const sources = await inventory(project);
     if (id !== loadId || state.activeProject !== project) return;
     session = new Inspection(project, sources);
+    if (requestedTab) { selectTab(requestedTab); requestedTab = null; }
+    else if (!same && !sources.length && state.activeView === "prepare") selectTab("files");
     const previous = texts;
     texts = new Texts(sources, project.rootPath);
     if (same) {
@@ -583,15 +620,13 @@ export function initPreparation() {
     const source = texts.sources[texts.index.get(reader.path)!];
     switch (key) {
       case "tab":
-        positions.set(tab, list.scrollTop); tab = arg; render(); list.scrollTop = positions.get(tab) ?? 0;
-        reader.extra = tab === "speakers" ? path => speakers.field(path, answered) : null;
-        speakers.forget(); answered = false;
-        if (tab === "speakers") reader.processed = false;
+        positions.set(tab, list.scrollTop); selectTab(arg); render(); list.scrollTop = positions.get(tab) ?? 0;
         readerHeader();
         if (tab === "speakers" && reader.path) reader.layout(session, passages);
         return countRules();
       case "build":
         if (build.disabled) return;
+        if (tab === "files") return files.extract();
         document.querySelector<HTMLButtonElement>('[data-view="corpus"]')!.click();
         // There the build that is running has its own way to be cancelled.
         if (inBrowser() && analysisBuildState().building) return;
@@ -766,7 +801,7 @@ export function initPreparation() {
   root.onkeydown = event => {
     const target = event.target as HTMLElement;
     if (target.getAttribute("role") === "tab") {
-      const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      const tabs = [...target.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]')].filter(button => !button.hidden);
       const index = tabs.indexOf(target as HTMLButtonElement);
       const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
         : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
@@ -808,13 +843,22 @@ export function initPreparation() {
   };
   document.addEventListener("selectionchange", offer);
   root.querySelector(".prep-reader")!.addEventListener("scroll", () => { if (!pick.hidden) offer(); }, true);
-  window.addEventListener("corpuswright:sources-busy", () => restrict());
+  window.addEventListener("corpuswright:files-open", () => {
+    requestedTab = "files";
+    files.close();
+    if (session?.current) { selectTab("files"); requestedTab = null; render(); }
+  });
+  window.addEventListener("corpuswright:texts-open", () => {
+    requestedTab = "texts";
+    if (session?.current) { selectTab("texts"); requestedTab = null; render(); }
+  });
+  window.addEventListener("corpuswright:sources-busy", () => { header(); restrict(); });
   window.addEventListener("corpuswright:prepare-loading", () => { build.disabled = true; restrict(); });
   window.addEventListener("corpuswright:prepare-loaded", () => void load().catch(fail));
   window.addEventListener("corpuswright:prepare-open", event => {
     const source = (event as CustomEvent<ProjectSource>).detail;
     clearProjectSourceSelection(); rememberSelectedProjectSource(source);
-    tab = "texts"; texts.filter = ""; texts.candidates = false;
+    selectTab("texts"); texts.filter = ""; texts.candidates = false;
     for (const [key, group] of texts.groups) if (group.paths.includes(source.path)) {
       texts.expanded.add(key); texts.limits.set(key, Math.max(100, group.paths.indexOf(source.path) + 1));
     }
@@ -824,8 +868,11 @@ export function initPreparation() {
     root.querySelector<HTMLElement>('[data-action="processed"]')?.focus();
   });
   new MutationObserver(() => {
-    if (state.activeView !== "prepare") countId++;
-    else if (session?.current) { header(); void countRules().catch(fail); }
+    if (state.activeView !== "prepare") { countId++; files.close(); }
+    else if (session?.current) {
+      if (tab === "files") void files.open(session.project.rootPath).catch(fail);
+      header(); void countRules().catch(fail);
+    }
   }).observe(root.parentElement!, { attributes: true, attributeFilter: ["aria-hidden"] });
   void listen<RepeatedArtifactScanProgress>("repeated-passage-scan-progress", ({ payload }) => {
     if (session?.current && scanBusy) {
