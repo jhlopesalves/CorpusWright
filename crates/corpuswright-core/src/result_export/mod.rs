@@ -1,5 +1,9 @@
 //! Files of analysis results, separate from the export of prepared texts.
 use serde::{Deserialize, Serialize};
+mod archive;
+pub use archive::csv_archive;
+mod csv;
+pub use csv::csv;
 
 /// A cell preserves the type of the answer, including an absent estimate.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
