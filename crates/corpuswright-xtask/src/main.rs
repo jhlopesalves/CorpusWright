@@ -26,6 +26,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 fn main() {
     if let Err(error) = dispatch(env::args().skip(1).collect()) {
@@ -348,7 +349,7 @@ fn browser_test(args: &[String]) -> Result<()> {
                 let mut script = node(&args);
                 script.env("BROWSER", browser);
                 let label = format!("browser application {name} in {browser}");
-                if let Err(error) = run_named(&label, script) {
+                if let Err(error) = run_named_within(&label, script, LONGEST_BROWSER_SCRIPT) {
                     failures.push(error.to_string());
                 }
             }
@@ -843,6 +844,34 @@ fn run_named(label: &str, mut command: Command) -> Result<()> {
     Ok(())
 }
 
+/// The browser scripts end within seven minutes, and each has a shorter limit for its scenarios.
+const LONGEST_BROWSER_SCRIPT: Duration = Duration::from_secs(20 * 60);
+
+/// Run a command that must not wait without an end, and say which one it was.
+fn run_named_within(label: &str, mut command: Command, limit: Duration) -> Result<()> {
+    println!("==> {label}");
+    command.current_dir(repository_root());
+    let start = Instant::now();
+    let mut child = command.spawn().with_context(|| format!("start {label}"))?;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            if !status.success() {
+                bail!("{label} failed with {status}");
+            }
+            return Ok(());
+        }
+        if start.elapsed() >= limit {
+            child.kill()?;
+            child.wait()?;
+            bail!(
+                "{label} did not end after {} minutes: it stopped after the last line that it wrote above",
+                limit.as_secs() / 60
+            );
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
 fn cargo(args: &[&str]) -> Command {
     command("cargo", args)
 }
@@ -879,4 +908,17 @@ fn command_available(program: &str, args: &[&str]) -> bool {
 fn path_arg(path: &Path) -> Result<&str> {
     path.to_str()
         .ok_or_else(|| anyhow!("path is not valid UTF-8: {}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_command_that_does_not_end_is_stopped_and_named() {
+        let waiting = node(&["-e", "setInterval(() => {}, 1000)"]);
+        let error = run_named_within("a script", waiting, Duration::from_millis(300)).unwrap_err();
+        assert!(error.to_string().starts_with("a script did not end"));
+        assert!(run_named_within("a script", node(&["-e", ""]), Duration::from_secs(60)).is_ok());
+    }
 }
