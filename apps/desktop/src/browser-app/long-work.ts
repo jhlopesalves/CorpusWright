@@ -9,7 +9,7 @@ export const EXPORT_COMMAND = "export_corpus_command";
 
 interface Amount { current: number; total: number }
 
-async function shown<T>(name: string, event: string, cancel: () => void, work: () => Promise<T>): Promise<T> {
+export async function shown<T>(name: string, event: string, cancel: () => void, work: () => Promise<T>): Promise<T> {
   const row = showWork(name, cancel);
   const silence = subscribe(event, ({ payload }) => {
     const { current, total } = payload as Amount;

@@ -8,7 +8,10 @@
  */
 import init, { BrowserAppWorkspace } from "virtual:corpuswright-wasm";
 import { failure } from "./failure";
-import { EXPORT_CANCELLED, type CalculationRequest, type ExportedArchive, type ProjectChange, type WorkerAnswer } from "./messages";
+import {
+  DOWNLOAD_CANCELLED, EXPORT_CANCELLED, PROJECT_FILE_COMMAND, type Archive, type CalculationRequest, type ProjectChange,
+  type WorkerAnswer,
+} from "./messages";
 import { nextTurn, SLICE } from "./work";
 
 type Command = Extract<CalculationRequest, { kind: "command" }>;
@@ -32,17 +35,20 @@ const EXPORT = "export_corpus_command";
 const SCAN = "scan_repeated_passages_command";
 const LABELS = "speaker_labels_command";
 /** What the person waits for goes first, and what fills the screen follows. */
-const ORDER = [BUILD, EXPORT, KEYNESS, CHANCE, "preparation_text_summaries_command", SCAN, LABELS,
+const ORDER = [BUILD, EXPORT, PROJECT_FILE_COMMAND, KEYNESS, CHANCE, "preparation_text_summaries_command", SCAN, LABELS,
   "preparation_literal_counts_command", "cleaning_rule_effect_command"];
 /** Counts of the processed texts, which another decision or another setting makes useless. */
 const COUNTS = new Set(["preparation_text_summaries_command", "preparation_literal_counts_command", "cleaning_rule_effect_command"]);
 /** The screen shows only the last of these. */
 const ALONE = new Set([BUILD, SCAN, LABELS]);
+/** These answer with a file. */
+const ARCHIVES = new Set([EXPORT, PROJECT_FILE_COMMAND]);
 /** What is said of work that is cancelled. The first is what the desktop says. */
 const CANCELLED: Record<string, string> = {
   [BUILD]: "Analysis build cancelled.",
   [SCAN]: "The scan was cancelled.",
   [EXPORT]: EXPORT_CANCELLED,
+  [PROJECT_FILE_COMMAND]: DOWNLOAD_CANCELLED,
 };
 /** These leave a comparison of subcorpora that is running without a reader. */
 const END_KEYNESS = new Set([
@@ -116,7 +122,7 @@ function jobOf(engine: BrowserAppWorkspace, { id, command: name, args }: Command
       const answer = engine.step_work(id);
       if (answer === undefined) return undefined;
       const value = JSON.parse(answer) as unknown;
-      return name === EXPORT ? { ...value as object, archive: engine.take_archive(id) } : value;
+      return ARCHIVES.has(name) ? { ...value as object, archive: engine.take_archive(id) } : value;
     },
     drop: () => engine.drop_work(id),
   };
@@ -125,8 +131,11 @@ function jobOf(engine: BrowserAppWorkspace, { id, command: name, args }: Command
 function start(engine: BrowserAppWorkspace, request: Command): void {
   const { id, command: name, args } = request;
   if (END_KEYNESS.has(name)) drop(({ command }) => command === KEYNESS || command === CHANCE, "Key words request was cancelled.");
-  // Whatever is running is about the texts that were loaded before.
-  if (name === "load_project_source_records_command" || name === "clear_corpus_command") drop(() => true, "The texts were loaded again.");
+  // Whatever is running is about the texts that were loaded before, except the file of a project.
+  if (name === "clear_corpus_command") drop(({ command }) => command === PROJECT_FILE_COMMAND, DOWNLOAD_CANCELLED);
+  if (name === "load_project_source_records_command" || name === "clear_corpus_command") {
+    drop(({ command }) => command !== PROJECT_FILE_COMMAND, "The texts were loaded again.");
+  }
   try {
     const job = jobOf(engine, request);
     if (job) {
@@ -150,7 +159,7 @@ function advance(engine: BrowserAppWorkspace, job: Job): void {
       const answer = job.step();
       if (answer !== undefined) {
         jobs = jobs.filter((other) => other !== job);
-        const archive = job.command === EXPORT ? (answer as ExportedArchive).archive.buffer as ArrayBuffer : null;
+        const archive = ARCHIVES.has(job.command) ? (answer as Archive).archive.buffer as ArrayBuffer : null;
         scope.postMessage({ id: job.id, answer }, archive ? [archive] : []);
         return;
       }

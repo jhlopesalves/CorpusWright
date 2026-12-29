@@ -4,7 +4,7 @@
  * Project activation resets corpus-owned feature state before source inventory and prepared text
  * are loaded for the new root.
  */
-import { invoke, open, listen, projectHost, type BrowserProjectRecord } from "./ipc";
+import { invoke, open, listen, projectHost, type BrowserProjectRecord, type ProjectHost } from "./ipc";
 import { PROJECT_LANGUAGE_UPGRADE_REQUIRED } from "./errors";
 
 import {
@@ -490,10 +490,33 @@ async function openProjectFromPath(path: string, scanSourceRoot: boolean): Promi
   recordRecentProject(project);
 }
 
+/** Open a project file where projects have no folders. The open project stays until the other is complete. */
+async function openProjectFile(host: ProjectHost): Promise<void> {
+  const file = await host.chooseProjectFile();
+  if (!file) return;
+  setBusy(true);
+  try {
+    setWelcomeStatus("Opening project…");
+    const rootPath = await host.openProjectFile(file);
+    if (rootPath === null) setWelcomeStatus("Open project cancelled.");
+    else await openProjectFromPath(rootPath, false);
+  } catch (error) {
+    // The project may be in the list by now.
+    renderRecentProjects();
+    throw error;
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function handleOpenProject(): Promise<void> {
   if (busy || choosing) return;
   setChoosing(true);
   try {
+    if (projectHost) {
+      await openProjectFile(projectHost);
+      return;
+    }
     const selected = await chooseProjectFolder("Open project cancelled.");
     if (selected === null) return;
     await openProjectAt(selected);
@@ -574,7 +597,7 @@ function formatProjectSize(bytes: number): string {
 function formatProjectDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 async function removeBrowserProject(project: BrowserProjectRecord): Promise<void> {
@@ -624,20 +647,33 @@ function renderBrowserProjects(): void {
 
       const meta = document.createElement("span");
       meta.className = "recent-project-meta";
-      meta.textContent = `${formatProjectDate(project.updatedAt)}, ${formatProjectSize(project.totalBytes)}`;
+      meta.textContent = `${formatProjectDate(project.updatedAt)}, ${formatProjectSize(project.totalBytes)}`
+        + (project.kept === false ? ", not kept in this browser" : "");
       meta.id = `recent-project-path-${dom.recentProjectsList.childElementCount}`;
       openButton.append(name);
       openButton.setAttribute("aria-describedby", meta.id);
 
-      const removeButton = document.createElement("button");
-      removeButton.type = "button";
-      removeButton.className = "recent-project-remove";
-      removeButton.textContent = "Remove from this browser";
-      removeButton.addEventListener("click", () => { void removeBrowserProject(project); });
+      name.id = `recent-project-name-${dom.recentProjectsList.childElementCount}`;
+      const actions = document.createElement("div");
+      actions.className = "recent-project-actions";
+      for (const [label, act] of [
+        ["Download project", () => host.downloadProject(project)],
+        ["Remove from this browser", () => removeBrowserProject(project)],
+      ] as const) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "recent-project-remove";
+        button.textContent = label;
+        button.setAttribute("aria-describedby", name.id);
+        button.addEventListener("click", () => { void act(); });
+        actions.append(button);
+      }
 
-      row.append(openButton, removeButton, meta);
+      row.append(openButton, meta, actions);
       dom.recentProjectsList.appendChild(row);
     }
+  }).finally(() => {
+    if (generation === browserProjectsRenderGeneration) dom.btnOpenProject.classList.remove("waits-for-list");
   });
 }
 

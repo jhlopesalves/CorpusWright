@@ -1,4 +1,9 @@
 declare module "virtual:corpuswright-wasm" {
+  /** A file of which the engine reads the parts that it needs. */
+  export interface FileBytes {
+    readonly size: number;
+    read(from: number, length: number): Uint8Array;
+  }
   export class BrowserAppWorkspace {
     constructor();
     free(): void;
@@ -11,6 +16,7 @@ declare module "virtual:corpuswright-wasm" {
     take_dirty_paths(): string;
     take_events(): string;
     begin_work(id: number, name: string, arguments_: string, built_at: string): boolean;
+    begin_open_file(id: number, file: FileBytes, root: string, most_texts: number, most_bytes: number): void;
     step_work(id: number): string | undefined;
     drop_work(id: number): void;
     take_archive(id: number): Uint8Array | undefined;

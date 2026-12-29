@@ -18,3 +18,20 @@
 #browser-not-opened ul { max-height: 96px; margin: 4px 0 8px; padding: 0; overflow: auto; list-style: none; overflow-wrap: anywhere; color: var(--cw-corpus-soft); }
 #browser-not-opened button { flex: none; min-height: 32px; color: var(--cw-corpus-accent); font-weight: var(--cw-weight-semibold); }
 #remove-project-description { margin-bottom: 22px; }
+.frame-bar .frame-download { display: flex; flex: none; align-items: center; gap: 7px; height: 44px; padding: 0 10px; color: var(--cw-frame-control); font-weight: var(--cw-weight-semibold); white-space: nowrap; }
+.frame-bar .frame-download[hidden] { display: none; }
+.frame-bar .frame-download:hover { color: var(--cw-frame-control-active); }
+.frame-bar .frame-download:disabled { cursor: default; opacity: .45; }
+/* The views need the room of the words before the button does. */
+@container frame-bar (max-width: 80rem) or (max-width: 1180px) {
+  .frame-download span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container frame-bar (max-width: 92rem) or (max-width: 1040px) {
+  .scope-anchor:not([hidden]) ~ .frame-download span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container frame-bar (max-width: 50rem) or (max-width: 800px) {
+  .frame-bar .frame-download { padding: 0 6px; }
+}
+.recent-project-actions { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 0 18px; }
+.welcome-screen .recent-project-actions .recent-project-remove:hover { color: var(--cw-corpus-accent); }
+.waits-for-list { visibility: hidden; }

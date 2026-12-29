@@ -5,8 +5,9 @@ import type { ActiveProject } from "../generated/ActiveProject";
 import { droppedFiles, ReadingCancelled, stageFiles } from "./intake";
 import * as journal from "./journal";
 import { bringFiles } from "./long-work";
-import { IMPORT_CANCELLED, projectFolder, projectIdFromRoot, STORAGE_EVENT, type StorageState } from "./messages";
+import { DOWNLOAD_CANCELLED, IMPORT_CANCELLED, projectFolder, projectIdFromRoot, STORAGE_EVENT, type StorageState } from "./messages";
 import { hideNotOpened, initNotices, placeOfProject, projectShown, showStorage } from "./notices";
+import { chooseProjectFile, downloadProject, openProjectFile } from "./project-files";
 import { askProject, emit, subscribe } from "./workers";
 
 let dragDepth = 0;
@@ -82,6 +83,40 @@ function askRemoval(name: string): Promise<boolean> {
   });
 }
 
+/** The download of the open project, in sight on every screen. */
+const downloadButton = document.createElement("button");
+downloadButton.id = "download-project";
+downloadButton.type = "button";
+downloadButton.className = "frame-download";
+downloadButton.hidden = true;
+downloadButton.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 3v9.5M6 8.8l4 3.9 4-3.9M3.5 13.5V17h13v-3.5"/></svg><span>Download project</span>`;
+let openProject: { rootPath: string; name: string } | null = null;
+let downloading = false;
+
+function say(message: string, isError = false): void {
+  const starting = !dom.welcomeScreen.classList.contains("hidden");
+  const line = starting ? dom.welcomeStatus : dom.statusBar;
+  line.textContent = message;
+  if (starting) line.classList.toggle("is-error", isError);
+}
+
+async function downloadShown(project: { rootPath: string; name: string }): Promise<void> {
+  // One file after another. The browser asks the person about several at once.
+  if (downloading) return;
+  downloading = true;
+  downloadButton.disabled = true;
+  try {
+    say(`Project written to ${await downloadProject(project)}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    say(message, message !== DOWNLOAD_CANCELLED);
+  } finally {
+    downloading = false;
+    downloadButton.disabled = false;
+  }
+}
+
 function showInAddress(projectId: string | null): void {
   const hash = projectId ? `#project=${encodeURIComponent(projectId)}` : "";
   if (location.hash === hash || (!projectId && !location.hash.startsWith("#project="))) return;
@@ -106,10 +141,14 @@ export function createBrowserProjectHost(): ProjectHost {
         "Plain text, HTML and Word files. Subfolders define subcorpora. Source files stay in this browser and are not uploaded.";
       dom.projectCreateForm.querySelector<HTMLElement>(".project-folder")!.hidden = true;
       dom.menuOpenFolderProject.classList.add("hidden");
-      dom.menuOpenProject.classList.add("hidden");
-      dom.btnOpenProject.hidden = true;
+      dom.menuOpenProject.textContent = "Open project file";
+      dom.btnOpenProject.textContent = "Open project file";
+      // The list comes after the page and moves the button below it. A press in that moment would be lost.
+      dom.btnOpenProject.classList.add("waits-for-list");
 
       initNotices();
+      document.getElementById("settings-button")!.before(downloadButton);
+      downloadButton.addEventListener("click", () => { if (openProject) void downloadShown(openProject); });
       wireDropZone(reading);
       subscribe(STORAGE_EVENT, ({ payload }) => {
         storage = payload as StorageState;
@@ -126,6 +165,19 @@ export function createBrowserProjectHost(): ProjectHost {
         throw error;
       }
     },
+
+    chooseProjectFile,
+
+    async openProjectFile(file): Promise<string | null> {
+      try {
+        return await openProjectFile(file);
+      } catch (error) {
+        if (error === IMPORT_CANCELLED) return null;
+        throw error;
+      }
+    },
+
+    downloadProject: downloadShown,
 
     allocateRoot: () => projectFolder(crypto.randomUUID()),
 
@@ -151,6 +203,8 @@ export function createBrowserProjectHost(): ProjectHost {
     displayLocation: placeOfProject,
 
     onProjectActivated(project): void {
+      openProject = project;
+      downloadButton.hidden = project === null;
       const projectId = project && projectIdFromRoot(project.rootPath);
       projectShown(projectId);
       showInAddress(projectId);

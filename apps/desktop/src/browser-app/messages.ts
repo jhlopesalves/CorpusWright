@@ -27,11 +27,16 @@ export type ProjectRequest =
   | { id: number; kind: "usage"; folder: string }
   | { id: number; kind: "list" }
   | { id: number; kind: "remove"; projectId: string }
+  /** Bring the project of a file into a folder of its own, or nothing at all. */
+  | { id: number; kind: "openFile"; file: File; limits: { texts: number; bytes: number } }
+  /** Give the worker of the calculations a project that need not be open, and take it back. */
+  | { id: number; kind: "lend"; projectId: string }
+  | { id: number; kind: "takeBack"; projectId: string }
   /** Make a project with these files, or nothing at all. */
   | { id: number; kind: "create"; request: { rootPath: string }; files: string[] }
   | { id: number; kind: "command"; command: string; args: Record<string, unknown> };
 
-/** Leave the files that are being brought into a project. It has no answer: the request that is left has one. */
+/** Leave the files, or the project file, that are being brought in. It has no answer: the request that is left has one. */
 export interface CancelImport { kind: "cancel" }
 
 export type CalculationRequest =
@@ -48,16 +53,28 @@ export type WorkerAnswer =
   | { event: string; payload: unknown }
   | { change: ProjectChange };
 
+/** The answer of a command that writes a file. */
+export interface Archive {
+  archive: Uint8Array;
+}
+
 /** The answer of an export: what was written, and the file. */
-export interface ExportedArchive {
+export interface ExportedArchive extends Archive {
   files_exported: number;
   warnings_count: number;
-  archive: Uint8Array;
+}
+
+/** A project that came from a file. */
+export interface OpenedFile {
+  rootPath: string;
+  /** The PDF files that were left out of it. */
+  pdfFiles: string[];
 }
 
 /** What is said of a request that the person cancelled. */
 export const IMPORT_CANCELLED = "Import cancelled.";
 export const EXPORT_CANCELLED = "Export cancelled.";
+export const DOWNLOAD_CANCELLED = "Download cancelled.";
 
 /** Which projects the storage of the browser does not have as they are now, and why. */
 export const STORAGE_EVENT = "browser-storage-status";
@@ -72,6 +89,8 @@ export interface StorageState {
   /** The projects that the storage had, and lost. They are only in memory. */
   erased: string[];
 }
+
+export const PROJECT_FILE_COMMAND = "write_project_file_command";
 
 export function projectIdFromRoot(rootPath: string): string | null {
   return rootPath.replace(/\\/g, "/").match(/^\/projects\/([^/]+)(?:\/|$)/)?.[1] ?? null;

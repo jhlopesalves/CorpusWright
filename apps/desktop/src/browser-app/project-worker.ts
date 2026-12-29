@@ -4,7 +4,7 @@
  * It never calculates over the whole corpus, so that a decision is written as soon as it is made.
  * The worker of the calculations receives every change from here.
  */
-import init, { BrowserAppWorkspace } from "virtual:corpuswright-wasm";
+import init, { BrowserAppWorkspace, type FileBytes } from "virtual:corpuswright-wasm";
 import type { BrowserProjectRecord } from "../app/project-host";
 import { PROJECT_LANGUAGE_UPGRADE_REQUIRED } from "../features/project/errors";
 import { Claims } from "./claims";
@@ -16,6 +16,7 @@ import {
   IMPORT_CANCELLED,
   type CancelImport,
   type FileChange,
+  type OpenedFile,
   type ProjectChange,
   type ProjectRequest,
   type StorageState,
@@ -33,12 +34,19 @@ const scope = self as unknown as {
   postMessage(value: WorkerAnswer, transfer?: Transferable[]): void;
 };
 
+/** Reads a file at once. Only workers have it. */
+declare class FileReaderSync {
+  readAsArrayBuffer(blob: Blob): ArrayBuffer;
+}
+
 const ready = init().then(() => new BrowserAppWorkspace());
 const claims = new Claims();
 /** The projects that this tab has open. There are two only while one takes the place of another. */
 const open = new Set<string>();
 /** The projects in memory that the storage has, or had. */
 const stored = new Set<string>();
+/** The projects that the worker of the calculations has for a moment, open or not. */
+const lent = new Set<string>();
 
 function filesBelow(engine: BrowserAppWorkspace, folder: string): string[] {
   return JSON.parse(engine.list_files(folder)) as string[];
@@ -117,7 +125,7 @@ function tell({ files = [], dropped = [], decisions = false }: Partial<ProjectCh
 
 /** Take a project out of memory and leave it to the other tabs, once the storage has all of it. */
 function drop(engine: BrowserAppWorkspace, projectId: string): void {
-  if (open.has(projectId) || keeper.holds(projectId)) return;
+  if (open.has(projectId) || lent.has(projectId) || keeper.holds(projectId)) return;
   stored.delete(projectId);
   engine.remove_tree_clean(projectFolder(projectId));
   tell({ dropped: [projectFolder(projectId)] });
@@ -131,15 +139,32 @@ async function leave(engine: BrowserAppWorkspace, projectIds: Iterable<string>):
   for (const projectId of left) drop(engine, projectId);
 }
 
+async function storedFiles(projectId: string): Promise<Array<{ path: string; bytes: Uint8Array }>> {
+  const files = await loadStored(projectId).catch(() => {
+    throw Error("The project could not be read from the browser's storage.");
+  });
+  if (files.length === 0) throw Error("The project is no longer in this browser.");
+  return files;
+}
+
+/** Both workers have a project that is in memory. Any other one goes only to the calculations. */
+async function lend(engine: BrowserAppWorkspace, projectId: string): Promise<void> {
+  if (!inMemory(engine, projectId)) tell({ files: await storedFiles(projectId) });
+  lent.add(projectId);
+}
+
+function takeBack(engine: BrowserAppWorkspace, projectId: string): void {
+  if (!lent.delete(projectId)) return;
+  if (inMemory(engine, projectId)) drop(engine, projectId);
+  else tell({ dropped: [projectFolder(projectId)] });
+}
+
 async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<void> {
   if (open.has(projectId)) return;
   if (!await claims.claim(projectId)) throw Error(OPEN_ELSEWHERE);
   try {
     if (!inMemory(engine, projectId)) {
-      const files = await loadStored(projectId).catch(() => {
-        throw Error("The project could not be read from the browser's storage.");
-      });
-      if (files.length === 0) throw Error("The project is no longer in this browser.");
+      const files = await storedFiles(projectId);
       for (const { path, bytes } of files) engine.seed_file(path, bytes);
       tell({ files });
       stored.add(projectId);
@@ -153,19 +178,16 @@ async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<vo
 
 const IMPORTS = new Set(["fast_import_project_source_files_command", "fast_import_project_source_folder_command"]);
 let imports = 0;
-/** The import that is running, and whether the person has left it. */
+/** What is being brought in, and whether the person has left it. */
 let importing: { left: boolean } | null = null;
 
-/**
- * Bring files that were chosen into the folder of a project. The engine puts them back when this
- * does not end, and writes nothing before it does.
- */
-async function bringFiles(engine: BrowserAppWorkspace, command: string, args: Record<string, unknown>): Promise<unknown> {
+/** Do work of the engine in slices, until it ends or the person leaves it. Then nothing stays of it. */
+async function inSlices(engine: BrowserAppWorkspace, begin: (id: number) => void): Promise<unknown> {
   const id = ++imports;
   const running = { left: false };
   importing = running;
   try {
-    engine.begin_work(id, command, JSON.stringify(args), new Date().toISOString());
+    begin(id);
     for (;;) {
       const until = performance.now() + SLICE;
       do {
@@ -181,6 +203,47 @@ async function bringFiles(engine: BrowserAppWorkspace, command: string, args: Re
   } finally {
     importing = null;
   }
+}
+
+/**
+ * Bring files that were chosen into the folder of a project. The engine puts them back when this
+ * does not end, and writes nothing before it does.
+ */
+function bringFiles(engine: BrowserAppWorkspace, command: string, args: Record<string, unknown>): Promise<unknown> {
+  return inSlices(engine, (id) => { engine.begin_work(id, command, JSON.stringify(args), new Date().toISOString()); });
+}
+
+/**
+ * Bring the project of a file into a new folder. The file is read a part at a time and checked, and
+ * the projects that are there are not touched. The page opens the new one afterwards.
+ */
+async function openFile(engine: BrowserAppWorkspace, { file, limits }: Extract<ProjectRequest, { kind: "openFile" }>): Promise<OpenedFile> {
+  const projectId = crypto.randomUUID();
+  const rootPath = projectFolder(projectId);
+  const reader = new FileReaderSync();
+  let unread = false;
+  const bytes: FileBytes = {
+    size: file.size,
+    read(from, length) {
+      try {
+        return new Uint8Array(reader.readAsArrayBuffer(file.slice(from, from + length)));
+      } catch (error) {
+        unread = true;
+        throw error;
+      }
+    },
+  };
+  await claims.claim(projectId);
+  let pdfFiles: string[];
+  try {
+    pdfFiles = await inSlices(engine, (id) => engine.begin_open_file(id, bytes, rootPath, limits.texts, limits.bytes)) as string[];
+  } catch (error) {
+    claims.release(projectId);
+    throw unread ? Error(`${file.name} could not be read. The project was not opened.`) : error;
+  }
+  open.add(projectId);
+  changed(engine);
+  return { rootPath, pdfFiles };
 }
 
 /** Make a project with its first files. Before all of them are in it, there is no project. */
@@ -301,6 +364,9 @@ async function answer(request: ProjectRequest): Promise<unknown> {
     case "usage": return JSON.parse(engine.usage(request.folder));
     case "list": return listProjects(engine);
     case "remove": return removeProject(engine, request.projectId);
+    case "openFile": return openFile(engine, request);
+    case "lend": return lend(engine, request.projectId);
+    case "takeBack": return takeBack(engine, request.projectId);
     case "create": return createProject(engine, request.request, request.files);
     case "command": return run(engine, request.command, request.args);
   }

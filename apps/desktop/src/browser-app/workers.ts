@@ -3,7 +3,7 @@ import { DECISION_EVENT, type DecisionOnItsWay } from "../app/decisions";
 import { ipcRejection } from "../app/ipc-error";
 import { effectiveCleaningConfig } from "../features/prepare/cleaning/effective-config";
 import * as journal from "./journal";
-import { projectIdFromRoot, type CalculationRequest, type CancelImport, type ProjectRequest, type WorkerAnswer } from "./messages";
+import { PROJECT_FILE_COMMAND, projectIdFromRoot, type CalculationRequest, type CancelImport, type ProjectRequest, type WorkerAnswer } from "./messages";
 
 /** Commands about the project itself, and about one text of it. */
 const PROJECT_COMMANDS = new Set([
@@ -39,6 +39,7 @@ const CANCELS: Record<string, string> = {
   cancel_analysis_build_command: "build_analysis_corpus_command",
   cancel_repeated_artifacts_command: "scan_repeated_passages_command",
   cancel_export_command: "export_corpus_command",
+  cancel_project_file_command: PROJECT_FILE_COMMAND,
 };
 
 /** Commands that both follow: which texts are loaded. */
@@ -110,13 +111,24 @@ const project = new Line<ProjectRequest>(
 
 export const askProject = project.ask.bind(project) as typeof project.ask;
 
+/** The decisions that a worker does not have yet. One can wait for the one before it. */
+const onTheirWay = new Set<Promise<unknown>>();
+
 window.addEventListener(DECISION_EVENT, (event) => {
   const { command, rootPath, args, stored } = (event as CustomEvent<DecisionOnItsWay>).detail;
   const projectId = projectIdFromRoot(rootPath);
-  if (projectId) stored.catch(() => undefined).finally(journal.note(projectId, command, args));
+  if (!projectId) return;
+  const over = stored.catch(() => undefined).finally(journal.note(projectId, command, args));
+  onTheirWay.add(over);
+  void over.finally(() => onTheirWay.delete(over));
 });
 
-/** Leave the files that are being brought into a project. */
+/** Wait for the decisions that were made before this moment. */
+export async function decided(): Promise<void> {
+  await Promise.all(onTheirWay);
+}
+
+/** Leave the files, or the project file, that are being brought in. */
 export function cancelImport(): void {
   projects.postMessage({ kind: "cancel" } satisfies CancelImport);
 }
