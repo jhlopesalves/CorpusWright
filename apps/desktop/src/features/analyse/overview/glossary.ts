@@ -36,13 +36,13 @@ export const overviewGlossary = {
       "A distinct token form. Counting every occurrence gives tokens; counting each distinct form once gives types.",
     latex: String.raw`V=\bigl\lvert\{\mathrm{key}(t):t\in\text{corpus}\}\bigr\rvert`,
     detail:
-      "Two tokens belong to the same type when they have the same key: the text of the token in NFC, in lower case and with one kind of apostrophe. “The” and “the” are one type, as are “don't” and “don’t”. “Run” and “running” are two, because types are forms and not lemmas.",
+      "Types combine letter case, equivalent Unicode spellings and variants of apostrophes and joining hyphens. Soft hyphens are ignored. “The” and “the” are one type, as are “don't” and “don’t”. “Run” and “running” are different types, because types are forms and not lemmas.",
     symbols: [
       { sym: String.raw`V`, def: "Vocabulary size: the number of distinct types." },
-      { sym: String.raw`\mathrm{key}(t)`, def: "Key of token t: its text in NFC, in lower case, with the straight apostrophe." },
+      { sym: String.raw`\mathrm{key}(t)`, def: "Type key of token t: its form after the rules above." },
     ],
     interpretation:
-      "Types measure vocabulary breadth. The word list applies its own view filters (alphabetic words only, hidden stopwords), so its displayed type count may differ from this total.",
+      "Types measure vocabulary breadth. The Words list initially excludes single letters and numerals. Its Include and stopword filters can change the number of displayed types.",
     limitations: [
       "Types are forms, not lemmas. The inflected forms of a lemma are different types.",
       "OCR errors and spelling variants can create additional observed types.",
@@ -264,9 +264,9 @@ export const overviewGlossary = {
       { sym: String.raw`b`, def: "Intercept on the natural-log raw-frequency scale." },
       { sym: String.raw`R^2`, def: "1 − residual squared error / total squared log-frequency deviation; unavailable when total response variance is effectively zero." },
     ],
-    interpretation: "A slope and R² describe the selected log–log interval; they do not establish a power-law distribution.",
+    interpretation: "The slope describes the fitted trend. R² is the share of variation in log frequency accounted for by the line. Neither establishes a power-law distribution.",
     limitations: [
-      "No power-law goodness-of-fit test, uncertainty interval or tokenisation validation is supplied.",
+      "The fitted line has no power-law goodness-of-fit test or uncertainty interval.",
       "The fixed rank and frequency exclusions have no documented statistical justification.",
       "Per-million scaling changes the intercept, while slope and R² remain unchanged.",
     ],
@@ -307,7 +307,7 @@ export const overviewGlossary = {
     ],
     interpretation: "Read coverage at a stated N with the observed frequency distribution. A small number of types can carry much of the token mass; coverage is a property of tokens, distinct from semantic coverage or comprehension.",
     limitations: [
-      "Depends on tokenisation, NFC normalisation and the lowercased aggregation keys, like every frequency measure.",
+      "Depends on the tokenisation and type rules, like every frequency measure.",
     ],
   },
   normalisedEntropy: {

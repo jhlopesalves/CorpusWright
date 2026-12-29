@@ -102,7 +102,7 @@ it("handles no subcorpora, one-text groups and a comparison with no key words",a
   expect(host.textContent).toContain("This corpus has no subcorpora.");
   expect(asked("query_keyness_command")).toHaveLength(0);
   open(WHOLE_CORPUS,[{name:"Single",ids:[0],tokens:999},{name:"Rest",ids:[1,2],tokens:100}],list,3);await settle();
-  expect(host.textContent).toContain("Each group needs at least two texts.");
+  expect(host.textContent).toContain("A descriptive comparison requires at least two texts in each group.");
   const noKeys={...answer,keyWords:0,rows:answer.rows.map(r=>({...r,isKey:false}))};
   invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>noKeys);
   open(WHOLE_CORPUS,groups);await settle();click("Table");

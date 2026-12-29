@@ -2168,11 +2168,11 @@ pub(super) fn build_overview(
         reading: CorpusOverviewReading { verdict, findings },
         build: CorpusOverviewBuild {
             tokenisation: Some(
-                "UAX #29 word boundaries; ASCII Letter/Number hyphen chains and U+0027/U+2019 contractions retained; dictionary-free CJK/Thai segmentation remains limited"
+                "Unicode word boundaries (UAX #29); letter and number chains joined by hyphen, Unicode hyphen or non-breaking hyphen are retained, as are contractions with straight or right curly apostrophes; segmentation without dictionaries remains limited for Chinese, Japanese, Korean and Thai"
                     .to_string(),
             ),
             case_handling: Some(
-                "Types compared in NFC, in lower case and with the straight apostrophe (U+0027)"
+                "Types combine equivalent Unicode spellings (NFC), letter case and variants of apostrophes and joining hyphens; soft hyphens are ignored"
                     .to_string(),
             ),
             lemmatisation: Some(

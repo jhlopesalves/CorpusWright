@@ -18,7 +18,7 @@ export interface Comparison {
   names: readonly [string, string];
 }
 type View = "differences" | "table";
-const METHOD = "Every token has one part of speech, and a contraction counts once in each of its parts. Expected: the occurrences that the first group would have at the rate of the second. The differences of all the parts of speech sum to zero, so more of one part of speech means fewer of others. Ratio: the rate in one group divided by the rate in the other. Its 95% interval comes from calculating the ratio again with each text left out in turn, and from Student's t. The interval of a difference is that of its ratio. Strong bars are below 1% after correction for the number of parts of speech compared (Benjamini and Hochberg). The parts of speech come from automatic annotation, and its errors are not part of the interval.";
+const METHOD = "A contraction may have more than one annotated part. Each part contributes one occurrence and one unit to the denominator in Key parts of speech. Expected occurrences use the rate in the second group. Differences sum to zero. The ratio divides the two rates; its 95% interval measures variation when each text is excluded in turn. Strong bars mark adjusted p-values below 0.01. Annotation errors are not included in the interval.";
 const FORMULAS = [
   String.raw`k_A-r_B\,t_A,\qquad R=\frac{r_A}{r_B},\qquad r=\frac{k}{t}`,
   String.raw`s^2=\sum_{g\in\{A,B\}}\frac{n_g-1}{n_g}\sum_{d\in g}\left(\log r_{(-d)}-\overline{\log r_{(-d)}}\right)^2,\qquad R\,e^{\pm t\,s}`,
@@ -55,7 +55,8 @@ export class PartsPage {
         return figureFile(this.element, { width: plot.width, height: plot.height, marks: plot.marks, points: [] }, { title: `${a} against ${b}`, caption: this.#caption.textContent ?? "" }, 1);
       });
     });
-    this.#method.append(html("p", {}, METHOD), ...FORMULAS.map((formula) => {
+    this.#method.append(html("p", {}, METHOD), html("p", {},
+      html("a", { class: "key-link", href: "https://jhlopesalves.com/CorpusWright/concepts/overview.html#keyness-parts", target: "_blank", rel: "noopener" }, "Methods: Key parts of speech")), ...FORMULAS.map((formula) => {
       const box = html("div", { class: "key-formula" }); box.innerHTML = katex.renderToString(formula, { displayMode: true, throwOnError: false }); return box;
     }));
     this.element.append(html("div", { class: "key-tools" }, this.#views.element,
@@ -146,18 +147,18 @@ export class PartsPage {
     const { names } = this.#comparison, result = this.#result, part = this.#parts.get(row.upos);
     if (!part) { host.replaceChildren(html("h3", {}, `${partOfSpeech(row.upos)} in every text`), html("p", { role: "status" }, "Loading the texts")); return; }
     const plot = html("div", { class: "corpus-plot-area" });
-    const target = svg("svg", { class: "key-plot corpus-plot", role: "group", tabindex: 0, "aria-label": `${partOfSpeech(row.upos)}: occurrences and tokens of every text` });
+    const target = svg("svg", { class: "key-plot corpus-plot", role: "group", tabindex: 0, "aria-label": `${partOfSpeech(row.upos)}: occurrences and annotated parts of every text` });
     plot.append(target);
     const caption = html("p", { class: "key-caption" });
     host.replaceChildren(html("h3", {}, `${partOfSpeech(row.upos)} in every text`), plot, caption);
     const width = Math.max(280, plot.clientWidth || 400), drawing = textsOfPart(part, row, result, names, width, textScale());
     target.setAttribute("viewBox", `0 0 ${width} ${drawing.height}`); target.append(...drawing.marks);
     const long = ([[result.a.longestShare, names[0]], [result.b.longestShare, names[1]]] as const).filter(([share]) => share >= 1 / 3)
-      .map(([share, name]) => ` One text has ${Math.round(share * 100)}% of the tokens of ${name}.`).join("");
+      .map(([share, name]) => ` One text has ${Math.round(share * 100)}% of the annotated parts in ${name}.`).join("");
     caption.textContent = `One dot per text, logarithmic scales. Lines: the rate of each group. The distance between them is the ratio.${long}`;
     new PointExplorer({
       target, plot, holds: false, count: () => drawing.points.length,
-      point: (index) => { const each = drawing.points[index]; return { x: each.x, y: each.y, word: fileName(each.title), lines: [`${whole(each.occurrences)} in ${whole(each.tokens)} tokens${optionalRate(each.occurrences, each.tokens, this.#rate)}`] }; },
+      point: (index) => { const each = drawing.points[index]; return { x: each.x, y: each.y, word: fileName(each.title), lines: [`${whole(each.occurrences)} in ${whole(each.tokens)} annotated parts${optionalRate(each.occurrences, each.tokens, this.#rate)}`] }; },
       nearest: (x, y) => { let best: number | null = null, least = 14; drawing.points.forEach((point, index) => { const distance = Math.hypot(point.x - x, point.y - y); if (distance < least) { least = distance; best = index; } }); return best; },
       step: (from, key) => stepAlong(from, key, drawing.points.length), openWord: () => {}, announce: (text) => { this.#announcer.textContent = text; },
     });

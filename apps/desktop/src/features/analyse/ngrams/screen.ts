@@ -33,34 +33,34 @@ export const ngramsTab = (tab: string): NgramsTab => VIEWS.some(([id]) => id ===
 
 const HELP = {
   en: [
-    ["[bring] about, [bring] up", "comparison, up to six"], ["[bring]", "all the forms of the word"],
-    ["succeed in *ing", "any letters"], ["look * to", "any word"], ["make|do a mistake", "either word"],
+    ["[bring] about, [bring] up", "comparison, up to six"], ["[bring]", "forms linked to this lemma"],
+    ["succeed in *ing", "zero or more characters"], ["look * to", "any token (word or number)"], ["make|do a mistake", "either word"],
     ["[pick] ... up", "up to four words between"], ["[step] aside .", "end of the sentence; at the start, its beginning"],
     ["look at @fiction, look at @science", "one subcorpus, or one corpus"],
   ],
   pt: [
-    ["[chegar] em, [chegar] a", "comparison, up to six"], ["[chegar]", "all the forms of the word"],
-    ["olhos de *a", "any letters"], ["olhos * ressaca", "any word"], ["em|ao vez de", "either word"],
+    ["[chegar] em, [chegar] a", "comparison, up to six"], ["[chegar]", "forms linked to this lemma"],
+    ["olhos de *a", "zero or more characters"], ["olhos * ressaca", "any token (word or number)"], ["em|ao vez de", "either word"],
     ["não ... mais", "up to four words between"], [". de repente", "beginning of the sentence; at the end, its end"],
     ["olhos de @novels, olhos de @stories", "one subcorpus, or one corpus"],
   ],
   fr: [
-    ["[aller] à, [aller] en", "comparison, up to six"], ["[aller]", "all the forms of the word"],
-    ["parler *ment", "any letters"], ["de * en", "any word"], ["faire|prendre une décision", "either word"],
+    ["[aller] à, [aller] en", "comparison, up to six"], ["[aller]", "forms linked to this lemma"],
+    ["parler *ment", "zero or more characters"], ["de * en", "any token (word or number)"], ["faire|prendre une décision", "either word"],
     ["ne ... pas", "up to four words between"], [". pourtant", "beginning of the sentence; at the end, its end"],
     ["parler @fiction, parler @science", "one subcorpus, or one corpus"],
   ],
 };
-const INTERVAL = "Interval: leave one text out at a time and use Student’s t on the logarithmic rate. Intervals require at least 50 texts on each side and nonzero variation; a phrase without occurrences or confined to one text has no interval.";
-const BOUNDARIES = "A sequence does not cross punctuation. Search crosses it. A lemma query uses each form’s most frequent annotated lemma, including occurrences with another lemma. The Forms view lists the matched forms.";
+const INTERVAL = "A count or rate interval requires at least 20 texts; a ratio interval requires 50 in each group. The calculation leaves out one text at a time and measures the resulting variation. No interval is shown for zero variation or an undefined rate.";
+const BOUNDARIES = "A sequence does not cross punctuation. Search crosses it. A lemma is the dictionary form of a word. A query matches forms linked to their most frequent annotated lemma. The Forms view lists the forms found; some occurrences may have another lemma.";
 const METHODS: Record<NgramsTab, string> = {
-  frequency: INTERVAL + " Expected: the occurrences that a subcorpus would have if the phrase were spread evenly over the tokens. For two phrases in the same texts, the interval of the division comes from the ratio of their rates, compared text by text.",
+  frequency: INTERVAL + " Expected: the occurrences that a subcorpus would have if the phrase were spread evenly over the tokens. A ratio interval uses paired deletions for identical groups and separate deletions for groups with no texts in common. Overlapping groups that differ have no ratio interval.",
   dispersion: "The marks give the places of occurrences in the corpus. The width is the number of tokens. DP compares each text's share of the occurrences with its share of the tokens.",
   time: INTERVAL + " Expected: the occurrences that a period would have if the phrase were spread evenly over the tokens. Grey bars: tokens of each period. With a rate, periods with fewer than 1,500 tokens are left out, and smoothing gives the mean of the period and its neighbours, weighted by tokens.",
-  neighbours: "Next word: the word beside the phrase, or the end of the sentence. Up to 5: lemmas within five words and the same sentence, without stopwords, counted once for each occurrence of the phrase. The words are chosen by G², the log-likelihood ratio, against equal shares. It orders them; it is not a test of each one. Log ratio: the binary logarithm of the two shares, with 0.5 added to each count. A word in one text only is not shown.",
+  neighbours: "Next word includes the adjacent token, punctuation or a sentence boundary. Up to 5 counts lemmas (or forms without annotation) within five tokens in the same sentence. Stopwords are excluded and each neighbour counts once per occurrence of the phrase. A comparison orders neighbours by G², a measure of how the occurrence shares differ, without testing each neighbour. A neighbour must occur in at least two texts for a comparison, but not for a single phrase.",
   forms: "The sequences of words that each query finds.",
   concordance: "The lines are shown in pages, in corpus order or by the three words of the left or right context.",
-  statistics: INTERVAL + " Expected, in a subcorpus: the occurrences that it would have if the phrase were spread evenly over the tokens. Ratio: the rate of the phrase divided by the rate of the first one. Its interval compares the two phrases text by text. MI is the binary logarithm of observed over expected; logDice is 14 plus the binary logarithm of the Dice coefficient. Both are given for two words side by side, and their expected number assumes that they are independent.",
+  statistics: INTERVAL + " Expected, in a subcorpus: the occurrences that it would have if the phrase were spread evenly over the tokens. Ratio: the rate of the phrase divided by the rate of the first one. A ratio interval uses paired deletions for identical groups and separate deletions for groups with no texts in common. Overlapping groups that differ have no ratio interval. MI is the binary logarithm of observed over expected; logDice is 14 plus the binary logarithm of the Dice coefficient. Both are given for two words side by side, and their expected number assumes that they are independent.",
   sequences: "Consecutive words of one text. A sequence does not cross punctuation or the end of a paragraph. DP is Gries's deviation of proportions, not normalised: 0 is an even distribution over the texts, 1 is concentration.",
 };
 
@@ -378,7 +378,9 @@ class NgramsPage {
       this.#method.hidden = !this.#method.hidden;
       this.#tools.querySelector("[data-method]")?.setAttribute("aria-expanded",String(!this.#method.hidden));
     }, { "data-method": "", "aria-expanded": String(!this.#method.hidden) }));
-    this.#method.replaceChildren(html("p", {}, METHODS[settings.tab]), html("p", {}, BOUNDARIES));
+    this.#method.replaceChildren(html("p", {}, METHODS[settings.tab]), html("p", {}, BOUNDARIES),
+      html("p", {}, html("a", { class: "corpus-link", href: "https://jhlopesalves.com/CorpusWright/concepts/overview.html#n-grams", target: "_blank", rel: "noopener" }, "Methods: N-grams"),
+        " and ", html("a", { class: "corpus-link", href: "https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-ngrams", target: "_blank", rel: "noopener" }, "Validation: N-grams")));
     if(this.#state.group) this.#method.append(html("p",{}, "The text selection is for the open corpus. Subcorpus and corpus filters apply across the selected corpora."));
     const focused = document.activeElement?.closest("label")?.textContent;
     this.#tools.replaceChildren(...controls);
