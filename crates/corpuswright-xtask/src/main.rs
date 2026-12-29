@@ -607,16 +607,27 @@ fn security() -> Result<()> {
     } else {
         bail!("cargo-deny is required; install it with `cargo install cargo-deny --locked`");
     }
-    run_named(
-        "npm dependency audit",
-        npm(&["audit", "--audit-level=high"]),
-    )?;
+    npm_security_audits(|label, args| run_named(label, npm(args)))?;
     run_named(
         "parser hardening tests",
         cargo(&["test", "-p", "corpuswright-core", "sources::docx::tests"]),
     )?;
     repository_policy()?;
     Ok(())
+}
+
+fn npm_security_audits(mut run: impl FnMut(&str, &[&str]) -> Result<()>) -> Result<()> {
+    // Shipped dependencies have runtime exposure; build and test tools still block critical findings.
+    let shipped = run(
+        "npm shipped dependency audit",
+        &["audit", "--omit=dev", "--audit-level=high"],
+    );
+    let all = run(
+        "npm all dependency audit",
+        &["audit", "--include=dev", "--audit-level=critical"],
+    );
+    // Run both audits even when the first fails, so all findings are printed.
+    shipped.and(all)
 }
 
 fn package_linux(args: &[String]) -> Result<()> {
@@ -920,5 +931,39 @@ mod tests {
         let error = run_named_within("a script", waiting, Duration::from_millis(300)).unwrap_err();
         assert!(error.to_string().starts_with("a script did not end"));
         assert!(run_named_within("a script", node(&["-e", ""]), Duration::from_secs(60)).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+
+    #[test]
+    fn npm_audits_print_both_reports_and_require_both_gates() {
+        for shipped_fails in [false, true] {
+            for all_fails in [false, true] {
+                let mut calls = Vec::new();
+                let result = npm_security_audits(|_, args| {
+                    let fails = if calls.is_empty() {
+                        shipped_fails
+                    } else {
+                        all_fails
+                    };
+                    calls.push(args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>());
+                    if fails {
+                        bail!("audit failed");
+                    }
+                    Ok(())
+                });
+                assert_eq!(
+                    calls,
+                    [
+                        vec!["audit", "--omit=dev", "--audit-level=high"],
+                        vec!["audit", "--include=dev", "--audit-level=critical"],
+                    ]
+                );
+                assert_eq!(result.is_err(), shipped_fails || all_fails);
+            }
+        }
     }
 }

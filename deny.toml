@@ -68,6 +68,9 @@ ignore = [
   # project maintainer. Remove when the direct use and both dependants migrate, or review by
   # 2027-04-01.
   "RUSTSEC-2026-0543",
+
+  # html2text: TrivialDecorator discards all link footnotes in the core; 0.17.5 changes extracted text.
+  "RUSTSEC-2026-0736",
 ]
 
 [licenses]
