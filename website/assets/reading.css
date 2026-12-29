@@ -220,6 +220,12 @@
 .facts th {
   width: 36%;
 }
+#source-build .facts th {
+  width: auto;
+}
+#source-build .facts td:last-child {
+  white-space: nowrap;
+}
 .rules {
   margin-top: 30px;
   table-layout: fixed;
