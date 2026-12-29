@@ -1,7 +1,7 @@
 <section id="scope"><h2>Scope</h2>
 <p>This page defines each measure in Corpus, Words, Search, N-grams and Keyness, with its formula, an example and its limits. Most of the measures are descriptive and summarise the texts of a corpus. N-grams and Keyness also treat the texts as a sample. Both give confidence intervals, and Keyness tests the difference between two groups of texts.</p>
 <p>A hypothesis suggested by a corpus is not confirmed by the same corpus. Confirmation requires other data, or a plan fixed before the analysis (<a href="#references">Simmons, Nelson &amp; Simonsohn, 2011</a>).</p>
-<p>Unless another source is given, the examples come from British English, a corpus of {{D}} texts in six subcorpora, with {{N}} tokens and {{V}} types. The worked examples were calculated with tokenisation version 1 and the earlier rules for which collocates were included; their counts may differ from a new calculation.</p>
+<p>Unless another source is given, the examples come from British English, a corpus of {{D}} texts in six subcorpora, with {{N}} tokens and {{V}} types.</p>
 </section>
 
 <section id="text-processing"><h2>Text processing</h2>
@@ -145,9 +145,9 @@ $$\log_2\frac{(a_1+0.5)/(n_1+1)}{(a_2+0.5)/(n_2+1)}$$
 $$\mathrm{MI}=\log_2\frac{O}{E}$$
 $$\mathrm{logDice}=14+\log_2\frac{2O}{f_1+f_2}$$
 <div class="scroll"><table><thead><tr><th scope="col">Phrase</th><th scope="col">Occurrences</th><th scope="col">Expected</th><th scope="col">MI</th><th scope="col">logDice</th></tr></thead><tbody>
-<tr><td><em>look at</em></td><td>374</td><td>4.79</td><td>6.29</td><td>10.17</td></tr>
-<tr><td><em>look after</em></td><td>30</td><td>0.86</td><td>5.12</td><td>8.45</td></tr>
-<tr><td><em>look for</em></td><td>29</td><td>11.69</td><td>1.31</td><td>5.29</td></tr>
+<tr><td><em>look at</em></td><td>374</td><td>4.84</td><td>6.27</td><td>10.17</td></tr>
+<tr><td><em>look after</em></td><td>30</td><td>0.87</td><td>5.10</td><td>8.45</td></tr>
+<tr><td><em>look for</em></td><td>29</td><td>11.81</td><td>1.30</td><td>5.29</td></tr>
 </tbody></table></div>
 <p>The phrases <em>look after</em> and <em>look for</em> have almost the same frequency. The word <em>for</em> is much more frequent than <em>after</em>, and would follow <em>look</em> more often by chance.</p>
 <p>The value of logDice is 14 when neither word occurs without the other, and falls by one each time the Dice coefficient is halved. It does not depend on the size of the corpus.</p>
