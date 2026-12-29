@@ -405,29 +405,7 @@ pub(crate) fn project_pdf_extraction_failure_reason(
     }
 }
 
-pub(crate) fn extraction_reason_codes_for_warnings(warnings: &[String]) -> Vec<String> {
-    let mut codes = Vec::new();
-    for warning in warnings {
-        let warning = warning.to_lowercase();
-        let code = if warning.contains("clamped") || warning.contains("render size") {
-            "render_size_clamped"
-        } else if warning.contains("ocr") {
-            "ocr_generated"
-        } else if warning.contains("low-quality") || warning.contains("low quality") {
-            "low_text_density"
-        } else if warning.contains("layout") {
-            "layout_warning"
-        } else if warning.contains("repeated") {
-            "many_repeated_artifacts"
-        } else {
-            continue;
-        };
-        if !codes.contains(&code.to_string()) {
-            codes.push(code.to_string());
-        }
-    }
-    codes
-}
+pub(crate) use corpuswright_core::project::batch::extraction_reason_codes_for_warnings;
 
 pub(crate) fn extract_materialized_ocr_page(
     bytes: &[u8],

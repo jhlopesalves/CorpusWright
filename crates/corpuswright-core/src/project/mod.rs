@@ -3,6 +3,7 @@
 //! Project source IDs, manifest versions, and ordering are stable storage contracts shared by
 //! import, preparation, preview, and analysis orchestration.
 
+pub mod batch;
 pub mod exclusions;
 pub mod file;
 pub mod intake;

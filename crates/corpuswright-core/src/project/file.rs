@@ -216,14 +216,28 @@ pub async fn read_project_file(
             format!("{TEXTS_DIR}/{text}")
         });
         let id = id_inside_project(&path);
-        if new_ids
-            .insert(std::mem::replace(&mut source.id, id.clone()), id)
-            .is_some()
-        {
+        let previous_id = std::mem::replace(&mut source.id, id.clone());
+        if new_ids.insert(previous_id.clone(), id).is_some() {
             return Err(format!(
                 "{PROJECT_DIR}/{SOURCE_MANIFEST_FILE} is damaged: {} is there twice.",
                 source.file_name
             ));
+        }
+        if let Some(decision) = source.file_intake.as_mut()
+            && let Some(entry) = decision.suspended_exclusion.as_mut()
+        {
+            if !decision.set_aside || entry.source_id != previous_id {
+                return Err(format!(
+                    "{PROJECT_DIR}/{SOURCE_MANIFEST_FILE} is damaged: {}.",
+                    source.file_name
+                ));
+            }
+            let mut checked = PreparationExclusionSet {
+                entries: vec![entry.clone()],
+                ..Default::default()
+            };
+            checked.canonicalise()?;
+            entry.source_id.clone_from(&source.id);
         }
         source.path = path.clone();
         inventory.sources.push(source);
@@ -836,6 +850,78 @@ mod tests {
                 .unwrap()
                 .write(&third)
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn set_aside_files_and_their_suspended_exclusions_survive_project_files() {
+        use crate::preparation::exclusions::load_exclusions;
+        use crate::project::batch::{file_batch_sources, set_files_aside};
+        use crate::project::manifest::project_version_for_root;
+
+        let disk = tempfile::tempdir().unwrap();
+        let home = disk.path().join("home");
+        let path = desktop_project(&home);
+        let saved = load_exclusions(&home, true).unwrap();
+        assert_eq!(saved.entries.len(), 1);
+        let suspended_id = saved.entries[0].source_id.clone();
+        let files = file_batch_sources(&home).unwrap();
+        let ids = files
+            .iter()
+            .map(|f| f.source.id.clone())
+            .collect::<Vec<_>>();
+        set_files_aside(&home, &ids, true, true).unwrap();
+        assert!(load_project_source_records(&path).unwrap().files.is_empty());
+        assert!(load_exclusions(&home, true).unwrap().entries.is_empty());
+
+        let bytes = complete(write_project_file(&home, "Files", "", |_, _| {}, &AtOnce)).unwrap();
+        let opened = disk.path().join("opened");
+        read(bytes, LIMITS).unwrap().write(&opened).unwrap();
+        let files = file_batch_sources(&opened).unwrap();
+        assert_eq!(files.len(), 3);
+        assert!(files.iter().all(|f| !f.source.in_corpus()));
+        let with_exclusion = files
+            .iter()
+            .find_map(|f| {
+                let entry = f
+                    .source
+                    .file_intake
+                    .as_ref()?
+                    .suspended_exclusion
+                    .as_ref()?;
+                Some((&f.source, entry))
+            })
+            .unwrap();
+        assert_ne!(with_exclusion.0.id, suspended_id);
+        assert_eq!(with_exclusion.1.source_id, with_exclusion.0.id);
+        assert_eq!(
+            with_exclusion.1.extraction_sha256,
+            saved.entries[0].extraction_sha256
+        );
+        assert_eq!(with_exclusion.1.ranges, saved.entries[0].ranges);
+
+        let ids = files
+            .iter()
+            .map(|f| f.source.id.clone())
+            .collect::<Vec<_>>();
+        let required = project_version_for_root(&opened).unwrap() >= 3;
+        set_files_aside(&opened, &ids, false, required).unwrap();
+        let restored = load_exclusions(&opened, required).unwrap();
+        assert_eq!(restored.entries.len(), 1);
+        assert_eq!(restored.entries[0].source_id, with_exclusion.0.id);
+        assert_eq!(restored.entries[0].ranges, saved.entries[0].ranges);
+        assert_eq!(
+            load_project_source_records(opened.to_str().unwrap())
+                .unwrap()
+                .files
+                .len(),
+            3
+        );
+        assert!(
+            file_batch_sources(&opened)
+                .unwrap()
+                .iter()
+                .all(|f| f.source.in_corpus())
         );
     }
 

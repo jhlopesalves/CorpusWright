@@ -1,5 +1,6 @@
 //! Thin Tauri wrappers over `corpuswright_core::project::manifest`.
 pub(crate) mod exclusions;
+pub(crate) mod files;
 pub(crate) mod intake;
 pub(crate) mod recognition;
 pub(crate) mod settings;

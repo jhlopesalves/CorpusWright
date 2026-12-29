@@ -130,6 +130,9 @@ impl SuspendedProjectSources {
             session,
             inventory,
             Some(&|source| {
+                if !source.in_corpus() {
+                    return false;
+                }
                 if all_matching {
                     !excluded.contains(&source.id) && project_source_matches_query(source, &query)
                 } else {

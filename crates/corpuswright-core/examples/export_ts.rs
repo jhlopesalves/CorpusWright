@@ -95,6 +95,10 @@ use corpuswright_core::preparation::repeated_passages::{
 use corpuswright_core::preparation::speaker_labels::{
     SpeakerLabelPlace, SpeakerLabelPlaces, TextSpeakerLabels, WrittenSpeakerLabels,
 };
+use corpuswright_core::project::batch::{
+    FileBatchSource, FileExtractionPlan, FileExtractionSummary, FileIntakeDecision,
+    FileRegistration,
+};
 use corpuswright_core::project::recognition::RecognisedSource;
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
@@ -273,6 +277,50 @@ fn main() {
         }],
         &[],
     );
+    export_type::<FileIntakeDecision>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ProjectSourcePdfProfile",
+                file: "ProjectSourcePdfProfile",
+            },
+            TypeImport {
+                name: "StoredPreparationExclusion",
+                file: "StoredPreparationExclusion",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileRegistration>(&out_dir, &[], &[]);
+    export_type::<FileExtractionPlan>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ProjectSource",
+                file: "ProjectSource",
+            },
+            TypeImport {
+                name: "ProjectSourcePdfProfile",
+                file: "ProjectSourcePdfProfile",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileBatchSource>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ProjectSource",
+                file: "ProjectSource",
+            },
+            TypeImport {
+                name: "FileRecognition",
+                file: "FileRecognition",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileExtractionSummary>(&out_dir, &[], &[]);
     export_type::<PdfAuditQuality>(&out_dir, &[], &[]);
     export_type::<PdfAuditSuggestedProfile>(&out_dir, &[], &[]);
     export_type::<PdfAuditResult>(
@@ -435,6 +483,10 @@ fn main() {
             TypeImport {
                 name: "ProjectSourcePdfProfile",
                 file: "ProjectSourcePdfProfile",
+            },
+            TypeImport {
+                name: "FileIntakeDecision",
+                file: "FileIntakeDecision",
             },
         ],
         &[],
