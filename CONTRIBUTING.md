@@ -45,9 +45,11 @@ cargo xtask check --scope core    # one part only: core, desktop or frontend
 cargo xtask browser-test          # the interface, and the application that runs in a browser
 cargo xtask website-check         # the website, and whether docs/ is up to date
 cargo xtask release-preflight     # repository policy and release metadata
-cargo xtask security              # cargo-deny and npm audit
+cargo xtask security              # cargo-deny and npm audits
 cargo xtask help                  # the full list of tasks
 ```
+
+The npm audit of shipped dependencies fails on high or critical advisories. The audit of all dependencies, including build and test tools, fails on critical advisories only. Both print every finding.
 
 The tests of the application that runs in a browser use Playwright 1.62.1 with its Chromium and its Firefox, through the variable `PLAYWRIGHT_MODULE`, and the tools of the Playground named below. `cargo xtask browser-test --scope interface` leaves them out. `node website/app-times.mjs target/site-app` measures the application in any other browser.
 
