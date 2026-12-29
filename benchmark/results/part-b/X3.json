@@ -1,0 +1,218 @@
+{
+  "pointer": {
+    "after": {
+      "cpu": "AMD EPYC 9V45 96-Core Processor",
+      "logicalCPUs": 4,
+      "measurements": [
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 16.800000000000182,
+            "median": 16.699999999999818,
+            "p90": 16.700000000000273
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 306,
+          "points": 3160,
+          "processingMs": {
+            "maximum": 1.7000000000116415,
+            "median": 0.40000000002328306,
+            "p90": 0.5999999999767169
+          },
+          "renderMs": 344.70000000001164
+        },
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 50.100000000000364,
+            "median": 33.29999999999927,
+            "p90": 33.400000000001455
+          },
+          "longTaskCount": 2,
+          "longestTaskMs": 2009,
+          "points": 50000,
+          "processingMs": {
+            "maximum": 2.599999999976717,
+            "median": 0.7000000000116415,
+            "p90": 1
+          },
+          "renderMs": 1998
+        }
+      ],
+      "peakRSSBytes": 1905946624,
+      "platform": "linux",
+      "release": "7.0.0-1020-azure",
+      "totalMemory": 16760320000,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    "after_ci_run": 52098509304,
+    "after_commit": "4685a371ed9de1c71bffd8e6cc889d5d516c06a5",
+    "before": {
+      "cpu": "AMD EPYC 7763 64-Core Processor",
+      "logicalCPUs": 4,
+      "measurements": [
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 16.799999999999955,
+            "median": 16.699999999999818,
+            "p90": 16.700000000000273
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 430,
+          "points": 3160,
+          "processingMs": {
+            "maximum": 1.6000000000058208,
+            "median": 0.39999999999417923,
+            "p90": 0.5
+          },
+          "renderMs": 433.5
+        },
+        {
+          "events": 180,
+          "frameMs": {
+            "maximum": 83.29999999999927,
+            "median": 33.30000000000018,
+            "p90": 50
+          },
+          "longTaskCount": 1,
+          "longestTaskMs": 2732,
+          "points": 50000,
+          "processingMs": {
+            "maximum": 6.600000000005821,
+            "median": 1.8000000000174623,
+            "p90": 3.1000000000058208
+          },
+          "renderMs": 2714.399999999994
+        }
+      ],
+      "peakRSSBytes": 1867399168,
+      "platform": "linux",
+      "release": "7.0.0-1020-azure",
+      "totalMemory": 16760320000,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    "comparison_limit": "Both runners use four logical CPUs and the same browser version, but CPU models differ; timings are descriptive, not paired controlled estimates."
+  },
+  "previews": {
+    "after": {
+      "batch_seconds": 0.011445324999840523,
+      "concurrent_benchmark_work": true,
+      "corpus": "british-english",
+      "first_seconds": 0.02341438300027221,
+      "first_word_counts_equal": true,
+      "last_miniature_seconds": 0.0370079660006013,
+      "machine": {
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05,
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41"
+      },
+      "preview_words": 40,
+      "requests": 1,
+      "selected_word_shuffles": 2000,
+      "shuffles": 0
+    },
+    "before": {
+      "concurrent_benchmark_work": true,
+      "corpus": "british-english",
+      "elapsed_seconds": 0.7252064520000658,
+      "first_seconds": 0.02240318400004071,
+      "machine": {
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05,
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41"
+      },
+      "requests": 40,
+      "shuffles": 80000,
+      "times": [
+        0.02240318400004071,
+        0.012819477999983064,
+        0.015786205000040354,
+        0.016768104999982825,
+        0.01780584900006943,
+        0.022078896000039094,
+        0.01923757999998088,
+        0.018648333999863098,
+        0.0186444369999208,
+        0.01929526200001419,
+        0.01807546099985302,
+        0.017482860999962213,
+        0.019993336999959865,
+        0.01838275199997952,
+        0.017882009999993898,
+        0.01747849399998813,
+        0.018078051999964373,
+        0.018135852000114028,
+        0.019062929999790867,
+        0.018152109000084238,
+        0.013188384999921254,
+        0.014605840000058379,
+        0.017170968999835168,
+        0.02225143600003321,
+        0.02470949999997174,
+        0.03329359300005308,
+        0.015304602000014711,
+        0.01675626600012947,
+        0.015785174000029656,
+        0.020135802999902808,
+        0.017931980999946973,
+        0.015165612000146211,
+        0.015364280999847324,
+        0.017094283000005817,
+        0.01535171800014723,
+        0.01401916299982986,
+        0.013603504000002431,
+        0.019467152000061105,
+        0.01867804900007286,
+        0.018629189999955997
+      ]
+    }
+  },
+  "types-100000": {
+    "after": {
+      "chance_seconds": 0.10548248299983243,
+      "compared_types": 100000,
+      "concurrent_benchmark_work": true,
+      "initial_peak_rss": 373051392,
+      "initial_seconds": 3.3460839190001934,
+      "machine": {
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05,
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41"
+      },
+      "mode": "types",
+      "observed_key_words": 0,
+      "observed_words_compared": 100000,
+      "peak_rss_bytes": 373051392,
+      "rejection": "Chance area unavailable: the exact shuffled ratios need 240000000 bytes; the limit is 134217728 bytes. Observed results remain available.",
+      "shuffles": 0
+    },
+    "before": {
+      "chance_seconds": 3.60443952300011,
+      "compared_types": 100000,
+      "concurrent_benchmark_work": true,
+      "initial_peak_rss": 367251456,
+      "initial_seconds": 3.6947339810001267,
+      "machine": {
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "logical_cpus": 9,
+        "ram_bytes": 10451402752,
+        "rayon_threads": "2",
+        "rss_sample_seconds": 0.05,
+        "system": "Linux-6.18.64-x86_64-with-glibc2.41"
+      },
+      "mode": "types",
+      "peak_rss_bytes": 573124608,
+      "shuffles": 300
+    }
+  }
+}

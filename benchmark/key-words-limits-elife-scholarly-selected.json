@@ -1,0 +1,41 @@
+{
+  "corpus": "elife-scholarly",
+  "revision": "3047fb5c159447c04242a5675d74024d6fa4678a",
+  "licence": "Publisher article-level explicit CC BY 4.0 only; exclude CC0, other versions and non-research material",
+  "texts": 2370,
+  "words": 20496304,
+  "groups": {
+    "biochemistry-and-chemical-biology": 243,
+    "cancer-biology": 88,
+    "cell-biology": 349,
+    "chromosomes-and-gene-expression": 79,
+    "computational-and-systems-biology": 100,
+    "developmental-biology": 195,
+    "ecology": 65,
+    "epidemiology-and-global-health": 23,
+    "evolutionary-biology": 62,
+    "genetics-and-genomics": 76,
+    "immunology-and-inflammation": 91,
+    "medicine": 27,
+    "microbiology-and-infectious-disease": 113,
+    "neuroscience": 640,
+    "physics-of-living-systems": 23,
+    "physiology": 2,
+    "plant-biology": 19,
+    "stem-cells-and-regenerative-medicine": 32,
+    "structural-biology-and-molecular-biophysics": 143
+  },
+  "sha256": "810e1fc355de30c78e8cfafcb7d0831c8fc437ca1d917317e02876e745aa1cde",
+  "stats": {
+    "members examined": 3695,
+    "not explicit CC BY 4": 570,
+    "non-research or non-English": 557,
+    "accepted": 2371,
+    "sensitive or third-party": 192,
+    "missing subject": 4,
+    "retraction index": 1,
+    "insufficient valid prose": 1
+  },
+  "manifest_sha256": "9fedd7008e508d0aec76be49925fb9963e0a3f0bce995ec8b22ed2940dd33812",
+  "archive_sha256": "1f0b76ea7b5c698c37c55a8f35d8fc8ab8601557d28fc85fa7f365856b50c616"
+}

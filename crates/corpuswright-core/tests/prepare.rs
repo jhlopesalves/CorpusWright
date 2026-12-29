@@ -247,7 +247,7 @@ fn rule_effects_blocks_and_token_counts_use_the_cleaner() {
 
 #[test]
 fn pdf_page_edges_are_evidence_for_running_lines_and_page_numbers() {
-    use corpuswright_core::sources::cache::{CacheEntry, ExtractionCache};
+    use corpuswright_core::sources::cache::{CacheEntry, ExtractionCache, source_digest};
     use corpuswright_core::sources::pdf::PdfExtractionOptions;
     let dir = tempfile::tempdir().unwrap();
     for index in 0..3 {
@@ -259,17 +259,20 @@ fn pdf_page_edges_are_evidence_for_running_lines_and_page_numbers() {
     let cleaning = CleaningConfig::default();
     for (index, record) in records.iter().enumerate() {
         let pages = vec![String::new(), format!("Journal of tests\n{}", (0..8).map(|line| format!("This is original text in document {index} at line {line}, with enough material to ensure the opening matcher does not see it as repeated.")).collect::<Vec<_>>().join("\n")), format!("{}\n{}", (0..7).map(|line| format!("Another body in document {index} at line {line} has its own substantial original text and must never count as matched in this test.")).collect::<Vec<_>>().join("\n"), 10 + index)];
-        cache.insert_extracted(
-            record,
-            Some(PdfExtractionOptions::raw_from_cleaning_config(&cleaning)),
-            &cleaning,
-            CacheEntry {
-                extracted_text: pages[1..].join("\n\n"),
-                warnings: Vec::new(),
-                page_count: Some(3),
-                page_texts: Some(pages),
-            },
-        );
+        cache
+            .insert_extracted_for_source(
+                record,
+                Some(PdfExtractionOptions::raw_from_cleaning_config(&cleaning)),
+                &cleaning,
+                &source_digest(&record.source_path).unwrap(),
+                CacheEntry {
+                    extracted_text: pages[1..].join("\n\n"),
+                    warnings: Vec::new(),
+                    page_count: Some(3),
+                    page_texts: Some(pages),
+                },
+            )
+            .unwrap();
     }
     let report = scan_repeated_passages(
         &records,

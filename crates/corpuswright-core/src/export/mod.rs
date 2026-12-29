@@ -1161,7 +1161,7 @@ mod tests {
             manifest.tokenization.config,
             crate::text::tokenisation::TokenizationConfig::default()
         );
-        assert_eq!(manifest.type_key_version, Some(2));
+        assert_eq!(manifest.type_key_version, Some(3));
 
         let mut older = serde_json::to_value(&manifest).unwrap();
         older.as_object_mut().unwrap().remove("type_key_version");

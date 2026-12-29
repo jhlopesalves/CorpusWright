@@ -1,0 +1,76 @@
+{
+  "after": {
+    "native_repeat": {
+      "errors": [],
+      "float_differences": 0,
+      "maximum_absolute": 0,
+      "maximum_relative": 0
+    },
+    "reordered": {
+      "native_order": {
+        "errors": [],
+        "float_differences": 0,
+        "maximum_absolute": 0,
+        "maximum_relative": 0
+      },
+      "texts": 12,
+      "wasm_order": {
+        "errors": [],
+        "float_differences": 0,
+        "maximum_absolute": 0,
+        "maximum_relative": 0
+      }
+    },
+    "requests": 9,
+    "scope": "Public command parity using Node WebAssembly, not a real browser window. Project save/reopen not tested here.",
+    "thread_count": {
+      "errors": [],
+      "float_differences": 0,
+      "maximum_absolute": 0,
+      "maximum_relative": 0
+    },
+    "wasm": {
+      "errors": [],
+      "float_differences": 1112,
+      "maximum_absolute": 2.4784618801731995e-12,
+      "maximum_relative": 2.1566611537339424e-10
+    }
+  },
+  "before": {
+    "native_repeat": {
+      "errors": [],
+      "float_differences": 0,
+      "maximum_absolute": 0,
+      "maximum_relative": 0
+    },
+    "reordered": {
+      "native_order": {
+        "errors": [],
+        "float_differences": 0,
+        "maximum_absolute": 0,
+        "maximum_relative": 0
+      },
+      "texts": 12,
+      "wasm_order": {
+        "errors": [],
+        "float_differences": 0,
+        "maximum_absolute": 0,
+        "maximum_relative": 0
+      }
+    },
+    "requests": 9,
+    "scope": "Public command parity using Node WebAssembly, not a real browser window. Project save/reopen not tested here.",
+    "thread_count": {
+      "errors": [],
+      "float_differences": 0,
+      "maximum_absolute": 0,
+      "maximum_relative": 0
+    },
+    "wasm": {
+      "errors": [],
+      "float_differences": 1109,
+      "maximum_absolute": 2.4784618801731995e-12,
+      "maximum_relative": 2.1566611537339424e-10
+    }
+  }
+}

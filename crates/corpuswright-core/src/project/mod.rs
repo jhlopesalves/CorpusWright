@@ -30,6 +30,13 @@ pub struct ActiveProject {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub prepare_exclusions_digest: Option<String>,
+    /// Version under which the project was created, and version of this application.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tokenizer_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub current_tokenizer_version: Option<String>,
     pub source_roots: Vec<String>,
     pub language: ProjectLanguage,
     pub description: Option<String>,

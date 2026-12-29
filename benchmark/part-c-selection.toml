@@ -1,0 +1,26 @@
+schema=1
+keyness_interval="jackknife-5-1.0"
+keyness_minimum_texts=5
+keyness_maximum_occurrence_share=1.0
+reason="Across 32 development cells of 1000 draws, ungated jackknife fails five small-group cells. The five-text gate passes all 23 offered cells and retains 25,454,627 defined intervals. A stricter share gate retains fewer intervals without improving the acceptance decision. A single text holding all occurrences is still undefined."
+
+[held_out_withholding]
+# The frozen procedure remains recorded and its held-out result is reported.
+# The failed regime is withheld, not recalibrated on the reserved corpora.
+keyness_interval = "Fewer than ten texts on the smaller side when the larger side has at least three times as many texts."
+failure = "AMALGUM, five texts against the rest: coverage 0.9081541011230754."
+
+[finite_reference]
+cap = 19
+minimum_smaller_group = 2
+maximum_smaller_group = 40
+family_limit = 0.02
+family_upper_limit = 0.03
+held_out_draws_per_cell = 300
+reason = "The finite-text reference passes all 32 real development cells of 300 comparisons. Lowering the degrees of freedom to a maximum of 19 cannot increase their number of discoveries. The cap passes all fifteen 40-text generated cells with 1000 draws each, whereas the uncapped reference failed two different-dispersion cells. The permutation pilot lacked the resolution for a 1% threshold on the tested family. Outside the tested smaller-side sizes, show estimates without a key word decision."
+draw_budget_reason = "The 300-draw, 32-cell real test study required sustained likelihood fitting; a tenfold extension is disproportionately expensive. The frozen 2% and Wilson upper <3% acceptance still apply, and any cell too imprecise to pass is not accepted. No change to the held-out data or acceptance criterion."
+
+[held_out_test_withholding]
+failure = "AMALGUM, 20 texts against the rest: 4 of 300 false families, 1.33%, Wilson upper 3.377553% > 3%."
+condition = "Withhold when the smaller group has from 20 to 39 texts and the larger group at least three times as many."
+reason = "The frozen test is not accepted in this unequal-size regime. No additional reference was fitted or tested on the reserved material. A wider-sample confirmation would require an independently agreed future experiment."

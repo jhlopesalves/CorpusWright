@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "corpora": [
+    {
+      "corpus": "british-english",
+      "kind": "package",
+      "version": "1.1.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/british-english-1.1.0.zip",
+      "sha256": "36531f41216332783956c3e541d0489e5f43282090988e3c628ba2a9dfe1c2d3",
+      "bytes": 4870751,
+      "path": "british-english-1.1.0.zip",
+      "licence": "By subcorpus: OGL v3.0, Open Parliament Licence v3.0, CC BY 4.0, public domain"
+    },
+    {
+      "corpus": "british-english",
+      "kind": "annotation",
+      "version": "1.1.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/british-english/annotation-layer.v2.json.gz",
+      "sha256": "7300566fad8320bd4bc8748396f99e82abf3cf9f8f509d6d2c94893012b09682",
+      "bytes": 4717523,
+      "path": "british-english/annotation-layer.v2.json.gz",
+      "licence": "By subcorpus: OGL v3.0, Open Parliament Licence v3.0, CC BY 4.0, public domain"
+    },
+    {
+      "corpus": "oanc",
+      "kind": "package",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/oanc-1.0.0.zip",
+      "sha256": "a85e9ab036b18b5fd7664ca2b584cc2ce2233818720815653140134573adeeec",
+      "bytes": 5591485,
+      "path": "oanc-1.0.0.zip",
+      "licence": "Open ANC agreement"
+    },
+    {
+      "corpus": "oanc",
+      "kind": "annotation",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/oanc/annotation-layer.v2.json.gz",
+      "sha256": "fae00114162fcba62227ad44d8f24d4b59e231ff443dbf10e734ce8af242d0a8",
+      "bytes": 6342913,
+      "path": "oanc/annotation-layer.v2.json.gz",
+      "licence": "Open ANC agreement"
+    },
+    {
+      "corpus": "brown",
+      "kind": "package",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/brown-1.0.0.zip",
+      "sha256": "85c2506c197b7bedbc6942a7327357dee73f45fa0a951139c612dffb86871b38",
+      "bytes": 2682999,
+      "path": "brown-1.0.0.zip",
+      "licence": "Redistribution permitted by the copyright holder; non-commercial use"
+    },
+    {
+      "corpus": "brown",
+      "kind": "annotation",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/brown/annotation-layer.v2.json.gz",
+      "sha256": "59c857efb2c1e592688b19dedb30dd26b9962f28877f753ea354d2430ec97665",
+      "bytes": 3392773,
+      "path": "brown/annotation-layer.v2.json.gz",
+      "licence": "Redistribution permitted by the copyright holder; non-commercial use"
+    },
+    {
+      "corpus": "amalgum",
+      "kind": "package",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/amalgum-1.0.0.zip",
+      "sha256": "6fab2c3707dd128298e82afd23f8d0f2a946df137cd4b6862f2737ade23265bd",
+      "bytes": 8137006,
+      "path": "amalgum-1.0.0.zip",
+      "licence": "Texts under their sources' licences, by genre; annotations CC BY 4.0"
+    },
+    {
+      "corpus": "amalgum",
+      "kind": "annotation",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/amalgum/annotation-layer.v2.json.gz",
+      "sha256": "671d29dcb4d05ce62dff94ea2a1591d5dfb29a25e0e2ae8e0008ba270b74ae08",
+      "bytes": 10277160,
+      "path": "amalgum/annotation-layer.v2.json.gz",
+      "licence": "Texts under their sources' licences, by genre; annotations CC BY 4.0"
+    },
+    {
+      "corpus": "us-presidents",
+      "kind": "package",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/us-presidents-1.0.0.zip",
+      "sha256": "9182850b5ff4a88a9009d1de4e9789c20148e308b959026ac86bf20f22f97fdc",
+      "bytes": 1134519,
+      "path": "us-presidents-1.0.0.zip",
+      "licence": "Public domain (US government works, 17 U.S.C. 105)"
+    },
+    {
+      "corpus": "us-presidents",
+      "kind": "annotation",
+      "version": "1.0.0",
+      "language": "en",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/us-presidents/annotation-layer.v2.json.gz",
+      "sha256": "1ffd422df9596f8876efb287b69cf0fa018c4ecf8ab2dd2b03efddba2717e6ee",
+      "bytes": 1184805,
+      "path": "us-presidents/annotation-layer.v2.json.gz",
+      "licence": "Public domain (US government works, 17 U.S.C. 105)"
+    },
+    {
+      "corpus": "carolina",
+      "kind": "package",
+      "version": "1.0.0",
+      "language": "pt",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/carolina-1.0.0.zip",
+      "sha256": "8b575b0985f4b2103f0771c6bba84b21fb74805c1352409f5eb9077807d12ff3",
+      "bytes": 4768454,
+      "path": "carolina-1.0.0.zip",
+      "licence": "Corpus CC BY-NC-SA 4.0; each text under the licence in its metadata"
+    },
+    {
+      "corpus": "carolina",
+      "kind": "annotation",
+      "version": "1.0.0",
+      "language": "pt",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/carolina/annotation-layer.v2.json.gz",
+      "sha256": "ff388777ea1d9942d740665b1ffeaa8ff84cae5a9f3987cc56335c2b79693ae1",
+      "bytes": 5775484,
+      "path": "carolina/annotation-layer.v2.json.gz",
+      "licence": "Corpus CC BY-NC-SA 4.0; each text under the licence in its metadata"
+    },
+    {
+      "corpus": "machado",
+      "kind": "package",
+      "version": "1.1.0",
+      "language": "pt",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/machado-1.1.0.zip",
+      "sha256": "e2a1fe2ea68ab7e1f67f0cd749b41550206e57c8f33acadbe193c68ec422d969",
+      "bytes": 5966481,
+      "path": "machado-1.1.0.zip",
+      "licence": "Public domain (Machado de Assis died in 1908)"
+    },
+    {
+      "corpus": "machado",
+      "kind": "annotation",
+      "version": "1.1.0",
+      "language": "pt",
+      "url": "https://jhlopesalves.com/corpuswright-corpora/machado/annotation-layer.v2.json.gz",
+      "sha256": "0d5bc71c164eb161938e61d1d002d2791b9195f06305aea4f1c7c005b8df1670",
+      "bytes": 5118166,
+      "path": "machado/annotation-layer.v2.json.gz",
+      "licence": "Public domain (Machado de Assis died in 1908)"
+    }
+  ]
+}

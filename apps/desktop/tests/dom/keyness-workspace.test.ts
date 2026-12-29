@@ -14,10 +14,10 @@ const subcorpora = [
 ];
 const side = { occurrences: 40, texts: 3, dp: 0.2 };
 const word = (name: string, isKey: boolean) => ({
-  word: name, a: side, b: side, evidence: 20, adjustedP: 0.001, isKey, isStopword: false, log2Ratio: 1, ratio: 2, low: 1.5, high: 3,
+  word: name, fittedRateA: 0.04, fittedRateB: 0.02, directionDisagreement: false, a: side, b: side, evidence: 20, adjustedP: 0.001, isKey, isStopword: false, log2Ratio: 1, ratio: 2, low: 1.5, high: 3,
   shrunken: 1, shrunkenLow: 0.5, shrunkenHigh: 1.5,
 });
-const words: KeynessResult = { a: { texts: 3, tokens: 600 }, b: { texts: 3, tokens: 500 }, wordsCompared: 2, keyWords: 1, rows: [word("she", true), word("it", false)] };
+const words: KeynessResult = { a: { texts: 3, tokens: 600 }, b: { texts: 3, tokens: 500 }, wordsCompared: 2, testAvailable: true, keyWords: 1, rows: [word("she", true), word("it", false)] };
 const parts: KeynessPartsResult = {
   a: { texts: 3, tokens: 610, longestShare: 0.5 }, b: { texts: 3, tokens: 505, longestShare: 0.3 }, compared: 2,
   rows: [
@@ -54,7 +54,7 @@ beforeEach(() => {
     switch (command) {
       case "query_keyness_command": return words;
       case "query_keyness_chance_command": return { bands: [], keyWordsByChance: [0], shuffles: 300 };
-      case "query_keyness_word_command": return { word: args.query.word, a: texts(0), b: texts(3), subcorpora: [], shuffle: { counts: [1, 2, 1], noneInA: 0, allInA: 0, log2Extent: 3, observed: 1, atLeastAsLarge: 0, shuffles: 2000 } };
+      case "query_keyness_word_command": return { word: args.query.word, a: texts(0), b: texts(3), subcorpora: [], directionInfluence:null, shuffle: { counts: [1, 2, 1], noneInA: 0, allInA: 0, log2Extent: 3, observed: 1, atLeastAsLarge: 0, shuffles: 2000 } };
       case "query_keyness_parts_command": return parts;
       case "query_keyness_part_command": return part(args.query.upos);
       case "search_concordance_command": return { rows: [] };

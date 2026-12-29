@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "decision": "Jhonatan approved 4096 whole Wikipedia articles on 27 December 2026, after a timing-only comparison of generated collections.",
+  "scope": "Replace only the four unfinished Wikipedia full-remainder cells. Retain the unfinished full-corpus rows separately; do not pool them. Equal groups, including 320 and 640, retain all 18450 articles as their sampling frame. All other corpora, statistical methods, acceptance criteria and power rules are unchanged.",
+  "parent_corpus": "portuguese-wikipedia",
+  "sample_corpus": "portuguese-wikipedia-sample4096",
+  "parent_revision": "9ad2d126357fe276376ae5e2acbd0c5d23f73747",
+  "parent_sha256": "c242200977cb7a160b9a7bc7b2f14b99e5cd6d95606bf50c7e36bf1a8796a878",
+  "parent_article_count": 18450,
+  "sample_article_count": 4096,
+  "length_measure": "Number of whitespace-delimited tokens in the entire UTF-8 article; not a statistical outcome.",
+  "strata": "Sort all articles by length ascending, then relative path ascending; divide into ten equal strata of 1845 articles. Allocate 410 to strata 1–6 and 409 to strata 7–10 (largest remainder with ascending decile tie break). Sample uniformly without replacement independently within each stratum using one NumPy default_rng seeded once, then sort selected paths lexicographically for stable document IDs.",
+  "seed": 20261227,
+  "draw_sizes": [20, 40, 80, 160],
+  "null_draws": 1000,
+  "power_draws": 300,
+  "power_extension_draws": 1000,
+  "reason": "The full Wikipedia remainder cost approximately 110 seconds per draw on the cloud. Sampling was chosen for computational cost, not observed inference. The timing-only generated pilot estimated approximately eleven hours for 4096 articles across two concurrent streams.",
+  "reporting": "Report the actual 4096-article sampling frame, source checksum, length strata, draw counts and incomplete full-remainder rows separately. Do not claim full-remainder validation for 18450 articles."
+}

@@ -1,0 +1,335 @@
+[
+  {
+    "repository": "UniversalDependencies/UD_English-EWT",
+    "revision": "24818cb3f0d3a264271af8a8a415c262680f93d0",
+    "release": "2.1",
+    "language": "en",
+    "purpose": "training",
+    "files": [
+      {
+        "file": "UD_English-EWT/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/24818cb3f0d3a264271af8a8a415c262680f93d0/LICENSE.txt",
+        "size": 20014,
+        "sha256": "b3d1b0f4c6ae151f7eb78738f46ebd5ee140f8a7f76501ba26af123140d35ae7"
+      },
+      {
+        "file": "UD_English-EWT/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/24818cb3f0d3a264271af8a8a415c262680f93d0/README.md",
+        "size": 7154,
+        "sha256": "9cfc117dc3c3553f5737d0ffc4e748fd509640348bdd32987ec5632939759ac7"
+      },
+      {
+        "file": "UD_English-EWT/en-ud-dev.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/24818cb3f0d3a264271af8a8a415c262680f93d0/en-ud-dev.conllu",
+        "size": 1643998,
+        "sha256": "a487aa26ff86008e10979e2c56051ea0f0292748122740980419c7c1fe497367"
+      },
+      {
+        "file": "UD_English-EWT/en-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/24818cb3f0d3a264271af8a8a415c262680f93d0/en-ud-test.conllu",
+        "size": 1638975,
+        "sha256": "36e497066b455c6779afaf64b7b4e3b9ebb756a203334601f5ccaa8d88c304f3"
+      },
+      {
+        "file": "UD_English-EWT/en-ud-train.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/24818cb3f0d3a264271af8a8a415c262680f93d0/en-ud-train.conllu",
+        "size": 13085635,
+        "sha256": "b172df40dc470f3cd32f3db5755477dda6cd1389fb81435e438a65489ef15f36"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/24818cb3f0d3a264271af8a8a415c262680f93d0/LICENSE.txt",
+    "license": "CC BY-SA 4.0",
+    "lemmas": "automatic with corrections",
+    "upos": "converted with corrections",
+    "genre": "blog social reviews email",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_French-Sequoia",
+    "revision": "f8aa00a08efacaa695f937fcefce902655e13e88",
+    "release": "2.1",
+    "language": "fr",
+    "purpose": "training",
+    "files": [
+      {
+        "file": "UD_French-Sequoia/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Sequoia/f8aa00a08efacaa695f937fcefce902655e13e88/LICENSE.txt",
+        "size": 4424,
+        "sha256": "fcfeb5f3a67aa25d659d1162b4f4a9c52a92171d4df68a11d87c52e3af982a17"
+      },
+      {
+        "file": "UD_French-Sequoia/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Sequoia/f8aa00a08efacaa695f937fcefce902655e13e88/README.md",
+        "size": 3406,
+        "sha256": "877f8f9206b3fc4874379a8bcb6aeeff787818b733b96162c35165cc4296e7d5"
+      },
+      {
+        "file": "UD_French-Sequoia/fr_sequoia-ud-dev.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Sequoia/f8aa00a08efacaa695f937fcefce902655e13e88/fr_sequoia-ud-dev.conllu",
+        "size": 622785,
+        "sha256": "8aadc79c36134599d81bad4ced8c6f7cfaf4059d225f1df24e1f294f81fe00dd"
+      },
+      {
+        "file": "UD_French-Sequoia/fr_sequoia-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Sequoia/f8aa00a08efacaa695f937fcefce902655e13e88/fr_sequoia-ud-test.conllu",
+        "size": 622850,
+        "sha256": "3c41daf586d61be87c87f69a9ab2d0c9e0c6dd531705439c983f48f238369750"
+      },
+      {
+        "file": "UD_French-Sequoia/fr_sequoia-ud-train.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Sequoia/f8aa00a08efacaa695f937fcefce902655e13e88/fr_sequoia-ud-train.conllu",
+        "size": 3141094,
+        "sha256": "e08948d74e508ed5f2759bb578834471995cacf9f0b3ba7c236cd1a89c60187a"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Sequoia/f8aa00a08efacaa695f937fcefce902655e13e88/LICENSE.txt",
+    "license": "LGPL-LR",
+    "lemmas": "converted from manual",
+    "upos": "converted from manual",
+    "genre": "wiki medical new nonfiction",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_Portuguese-Bosque",
+    "revision": "f4e64130c13a73024b7580446fdfec786f16badb",
+    "release": "2.1",
+    "language": "pt",
+    "purpose": "training",
+    "files": [
+      {
+        "file": "UD_Portuguese-Bosque/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-Bosque/f4e64130c13a73024b7580446fdfec786f16badb/LICENSE.txt",
+        "size": 269,
+        "sha256": "ab3a36080055dd29ad2b59162e43d1368c7f15643666bea982d4e103f546e025"
+      },
+      {
+        "file": "UD_Portuguese-Bosque/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-Bosque/f4e64130c13a73024b7580446fdfec786f16badb/README.md",
+        "size": 6512,
+        "sha256": "2cb77307405be5cd0175bac7b01703cde9b9c080aa078ea8f519554abaf80553"
+      },
+      {
+        "file": "UD_Portuguese-Bosque/pt-ud-dev.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-Bosque/f4e64130c13a73024b7580446fdfec786f16badb/pt-ud-dev.conllu",
+        "size": 894369,
+        "sha256": "765348a3ccc0e86e684076ec00d45c07bd94252982faecbe68b6f8a8abfaf06a"
+      },
+      {
+        "file": "UD_Portuguese-Bosque/pt-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-Bosque/f4e64130c13a73024b7580446fdfec786f16badb/pt-ud-test.conllu",
+        "size": 836419,
+        "sha256": "853663af7a3ebce1a79485a021064c4cf8a47e92cd3ae2b4fa1772619bbd2da9"
+      },
+      {
+        "file": "UD_Portuguese-Bosque/pt-ud-train.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-Bosque/f4e64130c13a73024b7580446fdfec786f16badb/pt-ud-train.conllu",
+        "size": 16769632,
+        "sha256": "b0d8cc6aa4593035966bdb0bc3621617af5950f5df2d3acb10c8b63b2f55d544"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-Bosque/f4e64130c13a73024b7580446fdfec786f16badb/LICENSE.txt",
+    "license": "CC BY-SA 4.0",
+    "lemmas": "converted with corrections",
+    "upos": "converted with corrections",
+    "genre": "news blog",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_English-PUD",
+    "revision": "e173a1be1b442faf34e7d5a502189ad5d9d1e197",
+    "release": "2.18",
+    "language": "en",
+    "purpose": "held-out",
+    "files": [
+      {
+        "file": "UD_English-PUD/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-PUD/e173a1be1b442faf34e7d5a502189ad5d9d1e197/LICENSE.txt",
+        "size": 19556,
+        "sha256": "b278eb53fe50b8bb7fa0d90fb8536c35fdcaa80f9d63812cb51db539555d2a89"
+      },
+      {
+        "file": "UD_English-PUD/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-PUD/e173a1be1b442faf34e7d5a502189ad5d9d1e197/README.md",
+        "size": 6986,
+        "sha256": "9558eb70a6565a40e2ecf06d0f38c9f6117de0f0f8bc5021805bdce51ee0d67f"
+      },
+      {
+        "file": "UD_English-PUD/en_pud-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-PUD/e173a1be1b442faf34e7d5a502189ad5d9d1e197/en_pud-ud-test.conllu",
+        "size": 1386858,
+        "sha256": "c80584f2bc2b31d5bada78a1136f9feec7ac49e5e18898db02dea434b5b8f0aa"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-PUD/e173a1be1b442faf34e7d5a502189ad5d9d1e197/LICENSE.txt",
+    "license": "CC BY-SA 3.0",
+    "lemmas": "automatic",
+    "upos": "manual native",
+    "genre": "news wiki",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_French-PUD",
+    "revision": "7ca18ac15f248ca0a3ef26e2652cb4e75ca18dea",
+    "release": "2.18",
+    "language": "fr",
+    "purpose": "held-out",
+    "files": [
+      {
+        "file": "UD_French-PUD/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-PUD/7ca18ac15f248ca0a3ef26e2652cb4e75ca18dea/LICENSE.txt",
+        "size": 19556,
+        "sha256": "b278eb53fe50b8bb7fa0d90fb8536c35fdcaa80f9d63812cb51db539555d2a89"
+      },
+      {
+        "file": "UD_French-PUD/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-PUD/7ca18ac15f248ca0a3ef26e2652cb4e75ca18dea/README.md",
+        "size": 6052,
+        "sha256": "d76e6467a48f14e291d5006c5fb709243045d901a2f349dfcc15bcc89dc70abd"
+      },
+      {
+        "file": "UD_French-PUD/fr_pud-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-PUD/7ca18ac15f248ca0a3ef26e2652cb4e75ca18dea/fr_pud-ud-test.conllu",
+        "size": 1818011,
+        "sha256": "4dfed37b83d76e77fd2e9963d0be00d723e9a010e7e2a746f8b7640c48063c10"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-PUD/7ca18ac15f248ca0a3ef26e2652cb4e75ca18dea/LICENSE.txt",
+    "license": "CC BY-SA 3.0",
+    "lemmas": "manual native",
+    "upos": "converted from manual",
+    "genre": "news wiki",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_Portuguese-PUD",
+    "revision": "7b8897dc3d2fef397eed177ab6d89bbf3e33f017",
+    "release": "2.18",
+    "language": "pt",
+    "purpose": "held-out",
+    "files": [
+      {
+        "file": "UD_Portuguese-PUD/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PUD/7b8897dc3d2fef397eed177ab6d89bbf3e33f017/LICENSE.txt",
+        "size": 19556,
+        "sha256": "b278eb53fe50b8bb7fa0d90fb8536c35fdcaa80f9d63812cb51db539555d2a89"
+      },
+      {
+        "file": "UD_Portuguese-PUD/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PUD/7b8897dc3d2fef397eed177ab6d89bbf3e33f017/README.md",
+        "size": 5517,
+        "sha256": "4a36c32fea7af4eb77e81d7cb8eed56743434226797712f1e0bd48f1454ec2a1"
+      },
+      {
+        "file": "UD_Portuguese-PUD/pt_pud-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PUD/7b8897dc3d2fef397eed177ab6d89bbf3e33f017/pt_pud-ud-test.conllu",
+        "size": 1595522,
+        "sha256": "e2bd4012a3d0e17dc7ba5d699dd17e05f57986901bb24df07bd0a271cf23178c"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PUD/7b8897dc3d2fef397eed177ab6d89bbf3e33f017/LICENSE.txt",
+    "license": "CC BY-SA 3.0",
+    "lemmas": "automatic with corrections",
+    "upos": "converted from manual",
+    "genre": "news wiki",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_English-GUM",
+    "revision": "b58e74bc22d17220c9198864c253a50a897bf27f",
+    "release": "2.18",
+    "language": "en",
+    "purpose": "held-out",
+    "files": [
+      {
+        "file": "UD_English-GUM/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-GUM/b58e74bc22d17220c9198864c253a50a897bf27f/LICENSE.txt",
+        "size": 1455,
+        "sha256": "b6310e2df084d7cf04d592a748a1449439768afe8c68d49a4248237db646915f"
+      },
+      {
+        "file": "UD_English-GUM/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-GUM/b58e74bc22d17220c9198864c253a50a897bf27f/README.md",
+        "size": 43748,
+        "sha256": "40b253668943368365fd7b246eef488f2071a18676abe4b9138a575c9b742413"
+      },
+      {
+        "file": "UD_English-GUM/en_gum-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-GUM/b58e74bc22d17220c9198864c253a50a897bf27f/en_gum-ud-test.conllu",
+        "size": 2950684,
+        "sha256": "cd96a285e7339f401f4803dd0f4f61109c51692e3ef6f9186a1f977544080b69"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-GUM/b58e74bc22d17220c9198864c253a50a897bf27f/LICENSE.txt",
+    "license": "CC BY-NC-SA 4.0",
+    "lemmas": "manual native",
+    "upos": "converted from manual",
+    "genre": "academic blog email fiction government legal news nonfiction social spoken web wiki",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_Portuguese-PetroGold",
+    "revision": "83ca567418405fdae830a3e5be55c29b6ed80a24",
+    "release": "2.18",
+    "language": "pt",
+    "purpose": "held-out",
+    "files": [
+      {
+        "file": "UD_Portuguese-PetroGold/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PetroGold/83ca567418405fdae830a3e5be55c29b6ed80a24/LICENSE.txt",
+        "size": 202,
+        "sha256": "899b1804a12ebc090b96339614eede1b64b686721b650a71430b55b5235f7f79"
+      },
+      {
+        "file": "UD_Portuguese-PetroGold/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PetroGold/83ca567418405fdae830a3e5be55c29b6ed80a24/README.md",
+        "size": 3663,
+        "sha256": "7901f133a0f88b7158944a46b2995a6c52c98f620e14ad191538db0c8c7369ed"
+      },
+      {
+        "file": "UD_Portuguese-PetroGold/pt_petrogold-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PetroGold/83ca567418405fdae830a3e5be55c29b6ed80a24/pt_petrogold-ud-test.conllu",
+        "size": 1910811,
+        "sha256": "069a43e29462ac24f876c43affcd12b519e2aa650b934f8591d67dae8a993f5d"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Portuguese-PetroGold/83ca567418405fdae830a3e5be55c29b6ed80a24/LICENSE.txt",
+    "license": "CC BY-SA 4.0",
+    "lemmas": "manual native",
+    "upos": "manual native",
+    "genre": "academic",
+    "includes_text": "yes"
+  },
+  {
+    "repository": "UniversalDependencies/UD_French-Rhapsodie",
+    "revision": "7419314a10167fd07dc46d4faedf9ab4ef027c37",
+    "release": "2.18",
+    "language": "fr",
+    "purpose": "held-out",
+    "files": [
+      {
+        "file": "UD_French-Rhapsodie/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Rhapsodie/7419314a10167fd07dc46d4faedf9ab4ef027c37/LICENSE.txt",
+        "size": 202,
+        "sha256": "899b1804a12ebc090b96339614eede1b64b686721b650a71430b55b5235f7f79"
+      },
+      {
+        "file": "UD_French-Rhapsodie/README.md",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Rhapsodie/7419314a10167fd07dc46d4faedf9ab4ef027c37/README.md",
+        "size": 2183,
+        "sha256": "1256a0d9521134736e1e9303629d698d22101b010775c9e0e6bb1d72d3d4fd1f"
+      },
+      {
+        "file": "UD_French-Rhapsodie/fr_rhapsodie-ud-test.conllu",
+        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Rhapsodie/7419314a10167fd07dc46d4faedf9ab4ef027c37/fr_rhapsodie-ud-test.conllu",
+        "size": 2086894,
+        "sha256": "ace8853a4c6c8040d94eaef2a9d46f40d414cecdf44fea8730d9beeca898ab11"
+      }
+    ],
+    "license_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_French-Rhapsodie/7419314a10167fd07dc46d4faedf9ab4ef027c37/LICENSE.txt",
+    "license": "CC BY-SA 4.0",
+    "lemmas": "converted from manual",
+    "upos": "converted with corrections",
+    "genre": "spoken",
+    "includes_text": "yes"
+  }
+]

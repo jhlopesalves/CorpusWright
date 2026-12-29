@@ -1,0 +1,22 @@
+[
+  {
+    "id": "17489",
+    "genre": "fiction",
+    "url": "https://www.gutenberg.org/cache/epub/17489/pg17489.txt",
+    "page": "https://www.gutenberg.org/ebooks/17489",
+    "sha256": "a5de514ba7b9f2e1790e7e259c4e8b7a35ae1d29e4bf9a5f8767039c58b80503",
+    "bytes": 710496,
+    "path": "french/17489.txt",
+    "licence": "Public domain original text; Project Gutenberg notices excluded."
+  },
+  {
+    "id": "13846",
+    "genre": "non-fiction",
+    "url": "https://www.gutenberg.org/cache/epub/13846/pg13846.txt",
+    "page": "https://www.gutenberg.org/ebooks/13846",
+    "sha256": "4e3c7f3329d591408dca1ebe0818cd900622dcf6d090e16240bf0bbfac07370c",
+    "bytes": 729294,
+    "path": "french/13846.txt",
+    "licence": "Public domain original text; Project Gutenberg notices excluded."
+  }
+]

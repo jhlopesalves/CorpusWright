@@ -23,3 +23,14 @@ test("Key words addresses retain names, view and word, without changing earlier 
   assert.deepEqual(parse("#carolina/words//keyWords/"+encodeURIComponent(JSON.stringify({...route.keyness,view:"invalid"}))),base);
   assert.equal(format({...route,view:"search"}),"#carolina/search//words");
 });
+
+test("Key words addresses preserve the ratio and additional rate", () => {
+  const base={id:"carolina",view:"keyness",query:"",tab:"words",keyness:{a:"A",b:"B",view:"estimates",word:"decisão"}} as const;
+  for(const rate of ["10000","100000","1000000"] as const){
+    const route={...base,keyness:{...base.keyness,ratioKind:"shrunken" as const,rate}};
+    assert.deepEqual(parse(format(route)),route);
+  }
+  assert.deepEqual(parse(format(base)),base);
+  const invalid=JSON.stringify({...base.keyness,ratioKind:"invalid",rate:"42"});
+  assert.deepEqual(parse("#carolina/keyness//words/"+encodeURIComponent(invalid)),base);
+});

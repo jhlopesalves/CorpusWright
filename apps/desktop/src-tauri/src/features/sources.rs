@@ -9,21 +9,20 @@ use corpuswright_core::preparation::cleaning::CleaningConfig;
 use corpuswright_core::project::sources::stable_project_source_id;
 use corpuswright_core::sources::cache::{
     CacheEntry, DocumentText, DocumentTextMode, ExtractionCache, document_text_for_record,
-    document_text_from_cache_entry,
+    document_text_from_cache_entry, verify_source,
 };
 use corpuswright_core::sources::pdf::PdfExtractionOptions;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-pub(crate) const PROJECT_SOURCE_TEXT_CACHE_VERSION: u32 = 1;
+pub(crate) const PROJECT_SOURCE_TEXT_CACHE_VERSION: u32 = 2;
 pub(crate) const PROJECT_SOURCE_TEXT_CACHE_DIR: &str = "source-text";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct PersistedProjectSourceText {
     version: u32,
     source_id: String,
-    size_bytes: u64,
-    modified_time_secs: Option<u64>,
+    source_sha256: String,
     pdf_options: PdfExtractionOptions,
     entry: CacheEntry,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -42,8 +41,7 @@ pub(crate) fn project_source_text_cache_matches_record(
 
     persisted.version == PROJECT_SOURCE_TEXT_CACHE_VERSION
         && persisted.source_id == source_id
-        && persisted.size_bytes == record.size_bytes
-        && persisted.modified_time_secs == modified_time_secs(&record.source_path)
+        && verify_source(&record.source_path, &persisted.source_sha256).is_ok()
         && persisted.pdf_options.text_source == expected_options.text_source
         && persisted.pdf_options.strategy == expected_options.strategy
         && persisted.pdf_options.ocr_quality == expected_options.ocr_quality
@@ -170,18 +168,6 @@ pub(crate) fn bind_preparation_project(
     Ok(())
 }
 
-pub(crate) fn modified_time_secs(path: &Path) -> Option<u64> {
-    std::fs::metadata(path)
-        .ok()
-        .and_then(|metadata| metadata.modified().ok())
-        .and_then(|modified| {
-            modified
-                .duration_since(std::time::UNIX_EPOCH)
-                .ok()
-                .map(|duration| duration.as_secs())
-        })
-}
-
 pub(crate) fn project_source_text_cache_dir(project_root: &Path) -> PathBuf {
     project_root
         .join(".corpuswright")
@@ -210,7 +196,9 @@ pub(crate) fn persist_project_source_text_cache(
     pdf_options: PdfExtractionOptions,
     entry: &CacheEntry,
     ocr_metadata: &[crate::features::pdf::service::MaterializedPageOcr],
+    source_sha256: &str,
 ) -> Result<(), String> {
+    verify_source(&record.source_path, source_sha256)?;
     let source_id = project_source_id_for_record(project_root, record);
     let cache_path = project_source_text_cache_path(project_root, &source_id);
     if let Some(parent) = cache_path.parent() {
@@ -221,8 +209,7 @@ pub(crate) fn persist_project_source_text_cache(
     let persisted = PersistedProjectSourceText {
         version: PROJECT_SOURCE_TEXT_CACHE_VERSION,
         source_id,
-        size_bytes: record.size_bytes,
-        modified_time_secs: modified_time_secs(&record.source_path),
+        source_sha256: source_sha256.to_owned(),
         pdf_options,
         entry: entry.clone(),
         ocr_metadata: ocr_metadata.to_vec(),
@@ -256,16 +243,16 @@ pub(crate) fn hydrate_project_source_text_cache(
         };
         if persisted.version != PROJECT_SOURCE_TEXT_CACHE_VERSION
             || persisted.source_id != source_id
-            || persisted.size_bytes != record.size_bytes
-            || persisted.modified_time_secs != modified_time_secs(&record.source_path)
+            || verify_source(&record.source_path, &persisted.source_sha256).is_err()
         {
             continue;
         }
 
-        cache.insert_extracted(
+        let _ = cache.insert_extracted_for_source(
             record,
             Some(persisted.pdf_options),
             &CleaningConfig::default(),
+            &persisted.source_sha256,
             persisted.entry,
         );
     }
@@ -277,6 +264,7 @@ mod tests {
     use corpuswright_core::project::sources::{
         ProjectSourceExtractionRoute, ProjectSourcePdfProfile,
     };
+    use corpuswright_core::sources::cache::source_digest;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -293,6 +281,7 @@ mod tests {
 
     fn project_pdf_record(project_root: &Path, name: &str) -> DocumentRecord {
         let path = project_root.join(name);
+        fs::write(&path, b"%PDF-1.4").unwrap();
         DocumentRecord {
             source_path: path.clone(),
             relative_path: PathBuf::from(name),
@@ -320,7 +309,15 @@ mod tests {
             page_texts: Some(vec!["Synthetic extracted text".to_string()]),
         };
 
-        persist_project_source_text_cache(&root, &record, options, &entry, &[]).unwrap();
+        persist_project_source_text_cache(
+            &root,
+            &record,
+            options,
+            &entry,
+            &[],
+            &source_digest(&record.source_path).unwrap(),
+        )
+        .unwrap();
 
         let cache = ExtractionCache::new();
         hydrate_project_source_text_cache(&root, std::slice::from_ref(&record), &cache);
@@ -329,6 +326,44 @@ mod tests {
             .unwrap();
 
         assert_eq!(hydrated.extracted_text, "Synthetic extracted text");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn source_text_cache_rejects_a_replaced_pdf_and_preserves_its_saved_text() {
+        let root = unique_temp_dir("changed-pdf-source");
+        fs::create_dir_all(&root).unwrap();
+        let record = project_pdf_record(&root, "paper.pdf");
+        let config = CleaningConfig::default();
+        let options = PdfExtractionOptions::raw_from_record_and_cleaning_config(&record, &config);
+        let entry = CacheEntry {
+            extracted_text: "old text".into(),
+            warnings: vec![],
+            page_count: Some(1),
+            page_texts: None,
+        };
+        let digest = source_digest(&record.source_path).unwrap();
+        persist_project_source_text_cache(&root, &record, options, &entry, &[], &digest).unwrap();
+        let path =
+            project_source_text_cache_path(&root, &project_source_id_for_record(&root, &record));
+        let saved = fs::read(&path).unwrap();
+        let date = fs::metadata(&record.source_path)
+            .unwrap()
+            .modified()
+            .unwrap();
+        fs::write(&record.source_path, b"%PDF-1.7").unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&record.source_path)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(date))
+            .unwrap();
+        assert!(read_project_source_text_cache(&root, &record, &config).is_none());
+        assert!(
+            persist_project_source_text_cache(&root, &record, options, &entry, &[], &digest)
+                .is_err()
+        );
+        assert_eq!(fs::read(&path).unwrap(), saved);
         let _ = fs::remove_dir_all(root);
     }
 
@@ -352,11 +387,19 @@ mod tests {
             page_count: Some(1),
             page_texts: Some(vec!["portugues".into()]),
         };
-        persist_project_source_text_cache(&root, &record, options, &original, &[]).unwrap();
+        persist_project_source_text_cache(
+            &root,
+            &record,
+            options,
+            &original,
+            &[],
+            &source_digest(&record.source_path).unwrap(),
+        )
+        .unwrap();
         let id = project_source_id_for_record(&root, &record);
         let path = project_source_text_cache_path(&root, &id);
         let before = fs::read(&path).unwrap();
-        // Reading a legacy entry does not re-extract or rewrite it.
+        // Reading an identified entry without OCR metadata does not re-extract or rewrite it.
         assert_eq!(
             read_project_source_text_cache(&root, &record, &config),
             Some(original)
@@ -387,7 +430,15 @@ mod tests {
                 confidence_millionths: 99_123_456,
             }],
         }];
-        persist_project_source_text_cache(&root, &record, options, &new_text, &provenance).unwrap();
+        persist_project_source_text_cache(
+            &root,
+            &record,
+            options,
+            &new_text,
+            &provenance,
+            &source_digest(&record.source_path).unwrap(),
+        )
+        .unwrap();
         let stored: PersistedProjectSourceText =
             serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
         assert_eq!(stored.ocr_metadata, provenance);
@@ -484,8 +535,24 @@ mod tests {
             page_texts: Some(vec!["NOTICE\nbody".into()]),
         };
         let pdf_options = PdfExtractionOptions::raw_from_record_and_cleaning_config(pdf, &config);
-        persist_project_source_text_cache(&root, pdf, pdf_options, &entry, &[]).unwrap();
-        cache.insert_extracted(pdf, Some(pdf_options), &config, entry);
+        persist_project_source_text_cache(
+            &root,
+            pdf,
+            pdf_options,
+            &entry,
+            &[],
+            &source_digest(&pdf.source_path).unwrap(),
+        )
+        .unwrap();
+        cache
+            .insert_extracted_for_source(
+                pdf,
+                Some(pdf_options),
+                &config,
+                &source_digest(&pdf.source_path).unwrap(),
+                entry,
+            )
+            .unwrap();
         let mut set = PreparationExclusionSet::default();
         for record in &records {
             let original =

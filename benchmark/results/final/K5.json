@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "area": "K5",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "3541caa",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "british-english": {
+      "groups": [
+        "meetings",
+        "non-fiction"
+      ],
+      "texts": 69,
+      "initial_keys": 1094,
+      "max_lost": 57,
+      "lost_distribution": {
+        "units": 69,
+        "median": 43.0,
+        "worst_tenth": 53.0,
+        "worst": 57.0
+      }
+    },
+    "carolina": {
+      "groups": [
+        "court",
+        "science-news"
+      ],
+      "texts": 362,
+      "initial_keys": 0,
+      "max_lost": 0,
+      "reason": "No initial keys; deletion loss is identically zero.",
+      "lost_distribution": {
+        "units": 362,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    "machado": {
+      "groups": [
+        "translations",
+        "cronicas"
+      ],
+      "texts": 27,
+      "initial_keys": 0,
+      "max_lost": 0,
+      "reason": "No initial keys; deletion loss is identically zero.",
+      "lost_distribution": {
+        "units": 27,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    }
+  }
+}

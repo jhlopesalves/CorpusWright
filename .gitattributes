@@ -12,3 +12,6 @@
 *.udpipe binary
 *.dll  binary
 *.rten binary
+
+# Generated benchmark results.
+benchmark/results/** linguist-generated=true

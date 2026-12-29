@@ -4,10 +4,10 @@ import type { KeynessResult } from "../../src/generated/KeynessResult.js";
 import type { KeynessWordResult } from "../../src/generated/KeynessWordResult.js";
 
 const result: KeynessResult = {
-  a:{texts:6,tokens:1400},b:{texts:6,tokens:900},wordsCompared:3,keyWords:3,
+  a:{texts:6,tokens:1400},b:{texts:6,tokens:900},wordsCompared:3,testAvailable:true,keyWords:3,
   rows:["garden","roads","dear"].map((word,i)=>({
     word,a:{occurrences:25+i,texts:5,dp:.25},b:{occurrences:i?4:0,texts:i?3:0,dp:i?.2:null},
-    evidence:80-i*10,adjustedP:.001,isKey:true,isStopword:false,log2Ratio:i===1?-2:3,ratio:i?2**(i===1?-2:3):null,
+    evidence:80-i*10,adjustedP:.001,isKey:true,fittedRateA:.04,fittedRateB:.02,directionDisagreement:false,isStopword:false,log2Ratio:i===1?-2:3,ratio:i?2**(i===1?-2:3):null,
     low:i?.1:null,high:i?3:null,shrunken:i===1?-1.8:2.6,shrunkenLow:-2,shrunkenHigh:4,
   })),
 };
@@ -15,14 +15,14 @@ const detail: KeynessWordResult = {
   word:"garden",a:[{id:0,title:"Reports",occurrences:5,tokens:100}],
   b:[{id:6,title:"Letters",occurrences:2,tokens:100}],
   subcorpora:[{name:"Reports",path:"reports",occurrences:5,tokens:100,texts:1,expectedOccurrences:3.5},{name:"Letters",path:"letters",occurrences:2,tokens:100,texts:1,expectedOccurrences:3.5}],
-  shuffle:{counts:[4,10,20,4],noneInA:0,allInA:0,log2Extent:4,observed:3,atLeastAsLarge:0,shuffles:2000},
+  directionInfluence:null,shuffle:{counts:[4,10,20,4],noneInA:0,allInA:0,log2Extent:4,observed:3,atLeastAsLarge:0,shuffles:2000},
 };
 async function openKeyness(size:number):Promise<void>{
   await startApplication(size);
   await openProject(project.name,twelve);
   await buildAnalysis(true,twelve);
   for(const [command,value] of Object.entries({
-    cancel_keyness_command:null,query_keyness_command:result,query_keyness_word_command:detail,
+    cancel_keyness_command:null,query_keyness_command:result,query_keyness_word_command:detail,query_keyness_previews_command:{aTexts:6,bTexts:6,rows:result.rows.map(row=>({word:row.word,a:[5],b:[2]}))},
     query_keyness_chance_command:{bands:[{rate:10,q95:2,q99:3}],keyWordsByChance:[0,0],shuffles:300},
   })){
     const mock=await browser.tauri.mock(command);await mock.mockResolvedValue(value);

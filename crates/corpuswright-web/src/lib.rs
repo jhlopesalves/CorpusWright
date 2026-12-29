@@ -87,6 +87,8 @@ pub struct Workspace {
     corpus: Option<AnalysisCorpus>,
     keyness_chance: Option<KeynessChanceWork>,
     keyness_work: Option<KeynessWork>,
+    #[cfg(feature = "benchmark")]
+    benchmark_vocabulary: Option<corpuswright_core::analysis::keyness::BenchmarkVocabulary>,
     documents: Vec<ConcordanceDocument>,
     search: ConcordanceSearchContext,
     corpus_version: Option<u64>,
@@ -124,6 +126,8 @@ impl Workspace {
             corpus: None,
             keyness_chance: None,
             keyness_work: None,
+            #[cfg(feature = "benchmark")]
+            benchmark_vocabulary: None,
             documents: Vec::new(),
             search: ConcordanceSearchContext::default(),
             corpus_version: None,
@@ -139,6 +143,24 @@ impl Workspace {
             ngrams_combined: Vec::new(),
             ngrams_group: None,
         })
+    }
+
+    /// Resolve a single benchmark text by the same source and preparation path
+    /// as a normal analysis build, without retaining unrelated documents.
+    #[cfg(feature = "benchmark")]
+    pub fn benchmark_processed_text(
+        language: &str,
+        path: &str,
+        text: String,
+        config: &CleaningConfig,
+    ) -> Result<String, String> {
+        let mut workspace = Self::new(language)?;
+        workspace.add_text(path, text)?;
+        let resolved = workspace.sources[0].resolve(config);
+        resolved
+            .text
+            .filter(|text| !text.trim().is_empty())
+            .ok_or_else(|| "The source has no usable analysis text.".to_string())
     }
 
     pub fn add_text(&mut self, path: &str, text: String) -> Result<(), String> {
@@ -313,6 +335,8 @@ impl Workspace {
             corpus: None,
             keyness_chance: None,
             keyness_work: None,
+            #[cfg(feature = "benchmark")]
+            benchmark_vocabulary: None,
             documents: Vec::new(),
             search: ConcordanceSearchContext::default(),
             corpus_version: None,
@@ -608,6 +632,10 @@ impl Workspace {
         self.ngrams_group = None;
         let overview = value(corpus.overview())?;
         self.corpus = Some(corpus);
+        #[cfg(feature = "benchmark")]
+        {
+            self.benchmark_vocabulary = None;
+        }
         Ok(overview)
     }
 
@@ -715,6 +743,51 @@ impl Workspace {
                 argument(args, "minimumFrequency")?,
             )),
             "query_document_groups_command" => value(query_document_groups(corpus)),
+            #[cfg(feature = "benchmark")]
+            "benchmark_keyness_references" => {
+                corpuswright_core::analysis::keyness::benchmark_references(
+                    corpus,
+                    &argument(args, "query")?,
+                    argument(args, "plantSeed")?,
+                    argument(args, "ratio")?,
+                    &cancellation,
+                )
+            }
+            #[cfg(feature = "benchmark")]
+            "benchmark_reference_words" => {
+                corpuswright_core::analysis::keyness::benchmark_reference_words(
+                    corpus,
+                    &argument(args, "query")?,
+                    argument(args, "plantSeed")?,
+                    argument(args, "ratio")?,
+                    &cancellation,
+                )
+            }
+            #[cfg(feature = "benchmark")]
+            "benchmark_keyness_f" => {
+                let query: corpuswright_core::analysis::keyness::KeynessQuery =
+                    argument(args, "query")?;
+                if self
+                    .benchmark_vocabulary
+                    .as_ref()
+                    .is_none_or(|v| v.token_class() != query.token_class)
+                {
+                    self.benchmark_vocabulary = Some(
+                        corpuswright_core::analysis::keyness::BenchmarkVocabulary::new(
+                            corpus,
+                            query.token_class,
+                        ),
+                    );
+                }
+                self.benchmark_vocabulary
+                    .as_ref()
+                    .expect("vocabulary prepared")
+                    .measure(
+                        &query,
+                        argument(args, "plantSeed")?,
+                        argument(args, "ratio")?,
+                    )
+            }
             "begin_keyness" => {
                 self.keyness_work = Some(KeynessWork::new(
                     corpus,
@@ -742,6 +815,11 @@ impl Workspace {
                 &cancellation,
             )?),
             "query_keyness_word_command" => value(query_keyness_word(
+                corpus,
+                &argument(args, "query")?,
+                &cancellation,
+            )?),
+            "query_keyness_previews_command" => value(query_keyness_previews(
                 corpus,
                 &argument(args, "query")?,
                 &cancellation,

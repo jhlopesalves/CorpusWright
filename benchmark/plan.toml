@@ -1,0 +1,248 @@
+schema = 1
+baseline = "8b0f42fc2afc3e085da4b76e88846d240ad160dc"
+seed = 26122026
+bootstrap_repetitions = 10000
+relative_tolerance = 1e-9
+interval_level = 0.95
+coverage_acceptance = [0.93, 0.97]
+false_family_limit = 0.02
+false_family_upper_limit = 0.03
+minimum_bootstrap_units = 10
+development = ["british-english", "machado", "carolina"]
+held_out = ["oanc", "amalgum", "us-presidents"]
+additional_direction_corpus = "brown"
+held_out_policy = "Seal draw-level baseline summaries before selecting procedures; do not use held-out results to select thresholds or variants. The corpora have previously been used for parts-of-speech intervals and direction checks."
+uncertainty = "Percentile bootstrap over whole sources, texts or sentences as specified; Wilson for simulated family-level proportions; paired bootstrap for before-after; report median, lower tenth for accuracy or upper tenth for loss, and worst unit. Draws reuse corpus texts; Wilson describes simulation, not corpus sampling."
+eligibility = "At least 20 occurrences and five texts for keyness; keep zero count texts as exposure. Undefined statistics recorded as null, not silently excluded."
+privacy = "No material or raw rows in git; sources and hashes and aggregate results only. No private files."
+
+[protocol]
+quick = "Offline synthetic exact checks and fixed-seed small simulations, less than five minutes."
+pilot = "Time approximately one hundredth of each expensive cell before full run; extrapolate per cell, not across dissimilar areas. Record hardware and actual runtime. If a full experiment is infeasible, record the smaller design and reason without changing acceptance criteria."
+simulation_draws = 1000
+synthetic_first_stage_draws = 100
+synthetic_first_stage_reason = "The 10-draw pilots for 75 generated and 60 planted cells required several minutes of comparison and indexing work. Extend each to 100 before the baseline report. The full 1000-draw budget is retained for a decision with inadequate precision; a first-stage cell cannot support an acceptance claim."
+family_draws = 3000
+initial_family_draws = 300
+family_extension_draws = 1000
+family_extension_reason = "Extend cells whose Wilson interval still includes 2% and cannot establish acceptance; retain the first 300. A further extension may be required in Part C for any proposed change."
+initial_family_reason = "Thirty draws per cell took 202.0 seconds in aggregate across development corpora. The 3000-draw design projects 5.61 hours of aggregate comparison time for K1 alone. Start with 300, retain all draws, extend unresolved cells without modifying criteria; no positive calibration claim from a wide interval."
+sizes_equal = [3, 5, 10, 20, 40]
+sizes_unequal = [2, 3, 5, 10, 20, 40]
+frequency_bands = [20, 50, 100, 200, 500, 1000]
+range_bands = [5, 10, 20, 50, 100]
+concentration_bands = [0.1, 0.25, 0.5, 0.75, 1.0]
+coverage_denominator = "Defined intervals, before selection; report withholding separately and coverage after selection separately."
+
+[experiment.T1]
+question = "How accurate is OCR on different real scanned pages and how calibrated are word confidences?"
+truth = "hand"
+materials = "100 prior pages and at least 100 new validated Wikisource pages, at least 60 distinct volumes disjoint from the first set."
+selection = "Enumerate validated, public-domain pages with page image and transcription available; record candidate frame and exclusions before viewing OCR or reading contents. Stratify by language (pt, fr, en), publication before or after 1900, known one/two-column layout; sample by seeded random order within strata, at least 60 volumes, no more than two pages per volume. If strata metadata cannot establish layout, classify layout after random draw without replacement; disclose sparse strata. No replacement for bad appearance."
+sizes = [100, 100]
+unit = "volume"
+measure = "CER, ordered WER with S/D/I, multiset recovery, accented-word recovery, historical modernisations, broken words, empty pages, column order, confidence deciles and errors below 60; 30 letter and 30 word confusions per language."
+criterion = "Measured, no pass threshold."
+
+[experiment.T2]
+question = "How does each isolated kind and degree of damage affect OCR?"
+truth = "constructed"
+materials = "30 clean digital texts, ten per language, synthetic pages."
+selection = "The first generated batch contained an empty tenth page in English and French because each blind sheet had fewer than 28 unique sentences. Before comparing damage levels, move the third sentence of the first generated page into the empty tenth page, retaining the other eight pages. Preserve the original raw rows separately and rerun both changed pages on the unchanged baseline. Portuguese is unchanged."
+unit = "source text"
+sizes = [30]
+resolution = [300, 225, 150, 100, 75]
+noise_sd = [0, 5, 10, 20, 40]
+blur_sigma = [0.0, 0.5, 1.0, 2.0, 3.0]
+rotation_degrees = [0, 1, 2, 3, 5]
+illumination_amplitude = [0, 20, 40, 60, 80]
+jpeg_quality = [100, 80, 60, 40, 20]
+font_points = [14, 12, 10, 8, 6]
+paper_grey = [255, 230, 210, 190, 170]
+measure = "Word loss and CER, first observed crossing of 5% and 10% word loss (no extrapolation); one damage at a time."
+criterion = "Measured."
+
+[experiment.T3]
+question = "Which extraction faults occur without a warning?"
+truth = "constructed"
+materials = "Generated PDF single and double column, DOCX, HTML, accepted plaintext encodings; planted ligatures, line-break hyphens, headers, footers, footnotes and page numbers."
+sizes = [30]
+unit = "source text"
+measure = "Lost characters, joined/split words, order, and warning presence."
+criterion = "Measured."
+
+[experiment.T4]
+question = "How well do cleaning and speaker-label detection recover planted artefacts?"
+truth = "constructed"
+materials = "Generated clean texts with exact and slightly varied planted headers, footers, pages, repeated paragraphs, legal notices and speaker labels; negative paragraph openings."
+sizes = [30]
+unit = "source text"
+measure = "True/false positive and missed tokens and passages; speaker labels found, missed and false."
+criterion = "Measured."
+
+[experiment.U1]
+question = "How closely do surface-token boundaries match treebank surface words?"
+truth = "hand"
+materials = "Pinned UD 2.1 test sets and independent U2 treebanks; synthetic punctuation variants; British English for hyphen sensitivity."
+unit = "text or sentence"
+measure = "Boundary precision/recall; cause-specific counts for hyphens, apostrophes, numbers, abbreviations, addresses, clitics; tokens, types and DP under one hyphen substitution."
+criterion = "Measured."
+
+[experiment.U2]
+question = "How accurate and biased are part-of-speech and lemma assignments across genres?"
+truth = "hand"
+materials = "Original UD 2.1 test sets; PUD en/fr/pt, GUM by genre, PetroGold, an independent spoken French treebank."
+unit = "text if identified, otherwise sentence"
+measure = "Raw and frozen-equivalence accuracy, per-class precision/recall/confusion matrix/net error, known vs unseen training forms, 50 frequent errors."
+criterion = "Measured."
+
+[experiment.U3]
+question = "Which contraction splits and adjacent lemmas are wrong?"
+truth = "hand"
+materials = "All contraction occurrences in U2 treebanks, stratified by form and ambiguity; training/development only for choosing rules."
+unit = "text or sentence"
+measure = "Spurious splits, missed splits, neighbouring lemma changes, total error by language."
+criterion = "Correction reduces false splits without increasing total error in any language."
+
+[experiment.U4]
+question = "How much does dominant-form lemma grouping differ from occurrence-level lemmas?"
+truth = "hand"
+materials = "Occurrence-level treebank annotations and bundled corpus annotations; distinguish human truth from agreement with automatic labels."
+unit = "text"
+measure = "Disagreement, 50 worst forms, query precision and recall."
+criterion = "If more than 2% incorrect occurrences in any corpus, propose occurrence-level search only."
+
+[experiment.M1]
+question = "Do exact descriptive measures agree with an independent formula?"
+truth = "exact"
+materials = "Generated corpora including empty, one text/type/token, uneven exposures; whole packaged corpora with identical token stream."
+sizes = [1, 2, 5, 10, 100, 1000]
+unit = "fixture or corpus"
+measure = "Frequency, range, DP/minimum/expected, Gini, TTR, MATTR, MTLD, spectrum, ranks, growth, entropy, relative rates."
+criterion = "Exact integers and relative 1e-9 otherwise, except named approximation."
+
+[experiment.M2]
+question = "Are window counts exact; how stable, chance-sensitive and responsive to planted associations are collocates?"
+truth = "exact and constructed and no unique truth"
+materials = "Generated overlapping queries with boundaries and labels, and 60 real queries per corpus in three frequency bands."
+spans = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+query_lengths = [1, 2, 3, 4]
+resamples = 1000
+unit = "text or simulation comparison"
+measure = "Exact counts and six scores; top-20 overlap, above G² 10.83 under within-text token and whole-text exchange, rank of planted associations, largest text share."
+criterion = "Exact counts and relative 1e-9 for formulae; no accuracy claim for stability."
+
+[experiment.M3]
+question = "Are sequences and associations correct and are rate and ratio intervals calibrated?"
+truth = "exact and constructed"
+materials = "Generated known rates and real split-half predictive checks."
+sizes = [2, 3, 5, 10, 20, 50, 200]
+designs = ["same", "disjoint", "partial"]
+concentration = ["even", "concentrated"]
+unit = "simulation comparison"
+measure = "Counts/MI/logDice; confidence coverage for known rates, separate predictive coverage with both sampling variances for real splits; withholding."
+criterion = "Exact formulae; coverage 93–97% in offered cells."
+
+[experiment.K1]
+question = "How often are words falsely marked and intervals exclude one under real-text relabelling?"
+truth = "constructed"
+materials = "Development and held-out corpora, draw within subcorpus, same per-corpus seed across candidates."
+unit = "comparison"
+measure = "Raw p below .05/.01/.001; any false word, false count; null ratio coverage and withheld; frequency, range, concentration and group-size strata."
+criterion = "Family error <=2%, Wilson upper <3%; defined intervals 93–97% coverage."
+
+[experiment.K2]
+question = "How sensitive is the test to misspecified text-level count distributions?"
+truth = "constructed"
+materials = "Length and count parameters estimated from development corpora; NB, lognormal-Poisson, zero-inflation, differential dispersion, length-dependent rates; define equality of pooled targets and separate fitted target."
+unit = "independent simulated comparison"
+measure = "Same as K1, by distribution and size."
+criterion = "Same as K1."
+
+[experiment.K3]
+question = "What power, false-discovery proportion and exaggeration result from planted differences?"
+truth = "constructed"
+materials = "Relabelled real texts; independently thin counts of 10% of eligible words in one randomly assigned side."
+ratios = [1.25, 1.5, 2.0, 4.0]
+unit = "comparison"
+measure = "Power, false discoveries among discoveries, wrong direction, ratio exaggeration, coverage before and after selection."
+criterion = "Report trade-offs; no hidden variant selection."
+
+[experiment.K4]
+question = "What happens when files are not independent?"
+truth = "constructed"
+materials = "Same K1 book groups, each book split into ten consecutive files; preserve book-level assignment."
+unit = "comparison of books"
+measure = "Paired false family rate, false count and coverage before/after."
+criterion = "Report."
+
+[experiment.K5]
+question = "How sensitive are discoveries to deleting a text?"
+truth = "no unique truth"
+materials = "Real subcorpus comparisons, delete each text in turn."
+unit = "comparison"
+measure = "Lost key words and sign reversals by dominant-text share."
+criterion = "Report."
+
+[experiment.K6]
+question = "How often are pooled and fitted effects in opposite directions?"
+truth = "exact"
+materials = "All pair and group-vs-rest comparisons of seven packaged corpora."
+unit = "comparison"
+measure = "Signs, distance on log scale and largest influence by removal."
+criterion = "Report every opposite sign; no directional discovery when opposite."
+
+[experiment.K7]
+question = "How do posterior shrinkage and numerical choices generalise?"
+truth = "constructed"
+materials = "Known simulated ratios and real split halves, same draws."
+em_steps = [45, 90, 360]
+pseudo_counts = [0.25, 0.5, 1.0]
+unit = "comparison"
+measure = "Log-ratio prediction RMSE, separate coverage of known ratios and predictive intervals, sensitivity of mixture."
+criterion = "Report and label approximations."
+
+[experiment.K8]
+question = "How accurate and variable are the three shuffle summaries?"
+truth = "constructed"
+materials = "Real and invented text groups with the same seeded shuffles."
+sizes = [10, 300, 1000, 2000]
+unit = "comparison"
+measure = "Pooled-band vs individual-word quantiles; 10 full-refit counts vs 1000 and exact tail totals."
+criterion = "Exact displayed totals, approximation error reported."
+
+[experiment.K9]
+question = "How much do dependent files and annotation errors affect key parts of speech?"
+truth = "constructed"
+materials = "K1/K3/K4/K5 designs with parts of speech and U2 type-specific confusion matrices."
+unit = "comparison"
+measure = "Coverage, false families, power, influence and annotation-induced false differences."
+criterion = "Same as K1 where offered."
+
+[experiment.X1]
+question = "How far do preparation errors propagate through the measures?"
+truth = "constructed"
+materials = "Clean corpora with planted errors from T1/T2/T4; both groups or one, repeated headers and duplicated texts."
+ocr_percent = [1, 2, 5, 10, 20]
+duplicate_percent = [5, 10, 25]
+unit = "comparison or source text"
+measure = "Paired shifts in tokens/types/hapax/MATTR/DP, collocate and n-gram ranks, new first-50 key words."
+criterion = "Report magnitude and uncertainty."
+
+[experiment.X2]
+question = "Do order, threads, persistence and engine change the outputs?"
+truth = "exact"
+materials = "Same corpus and settings, native and WASM, single and many threads, order permutations and repeated save/load."
+unit = "paired command output"
+measure = "Exact count equality, largest numerical discrepancy."
+criterion = "Desktop/browser equal within exact-measure tolerance."
+
+[experiment.X3]
+question = "What is the cost of running these operations?"
+truth = "exact"
+materials = "Controlled generated corpora; miniatures and pointer interaction at typical and stress sizes."
+sizes = [1000000, 5000000, 20000000, 50000000]
+compared_types = 100000
+unit = "run"
+measure = "Wall time, peak RSS, shuffle allocations, miniatures and pointer latency; hardware and versions."
+criterion = "Report measured cost; no extrapolated value represented as measured."

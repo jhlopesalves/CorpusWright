@@ -1,0 +1,346 @@
+{
+  "schema": 1,
+  "area": "K7",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "3541caa",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "real_halves": {
+      "british-english": {
+        "draws": 8,
+        "words": 10442,
+        "withheld": 1739,
+        "observed_rmse": {
+          "units": 8,
+          "median": 1.3084257901982306,
+          "worst_tenth": 1.3985578748533647,
+          "worst": 1.4114321786588193
+        },
+        "shrunken_rmse": {
+          "units": 8,
+          "median": 1.2959883994703638,
+          "worst_tenth": 1.4009973114822452,
+          "worst": 1.4626222711049708
+        },
+        "other_half_inside_parameter_interval": 8147
+      },
+      "carolina": {
+        "draws": 8,
+        "words": 10833,
+        "withheld": 1756,
+        "observed_rmse": {
+          "units": 8,
+          "median": 1.2796606050756099,
+          "worst_tenth": 1.3422667819706773,
+          "worst": 1.3799993607439625
+        },
+        "shrunken_rmse": {
+          "units": 8,
+          "median": 1.300267821004285,
+          "worst_tenth": 1.3826931087006111,
+          "worst": 1.3876968037180595
+        },
+        "other_half_inside_parameter_interval": 8617
+      },
+      "machado": {
+        "draws": 8,
+        "words": 6629,
+        "withheld": 3532,
+        "observed_rmse": {
+          "units": 5,
+          "median": 1.284483859667677,
+          "worst_tenth": 1.3548570807464242,
+          "worst": 1.3905943328583927
+        },
+        "shrunken_rmse": {
+          "units": 5,
+          "median": 1.2365927426903955,
+          "worst_tenth": 1.3249922321133685,
+          "worst": 1.370107619867114
+        },
+        "other_half_inside_parameter_interval": 4356
+      }
+    },
+    "simulated_truth": {
+      "british-english": [
+        {
+          "size": 3,
+          "draws": 30,
+          "accepted": 24,
+          "coverage": null,
+          "withheld": 68,
+          "defined": 0,
+          "rmse": null
+        },
+        {
+          "size": 5,
+          "draws": 30,
+          "accepted": 29,
+          "coverage": [
+            0.9115646258503401,
+            [
+              0.8620689655172413,
+              0.950920245398773
+            ]
+          ],
+          "withheld": 5,
+          "defined": 147,
+          "rmse": {
+            "units": 29,
+            "median": 0.4675832123169675,
+            "worst_tenth": 1.0766120698954484,
+            "worst": 1.852350827415013
+          }
+        },
+        {
+          "size": 10,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9232673267326733,
+            [
+              0.8973684210526316,
+              0.9466357308584686
+            ]
+          ],
+          "withheld": 19,
+          "defined": 404,
+          "rmse": {
+            "units": 30,
+            "median": 0.3877049879670984,
+            "worst_tenth": 0.6813608360224083,
+            "worst": 1.3979108865644039
+          }
+        },
+        {
+          "size": 20,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9227985524728589,
+            [
+              0.903571121043136,
+              0.9402040772674988
+            ]
+          ],
+          "withheld": 42,
+          "defined": 829,
+          "rmse": {
+            "units": 30,
+            "median": 0.38733081075180836,
+            "worst_tenth": 0.5155937524453282,
+            "worst": 0.5841540988308738
+          }
+        },
+        {
+          "size": 40,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9297200714711138,
+            [
+              0.9170642300314501,
+              0.9413410746584021
+            ]
+          ],
+          "withheld": 47,
+          "defined": 1679,
+          "rmse": {
+            "units": 30,
+            "median": 0.40287276729644245,
+            "worst_tenth": 0.5232630380083273,
+            "worst": 0.6109747208123306
+          }
+        }
+      ],
+      "carolina": [
+        {
+          "size": 3,
+          "draws": 30,
+          "accepted": 10,
+          "coverage": null,
+          "withheld": 12,
+          "defined": 0,
+          "rmse": null
+        },
+        {
+          "size": 5,
+          "draws": 30,
+          "accepted": 22,
+          "coverage": [
+            0.9210526315789473,
+            [
+              0.8235294117647058,
+              1.0
+            ]
+          ],
+          "withheld": 4,
+          "defined": 38,
+          "rmse": {
+            "units": 20,
+            "median": 0.03064225951123556,
+            "worst_tenth": 0.7672136379248007,
+            "worst": 1.191564155149978
+          }
+        },
+        {
+          "size": 10,
+          "draws": 30,
+          "accepted": 26,
+          "coverage": [
+            0.9166666666666666,
+            [
+              0.8659762383706312,
+              0.9607906799083269
+            ]
+          ],
+          "withheld": 6,
+          "defined": 96,
+          "rmse": {
+            "units": 26,
+            "median": 0.36073433818211686,
+            "worst_tenth": 1.1473719491359349,
+            "worst": 2.027388963518467
+          }
+        },
+        {
+          "size": 20,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9264705882352942,
+            [
+              0.8929886213577855,
+              0.9581881533101045
+            ]
+          ],
+          "withheld": 14,
+          "defined": 272,
+          "rmse": {
+            "units": 30,
+            "median": 0.30004221123022756,
+            "worst_tenth": 0.719229861425861,
+            "worst": 0.9726786836999368
+          }
+        },
+        {
+          "size": 40,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9362017804154302,
+            [
+              0.915900450208745,
+              0.9549305616306534
+            ]
+          ],
+          "withheld": 31,
+          "defined": 674,
+          "rmse": {
+            "units": 30,
+            "median": 0.37529839240577223,
+            "worst_tenth": 0.6480768929747097,
+            "worst": 0.712312779685016
+          }
+        }
+      ],
+      "machado": [
+        {
+          "size": 3,
+          "draws": 30,
+          "accepted": 28,
+          "coverage": null,
+          "withheld": 122,
+          "defined": 0,
+          "rmse": null
+        },
+        {
+          "size": 5,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.90234375,
+            [
+              0.8647487917183724,
+              0.9346938775510204
+            ]
+          ],
+          "withheld": 14,
+          "defined": 256,
+          "rmse": {
+            "units": 30,
+            "median": 0.33865421483720526,
+            "worst_tenth": 0.6833392493755074,
+            "worst": 0.8842995246204426
+          }
+        },
+        {
+          "size": 10,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9316770186335404,
+            [
+              0.9163987138263665,
+              0.9456001673640168
+            ]
+          ],
+          "withheld": 20,
+          "defined": 644,
+          "rmse": {
+            "units": 30,
+            "median": 0.4200610977961141,
+            "worst_tenth": 0.7324852069794708,
+            "worst": 1.037953037506068
+          }
+        },
+        {
+          "size": 20,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9446467589220685,
+            [
+              0.9317432269569621,
+              0.9557973049991858
+            ]
+          ],
+          "withheld": 39,
+          "defined": 1373,
+          "rmse": {
+            "units": 30,
+            "median": 0.3549659332044016,
+            "worst_tenth": 0.45971848333505777,
+            "worst": 0.5485411594956491
+          }
+        },
+        {
+          "size": 40,
+          "draws": 30,
+          "accepted": 30,
+          "coverage": [
+            0.9418416801292407,
+            [
+              0.9285987502101664,
+              0.9538464765100672
+            ]
+          ],
+          "withheld": 29,
+          "defined": 2476,
+          "rmse": {
+            "units": 30,
+            "median": 0.3362324091941805,
+            "worst_tenth": 0.43294822957036166,
+            "worst": 0.6223527714502761
+          }
+        }
+      ]
+    }
+  }
+}

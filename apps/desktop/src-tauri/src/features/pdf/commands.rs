@@ -22,11 +22,11 @@ use tauri::{Emitter, Window};
 
 use super::service::{
     apply_cleaning_to_page_range, canonical_or_original, extraction_reason_codes_for_warnings,
-    materialize_pdf_record, pdf_intake_cancelled_message, pdf_page_range_cache_key,
-    project_pdf_extraction_failure_reason, project_pdf_preparation_batch_label,
-    project_pdf_preparation_plan, record_with_preparation_profile, selected_record_by_path,
+    materialize_pdf_record, pdf_intake_cancelled_message, project_pdf_extraction_failure_reason,
+    project_pdf_preparation_batch_label, project_pdf_preparation_plan,
+    record_with_preparation_profile, selected_record_by_path,
 };
-use super::state::{PdfIntakeState, PdfPageRangeCache};
+use super::state::{PdfIntakeState, PdfPageRangeCache, PdfPageRangeCacheKey};
 
 #[tauri::command(async)]
 pub(crate) fn audit_pdf_files_command(paths: Vec<String>) -> Result<Vec<PdfAuditResult>, String> {
@@ -214,7 +214,7 @@ pub(crate) fn prepare_project_pdf_sources_command(
                     engine.as_ref(),
                 )
             })();
-            let (entry, ocr_metadata) = match preparation {
+            let (entry, ocr_metadata, source_sha256) = match preparation {
                 Ok(entry) => entry,
                 Err(error) => {
                     if cancellation.is_cancelled() {
@@ -251,6 +251,7 @@ pub(crate) fn prepare_project_pdf_sources_command(
                 pdf_options,
                 &entry,
                 &ocr_metadata,
+                &source_sha256,
             )?;
             update_project_source_extraction_results(
                 &project_root,
@@ -416,15 +417,21 @@ pub(crate) fn extract_pdf_page_range_command(
     } else {
         None
     };
-    let mut key = pdf_page_range_cache_key(
-        record,
+    let bytes = std::fs::read(&record.source_path)
+        .map_err(|error| format!("Failed to read PDF: {error}"))?;
+    let digest = corpuswright_core::support::hash::sha256_hex(&bytes);
+    let mut key = PdfPageRangeCacheKey {
+        source_path: record.source_path.clone(),
+        source_sha256: digest.clone(),
         start_page_index,
         page_count,
         max_chars_per_page,
-        pdf_text_source,
+        text_source: pdf_text_source,
         ocr_quality,
-        &extraction_config,
-    );
+        cleaning_config_json: serde_json::to_string(&extraction_config)
+            .unwrap_or_else(|_| format!("{extraction_config:?}")),
+        ocr_model_identity: None,
+    };
 
     if let Some(engine) = &engine {
         key.ocr_model_identity =
@@ -434,8 +441,6 @@ pub(crate) fn extract_pdf_page_range_command(
         return Ok(result);
     }
 
-    let bytes = std::fs::read(&record.source_path)
-        .map_err(|error| format!("Failed to read PDF: {error}"))?;
     let options = PdfExtractionOptions::from_cleaning_config(&extraction_config);
     let mut result = if let Some(engine) = &engine {
         use corpuswright_core::sources::pdf::{
@@ -496,6 +501,7 @@ pub(crate) fn extract_pdf_page_range_command(
     };
 
     apply_cleaning_to_page_range(&mut result, &extraction_config, max_chars_per_page);
+    corpuswright_core::sources::cache::verify_source(&record.source_path, &digest)?;
     page_cache.insert(key, result.clone());
     Ok(result)
 }

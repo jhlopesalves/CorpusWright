@@ -619,6 +619,7 @@ fn some_path_hash_unchanged() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn some_path_cache_still_ready() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -781,6 +782,7 @@ fn manifest_builder_rejects_too_long_document_language_input() {
     ));
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_build_is_deterministic() {
     let temp_dir1 = tempfile::tempdir().unwrap();

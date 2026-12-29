@@ -281,6 +281,7 @@ fn write_cache_envelope(
     .unwrap();
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_unchanged_corpus_uses_fast_path() {
     let cache_dir = tempfile::tempdir().unwrap();
@@ -305,6 +306,7 @@ fn annotation_cache_salvage_unchanged_corpus_uses_fast_path() {
     assert!(second_loaded.is_empty());
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_added_documents_matches_full_rebuild() {
     let salvage_dir = tempfile::tempdir().unwrap();
@@ -329,6 +331,7 @@ fn annotation_cache_salvage_added_documents_matches_full_rebuild() {
     assert_eq!(salvaged.layer, full.layer);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_removed_documents_matches_full_rebuild() {
     let salvage_dir = tempfile::tempdir().unwrap();
@@ -353,6 +356,7 @@ fn annotation_cache_salvage_removed_documents_matches_full_rebuild() {
     assert_eq!(salvaged.layer, full.layer);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_modified_document_reannotates_only_misses() {
     let salvage_dir = tempfile::tempdir().unwrap();
@@ -380,6 +384,7 @@ fn annotation_cache_salvage_modified_document_reannotates_only_misses() {
     assert_eq!(salvaged.layer, full.layer);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_progress_credits_reused_tokens_immediately() {
     let salvage_dir = tempfile::tempdir().unwrap();
@@ -454,6 +459,7 @@ fn annotation_cache_salvage_progress_credits_reused_tokens_immediately() {
     assert_eq!(first_annotating.tokens_total, total_tokens);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_renamed_document_reuses() {
     let salvage_dir = tempfile::tempdir().unwrap();
@@ -479,6 +485,7 @@ fn annotation_cache_salvage_renamed_document_reuses() {
     assert_eq!(salvaged.layer.documents[0].relative_path, "new-name.txt");
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_model_change_invalidates_language() {
     let salvage_dir = tempfile::tempdir().unwrap();
@@ -520,6 +527,7 @@ fn annotation_cache_salvage_model_change_invalidates_language() {
     assert_eq!(salvaged.layer, full.layer);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_salvage_rejects_pipeline_version_mismatch() {
     let salvage_dir = tempfile::tempdir().unwrap();
@@ -545,6 +553,7 @@ fn annotation_cache_salvage_rejects_pipeline_version_mismatch() {
     assert_eq!(loaded.len(), texts.len());
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_round_trips_ready_with_project_language() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -623,6 +632,7 @@ fn annotation_input_language_overrides_use_original_record_indices() {
     assert_eq!(inputs[1].language, "fr");
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_parallel_build_matches_serial_reference() {
     let texts = [("b.txt", "Dogs run quickly"), ("a.txt", "Cats chase mice")];
@@ -636,6 +646,7 @@ fn annotation_parallel_build_matches_serial_reference() {
     assert_eq!(parallel, serial);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_chunk_parallel_matches_serial_for_skewed_documents() {
     let whale = repeated_word_text(
@@ -668,6 +679,7 @@ fn annotation_chunk_parallel_matches_serial_for_skewed_documents() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_chunk_parallel_multi_wave_matches_serial_reference() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -715,6 +727,7 @@ fn annotation_chunk_parallel_multi_wave_matches_serial_reference() {
     });
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_chunk_parallel_many_small_documents_matches_serial_reference() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -774,6 +787,7 @@ fn annotation_chunk_parallel_many_small_documents_matches_serial_reference() {
     });
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_chunk_parallel_model_loads_are_bounded_per_worker() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -830,6 +844,7 @@ fn annotation_chunk_parallel_model_loads_are_bounded_per_worker() {
     });
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_segment_waves_oversized_document_matches_serial_reference() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -866,6 +881,7 @@ fn annotation_segment_waves_oversized_document_matches_serial_reference() {
     });
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_segment_waves_mixed_corpus_matches_serial_reference() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -907,6 +923,7 @@ fn annotation_segment_waves_mixed_corpus_matches_serial_reference() {
     });
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_segment_waves_single_giant_chunk_is_own_segment() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -946,6 +963,7 @@ fn annotation_segment_waves_single_giant_chunk_is_own_segment() {
     });
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_segment_waves_under_budget_waves_use_existing_path() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -986,6 +1004,7 @@ fn annotation_segment_waves_under_budget_waves_use_existing_path() {
     });
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_segment_waves_cancellation_between_segments() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -1059,6 +1078,7 @@ fn annotation_segment_token_credit_is_monotonic_and_exact() {
     assert_eq!(proportional_segment_token_credit(10, 0, 0, 0), 0);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_chunk_parallel_completes_single_whale_document() {
     let whale = repeated_word_text(
@@ -1085,6 +1105,7 @@ fn annotation_chunk_parallel_completes_single_whale_document() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_chunk_parallel_preserves_punctuation_only_and_empty_documents() {
     let punctuation_texts = [("punctuation.txt", "!?...")];
@@ -1158,6 +1179,7 @@ fn annotation_model_preflight_honours_cancel_before_loading_model() {
     assert_eq!(timing.model_load_attempts.load(AtomicOrdering::Relaxed), 0);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_chunk_parallel_progress_counts_each_document_once() {
     let texts = [
@@ -1419,6 +1441,7 @@ fn annotation_projection_allows_punctuation_only_documents() {
     assert!(projected.is_empty());
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_layer_keeps_punctuation_out_of_counts_and_lemmas() {
     let texts = [("multi.txt", "Hello, world! Dogs run. \"Cats?\"")];
@@ -1460,6 +1483,7 @@ fn annotation_layer_keeps_punctuation_out_of_counts_and_lemmas() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_layer_allows_punctuation_only_documents() {
     let texts = [("punctuation.txt", "!?...")];
@@ -1472,6 +1496,7 @@ fn annotation_layer_allows_punctuation_only_documents() {
     assert!(layer.lemma_table.is_empty());
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_layer_completes_document_larger_than_sentence_cap() {
     let text = std::iter::repeat_n(
@@ -1501,6 +1526,7 @@ fn annotation_layer_completes_document_larger_than_sentence_cap() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_layer_happy_path_populates_lemma_upos_and_surface_ids() {
     let texts = [("english.txt", "Dogs run")];
@@ -1574,6 +1600,7 @@ fn test_annotation_cache_seam_missing_cache() {
     assert!(corpus.documents.iter().all(|doc| !doc.annotation_available));
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_cache_seam_stale_cache() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -1716,6 +1743,7 @@ fn test_annotation_cache_seam_invalid_cache() {
     assert!(!corpus.overview().annotation_available);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_cache_seam_valid_cache() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -1815,6 +1843,7 @@ fn test_annotation_cache_seam_valid_cache() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_cache_seam_validation_reject_bad_layer_docs() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -1893,6 +1922,7 @@ fn test_annotation_cache_seam_validation_reject_bad_layer_docs() {
     assert!(!corpus2.overview().annotation_available);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_cache_seam_validation_reject_bad_ids() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -1971,6 +2001,7 @@ fn test_annotation_cache_seam_validation_reject_bad_ids() {
     assert!(!corpus2.overview().annotation_available);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_cache_seam_tokenisation_threading() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2058,6 +2089,7 @@ fn test_annotation_cache_seam_tokenisation_threading() {
     assert!(!corpus_default.overview().annotation_available);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_cache_seam_mixed_en_pt() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2189,6 +2221,7 @@ fn test_annotation_cache_seam_unsupported_language_preflight() {
     assert!(!corpus_built.overview().annotation_available);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_explicit_build_writes_ready_cache() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2243,6 +2276,7 @@ fn test_explicit_build_writes_ready_cache() {
     ));
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_fresh_analysis_attaches_after_explicit_build() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2278,6 +2312,7 @@ fn test_fresh_analysis_attaches_after_explicit_build() {
     assert!(corpus_cached.overview().annotation_available);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_persisted_manifest_matches_reader() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2331,6 +2366,7 @@ fn test_persisted_manifest_matches_reader() {
     assert_eq!(envelope.manifest, manifest);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_timing_does_not_change_cache_output() {
     struct TimingReset;
@@ -2382,6 +2418,7 @@ fn test_annotation_timing_does_not_change_cache_output() {
     assert_eq!(untimed, timed);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_reused_surface_corpus_skips_rebuild_and_matches_rebuild_output() {
     let records = vec![record("doc.txt")];
@@ -2596,6 +2633,7 @@ fn test_reusable_surface_corpus_gate_rejects_identity_mismatches() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_rejected_surface_corpus_reuse_falls_back_to_rebuild() {
     let records = vec![record("doc.txt")];
@@ -2646,6 +2684,7 @@ fn test_rejected_surface_corpus_reuse_falls_back_to_rebuild() {
     )));
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_ready_cache_skips_rebuild() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2700,6 +2739,7 @@ fn test_ready_cache_skips_rebuild() {
     assert_eq!(mtime1, mtime2);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_annotation_cache_build_reports_phase_progress() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2789,6 +2829,7 @@ fn test_annotation_cache_build_reports_phase_progress() {
     assert_eq!(annotating_tokens_done.last(), Some(&completed.tokens_total));
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_build_emits_loading_model_heartbeat_before_annotation() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2835,6 +2876,7 @@ fn annotation_cache_build_emits_loading_model_heartbeat_before_annotation() {
     );
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn annotation_cache_progress_handles_zero_token_documents() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2869,6 +2911,7 @@ fn annotation_cache_progress_handles_zero_token_documents() {
     assert_eq!(completed.tokens_total, 0);
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_stale_or_invalid_replaced_after_full_build() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -2947,6 +2990,7 @@ fn test_unsupported_language_writes_no_partial_cache() {
     assert!(!cache_file.exists());
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_unsupported_language_does_not_overwrite_existing_cache() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -3051,6 +3095,7 @@ fn test_cancelled_build_writes_no_final_cache() {
     assert!(!cache_file.exists());
 }
 
+#[cfg(feature = "native-annotation")]
 #[test]
 fn test_mixed_en_pt_round_trips_explicit() {
     let temp_dir = tempfile::tempdir().unwrap();

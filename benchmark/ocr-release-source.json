@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "url": "https://github.com/jhlopesalves/CorpusWright/releases/download/v0.1.0-beta.4/CorpusWright_0.1.0-beta.4_amd64.deb",
+  "bytes": 80207716,
+  "sha256": "ae598b611e850488aad78217aa09f0517e8c8b33111188a5b4700d1c33d62bbf",
+  "path": "release/linux.deb",
+  "engine": "Tesseract 5.5.6",
+  "leptonica": "1.87.0"
+}

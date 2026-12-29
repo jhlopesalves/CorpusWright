@@ -1044,6 +1044,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "native-extraction")]
     #[test]
     fn exhaustive_pdf_preview_is_not_limited_to_five_thousand_characters() {
         let dir = tempdir().unwrap();

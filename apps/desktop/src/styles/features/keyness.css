@@ -60,6 +60,8 @@ body:has(#keyness-view:not(.hidden)) #scope-anchor { display: none; }
 .keyness .corpus-plot .key-shuffle { fill-opacity: .45; }
 .keyness .corpus-plot .key-interval.a, .keyness .corpus-plot .key-observed.a { stroke: var(--key-a); }
 .keyness .corpus-plot .key-interval.b, .keyness .corpus-plot .key-observed.b { stroke: var(--key-b); }
+.keyness .corpus-plot .key-interval.neutral { stroke: var(--key-neutral); }
+.keyness .corpus-plot .mark-word[data-direction-disagreement] { fill: none; stroke: var(--key-neutral); stroke-width: 1; }
 .keyness .corpus-plot .key-observed { stroke-width: 2.5; }
 .keyness .corpus-plot .key-name {
   fill: var(--cw-corpus-ink);

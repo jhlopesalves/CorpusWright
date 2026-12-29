@@ -3,9 +3,9 @@ use super::state::AnalysisState;
 use crate::runtime::sync::lock_recover;
 use corpuswright_core::analysis::{
     KeynessChanceResult, KeynessPartQuery, KeynessPartResult, KeynessPartsQuery,
-    KeynessPartsResult, KeynessQuery, KeynessResult, KeynessWordQuery, KeynessWordResult,
-    query_keyness, query_keyness_chance, query_keyness_part, query_keyness_parts,
-    query_keyness_word,
+    KeynessPartsResult, KeynessPreviewsQuery, KeynessPreviewsResult, KeynessQuery, KeynessResult,
+    KeynessWordQuery, KeynessWordResult, query_keyness, query_keyness_chance, query_keyness_part,
+    query_keyness_parts, query_keyness_previews, query_keyness_word,
 };
 use corpuswright_core::{CancellationToken, CleaningConfig};
 use std::sync::Mutex;
@@ -15,6 +15,7 @@ pub(crate) struct KeynessState {
     comparison: Mutex<CancellationToken>,
     chance: Mutex<CancellationToken>,
     word: Mutex<CancellationToken>,
+    previews: Mutex<CancellationToken>,
 }
 
 fn begin(slot: &Mutex<CancellationToken>) -> CancellationToken {
@@ -26,7 +27,7 @@ fn begin(slot: &Mutex<CancellationToken>) -> CancellationToken {
 
 impl KeynessState {
     fn cancel(&self) {
-        for slot in [&self.comparison, &self.chance, &self.word] {
+        for slot in [&self.comparison, &self.chance, &self.word, &self.previews] {
             lock_recover(slot, "keyness request").cancel();
         }
     }
@@ -78,6 +79,20 @@ pub(crate) async fn query_keyness_word_command(
     tauri::async_runtime::spawn_blocking(move || query_keyness_word(&corpus, &query, &cancel))
         .await
         .map_err(|error| format!("Key word query failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn query_keyness_previews_command(
+    query: KeynessPreviewsQuery,
+    cleaning_config: CleaningConfig,
+    analysis: tauri::State<'_, AnalysisState>,
+    state: tauri::State<'_, KeynessState>,
+) -> Result<KeynessPreviewsResult, String> {
+    let cancel = begin(&state.previews);
+    let corpus = analysis.corpus(&cleaning_config)?;
+    tauri::async_runtime::spawn_blocking(move || query_keyness_previews(&corpus, &query, &cancel))
+        .await
+        .map_err(|error| format!("Key word previews failed: {error}"))?
 }
 
 #[tauri::command]

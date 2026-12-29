@@ -1,0 +1,643 @@
+{
+  "schema": 1,
+  "area": "M1",
+  "commit": "ba82ed914d869eb941a7e9c6e15c42cf4e26f21d",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "core_commit": "8b0f42fc2afc3e085da4b76e88846d240ad160dc",
+  "material_manifests_sha256": {
+    "sources.json": "27d75e299a107517f0f2c6b6c2d016c6e178be9554d1fa8d4db0b6c7bf647f37",
+    "treebank-sources.json": "7199b942896d4c26c57bb1e9e93124603ed48b0a42f3e62b9a9218cb567d89c1",
+    "scan-sources.json": "47ab3b776e4fe2b7fdbff8cb859e85b1eca62350d3ca78db88489d06d824dfdb",
+    "heldout-scan-sources.json": "95a579851ba8bf5254ddf780119085c45fbb35ce52b1ee01d5666f80a9e6df7f",
+    "ocr-release-source.json": "7e471030ff613d1fa8a78f4a635f80a1c6114569439013849cfc9097cba57913",
+    "french-sources.json": "c0994d4231d08842ccc3f063c494f2a1595e58e2e98d3636bb666f3fce0bd699"
+  },
+  "truth": "exact",
+  "unit": "fixture or corpus",
+  "result": {
+    "synthetic": {
+      "cases": [
+        {
+          "fixture": 0,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": null,
+              "expected": -0.0,
+              "equal": false
+            },
+            {
+              "measure": "growth 1",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "a frequency",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "a range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "a DP",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "a relative rate",
+              "actual": 1000000.0,
+              "expected": 1000000.0,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 1,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 4,
+              "expected": 4,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 0,
+              "expected": 0,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.25,
+              "expected": 0.25,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 1.5,
+              "expected": 1.5,
+              "equal": true
+            },
+            {
+              "measure": "growth 2",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.25,
+              "expected": 0.25,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.25,
+              "expected": 0.25,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 2,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": null,
+              "expected": null,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 3,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 240,
+              "expected": 240,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 2,
+              "expected": 2,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 0,
+              "expected": 0,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.0,
+              "expected": 0.0,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 1.0,
+              "expected": 1.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 2",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": 0.010000000000000002,
+              "expected": 0.01,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": 2.0,
+              "expected": 2.0,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 120,
+              "expected": 120,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.5,
+              "expected": 0.5,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 120,
+              "expected": 120,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 1,
+              "expected": 1,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.5,
+              "expected": 0.5,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 500000.0,
+              "expected": 500000.0,
+              "equal": true
+            }
+          ]
+        },
+        {
+          "fixture": 4,
+          "checks": [
+            {
+              "measure": "tokens",
+              "actual": 710,
+              "expected": 710,
+              "equal": true
+            },
+            {
+              "measure": "types",
+              "actual": 4,
+              "expected": 4,
+              "equal": true
+            },
+            {
+              "measure": "hapax",
+              "actual": 0,
+              "expected": 0,
+              "equal": true
+            },
+            {
+              "measure": "gini",
+              "actual": 0.005633802816901401,
+              "expected": 0.005633802816901409,
+              "equal": true
+            },
+            {
+              "measure": "entropy",
+              "actual": 1.9933235093048869,
+              "expected": 1.993323509304887,
+              "equal": true
+            },
+            {
+              "measure": "growth 1",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 2",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 3",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 4",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "growth 5",
+              "actual": 4.0,
+              "expected": 4.0,
+              "equal": true
+            },
+            {
+              "measure": "mattrMedian",
+              "actual": 0.04000000000000002,
+              "expected": 0.04,
+              "equal": true
+            },
+            {
+              "measure": "mtldMedian",
+              "actual": 3.7920997920997923,
+              "expected": 3.7920997920997923,
+              "equal": true
+            },
+            {
+              "measure": "alpha frequency",
+              "actual": 204,
+              "expected": 204,
+              "equal": true
+            },
+            {
+              "measure": "alpha range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "alpha DP",
+              "actual": 0.041176470588235314,
+              "expected": 0.041176470588235314,
+              "equal": true
+            },
+            {
+              "measure": "alpha relative rate",
+              "actual": 287323.94366197183,
+              "expected": 287323.94366197183,
+              "equal": true
+            },
+            {
+              "measure": "gamma frequency",
+              "actual": 179,
+              "expected": 179,
+              "equal": true
+            },
+            {
+              "measure": "gamma range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "gamma DP",
+              "actual": 0.0759776536312849,
+              "expected": 0.0759776536312849,
+              "equal": true
+            },
+            {
+              "measure": "gamma relative rate",
+              "actual": 252112.67605633804,
+              "expected": 252112.67605633804,
+              "equal": true
+            },
+            {
+              "measure": "delta frequency",
+              "actual": 170,
+              "expected": 170,
+              "equal": true
+            },
+            {
+              "measure": "delta range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "delta DP",
+              "actual": 0.03811101905550955,
+              "expected": 0.03811101905550955,
+              "equal": true
+            },
+            {
+              "measure": "delta relative rate",
+              "actual": 239436.61971830984,
+              "expected": 239436.61971830987,
+              "equal": true
+            },
+            {
+              "measure": "beta frequency",
+              "actual": 157,
+              "expected": 157,
+              "equal": true
+            },
+            {
+              "measure": "beta range",
+              "actual": 5,
+              "expected": 5,
+              "equal": true
+            },
+            {
+              "measure": "beta DP",
+              "actual": 0.03835112586346104,
+              "expected": 0.03835112586346104,
+              "equal": true
+            },
+            {
+              "measure": "beta relative rate",
+              "actual": 221126.7605633803,
+              "expected": 221126.7605633803,
+              "equal": true
+            }
+          ]
+        }
+      ],
+      "failures": 1,
+      "checks": 90
+    },
+    "whole_corpus": {
+      "british-english-dispersion": {
+        "corpus": "british-english",
+        "checked": 1730,
+        "max_absolute": 2.4380844565463633e-12,
+        "max_relative": 6.105618629452716e-11,
+        "errors": []
+      },
+      "british-english": {
+        "corpus": "british-english",
+        "source_sha256": "36531f41216332783956c3e541d0489e5f43282090988e3c628ba2a9dfe1c2d3",
+        "checks": 226174,
+        "failures": 0,
+        "examples": [],
+        "unit_count": 522
+      },
+      "carolina-dispersion": {
+        "corpus": "carolina",
+        "checked": 1542,
+        "max_absolute": 2.7448598949320058e-12,
+        "max_relative": 3.6155267249444556e-11,
+        "errors": []
+      },
+      "carolina": {
+        "corpus": "carolina",
+        "source_sha256": "8b575b0985f4b2103f0771c6bba84b21fb74805c1352409f5eb9077807d12ff3",
+        "checks": 317446,
+        "failures": 0,
+        "examples": [],
+        "unit_count": 1113
+      },
+      "machado-dispersion": {
+        "corpus": "machado",
+        "checked": 1806,
+        "max_absolute": 2.300049040115937e-12,
+        "max_relative": 1.279667735237088e-10,
+        "errors": []
+      },
+      "machado": {
+        "corpus": "machado",
+        "source_sha256": "e2a1fe2ea68ab7e1f67f0cd749b41550206e57c8f33acadbe193c68ec422d969",
+        "checks": 313256,
+        "failures": 0,
+        "examples": [],
+        "unit_count": 246
+      }
+    }
+  }
+}

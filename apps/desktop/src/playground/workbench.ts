@@ -63,6 +63,11 @@ const config = createDefaultCleaningConfig();
 const choice = new TextChoice();
 const state = () => ({overview:corpus,config,stale:false,building,progress:null,notice});
 const build = () => ({config, corpusVersion:1, language, ask:<T>(question:()=>Promise<T>)=>question()});
+function corpusFailureMessage(error: unknown): string {
+  return String(error).replace(/^Error: /,"")==="Corpus counts differ from its catalogue."
+    ? "The corpus was downloaded, but its counts differ from the catalogue. The catalogue needs updating."
+    : "The corpus could not be downloaded. Try again";
+}
 function post(message: unknown) { window.parent.postMessage(message, location.origin); }
 function locationChanged(next: Route, replace=false, silent=false) {
   route = {...next,group:next.view==="ngrams"?next.group:undefined,
@@ -247,12 +252,12 @@ async function loadGroup(target:CorpusGroup,retry=false) {
     group=target;groupLoading=undefined;ngramsRun++;leaveCover();
     dom.statusBar.textContent=`${groupTitle(target)}: ${candidates.reduce((sum,c)=>sum+c.analysis.tokens,0).toLocaleString("en-GB")} tokens`;
     ngramsScreen.setQuery(route.query,ngramsTab(route.tab));render();
-  }catch{
+  }catch(error){
     if(!current())return;
     await clearGroup();
     if(route.view!=="ngrams"||route.group!==target)return;
     locationChanged({...route,group:undefined});
-    dom.statusBar.textContent="The corpora could not be downloaded. Try again.";
+    dom.statusBar.textContent=corpusFailureMessage(error);
     ngramsRun++;ngramsScreen.setQuery(route.query,ngramsTab(route.tab));render();
   }
 }
@@ -303,7 +308,7 @@ async function loadLemmas(retry=false) {
   } catch { if(!signal.aborted&&selected===item){lemmas="failed";render();} }
 }
 async function loadAnnotation() {
-  if(own||!item||!corpus||annot.kind==="ready"||annot.kind==="download") return;
+  if(own||!item||!corpus||annot.kind==="ready"||annot.kind==="download"||annot.kind==="packagedStale") return;
   annotating?.abort(); annotating=new AbortController(); const signal=annotating.signal;
   const asset=item.analysis.annotation;
   annot={kind:"download",read:0,total:asset.bytes};render();
@@ -316,7 +321,12 @@ async function loadAnnotation() {
     if(raw.byteLength!==asset.uncompressedBytes) throw Error("Annotation size does not match.");
     corpus=await invoke<CorpusOverview>("attachAnnotation",{bytes:raw});
     annot={kind:"ready"};render();
-  } catch { if(!signal.aborted){annot={kind:"downloadFailed"};render();} }
+  } catch(error) {
+    if(!signal.aborted){
+      annot=String(error).replace(/^Error: /,"")==="Annotation does not match corpus: Stale"?{kind:"packagedStale"}:{kind:"downloadFailed"};
+      render();
+    }
+  }
 }
 function applyRoute(next: Route) {
   if(format(route)===format(next)&&ready) return;
@@ -340,7 +350,7 @@ function applyRoute(next: Route) {
   if(format(route)!==format(next))post({kind:"route",route,replace:true});
 }
 async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
-  operation?.abort(); operation=new AbortController(); const signal=operation.signal;
+  operation?.abort(); annotating?.abort(); operation=new AbortController(); const signal=operation.signal;
   lemmaDownload?.abort(); lemmas="missing";
   wordsScreen.reset();keynessScreen.reset();savedWords="types";savedKeyness=undefined;savedKeynessTab="words";
   own=false;item=selected;name=selected.name;language=selected.language;ready=false;route={...initial(item.id)};
@@ -365,7 +375,7 @@ async function load(selected: Corpus, catalogue: Corpus[], address:Route) {
     dom.statusBar.textContent=`${name}: ${item.analysis.tokens.toLocaleString("en-GB")} tokens`;
     applyRoute(address);render();if(!groupLoading)leaveCover();post({kind:"opened",id:item.id});
   } catch(error) {
-    if(!signal.aborted){building=false;notice=String(error);render();post({kind:"failed",message:"The corpus could not be downloaded. Try again"});}
+    if(!signal.aborted){building=false;notice=String(error);render();post({kind:"failed",message:corpusFailureMessage(error)});}
   }
 }
 

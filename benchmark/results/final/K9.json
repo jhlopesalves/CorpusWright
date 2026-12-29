@@ -1,0 +1,2723 @@
+{
+  "schema": 1,
+  "area": "K9",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "3541caa",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "null": {
+      "british-english": {
+        "corpus": "british-english",
+        "annotation_sha256": "88542176140a9dcbbada121a9eb06b32605fe65ee4a86905ee0f4c7c6b76be1e",
+        "cells": [
+          {
+            "size": 2,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              null,
+              null
+            ],
+            "family_error": 0.0,
+            "wilson": [
+              8.673617379884035e-19,
+              0.012642971224546034
+            ],
+            "withheld": 4613,
+            "coverage_distribution": null,
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 0.0
+            }
+          },
+          {
+            "size": 3,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9698386719663316,
+              [
+                0.9644432294192242,
+                0.9751110692340613
+              ]
+            ],
+            "family_error": 0.006666666666666667,
+            "wilson": [
+              0.0018301483579117855,
+              0.023977583250306973
+            ],
+            "withheld": 384,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.9230769230769231,
+              "worst": 0.7692307692307693
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 1.0
+            }
+          },
+          {
+            "size": 5,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9478339759582671,
+              [
+                0.9399636344815981,
+                0.9554804774560187
+              ]
+            ],
+            "family_error": 0.006666666666666667,
+            "wilson": [
+              0.0018301483579117855,
+              0.023977583250306973
+            ],
+            "withheld": 283,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8461538461538461,
+              "worst": 0.6666666666666666
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 10,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9507869651961871,
+              [
+                0.9426155228312356,
+                0.9583794553907461
+              ]
+            ],
+            "family_error": 0.01,
+            "wilson": [
+              0.003406618437715286,
+              0.02898349336233983
+            ],
+            "withheld": 216,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8666666666666667,
+              "worst": 0.6
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 20,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9421723834652594,
+              [
+                0.9324677323649654,
+                0.9510584707397028
+              ]
+            ],
+            "family_error": 0.013333333333333334,
+            "wilson": [
+              0.005196961739358857,
+              0.03377553025253262
+            ],
+            "withheld": 195,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8666666666666667,
+              "worst": 0.4
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 1.0
+            }
+          },
+          {
+            "size": 40,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.95,
+              [
+                0.9421864811997391,
+                0.9574749675314423
+              ]
+            ],
+            "family_error": 0.01,
+            "wilson": [
+              0.003406618437715286,
+              0.02898349336233983
+            ],
+            "withheld": 171,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8666666666666667,
+              "worst": 0.6666666666666666
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 1.0
+            }
+          },
+          {
+            "size": 2,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.8900871959614503,
+              [
+                0.8787458026915206,
+                0.9009629163843151
+              ]
+            ],
+            "family_error": 0.39666666666666667,
+            "wilson": [
+              0.34295083194304077,
+              0.452995382110032
+            ],
+            "withheld": 442,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9230769230769231,
+              "worst_tenth": 0.7692307692307693,
+              "worst": 0.4375
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 2.0,
+              "worst": 5.0
+            }
+          },
+          {
+            "size": 3,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9187192118226601,
+              [
+                0.9090299508270004,
+                0.9279323147922073
+              ]
+            ],
+            "family_error": 0.13,
+            "wilson": [
+              0.09657536941275233,
+              0.17278042929341172
+            ],
+            "withheld": 334,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9333333333333333,
+              "worst_tenth": 0.8,
+              "worst": 0.6428571428571429
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 1.0,
+              "worst": 3.0
+            }
+          },
+          {
+            "size": 5,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9304174950298211,
+              [
+                0.9217852408307556,
+                0.9390245922836962
+              ]
+            ],
+            "family_error": 0.043333333333333335,
+            "wilson": [
+              0.025496448084407246,
+              0.07271746563401146
+            ],
+            "withheld": 273,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9333333333333333,
+              "worst_tenth": 0.8125,
+              "worst": 0.6666666666666666
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 10,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9419114423498466,
+              [
+                0.9336409327663615,
+                0.9497160296564796
+              ]
+            ],
+            "family_error": 0.03,
+            "wilson": [
+              0.01586185380943231,
+              0.05602253914164096
+            ],
+            "withheld": 238,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9333333333333333,
+              "worst_tenth": 0.8666666666666667,
+              "worst": 0.5625
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 3.0
+            }
+          },
+          {
+            "size": 20,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9454545454545454,
+              [
+                0.9367691641403205,
+                0.9537905898865424
+              ]
+            ],
+            "family_error": 0.023333333333333334,
+            "wilson": [
+              0.011347660299125234,
+              0.04737197226827532
+            ],
+            "withheld": 180,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8666666666666667,
+              "worst": 0.6666666666666666
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 1.0
+            }
+          },
+          {
+            "size": 40,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9490012749681258,
+              [
+                0.9415136270667982,
+                0.9562353940939027
+              ]
+            ],
+            "family_error": 0.02666666666666667,
+            "wilson": [
+              0.01357306980864708,
+              0.05172894295058982
+            ],
+            "withheld": 94,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9375,
+              "worst_tenth": 0.875,
+              "worst": 0.6
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 3.0
+            }
+          }
+        ]
+      },
+      "carolina": {
+        "corpus": "carolina",
+        "annotation_sha256": "661887113ebb94cb87e72f9f7a5308e290ee8557a4fc182d72e6580537bac5de",
+        "cells": [
+          {
+            "size": 2,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              null,
+              null
+            ],
+            "family_error": 0.0,
+            "wilson": [
+              8.673617379884035e-19,
+              0.012642971224546034
+            ],
+            "withheld": 4062,
+            "coverage_distribution": null,
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 0.0
+            }
+          },
+          {
+            "size": 3,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9643665158371041,
+              [
+                0.957223682416567,
+                0.9711375212224108
+              ]
+            ],
+            "family_error": 0.0033333333333333335,
+            "wilson": [
+              0.0005886577218511581,
+              0.018636693694531237
+            ],
+            "withheld": 594,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.9090909090909091,
+              "worst": 0.6666666666666666
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 1.0
+            }
+          },
+          {
+            "size": 5,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.949295010845987,
+              [
+                0.9404922120314944,
+                0.9575791979858185
+              ]
+            ],
+            "family_error": 0.016666666666666666,
+            "wilson": [
+              0.00713947735063333,
+              0.0384153948330945
+            ],
+            "withheld": 562,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8333333333333334,
+              "worst": 0.5833333333333334
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 1.0
+            }
+          },
+          {
+            "size": 10,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9541284403669725,
+              [
+                0.9453450415454545,
+                0.9623924154529623
+              ]
+            ],
+            "family_error": 0.0033333333333333335,
+            "wilson": [
+              0.0005886577218511581,
+              0.018636693694531237
+            ],
+            "withheld": 514,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8461538461538461,
+              "worst": 0.5833333333333334
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 1.0
+            }
+          },
+          {
+            "size": 20,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9427423405323958,
+              [
+                0.9319552163463494,
+                0.9526793146540837
+              ]
+            ],
+            "family_error": 0.02666666666666667,
+            "wilson": [
+              0.01357306980864708,
+              0.05172894295058982
+            ],
+            "withheld": 422,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8333333333333334,
+              "worst": 0.4666666666666667
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 3.0
+            }
+          },
+          {
+            "size": 40,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9379004435682602,
+              [
+                0.9261725918633376,
+                0.9486112326483974
+              ]
+            ],
+            "family_error": 0.023333333333333334,
+            "wilson": [
+              0.011347660299125234,
+              0.04737197226827532
+            ],
+            "withheld": 366,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8401098901098902,
+              "worst": 0.2857142857142857
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 7.0
+            }
+          },
+          {
+            "size": 2,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.8885816975393973,
+              [
+                0.874486160591943,
+                0.9018630840330826
+              ]
+            ],
+            "family_error": 0.45,
+            "wilson": [
+              0.394689901646408,
+              0.5065743954760465
+            ],
+            "withheld": 883,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9166666666666666,
+              "worst_tenth": 0.75,
+              "worst": 0.4166666666666667
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 2.0,
+              "worst": 6.0
+            }
+          },
+          {
+            "size": 3,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9209539121114684,
+              [
+                0.9073624209297253,
+                0.9338338209811277
+              ]
+            ],
+            "family_error": 0.14666666666666667,
+            "wilson": [
+              0.11110518744033696,
+              0.19116251222500888
+            ],
+            "withheld": 768,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.7692307692307693,
+              "worst": 0.18181818181818182
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 1.0,
+              "worst": 7.0
+            }
+          },
+          {
+            "size": 5,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9270242392986076,
+              [
+                0.9156030216202136,
+                0.9377251905402153
+              ]
+            ],
+            "family_error": 0.06,
+            "wilson": [
+              0.038286369524692054,
+              0.09283944515290843
+            ],
+            "withheld": 622,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9285714285714286,
+              "worst_tenth": 0.8285714285714287,
+              "worst": 0.4
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 3.0
+            }
+          },
+          {
+            "size": 10,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9385791810557474,
+              [
+                0.9282000391952302,
+                0.9483440434997529
+              ]
+            ],
+            "family_error": 0.03333333333333333,
+            "wilson": [
+              0.01820494733885481,
+              0.06026182580405482
+            ],
+            "withheld": 446,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8333333333333334,
+              "worst": 0.46153846153846156
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 20,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9371651242084754,
+              [
+                0.9262870213002883,
+                0.9471505365392847
+              ]
+            ],
+            "family_error": 0.03333333333333333,
+            "wilson": [
+              0.01820494733885481,
+              0.06026182580405482
+            ],
+            "withheld": 394,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8461538461538461,
+              "worst": 0.35714285714285715
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 5.0
+            }
+          },
+          {
+            "size": 40,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9414435946462715,
+              [
+                0.9304821456399296,
+                0.9514592123166479
+              ]
+            ],
+            "family_error": 0.043333333333333335,
+            "wilson": [
+              0.025496448084407246,
+              0.07271746563401146
+            ],
+            "withheld": 316,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.856043956043956,
+              "worst": 0.35714285714285715
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 5.0
+            }
+          }
+        ]
+      },
+      "machado": {
+        "corpus": "machado",
+        "annotation_sha256": "c88e688c21cf3ced94c6f7bc1925f64983972a847eafaf6bd7b5b652513b347d",
+        "cells": [
+          {
+            "size": 2,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              null,
+              null
+            ],
+            "family_error": 0.0,
+            "wilson": [
+              8.673617379884035e-19,
+              0.012642971224546034
+            ],
+            "withheld": 4275,
+            "coverage_distribution": null,
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 0.0
+            }
+          },
+          {
+            "size": 3,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9595750194350868,
+              [
+                0.949470932783681,
+                0.9683036612646901
+              ]
+            ],
+            "family_error": 0.016666666666666666,
+            "wilson": [
+              0.00713947735063333,
+              0.0384153948330945
+            ],
+            "withheld": 481,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.9159090909090909,
+              "worst": 0.14285714285714285
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 3.0
+            }
+          },
+          {
+            "size": 5,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9483290488431877,
+              [
+                0.9388701197184606,
+                0.9574304794792411
+              ]
+            ],
+            "family_error": 0.013333333333333334,
+            "wilson": [
+              0.005196961739358857,
+              0.03377553025253262
+            ],
+            "withheld": 544,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8333333333333334,
+              "worst": 0.5
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 10,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9164201183431953,
+              [
+                0.9014044566484687,
+                0.9303015323776569
+              ]
+            ],
+            "family_error": 0.07666666666666666,
+            "wilson": [
+              0.051627611786607464,
+              0.1124101038501748
+            ],
+            "withheld": 374,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9285714285714286,
+              "worst_tenth": 0.7692307692307693,
+              "worst": 0.2857142857142857
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 8.0
+            }
+          },
+          {
+            "size": 20,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.9299210715139918,
+              [
+                0.92044911610129,
+                0.9391035429170854
+              ]
+            ],
+            "family_error": 0.03,
+            "wilson": [
+              0.01586185380943231,
+              0.05602253914164096
+            ],
+            "withheld": 298,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9285714285714286,
+              "worst_tenth": 0.8461538461538461,
+              "worst": 0.5
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 40,
+            "unequal": false,
+            "draws": 300,
+            "coverage": [
+              0.945,
+              [
+                0.9347619047619048,
+                0.9545238095238096
+              ]
+            ],
+            "family_error": 0.01,
+            "wilson": [
+              0.003406618437715286,
+              0.02898349336233983
+            ],
+            "withheld": 300,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8571428571428571,
+              "worst": 0.35714285714285715
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 2,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.8854860186418109,
+              [
+                0.8728384056350603,
+                0.8977363515312916
+              ]
+            ],
+            "family_error": 0.31666666666666665,
+            "wilson": [
+              0.26662835068573615,
+              0.37134073876326396
+            ],
+            "withheld": 745,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9166666666666666,
+              "worst_tenth": 0.75,
+              "worst": 0.36363636363636365
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 2.0,
+              "worst": 4.0
+            }
+          },
+          {
+            "size": 3,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9067557153865913,
+              [
+                0.8939156633287462,
+                0.9185129056545493
+              ]
+            ],
+            "family_error": 0.20333333333333334,
+            "wilson": [
+              0.16167385164165787,
+              0.25249431128490607
+            ],
+            "withheld": 607,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9230769230769231,
+              "worst_tenth": 0.7673076923076924,
+              "worst": 0.42857142857142855
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 1.0,
+              "worst": 4.0
+            }
+          },
+          {
+            "size": 5,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9181141439205955,
+              [
+                0.9049860749588697,
+                0.930905688964244
+              ]
+            ],
+            "family_error": 0.1,
+            "wilson": [
+              0.07094791459501532,
+              0.1391664623846215
+            ],
+            "withheld": 470,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9285714285714286,
+              "worst_tenth": 0.7857142857142857,
+              "worst": 0.35714285714285715
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.10000000000002274,
+              "worst": 6.0
+            }
+          },
+          {
+            "size": 10,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9258095698405027,
+              [
+                0.9152909501697799,
+                0.9357181263093952
+              ]
+            ],
+            "family_error": 0.06,
+            "wilson": [
+              0.038286369524692054,
+              0.09283944515290843
+            ],
+            "withheld": 362,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 0.9285714285714286,
+              "worst_tenth": 0.7857142857142857,
+              "worst": 0.42857142857142855
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 2.0
+            }
+          },
+          {
+            "size": 20,
+            "unequal": true,
+            "draws": 300,
+            "coverage": [
+              0.9484609878310666,
+              [
+                0.9396325459317585,
+                0.9567505569854798
+              ]
+            ],
+            "family_error": 0.01,
+            "wilson": [
+              0.003406618437715286,
+              0.02898349336233983
+            ],
+            "withheld": 309,
+            "coverage_distribution": {
+              "units": 300,
+              "median": 1.0,
+              "worst_tenth": 0.8571428571428571,
+              "worst": 0.5714285714285714
+            },
+            "false_count_distribution": {
+              "units": 300,
+              "median": 0.0,
+              "worst_tenth": 0.0,
+              "worst": 3.0
+            }
+          }
+        ]
+      }
+    },
+    "dependence": {
+      "british-english": {
+        "draws": 3,
+        "before_any": 0,
+        "after_any": 2,
+        "before_interval": [
+          5.551115123125783e-17,
+          0.5614970317550454
+        ],
+        "after_interval": [
+          0.2076596008020477,
+          0.9385080552796037
+        ],
+        "paired_difference": [
+          0.6666666666666666,
+          null
+        ]
+      },
+      "carolina": {
+        "reason": "No corresponding book-level comparison"
+      },
+      "machado": {
+        "draws": 3,
+        "before_any": 0,
+        "after_any": 2,
+        "before_interval": [
+          5.551115123125783e-17,
+          0.5614970317550454
+        ],
+        "after_interval": [
+          0.2076596008020477,
+          0.9385080552796037
+        ],
+        "paired_difference": [
+          0.6666666666666666,
+          null
+        ]
+      }
+    },
+    "sensitivity": {
+      "british-english": {
+        "corpus": "british-english",
+        "reference_check": {
+          "rows": 16,
+          "errors": [],
+          "max_absolute": 1.5987211554602254e-14
+        },
+        "planted": [
+          {
+            "size": 3,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9679156908665105,
+                [
+                  0.9617714077284528,
+                  0.9738026516331395
+                ]
+              ],
+              "mean_keys": 0.01,
+              "mean_planted_keys": 0.01,
+              "withheld": 530
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.961646398503274,
+                [
+                  0.9544491475446168,
+                  0.9684162857212703
+                ]
+              ],
+              "mean_keys": 0.03333333333333333,
+              "mean_planted_keys": 0.03333333333333333,
+              "withheld": 524
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9560336763330215,
+                [
+                  0.9483040935672514,
+                  0.9633155328534944
+                ]
+              ],
+              "mean_keys": 0.19,
+              "mean_planted_keys": 0.19,
+              "withheld": 524
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.950973492845414,
+                [
+                  0.9435589202783745,
+                  0.9580784380118809
+                ]
+              ],
+              "mean_keys": 1.0333333333333334,
+              "mean_planted_keys": 1.0333333333333334,
+              "withheld": 537
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9483856298317417,
+                [
+                  0.9395804833561332,
+                  0.9565020389669234
+                ]
+              ],
+              "mean_keys": 0.07333333333333333,
+              "mean_planted_keys": 0.07333333333333333,
+              "withheld": 402
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9512972234865726,
+                [
+                  0.9429152996511186,
+                  0.9589696831547755
+                ]
+              ],
+              "mean_keys": 0.26666666666666666,
+              "mean_planted_keys": 0.26666666666666666,
+              "withheld": 406
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9511527048619036,
+                [
+                  0.9430857142857143,
+                  0.9589141929649765
+                ]
+              ],
+              "mean_keys": 0.69,
+              "mean_planted_keys": 0.69,
+              "withheld": 419
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9468643101482326,
+                [
+                  0.9382096810070621,
+                  0.9550849415925698
+                ]
+              ],
+              "mean_keys": 2.933333333333333,
+              "mean_planted_keys": 2.933333333333333,
+              "withheld": 415
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9481152993348115,
+                [
+                  0.939521153677934,
+                  0.9561558901682905
+                ]
+              ],
+              "mean_keys": 0.25333333333333335,
+              "mean_planted_keys": 0.25333333333333335,
+              "withheld": 290
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.945098910869082,
+                [
+                  0.9360335129200361,
+                  0.9537509897197063
+                ]
+              ],
+              "mean_keys": 0.71,
+              "mean_planted_keys": 0.71,
+              "withheld": 301
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9395286794130725,
+                [
+                  0.9298557158712542,
+                  0.9482682060390764
+                ]
+              ],
+              "mean_keys": 1.3366666666666667,
+              "mean_planted_keys": 1.3366666666666667,
+              "withheld": 302
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9432955303535691,
+                [
+                  0.9345541859066276,
+                  0.9515770768547313
+                ]
+              ],
+              "mean_keys": 4.773333333333333,
+              "mean_planted_keys": 4.773333333333333,
+              "withheld": 303
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9444933920704845,
+                [
+                  0.9350502809133401,
+                  0.9533290568147675
+                ]
+              ],
+              "mean_keys": 0.5733333333333334,
+              "mean_planted_keys": 0.5733333333333334,
+              "withheld": 260
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9464757709251101,
+                [
+                  0.9385191714411635,
+                  0.954215528145762
+                ]
+              ],
+              "mean_keys": 1.03,
+              "mean_planted_keys": 1.03,
+              "withheld": 260
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9435127978817299,
+                [
+                  0.9346145350121493,
+                  0.9520865533230294
+                ]
+              ],
+              "mean_keys": 2.47,
+              "mean_planted_keys": 2.47,
+              "withheld": 268
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9385327164573695,
+                [
+                  0.929279576999339,
+                  0.9473452302269222
+                ]
+              ],
+              "mean_keys": 6.216666666666667,
+              "mean_planted_keys": 6.216666666666667,
+              "withheld": 261
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9428260869565217,
+                [
+                  0.9337690631808279,
+                  0.9515955722112525
+                ]
+              ],
+              "mean_keys": 0.8366666666666667,
+              "mean_planted_keys": 0.8366666666666667,
+              "withheld": 200
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9443478260869566,
+                [
+                  0.9364664926022629,
+                  0.9521843077591828
+                ]
+              ],
+              "mean_keys": 2.08,
+              "mean_planted_keys": 2.08,
+              "withheld": 200
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9428260869565217,
+                [
+                  0.9339704604691572,
+                  0.9510978531394598
+                ]
+              ],
+              "mean_keys": 3.84,
+              "mean_planted_keys": 3.84,
+              "withheld": 200
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9406392694063926,
+                [
+                  0.9320345262771973,
+                  0.9487348669038078
+                ]
+              ],
+              "mean_keys": 8.13,
+              "mean_planted_keys": 8.13,
+              "withheld": 201
+            }
+          }
+        ],
+        "influence": {
+          "groups": [
+            "meetings",
+            "non-fiction"
+          ],
+          "initial_keys": 13,
+          "lost_distribution": {
+            "units": 69,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          }
+        },
+        "annotation_error": {
+          "design": "Randomly relabel actual POS-count templates; different EWT genre confusion matrices, including missed parts but excluding unaligned extra predictions. Stored automatic counts are templates, not truth.",
+          "draws_per_pair": 300,
+          "pairs": [
+            {
+              "genres": [
+                "answers",
+                "email"
+              ],
+              "draws": 300,
+              "before_any": 4,
+              "after_any": 187,
+              "new_keys": {
+                "units": 300,
+                "median": 2.0,
+                "worst_tenth": 5.0,
+                "worst": 9.0
+              },
+              "paired_difference": [
+                0.61,
+                [
+                  0.5533333333333333,
+                  0.6633333333333333
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "answers",
+                "newsgroup"
+              ],
+              "draws": 300,
+              "before_any": 4,
+              "after_any": 193,
+              "new_keys": {
+                "units": 300,
+                "median": 1.0,
+                "worst_tenth": 5.0,
+                "worst": 8.0
+              },
+              "paired_difference": [
+                0.63,
+                [
+                  0.5733333333333334,
+                  0.6866666666666666
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "answers",
+                "reviews"
+              ],
+              "draws": 300,
+              "before_any": 4,
+              "after_any": 94,
+              "new_keys": {
+                "units": 300,
+                "median": 0.0,
+                "worst_tenth": 1.0,
+                "worst": 4.0
+              },
+              "paired_difference": [
+                0.3,
+                [
+                  0.25,
+                  0.35333333333333333
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "answers",
+                "weblog"
+              ],
+              "draws": 300,
+              "before_any": 2,
+              "after_any": 61,
+              "new_keys": {
+                "units": 300,
+                "median": 0.0,
+                "worst_tenth": 1.0,
+                "worst": 3.0
+              },
+              "paired_difference": [
+                0.19666666666666666,
+                [
+                  0.15,
+                  0.24333333333333335
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "email",
+                "newsgroup"
+              ],
+              "draws": 300,
+              "before_any": 2,
+              "after_any": 180,
+              "new_keys": {
+                "units": 300,
+                "median": 1.0,
+                "worst_tenth": 2.0,
+                "worst": 5.0
+              },
+              "paired_difference": [
+                0.5933333333333334,
+                [
+                  0.5366666666666666,
+                  0.6466666666666666
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "email",
+                "reviews"
+              ],
+              "draws": 300,
+              "before_any": 5,
+              "after_any": 236,
+              "new_keys": {
+                "units": 300,
+                "median": 2.0,
+                "worst_tenth": 5.0,
+                "worst": 7.0
+              },
+              "paired_difference": [
+                0.77,
+                [
+                  0.7233333333333334,
+                  0.8166666666666667
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "email",
+                "weblog"
+              ],
+              "draws": 300,
+              "before_any": 4,
+              "after_any": 164,
+              "new_keys": {
+                "units": 300,
+                "median": 1.0,
+                "worst_tenth": 3.0,
+                "worst": 6.0
+              },
+              "paired_difference": [
+                0.5333333333333333,
+                [
+                  0.4766666666666667,
+                  0.59
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "newsgroup",
+                "reviews"
+              ],
+              "draws": 300,
+              "before_any": 4,
+              "after_any": 217,
+              "new_keys": {
+                "units": 300,
+                "median": 2.0,
+                "worst_tenth": 5.0,
+                "worst": 8.0
+              },
+              "paired_difference": [
+                0.71,
+                [
+                  0.66,
+                  0.76
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "newsgroup",
+                "weblog"
+              ],
+              "draws": 300,
+              "before_any": 4,
+              "after_any": 179,
+              "new_keys": {
+                "units": 300,
+                "median": 1.0,
+                "worst_tenth": 3.0,
+                "worst": 5.0
+              },
+              "paired_difference": [
+                0.5833333333333334,
+                [
+                  0.5266666666666666,
+                  0.64
+                ]
+              ]
+            },
+            {
+              "genres": [
+                "reviews",
+                "weblog"
+              ],
+              "draws": 300,
+              "before_any": 1,
+              "after_any": 88,
+              "new_keys": {
+                "units": 300,
+                "median": 0.0,
+                "worst_tenth": 2.0,
+                "worst": 5.0
+              },
+              "paired_difference": [
+                0.29,
+                [
+                  0.24,
+                  0.34
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "carolina": {
+        "corpus": "carolina",
+        "reference_check": {
+          "rows": 14,
+          "errors": [],
+          "max_absolute": 3.659295089164516e-13
+        },
+        "planted": [
+          {
+            "size": 3,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9531734837799718,
+                [
+                  0.9446014697569248,
+                  0.9613218331011417
+                ]
+              ],
+              "mean_keys": 0.013333333333333334,
+              "mean_planted_keys": 0.013333333333333334,
+              "withheld": 955
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9580260918888258,
+                [
+                  0.9493204983012458,
+                  0.966087687282383
+                ]
+              ],
+              "mean_keys": 0.05,
+              "mean_planted_keys": 0.05,
+              "withheld": 974
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.956657223796034,
+                [
+                  0.9455718481898548,
+                  0.966770803748935
+                ]
+              ],
+              "mean_keys": 0.13,
+              "mean_planted_keys": 0.13,
+              "withheld": 970
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9518929689723883,
+                [
+                  0.9428895703490345,
+                  0.9604667201530159
+                ]
+              ],
+              "mean_keys": 1.14,
+              "mean_planted_keys": 1.14,
+              "withheld": 987
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9398536981847738,
+                [
+                  0.9287246671734338,
+                  0.9500405131957423
+                ]
+              ],
+              "mean_keys": 0.1,
+              "mean_planted_keys": 0.1,
+              "withheld": 809
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9512062889671998,
+                [
+                  0.941398865784499,
+                  0.9600755455971182
+                ]
+              ],
+              "mean_keys": 0.26,
+              "mean_planted_keys": 0.26,
+              "withheld": 811
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9507080610021786,
+                [
+                  0.9387750935975915,
+                  0.9614227290582653
+                ]
+              ],
+              "mean_keys": 0.75,
+              "mean_planted_keys": 0.75,
+              "withheld": 828
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.934919332786437,
+                [
+                  0.9222977608925242,
+                  0.9466776045939295
+                ]
+              ],
+              "mean_keys": 3.2133333333333334,
+              "mean_planted_keys": 3.2133333333333334,
+              "withheld": 843
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9390371533228676,
+                [
+                  0.9289260194236446,
+                  0.9490198139161077
+                ]
+              ],
+              "mean_keys": 0.25333333333333335,
+              "mean_planted_keys": 0.25333333333333335,
+              "withheld": 678
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.939401888772298,
+                [
+                  0.9279345382345425,
+                  0.9494870442433054
+                ]
+              ],
+              "mean_keys": 0.7466666666666667,
+              "mean_planted_keys": 0.7466666666666667,
+              "withheld": 688
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9387755102040817,
+                [
+                  0.9265670076055599,
+                  0.9499738082765846
+                ]
+              ],
+              "mean_keys": 1.68,
+              "mean_planted_keys": 1.68,
+              "withheld": 678
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9379456033799841,
+                [
+                  0.9268100734522561,
+                  0.9481759109646497
+                ]
+              ],
+              "mean_keys": 4.68,
+              "mean_planted_keys": 4.68,
+              "withheld": 713
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9458041958041958,
+                [
+                  0.9344585897218346,
+                  0.9559859925368666
+                ]
+              ],
+              "mean_keys": 0.4266666666666667,
+              "mean_planted_keys": 0.4266666666666667,
+              "withheld": 496
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.941840060165455,
+                [
+                  0.9317327825932387,
+                  0.9515847267282256
+                ]
+              ],
+              "mean_keys": 1.1533333333333333,
+              "mean_planted_keys": 1.1533333333333333,
+              "withheld": 511
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9265480070193031,
+                [
+                  0.9143792495593049,
+                  0.9379826136484307
+                ]
+              ],
+              "mean_keys": 2.4066666666666667,
+              "mean_planted_keys": 2.4066666666666667,
+              "withheld": 511
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9426478019201617,
+                [
+                  0.9326752720830169,
+                  0.9517923283430797
+                ]
+              ],
+              "mean_keys": 5.26,
+              "mean_planted_keys": 5.26,
+              "withheld": 542
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9489015058010368,
+                [
+                  0.9398663697104677,
+                  0.9575518262586377
+                ]
+              ],
+              "mean_keys": 0.7466666666666667,
+              "mean_planted_keys": 0.7466666666666667,
+              "withheld": 449
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9517684887459807,
+                [
+                  0.9432098765432099,
+                  0.9598813775937213
+                ]
+              ],
+              "mean_keys": 1.6633333333333333,
+              "mean_planted_keys": 1.6633333333333333,
+              "withheld": 457
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9391390400791687,
+                [
+                  0.9279719286790917,
+                  0.9494204241739441
+                ]
+              ],
+              "mean_keys": 3.3966666666666665,
+              "mean_planted_keys": 3.3966666666666665,
+              "withheld": 458
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9407518048294747,
+                [
+                  0.9308882235528942,
+                  0.9499252615844545
+                ]
+              ],
+              "mean_keys": 6.303333333333334,
+              "mean_planted_keys": 6.303333333333334,
+              "withheld": 483
+            }
+          }
+        ],
+        "influence": {
+          "groups": [
+            "court",
+            "science-news"
+          ],
+          "initial_keys": 13,
+          "lost_distribution": {
+            "units": 362,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          }
+        },
+        "annotation_error": {
+          "reason": "No separate genre-specific training-test confusion matrices."
+        }
+      },
+      "machado": {
+        "corpus": "machado",
+        "reference_check": {
+          "rows": 15,
+          "errors": [],
+          "max_absolute": 2.2737367544323206e-12
+        },
+        "planted": [
+          {
+            "size": 3,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9551581130119233,
+                [
+                  0.9465490399584847,
+                  0.9629346429060669
+                ]
+              ],
+              "mean_keys": 0.06333333333333334,
+              "mean_planted_keys": 0.06333333333333334,
+              "withheld": 642
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9540379122305894,
+                [
+                  0.9454731374887395,
+                  0.9622109100150622
+                ]
+              ],
+              "mean_keys": 0.16666666666666666,
+              "mean_planted_keys": 0.16666666666666666,
+              "withheld": 649
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9517978113600833,
+                [
+                  0.9436763864688386,
+                  0.9599583983359334
+                ]
+              ],
+              "mean_keys": 0.39,
+              "mean_planted_keys": 0.39,
+              "withheld": 662
+            }
+          },
+          {
+            "size": 3,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9577023498694517,
+                [
+                  0.9498298263459714,
+                  0.9650406662564793
+                ]
+              ],
+              "mean_keys": 2.3833333333333333,
+              "mean_planted_keys": 2.3833333333333333,
+              "withheld": 670
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9414784394250514,
+                [
+                  0.9312114989733059,
+                  0.9511884991632481
+                ]
+              ],
+              "mean_keys": 0.26,
+              "mean_planted_keys": 0.26,
+              "withheld": 604
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9450012850167052,
+                [
+                  0.9346420850078436,
+                  0.9547441501671381
+                ]
+              ],
+              "mean_keys": 0.6666666666666666,
+              "mean_planted_keys": 0.6666666666666666,
+              "withheld": 609
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9393939393939394,
+                [
+                  0.9294169896317999,
+                  0.9487970737883171
+                ]
+              ],
+              "mean_keys": 1.64,
+              "mean_planted_keys": 1.64,
+              "withheld": 606
+            }
+          },
+          {
+            "size": 5,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.934207144692881,
+                [
+                  0.9232731813598576,
+                  0.9445300067495638
+                ]
+              ],
+              "mean_keys": 5.366666666666666,
+              "mean_planted_keys": 5.366666666666666,
+              "withheld": 609
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9188319722840881,
+                [
+                  0.903114186851211,
+                  0.9337781072399308
+                ]
+              ],
+              "mean_keys": 0.54,
+              "mean_planted_keys": 0.54,
+              "withheld": 459
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9290815070179759,
+                [
+                  0.9157635467980295,
+                  0.941437368040019
+                ]
+              ],
+              "mean_keys": 1.3066666666666666,
+              "mean_planted_keys": 1.3066666666666666,
+              "withheld": 439
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9111275233874938,
+                [
+                  0.8937052222725127,
+                  0.9271426274142249
+                ]
+              ],
+              "mean_keys": 2.6633333333333336,
+              "mean_planted_keys": 2.6633333333333336,
+              "withheld": 438
+            }
+          },
+          {
+            "size": 10,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9177639751552795,
+                [
+                  0.9035302005759646,
+                  0.9312334325798137
+                ]
+              ],
+              "mean_keys": 6.363333333333333,
+              "mean_planted_keys": 6.363333333333333,
+              "withheld": 475
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9407124073631365,
+                [
+                  0.9314707017825742,
+                  0.949521832932988
+                ]
+              ],
+              "mean_keys": 0.9733333333333334,
+              "mean_planted_keys": 0.9733333333333334,
+              "withheld": 317
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9384873145045476,
+                [
+                  0.928690647726769,
+                  0.9478842935692087
+                ]
+              ],
+              "mean_keys": 1.8366666666666667,
+              "mean_planted_keys": 1.8366666666666667,
+              "withheld": 322
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9361702127659575,
+                [
+                  0.9276848899038945,
+                  0.9443648519579751
+                ]
+              ],
+              "mean_keys": 3.796666666666667,
+              "mean_planted_keys": 3.796666666666667,
+              "withheld": 317
+            }
+          },
+          {
+            "size": 20,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9366298607777245,
+                [
+                  0.9275257979361651,
+                  0.9451932950996876
+                ]
+              ],
+              "mean_keys": 7.706666666666667,
+              "mean_planted_keys": 7.706666666666667,
+              "withheld": 334
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 1.25,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9464285714285714,
+                [
+                  0.9371428571428572,
+                  0.955
+                ]
+              ],
+              "mean_keys": 1.17,
+              "mean_planted_keys": 1.17,
+              "withheld": 300
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 1.5,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.94,
+                [
+                  0.93,
+                  0.9492857142857143
+                ]
+              ],
+              "mean_keys": 2.83,
+              "mean_planted_keys": 2.83,
+              "withheld": 300
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 2.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.9328571428571428,
+                [
+                  0.9211904761904762,
+                  0.9438095238095238
+                ]
+              ],
+              "mean_keys": 5.113333333333333,
+              "mean_planted_keys": 5.113333333333333,
+              "withheld": 300
+            }
+          },
+          {
+            "size": 40,
+            "target_multiplier": 4.0,
+            "summary": {
+              "draws": 300,
+              "false_families": 0,
+              "wilson": [
+                8.673617379884035e-19,
+                0.012642971224546034
+              ],
+              "coverage": [
+                0.932825154835636,
+                [
+                  0.9219042969414486,
+                  0.9430995019581133
+                ]
+              ],
+              "mean_keys": 8.76,
+              "mean_planted_keys": 8.76,
+              "withheld": 302
+            }
+          }
+        ],
+        "influence": {
+          "groups": [
+            "translations",
+            "cronicas"
+          ],
+          "initial_keys": 0,
+          "lost_distribution": {
+            "units": 27,
+            "median": 0.0,
+            "worst_tenth": 0.0,
+            "worst": 0.0
+          }
+        },
+        "annotation_error": {
+          "reason": "No separate genre-specific training-test confusion matrices."
+        }
+      }
+    }
+  }
+}

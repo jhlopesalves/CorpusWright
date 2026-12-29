@@ -17,8 +17,8 @@
 <script src="assets/theme-init.js?v=cc1d7cb7eb"></script>
 <link rel="icon" href="assets/icon-32.png">
 <link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=040cc80293">
-<link rel="stylesheet" href="assets/reading.css?v=f5b7680c7f">
+<link rel="stylesheet" href="assets/site.css?v=51947f6bba">
+<link rel="stylesheet" href="assets/reading.css?v=6e19aa4024">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,6 +28,7 @@
   <nav aria-label="Main">
     <a href="quick-start.html" aria-current="page">Guide</a>
     <a href="concepts/overview.html">Methods</a>
+    <a href="concepts/validation.html">Validation</a>
     <a href="playground/">Playground</a>
     <a href="about.html">About</a>
   </nav>
@@ -159,13 +160,13 @@
 <tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area contains the ratios that result when the texts are shuffled between the groups.</td></tr>
 <tr><th scope="row">Texts</th><td>Every word compared, by the share of the texts that contain it in each group, and a list with the occurrences of each key word in every text.</td></tr>
 <tr><th scope="row">Table</th><td>The key words with their ratio, interval, evidence, occurrences, texts and DP in each group.</td></tr>
-<tr><th scope="row">Words</th><td>The key words with most evidence, placed by ratio and sized by occurrences.</td></tr>
+<tr><th scope="row">Words</th><td>The key words with most evidence, or the words with most evidence if none is marked, placed by ratio and sized by occurrences.</td></tr>
 </tbody></table>
-<button class="shot keywords" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/keywords-light.webp" width="2400" height="1810" loading="lazy" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts."><img class="in-dark" src="assets/pictures/keywords-dark.webp" width="2400" height="1810" loading="lazy" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts."></button>
+<button class="shot keywords" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/keywords-light.webp" width="2400" height="1916" loading="lazy" alt="Fiction against Non-fiction books: 243 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts."><img class="in-dark" src="assets/pictures/keywords-dark.webp" width="2400" height="1916" loading="lazy" alt="Fiction against Non-fiction books: 243 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts."></button>
 <p>A word chosen in one view stays chosen in the others. Below the views are its occurrences in each text of the two groups and in each subcorpus, and it opens in Search. The figures can be saved as SVG.</p>
 <p>The ratio is the observed one or the shrunken one, and a rate can be added to the occurrences. Stopwords are included unless they are hidden. The comparison is made by word, without lemmas or stems.</p>
 <p>The model, the ratio and the shuffles are defined in <a href="concepts/overview.html#keyness">Key words</a>, in Methods. The Keyness screen is available in the Playground, and in the desktop application from version 0.1.0-beta.5. In version 0.1.0-beta.4, Key words is part of Words.</p>
-<button class="shot keywords-texts" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/keywords-texts-light.webp" width="2400" height="1486" loading="lazy" alt="Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked."><img class="in-dark" src="assets/pictures/keywords-texts-dark.webp" width="2400" height="1486" loading="lazy" alt="Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked."></button>
+<button class="shot keywords-texts" type="button" aria-label="Enlarge the picture"><img class="in-light" src="assets/pictures/keywords-texts-light.webp" width="2400" height="1488" loading="lazy" alt="Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked."><img class="in-dark" src="assets/pictures/keywords-texts-dark.webp" width="2400" height="1488" loading="lazy" alt="Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: yes, said, it's, oh, looked, face, asked."></button>
 </section>
 <section id="key-parts-of-speech"><h2>Keyness: key parts of speech</h2>
 <p>The same two groups are compared by part of speech. This requires annotation, available for English, French and Portuguese in the desktop application. In the Playground, the built-in corpora are annotated, and a folder opened there is not.</p>

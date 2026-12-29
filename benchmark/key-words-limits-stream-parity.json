@@ -1,0 +1,50 @@
+{
+  "plan_sha256": "c423ecaa03cccbc87ded5d924612617b7a28cc50407475a8d6622e37934beeeb",
+  "prior_binary_sha256": "aafce0f9a648720f65b8e575acbe157454b18b29631cd16bc6dc0cbe21e7e728",
+  "binary_sha256": "da11d95b5593682f5da4287cba4eb3bd9b53a6c4c0c942b8cca71e88d6488852",
+  "mismatches": 0,
+  "draws": 240,
+  "marks": 2972,
+  "sources": [
+    {
+      "corpus": "brazil-federal-laws",
+      "draws": 80,
+      "marks": 368,
+      "result_sha256": "e3bb789436f735bb971acf7370914de2e7c8483e4a5bacba29a85d727cbf8f43",
+      "source_sha256": "427b68974c4972a009a76aad4a89baf44a73858189fdf7f5efc66490ac83a3a4",
+      "stream_input_seconds": 1.1063772909999443,
+      "stream_draw_seconds": 1.8595140550007727,
+      "binary_sha256": "da11d95b5593682f5da4287cba4eb3bd9b53a6c4c0c942b8cca71e88d6488852"
+    },
+    {
+      "corpus": "plos-scholarly",
+      "draws": 80,
+      "marks": 2256,
+      "result_sha256": "2e105b819f22c742b274454a773b2718776ebbb1cdb4b48b326a47483a6695fb",
+      "source_sha256": "4e6c2545d7b9cdb3057360fb2a4f51afe7329b3dc458234ba28b9e5773d3f003",
+      "stream_input_seconds": 6.215779205999979,
+      "stream_draw_seconds": 10.977549005000014,
+      "binary_sha256": "da11d95b5593682f5da4287cba4eb3bd9b53a6c4c0c942b8cca71e88d6488852"
+    },
+    {
+      "corpus": "portuguese-wikipedia-sample4096",
+      "draws": 40,
+      "marks": 293,
+      "result_sha256": "797b6ed0a63f5959293d51ee42fbafb6c0f75773b71089aaea92740af25e6828",
+      "source_sha256": "4815c6bfe0e7e1177ed1dae37462bf52a13b810f42c28c7c42bb5d4bf83a4ef3",
+      "stream_input_seconds": 2.385891116000039,
+      "stream_draw_seconds": 7.11553162600012,
+      "binary_sha256": "da11d95b5593682f5da4287cba4eb3bd9b53a6c4c0c942b8cca71e88d6488852"
+    },
+    {
+      "corpus": "portuguese-wikipedia",
+      "draws": 40,
+      "marks": 55,
+      "result_sha256": "290b37ba135d59c0fc3bd675747a2c8574b98cbf39a8c819502500395ee0ca43",
+      "source_sha256": "c242200977cb7a160b9a7bc7b2f14b99e5cd6d95606bf50c7e36bf1a8796a878",
+      "stream_input_seconds": 6.031896969000059,
+      "stream_draw_seconds": 0.21060067199982768,
+      "binary_sha256": "da11d95b5593682f5da4287cba4eb3bd9b53a6c4c0c942b8cca71e88d6488852"
+    }
+  ]
+}

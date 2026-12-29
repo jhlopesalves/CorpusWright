@@ -22,6 +22,7 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { validationFacts } from "./validation.mjs";
 
 const require = createRequire(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -213,7 +214,7 @@ function redirect(target, address) {
 export function build(output, { release = false } = {}) {
   const site = JSON.parse(read("pages.json"));
   const values = JSON.parse(read("values.json"));
-  const facts = { ...values.numbers, ...releaseFacts(site), "cleaning rules": cleaningRules(), collocates: collocates(values) };
+  const facts = { ...values.numbers, ...validationFacts(), ...releaseFacts(site), "cleaning rules": cleaningRules(), collocates: collocates(values) };
   const missing = new Set();
   const layout = read("layout.html");
   const mains = site.pages.map((page) => main(page, facts, missing));

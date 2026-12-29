@@ -3,7 +3,6 @@
 //! Each batch extracts pages independently, restores page order before progress and cache updates,
 //! and checks cancellation between bounded units of work.
 
-use crate::features::sources::modified_time_secs;
 use corpuswright_core::corpus::{DocumentRecord, DocumentType};
 use corpuswright_core::preparation::cleaning::{
     CleaningConfig, PdfEmbeddedTextStrategy, PdfOcrQuality, PdfTextSource, clean_text,
@@ -12,6 +11,7 @@ use corpuswright_core::project::sources::{ProjectSourceExtractionRoute, ProjectS
 use corpuswright_core::sources::cache::{CacheEntry, ExtractionCache};
 use corpuswright_core::sources::pdf::tesseract::{OcrModelIdentity, OcrWordConfidence, Tesseract};
 use corpuswright_core::sources::pdf::{PdfExtractionOptions, PdfPageRangeResult, pdf_page_count};
+use corpuswright_core::support::hash::sha256_hex;
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -20,8 +20,6 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Window};
-
-use super::state::PdfPageRangeCacheKey;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ProjectPdfPreparationPlanItem {
@@ -494,7 +492,7 @@ pub(crate) fn materialize_force_ocr_pdf(
     cache: &ExtractionCache,
     cancel: &AtomicBool,
     engine: &Tesseract,
-) -> Result<(CacheEntry, Vec<MaterializedPageOcr>), String> {
+) -> Result<(CacheEntry, Vec<MaterializedPageOcr>, String), String> {
     let method = pdf_intake_method_label(options);
     let bytes = std::fs::read(&record.source_path)
         .map_err(|error| format!("Failed to read PDF: {error}"))?;
@@ -611,7 +609,14 @@ pub(crate) fn materialize_force_ocr_pdf(
         page_count: Some(total_pages),
         page_texts: Some(page_texts),
     };
-    cache.insert_extracted(record, Some(options), cleaning_config, entry.clone());
+    let source_sha256 = sha256_hex(&bytes);
+    cache.insert_extracted_for_source(
+        record,
+        Some(options),
+        cleaning_config,
+        &source_sha256,
+        entry.clone(),
+    )?;
 
     log_pdf_intake_timing_summary(
         record,
@@ -640,7 +645,7 @@ pub(crate) fn materialize_force_ocr_pdf(
         latest_warning,
     );
 
-    Ok((entry, ocr_metadata))
+    Ok((entry, ocr_metadata, source_sha256))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -654,7 +659,7 @@ pub(crate) fn materialize_pdf_record(
     cache: &ExtractionCache,
     cancel: &AtomicBool,
     engine: Option<&Tesseract>,
-) -> Result<(CacheEntry, Vec<MaterializedPageOcr>), String> {
+) -> Result<(CacheEntry, Vec<MaterializedPageOcr>, String), String> {
     let options =
         PdfExtractionOptions::raw_from_record_and_cleaning_config(record, cleaning_config);
     if options.text_source == PdfTextSource::ForceOcr {
@@ -699,12 +704,11 @@ pub(crate) fn materialize_pdf_record(
         return Err(pdf_intake_cancelled_message());
     }
 
-    let entry = cache
-        .get_or_extract(record, Some(options), cleaning_config)
+    let (entry, source_sha256) = cache
+        .get_or_extract_identified(record, Some(options), cleaning_config)
         .map_err(|error| format!("PDF materialisation failed: {error}"))?;
     let completed_pages = entry.page_count.or(total_pages).unwrap_or(0);
     let latest_warning = entry.warnings.last().cloned();
-    cache.insert_extracted(record, Some(options), cleaning_config, entry.clone());
     let (elapsed_ms, estimated_remaining_ms, pages_per_minute) =
         intake_progress_metrics(started_at, completed_pages, Some(completed_pages));
 
@@ -728,32 +732,7 @@ pub(crate) fn materialize_pdf_record(
         return Err(pdf_intake_cancelled_message());
     }
 
-    Ok((entry, Vec::new()))
-}
-
-pub(crate) fn pdf_page_range_cache_key(
-    record: &DocumentRecord,
-    start_page_index: usize,
-    page_count: usize,
-    max_chars_per_page: Option<usize>,
-    text_source: PdfTextSource,
-    ocr_quality: PdfOcrQuality,
-    cleaning_config: &CleaningConfig,
-) -> PdfPageRangeCacheKey {
-    let cleaning_config_json =
-        serde_json::to_string(cleaning_config).unwrap_or_else(|_| format!("{cleaning_config:?}"));
-    PdfPageRangeCacheKey {
-        source_path: record.source_path.clone(),
-        size_bytes: record.size_bytes,
-        modified_time_secs: modified_time_secs(&record.source_path),
-        start_page_index,
-        page_count,
-        max_chars_per_page,
-        text_source,
-        ocr_quality,
-        cleaning_config_json,
-        ocr_model_identity: None,
-    }
+    Ok((entry, Vec::new(), source_sha256))
 }
 
 pub(crate) fn apply_cleaning_to_page_range(

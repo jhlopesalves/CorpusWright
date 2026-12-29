@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "area": "K4",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "3541caa",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "british-english": {
+      "draws": 10,
+      "before_false_families": 0,
+      "after_false_families": 0,
+      "paired_difference": [
+        0.0,
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "before_distribution": {
+        "units": 10,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "after_distribution": {
+        "units": 10,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    "carolina": {
+      "draws": 0,
+      "reason": "No long-book groups"
+    },
+    "machado": {
+      "draws": 10,
+      "before_false_families": 0,
+      "after_false_families": 0,
+      "paired_difference": [
+        0.0,
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "before_distribution": {
+        "units": 10,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "after_distribution": {
+        "units": 10,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    }
+  }
+}

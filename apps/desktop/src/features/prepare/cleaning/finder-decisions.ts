@@ -33,7 +33,13 @@ interface ProjectDecisions {
   decisions: Record<string, DecisionEntry>;
 }
 
-let projectDecisions: ProjectDecisions = { version: 1, decisions: {} };
+interface LoadedDecisions {
+  rootPath: string;
+  decisions: ProjectDecisions;
+  raw: string;
+  queue: Promise<void>;
+}
+let loadedProject: LoadedDecisions | null = null;
 
 function formatRemovalRuleText(rule: RemovalRule): string {
   if (rule.matcher.kind === "literal") {
@@ -63,28 +69,25 @@ function formatRemovalRuleText(rule: RemovalRule): string {
   return rule.label;
 }
 
-function emptyProjectDecisions(): ProjectDecisions {
-  return { version: 1, decisions: {} };
-}
-
 interface ParsedProjectDecisions {
   decisions: ProjectDecisions;
   migrationSummary: RemovalRuleMigrationSummary;
+  raw: string;
 }
 
 function parseProjectDecisions(raw: string): ParsedProjectDecisions {
   const parsed = JSON.parse(raw) as unknown;
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { decisions: emptyProjectDecisions(), migrationSummary: emptyRemovalRuleMigrationSummary() };
+    throw new Error("Repeated artefact decisions are damaged.");
   }
   const object = parsed as Record<string, unknown>;
   if (object.version !== 1 || object.decisions === null || typeof object.decisions !== "object" || Array.isArray(object.decisions)) {
-    return { decisions: emptyProjectDecisions(), migrationSummary: emptyRemovalRuleMigrationSummary() };
+    throw new Error("Repeated artefact decisions are damaged.");
   }
 
   const decisions: Record<string, DecisionEntry> = {};
   for (const [candidateId, entry] of Object.entries(object.decisions as Record<string, unknown>)) {
-    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) continue;
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Repeated artefact decisions are damaged.");
     const record = entry as Record<string, unknown>;
     const storedDecision = record.decision;
     const matcherKind = record.matcher_kind;
@@ -95,9 +98,9 @@ function parseProjectDecisions(raw: string): ParsedProjectDecisions {
       storedDecision !== "kept" &&
       storedDecision !== "ignored"
     ) {
-      continue;
+      throw new Error("Repeated artefact decisions are damaged.");
     }
-    if (matcherKind !== "literal" && matcherKind !== "normalized_line") continue;
+    if (matcherKind !== "literal" && matcherKind !== "normalized_line") throw new Error("Repeated artefact decisions are damaged.");
     if (
       scope !== "anywhere" &&
       scope !== "whole_line" &&
@@ -105,7 +108,7 @@ function parseProjectDecisions(raw: string): ParsedProjectDecisions {
       scope !== "page_bottom" &&
       scope !== "page_top_or_bottom"
     ) {
-      continue;
+      throw new Error("Repeated artefact decisions are damaged.");
     }
     if (
       typeof record.candidate_signature !== "string" ||
@@ -113,7 +116,7 @@ function parseProjectDecisions(raw: string): ParsedProjectDecisions {
       typeof record.rule_id !== "string" ||
       typeof record.updated_at !== "string"
     ) {
-      continue;
+      throw new Error("Repeated artefact decisions are damaged.");
     }
     decisions[candidateId] = {
       decision: storedDecision === "accepted" ? "accepted" : "dismissed",
@@ -132,28 +135,21 @@ function parseProjectDecisions(raw: string): ParsedProjectDecisions {
       .filter(([, entry]) => entry.decision === "accepted")
       .map(([candidateId, entry]) => createRuleFromDecision(candidateId, entry).migrationSummary)
   );
-  return { decisions: projectDecisions, migrationSummary };
+  return { decisions: projectDecisions, migrationSummary, raw };
 }
 
 async function loadProjectDecisions(rootPath: string): Promise<ParsedProjectDecisions> {
-  try {
-    const raw = await invoke<string>("load_repeated_artifact_decisions_command", { rootPath });
-    return parseProjectDecisions(raw);
-  } catch (error) {
-    console.error("Failed to load repeated artefact decisions:", error);
-    return { decisions: emptyProjectDecisions(), migrationSummary: emptyRemovalRuleMigrationSummary() };
-  }
+  const raw = await invoke<string>("load_repeated_artifact_decisions_command", { rootPath });
+  return parseProjectDecisions(raw);
 }
 
-async function saveProjectDecisions(rootPath: string, decisions: ProjectDecisions): Promise<void> {
-  try {
-    await invoke("save_repeated_artifact_decisions_command", {
-      rootPath,
-      content: JSON.stringify(decisions, null, 2),
-    });
-  } catch (error) {
-    console.error("Failed to save repeated artefact decisions:", error);
-  }
+async function saveProjectDecisions(owner: LoadedDecisions, decisions: ProjectDecisions): Promise<void> {
+  const content=JSON.stringify(decisions,null,2);
+  await invoke("save_repeated_artifact_decisions_command", {
+    rootPath: owner.rootPath, content, expectedContent: owner.raw,
+  });
+  owner.raw=content;
+  owner.decisions=decisions;
 }
 
 function effectiveDecisionScope(candidateId: string, entry: DecisionEntry): RemovalScope {
@@ -179,19 +175,22 @@ function createRuleFromDecision(candidateId: string, entry: DecisionEntry): Deci
 
 export async function loadDecisionsForProject(rootPath: string): Promise<RemovalRuleMigrationSummary> {
   const project = state.activeProject;
+  loadedProject=null;
   const loaded = await loadProjectDecisions(rootPath);
   if (state.activeProject !== project) return emptyRemovalRuleMigrationSummary();
-  projectDecisions = loaded.decisions;
-  syncAcceptedRulesIntoConfig();
+  const owner: LoadedDecisions={rootPath,decisions:loaded.decisions,raw:loaded.raw,queue:Promise.resolve()};
+  loadedProject=owner;
+  await syncAcceptedRulesIntoConfig(owner);
   return loaded.migrationSummary;
 }
 
 export function clearDecisions(): void {
-  projectDecisions = emptyProjectDecisions();
+  loadedProject = null;
 }
 
-function syncAcceptedRulesIntoConfig(): void {
-  if (!state.activeProject) return;
+async function syncAcceptedRulesIntoConfig(owner:LoadedDecisions): Promise<void> {
+  if (!state.activeProject || loadedProject!==owner) return;
+  const projectDecisions=structuredClone(owner.decisions);
 
   const existingRuleIds = new Set(state.activeCleaningConfig.removal_rules.map(rule => rule.id));
   const existingRuleKeys = new Set(state.activeCleaningConfig.removal_rules.map(removalRuleDuplicateKey));
@@ -216,26 +215,29 @@ function syncAcceptedRulesIntoConfig(): void {
   }
 
   if (migratedDecision) {
-    void saveProjectDecisions(state.activeProject.rootPath, projectDecisions);
+    await saveProjectDecisions(owner, projectDecisions);
   }
 }
 
-export async function syncDecisionsWithActiveRules(): Promise<void> {
-  if (!state.activeProject) return;
-
+export function syncDecisionsWithActiveRules(): Promise<void> {
+  if (!state.activeProject) return Promise.resolve();
+  const owner=loadedProject;
+  if(!owner || owner.rootPath!==state.activeProject.rootPath) return Promise.reject(new Error("Repeated artefact decisions have not been read. Reopen the project."));
   const activeRuleIds = new Set(state.activeCleaningConfig.removal_rules.map(rule => rule.id));
-  let changed = false;
-  for (const [candidateId, entry] of Object.entries(projectDecisions.decisions)) {
-    if (entry.decision !== "accepted") continue;
-    const scope = effectiveDecisionScope(candidateId, entry);
-    const ruleId = ruleIdForDecision(candidateId, entry, scope);
-    if (!activeRuleIds.has(ruleId)) {
-      delete projectDecisions.decisions[candidateId];
-      changed = true;
+  const save=owner.queue.then(async()=>{
+    if(loadedProject!==owner) return;
+    const decisions=structuredClone(owner.decisions);
+    let changed=false;
+    for(const [candidateId,entry] of Object.entries(decisions.decisions)){
+      if(entry.decision!=="accepted")continue;
+      const scope=effectiveDecisionScope(candidateId,entry);
+      if(!activeRuleIds.has(ruleIdForDecision(candidateId,entry,scope))){
+        delete decisions.decisions[candidateId];
+        changed=true;
+      }
     }
-  }
-
-  if (changed) {
-    await saveProjectDecisions(state.activeProject.rootPath, projectDecisions);
-  }
+    if(changed)await saveProjectDecisions(owner,decisions);
+  });
+  owner.queue=save.catch(()=>{ /* The caller receives the rejection; a later action may retry. */ });
+  return save;
 }

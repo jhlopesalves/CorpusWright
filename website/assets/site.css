@@ -616,7 +616,8 @@ tbody tr:hover .disc {
     order: 9;
     width: 100%;
     justify-content: flex-start;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 0 clamp(6px, 1.5vw, 24px);
     border-bottom: 1px solid var(--line);
   }
   .function p {

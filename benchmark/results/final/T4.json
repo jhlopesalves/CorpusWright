@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "area": "T4",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "2a144c9",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "artefacts": {
+      "true": 150,
+      "found_correct": 150,
+      "false_positive": 120,
+      "missed": 0,
+      "true_tokens": 510,
+      "predicted_tokens": 1440,
+      "correct_tokens": 510,
+      "candidates": 11
+    },
+    "speaker_labels": {
+      "true": 60,
+      "found": 0,
+      "missed": 60,
+      "false_positive": 0,
+      "ordinary_openings": 60
+    },
+    "speaker_paragraph_labels": {
+      "true": 180,
+      "found": 180,
+      "missed": 0,
+      "false_positive": 180,
+      "ordinary_openings": 180
+    }
+  }
+}

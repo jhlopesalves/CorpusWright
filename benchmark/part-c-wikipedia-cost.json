@@ -1,0 +1,32 @@
+{
+  "source": "Generated counts; no fresh text accessed",
+  "seed": 261227,
+  "texts": 18450,
+  "tokens": 8679333,
+  "vocabulary": 20000,
+  "executor_sha256": "4e77f2d905def09b0f6a1d72f5d7222026f5b97c29ddc965be31b506d294747b",
+  "build_seconds": 29.691685168999925,
+  "cells": {
+    "20": {
+      "seconds": 59.50690432200008,
+      "projected_3000_seconds": 178520.71296600025,
+      "null_draws": 1000
+    },
+    "40": {
+      "seconds": 60.04975884300006,
+      "projected_3000_seconds": 180149.2765290002,
+      "null_draws": 1000
+    },
+    "80": {
+      "seconds": 56.967804878999914,
+      "projected_3000_seconds": 170903.41463699975,
+      "null_draws": 1000
+    },
+    "160": {
+      "seconds": 64.04742000500005,
+      "projected_3000_seconds": 192142.26001500015,
+      "null_draws": 1000
+    }
+  },
+  "rule": "3000 times measured single draw duration >10800 seconds implies 1000 instead of 3000"
+}

@@ -4,6 +4,7 @@ members = [
     "crates/corpuswright-web",
     "crates/corpuswright-test-support",
     "crates/corpuswright-xtask",
+    "crates/corpuswright-benchmark",
     "apps/desktop/src-tauri",
 ]
 exclude = ["legacy/pyside/rust_preview", "fuzz"]

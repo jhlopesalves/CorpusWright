@@ -1,0 +1,16 @@
+[package]
+name = "corpuswright-benchmark"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+corpuswright-core = { path = "../corpuswright-core", default-features = false, features = ["benchmark"] }
+corpuswright-web = { path = "../corpuswright-web", features = ["benchmark"] }
+serde_json.workspace = true
+
+[features]
+native = ["corpuswright-core/native-annotation", "corpuswright-core/native-extraction"]

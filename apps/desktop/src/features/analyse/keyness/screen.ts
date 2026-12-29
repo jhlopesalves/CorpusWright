@@ -4,7 +4,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import type { KeynessRow } from "../../../generated/KeynessRow";
 import type { AnalysisDocumentSelection, ConcordanceRow, FrequencyTokenClass, KeynessChanceResult, KeynessQuery, KeynessResult, KeynessWordResult } from "../ipc";
-import { cancelKeyness, queryKeyness, queryKeynessChance, queryKeynessWord, searchConcordance } from "../ipc";
+import { cancelKeyness, queryKeyness, queryKeynessChance, queryKeynessPreviews, queryKeynessWord, searchConcordance } from "../ipc";
 import { button, html, svg } from "../corpus/markup";
 import { PointExplorer, stepAlong } from "../corpus/points";
 import { whole } from "../corpus/format";
@@ -14,23 +14,23 @@ import { dotAt, drawDispersion } from "../search/dispersion-figure";
 import type { Scope, Subcorpus } from "../scope/choice";
 import type { Comparison } from "./parts-page";
 import type { Build, ListSettings } from "../words/lists";
-import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interval, optionalRate, proportional, rate, rateLabel, RATE_CHOICES, ratio, side, skyline, textRows, textScale, textsPlot, times, wordsPlot, type KeyPlot, type KeynessView, type RateChoice, type RatioKind } from "./figures";
+import { absent, bindPlot, CAPTIONS, estimatePlot, highlight, histogram, interval, optionalRate, proportional, rate, rateLabel, RATE_CHOICES, ratio, side, skyline, skylineCounts, textRows, textScale, textsPlot, times, wordsPlot, type KeyPlot, type KeynessView, type RateChoice, type RatioKind } from "./figures";
 
 const VIEWS: ReadonlyArray<readonly [KeynessView,string]> = [["estimates","Estimates"],["texts","Texts"],["table","Table"],["words","Words"]];
 const METHODS: Record<KeynessView, string> = {
-  estimates:"The occurrences of a word in each text follow a negative binomial distribution, with the tokens of the text as exposure. Evidence is the likelihood ratio between one rate for all the texts and one rate for each group. The words shown are below 1% after correction for the number of words compared (Benjamini and Hochberg). Ratio: the rate in one group divided by the rate in the other, with a 95% interval from the variation between texts. A word absent from one group has no ratio and no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words with similar numbers of occurrences, and is kept from widening as occurrences increase. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 and fitted to all the words (Stephens 2017).",
-  texts:"Each point gives the share of texts containing the word in each group. The small figures show its occurrences in every text. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from the variation between texts.",
-  table:CAPTIONS.table+" The words shown are below 1% after correction for the number of words compared (Benjamini and Hochberg). Words with fewer than 20 occurrences or in fewer than five texts are left out. The method finds differences between the texts collected and does not explain them.",
-  words:CAPTIONS.words+" The words shown are below 1% after correction for the number of words compared (Benjamini and Hochberg). A word absent from one group has no ratio and no interval.",
+  estimates:"The model assumes a negative binomial distribution for the occurrences of a word in each text, with the tokens of the text as exposure. Evidence is twice the difference of the log likelihoods for one rate per group and one rate for all texts. The mark uses the larger of two p-values, that of the likelihood ratio and that of the comparison of the logarithmic rates between texts. The p-values are adjusted for all the words compared. Key words have adjusted p-values below 0.01 (Benjamini and Hochberg), occurrences in both groups, and agreement between fitted and observed directions. Grey words are the other words compared. Words with few occurrences are seldom marked, even when the difference is large. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t. A word absent from one group has no ratio and no interval. Words with fewer than 20 occurrences or in fewer than five texts are left out. Chance: the texts are dealt again to two groups of the same sizes and every ratio is calculated again, 300 times. The grey area holds 95% and 99% of these ratios among words with similar numbers of occurrences, and is kept from widening as occurrences increase. Shrunken ratio: each ratio is pulled towards 1 in proportion to its uncertainty, with a mixture of normal distributions centred at 1 on the ratio scale and fitted to words with a defined variance (Stephens 2017). The posterior interval is a normal approximation.",
+  texts:"Each point gives the share of texts containing the word in each group. The small figures show its occurrences in every text. Ratio: the rate in one group divided by the rate in the other, with a 95% interval from leave-one-text-out variation and Student’s t.",
+  table:CAPTIONS.table+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). Words with fewer than 20 occurrences or in fewer than five texts are left out. The method finds differences between the texts collected and does not explain them.",
+  words:CAPTIONS.words+" Key words have adjusted p-values below 0.01 (Benjamini and Hochberg). A word absent from one group has no ratio and no interval.",
 };
 interface Group { id: string; name: string; ids: number[]; tokens: number; path?: string | null }
-export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null; include?: FrequencyTokenClass; hideStopwords?: boolean; /** The part of speech chosen in the second tab. */ part?: string }
+export interface KeynessLocation { a: string; b: string; view: KeynessView; word: string | null; include?: FrequencyTokenClass; hideStopwords?: boolean; ratioKind?: RatioKind; rate?: RateChoice; /** The part of speech chosen in the second tab. */ part?: string }
 interface ChoiceState { scope: Scope; subcorpora: readonly Subcorpus[]; total: number; tokens: number; list: ListSettings }
 const selected = (ids: number[]): AnalysisDocumentSelection => ({allDocuments:false,ids,excludedIds:[]});
 const FORMULAS: Record<KeynessView, readonly string[]> = {
-  estimates:[String.raw`k_d\sim \mathrm{NB}(rt_d,\alpha),\quad \mathrm{Var}(k_d)=rt_d+\alpha(rt_d)^2`,String.raw`2(L_1-L_0),\quad R e^{\pm1.96s}`,String.raw`s^2=v_A+v_B,\quad v=\frac{n}{n-1}\sum_d\left(\frac{k_d-rt_d}{K}\right)^2`],
+  estimates:[String.raw`k_d\sim \mathrm{NB}(rt_d,\alpha),\quad \mathrm{Var}(k_d)=rt_d+\alpha(rt_d)^2`,String.raw`2(\ln L_1-\ln L_0),\quad R e^{\pm t_{.975,\nu}s}`,String.raw`s^2=v_A+v_B,\quad v=\frac{n-1}{n}\sum_i\left(\ell_{(-i)}-\bar\ell\right)^2`],
   texts:[String.raw`\frac{\#\{d:k_d>0\}}{n},\quad k_d`],
-  table:[String.raw`2(L_1-L_0),\quad R=\frac{r_A}{r_B},\quad DP=\frac{1}{2}\sum_d\left|\frac{k_d}{K}-\frac{t_d}{\sum t_d}\right|`],
+  table:[String.raw`2(\ln L_1-\ln L_0),\quad R=\frac{r_A}{r_B},\quad DP=\frac{1}{2}\sum_d\left|\frac{k_d}{K}-\frac{t_d}{\sum t_d}\right|`],
   words:[String.raw`R=\frac{r_A}{r_B},\quad r=\frac{k}{t}`],
 };
 const NO_GROUPS = "Keyness compares two groups of texts. This corpus has no subcorpora. They come from the folders of the texts. Texts selected in Words or Search can also be compared with the others.";
@@ -42,6 +42,8 @@ export const overlap=(a:readonly number[],b:readonly number[]):boolean=>{const i
 const decimal=(value:number|null)=>value===null?"":value.toFixed(2);
 type Sort = "evidence" | "ratio" | "shrunk" | "ca" | "cb" | "ra" | "rb" | "ta" | "tb";
 const PAGE=40;
+// Mirrors the core marking limits solely to choose the initial question.
+const canMark=(a:number,b:number):boolean=>Math.min(a,b)>=20&&Math.max(a,b)<=160&&Math.max(a,b)<=4*Math.min(a,b);
 
 export class KeynessPage {
   readonly question = html("div",{class:"keyness key-question"});
@@ -81,12 +83,15 @@ export class KeynessPage {
   #comparison:KeynessQuery|null=null;
   #result:KeynessResult|null=null;
   #chance:KeynessChanceResult|null=null;
+  #chanceMessage="";
   #chosen:string|null=null;
   #word:KeynessWordResult|null=null;
   #lines:ConcordanceRow[]=[];
   #details=new Map<string,KeynessWordResult>();
+  #mini=new Map<string,{a:number[];b:number[];aTexts:number;bTexts:number}>();
   #revision=0;#wordRevision=0;#listRevision=0;
   #queryKey="";
+  #comparisonState:"idle"|"pending"|"done"|"failed"="idle";
   #active=false;
   #plot:KeyPlot|null=null;
   #page=0;#order:Sort="evidence";#ascending=false;#listSide:"a"|"b"="a";
@@ -105,10 +110,10 @@ export class KeynessPage {
     this.question.append(this.#versus,this.#legend);
     this.#methodButton=button("key-link","Method",()=>{this.#method.hidden=!this.#method.hidden;this.#methodButton.setAttribute("aria-expanded",String(!this.#method.hidden));},{"aria-expanded":"false"});
     this.#views=segments("View",VIEWS,this.#view,view=>{this.#view=view;this.#page=0;this.#announce();this.#render();});
-    this.#ratioField=picker("Ratio",[["observed","observed"],["shrunken","shrunken"]] as const,this.#kind,kind=>{this.#kind=kind;this.#render();});
-    this.#rateField=picker("Rate",RATE_CHOICES,this.#rate,choice=>{this.#rate=choice;if(choice==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";this.#render();});
+    this.#ratioField=picker("Ratio",[["observed","observed"],["shrunken","shrunken"]] as const,this.#kind,kind=>{this.#kind=kind;this.#announce();this.#render();});
+    this.#rateField=picker("Rate",RATE_CHOICES,this.#rate,choice=>{this.#rate=choice;if(choice==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";this.#announce();this.#render();});
     this.#save=button("key-link","Save SVG",()=>{
-      const plot=this.#plot, title=`${this.#name(this.#aId)} against ${this.#name(this.#bId)}`,caption=this.#caption.textContent??"";
+      const plot=this.#plot, title=`${this.#name(this.#aId)} against ${this.#name(this.#bId)}${this.#view==="estimates"?(this.#kind==="observed"?": observed ratios":": shrunken ratios"):""}`,caption=this.#caption.textContent??"";
       if(plot)void saveFigure("Key words: "+this.#view,()=>{
         // A file has all the names and no chosen word.
         highlight(plot,null);
@@ -129,6 +134,7 @@ export class KeynessPage {
     if(this.#scope!==state.scope||changed||!groups.some(g=>g.id===this.#aId)){
       const preferred=state.scope.subcorpus!==null?`g${state.scope.subcorpus}`:state.scope.ids!==null?OWN:groups.filter(g=>g.id!==OWN).reduce<Group|null>((best,g)=>!best||g.tokens>best.tokens?g:best,null)?.id;
       this.#aId=preferred??groups[0]?.id??"";this.#bId=OTHER;
+      if(state.scope.ids===null)this.#defaultPair();
     }
     this.#scope=state.scope;this.#include=state.list.include;this.#hide=state.list.hideStopwords;
     const restoring=this.#pending!==undefined;
@@ -136,13 +142,14 @@ export class KeynessPage {
       const p=this.#pending;this.#pending=undefined;
       const a=p&&groups.find(g=>g.name===p.a), b=p&&groups.find(g=>g.name===p.b);
       if(p&&a&&(p.b===OTHER||(b&&!overlap(a.ids,b.ids)))){
-        this.#aId=a.id;this.#bId=p.b===OTHER?OTHER:b!.id;this.#view=p.view;
+        this.#aId=a.id;this.#bId=p.b===OTHER?OTHER:b!.id;this.#view=p.view;this.#kind=p.ratioKind??"observed";this.#rate=p.rate??"none";
         if(this.#chosen!==p.word){this.#chosen=p.word;this.#word=null;this.#lines=[];this.#wordRevision++;}
       }else{
         this.#aId=groups.filter(g=>g.id!==OWN).reduce<Group|null>((best,g)=>!best||g.tokens>best.tokens?g:best,null)?.id??groups[0]?.id??"";
-        this.#bId=OTHER;this.#view="estimates";this.#chosen=null;this.#word=null;this.#lines=[];this.#wordRevision++;
+        this.#bId=OTHER;if(state.scope.ids===null)this.#defaultPair();this.#view="estimates";this.#kind="observed";this.#rate="none";this.#chosen=null;this.#word=null;this.#lines=[];this.#wordRevision++;
       }
     }
+    if(this.#rate==="none"&&(this.#order==="ra"||this.#order==="rb"))this.#order="evidence";
     this.#ask(restoring);
   }
   suspend():void{if(this.#active){this.#active=false;this.#listRevision++;}}
@@ -157,6 +164,13 @@ export class KeynessPage {
   isKey(word:string):boolean|null{return this.#result?this.#result.rows.find(r=>r.word===word)?.isKey??null:null;}
   /** Choose a word that is compared. False when it is not. */
   choose(word:string):boolean{if(!this.#rows().some(r=>r.word===word))return false;this.#pick(word);return true;}
+  #defaultPair():void{
+    const groups=this.#groups.filter(g=>g.id!==OWN);
+    for(const [i,a] of groups.entries()){
+      const b=groups.slice(i+1).find(b=>canMark(a.ids.length,b.ids.length)&&!overlap(a.ids,b.ids));
+      if(b){this.#aId=a.id;this.#bId=b.id;return;}
+    }
+  }
   #name(id:string):string{return id===OTHER?"the other texts":this.#groups.find(g=>g.id===id)?.name??"";}
   #labels():readonly[string,string]{return [this.#name(this.#aId),titleCase(this.#name(this.#bId))];}
   #allowedB():Group[]{const a=this.#groups.find(g=>g.id===this.#aId);return this.#groups.filter(g=>a&&g.id!==a.id&&!overlap(a.ids,g.ids));}
@@ -167,13 +181,13 @@ export class KeynessPage {
     };
     change(this.#a,wantedA,this.#aId);change(this.#b,wantedB,this.#bId);
   }
-  #announce(replace=false):void{if(this.#active)this.#location?.({a:this.#name(this.#aId),b:this.#bId===OTHER?OTHER:this.#name(this.#bId),view:this.#view,word:this.#chosen,...(this.#include!=="alphabetic"?{include:this.#include}:{}),...(this.#hide?{hideStopwords:true}:{})},replace);}
+  #announce(replace=false):void{if(this.#active)this.#location?.({a:this.#name(this.#aId),b:this.#bId===OTHER?OTHER:this.#name(this.#bId),view:this.#view,word:this.#chosen,...(this.#include!=="alphabetic"?{include:this.#include}:{}),...(this.#hide?{hideStopwords:true}:{}),...(this.#kind==="shrunken"?{ratioKind:this.#kind}:{}),...(this.#rate!=="none"?{rate:this.#rate}:{})},replace);}
   #ask(restoring=false):void{
     const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
     this.#menus();this.#versus.hidden=!a;
     const query=a?{a:selected(a.ids),b:b?selected(b.ids):null,tokenClass:this.#include,language:this.#build.language}:null;
     const key=JSON.stringify([query,this.#total]);
-    if(key===this.#queryKey){
+    if(key===this.#queryKey&&this.#comparisonState!=="failed"){
       if(restoring&&this.#result){
         const shown=this.#rows();
         if(!shown.some(row=>row.word===this.#chosen))this.#chosen=(shown.find(row=>row.isKey)??shown[0])?.word??null;
@@ -182,22 +196,23 @@ export class KeynessPage {
       this.#render();this.#announce(restoring);return;
     }
     this.#queryKey=key;const revision=++this.#revision;this.#wordRevision++;this.#listRevision++;
-    this.#comparison=query;this.#result=null;this.#chance=null;this.#word=null;this.#lines=[];this.#details.clear();this.#page=0;
+    this.#comparison=query;this.#result=null;this.#chance=null;this.#chanceMessage="";this.#word=null;this.#lines=[];this.#details.clear();this.#mini.clear();this.#page=0;
     this.#message=!a?NO_GROUPS:a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2?"Each group needs at least two texts.":"Loading key words";
     const valid=!!query&&a!.ids.length>=2&&(b?b.ids.length:this.#total-a!.ids.length)>=2;
+    this.#comparisonState=valid?"pending":"idle";
     this.#render();const cancelled=cancelKeyness().catch(()=>{});
     if(!valid){this.#announce(restoring);return;}
     this.#announce(restoring);
     void cancelled.then(()=>revision===this.#revision?this.#build.ask(()=>queryKeyness(query!,this.#build.config)):Promise.reject(new Error("Comparison replaced"))).then(result=>{
       if(revision!==this.#revision)return;
-      this.#result=result;this.#message="";this.#answered?.();
+      this.#comparisonState="done";this.#result=result;this.#message="";this.#answered?.();
       const shown=this.#rows(), first=shown.find(r=>r.isKey)??shown[0];
       if(!shown.some(r=>r.word===this.#chosen))this.#chosen=first?.word??null;
       this.#render();this.#announce(true);this.#readWord();
       void this.#build.ask(()=>queryKeynessChance(query!,this.#build.config)).then(chance=>{
         if(revision===this.#revision){this.#chance=chance;this.#render();}
-      },error=>{if(revision===this.#revision){this.#message=String(error);this.#render();}});
-    },error=>{if(revision===this.#revision){this.#message=String(error);this.#render();}});
+      },error=>{if(revision===this.#revision){this.#chanceMessage=String(error);this.#render();}});
+    },error=>{if(revision===this.#revision){this.#comparisonState="failed";this.#message=String(error);this.#render();}});
   }
   #rows():KeynessRow[]{return this.#result?.rows.filter(r=>!this.#hide||!r.isStopword)??[];}
   #keys():KeynessRow[]{return this.#rows().filter(r=>r.isKey);}
@@ -205,7 +220,8 @@ export class KeynessPage {
     if(word===this.#chosen)return;
     this.#chosen=word;this.#word=null;this.#lines=[];this.#wordRevision++;this.#listRevision++;
     const row=this.#rows().find(r=>r.word===word);
-    if(row&&this.#view==="texts"&&row.isKey&&this.#listSide!==side(row)){this.#listSide=side(row);this.#page=0;this.#render();}
+    const direction=row?side(row):"neutral";
+    if(row&&this.#view==="texts"&&row.isKey&&direction!=="neutral"&&this.#listSide!==direction){this.#listSide=direction;this.#page=0;this.#render();}
     else {if(this.#plot)highlight(this.#plot,word);this.#markChoice();this.#renderDetail();this.#renderShuffle();}
     this.#announce();this.#readWord();
   }
@@ -229,7 +245,9 @@ export class KeynessPage {
       this.#word=detail;this.#remember(word,detail);this.#renderDetail();this.#renderShuffle();
       if(this.#view==="texts")void this.#previews();
       const row=this.#rows().find(r=>r.word===word);
-      const selection=selected((row&&side(row)==="b"?detail.b:detail.a).map(t=>t.id));
+      const direction=row?side(row):"neutral";
+      const texts=direction==="neutral"?[...detail.a,...detail.b]:detail[direction];
+      const selection=selected(texts.map(t=>t.id));
       return this.#build.ask(()=>searchConcordance({query:word,selection,contextFilter:null,contextFilterDirection:"both",caseSensitive:false,sortKeys:["filePosition"],windowTokens:7,offset:0,limit:3,includeRows:true,includeDistribution:false,distributionOffset:0,distributionLimit:0},this.#build.corpusVersion,this.#build.config)).then(lines=>{
         if(alive()){this.#lines=lines.rows??[];this.#renderDetail();}
       });
@@ -237,7 +255,7 @@ export class KeynessPage {
   }
   #render():void{
     if(!this.#active)return;
-    this.#views.set(this.#view);this.#ratioField.element.hidden=this.#view!=="estimates";
+    this.#views.set(this.#view);this.#ratioField.set(this.#kind);this.#rateField.set(this.#rate);this.#ratioField.element.hidden=this.#view!=="estimates";
     if(this.#method.dataset.view!==this.#view){
       this.#method.dataset.view=this.#view;
       this.#method.replaceChildren(html("p",{},METHODS[this.#view]),...FORMULAS[this.#view].map(formula=>{
@@ -250,9 +268,12 @@ export class KeynessPage {
       const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
       if(this.#comparison&&a&&a.tokens>0)this.#legend.append(...[[a.tokens,a.ids.length],b?[b.tokens,b.ids.length]:[this.#tokens-a.tokens,this.#total-a.ids.length]]
         .map(([tokens,count],i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(tokens)} tokens in ${whole(count)} texts`)));
-      this.#legend.append(html("p",{class:"key-wait"},this.#message));this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
+      this.#legend.append(html("p",{class:"key-wait"},this.#message));
+      if(this.#comparisonState==="failed")this.#legend.append(button("key-link","Try again",()=>this.#ask()));
+      this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
     this.#tools.hidden=false;
     this.#legend.append(...([r.a,r.b] as const).map((g,i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(g.tokens)} tokens in ${whole(g.texts)} texts`)));
+    if(!r.testAvailable)this.#legend.append(html("p",{},`No marks: the groups have ${whole(r.a.texts)} and ${whole(r.b.texts)} texts. Key words are marked when each group has from 20 to 160 texts and the larger has at most four times as many as the smaller.`));
     if(this.#message)this.#legend.append(html("p",{role:"status"},this.#message));
     const rows=this.#rows();
     if(this.#chosen&&!rows.some(row=>row.word===this.#chosen)){this.#chosen=(rows.find(row=>row.isKey)??rows[0])?.word??null;this.#word=null;this.#lines=[];this.#announce(true);this.#readWord();}
@@ -268,7 +289,7 @@ export class KeynessPage {
       const width=Math.max(280,this.#plotHost.clientWidth||Math.min(900,this.element.clientWidth||900));
       const height=this.#view==="estimates"?Math.max(420,Math.min(620,window.innerHeight*.62)):this.#view==="texts"?Math.max(350,Math.min(640,width)):width<760?760:Math.max(430,Math.min(600,window.innerHeight*.62));
       this.#plot=this.#view==="estimates"?estimatePlot(r,rows,this.#chance,this.#kind,this.#labels(),this.#rate,width,height):this.#view==="texts"?textsPlot(r,rows,this.#labels(),this.#rate,width,height):wordsPlot(r,rows,this.#labels(),this.#rate,width,height,width<760);
-      bindPlot(this.#plot,()=>this.#chosen,word=>this.#pick(word),()=>this.#keys());this.#plotHost.append(this.#plot.element);
+      bindPlot(this.#plot,()=>this.#chosen,word=>this.#pick(word));this.#plotHost.append(this.#plot.element);
       if(plotFocus)this.#plot.element.focus({preventScroll:true});
       if(previous&&this.#view==="estimates"&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&previous.element.getAttribute("aria-label")===this.#plot.element.getAttribute("aria-label")){
         const old=new Map(previous.points.map(p=>[p.row.word,p]));
@@ -279,12 +300,16 @@ export class KeynessPage {
         }
       }
       if(this.#view==="estimates"){this.#renderShuffle();const values=this.#chance?.keyWordsByChance??[],mean=values.reduce((sum,n)=>sum+n,0)/Math.max(1,values.length);
-        this.#caption.textContent=`${whole(this.#keys().length)} key words among ${whole(r.wordsCompared)}. ${values.length?`In ${values.length} shuffles of the texts, chance gave ${mean?rate(mean)+" on average":"none"}. `:""}${CAPTIONS.estimates}${this.#kind==="observed"
-          ?`${rows.some(absent)?" Only here: words absent from the other group, which have no ratio.":""} Grey area: 95% and 99% of the ratios of words with that many occurrences when the texts are shuffled between the groups.`
-          :` Shrunken ratios: pulled towards 1 in proportion to their uncertainty.${rows.some(absent)?" A word absent from one group is counted there as half an occurrence.":""}`}`;
+        this.#caption.textContent=`${r.testAvailable?`${whole(r.keyWords)} key words among ${whole(r.wordsCompared)}.`:`${whole(r.wordsCompared)} words compared.`} ${values.length?`In ${values.length} full comparisons of shuffled texts, the numbers of key words were ${values.map(whole).join(", ")} (${rate(mean)} on average). `:""}${CAPTIONS.estimates}${this.#kind==="observed"
+          ?`${rows.some(absent)?" Only here: words absent from the other group, which have no ratio.":""}${this.#chance?.bands.length?` Grey area: 95% and 99% of ratios pooled by frequency band over ${whole(this.#chance!.shuffles)} text shuffles.`:""}`
+          :` Shrunken ratios: pulled towards 1 using the calibrated variance. The posterior interval is a normal approximation. ${whole(rows.filter(r=>r.shrunken===null).length)} words have no shrunken ratio.`}`;
       }else if(this.#view==="texts"){this.#sideHost.append(this.#list());this.#caption.textContent=CAPTIONS.texts;void this.#previews();}
-      else this.#caption.textContent=`${CAPTIONS.words} ${whole(this.#plot.points.length)} of ${whole(this.#keys().length)} key words, those with most evidence.`;
+      else this.#caption.textContent=`${CAPTIONS.words} ${this.#keys().length?`${whole(this.#plot.points.length)} of ${whole(r.keyWords)} key words, those with most evidence.`:`${whole(this.#plot.points.length)} of ${whole(rows.length)} words, those with most evidence. None is marked.`}`;
     }
+    if(rows.some(r=>r.ratio!==null&&r.low===null))this.#caption.textContent+=" Intervals require five texts on each side, or ten on the smaller side when the larger has at least three times as many. Zero variation and occurrences confined to one text also give no interval.";
+    if(this.#chanceMessage)this.#caption.textContent+=` ${this.#chanceMessage}`;
+    const hidden=Math.max(0,r.keyWords-this.#keys().length);
+    if(hidden)this.#caption.textContent+=` ${whole(hidden)} key words hidden.`;
     this.#markChoice();this.#renderDetail();
   }
   #renderShuffle():void{
@@ -300,7 +325,7 @@ export class KeynessPage {
       :far?["In ",html("b",{},whole(far)),` of ${shuffles} shuffles the ratio of `,word," is as large as the one observed."]:[`In ${shuffles} shuffles the ratio of `,word," was ",html("b",{},"never")," as large as the one observed."];
     const outside=alone||shuffle.noneInA+shuffle.allInA>0;
     this.#sideHost.append(html("p",{},...says),histogram(shuffle,this.#labels(),chosen,Math.max(280,this.#sideHost.clientWidth||400)),
-      html("p",{class:"key-caption"},`The ${whole(r.a.texts+r.b.texts)} texts are dealt again to two groups of ${whole(r.a.texts)} and ${whole(r.b.texts)}, and the ratio is calculated each time. Grey: ratios of the shuffles. Line: the ratio observed.${outside?` Outside the thin lines: ${this.#name(this.#aId)} has none or all of the occurrences, and there is no ratio.`:""}`));
+      html("p",{class:"key-caption"},`The ${whole(r.a.texts+r.b.texts)} texts are dealt again to two groups of ${whole(r.a.texts)} and ${whole(r.b.texts)}, and the ratio is calculated each time. Grey: ratios for this word in ${shuffles} shuffles. Line: the observed ratio.${outside?` Outside the thin lines: ${this.#name(this.#aId)} has none or all of the occurrences, and there is no ratio.`:""}`));
   }
   #sorted(rows:KeynessRow[]):KeynessRow[]{
     const r=this.#result!;
@@ -308,7 +333,7 @@ export class KeynessPage {
       switch(this.#order){
         case "evidence":return x.evidence;
         case "ratio":return Math.abs(x.log2Ratio);
-        case "shrunk":return Math.abs(x.shrunken);
+        case "shrunk":return x.shrunken===null?-Infinity:Math.abs(x.shrunken);
         case "ca":return x.a.occurrences;
         case "cb":return x.b.occurrences;
         case "ra":return proportional(x.a.occurrences,r.a.tokens,Number(this.#rate));
@@ -319,20 +344,22 @@ export class KeynessPage {
     };
     return [...rows].sort((x,y)=>(this.#ascending?1:-1)*(value(x)-value(y))||y.evidence-x.evidence||x.word.localeCompare(y.word));
   }
+  #clampPage(total:number):void{this.#page=Math.min(Math.max(0,this.#page),Math.max(0,Math.ceil(total/PAGE)-1));}
   #pagination(total:number):HTMLElement{
     const pages=Math.max(1,Math.ceil(total/PAGE));const prev=button("key-link","Previous",()=>{this.#page--;this.#render();}),next=button("key-link","Next",()=>{this.#page++;this.#render();});
     prev.disabled=this.#page<=0;next.disabled=this.#page+1>=pages;
     return html("div",{class:"key-pages"},prev,html("span",{},`${this.#page+1} of ${pages}`),next);
   }
   #table():HTMLElement{
-    const rows=this.#sorted(this.#allWords?this.#rows():this.#keys()),r=this.#result!,head=(key:Sort,name:string,attrs:Record<string,string|number>={})=>html("th",{...attrs,"aria-sort":this.#order===key?(this.#ascending?"ascending":"descending"):null},button("key-head",name,()=>{this.#ascending=this.#order===key?!this.#ascending:false;this.#order=key;this.#page=0;this.#render();}));
+    const rows=this.#sorted(this.#allWords||!this.#result!.testAvailable?this.#rows():this.#rows().filter(r=>r.isKey||r.directionDisagreement)),r=this.#result!,head=(key:Sort,name:string,attrs:Record<string,string|number>={})=>html("th",{...attrs,"aria-sort":this.#order===key?(this.#ascending?"ascending":"descending"):null},button("key-head",name,()=>{this.#ascending=this.#order===key?!this.#ascending:false;this.#order=key;this.#page=0;this.#render();}));
     const fixed=(name:string)=>html("th",{rowspan:2},name);
     const withRate=this.#rate!=="none",columnsPerGroup=withRate?4:3;
-    const top=html("tr",{},fixed("Word"),fixed("More in"),head("ratio","Ratio",{rowspan:2}),fixed("95% interval"),head("shrunk","Shrunken",{rowspan:2}),head("evidence","Evidence",{rowspan:2}),html("th",{colspan:columnsPerGroup,class:"a"},this.#labels()[0]),html("th",{colspan:columnsPerGroup,class:"b"},this.#labels()[1]));
+    const top=html("tr",{},fixed("Word"),fixed("More in"),head("ratio","Ratio",{rowspan:2}),fixed("95% interval"),head("shrunk","Shrunken",{rowspan:2}),head("evidence","Evidence",{rowspan:2}),fixed("Adjusted p-value"),html("th",{colspan:columnsPerGroup,class:"a"},this.#labels()[0]),html("th",{colspan:columnsPerGroup,class:"b"},this.#labels()[1]));
     const columns=html("tr",{},head("ca","Occurrences"),withRate?head("ra",titleCase(rateLabel(this.#rate))):null,head("ta","Texts"),html("th",{},"DP"),head("cb","Occurrences"),withRate?head("rb",titleCase(rateLabel(this.#rate))):null,head("tb","Texts"),html("th",{},"DP"));
     const cell=(n:string,cls?:string)=>html("td",{class:cls},n);
+    this.#clampPage(rows.length);
     const body=html("tbody",{},...rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>html("tr",{"data-key-row":row.word,"aria-selected":String(row.word===this.#chosen)},
-      html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word))),cell(this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(times(row.shrunken)),cell(whole(row.evidence)),
+      html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word)),row.directionDisagreement?html("small",{},"Directions disagree"):null),cell(side(row)==="neutral"?"":this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(row.shrunken===null?"Not available":times(row.shrunken)),cell(whole(row.evidence)),cell(row.adjustedP===null?"Not tested":row.adjustedP.toPrecision(3)),
       cell(whole(row.a.occurrences)),withRate?cell(rate(proportional(row.a.occurrences,r.a.tokens,Number(this.#rate)))):null,cell(`${whole(row.a.texts)} (${Math.round(100*row.a.texts/r.a.texts)}%)`),cell(decimal(row.a.dp)),
       cell(whole(row.b.occurrences)),withRate?cell(rate(proportional(row.b.occurrences,r.b.tokens,Number(this.#rate)))):null,cell(`${whole(row.b.texts)} (${Math.round(100*row.b.texts/r.b.texts)}%)`),cell(decimal(row.b.dp)))));
     const all=tick("Show all words",this.#allWords,value=>{this.#allWords=value;this.#page=0;this.#render();});
@@ -340,15 +367,16 @@ export class KeynessPage {
       rows.length?this.#pagination(rows.length):html("p",{},"No word reaches the evidence required."));
   }
   #list():HTMLElement{
-    const keys=this.#keys(),rows=keys.filter(r=>side(r)===this.#listSide);
+    const keys=this.#result!.testAvailable?this.#keys():this.#rows(),rows=keys.filter(r=>side(r)===this.#listSide);
     if(this.#listOrder==="ratio")rows.sort((a,b)=>Math.abs(b.log2Ratio)-Math.abs(a.log2Ratio)||b.evidence-a.evidence);
     if(this.#listOrder==="frequency")rows.sort((a,b)=>b[this.#listSide].occurrences-a[this.#listSide].occurrences||b.evidence-a.evidence);
     const bar=segments("More in",(["a","b"] as const).map((s,i)=>[s,`More in ${this.#labels()[i]} (${whole(keys.filter(r=>side(r)===s).length)})`] as const),this.#listSide,s=>{this.#listSide=s;this.#page=0;this.#render();});
     const order=picker("Order",[["evidence","evidence"],["ratio","ratio"],["frequency","frequency"]] as const,this.#listOrder,value=>{this.#listOrder=value;this.#page=0;this.#render();});
+    this.#clampPage(rows.length);
     const cells=rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>{
-      const data=this.#details.get(row.word),p=row[this.#listSide],other=this.#listSide==="a"?"b":"a",q=row[other];
+      const data=this.#details.get(row.word),mini=this.#mini.get(row.word),p=row[this.#listSide],other=this.#listSide==="a"?"b":"a",q=row[other];
       const extra=this.#rate==="none"?null:html("small",{},`${rate(proportional(p.occurrences,this.#result![this.#listSide].tokens,Number(this.#rate)))} / ${rate(proportional(q.occurrences,this.#result![other].tokens,Number(this.#rate)))} ${rateLabel(this.#rate)}`);
-      return button("key-list-row",[html("span",{class:"key-row-word"},row.word),html("span",{class:"key-mini","data-key-mini":row.word},data?skyline(data.a,data.b):null),html("span",{},ratio(row),html("small",{},interval(row))),html("span",{class:"key-list-occurrences"},`${whole(p.occurrences)} / ${whole(q.occurrences)}`,extra)],()=>this.#pick(row.word),{"data-key-pick":row.word,"aria-pressed":String(row.word===this.#chosen)});
+      return button("key-list-row",[html("span",{class:"key-row-word"},row.word),html("span",{class:"key-mini","data-key-mini":row.word},data?skyline(data.a,data.b):mini?skylineCounts(mini.a,mini.b,mini.aTexts,mini.bTexts):null),html("span",{},ratio(row),html("small",{},interval(row))),html("span",{class:"key-list-occurrences"},`${whole(p.occurrences)} / ${whole(q.occurrences)}`,extra)],()=>this.#pick(row.word),{"data-key-pick":row.word,"aria-pressed":String(row.word===this.#chosen)});
     });
     return html("div",{class:"key-list"},html("div",{class:"key-list-controls"},bar.element,order.element),
       html("div",{class:"key-list-head"},...["Word","Every text","Ratio, 95% interval","Occurrences"].map(t=>html("span",{},t))),...cells,
@@ -357,15 +385,25 @@ export class KeynessPage {
   async #previews():Promise<void>{
     if(!this.#comparison||!this.#active||this.#view!=="texts"||!this.#word)return;
     const revision=++this.#listRevision,query=this.#comparison;
-    for(const node of this.#sideHost.querySelectorAll<HTMLElement>("[data-key-mini]")){
+    const nodes=[...this.#sideHost.querySelectorAll<HTMLElement>("[data-key-mini]")];
+    const draw=(node:HTMLElement)=>{
+      const word=node.dataset.keyMini!,detail=this.#details.get(word),mini=this.#mini.get(word);
+      if(detail)node.replaceChildren(skyline(detail.a,detail.b));
+      else if(mini)node.replaceChildren(skylineCounts(mini.a,mini.b,mini.aTexts,mini.bTexts));
+    };
+    const words=nodes.map(node=>node.dataset.keyMini!).filter(word=>!this.#details.has(word)&&!this.#mini.has(word));
+    nodes.forEach(draw);
+    if(!words.length)return;
+    try{
+      const result=await this.#build.ask(()=>queryKeynessPreviews({comparison:query,words},this.#build.config));
       if(revision!==this.#listRevision)return;
-      const word=node.dataset.keyMini!;
-      try{
-        let detail=this.#details.get(word);
-        if(!detail){detail=await this.#build.ask(()=>queryKeynessWord({comparison:query,word},this.#build.config));if(revision!==this.#listRevision)return;this.#remember(word,detail);}
-        node.replaceChildren(skyline(detail.a,detail.b));
-      }catch{if(revision!==this.#listRevision)return;}
-    }
+      for(const row of result.rows){
+        this.#mini.delete(row.word);
+        this.#mini.set(row.word,{a:row.a,b:row.b,aTexts:result.aTexts,bTexts:result.bTexts});
+      }
+      while(this.#mini.size>PAGE*2)this.#mini.delete(this.#mini.keys().next().value!);
+      nodes.forEach(draw);
+    }catch{ /* A preview is optional; it never changes the comparison. */ }
   }
   /** Every text with the chosen word, as in Dispersion. */
   #texts(data:KeynessWordResult):HTMLElement{
@@ -387,10 +425,20 @@ export class KeynessPage {
     const s=side(row),data=this.#word,r=this.#result!;
     const names={a:this.#name(this.#aId),b:this.#name(this.#bId)};
     const count=(g:"a"|"b",first:boolean)=>`${row[g].occurrences===0?"none":whole(row[g].occurrences)}${row[g].occurrences>0&&first?" occurrences":""}${optionalRate(row[g].occurrences,r[g].tokens,this.#rate)} in ${names[g]}`;
-    const first=absent(row)?s:"a",second=first==="a"?"b":"a";
+    const first=absent(row)&&s!=="neutral"?s:"a",second=first==="a"?"b":"a";
     const summary=html("div",{class:"key-summary"},html("h2",{class:s},row.word),
       html("p",{},`${count(first,true)}, ${count(second,false)}.`),
-      absent(row)?null:html("p",{},html("b",{class:s},`${ratio(row)} times`),` more frequent in ${names[s]}. `,html("small",{},`95% interval: ${interval(row)}.`)));
+      absent(row)?null:s==="neutral"?html("p",{},"The rates are equal. ",html("small",{},`95% interval: ${interval(row)}.`)):html("p",{},html("b",{class:s},`${ratio(row)} times`),` more frequent in ${names[s]}. `,html("small",{},`95% interval: ${interval(row)}.`)));
+    if(this.#view==="estimates"&&this.#kind==="shrunken")summary.append(row.shrunken===null||row.shrunkenLow===null||row.shrunkenHigh===null
+      ?html("p",{},"Shrunken ratio not available.")
+      :html("p",{},`Shrunken ratio (${names.a} / ${names.b}): ${Number((2**row.shrunken).toPrecision(6))}. `,html("small",{},`Normal approximation to the posterior interval: ${Number((2**row.shrunkenLow).toPrecision(6))} to ${Number((2**row.shrunkenHigh).toPrecision(6))}.`)));
+    if(row.directionDisagreement){
+      summary.append(html("p",{},"The fitted and observed directions disagree. The word is not marked as key."),
+        html("p",{},`Fitted occurrences per token: ${Number(row.fittedRateA.toPrecision(6))} in ${names.a}, ${Number(row.fittedRateB.toPrecision(6))} in ${names.b}.`));
+      if(data)summary.append(html("p",{},data.directionInfluence
+        ?`Removing ${data.directionInfluence.title} resolves the disagreement.`
+        :"No single text resolves the disagreement."));
+    }
     this.#detail.append(summary);
     if(!data){this.#detail.append(html("p",{role:"status"},this.#message||"Loading the texts"));return;}
     this.#detail.append(this.#texts(data));

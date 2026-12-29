@@ -1,0 +1,114 @@
+{
+  "source": "Generated text only, same shape and generator as the original cost pilot. No inference results retained or used.",
+  "note": "4096 and 6000 timings measured before the sample decision, with seven other workers active. 10000 timing completed after the decision, when old full remainder workers were stopped. Estimates exclude resets, longer power extensions, and other jobs.",
+  "seed": 261227,
+  "rows": [
+    {
+      "texts": 4096,
+      "tokens": 1922119,
+      "build_seconds": 10.474658202
+    },
+    {
+      "texts": 4096,
+      "size": 20,
+      "ratio": 1.0,
+      "seconds": 15.50325569100005
+    },
+    {
+      "texts": 4096,
+      "size": 160,
+      "ratio": 1.0,
+      "seconds": 15.177018785999962
+    },
+    {
+      "texts": 4096,
+      "size": 20,
+      "ratio": 4.0,
+      "seconds": 17.38485700299998
+    },
+    {
+      "texts": 4096,
+      "size": 160,
+      "ratio": 4.0,
+      "seconds": 11.872180844000013
+    },
+    {
+      "texts": 6000,
+      "tokens": 2831166,
+      "build_seconds": 13.163270599000043
+    },
+    {
+      "texts": 6000,
+      "size": 20,
+      "ratio": 1.0,
+      "seconds": 33.17191531599997
+    },
+    {
+      "texts": 6000,
+      "size": 160,
+      "ratio": 1.0,
+      "seconds": 35.15089625700011
+    },
+    {
+      "texts": 6000,
+      "size": 20,
+      "ratio": 4.0,
+      "seconds": 29.221610662000103
+    },
+    {
+      "texts": 6000,
+      "size": 160,
+      "ratio": 4.0,
+      "seconds": 20.02114005700014
+    },
+    {
+      "texts": 10000,
+      "tokens": 4724681,
+      "build_seconds": 27.554737906000128
+    },
+    {
+      "texts": 10000,
+      "size": 20,
+      "ratio": 1.0,
+      "seconds": 51.9476169510001
+    },
+    {
+      "texts": 10000,
+      "size": 160,
+      "ratio": 1.0,
+      "seconds": 36.023108396
+    },
+    {
+      "texts": 10000,
+      "size": 20,
+      "ratio": 4.0,
+      "seconds": 29.45595831799983
+    },
+    {
+      "texts": 10000,
+      "size": 160,
+      "ratio": 4.0,
+      "seconds": 28.39166302600006
+    }
+  ],
+  "projections": [
+    {
+      "texts": 4096,
+      "mean_null_seconds": 15.340137238500006,
+      "mean_power_seconds": 14.628518923499996,
+      "projected_two_stream_hours": 10.960384953083336
+    },
+    {
+      "texts": 6000,
+      "mean_null_seconds": 34.16140578650004,
+      "mean_power_seconds": 24.62137535950012,
+      "projected_two_stream_hours": 23.082121330194486
+    },
+    {
+      "texts": 10000,
+      "mean_null_seconds": 43.98536267350005,
+      "mean_power_seconds": 28.923810671999945,
+      "projected_two_stream_hours": 29.256947708388907
+    }
+  ]
+}

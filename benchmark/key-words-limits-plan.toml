@@ -1,0 +1,28 @@
+schema = 1
+base = "83332a4c17379f56232b8ab4693215d4d7a173fb"
+previous_plan_sha256 = "acc01030f00acb64f898c81ead3a8d2d1edf6e7b685840df0169fe3b60e91287"
+benchmark_executable_sha256 = "aafce0f9a648720f65b8e575acbe157454b18b29631cd16bc0cbe21e7e728"
+method = "Rule f alone unchanged: maximum of chi-square likelihood-ratio and Welch-Satterthwaite jackknife log-rate p-values, BH 0.01 over the full eligible family, undefined p=1, direction guard after BH. No mark for words in one group."
+corpora = ["elife-scholarly", "english-wikipedia"]
+source = "Two previously unopened collections. eLife scientific articles under CC BY, prepared as PLOS with groups by subject; if unreachable or no subject has 640 texts, select and commit another open-access scientific collection before opening it. English Wikipedia prepared using exactly the Portuguese/French article protocol, with equivalent English lexical screens. Commit source revisions and metadata before loading, and selected manifests and hashes before any draw."
+designs = [[20,1],[40,1],[80,1],[160,1],[320,1],[20,2],[40,2],[80,2],[160,2],[20,4],[40,4],[80,4]]
+minimum_texts = 20
+maximum_texts_each_group = 320
+maximum_ratio = 4
+sampling = "Disjoint whole texts sampled without replacement from one eligible source subcorpus with at least size*(1+ratio) texts. Alternate eligible source subcorpora in name order; randomly allocate smaller and larger groups. Same allocation procedure and rule f executable as last experiment. No reuse of previous draws."
+null_draws = 3000
+power_draws = 300
+power_extension_draws = 1000
+plant_ratio = 4.0
+draw_seed_base = 2026122804
+plant_seed_base = 202612280500000
+timing_seed_base = 2026122806
+draw_seeds = "Each corpus and design gets deterministic index 1000*corpus_index + design_index (zero-based arrays above). Draw seed = draw_seed_base + index; plant seed = plant_seed_base + 100000*index + draw index. Null/planted allocations and planting seeds correspond, extension preserves initial draws. Independent timing seeds are excluded from inference."
+family_limit = 0.02
+wilson_upper_limit = 0.03
+power_floor = 0.05
+power_interval = "Whole-comparison percentile bootstrap, 10000 resamples, same procedure as prior run. Extend once to 1000 if the initial 95% interval includes 0.05. A final interval including 0.05 does not demonstrate the floor. Report all planted types (including ineligible afterwards), and frequency bands 20–49, 50–199, 200+."
+null_decision = "If all 24 measurements meet false comparisons <= 2% and Wilson upper < 3%, retain maximum 320. If failures occur only in designs with larger group 320, maximum becomes 160 in each group. Any other false-mark failure: no marks."
+power_decision = "A design in which both corpora fail to demonstrate 5% recovery is withdrawn. If its ratio is 4, lower maximum ratio to 2; if 2, lower to 1; if 1, no marks. Apply every such failure, not an average. Apply both null and recovery restrictions, choosing the more restrictive limits. No further adjustment after results."
+timing = "Timing only: ten draws per design per null/planted condition with separate timing seeds; measure total projected wall time, accounting for available worker capacity and maximum extension. If above 12 hours stop and report before inferential draws."
+publication = "Local validation branch only. Nothing pushed, merged or published. Reader-facing sentences require approval. Last run for this version."

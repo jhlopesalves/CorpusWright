@@ -267,6 +267,7 @@ mod tests {
         assert_eq!(resolved.confidence, None);
     }
 
+    #[cfg(feature = "native-extraction")]
     #[test]
     fn empty_text_defaults_to_english_zero_confidence() {
         let detected = detect_language("");

@@ -1,0 +1,23 @@
+schema = 1
+baseline = "8f089869dadff69d95db631b59a91986fac55b66"
+development = ["british-english", "machado", "carolina"]
+held_out = ["oanc", "amalgum", "us-presidents"]
+coverage_acceptance = [0.93, 0.97]
+family_error_limit = 0.02
+family_wilson_upper_limit = 0.03
+# Candidate c thresholds, chosen only from development material.
+minimum_texts = [2, 3, 5, 10, 20, 40, 50, 200]
+maximum_occurrence_share = [1.0, 0.75, 0.5, 0.25]
+interval_candidates = ["normal", "jackknife", "gated jackknife"]
+test_candidates = ["chi-square LR", "t reference for square root LR", "screen then text permutations", "withhold"]
+# Finite sample reference for the same LRT; not assumed exact.
+finite_reference_degrees = "min(n_a,n_b)-1"
+selection = "Prefer the current procedure if it meets every relevant criterion. Otherwise choose the simplest passing alternative. A gate must pass every offered development cell, not a pooled average. Prefer the least restrictive passing gate, retaining the most defined intervals. If no procedure passes, withhold. Held-out data cannot select or relax a gate."
+permutation = "Exact tail includes the observed arrangement; Monte Carlo uses plus-one p. Correct over all tested types, including unpermuted screened-out words with p=1. A single discovery among m types at strict 1% needs more than 100m distinct or sampled arrangements."
+
+[finite_reference_extension]
+# First candidate fails under differential dispersion at 40 texts, while
+# all 15 cells at 20 pass. Assess one conservative cap, before any held-out
+# testing of the key-word decision. This is not an exact null distribution.
+degrees_cap = 19
+reason = "The uncapped finite-text reference failed two 40-text differential-dispersion cells. The capped reference retains the same statistic and applies the maximum degrees of freedom of the largest size passing all K2 development criteria."

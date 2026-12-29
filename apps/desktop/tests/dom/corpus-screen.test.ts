@@ -136,6 +136,25 @@ describe("the numbers on the screen", () => {
     ]);
   });
 
+  it("displays defined zero entropy and distinguishes undefined normalised entropy", async () => {
+    screen.render({
+      ...built,
+      overview: {
+        ...overview,
+        frequencyConcentration: {
+          ...overview.frequencyConcentration,
+          shannonEntropyBits: 0,
+          evennessJ: null,
+          effectiveVocabularyEntropy: 1,
+        },
+      },
+    });
+    await settle();
+    expect(measures("frequency")).toMatchObject({
+      Entropy: "0.00 bits", "Normalised entropy": "none", "Equivalent vocabulary": "1",
+    });
+  });
+
   it("describe each subcorpus with one row, and one dot for each text", () => {
     const rows = all(".corpus-groups li");
     expect(rows.map((row) => [one("b", row).textContent, ...words("small span", row)])).toEqual([

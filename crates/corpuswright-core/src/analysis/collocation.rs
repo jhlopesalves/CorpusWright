@@ -381,6 +381,8 @@ struct IndexedCollocationCandidates {
     f_node: u64,
     /// Tokens that belong to an occurrence, each once.
     node_tokens: u64,
+    /// Query-component counts inside the union of actual matched spans.
+    node_counts: HashMap<u32, u64>,
     candidates_visited: u64,
     peak_candidate_entries: usize,
     peak_projected_bytes: u64,
@@ -463,7 +465,6 @@ fn concordance_collocation_limit(limit: usize) -> usize {
 /// last occurrence of a text when the text ends. No token is visited twice.
 struct IndexedCollocationWindows<'store, Store> {
     store: &'store Store,
-    query_symbol_ids: HashSet<u32>,
     case_sensitive: bool,
     candidates: IndexedCollocationCandidates,
     signature_bytes: u64,
@@ -513,8 +514,15 @@ impl<Store: IndexStore> IndexedCollocationWindows<'_, Store> {
         self.add_tokens(gap_start..right_reach, Some(start))?;
         self.add_tokens(left_reach..start, Some(start))?;
 
-        let new_node_tokens = end - start.max(self.previous_end.unwrap_or(0));
-        self.candidates.node_tokens += new_node_tokens as u64;
+        let first_new = start.max(self.previous_end.unwrap_or(0));
+        for index in first_new..end {
+            let symbol = self
+                .store
+                .concordance_symbol_id_for_record(&self.records[index], self.case_sensitive)
+                .ok_or_else(|| collocation_inconsistent_index_error(&hit))?;
+            *self.candidates.node_counts.entry(symbol).or_default() += 1;
+        }
+        self.candidates.node_tokens += (end - first_new) as u64;
         self.previous_end = Some(end);
         Ok(())
     }
@@ -555,9 +563,7 @@ impl<Store: IndexStore> IndexedCollocationWindows<'_, Store> {
                         node_token_length: 1,
                     })
                 })?;
-            if !self.query_symbol_ids.contains(&symbol_id) {
-                self.candidate_counts(symbol_id)?.add(distances);
-            }
+            self.candidate_counts(symbol_id)?.add(distances);
         }
         Ok(())
     }
@@ -906,27 +912,18 @@ fn push_bounded_collocation_row(
 fn resolve_concordance_collocation_aggregation(
     query: &ConcordanceCollocationQuery,
     tokenization_config: &TokenizationConfig,
-) -> Result<
-    (
-        ConcordanceCollocationAggregationSignature,
-        Vec<String>,
-        HashSet<String>,
-    ),
-    ConcordanceError,
-> {
+) -> Result<(ConcordanceCollocationAggregationSignature, Vec<String>), ConcordanceError> {
     let query_tokens = resolve_concordance_query_tokens(&query.query, tokenization_config)?;
     let query_keys = query_tokens
         .iter()
         .map(|token| concordance_key(token, query.case_sensitive))
         .collect::<Vec<_>>();
-    let query_key_set = query_keys.iter().cloned().collect::<HashSet<_>>();
     Ok((
         ConcordanceCollocationAggregationSignature {
             query: query_tokens.join(" "),
             case_sensitive: query.case_sensitive,
         },
         query_keys,
-        query_key_set,
     ))
 }
 
@@ -936,7 +933,7 @@ pub fn concordance_collocation_aggregation_signature(
     tokenization_config: &TokenizationConfig,
 ) -> Result<ConcordanceCollocationAggregationSignature, ConcordanceError> {
     resolve_concordance_collocation_aggregation(query, tokenization_config)
-        .map(|(signature, _, _)| signature)
+        .map(|(signature, _)| signature)
 }
 
 struct NumericCollocationBuilder {
@@ -1021,28 +1018,12 @@ impl NumericCollocationBuilder {
         Ok(id)
     }
 
-    fn record_token(&mut self, key: &str) -> Result<u32, ConcordanceError> {
-        let id = self.intern(key)?;
-        self.collocate_frequencies[id as usize] = self.collocate_frequencies[id as usize]
-            .checked_add(1)
-            .ok_or({
-                ConcordanceError::Index(SurfaceIndexError::Allocation(
-                    "collocation frequency overflow".to_string(),
-                ))
-            })?;
-        Ok(id)
-    }
-
     fn add_window_candidate(
         &mut self,
         symbol_id: u32,
         distances: CollocationDistances,
-        query_key_set: &HashSet<String>,
     ) -> Result<(), ConcordanceError> {
         self.r1.add(distances);
-        if query_key_set.contains(&self.symbols[symbol_id as usize]) {
-            return Ok(());
-        }
         if !self.candidate_counts.contains_key(&symbol_id) {
             let projected = self
                 .projected_bytes()
@@ -1131,7 +1112,6 @@ fn aggregate_collocation_document_streaming(
     builder: &mut NumericCollocationBuilder,
     document: &ConcordanceDocument,
     query_keys: &[String],
-    query_key_set: &HashSet<String>,
     case_sensitive: bool,
     tokenization_config: &TokenizationConfig,
 ) -> Result<(), ConcordanceError> {
@@ -1146,7 +1126,7 @@ fn aggregate_collocation_document_streaming(
             return Ok(());
         }
         let key = concordance_key(token.surface, case_sensitive);
-        let symbol_id = builder.record_token(&key)?;
+        let symbol_id = builder.intern(&key)?;
         window.tokens.push_back(symbol_id);
         if window.ends_with(query_keys, &builder.symbols) {
             builder.f_node += 1;
@@ -1155,12 +1135,12 @@ fn aggregate_collocation_document_streaming(
         }
         // The first token waits until every occurrence that can reach it has been seen.
         while window.tokens.len() >= CONCORDANCE_COLLOCATION_MAX_SPAN + window.node_length {
-            window.count_first_token(builder, query_key_set)?;
+            window.count_first_token(builder)?;
         }
         Ok::<(), ConcordanceError>(())
     })?;
     while !window.tokens.is_empty() {
-        window.count_first_token(builder, query_key_set)?;
+        window.count_first_token(builder)?;
     }
     Ok(())
 }
@@ -1197,7 +1177,6 @@ impl StreamingCollocationWindow {
     fn count_first_token(
         &mut self,
         builder: &mut NumericCollocationBuilder,
-        query_key_set: &HashSet<String>,
     ) -> Result<(), ConcordanceError> {
         let Some(symbol_id) = self.tokens.pop_front() else {
             return Ok(());
@@ -1212,9 +1191,17 @@ impl StreamingCollocationWindow {
             return Ok(());
         }
         builder.n += 1;
+        builder.collocate_frequencies[symbol_id as usize] = builder.collocate_frequencies
+            [symbol_id as usize]
+            .checked_add(1)
+            .ok_or_else(|| {
+                ConcordanceError::Index(SurfaceIndexError::Allocation(
+                    "collocation frequency overflow".into(),
+                ))
+            })?;
         match CollocationDistances::between(index, self.previous_end, self.starts.front().copied())
         {
-            Some(distances) => builder.add_window_candidate(symbol_id, distances, query_key_set),
+            Some(distances) => builder.add_window_candidate(symbol_id, distances),
             None => Ok(()),
         }
     }
@@ -1227,7 +1214,7 @@ pub fn aggregate_concordance_collocations_documents(
     tokenization_config: &TokenizationConfig,
     cancellation: SurfaceIndexCancellationToken,
 ) -> Result<ConcordanceCollocationAggregate, ConcordanceError> {
-    let (signature, query_keys, query_key_set) =
+    let (signature, query_keys) =
         resolve_concordance_collocation_aggregation(query, tokenization_config)?;
     let selected_document_ids = selected_concordance_document_ids(documents, &query.selection);
 
@@ -1256,7 +1243,6 @@ pub fn aggregate_concordance_collocations_documents(
             &mut builder,
             document,
             &query_keys,
-            &query_key_set,
             query.case_sensitive,
             tokenization_config,
         )?;
@@ -1361,6 +1347,7 @@ fn finalise_indexed_collocation_candidates(
         r1,
         f_node,
         node_tokens,
+        node_counts,
         candidates_visited,
         peak_candidate_entries,
         peak_projected_bytes,
@@ -1418,6 +1405,14 @@ fn finalise_indexed_collocation_candidates(
                     "indexed collocation frequency overflow".to_string(),
                 ))
             })?;
+        }
+    }
+    for (source_id, count) in node_counts {
+        if let Some(&local_id) = source_to_local.get(&source_id) {
+            let frequency = &mut collocate_frequencies[local_id as usize];
+            *frequency = frequency
+                .checked_sub(count)
+                .ok_or(ConcordanceError::InvalidHitIdentity)?;
         }
     }
     drop(source_to_local);
@@ -1530,8 +1525,7 @@ fn aggregate_concordance_collocations_index_with_limits(
     cancellation: SurfaceIndexCancellationToken,
     limits: SurfaceIndexResourceLimits,
 ) -> Result<(ConcordanceCollocationAggregate, CollocationAggregationStats), ConcordanceError> {
-    let (signature, _, query_key_set) =
-        resolve_concordance_collocation_aggregation(query, tokenization_config)?;
+    let (signature, _) = resolve_concordance_collocation_aggregation(query, tokenization_config)?;
     let index_query = SurfaceIndexQuery::from_surface_text_with_case(
         &query.query,
         query.case_sensitive,
@@ -1547,10 +1541,6 @@ fn aggregate_concordance_collocations_index_with_limits(
     let signature_bytes = signature.query.len() as u64;
     let mut windows = IndexedCollocationWindows {
         store,
-        query_symbol_ids: query_key_set
-            .iter()
-            .filter_map(|key| store.concordance_symbol_id(key, query.case_sensitive))
-            .collect(),
         case_sensitive: query.case_sensitive,
         candidates: IndexedCollocationCandidates {
             peak_projected_bytes: indexed_candidate_discovery_bytes(signature_bytes, 0),
@@ -1627,7 +1617,7 @@ pub fn aggregate_concordance_collocations_scan_provider<Resolve>(
 where
     Resolve: FnMut(usize) -> Option<ConcordanceDocument>,
 {
-    let (signature, query_keys, query_key_set) =
+    let (signature, query_keys) =
         resolve_concordance_collocation_aggregation(query, tokenization_config)?;
     let analysis_limits = ConcordanceAnalysisMemoryLimits::default();
     let admission = ConcordanceAnalysisMemoryEstimate::admit(0, 0, analysis_limits)?;
@@ -1655,7 +1645,6 @@ where
             &mut builder,
             &document,
             &query_keys,
-            &query_key_set,
             query.case_sensitive,
             tokenization_config,
         )?;

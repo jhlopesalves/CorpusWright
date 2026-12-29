@@ -126,10 +126,15 @@ fn rate(exposure: &Exposure<'_>, cells: &[Cell], total: u64, alpha: f64) -> f64 
 /// Rate-dependent likelihood with zero cells included in the exposure sum. The
 /// sum of k * ln(t) is the same under every model and dispersion, so it cancels.
 fn rate_likelihood(exposure: &Exposure<'_>, cells: &[Cell], count: u64, alpha: f64) -> f64 {
+    rate_fit(exposure, cells, count, alpha).0
+}
+
+fn rate_fit(exposure: &Exposure<'_>, cells: &[Cell], count: u64, alpha: f64) -> (f64, f64) {
     if count == 0 {
-        return 0.0;
+        return (0.0, 0.0);
     }
-    let scale = alpha * rate(exposure, cells, count, alpha);
+    let fitted = rate(exposure, cells, count, alpha);
+    let scale = alpha * fitted;
     let shape = alpha.recip();
     // Traverse the exposure once and reuse the same log for positive and zero terms.
     // Cells are sorted by text; no dense matrix or duplicate logarithms are needed.
@@ -147,7 +152,7 @@ fn rate_likelihood(exposure: &Exposure<'_>, cells: &[Cell], count: u64, alpha: f
             (shape + k) * (scale * t).ln_1p()
         })
         .sum();
-    count as f64 * scale.ln() - penalty
+    (count as f64 * scale.ln() - penalty, fitted)
 }
 
 /// The null likelihood and terms common to all alternative groupings. Cache these
@@ -185,6 +190,7 @@ pub(super) fn baseline(all: &Exposure<'_>, cells: &[Cell], total: u64) -> Baseli
 }
 
 /// Maximise the alternative using the same fixed dispersion grid.
+#[cfg(test)]
 pub(super) fn alternative_evidence(
     baseline: &Baseline,
     exposures: [&Exposure<'_>; 2],
@@ -203,6 +209,7 @@ pub(super) fn alternative_evidence(
 }
 
 /// Maximise null and alternative independently across the same dispersion grid.
+#[cfg(test)]
 pub(super) fn evidence(
     exposures: [&Exposure<'_>; 3],
     cells: [&[Cell]; 3],
@@ -266,6 +273,31 @@ pub(super) fn adjust(p: &[f64]) -> Vec<f64> {
         q[index] = next;
     }
     q
+}
+
+/// Return the fitted group rates from the same maximising alternative.
+/// The likelihood and dispersion grid are unchanged.
+pub(super) fn fitted_rates(
+    baseline: &Baseline,
+    exposures: [&Exposure<'_>; 2],
+    cells: [&[Cell]; 2],
+    counts: [u64; 2],
+) -> (f64, f64, f64, f64) {
+    let mut best = (f64::NEG_INFINITY, 0.0, 0.0, 0.0);
+    for (i, alpha) in alpha_grid().into_iter().enumerate() {
+        let (likelihood_a, rate_a) = rate_fit(exposures[0], cells[0], counts[0], alpha);
+        let (likelihood_b, rate_b) = rate_fit(exposures[1], cells[1], counts[1], alpha);
+        let likelihood = baseline.constants[i] + likelihood_a + likelihood_b;
+        if likelihood > best.0 {
+            best = (likelihood, rate_a, rate_b, alpha);
+        }
+    }
+    (
+        (2.0 * (best.0 - baseline.null)).max(0.0),
+        best.1,
+        best.2,
+        best.3,
+    )
 }
 
 #[cfg(test)]

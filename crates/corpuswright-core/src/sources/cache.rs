@@ -99,16 +99,14 @@ impl From<&CleaningConfig> for DocxConfigKey {
 
 /// Composite key identifying a unique extraction.
 ///
-/// Includes file identity (path, size, modified time) and the extraction
+/// Includes file identity (path and content digest) and the extraction
 /// options that affect the output text for each document type.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ExtractionKey {
     /// Canonical source path.
     pub source_path: PathBuf,
-    /// File size in bytes at scan time.
-    pub size_bytes: u64,
-    /// File modification time as seconds since UNIX_EPOCH (if available).
-    pub modified_time_secs: Option<u64>,
+    /// SHA-256 of the exact source bytes used for extraction.
+    pub source_sha256: String,
     /// Document type (determines which extractor to use).
     pub document_type: DocumentType,
     /// PDF extraction options (only meaningful for PDF documents).
@@ -123,16 +121,21 @@ impl ExtractionKey {
         record: &DocumentRecord,
         pdf_options: Option<PdfExtractionOptions>,
         cleaning_config: &CleaningConfig,
-    ) -> Self {
-        let modified_time_secs = std::fs::metadata(&record.source_path)
-            .ok()
-            .and_then(|meta| meta.modified().ok())
-            .and_then(|t| {
-                t.duration_since(std::time::UNIX_EPOCH)
-                    .ok()
-                    .map(|d| d.as_secs())
-            });
+    ) -> Result<Self, String> {
+        Ok(Self::from_digest(
+            record,
+            pdf_options,
+            cleaning_config,
+            source_digest(&record.source_path)?,
+        ))
+    }
 
+    fn from_digest(
+        record: &DocumentRecord,
+        pdf_options: Option<PdfExtractionOptions>,
+        cleaning_config: &CleaningConfig,
+        source_sha256: String,
+    ) -> Self {
         let pdf_opts_key = if record.document_type == DocumentType::Pdf {
             pdf_options.map(PdfOptionsKey::from)
         } else {
@@ -147,13 +150,65 @@ impl ExtractionKey {
 
         Self {
             source_path: record.source_path.clone(),
-            size_bytes: record.size_bytes,
-            modified_time_secs,
+            source_sha256,
             document_type: record.document_type.clone(),
             pdf_options: pdf_opts_key,
             docx_config: docx_cfg_key,
         }
     }
+}
+
+/// Read a source snapshot and reject an observable concurrent change.
+fn read_source(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    let before = std::fs::metadata(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    let bytes = std::fs::read(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    let after = std::fs::metadata(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    if before.len() != after.len()
+        || after.len() != bytes.len() as u64
+        || before.modified().ok() != after.modified().ok()
+    {
+        return Err("Source changed while being read. Read it again.".into());
+    }
+    Ok(bytes)
+}
+
+/// Digest the current source, without trusting a modification timestamp or scan size.
+pub fn source_digest(path: &std::path::Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    let before = file
+        .metadata()
+        .map_err(|e| format!("Failed to read file: {e}"))?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    let mut read = 0_u64;
+    loop {
+        let len = file
+            .read(&mut buffer)
+            .map_err(|e| format!("Failed to read file: {e}"))?;
+        if len == 0 {
+            break;
+        }
+        hasher.update(&buffer[..len]);
+        read += len as u64;
+    }
+    let after = std::fs::metadata(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    if before.len() != after.len()
+        || after.len() != read
+        || before.modified().ok() != after.modified().ok()
+    {
+        return Err("Source changed while being read. Read it again.".into());
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+/// Reject results whose input is no longer the current source.
+pub fn verify_source(path: &std::path::Path, digest: &str) -> Result<(), String> {
+    if source_digest(path)? != digest {
+        return Err("Source changed while being read. Read it again.".into());
+    }
+    Ok(())
 }
 
 /// A cached extraction result, preserving metadata from the extraction step.
@@ -412,50 +467,41 @@ impl ExtractionCache {
         pdf_options: Option<PdfExtractionOptions>,
         cleaning_config: &CleaningConfig,
     ) -> Result<CacheEntry, String> {
-        let key = ExtractionKey::from_record(record, pdf_options, cleaning_config);
+        self.get_or_extract_identified(record, pdf_options, cleaning_config)
+            .map(|(entry, _)| entry)
+    }
+
+    /// Returns the extraction and the digest of the exact bytes from which it was made.
+    pub fn get_or_extract_identified(
+        &self,
+        record: &DocumentRecord,
+        pdf_options: Option<PdfExtractionOptions>,
+        cleaning_config: &CleaningConfig,
+    ) -> Result<(CacheEntry, String), String> {
+        let bytes = read_source(&record.source_path)?;
+        let digest = crate::support::hash::sha256_hex(&bytes);
+        let key = ExtractionKey::from_digest(record, pdf_options, cleaning_config, digest.clone());
 
         {
             let inner = self.inner.read().unwrap();
             if let Some(entry) = inner.entries.get(&key) {
-                return Ok(entry.clone());
+                return Ok((entry.clone(), digest));
             }
         } // Read lock released
 
-        let extracted = extract_text_from_record(record, pdf_options, cleaning_config)?;
-
-        let entry_bytes = cache_entry_bytes(&extracted);
-
-        if entry_bytes > self.max_entry_bytes {
-            return Ok(extracted);
-        }
+        let extracted = extract_source_bytes(&bytes, record, pdf_options, cleaning_config)?;
+        verify_source(&record.source_path, &digest)?;
 
         let mut inner = self.inner.write().unwrap();
         if let Some(existing) = inner.entries.get(&key) {
-            // Another thread inserted while we were extracting
-            return Ok(existing.clone());
+            return Ok((existing.clone(), digest));
         }
-
-        while inner.total_bytes + entry_bytes > self.max_total_bytes {
-            if let Some(evict_key) = inner.order.pop_front() {
-                if let Some(evicted) = inner.entries.remove(&evict_key) {
-                    inner.total_bytes = inner
-                        .total_bytes
-                        .saturating_sub(cache_entry_bytes(&evicted));
-                }
-            } else {
-                break;
-            }
-        }
-
-        // Store a cloned entry so the original extraction result can be returned unchanged.
-        inner.entries.insert(key.clone(), extracted.clone());
-        inner.order.push_back(key);
-        inner.total_bytes += entry_bytes;
-
-        Ok(extracted)
+        self.cache_entry(&mut inner, key, extracted.clone());
+        Ok((extracted, digest))
     }
 
-    /// Inserts an already extracted entry for the given record and options.
+    /// Inserts an already extracted entry in a test fixture.
+    #[cfg(test)]
     pub fn insert_extracted(
         &self,
         record: &DocumentRecord,
@@ -463,49 +509,64 @@ impl ExtractionCache {
         cleaning_config: &CleaningConfig,
         entry: CacheEntry,
     ) {
+        let digest = source_digest(&record.source_path).expect("test source exists");
+        self.insert_extracted_for_source(record, pdf_options, cleaning_config, &digest, entry)
+            .unwrap();
+    }
+
+    /// Inserts an extraction with the digest of the bytes actually extracted.
+    pub fn insert_extracted_for_source(
+        &self,
+        record: &DocumentRecord,
+        pdf_options: Option<PdfExtractionOptions>,
+        cleaning_config: &CleaningConfig,
+        source_sha256: &str,
+        entry: CacheEntry,
+    ) -> Result<(), String> {
+        verify_source(&record.source_path, source_sha256)?;
         if let Some(project) = self.bound_project() {
             project.invalidate();
         }
-        let entry_bytes = cache_entry_bytes(&entry);
-        let key = ExtractionKey::from_record(record, pdf_options, cleaning_config);
+        let key = ExtractionKey::from_digest(
+            record,
+            pdf_options,
+            cleaning_config,
+            source_sha256.to_string(),
+        );
         let mut inner = self.inner.write().unwrap();
+        self.cache_entry(&mut inner, key, entry);
+        Ok(())
+    }
 
+    /// Both entrances have the same admission limit and FIFO policy. An
+    /// oversized replacement removes only an existing entry for that key.
+    fn cache_entry(&self, inner: &mut CacheInner, key: ExtractionKey, entry: CacheEntry) {
         if let Some(existing) = inner.entries.remove(&key) {
-            inner.total_bytes = inner
-                .total_bytes
-                .saturating_sub(cache_entry_bytes(&existing));
+            inner.total_bytes -= cache_entry_bytes(&existing);
             inner.order.retain(|existing_key| existing_key != &key);
         }
-
-        if entry_bytes > self.max_total_bytes {
-            inner.entries.clear();
-            inner.order.clear();
-            inner.total_bytes = 0;
-            inner.entries.insert(key.clone(), entry);
-            inner.order.push_back(key);
-            inner.total_bytes = entry_bytes;
+        let entry_bytes = cache_entry_bytes(&entry);
+        if entry_bytes > self.max_entry_bytes || entry_bytes > self.max_total_bytes {
             return;
         }
-
-        while inner.total_bytes + entry_bytes > self.max_total_bytes {
-            if let Some(evict_key) = inner.order.pop_front() {
-                if let Some(evicted) = inner.entries.remove(&evict_key) {
-                    inner.total_bytes = inner
-                        .total_bytes
-                        .saturating_sub(cache_entry_bytes(&evicted));
-                }
-            } else {
-                break;
-            }
+        while inner.total_bytes > self.max_total_bytes - entry_bytes {
+            let evict_key = inner
+                .order
+                .pop_front()
+                .expect("nonempty cache has insertion order");
+            let evicted = inner
+                .entries
+                .remove(&evict_key)
+                .expect("order matches cache");
+            inner.total_bytes -= cache_entry_bytes(&evicted);
         }
-
         inner.entries.insert(key.clone(), entry);
         inner.order.push_back(key);
         inner.total_bytes += entry_bytes;
     }
 
     /// Read-only cache lookup. Returns `Some` if a matching entry exists,
-    /// `None` otherwise. Never performs extraction or I/O.
+    /// `None` otherwise. Reads the source to validate identity, but never extracts it.
     ///
     /// This is useful for preview paths that want to benefit from a warm
     /// cache (populated by export or previous `get_or_extract` calls)
@@ -516,7 +577,7 @@ impl ExtractionCache {
         pdf_options: Option<PdfExtractionOptions>,
         cleaning_config: &CleaningConfig,
     ) -> Option<CacheEntry> {
-        let key = ExtractionKey::from_record(record, pdf_options, cleaning_config);
+        let key = ExtractionKey::from_record(record, pdf_options, cleaning_config).ok()?;
         let inner = self.inner.read().unwrap();
         inner.entries.get(&key).cloned()
     }
@@ -999,14 +1060,24 @@ fn extract_text_from_record(
     pdf_options: Option<PdfExtractionOptions>,
     cleaning_config: &CleaningConfig,
 ) -> Result<CacheEntry, String> {
-    let bytes =
-        std::fs::read(&record.source_path).map_err(|e| format!("Failed to read file: {}", e))?;
+    let bytes = read_source(&record.source_path)?;
+    let digest = crate::support::hash::sha256_hex(&bytes);
+    let entry = extract_source_bytes(&bytes, record, pdf_options, cleaning_config)?;
+    verify_source(&record.source_path, &digest)?;
+    Ok(entry)
+}
 
+fn extract_source_bytes(
+    bytes: &[u8],
+    record: &DocumentRecord,
+    pdf_options: Option<PdfExtractionOptions>,
+    cleaning_config: &CleaningConfig,
+) -> Result<CacheEntry, String> {
     match record.document_type {
         DocumentType::Pdf => {
             let opts = pdf_options
                 .ok_or_else(|| "PDF extraction options are required for PDF files.".to_string())?;
-            let extracted = crate::sources::pdf::extract_pdf(&bytes, None, opts)
+            let extracted = crate::sources::pdf::extract_pdf(bytes, None, opts)
                 .map_err(|e| format!("PDF extraction failed: {}", e))?;
             Ok(CacheEntry {
                 extracted_text: extracted.text,
@@ -1016,7 +1087,7 @@ fn extract_text_from_record(
             })
         }
         DocumentType::Docx => {
-            let extracted = crate::sources::docx::extract_docx(&bytes, cleaning_config)
+            let extracted = crate::sources::docx::extract_docx(bytes, cleaning_config)
                 .map_err(|e| format!("DOCX extraction failed: {}", e))?;
             Ok(CacheEntry {
                 extracted_text: extracted.text,
@@ -1028,7 +1099,7 @@ fn extract_text_from_record(
         _ => {
             // Plain text, HTML, or other textual files
             Ok(CacheEntry {
-                extracted_text: crate::sources::decode::decode_source_bytes(&bytes).text,
+                extracted_text: crate::sources::decode::decode_source_bytes(bytes).text,
                 warnings: Vec::new(),
                 page_count: None,
                 page_texts: None,
@@ -1448,10 +1519,14 @@ mod tests {
             ..opts_a
         };
 
-        let key_a = ExtractionKey::from_record(&record, Some(opts_a), &CleaningConfig::default());
-        let key_b = ExtractionKey::from_record(&record, Some(opts_b), &CleaningConfig::default());
-        let key_c = ExtractionKey::from_record(&record, Some(opts_c), &CleaningConfig::default());
-        let key_d = ExtractionKey::from_record(&record, Some(opts_d), &CleaningConfig::default());
+        let key_a =
+            ExtractionKey::from_record(&record, Some(opts_a), &CleaningConfig::default()).unwrap();
+        let key_b =
+            ExtractionKey::from_record(&record, Some(opts_b), &CleaningConfig::default()).unwrap();
+        let key_c =
+            ExtractionKey::from_record(&record, Some(opts_c), &CleaningConfig::default()).unwrap();
+        let key_d =
+            ExtractionKey::from_record(&record, Some(opts_d), &CleaningConfig::default()).unwrap();
         assert_ne!(
             key_a, key_b,
             "Embedded text and legacy mixed OCR cache keys should differ"
@@ -1465,7 +1540,8 @@ mod tests {
             "OCR quality presets should be part of the cache key"
         );
 
-        let key_a2 = ExtractionKey::from_record(&record, Some(opts_a), &CleaningConfig::default());
+        let key_a2 =
+            ExtractionKey::from_record(&record, Some(opts_a), &CleaningConfig::default()).unwrap();
         assert_eq!(key_a, key_a2, "Same PDF options should match");
     }
 
@@ -1495,14 +1571,14 @@ mod tests {
             ..CleaningConfig::default()
         };
 
-        let key_a = ExtractionKey::from_record(&record, None, &config_a);
-        let key_b = ExtractionKey::from_record(&record, None, &config_b);
+        let key_a = ExtractionKey::from_record(&record, None, &config_a).unwrap();
+        let key_b = ExtractionKey::from_record(&record, None, &config_b).unwrap();
         assert_ne!(
             key_a, key_b,
             "DOCX configs with different headers flag should differ"
         );
 
-        let key_a2 = ExtractionKey::from_record(&record, None, &config_a);
+        let key_a2 = ExtractionKey::from_record(&record, None, &config_a).unwrap();
         assert_eq!(key_a, key_a2, "Same DOCX config should match");
     }
 
@@ -1547,6 +1623,36 @@ mod tests {
         // The minimal PDF may fail before cache metadata exists; either outcome is acceptable here.
         if let Ok(entry) = result {
             assert!(entry.page_count.is_some() || entry.warnings.is_empty());
+        }
+    }
+
+    #[test]
+    fn both_cache_entrances_observe_entry_and_total_limits() {
+        let dir = tempdir().unwrap();
+        let config = CleaningConfig::default();
+        for (total, per_entry) in [(100, 50), (50, 100)] {
+            for size in [30, 60, 120] {
+                let existing = text_record(dir.path(), "small.txt", "keep");
+                let record = text_record(dir.path(), "large.txt", &"a".repeat(size));
+                let cache = ExtractionCache::with_limits(total, per_entry);
+                let other = ExtractionCache::with_limits(total, per_entry);
+                for target in [&cache, &other] {
+                    target.get_or_extract(&existing, None, &config).unwrap();
+                }
+                let extracted = cache.get_or_extract(&record, None, &config).unwrap();
+                other.insert_extracted(&record, None, &config, extracted);
+                assert!(cache.total_bytes() <= total);
+                assert!(other.total_bytes() <= total);
+                assert_eq!(cache.total_bytes(), other.total_bytes());
+                assert_eq!(
+                    cache.try_get(&record, None, &config),
+                    other.try_get(&record, None, &config)
+                );
+                assert_eq!(
+                    cache.try_get(&existing, None, &config),
+                    other.try_get(&existing, None, &config)
+                );
+            }
         }
     }
 
@@ -1614,6 +1720,84 @@ mod tests {
         assert!(entry.warnings.is_empty());
         assert!(entry.page_count.is_none());
         assert!(entry.page_texts.is_none());
+    }
+
+    #[test]
+    fn source_identity_tracks_same_size_edits_with_restored_dates_and_renames() {
+        let dir = tempdir().unwrap();
+        let mut record = text_record(dir.path(), "sample.txt", "alpha");
+        let config = CleaningConfig::default();
+        let cache = ExtractionCache::new();
+        let date = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        let date_file = |path: &std::path::Path| {
+            std::fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_times(std::fs::FileTimes::new().set_modified(date))
+                .unwrap()
+        };
+        date_file(&record.source_path);
+        assert_eq!(
+            cache
+                .get_or_extract(&record, None, &config)
+                .unwrap()
+                .extracted_text,
+            "alpha"
+        );
+        std::fs::write(&record.source_path, "bravo").unwrap();
+        date_file(&record.source_path);
+        assert!(cache.try_get(&record, None, &config).is_none());
+        assert_eq!(
+            cache
+                .get_or_extract(&record, None, &config)
+                .unwrap()
+                .extracted_text,
+            "bravo"
+        );
+        let renamed = dir.path().join("renamed.txt");
+        std::fs::rename(&record.source_path, &renamed).unwrap();
+        record.source_path = renamed;
+        record.relative_path = PathBuf::from("renamed.txt");
+        assert_eq!(
+            cache
+                .get_or_extract(&record, None, &config)
+                .unwrap()
+                .extracted_text,
+            "bravo"
+        );
+        std::fs::write(&record.source_path, "delta").unwrap();
+        date_file(&record.source_path);
+        assert_eq!(
+            cache
+                .get_or_extract(&record, None, &config)
+                .unwrap()
+                .extracted_text,
+            "delta"
+        );
+    }
+
+    #[test]
+    fn insertion_refuses_an_extraction_of_a_replaced_source() {
+        let dir = tempdir().unwrap();
+        let record = text_record(dir.path(), "sample.txt", "alpha");
+        let config = CleaningConfig::default();
+        let cache = ExtractionCache::new();
+        let digest = source_digest(&record.source_path).unwrap();
+        let entry = extract_text_from_record(&record, None, &config).unwrap();
+        std::fs::write(&record.source_path, "bravo").unwrap();
+        assert!(
+            cache
+                .insert_extracted_for_source(&record, None, &config, &digest, entry)
+                .is_err()
+        );
+        assert_eq!(
+            cache
+                .get_or_extract(&record, None, &config)
+                .unwrap()
+                .extracted_text,
+            "bravo"
+        );
     }
 
     #[test]

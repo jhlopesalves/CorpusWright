@@ -1,0 +1,921 @@
+{
+  "schema": 1,
+  "area": "M3",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "3541caa",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "exact": {
+      "checks": 33,
+      "failures": []
+    },
+    "simulation": [
+      {
+        "size": 10,
+        "design": "disjoint",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 10,
+        "design": "disjoint",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 10,
+        "design": "partial",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 10,
+        "design": "partial",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 10,
+        "design": "same",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 10,
+        "design": "same",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 2,
+        "design": "disjoint",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 2,
+        "design": "disjoint",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 2,
+        "design": "partial",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 2,
+        "design": "partial",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 2,
+        "design": "same",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 2,
+        "design": "same",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 20,
+        "design": "disjoint",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 20,
+        "design": "disjoint",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 20,
+        "design": "partial",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 20,
+        "design": "partial",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 20,
+        "design": "same",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 20,
+        "design": "same",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 200,
+        "design": "disjoint",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 956,
+          "coverage": 0.956,
+          "interval": [
+            0.9414482108495923,
+            0.9670617854115815
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 953,
+          "coverage": 0.953,
+          "interval": [
+            0.9380600619184716,
+            0.9644728948936154
+          ],
+          "withheld": 0
+        }
+      },
+      {
+        "size": 200,
+        "design": "disjoint",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 950,
+          "coverage": 0.95,
+          "interval": [
+            0.9346861797557492,
+            0.9618697376072513
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 948,
+          "coverage": 0.948,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        }
+      },
+      {
+        "size": 200,
+        "design": "partial",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 956,
+          "coverage": 0.956,
+          "interval": [
+            0.9414482108495923,
+            0.9670617854115815
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 200,
+        "design": "partial",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 950,
+          "coverage": 0.95,
+          "interval": [
+            0.9346861797557492,
+            0.9618697376072513
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 200,
+        "design": "same",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 956,
+          "coverage": 0.956,
+          "interval": [
+            0.9414482108495923,
+            0.9670617854115815
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 949,
+          "coverage": 0.949,
+          "interval": [
+            0.9335645136552383,
+            0.9609990572247332
+          ],
+          "withheld": 0
+        }
+      },
+      {
+        "size": 200,
+        "design": "same",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 950,
+          "coverage": 0.95,
+          "interval": [
+            0.9346861797557492,
+            0.9618697376072513
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 956,
+          "coverage": 0.956,
+          "interval": [
+            0.9414482108495923,
+            0.9670617854115815
+          ],
+          "withheld": 0
+        }
+      },
+      {
+        "size": 3,
+        "design": "disjoint",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 3,
+        "design": "disjoint",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 3,
+        "design": "partial",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 3,
+        "design": "partial",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 3,
+        "design": "same",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 3,
+        "design": "same",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 5,
+        "design": "disjoint",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 5,
+        "design": "disjoint",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 5,
+        "design": "partial",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 5,
+        "design": "partial",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 5,
+        "design": "same",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 5,
+        "design": "same",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 50,
+        "design": "disjoint",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 946,
+          "coverage": 0.946,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 952,
+          "coverage": 0.952,
+          "interval": [
+            0.936933911349866,
+            0.963606698979192
+          ],
+          "withheld": 0
+        }
+      },
+      {
+        "size": 50,
+        "design": "disjoint",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 947,
+          "coverage": 0.947,
+          "interval": [
+            0.9313253831625082,
+            0.9592534947514054
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 962,
+          "coverage": 0.962,
+          "interval": [
+            0.9482730796686497,
+            0.9721909954906974
+          ],
+          "withheld": 0
+        }
+      },
+      {
+        "size": 50,
+        "design": "partial",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 946,
+          "coverage": 0.946,
+          "interval": [
+            0.9302078451539475,
+            0.9583786862769372
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 50,
+        "design": "partial",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 947,
+          "coverage": 0.947,
+          "interval": [
+            0.9313253831625082,
+            0.9592534947514054
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 0,
+          "covered": 0,
+          "coverage": null,
+          "interval": null,
+          "withheld": 1000
+        }
+      },
+      {
+        "size": 50,
+        "design": "same",
+        "concentrated": false,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 948,
+          "coverage": 0.948,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 958,
+          "coverage": 0.958,
+          "interval": [
+            0.9437155747733968,
+            0.9687791144538346
+          ],
+          "withheld": 0
+        }
+      },
+      {
+        "size": 50,
+        "design": "same",
+        "concentrated": true,
+        "draws": 1000,
+        "rate": {
+          "defined": 1000,
+          "covered": 948,
+          "coverage": 0.948,
+          "interval": [
+            0.93244426068072,
+            0.9601269637162226
+          ],
+          "withheld": 0
+        },
+        "ratio": {
+          "defined": 1000,
+          "covered": 956,
+          "coverage": 0.956,
+          "interval": [
+            0.9414482108495923,
+            0.9670617854115815
+          ],
+          "withheld": 0
+        }
+      }
+    ]
+  }
+}

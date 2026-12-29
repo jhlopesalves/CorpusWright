@@ -1,0 +1,6437 @@
+{
+  "schema": 1,
+  "area": "U2",
+  "commit": "ba82ed914d869eb941a7e9c6e15c42cf4e26f21d",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "core_commit": "8b0f42fc2afc3e085da4b76e88846d240ad160dc",
+  "material_manifests_sha256": {
+    "sources.json": "27d75e299a107517f0f2c6b6c2d016c6e178be9554d1fa8d4db0b6c7bf647f37",
+    "treebank-sources.json": "7199b942896d4c26c57bb1e9e93124603ed48b0a42f3e62b9a9218cb567d89c1",
+    "scan-sources.json": "47ab3b776e4fe2b7fdbff8cb859e85b1eca62350d3ca78db88489d06d824dfdb",
+    "heldout-scan-sources.json": "95a579851ba8bf5254ddf780119085c45fbb35ce52b1ee01d5666f80a9e6df7f",
+    "ocr-release-source.json": "7e471030ff613d1fa8a78f4a635f80a1c6114569439013849cfc9097cba57913",
+    "french-sources.json": "c0994d4231d08842ccc3f063c494f2a1595e58e2e98d3636bb666f3fce0bd699"
+  },
+  "truth": "hand",
+  "unit": "text if identified, otherwise sentence",
+  "result": {
+    "training_test": {
+      "UD_English-EWT": {
+        "repository": "UniversalDependencies/UD_English-EWT",
+        "revision": "24818cb3f0d3a264271af8a8a415c262680f93d0",
+        "units": 316,
+        "totals": {
+          "surface_true": 21990,
+          "surface_predicted": 21830,
+          "boundary_match": 20593,
+          "pos_correct": 19330,
+          "known_total": 20127,
+          "known_pos_correct": 18120,
+          "unseen_total": 1863,
+          "unseen_pos_correct": 1210,
+          "false_splits": 10
+        },
+        "confusion": [
+          [
+            "ADJ",
+            "ADJ",
+            1486
+          ],
+          [
+            "ADJ",
+            "ADP",
+            5
+          ],
+          [
+            "ADJ",
+            "ADV",
+            23
+          ],
+          [
+            "ADJ",
+            "AUX",
+            1
+          ],
+          [
+            "ADJ",
+            "DET",
+            3
+          ],
+          [
+            "ADJ",
+            "INTJ",
+            1
+          ],
+          [
+            "ADJ",
+            "MISSING",
+            25
+          ],
+          [
+            "ADJ",
+            "NOUN",
+            56
+          ],
+          [
+            "ADJ",
+            "NUM",
+            1
+          ],
+          [
+            "ADJ",
+            "PRON",
+            1
+          ],
+          [
+            "ADJ",
+            "PROPN",
+            42
+          ],
+          [
+            "ADJ",
+            "VERB",
+            44
+          ],
+          [
+            "ADJ",
+            "X",
+            4
+          ],
+          [
+            "ADP",
+            "ADP",
+            1949
+          ],
+          [
+            "ADP",
+            "ADV",
+            26
+          ],
+          [
+            "ADP",
+            "INTJ",
+            1
+          ],
+          [
+            "ADP",
+            "MISSING",
+            12
+          ],
+          [
+            "ADP",
+            "NOUN",
+            1
+          ],
+          [
+            "ADP",
+            "NUM",
+            1
+          ],
+          [
+            "ADP",
+            "PART",
+            7
+          ],
+          [
+            "ADP",
+            "PROPN",
+            2
+          ],
+          [
+            "ADP",
+            "SCONJ",
+            19
+          ],
+          [
+            "ADP",
+            "VERB",
+            1
+          ],
+          [
+            "ADV",
+            "ADJ",
+            35
+          ],
+          [
+            "ADV",
+            "ADP",
+            30
+          ],
+          [
+            "ADV",
+            "ADV",
+            1102
+          ],
+          [
+            "ADV",
+            "CCONJ",
+            2
+          ],
+          [
+            "ADV",
+            "DET",
+            6
+          ],
+          [
+            "ADV",
+            "MISSING",
+            6
+          ],
+          [
+            "ADV",
+            "NOUN",
+            11
+          ],
+          [
+            "ADV",
+            "PART",
+            15
+          ],
+          [
+            "ADV",
+            "PRON",
+            4
+          ],
+          [
+            "ADV",
+            "PROPN",
+            3
+          ],
+          [
+            "ADV",
+            "SCONJ",
+            4
+          ],
+          [
+            "ADV",
+            "VERB",
+            6
+          ],
+          [
+            "ADV",
+            "X",
+            2
+          ],
+          [
+            "AUX",
+            "AUX",
+            1202
+          ],
+          [
+            "AUX",
+            "MISSING",
+            269
+          ],
+          [
+            "AUX",
+            "NOUN",
+            1
+          ],
+          [
+            "AUX",
+            "PRON",
+            1
+          ],
+          [
+            "AUX",
+            "PROPN",
+            1
+          ],
+          [
+            "AUX",
+            "VERB",
+            22
+          ],
+          [
+            "CCONJ",
+            "ADP",
+            1
+          ],
+          [
+            "CCONJ",
+            "CCONJ",
+            713
+          ],
+          [
+            "CCONJ",
+            "DET",
+            1
+          ],
+          [
+            "CCONJ",
+            "MISSING",
+            19
+          ],
+          [
+            "CCONJ",
+            "NOUN",
+            3
+          ],
+          [
+            "CCONJ",
+            "PART",
+            1
+          ],
+          [
+            "DET",
+            "ADV",
+            5
+          ],
+          [
+            "DET",
+            "CCONJ",
+            2
+          ],
+          [
+            "DET",
+            "DET",
+            1870
+          ],
+          [
+            "DET",
+            "MISSING",
+            8
+          ],
+          [
+            "DET",
+            "NOUN",
+            1
+          ],
+          [
+            "DET",
+            "PRON",
+            9
+          ],
+          [
+            "DET",
+            "SCONJ",
+            1
+          ],
+          [
+            "EXTRA",
+            "ADJ",
+            43
+          ],
+          [
+            "EXTRA",
+            "ADP",
+            1
+          ],
+          [
+            "EXTRA",
+            "ADV",
+            12
+          ],
+          [
+            "EXTRA",
+            "AUX",
+            247
+          ],
+          [
+            "EXTRA",
+            "CCONJ",
+            1
+          ],
+          [
+            "EXTRA",
+            "DET",
+            2
+          ],
+          [
+            "EXTRA",
+            "INTJ",
+            9
+          ],
+          [
+            "EXTRA",
+            "NOUN",
+            244
+          ],
+          [
+            "EXTRA",
+            "NUM",
+            380
+          ],
+          [
+            "EXTRA",
+            "PART",
+            166
+          ],
+          [
+            "EXTRA",
+            "PRON",
+            173
+          ],
+          [
+            "EXTRA",
+            "PROPN",
+            143
+          ],
+          [
+            "EXTRA",
+            "SYM",
+            1
+          ],
+          [
+            "EXTRA",
+            "VERB",
+            34
+          ],
+          [
+            "EXTRA",
+            "X",
+            96
+          ],
+          [
+            "INTJ",
+            "ADJ",
+            4
+          ],
+          [
+            "INTJ",
+            "ADP",
+            4
+          ],
+          [
+            "INTJ",
+            "ADV",
+            1
+          ],
+          [
+            "INTJ",
+            "DET",
+            1
+          ],
+          [
+            "INTJ",
+            "INTJ",
+            98
+          ],
+          [
+            "INTJ",
+            "NOUN",
+            7
+          ],
+          [
+            "INTJ",
+            "PROPN",
+            2
+          ],
+          [
+            "INTJ",
+            "VERB",
+            2
+          ],
+          [
+            "INTJ",
+            "X",
+            1
+          ],
+          [
+            "NOUN",
+            "ADJ",
+            39
+          ],
+          [
+            "NOUN",
+            "ADP",
+            9
+          ],
+          [
+            "NOUN",
+            "ADV",
+            10
+          ],
+          [
+            "NOUN",
+            "AUX",
+            4
+          ],
+          [
+            "NOUN",
+            "DET",
+            2
+          ],
+          [
+            "NOUN",
+            "INTJ",
+            5
+          ],
+          [
+            "NOUN",
+            "MISSING",
+            111
+          ],
+          [
+            "NOUN",
+            "NOUN",
+            3713
+          ],
+          [
+            "NOUN",
+            "NUM",
+            16
+          ],
+          [
+            "NOUN",
+            "PRON",
+            5
+          ],
+          [
+            "NOUN",
+            "PROPN",
+            168
+          ],
+          [
+            "NOUN",
+            "SCONJ",
+            2
+          ],
+          [
+            "NOUN",
+            "SYM",
+            1
+          ],
+          [
+            "NOUN",
+            "VERB",
+            39
+          ],
+          [
+            "NOUN",
+            "X",
+            9
+          ],
+          [
+            "NUM",
+            "MISSING",
+            211
+          ],
+          [
+            "NUM",
+            "NOUN",
+            3
+          ],
+          [
+            "NUM",
+            "NUM",
+            312
+          ],
+          [
+            "NUM",
+            "PRON",
+            3
+          ],
+          [
+            "NUM",
+            "PROPN",
+            6
+          ],
+          [
+            "NUM",
+            "VERB",
+            1
+          ],
+          [
+            "PART",
+            "ADP",
+            5
+          ],
+          [
+            "PART",
+            "ADV",
+            5
+          ],
+          [
+            "PART",
+            "MISSING",
+            181
+          ],
+          [
+            "PART",
+            "PART",
+            439
+          ],
+          [
+            "PRON",
+            "ADJ",
+            1
+          ],
+          [
+            "PRON",
+            "ADP",
+            1
+          ],
+          [
+            "PRON",
+            "ADV",
+            4
+          ],
+          [
+            "PRON",
+            "DET",
+            5
+          ],
+          [
+            "PRON",
+            "INTJ",
+            1
+          ],
+          [
+            "PRON",
+            "MISSING",
+            175
+          ],
+          [
+            "PRON",
+            "NOUN",
+            1
+          ],
+          [
+            "PRON",
+            "PRON",
+            1964
+          ],
+          [
+            "PRON",
+            "PROPN",
+            1
+          ],
+          [
+            "PRON",
+            "SCONJ",
+            4
+          ],
+          [
+            "PRON",
+            "X",
+            1
+          ],
+          [
+            "PROPN",
+            "ADJ",
+            30
+          ],
+          [
+            "PROPN",
+            "ADP",
+            4
+          ],
+          [
+            "PROPN",
+            "ADV",
+            6
+          ],
+          [
+            "PROPN",
+            "DET",
+            1
+          ],
+          [
+            "PROPN",
+            "INTJ",
+            2
+          ],
+          [
+            "PROPN",
+            "MISSING",
+            174
+          ],
+          [
+            "PROPN",
+            "NOUN",
+            191
+          ],
+          [
+            "PROPN",
+            "NUM",
+            11
+          ],
+          [
+            "PROPN",
+            "PRON",
+            9
+          ],
+          [
+            "PROPN",
+            "PROPN",
+            1617
+          ],
+          [
+            "PROPN",
+            "SYM",
+            2
+          ],
+          [
+            "PROPN",
+            "VERB",
+            14
+          ],
+          [
+            "PROPN",
+            "X",
+            15
+          ],
+          [
+            "SCONJ",
+            "ADJ",
+            1
+          ],
+          [
+            "SCONJ",
+            "ADP",
+            29
+          ],
+          [
+            "SCONJ",
+            "ADV",
+            3
+          ],
+          [
+            "SCONJ",
+            "MISSING",
+            3
+          ],
+          [
+            "SCONJ",
+            "NUM",
+            1
+          ],
+          [
+            "SCONJ",
+            "PRON",
+            6
+          ],
+          [
+            "SCONJ",
+            "PROPN",
+            1
+          ],
+          [
+            "SCONJ",
+            "SCONJ",
+            340
+          ],
+          [
+            "SCONJ",
+            "VERB",
+            2
+          ],
+          [
+            "SYM",
+            "MISSING",
+            92
+          ],
+          [
+            "VERB",
+            "ADJ",
+            18
+          ],
+          [
+            "VERB",
+            "ADP",
+            1
+          ],
+          [
+            "VERB",
+            "ADV",
+            3
+          ],
+          [
+            "VERB",
+            "AUX",
+            30
+          ],
+          [
+            "VERB",
+            "INTJ",
+            1
+          ],
+          [
+            "VERB",
+            "MISSING",
+            32
+          ],
+          [
+            "VERB",
+            "NOUN",
+            41
+          ],
+          [
+            "VERB",
+            "NUM",
+            2
+          ],
+          [
+            "VERB",
+            "PROPN",
+            13
+          ],
+          [
+            "VERB",
+            "SCONJ",
+            1
+          ],
+          [
+            "VERB",
+            "VERB",
+            2509
+          ],
+          [
+            "VERB",
+            "X",
+            2
+          ],
+          [
+            "X",
+            "ADJ",
+            3
+          ],
+          [
+            "X",
+            "ADP",
+            4
+          ],
+          [
+            "X",
+            "ADV",
+            1
+          ],
+          [
+            "X",
+            "DET",
+            1
+          ],
+          [
+            "X",
+            "MISSING",
+            79
+          ],
+          [
+            "X",
+            "NOUN",
+            8
+          ],
+          [
+            "X",
+            "NUM",
+            1
+          ],
+          [
+            "X",
+            "PROPN",
+            17
+          ],
+          [
+            "X",
+            "X",
+            25
+          ]
+        ],
+        "classes": {
+          "ADJ": {
+            "true": 1692,
+            "predicted": 1660,
+            "precision": 0.8951807228915662,
+            "recall": 0.8782505910165485,
+            "net_error": -0.018912529550827423
+          },
+          "ADP": {
+            "true": 2019,
+            "predicted": 2043,
+            "precision": 0.9539892315222712,
+            "recall": 0.9653293709757306,
+            "net_error": 0.01188707280832095
+          },
+          "ADV": {
+            "true": 1226,
+            "predicted": 1201,
+            "precision": 0.9175686927560366,
+            "recall": 0.8988580750407831,
+            "net_error": -0.020391517128874388
+          },
+          "AUX": {
+            "true": 1496,
+            "predicted": 1484,
+            "precision": 0.8099730458221024,
+            "recall": 0.803475935828877,
+            "net_error": -0.008021390374331552
+          },
+          "CCONJ": {
+            "true": 738,
+            "predicted": 718,
+            "precision": 0.9930362116991643,
+            "recall": 0.9661246612466124,
+            "net_error": -0.02710027100271003
+          },
+          "DET": {
+            "true": 1896,
+            "predicted": 1892,
+            "precision": 0.9883720930232558,
+            "recall": 0.9862869198312236,
+            "net_error": -0.002109704641350211
+          },
+          "INTJ": {
+            "true": 120,
+            "predicted": 118,
+            "precision": 0.8305084745762712,
+            "recall": 0.8166666666666667,
+            "net_error": -0.016666666666666666
+          },
+          "NOUN": {
+            "true": 4133,
+            "predicted": 4281,
+            "precision": 0.8673207194580705,
+            "recall": 0.8983789015243164,
+            "net_error": 0.035809339462859906
+          },
+          "NUM": {
+            "true": 536,
+            "predicted": 725,
+            "precision": 0.4303448275862069,
+            "recall": 0.582089552238806,
+            "net_error": 0.35261194029850745
+          },
+          "PART": {
+            "true": 630,
+            "predicted": 628,
+            "precision": 0.6990445859872612,
+            "recall": 0.6968253968253968,
+            "net_error": -0.0031746031746031746
+          },
+          "PRON": {
+            "true": 2158,
+            "predicted": 2175,
+            "precision": 0.9029885057471264,
+            "recall": 0.9101019462465245,
+            "net_error": 0.007877664504170528
+          },
+          "PROPN": {
+            "true": 2076,
+            "predicted": 2016,
+            "precision": 0.8020833333333334,
+            "recall": 0.7789017341040463,
+            "net_error": -0.028901734104046242
+          },
+          "SCONJ": {
+            "true": 386,
+            "predicted": 371,
+            "precision": 0.9164420485175202,
+            "recall": 0.8808290155440415,
+            "net_error": -0.038860103626943004
+          },
+          "SYM": {
+            "true": 92,
+            "predicted": 4,
+            "precision": 0.0,
+            "recall": 0.0,
+            "net_error": -0.9565217391304348
+          },
+          "VERB": {
+            "true": 2653,
+            "predicted": 2674,
+            "precision": 0.9382946896035901,
+            "recall": 0.9457218243497927,
+            "net_error": 0.0079155672823219
+          },
+          "X": {
+            "true": 139,
+            "predicted": 155,
+            "precision": 0.16129032258064516,
+            "recall": 0.17985611510791366,
+            "net_error": 0.11510791366906475
+          }
+        },
+        "lemma_status": "Not measured: reference lemmas are automatic or their manual origin is not established.",
+        "boundary_match": {
+          "estimate": 0.9364711232378354,
+          "interval": [
+            0.9303082846523484,
+            0.9425730742926675
+          ]
+        },
+        "pos_correct": {
+          "estimate": 0.8790359254206458,
+          "interval": [
+            0.8707014699371216,
+            0.8871356050288625
+          ]
+        },
+        "conditional_pos_accuracy": 0.93866847958044,
+        "genres": {
+          "weblog": {
+            "units": 14,
+            "counts": {
+              "surface_true": 3924,
+              "surface_predicted": 3817,
+              "boundary_match": 3684,
+              "pos_correct": 3516,
+              "lemma_correct": 3573,
+              "lemma_equivalent": 3629,
+              "known_total": 3564,
+              "known_pos_correct": 3226,
+              "unseen_total": 360,
+              "unseen_pos_correct": 290,
+              "false_splits": 2
+            },
+            "classes": {
+              "ADJ": {
+                "true": 287,
+                "predicted": 282,
+                "net_error": -0.017421602787456445,
+                "precision": 0.8829787234042553,
+                "recall": 0.867595818815331
+              },
+              "ADP": {
+                "true": 441,
+                "predicted": 442,
+                "net_error": 0.0022675736961451248,
+                "precision": 0.9728506787330317,
+                "recall": 0.9750566893424036
+              },
+              "ADV": {
+                "true": 199,
+                "predicted": 194,
+                "net_error": -0.02512562814070352,
+                "precision": 0.9329896907216495,
+                "recall": 0.9095477386934674
+              },
+              "AUX": {
+                "true": 241,
+                "predicted": 240,
+                "net_error": -0.004149377593360996,
+                "precision": 0.825,
+                "recall": 0.8215767634854771
+              },
+              "CCONJ": {
+                "true": 131,
+                "predicted": 131,
+                "net_error": 0.0,
+                "precision": 1.0,
+                "recall": 1.0
+              },
+              "DET": {
+                "true": 385,
+                "predicted": 386,
+                "net_error": 0.0025974025974025974,
+                "precision": 0.9922279792746114,
+                "recall": 0.9948051948051948
+              },
+              "INTJ": {
+                "true": 4,
+                "predicted": 4,
+                "net_error": 0.0,
+                "precision": 0.75,
+                "recall": 0.75
+              },
+              "NOUN": {
+                "true": 616,
+                "predicted": 640,
+                "net_error": 0.03896103896103896,
+                "precision": 0.896875,
+                "recall": 0.9318181818181818
+              },
+              "NUM": {
+                "true": 101,
+                "predicted": 89,
+                "net_error": -0.1188118811881188,
+                "precision": 0.797752808988764,
+                "recall": 0.7029702970297029
+              },
+              "PART": {
+                "true": 101,
+                "predicted": 107,
+                "net_error": 0.0594059405940594,
+                "precision": 0.6542056074766355,
+                "recall": 0.693069306930693
+              },
+              "PRON": {
+                "true": 271,
+                "predicted": 274,
+                "net_error": 0.01107011070110701,
+                "precision": 0.8832116788321168,
+                "recall": 0.8929889298892989
+              },
+              "PROPN": {
+                "true": 604,
+                "predicted": 545,
+                "net_error": -0.09768211920529801,
+                "precision": 0.8825688073394495,
+                "recall": 0.7963576158940397
+              },
+              "SCONJ": {
+                "true": 97,
+                "predicted": 93,
+                "net_error": -0.041237113402061855,
+                "precision": 0.9354838709677419,
+                "recall": 0.8969072164948454
+              },
+              "SYM": {
+                "true": 7,
+                "predicted": 0,
+                "net_error": -1.0,
+                "precision": null,
+                "recall": 0.0
+              },
+              "VERB": {
+                "true": 437,
+                "predicted": 435,
+                "net_error": -0.004576659038901602,
+                "precision": 0.9586206896551724,
+                "recall": 0.954233409610984
+              },
+              "X": {
+                "true": 2,
+                "predicted": 14,
+                "net_error": 6.0,
+                "precision": 0.07142857142857142,
+                "recall": 0.5
+              }
+            },
+            "confusion": [
+              [
+                "ADJ",
+                "ADJ",
+                249
+              ],
+              [
+                "ADJ",
+                "ADV",
+                3
+              ],
+              [
+                "ADJ",
+                "DET",
+                1
+              ],
+              [
+                "ADJ",
+                "MISSING",
+                8
+              ],
+              [
+                "ADJ",
+                "NOUN",
+                14
+              ],
+              [
+                "ADJ",
+                "PROPN",
+                6
+              ],
+              [
+                "ADJ",
+                "VERB",
+                6
+              ],
+              [
+                "ADP",
+                "ADP",
+                430
+              ],
+              [
+                "ADP",
+                "ADV",
+                5
+              ],
+              [
+                "ADP",
+                "MISSING",
+                2
+              ],
+              [
+                "ADP",
+                "PROPN",
+                1
+              ],
+              [
+                "ADP",
+                "SCONJ",
+                3
+              ],
+              [
+                "ADV",
+                "ADJ",
+                4
+              ],
+              [
+                "ADV",
+                "ADP",
+                4
+              ],
+              [
+                "ADV",
+                "ADV",
+                181
+              ],
+              [
+                "ADV",
+                "MISSING",
+                4
+              ],
+              [
+                "ADV",
+                "PART",
+                3
+              ],
+              [
+                "ADV",
+                "SCONJ",
+                1
+              ],
+              [
+                "ADV",
+                "VERB",
+                2
+              ],
+              [
+                "AUX",
+                "AUX",
+                198
+              ],
+              [
+                "AUX",
+                "MISSING",
+                38
+              ],
+              [
+                "AUX",
+                "PRON",
+                1
+              ],
+              [
+                "AUX",
+                "VERB",
+                4
+              ],
+              [
+                "CCONJ",
+                "CCONJ",
+                131
+              ],
+              [
+                "DET",
+                "ADV",
+                1
+              ],
+              [
+                "DET",
+                "DET",
+                383
+              ],
+              [
+                "DET",
+                "SCONJ",
+                1
+              ],
+              [
+                "EXTRA",
+                "ADJ",
+                10
+              ],
+              [
+                "EXTRA",
+                "ADV",
+                1
+              ],
+              [
+                "EXTRA",
+                "AUX",
+                41
+              ],
+              [
+                "EXTRA",
+                "NOUN",
+                20
+              ],
+              [
+                "EXTRA",
+                "NUM",
+                16
+              ],
+              [
+                "EXTRA",
+                "PART",
+                34
+              ],
+              [
+                "EXTRA",
+                "PRON",
+                26
+              ],
+              [
+                "EXTRA",
+                "PROPN",
+                40
+              ],
+              [
+                "EXTRA",
+                "VERB",
+                2
+              ],
+              [
+                "EXTRA",
+                "X",
+                2
+              ],
+              [
+                "INTJ",
+                "INTJ",
+                3
+              ],
+              [
+                "INTJ",
+                "NOUN",
+                1
+              ],
+              [
+                "NOUN",
+                "ADJ",
+                4
+              ],
+              [
+                "NOUN",
+                "ADP",
+                1
+              ],
+              [
+                "NOUN",
+                "ADV",
+                1
+              ],
+              [
+                "NOUN",
+                "DET",
+                1
+              ],
+              [
+                "NOUN",
+                "INTJ",
+                1
+              ],
+              [
+                "NOUN",
+                "MISSING",
+                22
+              ],
+              [
+                "NOUN",
+                "NOUN",
+                574
+              ],
+              [
+                "NOUN",
+                "NUM",
+                1
+              ],
+              [
+                "NOUN",
+                "PROPN",
+                8
+              ],
+              [
+                "NOUN",
+                "VERB",
+                3
+              ],
+              [
+                "NUM",
+                "MISSING",
+                19
+              ],
+              [
+                "NUM",
+                "NOUN",
+                1
+              ],
+              [
+                "NUM",
+                "NUM",
+                71
+              ],
+              [
+                "NUM",
+                "PRON",
+                3
+              ],
+              [
+                "NUM",
+                "PROPN",
+                6
+              ],
+              [
+                "NUM",
+                "VERB",
+                1
+              ],
+              [
+                "PART",
+                "MISSING",
+                31
+              ],
+              [
+                "PART",
+                "PART",
+                70
+              ],
+              [
+                "PRON",
+                "DET",
+                1
+              ],
+              [
+                "PRON",
+                "MISSING",
+                26
+              ],
+              [
+                "PRON",
+                "PRON",
+                242
+              ],
+              [
+                "PRON",
+                "PROPN",
+                1
+              ],
+              [
+                "PRON",
+                "SCONJ",
+                1
+              ],
+              [
+                "PROPN",
+                "ADJ",
+                11
+              ],
+              [
+                "PROPN",
+                "ADV",
+                1
+              ],
+              [
+                "PROPN",
+                "MISSING",
+                73
+              ],
+              [
+                "PROPN",
+                "NOUN",
+                25
+              ],
+              [
+                "PROPN",
+                "NUM",
+                1
+              ],
+              [
+                "PROPN",
+                "PRON",
+                1
+              ],
+              [
+                "PROPN",
+                "PROPN",
+                481
+              ],
+              [
+                "PROPN",
+                "X",
+                11
+              ],
+              [
+                "SCONJ",
+                "ADP",
+                7
+              ],
+              [
+                "SCONJ",
+                "ADV",
+                1
+              ],
+              [
+                "SCONJ",
+                "PRON",
+                1
+              ],
+              [
+                "SCONJ",
+                "PROPN",
+                1
+              ],
+              [
+                "SCONJ",
+                "SCONJ",
+                87
+              ],
+              [
+                "SYM",
+                "MISSING",
+                7
+              ],
+              [
+                "VERB",
+                "ADJ",
+                4
+              ],
+              [
+                "VERB",
+                "AUX",
+                1
+              ],
+              [
+                "VERB",
+                "MISSING",
+                9
+              ],
+              [
+                "VERB",
+                "NOUN",
+                5
+              ],
+              [
+                "VERB",
+                "PROPN",
+                1
+              ],
+              [
+                "VERB",
+                "VERB",
+                417
+              ],
+              [
+                "X",
+                "MISSING",
+                1
+              ],
+              [
+                "X",
+                "X",
+                1
+              ]
+            ]
+          },
+          "email": {
+            "units": 23,
+            "counts": {
+              "surface_true": 5338,
+              "surface_predicted": 5388,
+              "boundary_match": 4883,
+              "pos_correct": 4616,
+              "lemma_correct": 4702,
+              "lemma_equivalent": 4840,
+              "known_total": 4763,
+              "known_pos_correct": 4316,
+              "unseen_total": 575,
+              "unseen_pos_correct": 300,
+              "false_splits": 1
+            },
+            "classes": {
+              "ADJ": {
+                "true": 258,
+                "predicted": 242,
+                "net_error": -0.06201550387596899,
+                "precision": 0.9132231404958677,
+                "recall": 0.8565891472868217
+              },
+              "ADP": {
+                "true": 475,
+                "predicted": 469,
+                "net_error": -0.01263157894736842,
+                "precision": 0.9722814498933902,
+                "recall": 0.96
+              },
+              "ADV": {
+                "true": 245,
+                "predicted": 243,
+                "net_error": -0.00816326530612245,
+                "precision": 0.9300411522633745,
+                "recall": 0.9224489795918367
+              },
+              "AUX": {
+                "true": 392,
+                "predicted": 390,
+                "net_error": -0.00510204081632653,
+                "precision": 0.8384615384615385,
+                "recall": 0.8341836734693877
+              },
+              "CCONJ": {
+                "true": 97,
+                "predicted": 93,
+                "net_error": -0.041237113402061855,
+                "precision": 0.978494623655914,
+                "recall": 0.9381443298969072
+              },
+              "DET": {
+                "true": 391,
+                "predicted": 395,
+                "net_error": 0.010230179028132993,
+                "precision": 0.9848101265822785,
+                "recall": 0.9948849104859335
+              },
+              "INTJ": {
+                "true": 45,
+                "predicted": 48,
+                "net_error": 0.06666666666666667,
+                "precision": 0.875,
+                "recall": 0.9333333333333333
+              },
+              "NOUN": {
+                "true": 1003,
+                "predicted": 978,
+                "net_error": -0.024925224327018942,
+                "precision": 0.8824130879345603,
+                "recall": 0.8604187437686939
+              },
+              "NUM": {
+                "true": 263,
+                "predicted": 392,
+                "net_error": 0.49049429657794674,
+                "precision": 0.29081632653061223,
+                "recall": 0.43346007604562736
+              },
+              "PART": {
+                "true": 173,
+                "predicted": 176,
+                "net_error": 0.017341040462427744,
+                "precision": 0.7329545454545454,
+                "recall": 0.7456647398843931
+              },
+              "PRON": {
+                "true": 591,
+                "predicted": 597,
+                "net_error": 0.01015228426395939,
+                "precision": 0.9262981574539364,
+                "recall": 0.9357021996615905
+              },
+              "PROPN": {
+                "true": 549,
+                "predicted": 593,
+                "net_error": 0.08014571948998178,
+                "precision": 0.7824620573355818,
+                "recall": 0.8451730418943534
+              },
+              "SCONJ": {
+                "true": 102,
+                "predicted": 95,
+                "net_error": -0.06862745098039216,
+                "precision": 0.9368421052631579,
+                "recall": 0.8725490196078431
+              },
+              "SYM": {
+                "true": 37,
+                "predicted": 3,
+                "net_error": -0.918918918918919,
+                "precision": 0.0,
+                "recall": 0.0
+              },
+              "VERB": {
+                "true": 659,
+                "predicted": 679,
+                "net_error": 0.030349013657056147,
+                "precision": 0.9528718703976435,
+                "recall": 0.9817905918057663
+              },
+              "X": {
+                "true": 58,
+                "predicted": 74,
+                "net_error": 0.27586206896551724,
+                "precision": 0.06756756756756757,
+                "recall": 0.08620689655172414
+              }
+            },
+            "confusion": [
+              [
+                "ADJ",
+                "ADJ",
+                221
+              ],
+              [
+                "ADJ",
+                "ADV",
+                3
+              ],
+              [
+                "ADJ",
+                "INTJ",
+                1
+              ],
+              [
+                "ADJ",
+                "MISSING",
+                1
+              ],
+              [
+                "ADJ",
+                "NOUN",
+                9
+              ],
+              [
+                "ADJ",
+                "PROPN",
+                10
+              ],
+              [
+                "ADJ",
+                "VERB",
+                12
+              ],
+              [
+                "ADJ",
+                "X",
+                1
+              ],
+              [
+                "ADP",
+                "ADP",
+                456
+              ],
+              [
+                "ADP",
+                "ADV",
+                7
+              ],
+              [
+                "ADP",
+                "INTJ",
+                1
+              ],
+              [
+                "ADP",
+                "MISSING",
+                6
+              ],
+              [
+                "ADP",
+                "PART",
+                1
+              ],
+              [
+                "ADP",
+                "PROPN",
+                1
+              ],
+              [
+                "ADP",
+                "SCONJ",
+                2
+              ],
+              [
+                "ADP",
+                "VERB",
+                1
+              ],
+              [
+                "ADV",
+                "ADJ",
+                4
+              ],
+              [
+                "ADV",
+                "ADP",
+                3
+              ],
+              [
+                "ADV",
+                "ADV",
+                226
+              ],
+              [
+                "ADV",
+                "CCONJ",
+                2
+              ],
+              [
+                "ADV",
+                "DET",
+                2
+              ],
+              [
+                "ADV",
+                "NOUN",
+                4
+              ],
+              [
+                "ADV",
+                "PART",
+                2
+              ],
+              [
+                "ADV",
+                "SCONJ",
+                1
+              ],
+              [
+                "ADV",
+                "VERB",
+                1
+              ],
+              [
+                "AUX",
+                "AUX",
+                327
+              ],
+              [
+                "AUX",
+                "MISSING",
+                59
+              ],
+              [
+                "AUX",
+                "VERB",
+                6
+              ],
+              [
+                "CCONJ",
+                "CCONJ",
+                91
+              ],
+              [
+                "CCONJ",
+                "DET",
+                1
+              ],
+              [
+                "CCONJ",
+                "MISSING",
+                5
+              ],
+              [
+                "DET",
+                "ADV",
+                1
+              ],
+              [
+                "DET",
+                "DET",
+                389
+              ],
+              [
+                "DET",
+                "MISSING",
+                1
+              ],
+              [
+                "EXTRA",
+                "ADJ",
+                5
+              ],
+              [
+                "EXTRA",
+                "AUX",
+                61
+              ],
+              [
+                "EXTRA",
+                "DET",
+                2
+              ],
+              [
+                "EXTRA",
+                "INTJ",
+                1
+              ],
+              [
+                "EXTRA",
+                "NOUN",
+                55
+              ],
+              [
+                "EXTRA",
+                "NUM",
+                267
+              ],
+              [
+                "EXTRA",
+                "PART",
+                44
+              ],
+              [
+                "EXTRA",
+                "PRON",
+                40
+              ],
+              [
+                "EXTRA",
+                "PROPN",
+                48
+              ],
+              [
+                "EXTRA",
+                "VERB",
+                2
+              ],
+              [
+                "EXTRA",
+                "X",
+                59
+              ],
+              [
+                "INTJ",
+                "ADJ",
+                2
+              ],
+              [
+                "INTJ",
+                "INTJ",
+                42
+              ],
+              [
+                "INTJ",
+                "NOUN",
+                1
+              ],
+              [
+                "NOUN",
+                "ADJ",
+                7
+              ],
+              [
+                "NOUN",
+                "ADV",
+                3
+              ],
+              [
+                "NOUN",
+                "AUX",
+                1
+              ],
+              [
+                "NOUN",
+                "INTJ",
+                1
+              ],
+              [
+                "NOUN",
+                "MISSING",
+                42
+              ],
+              [
+                "NOUN",
+                "NOUN",
+                863
+              ],
+              [
+                "NOUN",
+                "NUM",
+                10
+              ],
+              [
+                "NOUN",
+                "PRON",
+                1
+              ],
+              [
+                "NOUN",
+                "PROPN",
+                57
+              ],
+              [
+                "NOUN",
+                "SCONJ",
+                2
+              ],
+              [
+                "NOUN",
+                "SYM",
+                1
+              ],
+              [
+                "NOUN",
+                "VERB",
+                8
+              ],
+              [
+                "NOUN",
+                "X",
+                7
+              ],
+              [
+                "NUM",
+                "MISSING",
+                149
+              ],
+              [
+                "NUM",
+                "NUM",
+                114
+              ],
+              [
+                "PART",
+                "ADP",
+                1
+              ],
+              [
+                "PART",
+                "MISSING",
+                43
+              ],
+              [
+                "PART",
+                "PART",
+                129
+              ],
+              [
+                "PRON",
+                "DET",
+                1
+              ],
+              [
+                "PRON",
+                "INTJ",
+                1
+              ],
+              [
+                "PRON",
+                "MISSING",
+                35
+              ],
+              [
+                "PRON",
+                "PRON",
+                553
+              ],
+              [
+                "PRON",
+                "SCONJ",
+                1
+              ],
+              [
+                "PROPN",
+                "ADJ",
+                1
+              ],
+              [
+                "PROPN",
+                "ADV",
+                2
+              ],
+              [
+                "PROPN",
+                "INTJ",
+                1
+              ],
+              [
+                "PROPN",
+                "MISSING",
+                34
+              ],
+              [
+                "PROPN",
+                "NOUN",
+                40
+              ],
+              [
+                "PROPN",
+                "PRON",
+                1
+              ],
+              [
+                "PROPN",
+                "PROPN",
+                464
+              ],
+              [
+                "PROPN",
+                "SYM",
+                2
+              ],
+              [
+                "PROPN",
+                "VERB",
+                2
+              ],
+              [
+                "PROPN",
+                "X",
+                2
+              ],
+              [
+                "SCONJ",
+                "ADP",
+                8
+              ],
+              [
+                "SCONJ",
+                "ADV",
+                1
+              ],
+              [
+                "SCONJ",
+                "MISSING",
+                2
+              ],
+              [
+                "SCONJ",
+                "PRON",
+                2
+              ],
+              [
+                "SCONJ",
+                "SCONJ",
+                89
+              ],
+              [
+                "SYM",
+                "MISSING",
+                37
+              ],
+              [
+                "VERB",
+                "ADJ",
+                2
+              ],
+              [
+                "VERB",
+                "AUX",
+                1
+              ],
+              [
+                "VERB",
+                "MISSING",
+                3
+              ],
+              [
+                "VERB",
+                "NOUN",
+                6
+              ],
+              [
+                "VERB",
+                "VERB",
+                647
+              ],
+              [
+                "X",
+                "ADP",
+                1
+              ],
+              [
+                "X",
+                "MISSING",
+                38
+              ],
+              [
+                "X",
+                "NUM",
+                1
+              ],
+              [
+                "X",
+                "PROPN",
+                13
+              ],
+              [
+                "X",
+                "X",
+                5
+              ]
+            ]
+          },
+          "newsgroup": {
+            "units": 26,
+            "counts": {
+              "surface_true": 3221,
+              "surface_predicted": 3219,
+              "boundary_match": 3019,
+              "pos_correct": 2810,
+              "lemma_correct": 2863,
+              "lemma_equivalent": 2970,
+              "known_total": 2879,
+              "known_pos_correct": 2592,
+              "unseen_total": 342,
+              "unseen_pos_correct": 218,
+              "false_splits": 6
+            },
+            "classes": {
+              "ADJ": {
+                "true": 254,
+                "predicted": 236,
+                "net_error": -0.07086614173228346,
+                "precision": 0.8983050847457628,
+                "recall": 0.8346456692913385
+              },
+              "ADP": {
+                "true": 304,
+                "predicted": 313,
+                "net_error": 0.029605263157894735,
+                "precision": 0.9456869009584664,
+                "recall": 0.9736842105263158
+              },
+              "ADV": {
+                "true": 133,
+                "predicted": 133,
+                "net_error": 0.0,
+                "precision": 0.8872180451127819,
+                "recall": 0.8872180451127819
+              },
+              "AUX": {
+                "true": 185,
+                "predicted": 189,
+                "net_error": 0.021621621621621623,
+                "precision": 0.8412698412698413,
+                "recall": 0.8594594594594595
+              },
+              "CCONJ": {
+                "true": 118,
+                "predicted": 112,
+                "net_error": -0.05084745762711865,
+                "precision": 1.0,
+                "recall": 0.9491525423728814
+              },
+              "DET": {
+                "true": 298,
+                "predicted": 302,
+                "net_error": 0.013422818791946308,
+                "precision": 0.9834437086092715,
+                "recall": 0.9966442953020134
+              },
+              "INTJ": {
+                "true": 11,
+                "predicted": 17,
+                "net_error": 0.5454545454545454,
+                "precision": 0.5294117647058824,
+                "recall": 0.8181818181818182
+              },
+              "NOUN": {
+                "true": 681,
+                "predicted": 698,
+                "net_error": 0.024963289280469897,
+                "precision": 0.8595988538681948,
+                "recall": 0.8810572687224669
+              },
+              "NUM": {
+                "true": 62,
+                "predicted": 84,
+                "net_error": 0.3548387096774194,
+                "precision": 0.39285714285714285,
+                "recall": 0.532258064516129
+              },
+              "PART": {
+                "true": 83,
+                "predicted": 89,
+                "net_error": 0.07228915662650602,
+                "precision": 0.6629213483146067,
+                "recall": 0.7108433734939759
+              },
+              "PRON": {
+                "true": 231,
+                "predicted": 238,
+                "net_error": 0.030303030303030304,
+                "precision": 0.8949579831932774,
+                "recall": 0.922077922077922
+              },
+              "PROPN": {
+                "true": 366,
+                "predicted": 383,
+                "net_error": 0.04644808743169399,
+                "precision": 0.7806788511749347,
+                "recall": 0.8169398907103825
+              },
+              "SCONJ": {
+                "true": 61,
+                "predicted": 53,
+                "net_error": -0.13114754098360656,
+                "precision": 0.9433962264150944,
+                "recall": 0.819672131147541
+              },
+              "SYM": {
+                "true": 13,
+                "predicted": 0,
+                "net_error": -1.0,
+                "precision": null,
+                "recall": 0.0
+              },
+              "VERB": {
+                "true": 374,
+                "predicted": 382,
+                "net_error": 0.0213903743315508,
+                "precision": 0.918848167539267,
+                "recall": 0.9385026737967914
+              },
+              "X": {
+                "true": 47,
+                "predicted": 31,
+                "net_error": -0.3404255319148936,
+                "precision": 0.25806451612903225,
+                "recall": 0.1702127659574468
+              }
+            },
+            "confusion": [
+              [
+                "ADJ",
+                "ADJ",
+                212
+              ],
+              [
+                "ADJ",
+                "ADP",
+                2
+              ],
+              [
+                "ADJ",
+                "ADV",
+                5
+              ],
+              [
+                "ADJ",
+                "AUX",
+                1
+              ],
+              [
+                "ADJ",
+                "DET",
+                1
+              ],
+              [
+                "ADJ",
+                "MISSING",
+                5
+              ],
+              [
+                "ADJ",
+                "NOUN",
+                8
+              ],
+              [
+                "ADJ",
+                "PROPN",
+                10
+              ],
+              [
+                "ADJ",
+                "VERB",
+                10
+              ],
+              [
+                "ADP",
+                "ADP",
+                296
+              ],
+              [
+                "ADP",
+                "ADV",
+                3
+              ],
+              [
+                "ADP",
+                "MISSING",
+                2
+              ],
+              [
+                "ADP",
+                "SCONJ",
+                3
+              ],
+              [
+                "ADV",
+                "ADJ",
+                5
+              ],
+              [
+                "ADV",
+                "ADP",
+                5
+              ],
+              [
+                "ADV",
+                "ADV",
+                118
+              ],
+              [
+                "ADV",
+                "DET",
+                1
+              ],
+              [
+                "ADV",
+                "NOUN",
+                1
+              ],
+              [
+                "ADV",
+                "PART",
+                2
+              ],
+              [
+                "ADV",
+                "PROPN",
+                1
+              ],
+              [
+                "AUX",
+                "AUX",
+                159
+              ],
+              [
+                "AUX",
+                "MISSING",
+                25
+              ],
+              [
+                "AUX",
+                "VERB",
+                1
+              ],
+              [
+                "CCONJ",
+                "ADP",
+                1
+              ],
+              [
+                "CCONJ",
+                "CCONJ",
+                112
+              ],
+              [
+                "CCONJ",
+                "MISSING",
+                5
+              ],
+              [
+                "DET",
+                "DET",
+                297
+              ],
+              [
+                "DET",
+                "PRON",
+                1
+              ],
+              [
+                "EXTRA",
+                "ADJ",
+                9
+              ],
+              [
+                "EXTRA",
+                "AUX",
+                27
+              ],
+              [
+                "EXTRA",
+                "INTJ",
+                6
+              ],
+              [
+                "EXTRA",
+                "NOUN",
+                52
+              ],
+              [
+                "EXTRA",
+                "NUM",
+                48
+              ],
+              [
+                "EXTRA",
+                "PART",
+                28
+              ],
+              [
+                "EXTRA",
+                "PRON",
+                19
+              ],
+              [
+                "EXTRA",
+                "PROPN",
+                25
+              ],
+              [
+                "EXTRA",
+                "VERB",
+                5
+              ],
+              [
+                "EXTRA",
+                "X",
+                22
+              ],
+              [
+                "INTJ",
+                "INTJ",
+                9
+              ],
+              [
+                "INTJ",
+                "PROPN",
+                2
+              ],
+              [
+                "NOUN",
+                "ADJ",
+                5
+              ],
+              [
+                "NOUN",
+                "ADP",
+                2
+              ],
+              [
+                "NOUN",
+                "ADV",
+                3
+              ],
+              [
+                "NOUN",
+                "INTJ",
+                1
+              ],
+              [
+                "NOUN",
+                "MISSING",
+                19
+              ],
+              [
+                "NOUN",
+                "NOUN",
+                600
+              ],
+              [
+                "NOUN",
+                "NUM",
+                1
+              ],
+              [
+                "NOUN",
+                "PRON",
+                1
+              ],
+              [
+                "NOUN",
+                "PROPN",
+                38
+              ],
+              [
+                "NOUN",
+                "VERB",
+                11
+              ],
+              [
+                "NUM",
+                "MISSING",
+                29
+              ],
+              [
+                "NUM",
+                "NUM",
+                33
+              ],
+              [
+                "PART",
+                "MISSING",
+                24
+              ],
+              [
+                "PART",
+                "PART",
+                59
+              ],
+              [
+                "PRON",
+                "ADV",
+                1
+              ],
+              [
+                "PRON",
+                "DET",
+                1
+              ],
+              [
+                "PRON",
+                "MISSING",
+                16
+              ],
+              [
+                "PRON",
+                "PRON",
+                213
+              ],
+              [
+                "PROPN",
+                "ADJ",
+                1
+              ],
+              [
+                "PROPN",
+                "ADV",
+                1
+              ],
+              [
+                "PROPN",
+                "DET",
+                1
+              ],
+              [
+                "PROPN",
+                "MISSING",
+                33
+              ],
+              [
+                "PROPN",
+                "NOUN",
+                23
+              ],
+              [
+                "PROPN",
+                "NUM",
+                2
+              ],
+              [
+                "PROPN",
+                "PRON",
+                1
+              ],
+              [
+                "PROPN",
+                "PROPN",
+                299
+              ],
+              [
+                "PROPN",
+                "VERB",
+                4
+              ],
+              [
+                "PROPN",
+                "X",
+                1
+              ],
+              [
+                "SCONJ",
+                "ADP",
+                6
+              ],
+              [
+                "SCONJ",
+                "ADV",
+                1
+              ],
+              [
+                "SCONJ",
+                "MISSING",
+                1
+              ],
+              [
+                "SCONJ",
+                "PRON",
+                3
+              ],
+              [
+                "SCONJ",
+                "SCONJ",
+                50
+              ],
+              [
+                "SYM",
+                "MISSING",
+                13
+              ],
+              [
+                "VERB",
+                "ADJ",
+                3
+              ],
+              [
+                "VERB",
+                "ADV",
+                1
+              ],
+              [
+                "VERB",
+                "AUX",
+                2
+              ],
+              [
+                "VERB",
+                "INTJ",
+                1
+              ],
+              [
+                "VERB",
+                "MISSING",
+                5
+              ],
+              [
+                "VERB",
+                "NOUN",
+                7
+              ],
+              [
+                "VERB",
+                "PROPN",
+                4
+              ],
+              [
+                "VERB",
+                "VERB",
+                351
+              ],
+              [
+                "X",
+                "ADJ",
+                1
+              ],
+              [
+                "X",
+                "ADP",
+                1
+              ],
+              [
+                "X",
+                "DET",
+                1
+              ],
+              [
+                "X",
+                "MISSING",
+                25
+              ],
+              [
+                "X",
+                "NOUN",
+                7
+              ],
+              [
+                "X",
+                "PROPN",
+                4
+              ],
+              [
+                "X",
+                "X",
+                8
+              ]
+            ]
+          },
+          "answers": {
+            "units": 69,
+            "counts": {
+              "surface_true": 4728,
+              "surface_predicted": 4722,
+              "boundary_match": 4417,
+              "pos_correct": 4072,
+              "lemma_correct": 4282,
+              "lemma_equivalent": 4354,
+              "known_total": 4387,
+              "known_pos_correct": 3851,
+              "unseen_total": 341,
+              "unseen_pos_correct": 221,
+              "false_splits": 1
+            },
+            "classes": {
+              "ADJ": {
+                "true": 318,
+                "predicted": 340,
+                "net_error": 0.06918238993710692,
+                "precision": 0.8117647058823529,
+                "recall": 0.8679245283018868
+              },
+              "ADP": {
+                "true": 433,
+                "predicted": 445,
+                "net_error": 0.02771362586605081,
+                "precision": 0.9370786516853933,
+                "recall": 0.9630484988452656
+              },
+              "ADV": {
+                "true": 263,
+                "predicted": 262,
+                "net_error": -0.0038022813688212928,
+                "precision": 0.8969465648854962,
+                "recall": 0.8935361216730038
+              },
+              "AUX": {
+                "true": 344,
+                "predicted": 332,
+                "net_error": -0.03488372093023256,
+                "precision": 0.75,
+                "recall": 0.7238372093023255
+              },
+              "CCONJ": {
+                "true": 173,
+                "predicted": 166,
+                "net_error": -0.04046242774566474,
+                "precision": 0.9879518072289156,
+                "recall": 0.9479768786127167
+              },
+              "DET": {
+                "true": 415,
+                "predicted": 409,
+                "net_error": -0.014457831325301205,
+                "precision": 0.9877750611246944,
+                "recall": 0.9734939759036144
+              },
+              "INTJ": {
+                "true": 42,
+                "predicted": 35,
+                "net_error": -0.16666666666666666,
+                "precision": 0.8857142857142857,
+                "recall": 0.7380952380952381
+              },
+              "NOUN": {
+                "true": 882,
+                "predicted": 992,
+                "net_error": 0.12471655328798185,
+                "precision": 0.7893145161290323,
+                "recall": 0.8877551020408163
+              },
+              "NUM": {
+                "true": 68,
+                "predicted": 112,
+                "net_error": 0.6470588235294118,
+                "precision": 0.5,
+                "recall": 0.8235294117647058
+              },
+              "PART": {
+                "true": 144,
+                "predicted": 128,
+                "net_error": -0.1111111111111111,
+                "precision": 0.7421875,
+                "recall": 0.6597222222222222
+              },
+              "PRON": {
+                "true": 564,
+                "predicted": 567,
+                "net_error": 0.005319148936170213,
+                "precision": 0.873015873015873,
+                "recall": 0.8776595744680851
+              },
+              "PROPN": {
+                "true": 333,
+                "predicted": 282,
+                "net_error": -0.15315315315315314,
+                "precision": 0.7695035460992907,
+                "recall": 0.6516516516516516
+              },
+              "SCONJ": {
+                "true": 75,
+                "predicted": 76,
+                "net_error": 0.013333333333333334,
+                "precision": 0.881578947368421,
+                "recall": 0.8933333333333333
+              },
+              "SYM": {
+                "true": 23,
+                "predicted": 1,
+                "net_error": -0.9565217391304348,
+                "precision": 0.0,
+                "recall": 0.0
+              },
+              "VERB": {
+                "true": 626,
+                "predicted": 628,
+                "net_error": 0.003194888178913738,
+                "precision": 0.9156050955414012,
+                "recall": 0.9185303514376997
+              },
+              "X": {
+                "true": 25,
+                "predicted": 26,
+                "net_error": 0.04,
+                "precision": 0.34615384615384615,
+                "recall": 0.36
+              }
+            },
+            "confusion": [
+              [
+                "ADJ",
+                "ADJ",
+                276
+              ],
+              [
+                "ADJ",
+                "ADP",
+                2
+              ],
+              [
+                "ADJ",
+                "ADV",
+                7
+              ],
+              [
+                "ADJ",
+                "MISSING",
+                7
+              ],
+              [
+                "ADJ",
+                "NOUN",
+                8
+              ],
+              [
+                "ADJ",
+                "NUM",
+                1
+              ],
+              [
+                "ADJ",
+                "PRON",
+                1
+              ],
+              [
+                "ADJ",
+                "PROPN",
+                8
+              ],
+              [
+                "ADJ",
+                "VERB",
+                7
+              ],
+              [
+                "ADJ",
+                "X",
+                1
+              ],
+              [
+                "ADP",
+                "ADP",
+                417
+              ],
+              [
+                "ADP",
+                "ADV",
+                5
+              ],
+              [
+                "ADP",
+                "NUM",
+                1
+              ],
+              [
+                "ADP",
+                "PART",
+                3
+              ],
+              [
+                "ADP",
+                "SCONJ",
+                7
+              ],
+              [
+                "ADV",
+                "ADJ",
+                12
+              ],
+              [
+                "ADV",
+                "ADP",
+                6
+              ],
+              [
+                "ADV",
+                "ADV",
+                235
+              ],
+              [
+                "ADV",
+                "DET",
+                2
+              ],
+              [
+                "ADV",
+                "MISSING",
+                1
+              ],
+              [
+                "ADV",
+                "NOUN",
+                3
+              ],
+              [
+                "ADV",
+                "SCONJ",
+                1
+              ],
+              [
+                "ADV",
+                "VERB",
+                3
+              ],
+              [
+                "AUX",
+                "AUX",
+                249
+              ],
+              [
+                "AUX",
+                "MISSING",
+                87
+              ],
+              [
+                "AUX",
+                "NOUN",
+                1
+              ],
+              [
+                "AUX",
+                "VERB",
+                7
+              ],
+              [
+                "CCONJ",
+                "CCONJ",
+                164
+              ],
+              [
+                "CCONJ",
+                "MISSING",
+                5
+              ],
+              [
+                "CCONJ",
+                "NOUN",
+                3
+              ],
+              [
+                "CCONJ",
+                "PART",
+                1
+              ],
+              [
+                "DET",
+                "ADV",
+                1
+              ],
+              [
+                "DET",
+                "CCONJ",
+                1
+              ],
+              [
+                "DET",
+                "DET",
+                404
+              ],
+              [
+                "DET",
+                "MISSING",
+                3
+              ],
+              [
+                "DET",
+                "NOUN",
+                1
+              ],
+              [
+                "DET",
+                "PRON",
+                5
+              ],
+              [
+                "EXTRA",
+                "ADJ",
+                17
+              ],
+              [
+                "EXTRA",
+                "ADP",
+                1
+              ],
+              [
+                "EXTRA",
+                "ADV",
+                5
+              ],
+              [
+                "EXTRA",
+                "AUX",
+                68
+              ],
+              [
+                "EXTRA",
+                "CCONJ",
+                1
+              ],
+              [
+                "EXTRA",
+                "INTJ",
+                2
+              ],
+              [
+                "EXTRA",
+                "NOUN",
+                109
+              ],
+              [
+                "EXTRA",
+                "NUM",
+                45
+              ],
+              [
+                "EXTRA",
+                "PART",
+                29
+              ],
+              [
+                "EXTRA",
+                "PRON",
+                58
+              ],
+              [
+                "EXTRA",
+                "PROPN",
+                12
+              ],
+              [
+                "EXTRA",
+                "SYM",
+                1
+              ],
+              [
+                "EXTRA",
+                "VERB",
+                23
+              ],
+              [
+                "EXTRA",
+                "X",
+                13
+              ],
+              [
+                "INTJ",
+                "ADJ",
+                2
+              ],
+              [
+                "INTJ",
+                "ADP",
+                3
+              ],
+              [
+                "INTJ",
+                "ADV",
+                1
+              ],
+              [
+                "INTJ",
+                "DET",
+                1
+              ],
+              [
+                "INTJ",
+                "INTJ",
+                31
+              ],
+              [
+                "INTJ",
+                "NOUN",
+                3
+              ],
+              [
+                "INTJ",
+                "VERB",
+                1
+              ],
+              [
+                "NOUN",
+                "ADJ",
+                16
+              ],
+              [
+                "NOUN",
+                "ADP",
+                3
+              ],
+              [
+                "NOUN",
+                "ADV",
+                1
+              ],
+              [
+                "NOUN",
+                "AUX",
+                1
+              ],
+              [
+                "NOUN",
+                "DET",
+                1
+              ],
+              [
+                "NOUN",
+                "INTJ",
+                2
+              ],
+              [
+                "NOUN",
+                "MISSING",
+                20
+              ],
+              [
+                "NOUN",
+                "NOUN",
+                783
+              ],
+              [
+                "NOUN",
+                "NUM",
+                2
+              ],
+              [
+                "NOUN",
+                "PRON",
+                2
+              ],
+              [
+                "NOUN",
+                "PROPN",
+                42
+              ],
+              [
+                "NOUN",
+                "VERB",
+                8
+              ],
+              [
+                "NOUN",
+                "X",
+                1
+              ],
+              [
+                "NUM",
+                "MISSING",
+                11
+              ],
+              [
+                "NUM",
+                "NOUN",
+                1
+              ],
+              [
+                "NUM",
+                "NUM",
+                56
+              ],
+              [
+                "PART",
+                "ADP",
+                2
+              ],
+              [
+                "PART",
+                "ADV",
+                2
+              ],
+              [
+                "PART",
+                "MISSING",
+                45
+              ],
+              [
+                "PART",
+                "PART",
+                95
+              ],
+              [
+                "PRON",
+                "ADV",
+                2
+              ],
+              [
+                "PRON",
+                "DET",
+                1
+              ],
+              [
+                "PRON",
+                "MISSING",
+                65
+              ],
+              [
+                "PRON",
+                "PRON",
+                495
+              ],
+              [
+                "PRON",
+                "SCONJ",
+                1
+              ],
+              [
+                "PROPN",
+                "ADJ",
+                11
+              ],
+              [
+                "PROPN",
+                "ADP",
+                3
+              ],
+              [
+                "PROPN",
+                "ADV",
+                1
+              ],
+              [
+                "PROPN",
+                "MISSING",
+                19
+              ],
+              [
+                "PROPN",
+                "NOUN",
+                66
+              ],
+              [
+                "PROPN",
+                "NUM",
+                6
+              ],
+              [
+                "PROPN",
+                "PRON",
+                6
+              ],
+              [
+                "PROPN",
+                "PROPN",
+                217
+              ],
+              [
+                "PROPN",
+                "VERB",
+                3
+              ],
+              [
+                "PROPN",
+                "X",
+                1
+              ],
+              [
+                "SCONJ",
+                "ADP",
+                7
+              ],
+              [
+                "SCONJ",
+                "SCONJ",
+                67
+              ],
+              [
+                "SCONJ",
+                "VERB",
+                1
+              ],
+              [
+                "SYM",
+                "MISSING",
+                23
+              ],
+              [
+                "VERB",
+                "ADJ",
+                4
+              ],
+              [
+                "VERB",
+                "ADP",
+                1
+              ],
+              [
+                "VERB",
+                "ADV",
+                2
+              ],
+              [
+                "VERB",
+                "AUX",
+                14
+              ],
+              [
+                "VERB",
+                "MISSING",
+                11
+              ],
+              [
+                "VERB",
+                "NOUN",
+                14
+              ],
+              [
+                "VERB",
+                "NUM",
+                1
+              ],
+              [
+                "VERB",
+                "PROPN",
+                3
+              ],
+              [
+                "VERB",
+                "VERB",
+                575
+              ],
+              [
+                "VERB",
+                "X",
+                1
+              ],
+              [
+                "X",
+                "ADJ",
+                2
+              ],
+              [
+                "X",
+                "MISSING",
+                14
+              ],
+              [
+                "X",
+                "X",
+                9
+              ]
+            ]
+          },
+          "reviews": {
+            "units": 184,
+            "counts": {
+              "surface_true": 4779,
+              "surface_predicted": 4684,
+              "boundary_match": 4590,
+              "pos_correct": 4316,
+              "lemma_correct": 4465,
+              "lemma_equivalent": 4542,
+              "known_total": 4534,
+              "known_pos_correct": 4135,
+              "unseen_total": 245,
+              "unseen_pos_correct": 181
+            },
+            "classes": {
+              "ADJ": {
+                "true": 575,
+                "predicted": 560,
+                "net_error": -0.02608695652173913,
+                "precision": 0.9428571428571428,
+                "recall": 0.9182608695652174
+              },
+              "ADP": {
+                "true": 366,
+                "predicted": 374,
+                "net_error": 0.02185792349726776,
+                "precision": 0.9358288770053476,
+                "recall": 0.9562841530054644
+              },
+              "ADV": {
+                "true": 386,
+                "predicted": 369,
+                "net_error": -0.04404145077720207,
+                "precision": 0.926829268292683,
+                "recall": 0.8860103626943006
+              },
+              "AUX": {
+                "true": 334,
+                "predicted": 333,
+                "net_error": -0.0029940119760479044,
+                "precision": 0.8078078078078078,
+                "recall": 0.8053892215568862
+              },
+              "CCONJ": {
+                "true": 219,
+                "predicted": 216,
+                "net_error": -0.0136986301369863,
+                "precision": 0.9953703703703703,
+                "recall": 0.9817351598173516
+              },
+              "DET": {
+                "true": 407,
+                "predicted": 400,
+                "net_error": -0.0171990171990172,
+                "precision": 0.9925,
+                "recall": 0.9754299754299754
+              },
+              "INTJ": {
+                "true": 18,
+                "predicted": 14,
+                "net_error": -0.2222222222222222,
+                "precision": 0.9285714285714286,
+                "recall": 0.7222222222222222
+              },
+              "NOUN": {
+                "true": 951,
+                "predicted": 973,
+                "net_error": 0.023133543638275498,
+                "precision": 0.9177800616649537,
+                "recall": 0.9390115667718192
+              },
+              "NUM": {
+                "true": 42,
+                "predicted": 48,
+                "net_error": 0.14285714285714285,
+                "precision": 0.7916666666666666,
+                "recall": 0.9047619047619048
+              },
+              "PART": {
+                "true": 129,
+                "predicted": 128,
+                "net_error": -0.007751937984496124,
+                "precision": 0.671875,
+                "recall": 0.6666666666666666
+              },
+              "PRON": {
+                "true": 501,
+                "predicted": 499,
+                "net_error": -0.003992015968063872,
+                "precision": 0.9238476953907816,
+                "recall": 0.9201596806387226
+              },
+              "PROPN": {
+                "true": 224,
+                "predicted": 213,
+                "net_error": -0.049107142857142856,
+                "precision": 0.7323943661971831,
+                "recall": 0.6964285714285714
+              },
+              "SCONJ": {
+                "true": 51,
+                "predicted": 54,
+                "net_error": 0.058823529411764705,
+                "precision": 0.8703703703703703,
+                "recall": 0.9215686274509803
+              },
+              "SYM": {
+                "true": 12,
+                "predicted": 0,
+                "net_error": -1.0,
+                "precision": null,
+                "recall": 0.0
+              },
+              "VERB": {
+                "true": 557,
+                "predicted": 550,
+                "net_error": -0.012567324955116697,
+                "precision": 0.9436363636363636,
+                "recall": 0.9317773788150808
+              },
+              "X": {
+                "true": 7,
+                "predicted": 10,
+                "net_error": 0.42857142857142855,
+                "precision": 0.2,
+                "recall": 0.2857142857142857
+              }
+            },
+            "confusion": [
+              [
+                "ADJ",
+                "ADJ",
+                528
+              ],
+              [
+                "ADJ",
+                "ADP",
+                1
+              ],
+              [
+                "ADJ",
+                "ADV",
+                5
+              ],
+              [
+                "ADJ",
+                "DET",
+                1
+              ],
+              [
+                "ADJ",
+                "MISSING",
+                4
+              ],
+              [
+                "ADJ",
+                "NOUN",
+                17
+              ],
+              [
+                "ADJ",
+                "PROPN",
+                8
+              ],
+              [
+                "ADJ",
+                "VERB",
+                9
+              ],
+              [
+                "ADJ",
+                "X",
+                2
+              ],
+              [
+                "ADP",
+                "ADP",
+                350
+              ],
+              [
+                "ADP",
+                "ADV",
+                6
+              ],
+              [
+                "ADP",
+                "MISSING",
+                2
+              ],
+              [
+                "ADP",
+                "NOUN",
+                1
+              ],
+              [
+                "ADP",
+                "PART",
+                3
+              ],
+              [
+                "ADP",
+                "SCONJ",
+                4
+              ],
+              [
+                "ADV",
+                "ADJ",
+                10
+              ],
+              [
+                "ADV",
+                "ADP",
+                12
+              ],
+              [
+                "ADV",
+                "ADV",
+                342
+              ],
+              [
+                "ADV",
+                "DET",
+                1
+              ],
+              [
+                "ADV",
+                "MISSING",
+                1
+              ],
+              [
+                "ADV",
+                "NOUN",
+                3
+              ],
+              [
+                "ADV",
+                "PART",
+                8
+              ],
+              [
+                "ADV",
+                "PRON",
+                4
+              ],
+              [
+                "ADV",
+                "PROPN",
+                2
+              ],
+              [
+                "ADV",
+                "SCONJ",
+                1
+              ],
+              [
+                "ADV",
+                "X",
+                2
+              ],
+              [
+                "AUX",
+                "AUX",
+                269
+              ],
+              [
+                "AUX",
+                "MISSING",
+                60
+              ],
+              [
+                "AUX",
+                "PROPN",
+                1
+              ],
+              [
+                "AUX",
+                "VERB",
+                4
+              ],
+              [
+                "CCONJ",
+                "CCONJ",
+                215
+              ],
+              [
+                "CCONJ",
+                "MISSING",
+                4
+              ],
+              [
+                "DET",
+                "ADV",
+                2
+              ],
+              [
+                "DET",
+                "CCONJ",
+                1
+              ],
+              [
+                "DET",
+                "DET",
+                397
+              ],
+              [
+                "DET",
+                "MISSING",
+                4
+              ],
+              [
+                "DET",
+                "PRON",
+                3
+              ],
+              [
+                "EXTRA",
+                "ADJ",
+                2
+              ],
+              [
+                "EXTRA",
+                "ADV",
+                6
+              ],
+              [
+                "EXTRA",
+                "AUX",
+                50
+              ],
+              [
+                "EXTRA",
+                "NOUN",
+                8
+              ],
+              [
+                "EXTRA",
+                "NUM",
+                4
+              ],
+              [
+                "EXTRA",
+                "PART",
+                31
+              ],
+              [
+                "EXTRA",
+                "PRON",
+                30
+              ],
+              [
+                "EXTRA",
+                "PROPN",
+                18
+              ],
+              [
+                "EXTRA",
+                "VERB",
+                2
+              ],
+              [
+                "INTJ",
+                "ADP",
+                1
+              ],
+              [
+                "INTJ",
+                "INTJ",
+                13
+              ],
+              [
+                "INTJ",
+                "NOUN",
+                2
+              ],
+              [
+                "INTJ",
+                "VERB",
+                1
+              ],
+              [
+                "INTJ",
+                "X",
+                1
+              ],
+              [
+                "NOUN",
+                "ADJ",
+                7
+              ],
+              [
+                "NOUN",
+                "ADP",
+                3
+              ],
+              [
+                "NOUN",
+                "ADV",
+                2
+              ],
+              [
+                "NOUN",
+                "AUX",
+                2
+              ],
+              [
+                "NOUN",
+                "MISSING",
+                8
+              ],
+              [
+                "NOUN",
+                "NOUN",
+                893
+              ],
+              [
+                "NOUN",
+                "NUM",
+                2
+              ],
+              [
+                "NOUN",
+                "PRON",
+                1
+              ],
+              [
+                "NOUN",
+                "PROPN",
+                23
+              ],
+              [
+                "NOUN",
+                "VERB",
+                9
+              ],
+              [
+                "NOUN",
+                "X",
+                1
+              ],
+              [
+                "NUM",
+                "MISSING",
+                3
+              ],
+              [
+                "NUM",
+                "NOUN",
+                1
+              ],
+              [
+                "NUM",
+                "NUM",
+                38
+              ],
+              [
+                "PART",
+                "ADP",
+                2
+              ],
+              [
+                "PART",
+                "ADV",
+                3
+              ],
+              [
+                "PART",
+                "MISSING",
+                38
+              ],
+              [
+                "PART",
+                "PART",
+                86
+              ],
+              [
+                "PRON",
+                "ADJ",
+                1
+              ],
+              [
+                "PRON",
+                "ADP",
+                1
+              ],
+              [
+                "PRON",
+                "ADV",
+                1
+              ],
+              [
+                "PRON",
+                "DET",
+                1
+              ],
+              [
+                "PRON",
+                "MISSING",
+                33
+              ],
+              [
+                "PRON",
+                "NOUN",
+                1
+              ],
+              [
+                "PRON",
+                "PRON",
+                461
+              ],
+              [
+                "PRON",
+                "SCONJ",
+                1
+              ],
+              [
+                "PRON",
+                "X",
+                1
+              ],
+              [
+                "PROPN",
+                "ADJ",
+                6
+              ],
+              [
+                "PROPN",
+                "ADP",
+                1
+              ],
+              [
+                "PROPN",
+                "ADV",
+                1
+              ],
+              [
+                "PROPN",
+                "INTJ",
+                1
+              ],
+              [
+                "PROPN",
+                "MISSING",
+                15
+              ],
+              [
+                "PROPN",
+                "NOUN",
+                37
+              ],
+              [
+                "PROPN",
+                "NUM",
+                2
+              ],
+              [
+                "PROPN",
+                "PROPN",
+                156
+              ],
+              [
+                "PROPN",
+                "VERB",
+                5
+              ],
+              [
+                "SCONJ",
+                "ADJ",
+                1
+              ],
+              [
+                "SCONJ",
+                "ADP",
+                1
+              ],
+              [
+                "SCONJ",
+                "NUM",
+                1
+              ],
+              [
+                "SCONJ",
+                "SCONJ",
+                47
+              ],
+              [
+                "SCONJ",
+                "VERB",
+                1
+              ],
+              [
+                "SYM",
+                "MISSING",
+                12
+              ],
+              [
+                "VERB",
+                "ADJ",
+                5
+              ],
+              [
+                "VERB",
+                "AUX",
+                12
+              ],
+              [
+                "VERB",
+                "MISSING",
+                4
+              ],
+              [
+                "VERB",
+                "NOUN",
+                9
+              ],
+              [
+                "VERB",
+                "NUM",
+                1
+              ],
+              [
+                "VERB",
+                "PROPN",
+                5
+              ],
+              [
+                "VERB",
+                "SCONJ",
+                1
+              ],
+              [
+                "VERB",
+                "VERB",
+                519
+              ],
+              [
+                "VERB",
+                "X",
+                1
+              ],
+              [
+                "X",
+                "ADP",
+                2
+              ],
+              [
+                "X",
+                "ADV",
+                1
+              ],
+              [
+                "X",
+                "MISSING",
+                1
+              ],
+              [
+                "X",
+                "NOUN",
+                1
+              ],
+              [
+                "X",
+                "X",
+                2
+              ]
+            ]
+          }
+        }
+      },
+      "UD_French-Sequoia": {
+        "repository": "UniversalDependencies/UD_French-Sequoia",
+        "revision": "f8aa00a08efacaa695f937fcefce902655e13e88",
+        "units": 456,
+        "totals": {
+          "surface_true": 8652,
+          "surface_predicted": 8185,
+          "boundary_match": 7591,
+          "pos_correct": 7289,
+          "lemma_correct": 7366,
+          "lemma_equivalent": 7398,
+          "known_total": 7797,
+          "known_pos_correct": 6620,
+          "unseen_total": 855,
+          "unseen_pos_correct": 669,
+          "false_splits": 14,
+          "missed_splits": 11
+        },
+        "confusion": [
+          [
+            "ADJ",
+            "ADJ",
+            574
+          ],
+          [
+            "ADJ",
+            "ADV",
+            2
+          ],
+          [
+            "ADJ",
+            "DET",
+            2
+          ],
+          [
+            "ADJ",
+            "MISSING",
+            14
+          ],
+          [
+            "ADJ",
+            "NOUN",
+            25
+          ],
+          [
+            "ADJ",
+            "NUM",
+            1
+          ],
+          [
+            "ADJ",
+            "PRON",
+            1
+          ],
+          [
+            "ADJ",
+            "PROPN",
+            4
+          ],
+          [
+            "ADJ",
+            "VERB",
+            11
+          ],
+          [
+            "ADP",
+            "ADP",
+            1457
+          ],
+          [
+            "ADP",
+            "AUX",
+            1
+          ],
+          [
+            "ADP",
+            "DET",
+            11
+          ],
+          [
+            "ADP",
+            "MISSING",
+            167
+          ],
+          [
+            "ADP",
+            "NOUN",
+            2
+          ],
+          [
+            "ADP",
+            "PRON",
+            1
+          ],
+          [
+            "ADP",
+            "SCONJ",
+            1
+          ],
+          [
+            "ADP",
+            "VERB",
+            2
+          ],
+          [
+            "ADV",
+            "ADJ",
+            6
+          ],
+          [
+            "ADV",
+            "ADP",
+            1
+          ],
+          [
+            "ADV",
+            "ADV",
+            350
+          ],
+          [
+            "ADV",
+            "MISSING",
+            37
+          ],
+          [
+            "ADV",
+            "NOUN",
+            5
+          ],
+          [
+            "ADV",
+            "PROPN",
+            1
+          ],
+          [
+            "ADV",
+            "VERB",
+            4
+          ],
+          [
+            "AUX",
+            "AUX",
+            290
+          ],
+          [
+            "AUX",
+            "MISSING",
+            47
+          ],
+          [
+            "AUX",
+            "VERB",
+            7
+          ],
+          [
+            "CCONJ",
+            "ADP",
+            1
+          ],
+          [
+            "CCONJ",
+            "ADV",
+            1
+          ],
+          [
+            "CCONJ",
+            "CCONJ",
+            217
+          ],
+          [
+            "CCONJ",
+            "MISSING",
+            2
+          ],
+          [
+            "DET",
+            "ADJ",
+            1
+          ],
+          [
+            "DET",
+            "ADP",
+            23
+          ],
+          [
+            "DET",
+            "DET",
+            1212
+          ],
+          [
+            "DET",
+            "MISSING",
+            258
+          ],
+          [
+            "EXTRA",
+            "ADJ",
+            15
+          ],
+          [
+            "EXTRA",
+            "ADP",
+            163
+          ],
+          [
+            "EXTRA",
+            "ADV",
+            34
+          ],
+          [
+            "EXTRA",
+            "AUX",
+            43
+          ],
+          [
+            "EXTRA",
+            "DET",
+            256
+          ],
+          [
+            "EXTRA",
+            "NOUN",
+            265
+          ],
+          [
+            "EXTRA",
+            "NUM",
+            83
+          ],
+          [
+            "EXTRA",
+            "PRON",
+            102
+          ],
+          [
+            "EXTRA",
+            "PROPN",
+            49
+          ],
+          [
+            "EXTRA",
+            "SCONJ",
+            21
+          ],
+          [
+            "EXTRA",
+            "VERB",
+            46
+          ],
+          [
+            "NOUN",
+            "ADJ",
+            17
+          ],
+          [
+            "NOUN",
+            "ADP",
+            1
+          ],
+          [
+            "NOUN",
+            "ADV",
+            6
+          ],
+          [
+            "NOUN",
+            "DET",
+            2
+          ],
+          [
+            "NOUN",
+            "MISSING",
+            293
+          ],
+          [
+            "NOUN",
+            "NOUN",
+            1775
+          ],
+          [
+            "NOUN",
+            "NUM",
+            1
+          ],
+          [
+            "NOUN",
+            "PRON",
+            3
+          ],
+          [
+            "NOUN",
+            "PROPN",
+            17
+          ],
+          [
+            "NOUN",
+            "SCONJ",
+            2
+          ],
+          [
+            "NOUN",
+            "VERB",
+            17
+          ],
+          [
+            "NUM",
+            "MISSING",
+            30
+          ],
+          [
+            "NUM",
+            "NOUN",
+            1
+          ],
+          [
+            "NUM",
+            "NUM",
+            198
+          ],
+          [
+            "NUM",
+            "VERB",
+            1
+          ],
+          [
+            "PART",
+            "MISSING",
+            2
+          ],
+          [
+            "PRON",
+            "ADJ",
+            1
+          ],
+          [
+            "PRON",
+            "DET",
+            5
+          ],
+          [
+            "PRON",
+            "MISSING",
+            97
+          ],
+          [
+            "PRON",
+            "NOUN",
+            1
+          ],
+          [
+            "PRON",
+            "NUM",
+            4
+          ],
+          [
+            "PRON",
+            "PRON",
+            301
+          ],
+          [
+            "PRON",
+            "PROPN",
+            3
+          ],
+          [
+            "PRON",
+            "SCONJ",
+            9
+          ],
+          [
+            "PROPN",
+            "ADJ",
+            5
+          ],
+          [
+            "PROPN",
+            "ADV",
+            1
+          ],
+          [
+            "PROPN",
+            "CCONJ",
+            1
+          ],
+          [
+            "PROPN",
+            "MISSING",
+            51
+          ],
+          [
+            "PROPN",
+            "NOUN",
+            28
+          ],
+          [
+            "PROPN",
+            "NUM",
+            1
+          ],
+          [
+            "PROPN",
+            "PRON",
+            1
+          ],
+          [
+            "PROPN",
+            "PROPN",
+            430
+          ],
+          [
+            "SCONJ",
+            "ADP",
+            2
+          ],
+          [
+            "SCONJ",
+            "MISSING",
+            26
+          ],
+          [
+            "SCONJ",
+            "SCONJ",
+            75
+          ],
+          [
+            "VERB",
+            "ADJ",
+            13
+          ],
+          [
+            "VERB",
+            "ADP",
+            1
+          ],
+          [
+            "VERB",
+            "ADV",
+            1
+          ],
+          [
+            "VERB",
+            "AUX",
+            10
+          ],
+          [
+            "VERB",
+            "DET",
+            1
+          ],
+          [
+            "VERB",
+            "MISSING",
+            52
+          ],
+          [
+            "VERB",
+            "NOUN",
+            14
+          ],
+          [
+            "VERB",
+            "NUM",
+            1
+          ],
+          [
+            "VERB",
+            "PROPN",
+            2
+          ],
+          [
+            "VERB",
+            "VERB",
+            687
+          ],
+          [
+            "X",
+            "ADJ",
+            3
+          ],
+          [
+            "X",
+            "NOUN",
+            6
+          ],
+          [
+            "X",
+            "PROPN",
+            4
+          ],
+          [
+            "X",
+            "VERB",
+            1
+          ],
+          [
+            "X",
+            "X",
+            19
+          ]
+        ],
+        "classes": {
+          "ADJ": {
+            "true": 634,
+            "predicted": 635,
+            "precision": 0.9039370078740158,
+            "recall": 0.9053627760252366,
+            "net_error": 0.0015772870662460567
+          },
+          "ADP": {
+            "true": 1642,
+            "predicted": 1649,
+            "precision": 0.8835657974530018,
+            "recall": 0.8873325213154689,
+            "net_error": 0.004263093788063338
+          },
+          "ADV": {
+            "true": 404,
+            "predicted": 395,
+            "precision": 0.8860759493670886,
+            "recall": 0.8663366336633663,
+            "net_error": -0.022277227722772276
+          },
+          "AUX": {
+            "true": 344,
+            "predicted": 344,
+            "precision": 0.8430232558139535,
+            "recall": 0.8430232558139535,
+            "net_error": 0.0
+          },
+          "CCONJ": {
+            "true": 221,
+            "predicted": 218,
+            "precision": 0.9954128440366973,
+            "recall": 0.9819004524886877,
+            "net_error": -0.013574660633484163
+          },
+          "DET": {
+            "true": 1494,
+            "predicted": 1489,
+            "precision": 0.8139691067830759,
+            "recall": 0.8112449799196787,
+            "net_error": -0.0033467202141900937
+          },
+          "NOUN": {
+            "true": 2134,
+            "predicted": 2122,
+            "precision": 0.8364750235626767,
+            "recall": 0.8317713214620431,
+            "net_error": -0.005623242736644799
+          },
+          "NUM": {
+            "true": 230,
+            "predicted": 289,
+            "precision": 0.6851211072664359,
+            "recall": 0.8608695652173913,
+            "net_error": 0.2565217391304348
+          },
+          "PART": {
+            "true": 2,
+            "predicted": 0,
+            "precision": null,
+            "recall": 0.0,
+            "net_error": -1.0
+          },
+          "PRON": {
+            "true": 421,
+            "predicted": 409,
+            "precision": 0.7359413202933985,
+            "recall": 0.7149643705463183,
+            "net_error": -0.028503562945368172
+          },
+          "PROPN": {
+            "true": 518,
+            "predicted": 510,
+            "precision": 0.8431372549019608,
+            "recall": 0.8301158301158301,
+            "net_error": -0.015444015444015444
+          },
+          "SCONJ": {
+            "true": 103,
+            "predicted": 108,
+            "precision": 0.6944444444444444,
+            "recall": 0.7281553398058253,
+            "net_error": 0.04854368932038835
+          },
+          "VERB": {
+            "true": 782,
+            "predicted": 776,
+            "precision": 0.8853092783505154,
+            "recall": 0.8785166240409207,
+            "net_error": -0.0076726342710997444
+          },
+          "X": {
+            "true": 33,
+            "predicted": 19,
+            "precision": 1.0,
+            "recall": 0.5757575757575758,
+            "net_error": -0.42424242424242425
+          }
+        },
+        "boundary_match": {
+          "estimate": 0.8773693943596856,
+          "interval": [
+            0.8679280908089286,
+            0.8869196993525083
+          ]
+        },
+        "pos_correct": {
+          "estimate": 0.842464170134073,
+          "interval": [
+            0.8319962827016322,
+            0.8528622762726941
+          ]
+        },
+        "lemma_correct": {
+          "estimate": 0.8513638465094776,
+          "interval": [
+            0.8411302874659358,
+            0.8616288071563958
+          ]
+        },
+        "lemma_equivalent": {
+          "estimate": 0.8550624133148405,
+          "interval": [
+            0.8448543452722909,
+            0.8651971807785975
+          ]
+        },
+        "conditional_pos_accuracy": 0.9602160453168226,
+        "genres": {
+          "unspecified": {
+            "units": 456,
+            "counts": {
+              "surface_true": 8652,
+              "surface_predicted": 8185,
+              "boundary_match": 7591,
+              "pos_correct": 7289,
+              "lemma_correct": 7366,
+              "lemma_equivalent": 7398,
+              "known_total": 7797,
+              "known_pos_correct": 6620,
+              "unseen_total": 855,
+              "unseen_pos_correct": 669,
+              "false_splits": 14,
+              "missed_splits": 11
+            },
+            "classes": {
+              "ADJ": {
+                "true": 634,
+                "predicted": 635,
+                "net_error": 0.0015772870662460567,
+                "precision": 0.9039370078740158,
+                "recall": 0.9053627760252366
+              },
+              "ADP": {
+                "true": 1642,
+                "predicted": 1649,
+                "net_error": 0.004263093788063338,
+                "precision": 0.8835657974530018,
+                "recall": 0.8873325213154689
+              },
+              "ADV": {
+                "true": 404,
+                "predicted": 395,
+                "net_error": -0.022277227722772276,
+                "precision": 0.8860759493670886,
+                "recall": 0.8663366336633663
+              },
+              "AUX": {
+                "true": 344,
+                "predicted": 344,
+                "net_error": 0.0,
+                "precision": 0.8430232558139535,
+                "recall": 0.8430232558139535
+              },
+              "CCONJ": {
+                "true": 221,
+                "predicted": 218,
+                "net_error": -0.013574660633484163,
+                "precision": 0.9954128440366973,
+                "recall": 0.9819004524886877
+              },
+              "DET": {
+                "true": 1494,
+                "predicted": 1489,
+                "net_error": -0.0033467202141900937,
+                "precision": 0.8139691067830759,
+                "recall": 0.8112449799196787
+              },
+              "NOUN": {
+                "true": 2134,
+                "predicted": 2122,
+                "net_error": -0.005623242736644799,
+                "precision": 0.8364750235626767,
+                "recall": 0.8317713214620431
+              },
+              "NUM": {
+                "true": 230,
+                "predicted": 289,
+                "net_error": 0.2565217391304348,
+                "precision": 0.6851211072664359,
+                "recall": 0.8608695652173913
+              },
+              "PART": {
+                "true": 2,
+                "predicted": 0,
+                "net_error": -1.0,
+                "precision": null,
+                "recall": 0.0
+              },
+              "PRON": {
+                "true": 421,
+                "predicted": 409,
+                "net_error": -0.028503562945368172,
+                "precision": 0.7359413202933985,
+                "recall": 0.7149643705463183
+              },
+              "PROPN": {
+                "true": 518,
+                "predicted": 510,
+                "net_error": -0.015444015444015444,
+                "precision": 0.8431372549019608,
+                "recall": 0.8301158301158301
+              },
+              "SCONJ": {
+                "true": 103,
+                "predicted": 108,
+                "net_error": 0.04854368932038835,
+                "precision": 0.6944444444444444,
+                "recall": 0.7281553398058253
+              },
+              "VERB": {
+                "true": 782,
+                "predicted": 776,
+                "net_error": -0.0076726342710997444,
+                "precision": 0.8853092783505154,
+                "recall": 0.8785166240409207
+              },
+              "X": {
+                "true": 33,
+                "predicted": 19,
+                "net_error": -0.42424242424242425,
+                "precision": 1.0,
+                "recall": 0.5757575757575758
+              }
+            },
+            "confusion": [
+              [
+                "ADJ",
+                "ADJ",
+                574
+              ],
+              [
+                "ADJ",
+                "ADV",
+                2
+              ],
+              [
+                "ADJ",
+                "DET",
+                2
+              ],
+              [
+                "ADJ",
+                "MISSING",
+                14
+              ],
+              [
+                "ADJ",
+                "NOUN",
+                25
+              ],
+              [
+                "ADJ",
+                "NUM",
+                1
+              ],
+              [
+                "ADJ",
+                "PRON",
+                1
+              ],
+              [
+                "ADJ",
+                "PROPN",
+                4
+              ],
+              [
+                "ADJ",
+                "VERB",
+                11
+              ],
+              [
+                "ADP",
+                "ADP",
+                1457
+              ],
+              [
+                "ADP",
+                "AUX",
+                1
+              ],
+              [
+                "ADP",
+                "DET",
+                11
+              ],
+              [
+                "ADP",
+                "MISSING",
+                167
+              ],
+              [
+                "ADP",
+                "NOUN",
+                2
+              ],
+              [
+                "ADP",
+                "PRON",
+                1
+              ],
+              [
+                "ADP",
+                "SCONJ",
+                1
+              ],
+              [
+                "ADP",
+                "VERB",
+                2
+              ],
+              [
+                "ADV",
+                "ADJ",
+                6
+              ],
+              [
+                "ADV",
+                "ADP",
+                1
+              ],
+              [
+                "ADV",
+                "ADV",
+                350
+              ],
+              [
+                "ADV",
+                "MISSING",
+                37
+              ],
+              [
+                "ADV",
+                "NOUN",
+                5
+              ],
+              [
+                "ADV",
+                "PROPN",
+                1
+              ],
+              [
+                "ADV",
+                "VERB",
+                4
+              ],
+              [
+                "AUX",
+                "AUX",
+                290
+              ],
+              [
+                "AUX",
+                "MISSING",
+                47
+              ],
+              [
+                "AUX",
+                "VERB",
+                7
+              ],
+              [
+                "CCONJ",
+                "ADP",
+                1
+              ],
+              [
+                "CCONJ",
+                "ADV",
+                1
+              ],
+              [
+                "CCONJ",
+                "CCONJ",
+                217
+              ],
+              [
+                "CCONJ",
+                "MISSING",
+                2
+              ],
+              [
+                "DET",
+                "ADJ",
+                1
+              ],
+              [
+                "DET",
+                "ADP",
+                23
+              ],
+              [
+                "DET",
+                "DET",
+                1212
+              ],
+              [
+                "DET",
+                "MISSING",
+                258
+              ],
+              [
+                "EXTRA",
+                "ADJ",
+                15
+              ],
+              [
+                "EXTRA",
+                "ADP",
+                163
+              ],
+              [
+                "EXTRA",
+                "ADV",
+                34
+              ],
+              [
+                "EXTRA",
+                "AUX",
+                43
+              ],
+              [
+                "EXTRA",
+                "DET",
+                256
+              ],
+              [
+                "EXTRA",
+                "NOUN",
+                265
+              ],
+              [
+                "EXTRA",
+                "NUM",
+                83
+              ],
+              [
+                "EXTRA",
+                "PRON",
+                102
+              ],
+              [
+                "EXTRA",
+                "PROPN",
+                49
+              ],
+              [
+                "EXTRA",
+                "SCONJ",
+                21
+              ],
+              [
+                "EXTRA",
+                "VERB",
+                46
+              ],
+              [
+                "NOUN",
+                "ADJ",
+                17
+              ],
+              [
+                "NOUN",
+                "ADP",
+                1
+              ],
+              [
+                "NOUN",
+                "ADV",
+                6
+              ],
+              [
+                "NOUN",
+                "DET",
+                2
+              ],
+              [
+                "NOUN",
+                "MISSING",
+                293
+              ],
+              [
+                "NOUN",
+                "NOUN",
+                1775
+              ],
+              [
+                "NOUN",
+                "NUM",
+                1
+              ],
+              [
+                "NOUN",
+                "PRON",
+                3
+              ],
+              [
+                "NOUN",
+                "PROPN",
+                17
+              ],
+              [
+                "NOUN",
+                "SCONJ",
+                2
+              ],
+              [
+                "NOUN",
+                "VERB",
+                17
+              ],
+              [
+                "NUM",
+                "MISSING",
+                30
+              ],
+              [
+                "NUM",
+                "NOUN",
+                1
+              ],
+              [
+                "NUM",
+                "NUM",
+                198
+              ],
+              [
+                "NUM",
+                "VERB",
+                1
+              ],
+              [
+                "PART",
+                "MISSING",
+                2
+              ],
+              [
+                "PRON",
+                "ADJ",
+                1
+              ],
+              [
+                "PRON",
+                "DET",
+                5
+              ],
+              [
+                "PRON",
+                "MISSING",
+                97
+              ],
+              [
+                "PRON",
+                "NOUN",
+                1
+              ],
+              [
+                "PRON",
+                "NUM",
+                4
+              ],
+              [
+                "PRON",
+                "PRON",
+                301
+              ],
+              [
+                "PRON",
+                "PROPN",
+                3
+              ],
+              [
+                "PRON",
+                "SCONJ",
+                9
+              ],
+              [
+                "PROPN",
+                "ADJ",
+                5
+              ],
+              [
+                "PROPN",
+                "ADV",
+                1
+              ],
+              [
+                "PROPN",
+                "CCONJ",
+                1
+              ],
+              [
+                "PROPN",
+                "MISSING",
+                51
+              ],
+              [
+                "PROPN",
+                "NOUN",
+                28
+              ],
+              [
+                "PROPN",
+                "NUM",
+                1
+              ],
+              [
+                "PROPN",
+                "PRON",
+                1
+              ],
+              [
+                "PROPN",
+                "PROPN",
+                430
+              ],
+              [
+                "SCONJ",
+                "ADP",
+                2
+              ],
+              [
+                "SCONJ",
+                "MISSING",
+                26
+              ],
+              [
+                "SCONJ",
+                "SCONJ",
+                75
+              ],
+              [
+                "VERB",
+                "ADJ",
+                13
+              ],
+              [
+                "VERB",
+                "ADP",
+                1
+              ],
+              [
+                "VERB",
+                "ADV",
+                1
+              ],
+              [
+                "VERB",
+                "AUX",
+                10
+              ],
+              [
+                "VERB",
+                "DET",
+                1
+              ],
+              [
+                "VERB",
+                "MISSING",
+                52
+              ],
+              [
+                "VERB",
+                "NOUN",
+                14
+              ],
+              [
+                "VERB",
+                "NUM",
+                1
+              ],
+              [
+                "VERB",
+                "PROPN",
+                2
+              ],
+              [
+                "VERB",
+                "VERB",
+                687
+              ],
+              [
+                "X",
+                "ADJ",
+                3
+              ],
+              [
+                "X",
+                "NOUN",
+                6
+              ],
+              [
+                "X",
+                "PROPN",
+                4
+              ],
+              [
+                "X",
+                "VERB",
+                1
+              ],
+              [
+                "X",
+                "X",
+                19
+              ]
+            ]
+          }
+        }
+      },
+      "UD_Portuguese-Bosque": {
+        "repository": "UniversalDependencies/UD_Portuguese-Bosque",
+        "revision": "f4e64130c13a73024b7580446fdfec786f16badb",
+        "units": 477,
+        "totals": {
+          "surface_true": 8116,
+          "surface_predicted": 8130,
+          "boundary_match": 8030,
+          "pos_correct": 7692,
+          "known_total": 7338,
+          "known_pos_correct": 7002,
+          "unseen_total": 778,
+          "unseen_pos_correct": 690,
+          "false_splits": 8
+        },
+        "confusion": [
+          [
+            "ADJ",
+            "ADJ",
+            394
+          ],
+          [
+            "ADJ",
+            "ADV",
+            2
+          ],
+          [
+            "ADJ",
+            "NOUN",
+            25
+          ],
+          [
+            "ADJ",
+            "PROPN",
+            7
+          ],
+          [
+            "ADJ",
+            "VERB",
+            8
+          ],
+          [
+            "ADP",
+            "ADP",
+            1618
+          ],
+          [
+            "ADP",
+            "ADV",
+            6
+          ],
+          [
+            "ADP",
+            "CCONJ",
+            4
+          ],
+          [
+            "ADP",
+            "DET",
+            15
+          ],
+          [
+            "ADP",
+            "MISSING",
+            1
+          ],
+          [
+            "ADP",
+            "NOUN",
+            1
+          ],
+          [
+            "ADP",
+            "NUM",
+            1
+          ],
+          [
+            "ADP",
+            "PROPN",
+            1
+          ],
+          [
+            "ADP",
+            "SCONJ",
+            1
+          ],
+          [
+            "ADV",
+            "ADJ",
+            3
+          ],
+          [
+            "ADV",
+            "ADP",
+            2
+          ],
+          [
+            "ADV",
+            "ADV",
+            346
+          ],
+          [
+            "ADV",
+            "AUX",
+            1
+          ],
+          [
+            "ADV",
+            "CCONJ",
+            2
+          ],
+          [
+            "ADV",
+            "DET",
+            2
+          ],
+          [
+            "ADV",
+            "NOUN",
+            4
+          ],
+          [
+            "ADV",
+            "PRON",
+            1
+          ],
+          [
+            "ADV",
+            "PROPN",
+            1
+          ],
+          [
+            "ADV",
+            "SCONJ",
+            3
+          ],
+          [
+            "ADV",
+            "VERB",
+            2
+          ],
+          [
+            "AUX",
+            "AUX",
+            264
+          ],
+          [
+            "AUX",
+            "NOUN",
+            2
+          ],
+          [
+            "AUX",
+            "VERB",
+            7
+          ],
+          [
+            "CCONJ",
+            "ADV",
+            1
+          ],
+          [
+            "CCONJ",
+            "CCONJ",
+            196
+          ],
+          [
+            "DET",
+            "ADJ",
+            1
+          ],
+          [
+            "DET",
+            "ADV",
+            3
+          ],
+          [
+            "DET",
+            "DET",
+            1540
+          ],
+          [
+            "DET",
+            "INTJ",
+            1
+          ],
+          [
+            "DET",
+            "PRON",
+            7
+          ],
+          [
+            "DET",
+            "PROPN",
+            2
+          ],
+          [
+            "DET",
+            "VERB",
+            1
+          ],
+          [
+            "EXTRA",
+            "ADV",
+            1
+          ],
+          [
+            "EXTRA",
+            "DET",
+            4
+          ],
+          [
+            "EXTRA",
+            "NOUN",
+            7
+          ],
+          [
+            "EXTRA",
+            "NUM",
+            70
+          ],
+          [
+            "EXTRA",
+            "PRON",
+            3
+          ],
+          [
+            "EXTRA",
+            "PROPN",
+            23
+          ],
+          [
+            "NOUN",
+            "ADJ",
+            25
+          ],
+          [
+            "NOUN",
+            "ADP",
+            3
+          ],
+          [
+            "NOUN",
+            "ADV",
+            7
+          ],
+          [
+            "NOUN",
+            "AUX",
+            1
+          ],
+          [
+            "NOUN",
+            "DET",
+            1
+          ],
+          [
+            "NOUN",
+            "MISSING",
+            6
+          ],
+          [
+            "NOUN",
+            "NOUN",
+            1858
+          ],
+          [
+            "NOUN",
+            "PRON",
+            1
+          ],
+          [
+            "NOUN",
+            "PROPN",
+            41
+          ],
+          [
+            "NOUN",
+            "VERB",
+            15
+          ],
+          [
+            "NUM",
+            "DET",
+            3
+          ],
+          [
+            "NUM",
+            "MISSING",
+            36
+          ],
+          [
+            "NUM",
+            "NUM",
+            178
+          ],
+          [
+            "NUM",
+            "PROPN",
+            1
+          ],
+          [
+            "PRON",
+            "ADV",
+            1
+          ],
+          [
+            "PRON",
+            "DET",
+            4
+          ],
+          [
+            "PRON",
+            "NUM",
+            1
+          ],
+          [
+            "PRON",
+            "PRON",
+            295
+          ],
+          [
+            "PRON",
+            "SCONJ",
+            7
+          ],
+          [
+            "PROPN",
+            "ADP",
+            2
+          ],
+          [
+            "PROPN",
+            "ADV",
+            2
+          ],
+          [
+            "PROPN",
+            "AUX",
+            2
+          ],
+          [
+            "PROPN",
+            "CCONJ",
+            1
+          ],
+          [
+            "PROPN",
+            "DET",
+            5
+          ],
+          [
+            "PROPN",
+            "MISSING",
+            13
+          ],
+          [
+            "PROPN",
+            "NOUN",
+            18
+          ],
+          [
+            "PROPN",
+            "NUM",
+            4
+          ],
+          [
+            "PROPN",
+            "PROPN",
+            840
+          ],
+          [
+            "PROPN",
+            "SCONJ",
+            1
+          ],
+          [
+            "PROPN",
+            "VERB",
+            1
+          ],
+          [
+            "SCONJ",
+            "ADP",
+            1
+          ],
+          [
+            "SCONJ",
+            "PRON",
+            11
+          ],
+          [
+            "SCONJ",
+            "SCONJ",
+            77
+          ],
+          [
+            "SYM",
+            "MISSING",
+            30
+          ],
+          [
+            "VERB",
+            "ADJ",
+            15
+          ],
+          [
+            "VERB",
+            "ADV",
+            1
+          ],
+          [
+            "VERB",
+            "AUX",
+            20
+          ],
+          [
+            "VERB",
+            "NOUN",
+            10
+          ],
+          [
+            "VERB",
+            "PROPN",
+            5
+          ],
+          [
+            "VERB",
+            "VERB",
+            831
+          ],
+          [
+            "X",
+            "ADJ",
+            1
+          ],
+          [
+            "X",
+            "ADP",
+            1
+          ],
+          [
+            "X",
+            "NOUN",
+            3
+          ],
+          [
+            "X",
+            "X",
+            2
+          ]
+        ],
+        "classes": {
+          "ADJ": {
+            "true": 436,
+            "predicted": 439,
+            "precision": 0.89749430523918,
+            "recall": 0.9036697247706422,
+            "net_error": 0.006880733944954129
+          },
+          "ADP": {
+            "true": 1648,
+            "predicted": 1627,
+            "precision": 0.9944683466502766,
+            "recall": 0.9817961165048543,
+            "net_error": -0.012742718446601941
+          },
+          "ADV": {
+            "true": 367,
+            "predicted": 370,
+            "precision": 0.9351351351351351,
+            "recall": 0.9427792915531336,
+            "net_error": 0.008174386920980926
+          },
+          "AUX": {
+            "true": 273,
+            "predicted": 288,
+            "precision": 0.9166666666666666,
+            "recall": 0.967032967032967,
+            "net_error": 0.054945054945054944
+          },
+          "CCONJ": {
+            "true": 197,
+            "predicted": 203,
+            "precision": 0.9655172413793104,
+            "recall": 0.9949238578680203,
+            "net_error": 0.030456852791878174
+          },
+          "DET": {
+            "true": 1555,
+            "predicted": 1574,
+            "precision": 0.9783989834815756,
+            "recall": 0.9903536977491961,
+            "net_error": 0.012218649517684888
+          },
+          "INTJ": {
+            "true": 0,
+            "predicted": 1,
+            "precision": 0.0,
+            "recall": null,
+            "net_error": null
+          },
+          "NOUN": {
+            "true": 1958,
+            "predicted": 1928,
+            "precision": 0.9636929460580913,
+            "recall": 0.9489274770173647,
+            "net_error": -0.015321756894790603
+          },
+          "NUM": {
+            "true": 218,
+            "predicted": 254,
+            "precision": 0.7007874015748031,
+            "recall": 0.8165137614678899,
+            "net_error": 0.1651376146788991
+          },
+          "PRON": {
+            "true": 308,
+            "predicted": 318,
+            "precision": 0.9276729559748428,
+            "recall": 0.9577922077922078,
+            "net_error": 0.032467532467532464
+          },
+          "PROPN": {
+            "true": 889,
+            "predicted": 921,
+            "precision": 0.9120521172638436,
+            "recall": 0.9448818897637795,
+            "net_error": 0.0359955005624297
+          },
+          "SCONJ": {
+            "true": 89,
+            "predicted": 89,
+            "precision": 0.8651685393258427,
+            "recall": 0.8651685393258427,
+            "net_error": 0.0
+          },
+          "SYM": {
+            "true": 30,
+            "predicted": 0,
+            "precision": null,
+            "recall": 0.0,
+            "net_error": -1.0
+          },
+          "VERB": {
+            "true": 882,
+            "predicted": 865,
+            "precision": 0.9606936416184971,
+            "recall": 0.9421768707482994,
+            "net_error": -0.01927437641723356
+          },
+          "X": {
+            "true": 7,
+            "predicted": 2,
+            "precision": 1.0,
+            "recall": 0.2857142857142857,
+            "net_error": -0.7142857142857143
+          }
+        },
+        "lemma_status": "Not measured: reference lemmas are automatic or their manual origin is not established.",
+        "boundary_match": {
+          "estimate": 0.9894036471168063,
+          "interval": [
+            0.9861042969973348,
+            0.9924847405002585
+          ]
+        },
+        "pos_correct": {
+          "estimate": 0.9477575160177427,
+          "interval": [
+            0.9418132224818019,
+            0.9534768081324406
+          ]
+        },
+        "conditional_pos_accuracy": 0.9579078455790785,
+        "genres": {
+          "unspecified": {
+            "units": 477,
+            "counts": {
+              "surface_true": 8116,
+              "surface_predicted": 8130,
+              "boundary_match": 8030,
+              "pos_correct": 7692,
+              "lemma_correct": 7747,
+              "lemma_equivalent": 7849,
+              "known_total": 7338,
+              "known_pos_correct": 7002,
+              "unseen_total": 778,
+              "unseen_pos_correct": 690,
+              "false_splits": 8
+            },
+            "classes": {
+              "ADJ": {
+                "true": 436,
+                "predicted": 439,
+                "net_error": 0.006880733944954129,
+                "precision": 0.89749430523918,
+                "recall": 0.9036697247706422
+              },
+              "ADP": {
+                "true": 1648,
+                "predicted": 1627,
+                "net_error": -0.012742718446601941,
+                "precision": 0.9944683466502766,
+                "recall": 0.9817961165048543
+              },
+              "ADV": {
+                "true": 367,
+                "predicted": 370,
+                "net_error": 0.008174386920980926,
+                "precision": 0.9351351351351351,
+                "recall": 0.9427792915531336
+              },
+              "AUX": {
+                "true": 273,
+                "predicted": 288,
+                "net_error": 0.054945054945054944,
+                "precision": 0.9166666666666666,
+                "recall": 0.967032967032967
+              },
+              "CCONJ": {
+                "true": 197,
+                "predicted": 203,
+                "net_error": 0.030456852791878174,
+                "precision": 0.9655172413793104,
+                "recall": 0.9949238578680203
+              },
+              "DET": {
+                "true": 1555,
+                "predicted": 1574,
+                "net_error": 0.012218649517684888,
+                "precision": 0.9783989834815756,
+                "recall": 0.9903536977491961
+              },
+              "INTJ": {
+                "true": 0,
+                "predicted": 1,
+                "net_error": null,
+                "precision": 0.0,
+                "recall": null
+              },
+              "NOUN": {
+                "true": 1958,
+                "predicted": 1928,
+                "net_error": -0.015321756894790603,
+                "precision": 0.9636929460580913,
+                "recall": 0.9489274770173647
+              },
+              "NUM": {
+                "true": 218,
+                "predicted": 254,
+                "net_error": 0.1651376146788991,
+                "precision": 0.7007874015748031,
+                "recall": 0.8165137614678899
+              },
+              "PRON": {
+                "true": 308,
+                "predicted": 318,
+                "net_error": 0.032467532467532464,
+                "precision": 0.9276729559748428,
+                "recall": 0.9577922077922078
+              },
+              "PROPN": {
+                "true": 889,
+                "predicted": 921,
+                "net_error": 0.0359955005624297,
+                "precision": 0.9120521172638436,
+                "recall": 0.9448818897637795
+              },
+              "SCONJ": {
+                "true": 89,
+                "predicted": 89,
+                "net_error": 0.0,
+                "precision": 0.8651685393258427,
+                "recall": 0.8651685393258427
+              },
+              "SYM": {
+                "true": 30,
+                "predicted": 0,
+                "net_error": -1.0,
+                "precision": null,
+                "recall": 0.0
+              },
+              "VERB": {
+                "true": 882,
+                "predicted": 865,
+                "net_error": -0.01927437641723356,
+                "precision": 0.9606936416184971,
+                "recall": 0.9421768707482994
+              },
+              "X": {
+                "true": 7,
+                "predicted": 2,
+                "net_error": -0.7142857142857143,
+                "precision": 1.0,
+                "recall": 0.2857142857142857
+              }
+            },
+            "confusion": [
+              [
+                "ADJ",
+                "ADJ",
+                394
+              ],
+              [
+                "ADJ",
+                "ADV",
+                2
+              ],
+              [
+                "ADJ",
+                "NOUN",
+                25
+              ],
+              [
+                "ADJ",
+                "PROPN",
+                7
+              ],
+              [
+                "ADJ",
+                "VERB",
+                8
+              ],
+              [
+                "ADP",
+                "ADP",
+                1618
+              ],
+              [
+                "ADP",
+                "ADV",
+                6
+              ],
+              [
+                "ADP",
+                "CCONJ",
+                4
+              ],
+              [
+                "ADP",
+                "DET",
+                15
+              ],
+              [
+                "ADP",
+                "MISSING",
+                1
+              ],
+              [
+                "ADP",
+                "NOUN",
+                1
+              ],
+              [
+                "ADP",
+                "NUM",
+                1
+              ],
+              [
+                "ADP",
+                "PROPN",
+                1
+              ],
+              [
+                "ADP",
+                "SCONJ",
+                1
+              ],
+              [
+                "ADV",
+                "ADJ",
+                3
+              ],
+              [
+                "ADV",
+                "ADP",
+                2
+              ],
+              [
+                "ADV",
+                "ADV",
+                346
+              ],
+              [
+                "ADV",
+                "AUX",
+                1
+              ],
+              [
+                "ADV",
+                "CCONJ",
+                2
+              ],
+              [
+                "ADV",
+                "DET",
+                2
+              ],
+              [
+                "ADV",
+                "NOUN",
+                4
+              ],
+              [
+                "ADV",
+                "PRON",
+                1
+              ],
+              [
+                "ADV",
+                "PROPN",
+                1
+              ],
+              [
+                "ADV",
+                "SCONJ",
+                3
+              ],
+              [
+                "ADV",
+                "VERB",
+                2
+              ],
+              [
+                "AUX",
+                "AUX",
+                264
+              ],
+              [
+                "AUX",
+                "NOUN",
+                2
+              ],
+              [
+                "AUX",
+                "VERB",
+                7
+              ],
+              [
+                "CCONJ",
+                "ADV",
+                1
+              ],
+              [
+                "CCONJ",
+                "CCONJ",
+                196
+              ],
+              [
+                "DET",
+                "ADJ",
+                1
+              ],
+              [
+                "DET",
+                "ADV",
+                3
+              ],
+              [
+                "DET",
+                "DET",
+                1540
+              ],
+              [
+                "DET",
+                "INTJ",
+                1
+              ],
+              [
+                "DET",
+                "PRON",
+                7
+              ],
+              [
+                "DET",
+                "PROPN",
+                2
+              ],
+              [
+                "DET",
+                "VERB",
+                1
+              ],
+              [
+                "EXTRA",
+                "ADV",
+                1
+              ],
+              [
+                "EXTRA",
+                "DET",
+                4
+              ],
+              [
+                "EXTRA",
+                "NOUN",
+                7
+              ],
+              [
+                "EXTRA",
+                "NUM",
+                70
+              ],
+              [
+                "EXTRA",
+                "PRON",
+                3
+              ],
+              [
+                "EXTRA",
+                "PROPN",
+                23
+              ],
+              [
+                "NOUN",
+                "ADJ",
+                25
+              ],
+              [
+                "NOUN",
+                "ADP",
+                3
+              ],
+              [
+                "NOUN",
+                "ADV",
+                7
+              ],
+              [
+                "NOUN",
+                "AUX",
+                1
+              ],
+              [
+                "NOUN",
+                "DET",
+                1
+              ],
+              [
+                "NOUN",
+                "MISSING",
+                6
+              ],
+              [
+                "NOUN",
+                "NOUN",
+                1858
+              ],
+              [
+                "NOUN",
+                "PRON",
+                1
+              ],
+              [
+                "NOUN",
+                "PROPN",
+                41
+              ],
+              [
+                "NOUN",
+                "VERB",
+                15
+              ],
+              [
+                "NUM",
+                "DET",
+                3
+              ],
+              [
+                "NUM",
+                "MISSING",
+                36
+              ],
+              [
+                "NUM",
+                "NUM",
+                178
+              ],
+              [
+                "NUM",
+                "PROPN",
+                1
+              ],
+              [
+                "PRON",
+                "ADV",
+                1
+              ],
+              [
+                "PRON",
+                "DET",
+                4
+              ],
+              [
+                "PRON",
+                "NUM",
+                1
+              ],
+              [
+                "PRON",
+                "PRON",
+                295
+              ],
+              [
+                "PRON",
+                "SCONJ",
+                7
+              ],
+              [
+                "PROPN",
+                "ADP",
+                2
+              ],
+              [
+                "PROPN",
+                "ADV",
+                2
+              ],
+              [
+                "PROPN",
+                "AUX",
+                2
+              ],
+              [
+                "PROPN",
+                "CCONJ",
+                1
+              ],
+              [
+                "PROPN",
+                "DET",
+                5
+              ],
+              [
+                "PROPN",
+                "MISSING",
+                13
+              ],
+              [
+                "PROPN",
+                "NOUN",
+                18
+              ],
+              [
+                "PROPN",
+                "NUM",
+                4
+              ],
+              [
+                "PROPN",
+                "PROPN",
+                840
+              ],
+              [
+                "PROPN",
+                "SCONJ",
+                1
+              ],
+              [
+                "PROPN",
+                "VERB",
+                1
+              ],
+              [
+                "SCONJ",
+                "ADP",
+                1
+              ],
+              [
+                "SCONJ",
+                "PRON",
+                11
+              ],
+              [
+                "SCONJ",
+                "SCONJ",
+                77
+              ],
+              [
+                "SYM",
+                "MISSING",
+                30
+              ],
+              [
+                "VERB",
+                "ADJ",
+                15
+              ],
+              [
+                "VERB",
+                "ADV",
+                1
+              ],
+              [
+                "VERB",
+                "AUX",
+                20
+              ],
+              [
+                "VERB",
+                "NOUN",
+                10
+              ],
+              [
+                "VERB",
+                "PROPN",
+                5
+              ],
+              [
+                "VERB",
+                "VERB",
+                831
+              ],
+              [
+                "X",
+                "ADJ",
+                1
+              ],
+              [
+                "X",
+                "ADP",
+                1
+              ],
+              [
+                "X",
+                "NOUN",
+                3
+              ],
+              [
+                "X",
+                "X",
+                2
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "held_out": "Sealed until development method is chosen.",
+    "human_sheet": "Not measured: awaiting human annotation."
+  }
+}

@@ -1,0 +1,679 @@
+{
+  "schema": 1,
+  "area": "U3",
+  "commit": "c0ce46d640f342b7219d734ff7ba75e633465755",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "core_commit": "2a144c9",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "result": {
+    "UD_English-EWT": {
+      "pic's": {
+        "tokens": 1,
+        "gold_split": 0,
+        "predicted_split": 1,
+        "false_split": 1,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 1,
+        "neighbour_lemma_errors": 0
+      },
+      "video's": {
+        "tokens": 1,
+        "gold_split": 0,
+        "predicted_split": 1,
+        "false_split": 1,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 1,
+        "neighbour_lemma_errors": 0
+      },
+      "dpr's": {
+        "tokens": 1,
+        "gold_split": 0,
+        "predicted_split": 1,
+        "false_split": 1,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "cd's": {
+        "tokens": 1,
+        "gold_split": 0,
+        "predicted_split": 1,
+        "false_split": 1,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 1
+      },
+      "credit's": {
+        "tokens": 1,
+        "gold_split": 0,
+        "predicted_split": 1,
+        "false_split": 1,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 1
+      },
+      "it's": {
+        "tokens": 5,
+        "gold_split": 0,
+        "predicted_split": 5,
+        "false_split": 5,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 9,
+        "neighbour_lemma_errors": 0
+      }
+    },
+    "UD_French-Sequoia": {
+      "des": {
+        "tokens": 159,
+        "gold_split": 114,
+        "predicted_split": 116,
+        "false_split": 12,
+        "missed_split": 10,
+        "unaligned": 0,
+        "neighbours": 313,
+        "neighbour_lemma_errors": 37
+      },
+      "du": {
+        "tokens": 117,
+        "gold_split": 115,
+        "predicted_split": 117,
+        "false_split": 2,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 234,
+        "neighbour_lemma_errors": 24
+      },
+      "aux": {
+        "tokens": 22,
+        "gold_split": 22,
+        "predicted_split": 22,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 43,
+        "neighbour_lemma_errors": 3
+      },
+      "au": {
+        "tokens": 58,
+        "gold_split": 58,
+        "predicted_split": 54,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 4,
+        "neighbours": 114,
+        "neighbour_lemma_errors": 12
+      },
+      "desdites": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 0,
+        "false_split": 0,
+        "missed_split": 1,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "nos": {
+        "tokens": 3,
+        "gold_split": 0,
+        "predicted_split": 0,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 5,
+        "neighbour_lemma_errors": 1
+      }
+    },
+    "UD_Portuguese-Bosque": {
+      "ao": {
+        "tokens": 39,
+        "gold_split": 39,
+        "predicted_split": 39,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 77,
+        "neighbour_lemma_errors": 5
+      },
+      "às": {
+        "tokens": 16,
+        "gold_split": 16,
+        "predicted_split": 16,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 32,
+        "neighbour_lemma_errors": 2
+      },
+      "do": {
+        "tokens": 177,
+        "gold_split": 177,
+        "predicted_split": 177,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 352,
+        "neighbour_lemma_errors": 18
+      },
+      "das": {
+        "tokens": 43,
+        "gold_split": 43,
+        "predicted_split": 43,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 86,
+        "neighbour_lemma_errors": 11
+      },
+      "num": {
+        "tokens": 5,
+        "gold_split": 5,
+        "predicted_split": 5,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 10,
+        "neighbour_lemma_errors": 1
+      },
+      "destes": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "dos": {
+        "tokens": 44,
+        "gold_split": 44,
+        "predicted_split": 44,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 86,
+        "neighbour_lemma_errors": 11
+      },
+      "à": {
+        "tokens": 21,
+        "gold_split": 21,
+        "predicted_split": 21,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 41,
+        "neighbour_lemma_errors": 1
+      },
+      "da": {
+        "tokens": 144,
+        "gold_split": 142,
+        "predicted_split": 144,
+        "false_split": 2,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 287,
+        "neighbour_lemma_errors": 23
+      },
+      "na": {
+        "tokens": 73,
+        "gold_split": 73,
+        "predicted_split": 73,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 135,
+        "neighbour_lemma_errors": 4
+      },
+      "naquele": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "nas": {
+        "tokens": 2,
+        "gold_split": 2,
+        "predicted_split": 2,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 4,
+        "neighbour_lemma_errors": 0
+      },
+      "iniciei-me": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 1,
+        "neighbour_lemma_errors": 0
+      },
+      "numa": {
+        "tokens": 6,
+        "gold_split": 6,
+        "predicted_split": 6,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 12,
+        "neighbour_lemma_errors": 0
+      },
+      "dediquei-me": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "pela": {
+        "tokens": 12,
+        "gold_split": 12,
+        "predicted_split": 12,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 23,
+        "neighbour_lemma_errors": 1
+      },
+      "aos": {
+        "tokens": 8,
+        "gold_split": 8,
+        "predicted_split": 8,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 16,
+        "neighbour_lemma_errors": 1
+      },
+      "segui-lhe": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "no": {
+        "tokens": 76,
+        "gold_split": 74,
+        "predicted_split": 76,
+        "false_split": 2,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 141,
+        "neighbour_lemma_errors": 6
+      },
+      "deste": {
+        "tokens": 3,
+        "gold_split": 3,
+        "predicted_split": 3,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 6,
+        "neighbour_lemma_errors": 0
+      },
+      "pelo": {
+        "tokens": 17,
+        "gold_split": 15,
+        "predicted_split": 17,
+        "false_split": 2,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 32,
+        "neighbour_lemma_errors": 3
+      },
+      "noutro": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "daquela": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 1
+      },
+      "saldaram-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "explica-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "desta": {
+        "tokens": 2,
+        "gold_split": 1,
+        "predicted_split": 2,
+        "false_split": 1,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 4,
+        "neighbour_lemma_errors": 0
+      },
+      "nos": {
+        "tokens": 12,
+        "gold_split": 11,
+        "predicted_split": 11,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 22,
+        "neighbour_lemma_errors": 1
+      },
+      "destas": {
+        "tokens": 2,
+        "gold_split": 2,
+        "predicted_split": 2,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 4,
+        "neighbour_lemma_errors": 0
+      },
+      "àquela": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "escusou-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "pelos": {
+        "tokens": 6,
+        "gold_split": 6,
+        "predicted_split": 6,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 12,
+        "neighbour_lemma_errors": 1
+      },
+      "transformarem-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "veja-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 1,
+        "neighbour_lemma_errors": 0
+      },
+      "privilegia-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "ilustrá-lo": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "causa-me": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "debruçar-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "mostram-nos": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "daí": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "nesta": {
+        "tokens": 2,
+        "gold_split": 2,
+        "predicted_split": 2,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 4,
+        "neighbour_lemma_errors": 0
+      },
+      "pelas": {
+        "tokens": 4,
+        "gold_split": 4,
+        "predicted_split": 4,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 8,
+        "neighbour_lemma_errors": 0
+      },
+      "disso": {
+        "tokens": 2,
+        "gold_split": 1,
+        "predicted_split": 2,
+        "false_split": 1,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 4,
+        "neighbour_lemma_errors": 0
+      },
+      "daqueles": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "desse": {
+        "tokens": 2,
+        "gold_split": 2,
+        "predicted_split": 2,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 3,
+        "neighbour_lemma_errors": 0
+      },
+      "nele": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "deles": {
+        "tokens": 2,
+        "gold_split": 2,
+        "predicted_split": 2,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 4,
+        "neighbour_lemma_errors": 0
+      },
+      "acabou-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 1,
+        "neighbour_lemma_errors": 0
+      },
+      "nessa": {
+        "tokens": 2,
+        "gold_split": 2,
+        "predicted_split": 2,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 3,
+        "neighbour_lemma_errors": 0
+      },
+      "mobilizar-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "habite-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0
+      },
+      "nesse": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "recuperou-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 1,
+        "neighbour_lemma_errors": 0
+      },
+      "dão-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 0
+      },
+      "fala-se": {
+        "tokens": 1,
+        "gold_split": 1,
+        "predicted_split": 1,
+        "false_split": 0,
+        "missed_split": 0,
+        "unaligned": 0,
+        "neighbours": 2,
+        "neighbour_lemma_errors": 1
+      }
+    }
+  }
+}

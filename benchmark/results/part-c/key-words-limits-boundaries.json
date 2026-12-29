@@ -1,0 +1,295 @@
+{
+  "pairs": [
+    {
+      "a": 19,
+      "b": 19,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 19,
+      "b": 20,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 20,
+      "b": 19,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 20,
+      "b": 20,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 20,
+      "b": 21,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 20,
+      "b": 79,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 20,
+      "b": 80,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 20,
+      "b": 81,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 21,
+      "b": 20,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 21,
+      "b": 21,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 40,
+      "b": 160,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 40,
+      "b": 161,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 79,
+      "b": 20,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 80,
+      "b": 20,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 81,
+      "b": 20,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 159,
+      "b": 160,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 160,
+      "b": 40,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 160,
+      "b": 159,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 160,
+      "b": 160,
+      "available": true,
+      "marks": [
+        "contrast",
+        "filler"
+      ]
+    },
+    {
+      "a": 160,
+      "b": 161,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 161,
+      "b": 40,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 161,
+      "b": 160,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 161,
+      "b": 161,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 320,
+      "b": 320,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 320,
+      "b": 321,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 321,
+      "b": 320,
+      "available": false,
+      "marks": []
+    },
+    {
+      "a": 321,
+      "b": 321,
+      "available": false,
+      "marks": []
+    }
+  ],
+  "final_strict_differences": [
+    {
+      "pair": [
+        160,
+        160
+      ],
+      "field": "/rows/2/shrunkenHigh",
+      "native": -0.7063424588054038,
+      "wasm": -0.7063424588055325,
+      "absolute_difference": 1.2867484855405564e-13
+    },
+    {
+      "pair": [
+        160,
+        160
+      ],
+      "field": "/rows/2/shrunkenLow",
+      "native": -0.7129782592833783,
+      "wasm": -0.7129782592832499,
+      "absolute_difference": 1.284528039491306e-13
+    },
+    {
+      "pair": [
+        161,
+        161
+      ],
+      "field": "/rows/2/shrunkenHigh",
+      "native": -0.7063163924359698,
+      "wasm": -0.7063163924358404,
+      "absolute_difference": 1.2934098236883074e-13
+    },
+    {
+      "pair": [
+        161,
+        161
+      ],
+      "field": "/rows/2/shrunkenLow",
+      "native": -0.7129133903276538,
+      "wasm": -0.7129133903277829,
+      "absolute_difference": 1.291189377639057e-13
+    }
+  ],
+  "previous_strict_differences": [
+    {
+      "pair": [
+        160,
+        160
+      ],
+      "field": "/rows/2/shrunkenHigh",
+      "native": -0.7063424588054038,
+      "wasm": -0.7063424588055325,
+      "absolute_difference": 1.2867484855405564e-13
+    },
+    {
+      "pair": [
+        160,
+        160
+      ],
+      "field": "/rows/2/shrunkenLow",
+      "native": -0.7129782592833783,
+      "wasm": -0.7129782592832499,
+      "absolute_difference": 1.284528039491306e-13
+    },
+    {
+      "pair": [
+        161,
+        161
+      ],
+      "field": "/rows/2/shrunkenHigh",
+      "native": -0.7063163924359698,
+      "wasm": -0.7063163924358404,
+      "absolute_difference": 1.2934098236883074e-13
+    },
+    {
+      "pair": [
+        161,
+        161
+      ],
+      "field": "/rows/2/shrunkenLow",
+      "native": -0.7129133903276538,
+      "wasm": -0.7129133903277829,
+      "absolute_difference": 1.291189377639057e-13
+    }
+  ],
+  "continuous_values": 822,
+  "max_absolute_difference": 2.1094237467877974e-13,
+  "strict_tolerance": 1e-13,
+  "strict_pass": false,
+  "unchanged_estimates_exact_per_engine": true,
+  "discrete_parity": true
+}

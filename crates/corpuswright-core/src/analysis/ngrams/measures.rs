@@ -1,11 +1,12 @@
 //! Statistical measures for the N-grams screen.
 //!
-//! Confidence intervals for rates and ratios use the logarithmic scale across texts because
-//! occurrences within one text are not independent. Variance is summed directly from
-//! `(k_d - r * t_d)` residuals to avoid floating-point cancellation.
+//! Confidence intervals use leave-one-text-out logarithmic rates and Student's t.
+//! Rates require 20 texts; ratios require 50 on each side.
 
-/// Normal quantile for a two-sided 95% interval.
-const Z_95: f64 = 1.96;
+use crate::analysis::keyness::{jackknife_compare, jackknife_rate, student_limit};
+
+const MIN_RATE_TEXTS: usize = 20;
+const MIN_RATIO_TEXTS: usize = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RateInterval {
@@ -16,9 +17,8 @@ pub struct RateInterval {
 
 /// Computes rate per million tokens and its logarithmic 95% interval over `base_docs`.
 ///
-/// `by_doc` supplies `(doc_count, doc_tokens)` for every document in the base with `doc_count > 0`,
-/// or for all base documents. `base_tokens_sum` and `base_doc_count` cover the full base, including
-/// zero-count documents.
+/// The iterator must contain every text in the base, including zero-count texts.
+/// A mismatch against the supplied count, exposure or number of texts withholds the interval.
 pub fn rate_and_interval(
     total_count: u64,
     base_tokens_sum: u64,
@@ -36,42 +36,33 @@ pub fn rate_and_interval(
     let t = base_tokens_sum as f64;
     let r = k / t;
     let rate_per_million = r * 1_000_000.0;
-    if total_count == 0 || base_doc_count < 2 {
-        return RateInterval {
-            rate_per_million,
-            low_per_million: None,
-            high_per_million: None,
-        };
+    let no_interval = RateInterval {
+        rate_per_million,
+        low_per_million: None,
+        high_per_million: None,
+    };
+    if total_count == 0 || base_doc_count < MIN_RATE_TEXTS {
+        return no_interval;
     }
-    let variance = log_rate_variance(total_count, base_tokens_sum, base_doc_count, all_base_docs)
-        .expect("positive count and exposure, at least two documents");
-    let factor = (Z_95 * variance.sqrt()).exp();
+    let (counts, tokens): (Vec<_>, Vec<_>) = all_base_docs.unzip();
+    if counts.len() != base_doc_count
+        || counts.iter().sum::<u64>() != total_count
+        || tokens.iter().sum::<u64>() != base_tokens_sum
+    {
+        return no_interval;
+    }
+    let Some(rate) = jackknife_rate(&counts, &tokens) else {
+        return no_interval;
+    };
+    if rate.variance <= 0.0 || !rate.variance.is_finite() {
+        return no_interval;
+    }
+    let factor = (student_limit(rate.freedom) * rate.variance.sqrt()).exp();
     RateInterval {
         rate_per_million,
         low_per_million: Some(rate_per_million / factor),
         high_per_million: Some(rate_per_million * factor),
     }
-}
-
-/// Log-rate variance from text-level residuals, shared with unpaired Key words comparisons.
-pub(crate) fn log_rate_variance(
-    total_count: u64,
-    base_tokens_sum: u64,
-    base_doc_count: usize,
-    all_base_docs: impl Iterator<Item = (u64, u64)>,
-) -> Option<f64> {
-    if total_count == 0 || base_tokens_sum == 0 || base_doc_count < 2 {
-        return None;
-    }
-    let k = total_count as f64;
-    let r = k / base_tokens_sum as f64;
-    let mut sum_sq = 0.0f64;
-    for (kd, td) in all_base_docs {
-        let e = (kd as f64 - r * td as f64) / k;
-        sum_sq += e * e;
-    }
-    let n = base_doc_count as f64;
-    Some(sum_sq * n / (n - 1.0))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -81,7 +72,8 @@ pub struct RatioInterval {
     pub high: Option<f64>,
 }
 
-/// Computes the paired text-by-text ratio of rate 1 to rate 0 and its logarithmic 95% interval.
+/// Ratio of rate 1 to rate 0 and its logarithmic 95% interval.
+/// Identical bases are paired, disjoint bases independent; partial overlap is withheld.
 ///
 /// Each item yielded by `docs` represents one text in the union of both bases:
 /// `(in_base_1, count_1, in_base_0, count_0, doc_tokens)`.
@@ -95,48 +87,76 @@ pub fn paired_ratio_and_interval(
     if count_1 == 0 || count_0 == 0 || tokens_1 == 0 || tokens_0 == 0 {
         return None;
     }
-    let k1 = count_1 as f64;
-    let t1 = tokens_1 as f64;
-    let k0 = count_0 as f64;
-    let t0 = tokens_0 as f64;
-    let r1 = k1 / t1;
-    let r0 = k0 / t0;
-    let ratio = r1 / r0;
-
-    let mut n = 0usize;
-    let mut sum_sq = 0.0f64;
+    let ratio = (count_1 as f64 / tokens_1 as f64) / (count_0 as f64 / tokens_0 as f64);
+    let missing = Some(RatioInterval {
+        ratio,
+        low: None,
+        high: None,
+    });
+    let (mut a, mut b, mut na, mut nb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut shared = 0;
     for (in_1, kd1, in_0, kd0, td) in docs {
-        if !in_1 && !in_0 {
-            continue;
+        if in_1 {
+            a.push(kd1);
+            na.push(td);
         }
-        n += 1;
-        let td_f = td as f64;
-        let e1 = if in_1 {
-            (kd1 as f64 - r1 * td_f) / k1
-        } else {
-            0.0
-        };
-        let e0 = if in_0 {
-            (kd0 as f64 - r0 * td_f) / k0
-        } else {
-            0.0
-        };
-        let diff = e1 - e0;
-        sum_sq += diff * diff;
+        if in_0 {
+            b.push(kd0);
+            nb.push(td);
+        }
+        shared += usize::from(in_1 && in_0);
     }
-    if n < 2 {
-        return Some(RatioInterval {
-            ratio,
-            low: None,
-            high: None,
-        });
+    if a.len() < MIN_RATIO_TEXTS
+        || b.len() < MIN_RATIO_TEXTS
+        || a.iter().sum::<u64>() != count_1
+        || b.iter().sum::<u64>() != count_0
+        || na.iter().sum::<u64>() != tokens_1
+        || nb.iter().sum::<u64>() != tokens_0
+    {
+        return missing;
     }
-    let n_f = n as f64;
-    let factor = (Z_95 * (sum_sq * n_f / (n_f - 1.0)).sqrt()).exp();
+    let bounds = if shared == a.len() && shared == b.len() {
+        if a.contains(&count_1) || b.contains(&count_0) {
+            return missing;
+        }
+        // In an identical base the exposure cancels in every deletion.
+        // Check proportional deletion counts exactly before taking logarithms.
+        let first_a = count_1 - a[0];
+        let first_b = count_0 - b[0];
+        if a.iter().zip(&b).all(|(&x, &y)| {
+            u128::from(count_1 - x) * u128::from(first_b)
+                == u128::from(count_0 - y) * u128::from(first_a)
+        }) {
+            return missing;
+        }
+        let deletion = a
+            .iter()
+            .zip(&b)
+            .map(|(&x, &y)| ((count_1 - x) as f64 / (count_0 - y) as f64).ln())
+            .collect::<Vec<_>>();
+        let n = deletion.len() as f64;
+        let mean = deletion.iter().sum::<f64>() / n;
+        let variance = (n - 1.0) / n * deletion.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
+        if variance <= 0.0 || !variance.is_finite() {
+            return missing;
+        }
+        let factor = (student_limit(n - 1.0) * variance.sqrt()).exp();
+        (ratio / factor, ratio * factor)
+    } else if shared == 0 {
+        let (Some(a), Some(b)) = (jackknife_rate(&a, &na), jackknife_rate(&b, &nb)) else {
+            return missing;
+        };
+        let Some(c) = jackknife_compare(&a, &b) else {
+            return missing;
+        };
+        (c.low, c.high)
+    } else {
+        return missing;
+    };
     Some(RatioInterval {
         ratio,
-        low: Some(ratio / factor),
-        high: Some(ratio * factor),
+        low: Some(bounds.0),
+        high: Some(bounds.1),
     })
 }
 
@@ -255,15 +275,84 @@ mod tests {
 
     #[test]
     fn rate_interval_matches_hand_calculation() {
-        // Two equal texts of 1000 tokens each: counts 2 and 6 (K = 8, T = 2000, r = 0.004).
-        // Residuals (k_d - r*t_d)/K: (2-4)/8 = -0.25, (6-4)/8 = +0.25.
-        // sum_sq = 0.125, s^2 = 2/1 * 0.125 = 0.25, s = 0.5.
-        // factor = exp(1.96 * 0.5) = exp(0.98) = 2.6644562419.
-        let r = rate_and_interval(8, 2000, 2, [(2, 1000), (6, 1000)].into_iter());
-        let factor = 0.98_f64.exp();
+        // 25 texts with 2 and 25 with 6 tokens: 200 / 50,000.
+        // Deletion log rates occur 25 times each. The jackknife variance
+        // is 49 times their population variance; t(49)=2.0095752371292392.
+        let data = (0..50).map(|i| (if i < 25 { 2 } else { 6 }, 1000));
+        let r = rate_and_interval(200, 50000, 50, data);
+        let v = 49.0_f64 * (198.0_f64 / 194.0).ln().powi(2) / 4.0;
+        let factor = (2.0095752371292392 * v.sqrt()).exp();
         assert_close(r.rate_per_million, 4000.0, 1e-9);
         assert_close(r.low_per_million.unwrap(), 4000.0 / factor, 1e-6);
         assert_close(r.high_per_million.unwrap(), 4000.0 * factor, 1e-6);
+        let small = rate_and_interval(8, 2000, 2, [(2, 1000), (6, 1000)].into_iter());
+        assert_eq!(
+            (small.low_per_million, small.high_per_million),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn rate_and_ratio_text_thresholds_are_separate() {
+        for texts in [19_usize, 20] {
+            let counts = (0..texts)
+                .map(|i| if i < 10 { 2_u64 } else { 6 })
+                .collect::<Vec<_>>();
+            let total = counts.iter().sum();
+            let rate = rate_and_interval(
+                total,
+                texts as u64 * 1000,
+                texts,
+                counts.iter().copied().map(|count| (count, 1000)),
+            );
+            if texts == 19 {
+                assert_eq!((rate.low_per_million, rate.high_per_million), (None, None));
+            } else {
+                let variance = 19.0_f64 * (78.0_f64 / 74.0).ln().powi(2) / 4.0;
+                // Student's t with 19 degrees of freedom.
+                let factor = (2.093024054408263 * variance.sqrt()).exp();
+                assert_close(rate.low_per_million.unwrap(), 4000.0 / factor, 1e-6);
+                assert_close(rate.high_per_million.unwrap(), 4000.0 * factor, 1e-6);
+            }
+        }
+
+        for texts in [20_usize, 49, 50] {
+            let data = (0..texts)
+                .map(|i| if i % 2 == 0 { (2_u64, 3_u64) } else { (6, 1) })
+                .collect::<Vec<_>>();
+            let (a, b) = (
+                data.iter().map(|(a, _)| a).sum(),
+                data.iter().map(|(_, b)| b).sum(),
+            );
+            let ratio = paired_ratio_and_interval(
+                a,
+                texts as u64 * 1000,
+                b,
+                texts as u64 * 1000,
+                data.into_iter().map(|(a, b)| (true, a, true, b, 1000)),
+            )
+            .unwrap();
+            assert_eq!(ratio.low.is_some(), texts == 50);
+            assert_eq!(ratio.high.is_some(), texts == 50);
+        }
+    }
+
+    #[test]
+    fn rate_interval_rejects_an_incomplete_or_inconsistent_base() {
+        let data = (0..50).map(|i| (if i < 2 { 2 } else { 0 }, 100));
+        let omitted = rate_and_interval(4, 5000, 50, data.clone().take(49));
+        assert_eq!(
+            (omitted.low_per_million, omitted.high_per_million),
+            (None, None)
+        );
+        let inconsistent = rate_and_interval(5, 5000, 50, data.clone());
+        assert_eq!(
+            (inconsistent.low_per_million, inconsistent.high_per_million),
+            (None, None)
+        );
+        let complete = rate_and_interval(4, 5000, 50, data);
+        assert!(complete.low_per_million.is_some());
+        assert!(complete.high_per_million.is_some());
     }
 
     #[test]
@@ -293,12 +382,115 @@ mod tests {
         )
         .unwrap();
         assert_close(ratio.ratio, 0.5, 1e-12);
-        assert_close(ratio.low.unwrap(), 0.5, 1e-12);
-        assert_close(ratio.high.unwrap(), 0.5, 1e-12);
-        let (share, lo, hi) = share_from_ratio(&ratio).unwrap();
-        assert_close(share, 2.0 / 3.0, 1e-12);
-        assert_close(lo, 2.0 / 3.0, 1e-12);
-        assert_close(hi, 2.0 / 3.0, 1e-12);
+        // A zero estimated variance does not support a point interval.
+        assert_eq!(ratio.low, None);
+        assert_eq!(ratio.high, None);
+        assert!(share_from_ratio(&ratio).is_none());
+    }
+
+    #[test]
+    fn paired_large_base_preserves_covariance() {
+        // 25 paired deletions of each kind; totals 200 and 100.
+        // Deletion ratios 198/99 and 194/97 are exactly equal.
+        let proportional = paired_ratio_and_interval(
+            200,
+            50000,
+            100,
+            50000,
+            (0..50).map(|i| {
+                if i < 25 {
+                    (true, 2, true, 1, 1000)
+                } else {
+                    (true, 6, true, 3, 1000)
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!((proportional.low, proportional.high), (None, None));
+        let paired = paired_ratio_and_interval(
+            200,
+            50000,
+            100,
+            50000,
+            (0..50).map(|i| {
+                if i < 25 {
+                    (true, 2, true, 3, 1000)
+                } else {
+                    (true, 6, true, 1, 1000)
+                }
+            }),
+        )
+        .unwrap();
+        let v = 49.0_f64 * ((198.0_f64 / 97.0) / (194.0 / 99.0)).ln().powi(2) / 4.0;
+        let factor = (2.0095752371292392 * v.sqrt()).exp();
+        assert_close(paired.low.unwrap(), 2.0 / factor, 1e-9);
+        assert_close(paired.high.unwrap(), 2.0 * factor, 1e-9);
+    }
+
+    #[test]
+    fn disjoint_and_partly_shared_bases_need_separate_intervals() {
+        let one_each = paired_ratio_and_interval(
+            10,
+            100,
+            5,
+            100,
+            [(true, 10, false, 0, 100), (false, 0, true, 5, 100)].into_iter(),
+        )
+        .unwrap();
+        assert_close(one_each.ratio, 2.0, 1e-12);
+        assert_eq!((one_each.low, one_each.high), (None, None));
+
+        // Each side contains two 100-token texts. The two independent
+        // log-rate variances are 0.25; add them, rather than pairing texts.
+        let disjoint = paired_ratio_and_interval(
+            8,
+            200,
+            4,
+            200,
+            [
+                (true, 2, false, 0, 100),
+                (true, 6, false, 0, 100),
+                (false, 0, true, 1, 100),
+                (false, 0, true, 3, 100),
+            ]
+            .into_iter(),
+        )
+        .unwrap();
+        assert_close(disjoint.ratio, 2.0, 1e-12);
+        assert_eq!((disjoint.low, disjoint.high), (None, None));
+        let data = (0..100).map(|i| {
+            if i < 50 {
+                (true, if i < 25 { 2 } else { 6 }, false, 0, 1000)
+            } else {
+                (false, 0, true, if i < 75 { 1 } else { 3 }, 1000)
+            }
+        });
+        let large = paired_ratio_and_interval(200, 50000, 100, 50000, data).unwrap();
+        let v = 49.0_f64 * (198.0_f64 / 194.0).ln().powi(2) / 4.0;
+        // Equal variances with 49 df each: Welch df = 98.
+        let factor = (1.9844674545084815 * (2.0 * v).sqrt()).exp();
+        assert_close(large.low.unwrap(), 2.0 / factor, 1e-9);
+        assert_close(large.high.unwrap(), 2.0 * factor, 1e-9);
+
+        let partial = paired_ratio_and_interval(
+            8,
+            200,
+            4,
+            200,
+            [
+                (true, 2, false, 0, 100),
+                (true, 6, true, 1, 100),
+                (false, 0, true, 3, 100),
+            ]
+            .into_iter(),
+        )
+        .unwrap();
+        assert_eq!((partial.low, partial.high), (None, None));
+        let constant = rate_and_interval(8, 200, 2, [(4, 100), (4, 100)].into_iter());
+        assert_eq!(
+            (constant.low_per_million, constant.high_per_million),
+            (None, None)
+        );
     }
 
     #[test]

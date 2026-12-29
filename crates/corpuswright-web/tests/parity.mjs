@@ -124,6 +124,7 @@ fixtures.push({ language: "en", texts: [
   ["query_keyness_command", { ...keyCommon, query: keyness }],
   ["query_keyness_chance_command", { ...keyCommon, query: keyness }],
   ["query_keyness_word_command", { ...keyCommon, query: { comparison: keyness, word: "yes" } }],
+  ["query_keyness_previews_command", { ...keyCommon, query: { comparison: keyness, words: ["yes","common","missing"] } }],
 ] });
 
 // Exercise a cold, prepared index in English; retain lazy indexing in

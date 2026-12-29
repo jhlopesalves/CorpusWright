@@ -21,17 +21,34 @@ export const optionalRate=(count:number,tokens:number,choice:RateChoice):string=
   choice==="none"?"":` (${rate(proportional(count,tokens,Number(choice)))} ${rateLabel(choice)})`;
 export const rate = (v: number): string => v === 0 ? "0" : v < 10 ? v.toFixed(1) : whole(v);
 export const times = (v: number): string => rate(2 ** Math.abs(v));
-export const absent = (row: KeynessRow): boolean => row.ratio === null;
-export const side = (row: KeynessRow): "a" | "b" => row.log2Ratio >= 0 ? "a" : "b";
+type Relation =
+  | { kind: "only-a"; side: "a" }
+  | { kind: "only-b"; side: "b" }
+  | { kind: "equal"; side: "neutral" }
+  | { kind: "finite"; side: "a" | "b" };
+
+/** Direction of the observed counts and rates, never the smoothed absent-side ratio. */
+export function relation(row: KeynessRow): Relation {
+  if (row.a.occurrences > 0 && row.b.occurrences === 0) return {kind:"only-a",side:"a"};
+  if (row.b.occurrences > 0 && row.a.occurrences === 0) return {kind:"only-b",side:"b"};
+  if (row.ratio === 1 || row.ratio === null) return {kind:"equal",side:"neutral"};
+  return {kind:"finite",side:row.ratio > 1 ? "a" : "b"};
+}
+export const absent = (row: KeynessRow): boolean => {
+  const kind=relation(row).kind;
+  return kind==="only-a" || kind==="only-b";
+};
+export const side = (row: KeynessRow): "a" | "b" | "neutral" => relation(row).side;
 export const interval = (row: KeynessRow): string => {
-  if (row.low === null || row.high === null) return "";
-  return side(row) === "a" ? `${rate(row.low)} to ${rate(row.high)}` : `${rate(1 / row.high)} to ${rate(1 / row.low)}`;
+  if (row.low === null || row.high === null) return "Not available";
+  const bound=(value:number)=>value>0&&value<.1?String(Number(value.toPrecision(6))):rate(value);
+  return side(row) !== "b" ? `${bound(row.low)} to ${bound(row.high)}` : `${bound(1 / row.high)} to ${bound(1 / row.low)}`;
 };
 export const ratio = (row: KeynessRow): string => absent(row) ? "only here" : times(row.log2Ratio);
 export const CAPTIONS = {
   estimates: "Colour: key words. Grey: the other words compared.",
   texts: "All the words compared, by the share of texts that contain them. In grey, words that do not separate the groups.",
-  table: "Evidence: likelihood ratio of the negative binomial model. DP: Gries's deviation of proportions among the texts of each group. Shrunken: the ratio pulled towards 1 in proportion to its uncertainty.",
+  table: "Evidence: twice the difference of the log likelihoods of the negative binomial model. DP: Gries's deviation of proportions among the texts of each group. Shrunken: the ratio pulled towards 1 in proportion to its uncertainty.",
   words: "Place: how many times more frequent the word is on its side; the line in the middle is the same rate. Size: its occurrences in proportion to the tokens of its side.",
 };
 export interface Point { row: KeynessRow; x: number; y: number; radius: number; key: boolean }
@@ -44,6 +61,26 @@ type Labels = readonly [string, string];
 const inSentence = (name: string): string => name === "The other texts" ? "the other texts" : name;
 const line = (x1: number, y1: number, x2: number, y2: number, cls = "key-grid"): SVGElement =>
   svg("line", { x1, y1, x2, y2, class: cls });
+/** A truncated interval keeps its full range in text and points out of the plot. */
+function clippedInterval(
+  low: number, high: number, position: (logRatio:number)=>number, min:number, max:number,
+  fixed:number, vertical:boolean, direction:string, description:string,
+): SVGElement {
+  const clamp=(value:number)=>Math.max(min,Math.min(max,value));
+  const bounds=[position(low),position(high)],ends=bounds.map(clamp);
+  const coords=(value:number,offset=0):[number,number]=>vertical?[fixed+offset,value]:[value,fixed+offset];
+  const [x1,y1]=coords(ends[0]),[x2,y2]=coords(ends[1]);
+  const group=svg("g",{class:`key-interval ${direction}`,"data-y1":y1,"data-y2":y2,role:"img","aria-label":description},
+    svg("title",{},description),line(x1,y1,x2,y2,"key-interval-line"));
+  bounds.forEach((value,index)=>{
+    const end=ends[index];
+    if(value===end)return;
+    const inside=end+(value<min?6:-6);
+    const [ax,ay]=coords(inside,-4),[bx,by]=coords(end),[cx,cy]=coords(inside,4);
+    group.append(svg("path",{class:"key-interval-continuation",d:`M${ax} ${ay} L${bx} ${by} L${cx} ${cy}`,fill:"none"}));
+  });
+  return group;
+}
 const label = (x: number, y: number, text: string, anchor = "middle", cls = "key-axis"): SVGElement =>
   svg("text", { x, y, "text-anchor": anchor, class: cls }, text);
 const measure = (word: string, size: number): number => {
@@ -66,12 +103,16 @@ function frame(width: number, height: number, marks: SVGElement[], points: Point
   return { element, drawing: { width, height, marks, points: [] }, points, names: [], selected };
 }
 const pointTitle=(row:KeynessRow,result:KeynessResult,groups:Labels,choice:RateChoice):string=>
-  `${row.word}: ${whole(row.a.occurrences)} occurrences in ${groups[0]}, ${whole(result.a.tokens)} tokens${optionalRate(row.a.occurrences,result.a.tokens,choice)}; ${whole(row.b.occurrences)} occurrences in ${inSentence(groups[1])}, ${whole(result.b.tokens)} tokens${optionalRate(row.b.occurrences,result.b.tokens,choice)}`;
+  `${row.word}: ${whole(row.a.occurrences)} occurrences in ${groups[0]}, ${whole(result.a.tokens)} tokens${optionalRate(row.a.occurrences,result.a.tokens,choice)}; ${whole(row.b.occurrences)} occurrences in ${inSentence(groups[1])}, ${whole(result.b.tokens)} tokens${optionalRate(row.b.occurrences,result.b.tokens,choice)}${row.directionDisagreement?"; fitted and observed directions disagree":""}`;
 function dots(points: Point[], marks: SVGElement[], result:KeynessResult, groups:Labels, choice:RateChoice): void {
   const rows = [...points].sort((a, b) => Number(a.key) - Number(b.key) || b.radius - a.radius);
   for (const p of rows) {
     const mark = wordMark(p.x, p.y, !p.key, p.radius, p.key ? side(p.row) : "neutral");
     mark.setAttribute("data-point-word", p.row.word);
+    if(p.row.directionDisagreement){
+      mark.setAttribute("data-direction-disagreement","true");
+
+    }
     mark.append(svg("title",{},pointTitle(p.row,result,groups,choice)));
     marks.push(mark);
   }
@@ -111,12 +152,13 @@ function names(points: Point[], marks: SVGElement[], left: number, right: number
 const COLUMN_BELOW = 60;
 export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: KeynessChanceResult | null, kind: RatioKind,
   groups: Labels, choice:RateChoice, width: number, height: number): KeyPlot {
+  if(kind==="shrunken")rows=rows.filter(row=>row.shrunken!==null);
   const narrow = width < 520, left = 54, right = width - 14, top = 30, under = choice === "none" ? 46 : 61,
     // The room for a rate is always kept, so that adding one moves no point.
     bottom = height - 61 - (narrow ? 24 : 6), deep = narrow ? 38 : 46;
   const totalTokens=result.a.tokens+result.b.tokens;
   const countOf = (r: KeynessRow) => r.a.occurrences + r.b.occurrences;
-  const valueOf = (r: KeynessRow) => kind === "observed" ? r.log2Ratio : r.shrunken;
+  const valueOf = (r: KeynessRow) => kind === "observed" ? r.log2Ratio : r.shrunken!;
   // A word absent from one group has no ratio, and stands in a strip of its own.
   const apart = (r: KeynessRow) => kind === "observed" && absent(r);
   const strips = { a: rows.some(r => apart(r) && side(r) === "a"), b: rows.some(r => apart(r) && side(r) === "b") };
@@ -169,13 +211,14 @@ export function estimatePlot(result: KeynessResult, rows: KeynessRow[], chance: 
   }
   dots(points,marks,result,groups,choice);
   const written = names(points, marks, left, right + (narrow ? 2 : 12), top, bottom, 17);
-  const plot=frame(width, height, marks, points, "Ratio of each word by its occurrences, over the ratios that chance gives");
+  const plot=frame(width, height, marks, points, kind==="observed"?"Observed ratio of each word by its occurrences, over the ratios that chance gives":"Shrunken ratio of each word by its occurrences");
   plot.names = written;
   plot.interval=(p: Point): SVGElement | null => {
     const row = p.row;
-    if (kind === "observed" && (row.low === null || row.high === null)) return null;
-    const low = kind === "observed" ? Math.log2(row.low!) : row.shrunkenLow, high = kind === "observed" ? Math.log2(row.high!) : row.shrunkenHigh;
-    return line(p.x, clampY(low), p.x, clampY(high), `key-interval ${side(row)}`);
+    if (kind === "observed" ? row.low === null || row.high === null :
+      row.shrunkenLow===null || row.shrunkenHigh===null) return null;
+    const low = kind === "observed" ? Math.log2(row.low!) : row.shrunkenLow!, high = kind === "observed" ? Math.log2(row.high!) : row.shrunkenHigh!;
+    return clippedInterval(low,high,y,upper,lower,p.x,true,side(row),`${kind==="observed"?"Observed":"Normal approximation to the posterior"} interval: ${kind==="observed"?row.low:2**low} to ${kind==="observed"?row.high:2**high} (${groups[0]} / ${groups[1]})`);
   };
   return plot;
 }
@@ -201,7 +244,9 @@ export function textsPlot(result: KeynessResult, rows: KeynessRow[], groups: Lab
 
 /** Poster layout preserves the log-ratio coordinate; displacement is only perpendicular to it. */
 export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labels, choice:RateChoice, width: number, height: number, tall: boolean): KeyPlot {
-  const keys = rows.filter(r => r.isKey), chosen = [keys.filter(r => side(r) === "a").slice(0, tall ? 70 : 170), keys.filter(r => side(r) === "b").slice(0, tall ? 70 : 170)] as const;
+  const keys = rows.filter(r => r.isKey);
+  const candidates = keys.length ? keys : [...rows].sort((a,b)=>b.evidence-a.evidence);
+  const chosen = [candidates.filter(r => side(r) !== "b").slice(0, tall ? 70 : 170), candidates.filter(r => side(r) === "b").slice(0, tall ? 70 : 170)] as const;
   const extents = chosen.map(group => Math.max(Math.log2(6), ...group.filter(r => !absent(r)).map(r => Math.abs(r.log2Ratio))) * 1.05);
   const room = tall ? 58 : Math.min(126, width * .1), axis = tall ? height : width;
   const edges = chosen.map(g => g.some(absent) ? room : 18);
@@ -227,7 +272,7 @@ export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labe
     }
   }
   for(const row of chosen.flat().sort((a,b)=>b.evidence-a.evidence)){
-    const s=side(row)==="a"?0:1, sign=s===0?-1:1;
+    const s=side(row)==="b"?1:0, sign=s===0?-1:1;
     const pos=mid+sign*(absent(row)?extents[s]*step+edges[s]*.55:Math.abs(row.log2Ratio)*step);
     const size=Math.max(13,Math.min(tall?34:50,(tall?11:12)+(Math.log10(Math.max(proportional(row.a.occurrences,result.a.tokens,1e6),proportional(row.b.occurrences,result.b.tokens,1e6),8))-.9)*(tall?6.6:10.5)));
     const w=measure(row.word,size)+10,h=size*1.08, centre=tall?width/2:(height-34)/2;
@@ -236,27 +281,42 @@ export function wordsPlot(result:KeynessResult, rows: KeynessRow[], groups: Labe
       const rect=[x-w/2,y-h/2,x+w/2,y+h/2];
       if(rect[0]<4||rect[2]>width-4||rect[1]<22||rect[3]>height-(tall?22:38))continue;
       if(seen.some(b=>rect[0]<b[2]&&rect[2]>b[0]&&rect[1]<b[3]&&rect[3]>b[1]))continue;
-      seen.push(rect); points.push({row,x,y,radius:Math.max(w,h)/2,key:true});
-      const mark=svg("text",{class:`key-poster ${side(row)}`,x,y:y+size*.3,"text-anchor":"middle","data-key-word":row.word},row.word,svg("title",{},pointTitle(row,result,groups,choice)));
+      seen.push(rect); points.push({row,x,y,radius:Math.max(w,h)/2,key:row.isKey});
+      const mark=svg("text",{class:`key-poster ${row.isKey?side(row):"neutral"}`,x,y:y+size*.3,"text-anchor":"middle","data-key-word":row.word},row.word,svg("title",{},pointTitle(row,result,groups,choice)));
       mark.style.setProperty("--cw-type-keyness-poster-size",`${size}px`);marks.push(mark);break;
     }
   }
   const plot=frame(width,height,marks,points,"Key words by ratio");
   plot.interval=point=>{
     const {low,high}=point.row;if(low===null||high===null)return null;
-    const place=(v:number)=>Math.max(4,Math.min(axis-4,mid-Math.log2(v)*step));
-    return tall?line(4,place(low),4,place(high),`key-interval ${side(point.row)}`):line(place(low),height-34,place(high),height-34,`key-interval ${side(point.row)}`);
+    const place=(logRatio:number)=>mid-logRatio*step;
+    return clippedInterval(Math.log2(low),Math.log2(high),place,4,axis-4,tall?4:height-34,tall,side(point.row),`Observed interval: ${low} to ${high} (${groups[0]} / ${groups[1]})`);
   };return plot;
 }
 
+interface HighlightState { points:Map<string,Point>; poster:Map<string,Element>; word:string|null|undefined }
+const highlights = new WeakMap<KeyPlot,HighlightState>();
+function highlightState(plot:KeyPlot):HighlightState{
+  let state=highlights.get(plot);
+  if(!state){
+    state={points:new Map(plot.points.map(point=>[point.row.word,point])),
+      poster:new Map([...plot.element.querySelectorAll("[data-key-word]")].map(mark=>[mark.getAttribute("data-key-word")!,mark])),word:undefined};
+    highlights.set(plot,state);
+  }
+  return state;
+}
 export function highlight(plot: KeyPlot, word: string | null): void {
-  const point=plot.points.find(p=>p.row.word===word);
+  const state=highlightState(plot);
+  if(state.word===word)return;
+  if(state.word!==undefined&&state.word!==null)state.poster.get(state.word)?.classList.remove("is-chosen");
+  if(word!==null)state.poster.get(word)?.classList.add("is-chosen");
+  state.word=word;
+  const point=word===null?undefined:state.points.get(word);
   plot.selected.replaceChildren();
   for(const {node} of plot.names)node.removeAttribute("visibility");
-  plot.element.querySelectorAll("[data-key-word]").forEach(mark=>mark.classList.toggle("is-chosen",mark.getAttribute("data-key-word")===word));
   if(!point)return;
   const {x,y,row,radius}=point;
-  if(plot.element.querySelector("[data-key-word]")){
+  if(state.poster.size){
     const iv=plot.interval?.(point);if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);}
     return;
   }
@@ -265,16 +325,34 @@ export function highlight(plot: KeyPlot, word: string | null): void {
   const before=ring[1].getAttribute("text-anchor")==="end",from=Number(ring[1].getAttribute("x"))-(before?wide:0);
   const iv=plot.interval?.(point);
   const taken=[[from-4,y-size*.65,from+wide+4,y+size*.5],[x-10,y-10,x+10,y+10]];
-  if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);const ends=[Number(iv.getAttribute("y1")),Number(iv.getAttribute("y2"))];taken.push([x-3,Math.min(...ends),x+3,Math.max(...ends)]);}
+  if(iv){iv.classList.add("key-interval-chosen");plot.selected.append(iv);const ends=[Number(iv.getAttribute("data-y1")),Number(iv.getAttribute("data-y2"))];taken.push([x-3,Math.min(...ends),x+3,Math.max(...ends)]);}
   // The names in the way of the chosen one give it their place.
   for(const {word:other,box,node} of plot.names)if(other===word||taken.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))node.setAttribute("visibility","hidden");
   if(plot.reference)plot.selected.append(line(plot.reference[0],y,x,y,"key-guide"),line(x,y,x,plot.reference[1],"key-guide"));
   plot.selected.append(...ring);
 }
-export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:string)=>void, ordered:()=>KeynessRow[]):void{
-  const nearest=(e:PointerEvent)=>{const r=plot.element.getBoundingClientRect(), x=(e.clientX-r.left)*plot.drawing.width/r.width,y=(e.clientY-r.top)*plot.drawing.height/r.height;let best:Point|undefined,d=26**2;
-    for(const p of plot.points){const score=(p.x-x)**2+(p.y-y)**2-(p.key?90:0);if(score<d){best=p;d=score;}}
-    return best;
+export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:string)=>void):void{
+  // A pointer cannot select a point outside its 26-unit radius. Index cells
+  // once per drawing and consult only the adjacent cells, preserving original
+  // point order to break exact distance ties.
+  const reach=26,cell=(coordinate:number)=>Math.floor(coordinate/reach);
+  const key=(x:number,y:number)=>`${x},${y}`;
+  const grid=new Map<string,number[]>();
+  plot.points.forEach((point,index)=>{
+    const id=key(cell(point.x),cell(point.y)),bucket=grid.get(id)??[];
+    bucket.push(index);grid.set(id,bucket);
+  });
+  const nearest=(e:PointerEvent)=>{
+    const r=plot.element.getBoundingClientRect(),x=(e.clientX-r.left)*plot.drawing.width/r.width,y=(e.clientY-r.top)*plot.drawing.height/r.height;
+    if(!Number.isFinite(x)||!Number.isFinite(y))return undefined;
+    let best=-1,d=reach**2;
+    for(let cx=cell(x-reach);cx<=cell(x+reach);cx++)for(let cy=cell(y-reach);cy<=cell(y+reach);cy++){
+      for(const index of grid.get(key(cx,cy))??[]){
+        const p=plot.points[index],score=(p.x-x)**2+(p.y-y)**2;
+        if(score<d||(score===d&&best>=0&&index<best)){best=index;d=score;}
+      }
+    }
+    return best<0?undefined:plot.points[best];
   };
   plot.element.addEventListener("pointermove",e=>{const p=nearest(e);highlight(plot,p?.row.word??current());});
   plot.element.addEventListener("pointerleave",()=>highlight(plot,current()));
@@ -285,10 +363,10 @@ export function bindPlot(plot: KeyPlot, current:()=>string|null, pick:(word:stri
   });
   plot.element.addEventListener("keydown",e=>{
     if(!["ArrowRight","ArrowDown","ArrowLeft","ArrowUp","Home","End"].includes(e.key))return;
-    const list=ordered();if(!list.length)return;
-    const index=list.findIndex(r=>r.word===current()), delta=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;
+    const list=plot.points;if(!list.length)return;
+    const index=list.findIndex(p=>p.row.word===current()), delta=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;
     const next=e.key==="Home"?0:e.key==="End"?list.length-1:Math.min(list.length-1,Math.max(0,index+delta));
-    e.preventDefault();pick(list[next].word);
+    e.preventDefault();pick(list[next].row.word);
   });
   highlight(plot,current());
 }
@@ -316,13 +394,16 @@ export function histogram(shuffle: KeynessShuffleResult, groups: Labels, row: Ke
 }
 /** The occurrences in every text of the two groups, small enough for a list. Each bar is one text, from most to fewest. */
 export function skyline(a: readonly KeynessTextCount[], b: readonly KeynessTextCount[]): SVGSVGElement {
+  return skylineCounts(a.map(t=>t.occurrences).filter(n=>n>0),b.map(t=>t.occurrences).filter(n=>n>0),a.length,b.length);
+}
+/** Zero counts are implicit, but occupy their original share of each row. */
+export function skylineCounts(a:readonly number[],b:readonly number[],aTexts:number,bTexts:number):SVGSVGElement{
   const width=160,height=42;
-  const sorted=[a,b].map(g=>[...g].sort((p,q)=>q.occurrences-p.occurrences||q.tokens-p.tokens||p.id-q.id));
-  const max=Math.max(1,...sorted.flat().map(t=>t.occurrences));
-  const peak=sorted.map(g=>g[0]?.occurrences??0),fraction=Math.max(.16,Math.min(.84,peak[0]/(peak[0]+peak[1]||1))),mid=height*fraction;
+  const sorted=[a,b].map(g=>[...g].sort((p,q)=>q-p));
+  const peak=sorted.map(g=>g[0]??0),max=Math.max(1,...peak),fraction=Math.max(.16,Math.min(.84,peak[0]/(peak[0]+peak[1]||1))),mid=height*fraction;
   const unit=Math.min(mid*max/(peak[0]||1e-9),(height-mid)*max/(peak[1]||1e-9),height);
-  const marks=sorted.flatMap((g,s)=>g.map((t,i)=>{
-    const h=t.occurrences/max*unit,w=width/g.length;
+  const marks=sorted.flatMap((g,s)=>g.map((count,i)=>{
+    const h=count/max*unit,w=width/(s===0?aTexts:bTexts);
     return svg("rect",{class:`key-sky ${s===0?"a":"b"}`,x:i*w,y:s===0?mid-h:mid,width:Math.max(.3,w-(w>3?1:0)),height:h});
   }));
   return svg("svg",{class:"key-plot corpus-plot",viewBox:`0 0 ${width} ${height}`,"aria-hidden":"true"},...marks,line(0,mid,width,mid,"key-zero"));

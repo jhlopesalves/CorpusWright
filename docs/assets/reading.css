@@ -1032,3 +1032,119 @@ main:focus {
 .text table.facts + p {
   margin-top: 24px;
 }
+
+/* Validation */
+.validation-interval {
+  color: var(--soft);
+}
+.validation-table .validation-interval {
+  display: block;
+  white-space: nowrap;
+}
+.text:has(.validation-table-wrap) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.validation-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  margin: 24px 0;
+}
+.validation-table-wrap .scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.text .validation-caption {
+  text-align: left;
+  font: 500 15px/1.45 var(--ui);
+  margin: 0 0 10px;
+  color: var(--soft);
+}
+.text .validation-table-wrap + p {
+  margin-top: 28px;
+}
+.text details:has(.validation-table-wrap) {
+  min-width: 0;
+  max-width: 100%;
+  margin: 20px 0;
+}
+.text .validation-table th:first-child {
+  min-width: 10ch;
+}
+.validation-flow {
+  margin: 28px 0;
+}
+.validation-flow ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding: 0;
+  list-style: none;
+}
+.validation-flow li {
+  position: relative;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.validation-flow li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -18px;
+  top: 10px;
+  color: var(--soft);
+}
+.validation-flow strong,
+.validation-flow span {
+  display: block;
+}
+.validation-flow strong {
+  font: 600 15px/1.4 var(--ui);
+}
+.validation-flow span {
+  font-size: 17px;
+  line-height: 1.35;
+  margin-top: 8px;
+}
+@media(max-width: 540px) {
+  .validation-flow ol {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .validation-flow li:not(:last-child)::after {
+    content: "↓";
+    top: auto;
+    right: 0;
+    bottom: -10px;
+  }
+}
+.text .validation-table {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  overflow-wrap: normal;
+}
+.text .validation-table th,
+.text .validation-table td {
+  max-width: 26ch;
+  white-space: normal;
+}
+.text .validation-table td .validation-interval {
+  white-space: nowrap;
+}
+
+.text .validation-table.validation-compact {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.text .validation-table.validation-compact th:first-child {
+  min-width: 0;
+  width: 22%;
+}
+.text .validation-table.validation-compact th,
+.text .validation-table.validation-compact td {
+  max-width: none;
+  overflow-wrap: normal;
+}

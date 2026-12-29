@@ -96,7 +96,7 @@ Two groups of texts compared by their words and by their parts of speech. Each d
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/keywords-dark.webp">
-  <img src="docs/assets/pictures/keywords-light.webp" width="100%" alt="Fiction against Non-fiction books: 553 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.">
+  <img src="docs/assets/pictures/keywords-light.webp" width="100%" alt="Fiction against Non-fiction books: 243 key words among 3,160. The word yes is chosen, 14 times more frequent in Fiction, and its ratio lies outside those of 2,000 shuffles of the texts.">
 </picture>
 
 <picture>

@@ -240,7 +240,8 @@ fn syntax_elements_overlapping_matches_and_conservation_agree_with_reference_cou
             selection: all_docs(),
         },
     );
-    assert!(sum.share_of_first.is_some());
+    // Three texts do not support the calibrated interval of the share.
+    assert!(sum.share_of_first.is_none());
     for (qi, qs) in sum.queries.iter().enumerate() {
         let group_sum: u64 = sum.rows.iter().map(|row| row.queries[qi].count).sum();
         assert_eq!(group_sum, qs.stats.count);
@@ -331,17 +332,8 @@ fn periods_give_their_texts_and_the_interval_of_the_occurrences() {
     let first = &time.bins[0];
     assert_eq!((first.counts[0], first.texts[0]), (3, 2));
     assert_eq!((first.base_texts[0], first.base_tokens[0]), (3, 11));
-    // Three texts of 4, 5 and 2 tokens, with 2, 1 and 0 occurrences.
-    let rate = 3.0 / 11.0;
-    let variance: f64 = [(2.0, 4.0), (1.0, 5.0), (0.0, 2.0)]
-        .iter()
-        .map(|&(count, tokens): &(f64, f64)| ((count - rate * tokens) / 3.0).powi(2))
-        .sum::<f64>()
-        * 3.0
-        / 2.0;
-    let factor = first.interval_factors[0].unwrap();
-    assert!((factor - (1.96 * variance.sqrt()).exp()).abs() < 1e-9);
-    // Without occurrences, or with a single text, there is no interval.
+    // The first period contains three texts, fewer than the calibrated minimum.
+    assert_eq!(first.interval_factors[0], None);
     assert_eq!(first.interval_factors[1], None);
     assert_eq!(time.bins[1].interval_factors[0], None);
 }
@@ -374,7 +366,9 @@ fn different_scope_bases_suppress_two_query_share_sentence() {
     assert!(sum.share_of_first.is_none());
     assert_eq!(sum.queries[0].stats.count, 2);
     assert_eq!(sum.queries[1].stats.count, 1);
-    assert!(!sum.queries[1].ratio_to_first.as_ref().unwrap().same_base);
+    let ratio = sum.queries[1].ratio_to_first.as_ref().unwrap();
+    assert!(!ratio.same_base);
+    assert_eq!((ratio.low, ratio.high), (None, None));
 }
 
 #[test]

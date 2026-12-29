@@ -151,6 +151,8 @@ impl ProjectSourceInventoryState {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub(crate) struct CorpusProjectManifest {
     pub project_version: u32,
+    #[serde(default = "legacy_tokenizer_version")]
+    pub tokenizer_version: String,
     pub name: String,
     pub root_path: PathBuf,
     pub created_at: String,
@@ -159,6 +161,10 @@ pub(crate) struct CorpusProjectManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<ProjectLanguage>,
     pub notes: Option<String>,
+}
+
+fn legacy_tokenizer_version() -> String {
+    "1".into()
 }
 
 #[derive(Debug, Deserialize)]
@@ -718,37 +724,63 @@ pub(crate) fn update_project_source_pdf_handling_command(
     Ok(())
 }
 
+/// Only a genuinely absent file is an empty set. Damage and inaccessible files
+/// are errors, not a licence to replace existing decisions.
+fn read_repeated_artifact_decisions(path: &Path) -> Result<String, String> {
+    let content = match fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            if !matches!(fs::symlink_metadata(path), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+            {
+                return Err("Repeated artefact decisions path cannot be read.".into());
+            }
+            return Ok(empty_repeated_artifact_decisions_json());
+        }
+        Err(error) => return Err(format!("Could not read decisions: {error}")),
+    };
+    validate_repeated_artifact_decisions_json(&content)?;
+    Ok(content)
+}
+
 #[tauri::command(async)]
 pub(crate) fn load_repeated_artifact_decisions_command(
     root_path: String,
 ) -> Result<String, String> {
     let root = validated_project_root(&root_path)?;
     let path = root.join(PROJECT_DIR).join(REPEATED_ARTIFACTS_FILE);
-    if !path.exists() {
-        return Ok(empty_repeated_artifact_decisions_json());
+    read_repeated_artifact_decisions(&path)
+}
+
+fn replace_repeated_artifact_decisions(
+    path: &Path,
+    expected: &str,
+    content: &str,
+) -> Result<(), String> {
+    // The comparison and staged replacement must be indivisible with respect to
+    // another decision save in this process.
+    static DECISIONS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = DECISIONS_LOCK
+        .lock()
+        .map_err(|_| "Decision file lock is unavailable.".to_string())?;
+    validate_repeated_artifact_decisions_json(content)?;
+    let current = read_repeated_artifact_decisions(path)?;
+    if current != expected {
+        return Err(
+            "Repeated artefact decisions have changed. Reopen the project before saving.".into(),
+        );
     }
-    if !path.is_file() {
-        return Err("Repeated artefact decisions path is not a file.".to_string());
-    }
-    let content =
-        fs::read_to_string(&path).map_err(|error| format!("Could not read decisions: {error}"))?;
-    validate_repeated_artifact_decisions_json(&content)?;
-    Ok(content)
+    corpuswright_core::preparation::exclusions::atomic_write(path, content.as_bytes())
 }
 
 #[tauri::command(async)]
 pub(crate) fn save_repeated_artifact_decisions_command(
     root_path: String,
     content: String,
+    expected_content: String,
 ) -> Result<(), String> {
-    validate_repeated_artifact_decisions_json(&content)?;
     let root = validated_project_root(&root_path)?;
     let path = root.join(PROJECT_DIR).join(REPEATED_ARTIFACTS_FILE);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("Could not create project metadata folder: {error}"))?;
-    }
-    fs::write(&path, content).map_err(|error| format!("Could not write decisions: {error}"))
+    replace_repeated_artifact_decisions(&path, &expected_content, &content)
 }
 
 fn pdf_handling_override_from_request(
@@ -845,11 +877,33 @@ fn validate_repeated_artifact_decisions_json(content: &str) -> Result<(), String
     if object.get("version").and_then(serde_json::Value::as_u64) != Some(1) {
         return Err("Repeated artefact decisions must use version 1.".to_string());
     }
-    if !object
+    let decisions = object
         .get("decisions")
-        .is_some_and(serde_json::Value::is_object)
-    {
-        return Err("Repeated artefact decisions must contain a decisions object.".to_string());
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| {
+            "Repeated artefact decisions must contain a decisions object.".to_string()
+        })?;
+    for entry in decisions.values() {
+        let string = |name: &str| entry.get(name).and_then(serde_json::Value::as_str);
+        if !matches!(
+            string("decision"),
+            Some("accepted" | "dismissed" | "kept" | "ignored")
+        ) || !matches!(string("matcher_kind"), Some("literal" | "normalized_line"))
+            || !matches!(
+                string("scope"),
+                Some("anywhere" | "whole_line" | "page_top" | "page_bottom" | "page_top_or_bottom")
+            )
+            || [
+                "candidate_signature",
+                "candidate_text",
+                "rule_id",
+                "updated_at",
+            ]
+            .iter()
+            .any(|field| string(field).is_none())
+        {
+            return Err("Repeated artefact decisions are damaged.".into());
+        }
     }
     Ok(())
 }
@@ -891,6 +945,7 @@ fn new_manifest(
     let now = current_timestamp();
     CorpusProjectManifest {
         project_version: PROJECT_VERSION,
+        tokenizer_version: corpuswright_core::text::tokenisation::TOKENIZER_VERSION.to_string(),
         name,
         root_path: root.to_path_buf(),
         created_at: now.clone(),
@@ -908,7 +963,7 @@ fn write_manifest(manifest_path: &Path, manifest: &CorpusProjectManifest) -> Res
     }
     let json = serde_json::to_string_pretty(manifest)
         .map_err(|error| format!("Could not serialise project manifest: {error}"))?;
-    fs::write(manifest_path, json)
+    corpuswright_core::preparation::exclusions::atomic_write(manifest_path, json.as_bytes())
         .map_err(|error| format!("Could not write project manifest: {error}"))
 }
 
@@ -1061,6 +1116,10 @@ fn active_project_from_manifest(
         manifest_path: path_to_string(manifest_path),
         project_version: manifest.project_version,
         prepare_exclusions_digest: set.digest(),
+        tokenizer_version: Some(manifest.tokenizer_version.clone()),
+        current_tokenizer_version: Some(
+            corpuswright_core::text::tokenisation::TOKENIZER_VERSION.to_string(),
+        ),
         source_roots,
         language,
         description: manifest.notes.clone(),
@@ -1071,6 +1130,57 @@ fn active_project_from_manifest(
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn project_records_its_original_tokenisation_version() {
+        let root = unique_temp_dir("tokenisation-version");
+        let opened = create_project(&root);
+        assert_eq!(
+            opened.tokenizer_version.as_deref(),
+            Some(corpuswright_core::text::tokenisation::TOKENIZER_VERSION)
+        );
+        let path = manifest_path_for_root(&root);
+        let mut previous: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        previous
+            .as_object_mut()
+            .unwrap()
+            .remove("tokenizer_version");
+        fs::write(&path, serde_json::to_vec(&previous).unwrap()).unwrap();
+        let manifest = read_manifest(&path).unwrap();
+        let opened = active_project_from_manifest(&manifest, &path).unwrap();
+        assert_eq!(opened.tokenizer_version.as_deref(), Some("1"));
+        assert_eq!(
+            opened.current_tokenizer_version.as_deref(),
+            Some(corpuswright_core::text::tokenisation::TOKENIZER_VERSION)
+        );
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&path).unwrap()).unwrap(),
+            previous
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn repeated_decisions_preserve_corruption_and_reject_stale_saves() {
+        let dir = unique_temp_dir("decision-integrity");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("decisions.json");
+        let empty = empty_repeated_artifact_decisions_json();
+        assert_eq!(read_repeated_artifact_decisions(&path).unwrap(), empty);
+        let another = r#"{"version":1,"decisions":{}}"#;
+        replace_repeated_artifact_decisions(&path, &empty, another).unwrap();
+        assert!(replace_repeated_artifact_decisions(&path, &empty, &empty).is_err());
+        assert_eq!(read_repeated_artifact_decisions(&path).unwrap(), another);
+        fs::write(&path, b"{damaged").unwrap();
+        assert!(read_repeated_artifact_decisions(&path).is_err());
+        assert!(replace_repeated_artifact_decisions(&path, another, &empty).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"{damaged");
+        let directory = dir.join("not-file");
+        fs::create_dir(&directory).unwrap();
+        assert!(read_repeated_artifact_decisions(&directory).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     fn unique_temp_dir(label: &str) -> PathBuf {
         let nanos = SystemTime::now()

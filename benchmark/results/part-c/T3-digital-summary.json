@@ -1,0 +1,8 @@
+{
+  "source": "final/T3.json",
+  "selection": "all pdf-ligature language cells",
+  "pages": 30,
+  "recovered": 1000,
+  "reference": 1030,
+  "recovery": 0.970873786407767
+}

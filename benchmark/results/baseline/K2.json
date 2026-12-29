@@ -1,0 +1,4862 @@
+{
+  "schema": 1,
+  "area": "K2",
+  "commit": "ba82ed914d869eb941a7e9c6e15c42cf4e26f21d",
+  "plan_sha256": "7265b2c5c1a69a9716ca194b863dd73760f02129bef38365f79b01df06f2e155",
+  "seed": 26122026,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 9,
+  "core_commit": "8b0f42fc2afc3e085da4b76e88846d240ad160dc",
+  "material_manifests_sha256": {
+    "sources.json": "27d75e299a107517f0f2c6b6c2d016c6e178be9554d1fa8d4db0b6c7bf647f37",
+    "treebank-sources.json": "7199b942896d4c26c57bb1e9e93124603ed48b0a42f3e62b9a9218cb567d89c1",
+    "scan-sources.json": "47ab3b776e4fe2b7fdbff8cb859e85b1eca62350d3ca78db88489d06d824dfdb",
+    "heldout-scan-sources.json": "95a579851ba8bf5254ddf780119085c45fbb35ce52b1ee01d5666f80a9e6df7f",
+    "ocr-release-source.json": "7e471030ff613d1fa8a78f4a635f80a1c6114569439013849cfc9097cba57913",
+    "french-sources.json": "c0994d4231d08842ccc3f063c494f2a1595e58e2e98d3636bb666f3fce0bd699"
+  },
+  "truth": "constructed",
+  "unit": "independent simulated comparison",
+  "result": [
+    {
+      "cell": "british-english-10-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 5,
+        "false_family_rate": 0.05,
+        "false_family_interval": [
+          0.02154367915436796,
+          0.11175046923191913
+        ],
+        "covered": {
+          "estimate": 0.8424408014571949,
+          "interval": [
+            0.8215269621495243,
+            0.8627803575934377
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 20,
+        "mean_false_keys": 0.05,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8571428571428571,
+        "worst_tenth": 0.7,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-10-length_dependent",
+      "scenario": "length_dependent",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.8379888268156425,
+          "interval": [
+            0.8218129411454648,
+            0.8539390541411818
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0001,
+          "interval": [
+            0.0,
+            0.00025
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 6.490463794356191,
+          "worst_tenth": 6.490463794356191,
+          "worst": 6.490463794356191
+        },
+        "withheld": 7,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8480769230769231,
+        "worst_tenth": 0.7214285714285714,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-10-lognormal",
+      "scenario": "lognormal",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 3,
+        "false_family_rate": 0.03,
+        "false_family_interval": [
+          0.010254524024038925,
+          0.0845193642905276
+        ],
+        "covered": {
+          "estimate": 0.8546712802768166,
+          "interval": [
+            0.8377249264373453,
+            0.8719726082358508
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 4,
+        "mean_false_keys": 0.03,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8651515151515152,
+        "worst_tenth": 0.7272727272727273,
+        "worst": 0.5454545454545454
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-10-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 5,
+        "false_family_rate": 0.05,
+        "false_family_interval": [
+          0.02154367915436796,
+          0.11175046923191913
+        ],
+        "covered": {
+          "estimate": 0.8534072900158478,
+          "interval": [
+            0.8319996768982229,
+            0.874605861355002
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 10,
+        "mean_false_keys": 0.05,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8571428571428571,
+        "worst_tenth": 0.7134453781512605,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-10-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 5,
+        "false_family_rate": 0.05,
+        "false_family_interval": [
+          0.02154367915436796,
+          0.11175046923191913
+        ],
+        "covered": {
+          "estimate": 0.9382183908045977,
+          "interval": [
+            0.9248389405869721,
+            0.9508697476618168
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 4,
+        "mean_false_keys": 0.05,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9428104575163399,
+        "worst_tenth": 0.8333333333333334,
+        "worst": 0.6666666666666666
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-20-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 7,
+        "false_family_rate": 0.07,
+        "false_family_interval": [
+          0.03431926106727268,
+          0.137495147390735
+        ],
+        "covered": {
+          "estimate": 0.8431525555989076,
+          "interval": [
+            0.8305347829974074,
+            0.8557154813371098
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 35,
+        "mean_false_keys": 0.08,
+        "maximum_false_keys": 2
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 2.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8461538461538461,
+        "worst_tenth": 0.75,
+        "worst": 0.7
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 6,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 5,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-20-length_dependent",
+      "scenario": "length_dependent",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.8439454235361,
+          "interval": [
+            0.8317111650216904,
+            0.8560181080306138
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0001,
+          "interval": [
+            0.0,
+            0.00025
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 24,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8478260869565217,
+        "worst_tenth": 0.75,
+        "worst": 0.5833333333333334
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "british-english-20-lognormal",
+      "scenario": "lognormal",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.8692455242966752,
+          "interval": [
+            0.8575821885662788,
+            0.8805441356982071
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 4,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.872983870967742,
+        "worst_tenth": 0.7931034482758621,
+        "worst": 0.7272727272727273
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-20-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.8796665458499456,
+          "interval": [
+            0.8680802081886638,
+            0.8912888851596392
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 10,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8834841628959276,
+        "worst_tenth": 0.8,
+        "worst": 0.7272727272727273
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "british-english-20-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.945989133908597,
+          "interval": [
+            0.9373556756447018,
+            0.9542163057395757
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 2,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9544513457556936,
+        "worst_tenth": 0.8945488721804511,
+        "worst": 0.8055555555555556
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "british-english-3-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.7788018433179723,
+          "interval": [
+            0.7232090459423206,
+            0.8341238007166801
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 90,
+        "median": 1.0,
+        "worst_tenth": 0.4928571428571429,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-3-length_dependent",
+      "scenario": "length_dependent",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7066115702479339,
+          "interval": [
+            0.6468253968253969,
+            0.7639545889011751
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.3333333333333333,
+          "interval": [
+            0.0,
+            1.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.00015,
+          "interval": [
+            0.0,
+            0.00035
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 1.644289697033091,
+          "worst_tenth": 2.249537436461408,
+          "worst": 2.400849371318487
+        },
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 89,
+        "median": 0.75,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 1,
+        "denominator": 3,
+        "estimate": 0.3333333333333333,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-3-lognormal",
+      "scenario": "lognormal",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 3,
+        "false_family_rate": 0.03,
+        "false_family_interval": [
+          0.010254524024038925,
+          0.0845193642905276
+        ],
+        "covered": {
+          "estimate": 0.7828746177370031,
+          "interval": [
+            0.7384096334514092,
+            0.8246153846153846
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.03,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 95,
+        "median": 0.8571428571428571,
+        "worst_tenth": 0.5,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-3-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.773109243697479,
+          "interval": [
+            0.7154471544715447,
+            0.8300449951139827
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 90,
+        "median": 1.0,
+        "worst_tenth": 0.325,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-3-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.9444444444444444,
+          "interval": [
+            0.875,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 38,
+        "median": 1.0,
+        "worst_tenth": 1.0,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "british-english-40-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 13,
+        "false_family_rate": 0.13,
+        "false_family_interval": [
+          0.07757167427240512,
+          0.20980351440076428
+        ],
+        "covered": {
+          "estimate": 0.8634554140127388,
+          "interval": [
+            0.853340083257115,
+            0.873337435571271
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 54,
+        "mean_false_keys": 0.16,
+        "maximum_false_keys": 2
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 1.0,
+        "worst": 2.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8640215716486903,
+        "worst_tenth": 0.8070175438596491,
+        "worst": 0.6956521739130435
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 7,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 7,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-40-length_dependent",
+      "scenario": "length_dependent",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.870930062782888,
+          "interval": [
+            0.8633603050958749,
+            0.8786076867295142
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0001,
+          "interval": [
+            0.0,
+            0.00025
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.5,
+          "interval": [
+            0.0,
+            1.0
+          ]
+        },
+        "exaggeration": {
+          "median": 3.622325098336216,
+          "worst_tenth": 3.622325098336216,
+          "worst": 3.622325098336216
+        },
+        "withheld": 26,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8741197183098591,
+        "worst_tenth": 0.8142130750605326,
+        "worst": 0.7704918032786885
+      },
+      "wrong_direction": 1,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-40-lognormal",
+      "scenario": "lognormal",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.8910873440285205,
+          "interval": [
+            0.8835699038250054,
+            0.8984544834005699
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 5,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8909090909090909,
+        "worst_tenth": 0.8391806722689076,
+        "worst": 0.803921568627451
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "british-english-40-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.8927643784786642,
+          "interval": [
+            0.8835957536285494,
+            0.9017143679805707
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 15,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9052111410601977,
+        "worst_tenth": 0.8296210106382979,
+        "worst": 0.7450980392156863
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-40-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.9452504317789292,
+          "interval": [
+            0.9387720183517761,
+            0.9515909633994715
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9495762711864406,
+        "worst_tenth": 0.9038461538461539,
+        "worst": 0.813953488372093
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "british-english-5-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 7,
+        "false_family_rate": 0.07,
+        "false_family_interval": [
+          0.03431926106727268,
+          0.137495147390735
+        ],
+        "covered": {
+          "estimate": 0.7811816192560175,
+          "interval": [
+            0.7315902533118653,
+            0.8277404921700223
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 2,
+        "mean_false_keys": 0.08,
+        "maximum_false_keys": 2
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 2.0
+      },
+      "coverage_distribution": {
+        "units": 98,
+        "median": 0.8571428571428571,
+        "worst_tenth": 0.5,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 6,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 5,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-5-length_dependent",
+      "scenario": "length_dependent",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7954887218045112,
+          "interval": [
+            0.7633128948346339,
+            0.8264334500184239
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.4,
+          "interval": [
+            0.0,
+            1.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.00035,
+          "interval": [
+            0.0001,
+            0.0006
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.14285714285714285,
+          "interval": [
+            0.0,
+            0.5
+          ]
+        },
+        "exaggeration": {
+          "median": 2.5149689106978697,
+          "worst_tenth": 3.2303647631029637,
+          "worst": 3.2683952561519636
+        },
+        "withheld": 2,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8,
+        "worst_tenth": 0.5,
+        "worst": 0.2
+      },
+      "wrong_direction": 1,
+      "selected_coverage": {
+        "numerator": 2,
+        "denominator": 5,
+        "estimate": 0.4,
+        "interval": null,
+        "units": 5,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-5-lognormal",
+      "scenario": "lognormal",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.838258164852255,
+          "interval": [
+            0.8060413354531002,
+            0.867330819820421
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.875,
+        "worst_tenth": 0.59,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-5-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.8273921200750469,
+          "interval": [
+            0.7897950789090774,
+            0.8619959543905699
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.05,
+        "maximum_false_keys": 2
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 2.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.875,
+        "worst_tenth": 0.5,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "british-english-5-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 6,
+        "false_family_rate": 0.06,
+        "false_family_interval": [
+          0.027786123963188192,
+          0.1247681544589592
+        ],
+        "covered": {
+          "estimate": 0.9603729603729604,
+          "interval": [
+            0.9423558897243107,
+            0.9766839378238342
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 2,
+        "mean_false_keys": 0.06,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 99,
+        "median": 1.0,
+        "worst_tenth": 0.8,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-10-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.8073394495412844,
+          "interval": [
+            0.7624611654713859,
+            0.8509496311850535
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 95,
+        "median": 1.0,
+        "worst_tenth": 0.5,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-10-length_dependent",
+      "scenario": "length_dependent",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7954545454545454,
+          "interval": [
+            0.7584156901928725,
+            0.8288158117011093
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.00035,
+          "interval": [
+            0.0001,
+            0.0006
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.14285714285714285,
+          "interval": [
+            0.0,
+            0.5
+          ]
+        },
+        "exaggeration": {
+          "median": 2.7056724706852586,
+          "worst_tenth": 3.7666469852521622,
+          "worst": 3.9478140840377756
+        },
+        "withheld": 1,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 94,
+        "median": 0.8257575757575758,
+        "worst_tenth": 0.5,
+        "worst": 0.0
+      },
+      "wrong_direction": 1,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 6,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 6,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-10-lognormal",
+      "scenario": "lognormal",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 6,
+        "false_family_rate": 0.06,
+        "false_family_interval": [
+          0.027786123963188192,
+          0.1247681544589592
+        ],
+        "covered": {
+          "estimate": 0.8050314465408805,
+          "interval": [
+            0.7622144871693016,
+            0.8442381075574814
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 4,
+        "mean_false_keys": 0.07,
+        "maximum_false_keys": 2
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 2.0
+      },
+      "coverage_distribution": {
+        "units": 88,
+        "median": 0.8333333333333334,
+        "worst_tenth": 0.5,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-10-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 3,
+        "false_family_rate": 0.03,
+        "false_family_interval": [
+          0.010254524024038925,
+          0.0845193642905276
+        ],
+        "covered": {
+          "estimate": 0.8603988603988604,
+          "interval": [
+            0.8220338983050848,
+            0.8955704896369453
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.03,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 93,
+        "median": 1.0,
+        "worst_tenth": 0.6666666666666666,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-10-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 3,
+        "false_family_rate": 0.03,
+        "false_family_interval": [
+          0.010254524024038925,
+          0.0845193642905276
+        ],
+        "covered": {
+          "estimate": 0.9133663366336634,
+          "interval": [
+            0.8868338017195805,
+            0.9386363636363636
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.03,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 94,
+        "median": 1.0,
+        "worst_tenth": 0.6666666666666666,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-20-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 8,
+        "false_family_rate": 0.08,
+        "false_family_interval": [
+          0.041093461484380624,
+          0.14998107700948735
+        ],
+        "covered": {
+          "estimate": 0.8127053669222344,
+          "interval": [
+            0.7870472008781558,
+            0.8372621697197968
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 13,
+        "mean_false_keys": 0.08,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8333333333333334,
+        "worst_tenth": 0.6240384615384615,
+        "worst": 0.16666666666666666
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-20-length_dependent",
+      "scenario": "length_dependent",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.8292079207920792,
+          "interval": [
+            0.8061722618340265,
+            0.8516818176677394
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.00025,
+          "interval": [
+            5e-05,
+            0.0005
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.2,
+          "interval": [
+            0.0,
+            0.6666666666666666
+          ]
+        },
+        "exaggeration": {
+          "median": 3.610420240260302,
+          "worst_tenth": 3.7304986659998645,
+          "worst": 3.760518272434755
+        },
+        "withheld": 10,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8480769230769231,
+        "worst_tenth": 0.6824561403508772,
+        "worst": 0.4782608695652174
+      },
+      "wrong_direction": 1,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-20-lognormal",
+      "scenario": "lognormal",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 3,
+        "false_family_rate": 0.03,
+        "false_family_interval": [
+          0.010254524024038925,
+          0.0845193642905276
+        ],
+        "covered": {
+          "estimate": 0.8821621621621621,
+          "interval": [
+            0.860906015094,
+            0.9031144571799308
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 3,
+        "mean_false_keys": 0.03,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9,
+        "worst_tenth": 0.7272727272727273,
+        "worst": 0.42857142857142855
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-20-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 6,
+        "false_family_rate": 0.06,
+        "false_family_interval": [
+          0.027786123963188192,
+          0.1247681544589592
+        ],
+        "covered": {
+          "estimate": 0.8563348416289592,
+          "interval": [
+            0.8339180267742526,
+            0.8781373914907298
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 6,
+        "mean_false_keys": 0.07,
+        "maximum_false_keys": 2
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 2.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8571428571428571,
+        "worst_tenth": 0.6666666666666666,
+        "worst": 0.3333333333333333
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 6,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 6,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-20-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.933911159263272,
+          "interval": [
+            0.9165714285714286,
+            0.9504224056209223
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 1.0,
+        "worst_tenth": 0.7977777777777778,
+        "worst": 0.6666666666666666
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-3-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.8666666666666667,
+          "interval": [
+            0.7297297297297297,
+            0.9696969696969697
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 26,
+        "median": 1.0,
+        "worst_tenth": 0.25,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-3-length_dependent",
+      "scenario": "length_dependent",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7777777777777778,
+          "interval": [
+            0.6710484676882078,
+            0.875
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.5,
+          "interval": [
+            0.0,
+            1.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0001,
+          "interval": [
+            0.0,
+            0.00025
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 2.1008576302601463,
+          "worst_tenth": 3.778559438883171,
+          "worst": 4.197984891038927
+        },
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 51,
+        "median": 1.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 1,
+        "denominator": 2,
+        "estimate": 0.5,
+        "interval": null,
+        "units": 2,
+        "median": 0.5,
+        "worst_tenth": 0.1,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-3-lognormal",
+      "scenario": "lognormal",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.8048780487804879,
+          "interval": [
+            0.675,
+            0.9210526315789473
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 35,
+        "median": 1.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-3-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.88,
+          "interval": [
+            0.7755102040816326,
+            0.9607843137254902
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 38,
+        "median": 1.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "carolina-3-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.9,
+          "interval": [
+            0.7272727272727273,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 9,
+        "median": 1.0,
+        "worst_tenth": 0.9,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "carolina-40-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 3,
+        "false_family_rate": 0.03,
+        "false_family_interval": [
+          0.010254524024038925,
+          0.0845193642905276
+        ],
+        "covered": {
+          "estimate": 0.8559405940594059,
+          "interval": [
+            0.8388407742036355,
+            0.8725255698866272
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 11,
+        "mean_false_keys": 0.03,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.875,
+        "worst_tenth": 0.7407407407407407,
+        "worst": 0.5862068965517241
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-40-length_dependent",
+      "scenario": "length_dependent",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.8391472868217055,
+          "interval": [
+            0.8273658560825669,
+            0.8514432014146843
+          ]
+        },
+        "true_positive": {
+          "estimate": 5e-05,
+          "interval": [
+            0.0,
+            0.00015
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 17,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8412298387096775,
+        "worst_tenth": 0.7656774916013438,
+        "worst": 0.7027027027027027
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "carolina-40-lognormal",
+      "scenario": "lognormal",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.8996975806451613,
+          "interval": [
+            0.8871715610510046,
+            0.9124815368524816
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9047619047619048,
+        "worst_tenth": 0.8207671957671957,
+        "worst": 0.7333333333333333
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-40-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.8908177249885793,
+          "interval": [
+            0.8764350703327943,
+            0.9051724137931034
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 6,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9045454545454545,
+        "worst_tenth": 0.8085714285714286,
+        "worst": 0.7
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-40-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.9410952600092038,
+          "interval": [
+            0.9315062358520081,
+            0.9505239646176848
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9444444444444444,
+        "worst_tenth": 0.8821176470588236,
+        "worst": 0.7894736842105263
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-5-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.8048780487804879,
+          "interval": [
+            0.7142857142857143,
+            0.8873239436619719
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 52,
+        "median": 1.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-5-length_dependent",
+      "scenario": "length_dependent",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7986577181208053,
+          "interval": [
+            0.7248322147651006,
+            0.8636363636363636
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.5,
+          "interval": [
+            0.0,
+            1.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0002,
+          "interval": [
+            5e-05,
+            0.0004
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.25,
+          "interval": [
+            0.0,
+            1.0
+          ]
+        },
+        "exaggeration": {
+          "median": 1.7433180685107739,
+          "worst_tenth": 3.5674843718358655,
+          "worst": 4.314239120849513
+        },
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 76,
+        "median": 1.0,
+        "worst_tenth": 0.125,
+        "worst": 0.0
+      },
+      "wrong_direction": 1,
+      "selected_coverage": {
+        "numerator": 2,
+        "denominator": 4,
+        "estimate": 0.5,
+        "interval": null,
+        "units": 4,
+        "median": 0.5,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-5-lognormal",
+      "scenario": "lognormal",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.8367346938775511,
+          "interval": [
+            0.7763157894736842,
+            0.8920464764551995
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 75,
+        "median": 1.0,
+        "worst_tenth": 0.20000000000000018,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-5-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.7857142857142857,
+          "interval": [
+            0.711864406779661,
+            0.8551848560255954
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 65,
+        "median": 1.0,
+        "worst_tenth": 0.44000000000000006,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "carolina-5-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.9705882352941176,
+          "interval": [
+            0.9368421052631579,
+            1.0
+          ]
+        },
+        "selected_covered": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 66,
+        "median": 1.0,
+        "worst_tenth": 1.0,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 1,
+        "denominator": 1,
+        "estimate": 1.0,
+        "interval": null,
+        "units": 1,
+        "median": 1.0,
+        "worst_tenth": 1.0,
+        "worst": 1.0
+      }
+    },
+    {
+      "cell": "machado-10-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.8065902578796562,
+          "interval": [
+            0.7859531375745445,
+            0.8277949790096943
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 9,
+        "mean_false_keys": 0.05,
+        "maximum_false_keys": 2
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 2.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8129370629370629,
+        "worst_tenth": 0.6836466165413534,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-10-length_dependent",
+      "scenario": "length_dependent",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7926143311323062,
+          "interval": [
+            0.7665304474916328,
+            0.8182711198428291
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0001,
+          "interval": [
+            0.0,
+            0.00025
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 2.3396024539023728,
+          "worst_tenth": 3.06906310895823,
+          "worst": 3.251428272722194
+        },
+        "withheld": 21,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8317610062893082,
+        "worst_tenth": 0.6707762557077626,
+        "worst": 0.4492753623188406
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-10-lognormal",
+      "scenario": "lognormal",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.8064918851435705,
+          "interval": [
+            0.7845167679415289,
+            0.828368607032934
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 19,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8366666666666667,
+        "worst_tenth": 0.6912587412587412,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-10-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.8297968397291197,
+          "interval": [
+            0.8108237437132497,
+            0.8495104546704592
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 8,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8461538461538461,
+        "worst_tenth": 0.6992307692307692,
+        "worst": 0.5
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-10-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 10,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 6,
+        "false_family_rate": 0.06,
+        "false_family_interval": [
+          0.027786123963188192,
+          0.1247681544589592
+        ],
+        "covered": {
+          "estimate": 0.8944526264113893,
+          "interval": [
+            0.8805676208613457,
+            0.9077334102652951
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 10,
+        "mean_false_keys": 0.06,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9124040920716112,
+        "worst_tenth": 0.7989473684210526,
+        "worst": 0.625
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-20-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.8468841285296982,
+          "interval": [
+            0.8321661560633927,
+            0.8615758765588288
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 11,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8571428571428571,
+        "worst_tenth": 0.754245283018868,
+        "worst": 0.64
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-20-length_dependent",
+      "scenario": "length_dependent",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.8502336448598131,
+          "interval": [
+            0.8360150492897958,
+            0.8645224001110101
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.25,
+          "interval": [
+            0.0,
+            1.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0003,
+          "interval": [
+            5e-05,
+            0.0006
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 2.5452433295292565,
+          "worst_tenth": 4.711919576843057,
+          "worst": 5.026596326642123
+        },
+        "withheld": 72,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8582589285714286,
+        "worst_tenth": 0.7631235296941764,
+        "worst": 0.6428571428571429
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 1,
+        "denominator": 4,
+        "estimate": 0.25,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-20-lognormal",
+      "scenario": "lognormal",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.8385650224215246,
+          "interval": [
+            0.8197754995476597,
+            0.8567428133573484
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 5,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8585714285714285,
+        "worst_tenth": 0.7602543068088597,
+        "worst": 0.575
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-20-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.847453593526892,
+          "interval": [
+            0.8293433427992123,
+            0.8641573784416499
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 13,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8689931350114417,
+        "worst_tenth": 0.7709647495361781,
+        "worst": 0.5925925925925926
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-20-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 20,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.89380332285586,
+          "interval": [
+            0.8792180394820854,
+            0.9072269213570235
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 7,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.9033613445378151,
+        "worst_tenth": 0.8212529274004684,
+        "worst": 0.6666666666666666
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-3-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 4,
+        "false_family_rate": 0.04,
+        "false_family_interval": [
+          0.01566330399154762,
+          0.0983707143588792
+        ],
+        "covered": {
+          "estimate": 0.6925133689839572,
+          "interval": [
+            0.6415094339622641,
+            0.7419354838709677
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.04,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 88,
+        "median": 0.75,
+        "worst_tenth": 0.3190476190476191,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-3-length_dependent",
+      "scenario": "length_dependent",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7103448275862069,
+          "interval": [
+            0.6617320307300887,
+            0.7622793809784534
+          ]
+        },
+        "selected_covered": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "true_positive": {
+          "estimate": 5e-05,
+          "interval": [
+            0.0,
+            0.00015
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 0.23551150206077587,
+          "worst_tenth": 0.23551150206077587,
+          "worst": 0.23551150206077587
+        },
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 86,
+        "median": 0.75,
+        "worst_tenth": 0.4392857142857143,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 1,
+        "denominator": 1,
+        "estimate": 1.0,
+        "interval": null,
+        "units": 1,
+        "median": 1.0,
+        "worst_tenth": 1.0,
+        "worst": 1.0
+      }
+    },
+    {
+      "cell": "machado-3-lognormal",
+      "scenario": "lognormal",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.713302752293578,
+          "interval": [
+            0.6659240247955075,
+            0.7583333333333333
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 95,
+        "median": 0.75,
+        "worst_tenth": 0.4,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "machado-3-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 1,
+        "false_family_rate": 0.01,
+        "false_family_interval": [
+          0.0017674320641406505,
+          0.054486196178705315
+        ],
+        "covered": {
+          "estimate": 0.7310704960835509,
+          "interval": [
+            0.6744864601289773,
+            0.7848484848484848
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.01,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 96,
+        "median": 0.8,
+        "worst_tenth": 0.25,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 1,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 1,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-3-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 3,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.971830985915493,
+          "interval": [
+            0.9294117647058824,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 54,
+        "median": 1.0,
+        "worst_tenth": 1.0,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": null
+    },
+    {
+      "cell": "machado-40-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 5,
+        "false_family_rate": 0.05,
+        "false_family_interval": [
+          0.02154367915436796,
+          0.11175046923191913
+        ],
+        "covered": {
+          "estimate": 0.8715698393077874,
+          "interval": [
+            0.8621532792165958,
+            0.8807536619280085
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 21,
+        "mean_false_keys": 0.05,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8743932038834952,
+        "worst_tenth": 0.7978610675039247,
+        "worst": 0.7317073170731707
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 4,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-40-length_dependent",
+      "scenario": "length_dependent",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.8538121398901246,
+          "interval": [
+            0.842251247371915,
+            0.865554455126127
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.16666666666666666,
+          "interval": [
+            0.0,
+            0.3333333333333333
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.00045,
+          "interval": [
+            5e-05,
+            0.001
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 1.7629404023787605,
+          "worst_tenth": 3.7529157453487665,
+          "worst": 4.364378023238263
+        },
+        "withheld": 22,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8719464584495259,
+        "worst_tenth": 0.78018522358145,
+        "worst": 0.6704545454545454
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 1,
+        "denominator": 6,
+        "estimate": 0.16666666666666666,
+        "interval": null,
+        "units": 4,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-40-lognormal",
+      "scenario": "lognormal",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.8785885167464115,
+          "interval": [
+            0.8685945810773607,
+            0.8883615890270398
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 3,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8832054560954816,
+        "worst_tenth": 0.8143333333333334,
+        "worst": 0.7378640776699029
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-40-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.8865746549560853,
+          "interval": [
+            0.8784182743567651,
+            0.8946972872864516
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 12,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8947368421052632,
+        "worst_tenth": 0.8347094801223242,
+        "worst": 0.7529411764705882
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-40-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 40,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.9216539717083787,
+          "interval": [
+            0.9149771519223979,
+            0.9283128978173463
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 5,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.926605504587156,
+        "worst_tenth": 0.8830597014925373,
+        "worst": 0.8108108108108109
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-5-different_dispersion",
+      "scenario": "different_dispersion",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 3,
+        "false_family_rate": 0.03,
+        "false_family_interval": [
+          0.010254524024038925,
+          0.0845193642905276
+        ],
+        "covered": {
+          "estimate": 0.7382690302398331,
+          "interval": [
+            0.6960345659417708,
+            0.7792964542072951
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.03,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 99,
+        "median": 0.8,
+        "worst_tenth": 0.49333333333333335,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 3,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 3,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-5-length_dependent",
+      "scenario": "length_dependent",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 0,
+        "false_family_rate": 0.0,
+        "false_family_interval": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "covered": {
+          "estimate": 0.7429378531073446,
+          "interval": [
+            0.7139405162237086,
+            0.7731737993965058
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.25,
+          "interval": [
+            0.0,
+            0.5
+          ]
+        },
+        "true_positive": {
+          "estimate": 0.0002,
+          "interval": [
+            0.0,
+            0.0005
+          ]
+        },
+        "false": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "wrong_direction": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "exaggeration": {
+          "median": 1.719624034758787,
+          "worst_tenth": 3.1654180869848068,
+          "worst": 3.388710376393979
+        },
+        "withheld": 2,
+        "mean_false_keys": 0.0,
+        "maximum_false_keys": 0
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      },
+      "coverage_distribution": {
+        "units": 99,
+        "median": 0.7777777777777778,
+        "worst_tenth": 0.5736070381231672,
+        "worst": 0.3333333333333333
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 1,
+        "denominator": 4,
+        "estimate": 0.25,
+        "interval": null,
+        "units": 2,
+        "median": 0.25,
+        "worst_tenth": 0.05,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-5-lognormal",
+      "scenario": "lognormal",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 2,
+        "false_family_rate": 0.02,
+        "false_family_interval": [
+          0.00550196755016235,
+          0.07001179072854388
+        ],
+        "covered": {
+          "estimate": 0.7732793522267206,
+          "interval": [
+            0.7375103120432783,
+            0.8081117892054203
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 0,
+        "mean_false_keys": 0.02,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 100,
+        "median": 0.8090909090909091,
+        "worst_tenth": 0.5821428571428572,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 2,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 2,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-5-negative_binomial",
+      "scenario": "negative_binomial",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 5,
+        "false_family_rate": 0.05,
+        "false_family_interval": [
+          0.02154367915436796,
+          0.11175046923191913
+        ],
+        "covered": {
+          "estimate": 0.7477567298105683,
+          "interval": [
+            0.7107141963391964,
+            0.7831959223243302
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 1,
+        "mean_false_keys": 0.05,
+        "maximum_false_keys": 1
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 1.0
+      },
+      "coverage_distribution": {
+        "units": 99,
+        "median": 0.8,
+        "worst_tenth": 0.5911111111111111,
+        "worst": 0.14285714285714285
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 5,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 5,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    },
+    {
+      "cell": "machado-5-zero_inflated",
+      "scenario": "zero_inflated",
+      "size": 5,
+      "attempts": 100,
+      "invalid": 0,
+      "summary": {
+        "draws": 100,
+        "false_families": 7,
+        "false_family_rate": 0.07,
+        "false_family_interval": [
+          0.03431926106727268,
+          0.137495147390735
+        ],
+        "covered": {
+          "estimate": 0.8972868217054264,
+          "interval": [
+            0.8719509324330531,
+            0.9221789883268483
+          ]
+        },
+        "selected_covered": {
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ]
+        },
+        "false": {
+          "estimate": 1.0,
+          "interval": [
+            1.0,
+            1.0
+          ]
+        },
+        "exaggeration": null,
+        "withheld": 4,
+        "mean_false_keys": 0.09,
+        "maximum_false_keys": 3
+      },
+      "false_counts": {
+        "units": 100,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 3.0
+      },
+      "coverage_distribution": {
+        "units": 98,
+        "median": 1.0,
+        "worst_tenth": 0.75,
+        "worst": 0.0
+      },
+      "wrong_direction": 0,
+      "selected_coverage": {
+        "numerator": 0,
+        "denominator": 5,
+        "estimate": 0.0,
+        "interval": null,
+        "units": 5,
+        "median": 0.0,
+        "worst_tenth": 0.0,
+        "worst": 0.0
+      }
+    }
+  ]
+}

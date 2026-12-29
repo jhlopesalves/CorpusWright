@@ -115,3 +115,35 @@ test("the published folder is what these pages build", () => {
     assert.ok(readFileSync(join(published, file)).equals(readFileSync(join(expected, file))), `docs/${file} is out of date. ${advice}`);
   }
 });
+
+test("Methods distinguishes sample-length control and the independent-placement bound",()=>{
+  const methods=readFileSync(new URL("pages/methods.html",import.meta.url),"utf8");
+  assert.match(methods,/type-token ratio[\s\S]*?tends to fall as a text grows/);
+  assert.match(methods,/Every sequence has the same length[\s\S]*?overlap[\s\S]*?precision/);
+  assert.match(methods,/upper bound[\s\S]*?shortest text can contain every occurrence/);
+  assert.match(methods,/independent placement with replacement/);
+});
+
+test("validation measurements are read from their benchmark records", () => {
+  const html = pages.get("concepts/validation.html");
+  const matches = [...html.matchAll(/<span data-result="([^"]+)" data-format="([^"]+)">([^<]+)<\/span>/g)];
+  assert.ok(matches.length > 100, "Validation must contain the measured results");
+  const cache = new Map();
+  for (const [, raw, format, actual] of matches) {
+    const [file, ...path] = JSON.parse(raw.replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+    if (!cache.has(file)) cache.set(file, JSON.parse(readFileSync(new URL("../benchmark/results/" + file, import.meta.url), "utf8")));
+    const value = path.reduce((o, k) => o[k], cache.get(file));
+    assert.ok(Number.isFinite(value), raw);
+    const expected = format === "percent" ? (100 * value).toFixed(1) + "%" : format === "percent2" ? (100 * value).toFixed(2) + "%" : format === "decimal" ? value.toFixed(3) : value.toLocaleString("en-GB");
+    assert.equal(actual, expected, raw);
+    assert.doesNotMatch(file, /(?:K[1-9]|X1|test-candidates|interval-candidates)/, "Unapproved comparisons must remain out of this draft");
+  }
+  assert.match(html, /<section id="validation-key"/);
+  const sealed = JSON.parse(readFileSync(new URL("../benchmark/results/part-c/sealed-test.json", import.meta.url), "utf8"));
+  assert.equal(sealed.totals.cells, 44);
+  assert.equal(sealed.totals.real_comparisons, 242);
+  assert.equal(sealed.totals.exact_match, 0);
+  assert.equal(sealed.size_decisions.filter((r) => !r.unequal && !r.any_null_failure && !r.power_withdrawal && r.expected === 3).length, 4);
+  assert.equal(sealed.size_decisions.filter((r) => r.unequal && (r.any_null_failure || r.power_withdrawal)).length, 4);
+  assert.equal((html.match(/Words with few occurrences are seldom marked, even when the difference is large\./g) ?? []).length, 1);
+});
