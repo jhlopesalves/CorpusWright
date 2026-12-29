@@ -29,7 +29,7 @@ import { choice, escape, plural } from "./view";
 
 type Rule = typeof groups[number][1][number];
 export const rules: Rule[] = groups.flatMap<Rule>(group => group[1]);
-const hidden = {
+export const hidden = {
   remove_pdf_page_labels: "PDF page labels", remove_pdf_symbol_heavy_artifacts: "PDF symbols",
   remove_repeated_pdf_headers_footers: "Repeated PDF headers and footers",
 } as const;

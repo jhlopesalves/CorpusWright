@@ -37,6 +37,7 @@ const expectedModules = [
   "features/ngrams.css",
   "features/sources-and-preview.css",
   "features/settings.css",
+  "features/result-export.css",
   "foundations/figure-palettes.css",
 ];
 

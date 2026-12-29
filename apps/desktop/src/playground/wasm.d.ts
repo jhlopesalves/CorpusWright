@@ -1,4 +1,5 @@
 declare module "virtual:corpuswright-wasm" {
+  export function write_result_file(request: string, format: string): Uint8Array;
 export default function init(): Promise<unknown>;
 export class BrowserWorkspace {
   constructor(language: string);

@@ -81,6 +81,21 @@ impl ResultFile {
     }
 }
 
+/// Document, workbook or CSV archive. The same writer is used on every platform.
+pub fn write_result(file: &ResultFile, format: &str) -> Result<Vec<u8>, String> {
+    match format {
+        "docx" => docx(file),
+        "xlsx" => xlsx(file),
+        "csv" => csv(file),
+        "zip" => csv_archive(file),
+        "record" => {
+            file.validate()?;
+            Ok(file.record_text().into_bytes())
+        }
+        _ => Err("Unknown result file format.".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

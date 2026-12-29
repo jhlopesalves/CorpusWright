@@ -21,3 +21,21 @@ export { getVersion } from "@tauri-apps/api/app";
 export { openUrl } from "@tauri-apps/plugin-opener";
 
 export const projectHost: ProjectHost | null = null;
+
+export async function saveAnalysisResult(file: import("../features/result-export/types").ResultFile,
+  format: import("../features/result-export/types").ExportFormat, signal: AbortSignal): Promise<boolean> {
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const path = await save({ defaultPath: file.name + "." + format, filters: [{ name: format.toUpperCase(), extensions: [format] }] });
+  if (!path || signal.aborted) return false;
+  const result = await invoke<ArrayBuffer>("make_result_file_command", { file, format });
+  signal.throwIfAborted();
+  const bytes = Array.from(new Uint8Array(result));
+  const record = format === "csv" ? await invoke<ArrayBuffer>("make_result_file_command", {file,format:"record"}) : null;
+  signal.throwIfAborted();
+  await invoke("save_result_bytes_command", { path, bytes });
+  if (record) {
+    const recordPath = path.replace(/\.csv$/i, "") + "-record.txt";
+    await invoke("save_result_bytes_command", { path: recordPath, bytes: Array.from(new Uint8Array(record)) });
+  }
+  return true;
+}

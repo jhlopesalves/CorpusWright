@@ -1245,6 +1245,16 @@ impl BrowserWorkspace {
     }
 }
 
+/// Export an already computed analysis result without accessing a project.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn write_result_file(request: &str, format: &str) -> Result<Vec<u8>, JsValue> {
+    let file =
+        serde_json::from_str(request).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    corpuswright_core::result_export::write_result(&file, format)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

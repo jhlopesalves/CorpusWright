@@ -1,4 +1,5 @@
 declare module "virtual:corpuswright-wasm" {
+  export function write_result_file(request: string, format: string): Uint8Array;
   /** A file of which the engine reads the parts that it needs. */
   export interface FileBytes {
     readonly size: number;

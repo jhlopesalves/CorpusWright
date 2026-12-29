@@ -78,3 +78,13 @@ export async function openUrl(address: string): Promise<void> {
 }
 
 export const projectHost: ProjectHost = createBrowserProjectHost();
+
+export async function saveAnalysisResult(file: import("../features/result-export/types").ResultFile,
+  format: import("../features/result-export/types").ExportFormat, signal: AbortSignal): Promise<boolean> {
+  const { webResult } = await import("../features/result-export/web-writer");
+  const actual = format === "csv" ? "zip" : format;
+  const bytes = await webResult(file, actual, signal);
+  signal.throwIfAborted();
+  download(bytes, file.name + "." + actual, "application/octet-stream");
+  return true;
+}

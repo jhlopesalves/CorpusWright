@@ -62,3 +62,20 @@ export async function openUrl(address: string): Promise<void> {
   const url = new URL(address, location.href);
   if (url.protocol === "https:" || url.protocol === "http:") window.open(url.href,"_blank","noopener,noreferrer");
 }
+
+export async function saveAnalysisResult(file: import("../features/result-export/types").ResultFile,
+  format: import("../features/result-export/types").ExportFormat, signal: AbortSignal): Promise<boolean> {
+  const { webResult } = await import("../features/result-export/web-writer");
+  const actual = format === "csv" ? "zip" : format;
+  const bytes = await webResult(file, actual, signal);
+  signal.throwIfAborted();
+  const target = window.parent as Window & typeof globalThis;
+  const url = target.URL.createObjectURL(new target.Blob([bytes], { type: "application/octet-stream" }));
+  const anchor = target.document.createElement("a");
+  anchor.href = url;
+  anchor.download = file.name + "." + actual;
+  target.document.body.append(anchor);
+  anchor.click();
+  target.setTimeout(() => { anchor.remove(); target.URL.revokeObjectURL(url); }, 60_000);
+  return true;
+}
