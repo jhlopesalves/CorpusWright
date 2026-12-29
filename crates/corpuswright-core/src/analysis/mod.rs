@@ -94,13 +94,14 @@ pub use frequency::{
     AnnotatedFrequencyMode, AnnotatedFrequencyQuery, AnnotatedFrequencyResult, FrequencyGroupMode,
     FrequencyMatchMode, FrequencyNotice, FrequencyNoticeKind, FrequencyPage, FrequencyQuery,
     FrequencySortKey, FrequencyTermItem, FrequencyTokenClass, LexFrequencyRow, PosFrequencyRow,
-    SortDirection, query_annotated_frequency, query_frequency_list,
+    SortDirection, export_annotated_frequency, export_frequency_list, query_annotated_frequency,
+    query_frequency_list,
 };
 
 pub use group_frequency::{
     AnnotatedGroupFrequencyQuery, AnnotatedGroupFrequencyResult, GroupFrequencyQuery,
-    GroupFrequencyResult, GroupFrequencyRow, query_annotated_group_frequencies,
-    query_group_frequencies,
+    GroupFrequencyResult, GroupFrequencyRow, export_annotated_group_frequencies,
+    export_group_frequencies, query_annotated_group_frequencies, query_group_frequencies,
 };
 pub use ngrams::{
     DEFAULT_MAX_SEQUENCE_CACHE_BYTES, LemmaFamilyIndex, MAX_NGRAMS_GAP_WORDS, MAX_NGRAMS_QUERIES,

@@ -11,10 +11,8 @@ describe("runtime-generated synthetic corpus workflow", () => {
       await expect(button).toBeDisabled();
       await expect(button).toHaveAttribute("aria-disabled", "true");
     }
-    for (const button of await $$(".frame-view-planned")) {
-      await expect(button).toBeDisplayed();
-      await expect(button).toBeDisabled();
-    }
+    await expect($("#result-export-button")).toBeDisplayed();
+    await expect($("#result-export-button")).toBeDisabled();
 
     const trigger = await $("#app-menu-button");
     await browser.execute((element: HTMLElement) => element.focus(), trigger);

@@ -1,3 +1,4 @@
+import { initResultExport } from "../../result-export/panel";
 /**
  * Composes the views of an analysis and the analytical feature cards.
  *
@@ -373,6 +374,10 @@ function handleSearchKeys(event: KeyboardEvent): void {
 }
 
 export function initWorkbenches(): void {
+  initResultExport({
+    source:()=>state.activeView==="words"?wordsScreen?.exportSource()??null:null,
+    context:()=>state.activeProject&&state.analysisCorpus&&state.analysisConfig&&!analysisBuildState().building?{name:state.activeProject.name,overview:state.analysisCorpus,config:state.analysisConfig}:null,
+  });
   window.addEventListener("corpuswright:project-sources-updated", () => {
     refreshAnalyseWorkbench();
   });

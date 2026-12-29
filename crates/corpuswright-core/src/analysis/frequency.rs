@@ -877,6 +877,24 @@ pub fn query_annotated_frequency(
     query: &AnnotatedFrequencyQuery,
     cache: AnnotationCacheAvailability,
 ) -> AnnotatedFrequencyResult {
+    annotated_frequency(corpus, query, cache, MAX_QUERY_WINDOW)
+}
+
+/// Result exports use the same calculation, without paging through it repeatedly.
+pub fn export_annotated_frequency(
+    corpus: &AnalysisCorpus,
+    query: &AnnotatedFrequencyQuery,
+    cache: AnnotationCacheAvailability,
+) -> AnnotatedFrequencyResult {
+    annotated_frequency(corpus, query, cache, usize::MAX)
+}
+
+fn annotated_frequency(
+    corpus: &AnalysisCorpus,
+    query: &AnnotatedFrequencyQuery,
+    cache: AnnotationCacheAvailability,
+    maximum: usize,
+) -> AnnotatedFrequencyResult {
     let (selected, selected_document_count) = selected_document_mask(corpus, &query.selection);
     let total_tokens = corpus
         .documents
@@ -887,7 +905,7 @@ pub fn query_annotated_frequency(
     let limit = if query.limit == 0 {
         MAX_QUERY_WINDOW
     } else {
-        query.limit.min(MAX_QUERY_WINDOW)
+        query.limit.min(maximum)
     };
 
     if cache.state != AnnotationCacheState::Ready
@@ -1014,6 +1032,19 @@ pub fn query_annotated_frequency(
 
 /// Filters, sorts, and pages a frequency list entirely in Rust.
 pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> FrequencyPage {
+    frequency_list(corpus, query, MAX_QUERY_WINDOW)
+}
+
+/// Result exports use exactly the same rows and order as the paged list.
+pub fn export_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> FrequencyPage {
+    frequency_list(corpus, query, usize::MAX)
+}
+
+fn frequency_list(
+    corpus: &AnalysisCorpus,
+    query: &FrequencyQuery,
+    maximum: usize,
+) -> FrequencyPage {
     let (selected, selected_document_count) = selected_document_mask(corpus, &query.selection);
     let scoped_total_tokens = corpus
         .documents
@@ -1031,7 +1062,7 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
                     total_terms: 0,
                     scoped_total_types: 0,
                     offset: 0,
-                    limit: query.limit.min(MAX_QUERY_WINDOW),
+                    limit: query.limit.min(maximum),
                     items: Vec::new(),
                     selected_document_count,
                     total_document_count: corpus.documents.len(),
@@ -1138,7 +1169,7 @@ pub fn query_frequency_list(corpus: &AnalysisCorpus, query: &FrequencyQuery) -> 
         }
     });
     let total_terms = items.len();
-    let limit = query.limit.min(MAX_QUERY_WINDOW);
+    let limit = query.limit.min(maximum);
     let offset = query.offset.min(total_terms);
     let items = items.into_iter().skip(offset).take(limit).collect();
 

@@ -415,17 +415,20 @@ export function queryDocumentGroups(cleaningConfig: CleaningConfig): Promise<Doc
 export function queryGroupFrequencies(
   query: GroupFrequencyQuery,
   cleaningConfig: CleaningConfig,
+  exportRows = false,
 ): Promise<GroupFrequencyResult> {
-  return invoke<GroupFrequencyResult>("query_group_frequencies_command", { query, cleaningConfig });
+  return invoke<GroupFrequencyResult>("query_group_frequencies_command", { query, cleaningConfig, ...(exportRows?{exportRows}: {}) });
 }
 
 export function queryAnnotatedGroupFrequencies(
   query: AnnotatedGroupFrequencyQuery,
   cleaningConfig: CleaningConfig,
+  exportRows = false,
 ): Promise<AnnotatedGroupFrequencyResult> {
   return invoke<AnnotatedGroupFrequencyResult>("query_annotated_group_frequencies_command", {
     query,
     cleaningConfig,
+    ...(exportRows?{exportRows}: {}),
   });
 }
 
@@ -466,19 +469,22 @@ export function queryOverviewDistributionEvidence(
 export function queryFrequencyList(
   query: FrequencyQuery,
   cleaningConfig: CleaningConfig,
+  exportRows = false,
 ): Promise<FrequencyPage> {
-  return invoke<FrequencyPage>("query_frequency_list_command", { query, cleaningConfig });
+  return invoke<FrequencyPage>("query_frequency_list_command", { query, cleaningConfig, ...(exportRows?{exportRows}: {}) });
 }
 
 export function queryAnnotatedFrequency(
   query: AnnotatedFrequencyQuery,
   corpusVersion: number,
   cleaningConfig: CleaningConfig,
+  exportRows = false,
 ): Promise<AnnotatedFrequencyResult> {
   return invoke<AnnotatedFrequencyResult>("query_annotated_frequency_command", {
     query,
     corpusVersion,
     cleaningConfig,
+    ...(exportRows?{exportRows}: {}),
   });
 }
 

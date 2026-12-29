@@ -1,3 +1,4 @@
+import { wordsExport } from "../../result-export/words";
 /**
  * One of the four lists of Words: its table, its order, and the row that is open.
  *
@@ -99,6 +100,12 @@ export class ListView {
       if (key) this.#orderBy(key);
     });
     this.#body.addEventListener("click", (event) => this.#click(event.target as Element));
+  }
+
+  exportSource() {
+    const summary=this.#summary;
+    if(summary.state!=="answered"||summary.totalRows===0||!this.#question||listKey(summary.question)!==this.#asked) return null;
+    return wordsExport(summary.question,summary.totalRows,this.#build,this.#subcorpora(),this.#per);
   }
 
   get summary(): ListSummary {
