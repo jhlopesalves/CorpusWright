@@ -34,5 +34,5 @@
 <rect class="ink" x="294.6" y="198.2" width="14.1" height="73.8"/>
 <rect class="ink" x="309.9" y="263.5" width="14.1" height="8.5"/>
 <line class="med" x1="272.4" x2="272.4" y1="24.0" y2="272.0"/>
-<text x="264.4" y="36.0" text-anchor="end" class="say halo">Median 0.69</text>
+<text x="264.4" y="48.0" text-anchor="end" class="say halo">Median 0.69</text>
 </svg>

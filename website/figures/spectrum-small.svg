@@ -895,5 +895,5 @@
 <circle class="dot" cx="74.0" cy="47.0" r="4.4"/>
 <text x="83.0" y="51.0" text-anchor="start" class="say halo">Once: 22,944 types</text>
 <circle class="dot" cx="89.1" cy="70.0" r="4.4"/>
-<text x="98.1" y="74.0" text-anchor="start" class="say halo">Twice: 7,982 types</text>
+<text x="98.1" y="82.0" text-anchor="start" class="say halo">Twice: 7,982 types</text>
 </svg>

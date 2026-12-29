@@ -363,7 +363,7 @@ def spectrum_fig(size):
         f.dot("dot", x(frequency), y(freq_counts[frequency]), 4.4)
         f.text(
             x(frequency) + 9,
-            y(freq_counts[frequency]) + 4,
+            y(freq_counts[frequency]) + (12 if frequency == 2 else 4),
             f"{label}: {fmt(freq_counts[frequency])} types",
             cl="say halo",
         )
@@ -413,8 +413,14 @@ def zipf_fig(size):
         f.dot("dot", xx, yy)
         right = name == "variation"
         f.text(
-            xx - 6 if right else xx + 5,
-            yy + 22,
+            xx - 6 if right else xx + (-1 if size == "small" and name == "use" else 5),
+            yy
+            + {
+                "the": 32 if size == "small" else 28,
+                "i": 30,
+                "use": 36 if size == "small" else 32,
+                "variation": 36,
+            }[name],
             name,
             "end" if right else "start",
             "word halo",
@@ -433,6 +439,24 @@ def growth_fig(size):
     )
     x = linear(0, N, 64, f.w - 18)
     y = linear(0, 66000, 272, 30)
+    wide = size == "wide"
+    # Reserve clear space around the direct labels. Only the subcorpus guides
+    # are interrupted; the measured curves and fitted line remain continuous.
+    labels = [
+        (
+            x(N * (0.39 if wide else 0.37)),
+            118.1,
+            "Mean of all orders" if wide else "All orders",
+            112 if wide else 64,
+        ),
+        (
+            x(N * (0.63 if wide else 0.57)) + (8 if wide else 32),
+            152.2 if wide else 182.5,
+            "Order of the files",
+            112,
+        ),
+        (x(N) - 6, y(fit) - (10 if wide else 12), f"Fitted: {fmt(fit)}", 96),
+    ]
     cumulative = 0
     folders = defaultdict(int)
     for name, words in full:
@@ -447,7 +471,19 @@ def growth_fig(size):
     }
     for i, (name, tokens) in enumerate(folders.items()):
         if i:
-            f.line("cut", x(cumulative), 30, x(cumulative), 272)
+            boundary = x(cumulative)
+            gaps = sorted(
+                (baseline - 18, baseline + 7)
+                for right, baseline, _, width in labels
+                if right - width <= boundary <= right + 3
+            )
+            top = 30
+            for start, stop in gaps:
+                if start > top:
+                    f.line("cut", boundary, top, boundary, start)
+                top = max(top, stop)
+            if top < 272:
+                f.line("cut", boundary, top, boundary, 272)
         if size == "wide":
             f.text(x(cumulative + tokens / 2), 264, names[name], "middle")
         cumulative += tokens
@@ -479,21 +515,8 @@ def growth_fig(size):
             ],
         ),
     )
-    f.text(
-        x(N * (0.39 if size == "wide" else 0.37)),
-        130.1,
-        "Mean of all orders" if size == "wide" else "All orders",
-        "end",
-        "say halo",
-    )
-    f.text(
-        x(N * (0.63 if size == "wide" else 0.57)),
-        138.2 if size == "wide" else 150.5,
-        "Order of the files",
-        "end",
-        "say halo",
-    )
-    f.text(x(N) - 6, y(fit) - 10, f"Fitted: {fmt(fit)}", "end", "say halo")
+    for right, baseline, label, _ in labels:
+        f.text(right, baseline, label, "end", "say halo")
     f.save()
 
 
@@ -518,16 +541,24 @@ def lorenz_fig(size):
     f.path("curve", mapped)
     p = curve[D - longest]
     f.dot("dot", x(p[0]), y(p[1]), 4.6)
+    if size == "wide":
+        f.text(
+            x(1),
+            y(p[1]) + 41,
+            f"{longest} longest texts: half of the tokens",
+            "end",
+            "say halo",
+        )
+    else:
+        # On the narrow plot the label fits below the curve on two lines.
+        f.text(x(1), y(p[1]) + 33.6, f"{longest} longest:", "end", "say halo")
+        f.text(x(1), y(p[1]) + 50.6, "half", "end", "say halo")
     f.text(
-        x(p[0]) - 8,
-        y(p[1]) + 5,
-        f"{longest} longest texts: half of the tokens"
-        if size == "wide"
-        else f"{longest} longest: half",
-        "end",
-        "say halo",
+        x(0.27) - (2 if size == "wide" else 12),
+        y(0.27) - (19 if size == "wide" else 31),
+        "Equal lengths",
+        "middle",
     )
-    f.text(x(0.27), y(0.27) - 7, "Equal lengths", "middle")
     f.save()
 
 
@@ -565,7 +596,7 @@ def mattr_fig(size):
         if c:
             f.rect("ink", x(a) + 0.6, y(c), x(b) - x(a) - 1.2, 272 - y(c))
     f.line("med", x(m), 24, x(m), 272)
-    f.text(x(m) - 8, 36, f"Median {m:.2f}", "end", "say halo")
+    f.text(x(m) - 8, 24 if size == "wide" else 48, f"Median {m:.2f}", "end", "say halo")
     f.save()
 
 
@@ -602,7 +633,13 @@ def ttr_fig(size):
     f.path("curve", pts(x, y, m))
     f.path("curve second", pts(x, y, t))
     f.text(x(bn), y(m[-1][1]) - 8, "MATTR", "end", "say")
-    f.text(x(bn), y(t[-1][1]) - 12, "Type-token ratio", "end", "say")
+    f.text(
+        x(bn),
+        y(t[-1][1]) - (12 if size == "wide" else 20),
+        "Type-token ratio",
+        "end",
+        "say",
+    )
     f.save()
 
 
@@ -714,7 +751,7 @@ def strips_fig(size):
                 f.text(x(p + tokens / 2), 228, names[group], "middle")
             if j == 1 and size != "wide":
                 f.line(
-                    "tick", x(p + tokens / 2), lower + 10, x(p + tokens / 2), lower + 15
+                    "tick", x(p + tokens / 2), lower + 2, x(p + tokens / 2), lower + 5
                 )
                 f.text(
                     f.w if group == "science" else x(p + tokens / 2),
@@ -829,14 +866,14 @@ def dp_fig(size):
     f.path("fit strong", pts(x, y, random))
     f.text(
         x(100) - 5,
-        y(dp_minimum(100, lens)) + 18,
+        y(dp_minimum(100, lens)) + 14,
         "Lowest possible DP" if size == "wide" else "Lowest",
         "end",
         "say halo",
     )
     f.text(
-        x(1000) + 5,
-        y(dp_expected(1000, lens)) + 25,
+        x(1000) + (11 if size == "wide" else 25),
+        y(dp_expected(1000, lens)) + (-1 if size == "wide" else 23),
         "Random placement" if size == "wide" else "Random",
         cl="say halo",
     )
@@ -848,8 +885,16 @@ def dp_fig(size):
         xx, yy = x(counts[w]), y(dispersion(w))
         f.dot("pick", xx, yy)
         f.text(
-            xx - 7 if w == "the" or (size == "wide" and w == "original") else xx + 7,
-            yy - 8 if w == "the" else yy + 10,
+            xx + 21
+            if size == "wide" and w == "original"
+            else xx - 7
+            if w == "the"
+            else xx + 7,
+            yy - 16
+            if size == "wide" and w == "original"
+            else yy - 8
+            if w == "the"
+            else yy + (14 if w == "particular" else 10),
             w,
             "end" if w == "the" or (size == "wide" and w == "original") else "start",
             "word halo",
