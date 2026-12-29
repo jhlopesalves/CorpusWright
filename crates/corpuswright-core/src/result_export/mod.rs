@@ -3,7 +3,10 @@ use serde::{Deserialize, Serialize};
 mod archive;
 pub use archive::csv_archive;
 mod csv;
+mod excel;
+mod xml;
 pub use csv::csv;
+pub use excel::{EXCEL_ROWS, xlsx};
 
 /// A cell preserves the type of the answer, including an absent estimate.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
