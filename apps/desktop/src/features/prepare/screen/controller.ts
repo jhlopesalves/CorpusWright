@@ -53,7 +53,6 @@ export function initPreparation() {
     return owner === session && owner.current;
   });
   function selectTab(next: string) {
-    if (next === "files" && inBrowser()) next = "texts";
     if (tab === "files" && next !== "files") files.close();
     tab = next;
     reader.extra = tab === "speakers" ? path => speakers.field(path, answered) : null;
@@ -208,7 +207,6 @@ export function initPreparation() {
     const counts = [files.size || texts.sources.length, texts.sources.length, passages.items.filter(item => item.kind !== "sentence_fragment").length,
       rules.filter(([key]) => config[key]).length + config.remove_patterns.length + config.removal_rules.length, speakers.count];
     root.querySelectorAll<HTMLElement>('.prep-tabs [role="tab"]').forEach((button, index) => {
-      button.hidden = inBrowser() && button.dataset.action === "tab:files";
       const active = button.dataset.action === "tab:" + tab;
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
@@ -801,7 +799,7 @@ export function initPreparation() {
   root.onkeydown = event => {
     const target = event.target as HTMLElement;
     if (target.getAttribute("role") === "tab") {
-      const tabs = [...target.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]')].filter(button => !button.hidden);
+      const tabs = [...target.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
       const index = tabs.indexOf(target as HTMLButtonElement);
       const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
         : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length

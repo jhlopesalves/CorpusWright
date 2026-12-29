@@ -321,6 +321,19 @@ export class FilesScreen {
     this.running = true; this.result = ""; this.error = ""; this.render();
     const paths = [...this.records.values()].filter(f => !f.source.file_intake?.set_aside).map(f => f.source.path);
     try {
+      if (inBrowser()) {
+        this.result = "Extracting text…"; this.render();
+        await requestSources(async () => {
+          const summary = await invoke<FileExtractionSummary>("extract_project_file_batches_command", {
+            rootPath: project.rootPath, cleaningConfig: effectiveCleaningConfig(),
+          });
+          if (state.activeProject !== project) return;
+          this.result = `Text extracted from ${plural(summary.extracted, "file")}.${summary.failures.length ? " " + plural(summary.failures.length, "file") + " failed." : ""}`;
+          this.error = summary.failures.join("\n");
+          await this.refreshCorpus();
+        });
+        return;
+      }
       await startExtraction(project, paths, effectiveCleaningConfig(), null, "Balanced", async () => {
         await this.refreshCorpus(); await this.reload();
       }, { total: this.count, run: async () => invoke<FileExtractionSummary>("extract_project_file_batches_command", {

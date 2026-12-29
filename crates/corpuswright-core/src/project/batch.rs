@@ -306,6 +306,79 @@ fn mark_file_extracted(
     Ok(())
 }
 
+/// A non-PDF reading tied to the source bytes that were read. The browser
+/// commits these readings together after work has completed.
+pub struct PortableFileReading {
+    id: String,
+    path: PathBuf,
+    digest: String,
+    reasons: Vec<String>,
+}
+
+pub fn read_portable_file(
+    item: &FileExtractionPlan,
+    config: &crate::CleaningConfig,
+    cache: &crate::sources::cache::ExtractionCache,
+) -> Result<PortableFileReading, String> {
+    if item.profile.is_some() || item.source.kind == ProjectSourceKind::Pdf {
+        return Err("PDF files are supported in the desktop application.".into());
+    }
+    let record = crate::corpus::load_files(vec![item.source.path.clone()])
+        .map_err(|e| format!("{e:?}"))?
+        .files
+        .into_iter()
+        .next()
+        .ok_or_else(|| "File could not be opened.".to_owned())?;
+    let (entry, digest) = cache
+        .get_or_extract_identified(&record, None, config)
+        .map_err(|e| e.to_string())?;
+    Ok(PortableFileReading {
+        id: item.source.id.clone(),
+        path: record.source_path,
+        digest,
+        reasons: extraction_reason_codes_for_warnings(&entry.warnings),
+    })
+}
+
+/// Publish only verified supported readings, and leave cancelled work untouched.
+pub fn complete_portable_file_readings(
+    root: &Path,
+    readings: Vec<PortableFileReading>,
+    mut summary: FileExtractionSummary,
+) -> Result<FileExtractionSummary, String> {
+    let mut manifest = load_project_source_manifest(root)?;
+    for reading in readings {
+        let outcome = (|| {
+            let source = manifest
+                .sources
+                .iter()
+                .find(|s| s.id == reading.id)
+                .ok_or_else(|| "File is no longer in the project.".to_owned())?;
+            if source.kind == ProjectSourceKind::Pdf
+                || source.path != reading.path
+                || !source
+                    .file_intake
+                    .as_ref()
+                    .is_some_and(|d| d.awaiting_extraction && !d.set_aside)
+            {
+                return Err("File selection changed.".into());
+            }
+            crate::sources::cache::verify_source(&reading.path, &reading.digest)?;
+            mark_file_extracted(&mut manifest, &reading.id, None, reading.reasons)
+        })();
+        match outcome {
+            Ok(()) => summary.extracted += 1,
+            Err(error) => summary
+                .failures
+                .push(format!("{}: {error}", reading.path.display())),
+        }
+    }
+    if summary.extracted > 0 {
+        save_project_source_manifest(root, &manifest)?;
+    }
+    Ok(summary)
+}
+
 pub fn extraction_reason_codes_for_warnings(warnings: &[String]) -> Vec<String> {
     let mut codes = Vec::new();
     for warning in warnings {

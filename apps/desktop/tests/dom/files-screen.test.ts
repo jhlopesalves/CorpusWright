@@ -215,6 +215,93 @@ it("omits timed-out pages from readings and navigation, without withholding the 
 });
 
 
+it("sets aside and restores the portable batch without invoking PDF or OCR commands", async () => {
+  document.documentElement.dataset.surface = "browser-app";
+  let records: FileBatchSource[] = (["txt", "html", "docx"] as const).map((kind, i) => ({
+    source: {
+      ...fixture(i, "digital1").source, kind, extension: kind,
+      file_name: `text-${i}.${kind}`, status: "processed",
+      file_intake: undefined,
+    },
+    recognition: null,
+  }));
+  invoke.mockImplementation(async (command, args) => {
+    if (command === "get_project_files_command") return records;
+    if (command === "project_file_extraction_count_command") return 0;
+    if (command === "set_project_files_aside_command") {
+      expect(args.ids).toEqual(["0", "1", "2"]);
+      records = records.map(f => ({ ...f, source: { ...f.source, file_intake: {
+        awaiting_extraction: false, set_aside: args.aside, accepted_profile: null, suspended_exclusion: null,
+      } } }));
+      return null;
+    }
+    throw Error(command);
+  });
+  const refresh = vi.fn(async () => {});
+  const files = new FilesScreen(el("#prep-files-pane"), el(".prep-file-strip"), vi.fn(), refresh);
+  try {
+    await files.open("/project");
+    expect(el(".files-list").textContent).toContain("text-0.txt");
+    expect(el(".files-list").textContent).toContain("text-1.html");
+    expect(el(".files-list").textContent).toContain("text-2.docx");
+    expect(files.status).toContain("3 of 3 files ready.");
+    expect(document.querySelector('[data-action="view:trial"]')).toBeNull();
+    expect(document.querySelector('[data-action="accept"]')).toBeNull();
+    expect(document.querySelector('[data-field^="move:"]')).toBeNull();
+    el<HTMLButtonElement>('[data-action="aside"]').click();
+    await vi.waitFor(() => expect(files.status).toContain("0 of 3 files ready."));
+    await vi.waitFor(() => expect(el<HTMLButtonElement>('[data-action="restore"]').disabled).toBe(false));
+    el<HTMLButtonElement>('[data-action="restore"]').click();
+    await vi.waitFor(() => expect(files.status).toContain("3 of 3 files ready."));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+      "get_project_files_command", "project_file_extraction_count_command",
+      "set_project_files_aside_command", "get_project_files_command", "project_file_extraction_count_command",
+      "set_project_files_aside_command", "get_project_files_command", "project_file_extraction_count_command",
+    ]);
+  } finally {
+    files.close();
+    delete document.documentElement.dataset.surface;
+  }
+});
+
+
+it("extracts pending portable text without invoking the PDF reader", async () => {
+  document.documentElement.dataset.surface = "browser-app";
+  let record: FileBatchSource = {
+    source: { ...fixture(0, "digital1").source, kind: "txt", extension: "txt", file_name: "text.txt" },
+    recognition: null,
+  };
+  invoke.mockImplementation(async (command) => {
+    if (command === "get_project_files_command") return [record];
+    if (command === "project_file_extraction_count_command") return Number(record.source.file_intake?.awaiting_extraction);
+    if (command === "extract_project_file_batches_command") {
+      record = { ...record, source: { ...record.source, status: "text_extracted",
+        file_intake: { ...record.source.file_intake!, awaiting_extraction: false } } };
+      return { extracted: 1, failures: [] };
+    }
+    throw Error(command);
+  });
+  const refresh = vi.fn(async () => {});
+  const files = new FilesScreen(el("#prep-files-pane"), el(".prep-file-strip"), vi.fn(), refresh);
+  try {
+    await files.open("/project");
+    expect(files.extractionCount).toBe(1);
+    await files.extract();
+    expect(files.extractionCount).toBe(0);
+    expect(files.detail).toBe("Text extracted from 1 file.");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+      "get_project_files_command", "project_file_extraction_count_command",
+      "extract_project_file_batches_command", "get_project_files_command",
+      "project_file_extraction_count_command",
+    ]);
+  } finally {
+    files.close();
+    delete document.documentElement.dataset.surface;
+  }
+});
+
 it("uses compact row geometry for plain files and reaches the last file without changing the count", async () => {
   const records: FileBatchSource[] = Array.from({ length: 2000 }, (_, i) => {
     const kind = (["txt", "html", "docx"] as const)[i % 3];

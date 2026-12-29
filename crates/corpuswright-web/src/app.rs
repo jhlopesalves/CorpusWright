@@ -111,6 +111,11 @@ impl ProgressBoard {
 /// What work leaves when it ends. Until then nothing of the workspace has changed.
 enum Finished {
     Answer(Value),
+    Files {
+        root: PathBuf,
+        readings: Vec<corpuswright_core::project::batch::PortableFileReading>,
+        summary: corpuswright_core::project::batch::FileExtractionSummary,
+    },
     Analysis(Box<BuiltAnalysis>),
     Archive {
         bytes: Vec<u8>,
@@ -255,6 +260,7 @@ impl AppWorkspace {
             "scan_repeated_passages_command" => Some(self.scan_work(args)?),
             "export_corpus_command" => Some(self.export_work(args)?),
             "write_project_file_command" => Some(self.project_file_work(args)?),
+            "extract_project_file_batches_command" => Some(self.portable_files_work(args)?),
             #[cfg(target_arch = "wasm32")]
             "fast_import_project_source_files_command"
             | "fast_import_project_source_folder_command" => Some(self.import_work(args)?),
@@ -292,6 +298,20 @@ impl AppWorkspace {
     fn accept(&mut self, id: u32, finished: Finished) -> Result<Value, String> {
         match finished {
             Finished::Answer(answer) => Ok(answer),
+            Finished::Files {
+                root,
+                readings,
+                summary,
+            } => {
+                let result = corpuswright_core::project::batch::complete_portable_file_readings(
+                    &root, readings, summary,
+                )?;
+                self.inventory.replace(
+                    &root,
+                    corpuswright_core::project::sources::load_project_source_manifest(&root)?,
+                );
+                value(result)
+            }
             Finished::Analysis(built) => {
                 let overview = value(built.corpus.overview())?;
                 self.clear_analysis();
@@ -324,6 +344,43 @@ impl AppWorkspace {
                 return self.accept(0, finished?);
             }
         }
+    }
+
+    fn portable_files_work(&self, args: &Value) -> Result<Work, String> {
+        use corpuswright_core::project::batch::{
+            FileExtractionSummary, plan_file_extraction, read_portable_file,
+        };
+        let root = validated_project_root(&argument::<String>(args, "rootPath")?)?;
+        let config: CleaningConfig = argument(args, "cleaningConfig")?;
+        let plan = plan_file_extraction(&root)?
+            .into_iter()
+            .filter(|item| item.profile.is_none() && item.source.kind != ProjectSourceKind::Pdf)
+            .collect::<Vec<_>>();
+        let board = self.progress.clone();
+        let cache = self.cache.clone();
+        Ok(Steps::new(async move {
+            let total = plan.len();
+            let mut readings = Vec::new();
+            let mut summary = FileExtractionSummary {
+                extracted: 0,
+                failures: Vec::new(),
+            };
+            for (index, item) in plan.into_iter().enumerate() {
+                match read_portable_file(&item, &config, &cache) {
+                    Ok(reading) => readings.push(reading),
+                    Err(error) => summary
+                        .failures
+                        .push(format!("{}: {error}", item.source.file_name)),
+                }
+                board.write("file-batch-progress", json!({"completed": index+1, "total": total, "file_name": item.source.file_name, "extracted": readings.len(), "failed": summary.failures.len()}));
+                InSteps.pause().await;
+            }
+            Ok(Finished::Files {
+                root,
+                readings,
+                summary,
+            })
+        }))
     }
 
     fn count_work(&self, name: &str, args: &Value) -> Result<Option<Work>, String> {
@@ -827,6 +884,40 @@ impl AppWorkspace {
                 &argument::<String>(args, "path")?,
                 argument(args, "language")?,
             )?),
+            "project_file_extraction_count_command" => {
+                let root = validated_project_root(&argument::<String>(args, "rootPath")?)?;
+                value(
+                    corpuswright_core::project::batch::plan_file_extraction(&root)?
+                        .iter()
+                        .filter(|item| {
+                            item.profile.is_none() && item.source.kind != ProjectSourceKind::Pdf
+                        })
+                        .count(),
+                )
+            }
+            "extract_project_file_batches_command" => {
+                let work = self.portable_files_work(args)?;
+                self.work_at_once(work)
+            }
+            "get_project_files_command" => {
+                let root = validated_project_root(&argument::<String>(args, "rootPath")?)?;
+                value(corpuswright_core::project::batch::file_batch_sources(
+                    &root,
+                )?)
+            }
+            "set_project_files_aside_command" => {
+                let root = validated_project_root(&argument::<String>(args, "rootPath")?)?;
+                let ids: Vec<String> = argument(args, "ids")?;
+                let aside: bool = argument(args, "aside")?;
+                let required =
+                    corpuswright_core::project::manifest::project_version_for_root(&root)? >= 3;
+                corpuswright_core::project::batch::set_files_aside(&root, &ids, aside, required)?;
+                self.inventory.replace(
+                    &root,
+                    corpuswright_core::project::sources::load_project_source_manifest(&root)?,
+                );
+                Ok(Value::Null)
+            }
             "query_project_sources_command" => {
                 let root_path: String = argument(args, "rootPath")?;
                 let query = ProjectSourceQuery {
