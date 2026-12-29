@@ -1,13 +1,14 @@
 /**
  * Project files in the browser application: a project that is carried between browsers and the
- * computer, files that are refused, and a storage that is absent, full or cleared.
+ * computer, files that are refused, a storage that is absent, full or cleared, and a lesson from
+ * its beginning to its end.
  *
  * Usage: node --experimental-strip-types website/app-files.mjs STAGE_DIR PROJECT_COMMANDS SCREENS_DIR [SCENARIO...]
  */
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { compressed, startComputer } from "./app-computer.mjs";
+import { compressed, projectAtHome, sourcesOf, startComputer, unpack } from "./app-computer.mjs";
 import {
   BROWSER, createProject, end, errorsOf, INTERNAL, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve,
   watchStorage, writeFiles,
@@ -466,6 +467,75 @@ const scenarios = {
     assert.equal(readZip(file.bytes).size, 500 + 2);
     assert.deepEqual([...slow.errors, ...errors], []);
     return { megabytes: Number(megabytes.toFixed(1)), opening, download, file: file.bytes.length };
+  },
+
+  /**
+   * The teacher prepares a project at home in the desktop application and puts its compressed folder
+   * on the shared drive. Thirty students open it, each in a browser of their own, and one of them
+   * gives the teacher a file back.
+   */
+  async lesson(folder) {
+    const computer = startComputer(program);
+    const home = join(folder, "Línguas");
+    await projectAtHome(computer, home);
+    const settings = await computer.call("read_prepare_settings_command", { rootPath: home });
+    const { digest } = await computer.call("read_prepare_exclusions_command", { rootPath: home, cleaningConfig: settings });
+    const { corpusVersion } = await computer.call("load_project_source_records_command", { rootPath: home });
+    const { totalTokens } = await computer.call("build_analysis_corpus_command", {
+      request: { indices: null, corpusVersion, buildSignature: "home", cleaningConfig: { ...settings, prepare_exclusions_digest: digest } },
+    });
+    const shared = join(folder, "Línguas.zip");
+    await writeFile(shared, await compressed(home, "Línguas"));
+
+    const STUDENTS = BROWSER === "chromium" ? 30 : 6;
+    const times = [];
+    let clicks;
+    const student = async (number) => {
+      const { context, page, errors } = await visitor();
+      if (number === 1) await picture(page, "l1-start");
+      const start = Date.now();
+      await choose(page, shared);
+      await opened(page, "Línguas de São Paulo");
+      times.push(Date.now() - start);
+      if (number === 1) await picture(page, "l2-prepare");
+      await page.locator('button[data-action="build"]').click();
+      await page.locator("#status-bar", { hasText: "Analysis built from processed text: 5 texts" }).waitFor({ timeout: 60_000 });
+      await page.locator('[data-view="words"]').click();
+      await page.locator("#words-view").getByText("coleção", { exact: true }).first().waitFor();
+      if (number === 1) await picture(page, "l3-words");
+      const now = await page.evaluate(() => window.clicked);
+      clicks ??= now;
+      assert.deepEqual(now, clicks, "Every student clicks the same");
+      await page.locator('[data-view="prepare"]').click();
+      await page.waitForFunction((expected) => {
+        const shown = document.querySelector(".prep-top p").textContent.match(/([\d,]+) tokens/)?.[1];
+        return Number(shown?.replace(/,/g, "")) === expected;
+      }, totalTokens);
+      await cleaning(page);
+      assert.equal(await rule(page, "lowercase").isChecked(), true);
+      assert.deepEqual(errors, []);
+      if (number > 1) { await context.close(); return null; }
+      // One student goes on, and gives the project back.
+      await rule(page, "remove_url_only_lines").click();
+      const file = await fromBar(page);
+      await context.close();
+      return file;
+    };
+    let back;
+    for (let first = 1; first <= STUDENTS; first += 5) {
+      const group = Array.from({ length: Math.min(5, STUDENTS - first + 1) }, (_, n) => student(first + n));
+      back = (await Promise.all(group)).find(Boolean) ?? back;
+    }
+    assert.equal(back.name, "Línguas de São Paulo.zip");
+    await unpack(join(folder, "back"), readZip(back.bytes));
+    const returned = join(folder, "back", "Línguas de São Paulo");
+    assert.equal((await computer.call("open_corpus_project_command", { path: returned })).name, "Línguas de São Paulo");
+    const theirs = await computer.call("read_prepare_settings_command", { rootPath: returned });
+    assert.deepEqual([theirs.lowercase, theirs.remove_url_only_lines], [true, true]);
+    assert.equal((await sourcesOf(computer, returned)).length, 5);
+    computer.stop();
+    times.sort((a, b) => a - b);
+    return { students: STUDENTS, clicks, tokens: totalTokens, opening: { median: times[times.length >> 1], longest: times.at(-1) } };
   },
 };
 

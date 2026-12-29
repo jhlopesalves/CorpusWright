@@ -10,6 +10,7 @@ import {
   BROWSER, createProject, end, errorsOf, INTERNAL, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve,
   SLOWER, watchStorage, writeFiles,
 } from "./app-harness.mjs";
+import { makeDocx } from "./app-zip.mjs";
 
 const [stageArgument, ...chosen] = process.argv.slice(2);
 if (!stageArgument) throw new Error("Usage: node website/app-projects.mjs STAGE_DIR [SCENARIO...]");
@@ -18,6 +19,8 @@ const SETTINGS = ".corpuswright/prepare-settings.json";
 const EXCLUSIONS = ".corpuswright/prepare-exclusions.json";
 /** A change is in the storage within this time, whatever is being calculated. */
 const STORED_WITHIN = 500 * SLOWER;
+const DESKTOP_ONLY = "Lemmas and parts of speech are available in the desktop application.";
+
 const { server, address } = await serve(resolve(stageArgument));
 const browser = await launch();
 
@@ -207,6 +210,166 @@ const scenarios = {
     return times;
   },
 
+  /** The counts that arrive while a box is pressed move the list only after its click. */
+  async presses(folder) {
+    const { context, errors, open } = await visitor();
+    const page = await open();
+    await writeFiles(folder, inventedCorpus({ texts: 60, words: 2_000 }));
+    await createProject(page, folder, "Pressed");
+    await page.locator("#prep-tab-cleaning").click();
+    const box = page.locator(rule("lowercase"));
+    await box.waitFor();
+    const place = () => box.evaluate((node) => { const { x, y, width } = node.getBoundingClientRect(); return { x: x + width / 2, y: y + width / 2 }; });
+    const before = await place();
+    await page.mouse.move(before.x, before.y);
+    await page.mouse.down();
+    assert.equal(await evaluating(page).isVisible(), true, "The counts must still be under way");
+    await page.waitForTimeout(1_500 * Math.min(SLOWER, 5));
+    assert.deepEqual(await place(), before, "Nothing must move while the box is pressed");
+    await page.mouse.up();
+    assert.equal(await checked(page, "lowercase"), true, "The click must reach the box");
+    await evaluating(page).waitFor({ state: "hidden", timeout: 60_000 });
+    assert.notDeepEqual(await place(), before, "The list must follow the counts afterwards");
+    assert.equal(await checked(page, "lowercase"), true);
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+
+  /** Every control of Prepare, with texts of each kind, and what is kept of it. */
+  async controls(folder) {
+    const { errors, open } = await visitor();
+    const notice = ["Copyright 2026 Invented Archive Press", "All rights reserved for classroom distribution"];
+    // Labels are proposed from the sixth turn on.
+    const turns = [
+      "Ann: The amber lamp stood by the door.", "Bob: It was broken, and nobody mended it.", "Ann: Then we shall mend it.",
+      "Bob: With what?", "Ann: With patience.", "Bob: That we have.", "Ann: Good.", "Bob: Good.",
+    ];
+    await writeFiles(folder, {
+      "corpus/talks/one.txt": [...notice, ...turns, "https://example.org/one", "A line with [noise] in it."].join("\n"),
+      "corpus/talks/two.txt": [...notice, ...turns, "Another invented line follows here."].join("\n"),
+      "corpus/pages/page.html": `<html><body>${notice.map((line) => `<p>${line}</p>`).join("")}<p>Quartz &amp; amber<br>arrived.</p></body></html>`,
+      "corpus/pages/letter.docx": makeDocx([...notice, "Dear colleague, the ledger arrived safely."]),
+      "more/three.txt": "A third invented text.",
+      "folder/deep/four.txt": "A fourth invented text.",
+    });
+    const page = await open();
+    await createProject(page, join(folder, "corpus"), "Controls");
+    const prepare = page.locator("#preparation");
+    const act = (name) => prepare.locator(`[data-action="${name}"]`);
+    const tab = (name) => page.locator(`#prep-tab-${name}`).click();
+    const tokens = async () => Number((await page.locator(".prep-top p").textContent()).match(/([\d,]+) tokens/)[1].replace(/,/g, ""));
+    const settled = () => page.waitForFunction(
+      () => !/Scanning|Extracting|Updating/.test(document.querySelector(".prep-top small").textContent), null, { timeout: 60_000 });
+    /** Do something, and wait until the number of tokens is another. */
+    const recount = async (does, direction) => {
+      await settled();
+      const before = await tokens();
+      await does();
+      await page.waitForFunction(([before, sign]) => {
+        const now = Number(document.querySelector(".prep-top p").textContent.match(/([\d,]+) tokens/)?.[1].replace(/,/g, ""));
+        return sign < 0 ? now < before : now > before;
+      }, [before, direction]);
+      await settled();
+    };
+    const count = (number) => page.waitForFunction((number) => document.querySelector("#prep-tab-texts small").textContent === number, String(number));
+    const give = (button, paths) => pick(page, act(button), paths);
+
+    // Texts: added by file and by folder, found, chosen, removed and restored.
+    await count(4);
+    await act("add").click();
+    await give("files", [join(folder, "more/three.txt")]);
+    await count(5);
+    await act("add").click();
+    await give("folder", join(folder, "folder"));
+    await count(6);
+    await prepare.locator('[data-field="filter"]').fill("four");
+    await page.waitForFunction(() => document.querySelectorAll('#file-list [data-field^="tick:"]').length === 1);
+    await prepare.locator('[data-field="all"]').check();
+    await recount(() => act("remove").click(), -1);
+    await count(5);
+    await prepare.locator('[data-field="filter"]').fill("");
+    await recount(() => act("undo").click(), 1);
+    await count(6);
+    await prepare.locator('[data-field^="tick:"]').first().check();
+    await act("clear").click();
+    assert.equal(await prepare.locator('[data-field^="tick:"]:checked').count(), 0);
+    assert.equal(await act("extract").count() + await act("handling").count(), 0, "No control of PDF files is offered without one");
+
+    // The open text: found words, and both versions.
+    await prepare.locator('[data-action^="text:"]').filter({ hasText: "one.txt" }).click();
+    const article = page.locator(".prep-reader article");
+    await article.filter({ hasText: "amber lamp" }).waitFor();
+    await prepare.locator('[data-field="find"]').fill("the");
+    await act("forward").click();
+    await act("prev").click();
+    await act("processed").click();
+    await act("original").click();
+
+    // Repeated passages: one, all of a kind, one in the text, and the filters.
+    await tab("repeated");
+    await recount(() => prepare.locator('.prep-pass [data-action^="exclude:"]').first().click(), -1);
+    await recount(() => prepare.locator('.prep-pass [data-action^="retain:"]').first().click(), 1);
+    await recount(() => prepare.locator('[data-action^="bulk:"]', { hasText: "Exclude all" }).first().click(), -1);
+    await recount(() => article.locator('[data-action^="retain:"], [data-action^="restore:"]').first().click(), 1);
+    await prepare.locator('[data-field="query"]').fill("no such words");
+    await prepare.getByText("No repeated lines match these filters.").waitFor();
+    await prepare.locator('[data-field="query"]').fill("");
+    await prepare.locator('[data-field="order"]').selectOption("abc");
+    await prepare.locator('[data-field="position"]').selectOption({ index: 1 });
+    await prepare.locator('[data-field="position"]').selectOption({ index: 0 });
+
+    // Rules, their example, markup, literal strings and the extraction of each kind of file.
+    await tab("cleaning");
+    await prepare.getByText("Evaluating rules on").waitFor({ state: "detached", timeout: 60_000 });
+    await recount(() => prepare.locator('[data-action="example:remove_url_only_lines"]').click(), -1);
+    assert.equal(await checked(page, "remove_url_only_lines"), true);
+    await recount(() => page.locator(rule("remove_url_only_lines")).uncheck(), 1);
+    await prepare.locator('[data-field="literal"]').fill("[noise]");
+    await recount(() => prepare.getByRole("button", { name: "Add", exact: true }).click(), -1);
+    await prepare.getByText("1 occurrence").waitFor();
+    await recount(() => prepare.locator('[data-action="drop:0"]').click(), 1);
+    await prepare.locator('[data-field="literal"]').fill("nobody");
+    await recount(() => prepare.getByRole("button", { name: "Add", exact: true }).click(), -1);
+    await prepare.locator('[data-action="option:table_extraction_strategy=Ignore"]').click();
+    await settled();
+    await prepare.locator('[data-action="option:extract_html=false"]').click();
+    await settled();
+    assert.equal(await prepare.getByText("PDF extraction").count(), 0);
+
+    // Speaker labels: all, one of them, and one that the person writes.
+    await tab("speakers");
+    await recount(() => act("speakers").click(), -1);
+    await prepare.locator('[data-action^="speaker-open:"]').first().click();
+    await recount(() => prepare.locator('[data-field^="speaker-one:"]').first().uncheck(), 1);
+    await prepare.locator('[data-action^="speaker-go:"]').first().click();
+    await prepare.locator('[data-field="written"]').fill("Then");
+    await prepare.locator('[data-field="speaker"]').fill("Ann");
+    await prepare.locator('[data-field="speaker"]').fill("");
+
+    // Everything is there in the next page.
+    const before = await page.locator(".prep-top p").textContent();
+    await page.reload();
+    await prepared(page);
+    await settled();
+    assert.equal(await page.locator(".prep-top p").textContent(), before);
+    await tab("cleaning");
+    await prepare.locator("q", { hasText: "nobody" }).waitFor();
+    assert.equal(await prepare.locator('[data-action="option:extract_html=false"]').getAttribute("aria-pressed"), "true");
+    assert.equal(await prepare.locator(".prep-alert").isVisible(), false);
+
+    // A text that was removed goes from the storage when the project is opened again.
+    await tab("texts");
+    await prepare.locator('[data-field="filter"]').fill("three");
+    await prepare.locator('[data-field="all"]').check();
+    await recount(() => act("remove").click(), -1);
+    assert.equal((await page.evaluate(() => window.storedNames("sources/"))).length, 6);
+    await page.reload();
+    await prepared(page);
+    await page.waitForFunction(async () => (await window.storedNames("sources/")).length === 5);
+    assert.equal(await act("undo").isVisible(), false);
+    assert.deepEqual(errors, []);
+  },
+
   /** The storage refuses writes on command, in the worker that writes. */
   async refusals(folder) {
     const { context, errors, open } = await visitor();
@@ -359,6 +522,52 @@ const scenarios = {
     await page.locator(".recent-projects-empty").waitFor();
     await page.reload();
     await page.locator(".recent-projects-empty").waitFor();
+    assert.deepEqual(errors, []);
+  },
+
+  /** What needs a model of the desktop application, and the figures and pages of the others. */
+  async screens(folder) {
+    const { errors, open } = await visitor();
+    const page = await open();
+    await smallProject(page, folder);
+    const calm = async (where) => {
+      const shown = await page.evaluate(() => document.body.innerText);
+      assert.ok(!INTERNAL.test(shown), `${where} shows an internal message: ${shown.match(INTERNAL)?.[0]}`);
+      assert.equal(await page.getByRole("button", { name: /annotat/i }).count(), 0, `${where} offers an annotation`);
+    };
+    await page.locator("#prep-tab-cleaning").click();
+    await calm("Cleaning rules");
+    await page.locator('button[data-action="build"]').click();
+    await page.locator("#status-bar", { hasText: "Analysis built from processed text" }).waitFor();
+    for (const view of ["corpus", "words", "search", "ngrams", "keyness"]) {
+      await page.locator(`[data-view="${view}"]`).click();
+      await page.waitForTimeout(400);
+      await calm(view);
+    }
+    for (const [view, tab] of [
+      ["words", "#words-panel-tab-lemmas"], ["words", "#words-panel-tab-partsOfSpeech"], ["keyness", "#keyness-panel-tab-parts"],
+    ]) {
+      await page.locator(`[data-view="${view}"]`).click();
+      await page.locator(tab).click();
+      await page.locator(`#${view}-view`).getByText(DESKTOP_ONLY).waitFor();
+      await calm(tab);
+    }
+    await page.locator('[data-view="ngrams"]').click();
+    await page.locator("#ngrams-view input").first().fill("[table]");
+    await page.locator("#ngrams-view").getByText(DESKTOP_ONLY).waitFor();
+    await calm("A lemma in N-grams");
+
+    await page.locator('[data-view="corpus"]').click();
+    const [figure] = await Promise.all([
+      page.waitForEvent("download"), page.getByRole("button", { name: /^Save SVG/ }).first().click(),
+    ]);
+    assert.match(figure.suggestedFilename(), /\.svg$/);
+    await page.locator("#settings-button").click();
+    for (const name of ["Keyboard", "About"]) {
+      await page.getByRole("button", { name }).or(page.getByRole("tab", { name })).first().click();
+      await calm(name);
+    }
+    await page.waitForTimeout(300);
     assert.deepEqual(errors, []);
   },
 };
