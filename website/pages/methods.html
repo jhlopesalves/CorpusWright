@@ -153,7 +153,7 @@ $$\nu=\frac{(s_1^2+s_2^2)^2}{s_1^4/(D_1-1)+s_2^4/(D_2-1)}$$
 $$\log_2\frac{(a_1+0.5)/(n_1+1)}{(a_2+0.5)/(n_2+1)}$$
 <p>The constants give a value to words that occur beside only one of the two. In a comparison, a neighbour must occur in at least two texts. An immediate neighbour can be a word, a punctuation mark or the limit of a sentence. The wider window covers five tokens on either side within the sentence, without stopwords, and counts each lemma once per occurrence of the phrase, or each form where there is no annotation.</p>
 <h3>Association between two words</h3>
-<p>For two words side by side, with frequencies $f_1$ and $f_2$ and $O$ occurrences together, the expected number is $E=f_1f_2/N$. Statistics gives $E$, MI and logDice (<a href="#ref-rychly-2008">Rychlý, 2008</a>):</p>
+<p>For two words side by side, with frequencies $f_1$ and $f_2$ and $O$ occurrences together, the expected number is $E=f_1f_2/N$. It is an approximation: two words cannot be side by side across a punctuation mark or the end of a sentence, and there are fewer places for a pair than tokens. Statistics gives $E$, MI and logDice (<a href="#ref-rychly-2008">Rychlý, 2008</a>):</p>
 $$\mathrm{MI}=\log_2\frac{O}{E}$$
 $$\mathrm{logDice}=14+\log_2\frac{2O}{f_1+f_2}$$
 <p>In British English, <em>look</em> occurs {{flook}} times.</p>
@@ -170,7 +170,7 @@ $$\mathrm{logDice}=14+\log_2\frac{2O}{f_1+f_2}$$
 </section>
 
 <section id="keyness"><h2>Key words</h2>
-<p>Key words are found by comparing the rate of every word in two groups of texts. In British English, <em>yes</em> occurs {{kya}} times among the {{kwa}} tokens of Fiction and {{kyb}} times among the {{kwb}} tokens of Non-fiction books. Its rate in Fiction is {{kyr}} times its rate in Non-fiction books, with a 95% interval from {{kyl}} to {{kyh}}. The ratio gives the size of the difference. A mark is given when the difference is too large to be attributed to the variation from text to text, and is available only within the <a href="#validation-key">marking limits</a>, which concern the number of texts in each group. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
+<p>Key words are found by comparing the rate of every word in two groups of texts. In British English, <em>yes</em> occurs {{kya}} times among the {{kwa}} tokens of Fiction and {{kyb}} times among the {{kwb}} tokens of Non-fiction books. Its rate in Fiction is {{kyr}} times its rate in Non-fiction books, with a 95% interval from {{kyl}} to {{kyh}}. The ratio gives the size of the difference. A mark identifies evidence of a difference beyond the variation from text to text, and is available only within the <a href="#validation-key">marking limits</a>, which concern the number of texts in each group. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
 <h3>Model</h3>
 <p>The frequency of a word varies from text to text more than it would if its occurrences were independent (<a href="#ref-church-1995">Church &amp; Gale, 1995</a>; <a href="#ref-lijffijt-2016">Lijffijt et al., 2016</a>). The $f_i$ occurrences among the $N_i$ tokens of text $i$ are modelled with a negative binomial distribution, which allows for this variation. Its rate, $r$, and the variation between texts, $\alpha$, which is the same in both groups, are estimated by maximum likelihood:</p>
 $$f_i\sim\mathrm{NB}(rN_i,\alpha)$$
