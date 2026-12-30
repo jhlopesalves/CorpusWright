@@ -5,7 +5,7 @@
       "source": "home.html",
       "output": "index.html",
       "title": "CorpusWright",
-      "description": "Open-source desktop software for corpus preparation, descriptive statistics and concordancing."
+      "description": "Open-source software for quantitative corpus linguistics."
     },
     {
       "source": "guide.html",

@@ -297,6 +297,13 @@ td a:focus-visible .down path:first-child {
   letter-spacing: -0.018em;
   text-wrap: balance;
 }
+.what .summary {
+  max-width: 44em;
+  margin-top: 22px;
+  color: var(--soft);
+  font-size: clamp(17px, 1.5vw, 20px);
+  line-height: 1.55;
+}
 .what .axis {
   align-items: center;
   margin-top: clamp(30px, 3.6vw, 52px);
