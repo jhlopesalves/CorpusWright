@@ -675,6 +675,7 @@ pub(crate) async fn query_frequency_list_command(
     result
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub(crate) async fn query_annotated_frequency_command(
     query: AnnotatedFrequencyQuery,
