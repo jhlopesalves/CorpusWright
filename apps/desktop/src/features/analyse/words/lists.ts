@@ -72,6 +72,7 @@ export interface ListPage {
   totalRows: number;
   /** The selected texts. */
   documents: number;
+  tokens: number;
   /** Whether the regular expression could not be read. */
   invalid: boolean;
 }
@@ -94,7 +95,7 @@ export function listKey({ unit, settings, order, scope }: ListQuestion): string 
   return JSON.stringify([unit, order, scope.selection, own]);
 }
 
-export async function askList(question: ListQuestion, offset: number, build: Build): Promise<ListPage> {
+export async function askList(question: ListQuestion, offset: number, build: Build, limit = ROWS_PER_PAGE, exportRows = false): Promise<ListPage> {
   const { unit, settings, order, scope } = question;
   const shared = {
     selection: scope.selection,
@@ -102,7 +103,7 @@ export async function askList(question: ListQuestion, offset: number, build: Bui
     sortKey: order.key,
     sortDirection: order.direction,
     offset,
-    limit: ROWS_PER_PAGE,
+    limit,
   };
   const filters = {
     query: settings.query.trim(),
@@ -118,7 +119,7 @@ export async function askList(question: ListQuestion, offset: number, build: Bui
       groupBy: unit === "types" ? "surface" : "stem",
       caseFold: unit === "stems" || !settings.caseSensitive,
       posFilter: null,
-    }, build.config));
+    }, build.config, exportRows));
     return {
       rows: page.items.map((item) => ({
         token: item.token,
@@ -130,6 +131,7 @@ export async function askList(question: ListQuestion, offset: number, build: Bui
       })),
       totalRows: page.totalTerms,
       documents: page.selectedDocumentCount,
+      tokens: page.scopedTotalTokens,
       invalid: page.queryError !== null,
     };
   }
@@ -139,7 +141,7 @@ export async function askList(question: ListQuestion, offset: number, build: Bui
     mode: unit === "lemmas" ? "lemmaPos" : "pos",
     caseFold: unit === "lemmas" && !settings.caseSensitive,
     posFilter: unit === "lemmas" && settings.upos !== "" ? settings.upos : null,
-  }, build.corpusVersion, build.config));
+  }, build.corpusVersion, build.config, exportRows));
   if (page.unavailableMessage !== null) throw new Error(page.unavailableMessage);
   const rows = page.mode === "pos"
     ? page.posRows.map((row) => ({ ...row, token: row.upos }))
@@ -155,12 +157,13 @@ export async function askList(question: ListQuestion, offset: number, build: Bui
     })),
     totalRows: page.totalRows,
     documents: page.selectedDocumentCount,
+    tokens: page.totalTokens,
     invalid: page.queryError !== null,
   };
 }
 
 /** The occurrences of each row in each subcorpus of the whole corpus. */
-export async function askGroups(question: ListQuestion, rows: readonly WordRow[], build: Build): Promise<number[][]> {
+export async function askGroups(question: ListQuestion, rows: readonly WordRow[], build: Build, exportRows = false): Promise<number[][]> {
   const { unit, settings } = question;
   if (rows.length === 0) return [];
   if (unit === "types" || unit === "stems") {
@@ -171,7 +174,7 @@ export async function askGroups(question: ListQuestion, rows: readonly WordRow[]
       caseFold: unit === "stems" || !settings.caseSensitive,
       language: build.language,
       posFilter: null,
-    }, build.config));
+    }, build.config, exportRows));
     const byToken = new Map(answer.rows.map(({ token, counts }) => [token, counts]));
     return rows.map((row) => byToken.get(row.token) ?? []);
   }
@@ -179,7 +182,7 @@ export async function askGroups(question: ListQuestion, rows: readonly WordRow[]
     rows: rows.map((row): AnnotatedTermSelector => unit === "lemmas"
       ? { mode: "lemmaPos", lemma: row.token, upos: row.upos! }
       : { mode: "pos", upos: row.upos! }),
-  }, build.config));
+  }, build.config, exportRows));
   return answer.counts;
 }
 

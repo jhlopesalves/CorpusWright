@@ -33,4 +33,5 @@
 @import "./styles/features/ngrams.css";
 @import "./styles/features/sources-and-preview.css";
 @import "./styles/features/settings.css";
+@import "./styles/features/result-export.css";
 @import "./styles/foundations/figure-palettes.css";

@@ -72,6 +72,14 @@ pub fn query_group_frequencies(
             "Counts by group are limited to {MAX_QUERY_WINDOW} types at a time."
         ));
     }
+    export_group_frequencies(corpus, query)
+}
+
+/// Count the subcorpora for all exported rows in one pass.
+pub fn export_group_frequencies(
+    corpus: &AnalysisCorpus,
+    query: &GroupFrequencyQuery,
+) -> Result<GroupFrequencyResult, String> {
     let list_query = FrequencyQuery {
         selection: AnalysisDocumentSelection::default(),
         query: String::new(),
@@ -164,6 +172,14 @@ pub fn query_annotated_group_frequencies(
             "Counts by group are limited to {MAX_QUERY_WINDOW} rows at a time."
         ));
     }
+    export_annotated_group_frequencies(corpus, query)
+}
+
+/// Count the subcorpora for all exported annotated rows in one pass.
+pub fn export_annotated_group_frequencies(
+    corpus: &AnalysisCorpus,
+    query: &AnnotatedGroupFrequencyQuery,
+) -> Result<AnnotatedGroupFrequencyResult, String> {
     let groups = query_document_groups(corpus);
     let mut counts = vec![vec![0; groups.len()]; query.rows.len()];
     let mut rows_by_pos = HashMap::<UniversalPos, Vec<usize>>::new();

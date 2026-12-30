@@ -837,14 +837,26 @@ impl Workspace {
             "query_keyness_part_command" => {
                 value(query_keyness_part(corpus, &argument(args, "query")?)?)
             }
-            "query_frequency_list_command" => {
-                value(query_frequency_list(corpus, &argument(args, "query")?))
-            }
-            "query_group_frequencies_command" => {
-                value(query_group_frequencies(corpus, &argument(args, "query")?)?)
-            }
+            "query_frequency_list_command" => value(
+                if args.get("exportRows").and_then(Value::as_bool) == Some(true) {
+                    export_frequency_list(corpus, &argument(args, "query")?)
+                } else {
+                    query_frequency_list(corpus, &argument(args, "query")?)
+                },
+            ),
+            "query_group_frequencies_command" => value(
+                if args.get("exportRows").and_then(Value::as_bool) == Some(true) {
+                    export_group_frequencies(corpus, &argument(args, "query")?)?
+                } else {
+                    query_group_frequencies(corpus, &argument(args, "query")?)?
+                },
+            ),
             "query_annotated_group_frequencies_command" => value(
-                query_annotated_group_frequencies(corpus, &argument(args, "query")?)?,
+                if args.get("exportRows").and_then(Value::as_bool) == Some(true) {
+                    export_annotated_group_frequencies(corpus, &argument(args, "query")?)?
+                } else {
+                    query_annotated_group_frequencies(corpus, &argument(args, "query")?)?
+                },
             ),
             "query_term_forms_command" => {
                 value(query_term_forms(corpus, &argument(args, "query")?)?)
@@ -875,18 +887,26 @@ impl Workspace {
             "query_annotated_term_distribution_command" => value(
                 query_annotated_term_distribution(corpus, &argument(args, "query")?),
             ),
-            "query_annotated_frequency_command" => value(query_annotated_frequency(
-                corpus,
-                &argument(args, "query")?,
-                AnnotationCacheAvailability {
-                    state: if corpus.overview().annotation_available {
-                        AnnotationCacheState::Ready
+            "query_annotated_frequency_command" => {
+                value(
+                    (if args.get("exportRows").and_then(Value::as_bool) == Some(true) {
+                        export_annotated_frequency
                     } else {
-                        AnnotationCacheState::Missing
-                    },
-                    detail: None,
-                },
-            )),
+                        query_annotated_frequency
+                    })(
+                        corpus,
+                        &argument(args, "query")?,
+                        AnnotationCacheAvailability {
+                            state: if corpus.overview().annotation_available {
+                                AnnotationCacheState::Ready
+                            } else {
+                                AnnotationCacheState::Missing
+                            },
+                            detail: None,
+                        },
+                    ),
+                )
+            }
             "search_concordance_command" => {
                 let routed = search_concordance_documents_routed_provider(
                     documents.len(),
@@ -1243,6 +1263,16 @@ impl BrowserWorkspace {
             .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
             .map_err(|error| JsValue::from_str(&error))
     }
+}
+
+/// Export an already computed analysis result without accessing a project.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn write_result_file(request: &str, format: &str) -> Result<Vec<u8>, JsValue> {
+    let file =
+        serde_json::from_str(request).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    corpuswright_core::result_export::write_result(&file, format)
+        .map_err(|error| JsValue::from_str(&error))
 }
 
 #[cfg(test)]

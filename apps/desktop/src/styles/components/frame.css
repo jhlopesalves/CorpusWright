@@ -217,7 +217,7 @@
   opacity: 0.45;
 }
 
-/* The planned views leave their room to the choice of texts. */
+/* The dividers leave their room to the choice of texts. */
 @container frame-bar (max-width: 92rem) or (max-width: 1040px) {
   .frame-mark:has(~ .scope-anchor:not([hidden])) {
     margin-right: 6px;
@@ -227,12 +227,12 @@
     padding: 0 9px;
   }
 
-  .scope-anchor:not([hidden]) ~ .frame-views :is(.frame-view-planned, .frame-divider) {
+  .scope-anchor:not([hidden]) ~ .frame-views .frame-divider {
     display: none;
   }
 }
 
-/* Narrow windows: the planned views and the dividers go, then the spacing tightens, then the name goes. */
+/* Narrow windows: the dividers go, then the spacing tightens, then the name goes. */
 @container frame-bar (max-width: 72rem) or (max-width: 1000px) {
   .frame-mark {
     margin-right: 6px;
@@ -248,7 +248,6 @@
 }
 
 @container frame-bar (max-width: 58.75rem) or (max-width: 1180px) {
-  .frame-view-planned,
   .frame-divider {
     display: none;
   }
@@ -269,7 +268,7 @@
   }
 }
 
-@container frame-bar (max-width: 53.75rem) or (max-width: 600px) {
+@container frame-bar (max-width: 58rem) or (max-width: 600px) {
   .frame-name {
     position: absolute;
     width: 1px;
@@ -321,8 +320,23 @@
   }
 }
 
-/* Phone-width workbenches keep the project controls and all available views on two rows. */
-@container frame-bar (max-width: 480px) {
+/* The names of the project and of the texts are read whole: the mark gives them its room. */
+@container frame-bar (max-width: 50rem) or (max-width: 800px) {
+  .frame-mark:has(~ .scope-anchor:not([hidden])) {
+    display: none;
+  }
+
+  .scope-anchor:not([hidden]) ~ .frame-views .frame-view {
+    padding: 0 3px;
+  }
+
+  .app-menu-anchor {
+    min-width: 3rem;
+  }
+}
+
+/* Small windows keep the project controls and all available views on two rows. */
+@container frame-bar (max-width: 35rem) or (max-width: 640px) {
   .frame-bar-content {
     height: auto;
     min-height: 60px;

@@ -1,3 +1,4 @@
+import { SITE } from "../../../shared/site";
 /** Key parts of speech: the differences, every text, and the words of the chosen class. */
 import katex from "katex";
 import { button, html, svg } from "../corpus/markup";
@@ -56,7 +57,7 @@ export class PartsPage {
       });
     });
     this.#method.append(html("p", {}, METHOD), html("p", {},
-      html("a", { class: "key-link", href: "https://jhlopesalves.com/CorpusWright/concepts/overview.html#keyness-parts", target: "_blank", rel: "noopener" }, "Methods: Key parts of speech")), ...FORMULAS.map((formula) => {
+      html("a", { class: "key-link", href: SITE + "concepts/overview.html#keyness-parts", target: "_blank", rel: "noopener" }, "Methods: Key parts of speech")), ...FORMULAS.map((formula) => {
       const box = html("div", { class: "key-formula" }); box.innerHTML = katex.renderToString(formula, { displayMode: true, throwOnError: false }); return box;
     }));
     this.element.append(html("div", { class: "key-tools" }, this.#views.element,

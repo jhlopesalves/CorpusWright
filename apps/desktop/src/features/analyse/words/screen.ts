@@ -118,6 +118,8 @@ export class WordsScreen {
     this.#page.render(state);
   }
 
+  exportSource() { return this.#page?.exportSource() ?? null; }
+
   /** The screen is opened again. */
   opened(): void {
     this.#page?.retry();
@@ -210,6 +212,8 @@ class WordsPage {
     this.#state = state;
     this.#show();
   }
+
+  exportSource() { return this.#listed ? this.#lists[this.#settings.unit].exportSource() : null; }
 
   retry(): void {
     this.#lists[this.#settings.unit].retry();

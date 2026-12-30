@@ -31,17 +31,24 @@ describe("views in the bar", () => {
     }
   });
 
-  it("keeps the planned views visible and inert", async () => {
+  it("keeps Export inert without a result and beside an answered view", async () => {
+    const exportButton=$("#result-export-button");
+    await expect(exportButton).toBeDisplayed();
+    await expect(exportButton).toBeDisabled();
     await openProject();
     await view("words").click();
-    expect(await $$(".frame-view-planned").map((button) => button.getText()))
-      .toEqual(["Export Planned"]);
-    for (const button of await $$(".frame-view-planned")) {
-      await expect(button).toBeDisplayed();
-      await expect(button).toBeDisabled();
-      await browser.execute((element: HTMLElement) => element.click(), button);
-    }
+    await expect(exportButton).toBeDisabled();
+    await browser.execute((element: HTMLElement) => element.click(), await exportButton);
     await expectOnlyView("words");
+    await buildAnalysis();
+    await view("words").click();
+    await expect(exportButton).toBeEnabled();
+    await exportButton.click();
+    await expect($("#result-export")).toBeDisplayed();
+    await expectOnlyView("words");
+    await browser.keys("Escape");
+    await expect($("#result-export")).not.toBeDisplayed();
+    await expect(exportButton).toBeFocused();
   });
 
   it("shows the build button and the state of the analysis in every analytical view", async () => {
@@ -198,9 +205,8 @@ describe("views in the bar", () => {
         expect({ width, ...bar }).toEqual({ width, overflow: 0, overlap: false, height: 60 });
         for (const name of views) await expect(view(name)).toBeDisplayed({ withinViewport: true });
         await expect($("#theme-toggle")).toBeDisplayed({ withinViewport: true });
-        const planned = await $(".frame-view-planned").isDisplayed();
-        expect(planned).toBe(await $(".frame-divider").isDisplayed());
-        if (width >= 1200) expect(planned).toBe(true);
+        await expect($("#result-export-button")).toBeDisplayed({ withinViewport: true });
+        if (width >= 1200) await expect($(".frame-divider")).toBeDisplayed();
       }
     });
   }

@@ -651,12 +651,19 @@ mod tests {
     use crate::corpus::DocumentType;
     use crate::text::tokenisation::TokenizationConfig;
 
+    /// The setting is shared by the whole process, so its tests take turns.
+    static VERIFY_CACHE_WRITE_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     struct VerifyCacheWriteEnvGuard {
         previous: u8,
+        _turn: std::sync::MutexGuard<'static, ()>,
     }
 
     impl VerifyCacheWriteEnvGuard {
         fn set(value: Option<bool>) -> Self {
+            let turn = VERIFY_CACHE_WRITE_TURN
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let next = match value {
                 None => 0,
                 Some(false) => 1,
@@ -664,7 +671,10 @@ mod tests {
             };
             let previous =
                 VERIFY_CACHE_WRITE_OVERRIDE.swap(next, std::sync::atomic::Ordering::Relaxed);
-            Self { previous }
+            Self {
+                previous,
+                _turn: turn,
+            }
         }
     }
 

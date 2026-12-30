@@ -643,3 +643,43 @@ fn frequency_coverage_requires_the_full_named_threshold() {
         None
     );
 }
+
+#[test]
+fn export_frequency_matches_paged_frequency() {
+    let text = (0..750)
+        .map(|i| {
+            format!(
+                "word{}{}{}",
+                char::from(b'a' + (i / 676) as u8),
+                char::from(b'a' + ((i / 26) % 26) as u8),
+                char::from(b'a' + (i % 26) as u8)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let corpus = corpus_for(&[("one.txt", &text), ("two.txt", "wordaaa wordaaa wordaab")]);
+    let query = FrequencyQuery {
+        limit: 750,
+        ..base_frequency_query()
+    };
+    let full = export_frequency_list(&corpus, &query);
+    let first = query_frequency_list(&corpus, &query);
+    let second = query_frequency_list(
+        &corpus,
+        &FrequencyQuery {
+            offset: 500,
+            ..query
+        },
+    );
+    assert_eq!(full.items.len(), 750);
+    assert_eq!(first.items.len(), 500);
+    let paged = first
+        .items
+        .into_iter()
+        .chain(second.items)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        serde_json::to_value(full.items).unwrap(),
+        serde_json::to_value(paged).unwrap()
+    );
+}

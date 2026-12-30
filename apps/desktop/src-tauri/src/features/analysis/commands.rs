@@ -24,11 +24,12 @@ use corpuswright_core::analysis::{
     OverviewDistributionResult, TermDistributionPage, TermDistributionQuery, TermForms,
     TermTopDocuments, VocabularyMap, annotation_cache_availability_for_corpus,
     build_analysis_corpus, build_and_write_annotation_cache_with_reusable_surface_corpus,
-    query_analysis_documents, query_annotated_frequency, query_annotated_group_frequencies,
-    query_annotated_term_distribution, query_corpus_profile, query_document_groups,
-    query_frequency_list, query_group_frequencies, query_overview_distribution,
-    query_overview_distribution_evidence, query_term_distribution, query_term_forms,
-    query_term_top_documents, query_vocabulary_map,
+    export_annotated_frequency, export_annotated_group_frequencies, export_frequency_list,
+    export_group_frequencies, query_analysis_documents, query_annotated_frequency,
+    query_annotated_group_frequencies, query_annotated_term_distribution, query_corpus_profile,
+    query_document_groups, query_frequency_list, query_group_frequencies,
+    query_overview_distribution, query_overview_distribution_evidence, query_term_distribution,
+    query_term_forms, query_term_top_documents, query_vocabulary_map,
 };
 #[cfg(test)]
 use corpuswright_core::analysis::{AnalysisBuildOptions, cleaning_config_signature};
@@ -542,9 +543,18 @@ impl GroupFrequenciesRequest {
 #[tauri::command]
 pub(crate) async fn query_group_frequencies_command(
     query: GroupFrequencyQuery,
+    export_rows: Option<bool>,
     cleaning_config: CleaningConfig,
     analysis: tauri::State<'_, AnalysisState>,
 ) -> Result<GroupFrequencyResult, String> {
+    if export_rows == Some(true) {
+        let corpus = analysis.corpus(&cleaning_config)?;
+        return tauri::async_runtime::spawn_blocking(move || {
+            export_group_frequencies(&corpus, &query)
+        })
+        .await
+        .map_err(|error| format!("Group frequency export failed: {error}"))?;
+    }
     let request = prepare_group_frequencies(query, &cleaning_config, &analysis)?;
     tauri::async_runtime::spawn_blocking(move || request.run())
         .await
@@ -554,13 +564,20 @@ pub(crate) async fn query_group_frequencies_command(
 #[tauri::command]
 pub(crate) async fn query_annotated_group_frequencies_command(
     query: AnnotatedGroupFrequencyQuery,
+    export_rows: Option<bool>,
     cleaning_config: CleaningConfig,
     analysis: tauri::State<'_, AnalysisState>,
 ) -> Result<AnnotatedGroupFrequencyResult, String> {
     let corpus = analysis.corpus(&cleaning_config)?;
-    tauri::async_runtime::spawn_blocking(move || query_annotated_group_frequencies(&corpus, &query))
-        .await
-        .map_err(|error| format!("Annotated group frequency query task failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        if export_rows == Some(true) {
+            export_annotated_group_frequencies(&corpus, &query)
+        } else {
+            query_annotated_group_frequencies(&corpus, &query)
+        }
+    })
+    .await
+    .map_err(|error| format!("Annotated group frequency query task failed: {error}"))?
 }
 
 #[tauri::command]
@@ -590,6 +607,7 @@ pub(crate) async fn query_term_top_documents_command(
 #[tauri::command]
 pub(crate) async fn query_frequency_list_command(
     query: FrequencyQuery,
+    export_rows: Option<bool>,
     cleaning_config: CleaningConfig,
     analysis: tauri::State<'_, AnalysisState>,
     runtime: tauri::State<'_, DesktopRuntimeConfig>,
@@ -616,10 +634,15 @@ pub(crate) async fn query_frequency_list_command(
             return Err(error);
         }
     };
-    let result =
-        tauri::async_runtime::spawn_blocking(move || query_frequency_list(&corpus, &query))
-            .await
-            .map_err(|error| format!("Frequency query task failed: {error}"));
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        if export_rows == Some(true) {
+            export_frequency_list(&corpus, &query)
+        } else {
+            query_frequency_list(&corpus, &query)
+        }
+    })
+    .await
+    .map_err(|error| format!("Frequency query task failed: {error}"));
 
     if timing_enabled {
         match &result {
@@ -652,9 +675,11 @@ pub(crate) async fn query_frequency_list_command(
     result
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub(crate) async fn query_annotated_frequency_command(
     query: AnnotatedFrequencyQuery,
+    export_rows: Option<bool>,
     corpus_version: u64,
     cleaning_config: CleaningConfig,
     corpus: tauri::State<'_, CorpusState>,
@@ -676,7 +701,11 @@ pub(crate) async fn query_annotated_frequency_command(
             udpipe_model_dir.as_deref(),
             &language_overrides,
         );
-        query_annotated_frequency(&analysis_corpus, &query, cache)
+        if export_rows == Some(true) {
+            export_annotated_frequency(&analysis_corpus, &query, cache)
+        } else {
+            query_annotated_frequency(&analysis_corpus, &query, cache)
+        }
     })
     .await
     .map_err(|error| format!("Annotated frequency query task failed: {error}"))

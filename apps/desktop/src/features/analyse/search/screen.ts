@@ -116,6 +116,8 @@ export class SearchScreen {
     this.#waiting = { query, caseSensitive, tab };
   }
 
+  exportSource() { return this.#page?.exportSource()??null; }
+
   focusQuery(): void {
     this.#page?.focusQuery();
   }
@@ -163,6 +165,9 @@ class SearchPage {
   readonly #panel: HTMLElement;
   readonly #empty = html("p", { class: "search-empty corpus-text" });
   readonly #announcer = html("p", { class: "corpus-announcer", "aria-live": "polite" });
+  exportSource() {
+    return this.#settings.tab==="lines"&&this.#found&&!this.#asking?this.#lines.exportSource(this.#state.subcorpora,this.#state.run):null;
+  }
   #state: SearchScreenState;
   #found: Found | null = null;
   /** The search that is on its way. */

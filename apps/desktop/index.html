@@ -89,7 +89,7 @@
           <button class="frame-view" type="button" data-view="ngrams" aria-controls="ngrams-view" disabled>N-grams</button>
           <button class="frame-view" type="button" data-view="keyness" aria-controls="keyness-view" disabled>Keyness</button>
           <span class="frame-divider" aria-hidden="true"></span>
-          <button class="frame-view frame-view-planned" type="button" disabled>Export <small>Planned</small></button>
+          <button class="frame-view" id="result-export-button" type="button" aria-expanded="false" aria-controls="result-export" disabled>Export</button>
         </nav>
         <button id="settings-button" class="frame-settings" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings">
           <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
@@ -187,6 +187,10 @@
 
     <footer id="status-bar">Ready</footer>
 
+    <aside id="result-export" role="dialog" aria-labelledby="result-export-title" hidden>
+      <header><h2 id="result-export-title">Export</h2><button class="result-export-close" type="button" aria-label="Close Export"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button></header>
+      <div class="result-export-body"></div>
+    </aside>
     <aside id="settings" role="dialog" aria-labelledby="settings-title" hidden>
       <header><h2 id="settings-title">Settings</h2><button type="button" class="settings-close" aria-label="Close settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button></header>
       <div role="tablist" aria-label="Settings">

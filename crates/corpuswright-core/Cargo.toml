@@ -24,7 +24,7 @@ encoding_rs = "0.8.35"
 regex = "1.12.3"
 rust-stemmers = "1.2.0"
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"
 unicode-normalization = "0.1.25"
 unicode-properties = { version = "0.1.4", default-features = false, features = ["general-category"], optional = true }

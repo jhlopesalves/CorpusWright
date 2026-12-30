@@ -1,0 +1,61 @@
+/* Results stay in view while the file choices are open. */
+body.with-result-export #app { grid-template-columns: minmax(0, 1fr) minmax(340px, 372px); }
+body.with-result-export .frame-bar { grid-column: 1 / -1; }
+.frame-bar #result-export-button[aria-expanded=true] {
+  color: var(--cw-frame-control-active);
+  background: var(--cw-frame-control-active-surface);
+}
+#result-export {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--cw-corpus-surface);
+  color: var(--cw-corpus-ink);
+  border-left: 1px solid var(--cw-corpus-line);
+  font: var(--cw-weight-medium) var(--cw-type-corpus-body-size)/1.5 var(--cw-font-chrome);
+}
+#result-export[hidden] { display: none; }
+#result-export * { min-width: 0; box-sizing: border-box; }
+#result-export > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px 6px; }
+#result-export h2 { margin: 0; font: var(--cw-weight-regular) var(--cw-type-settings-title-size)/1.2 var(--cw-font-title); }
+.result-export-close { border: 0; color: var(--cw-corpus-soft); background: transparent; width: 40px; height: 40px; cursor: pointer; }
+.result-export-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.result-export-close:hover { background: var(--cw-corpus-wash); border-radius: 8px; }
+.result-export-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 18px; padding: 0 24px 24px; }
+.result-export-body > * { flex-shrink: 0; }
+.result-export-what,.result-export-help,.result-export-name,.result-export-status { margin: 0; color: var(--cw-corpus-soft); overflow-wrap: anywhere; }
+.result-export-help { margin-top: 6px; font-size: var(--cw-type-settings-note-size); }
+.result-export-body fieldset { border: 0; margin: 0; padding: 0; }
+.result-export-body legend,.result-export-field > span { font-weight: var(--cw-weight-semibold); margin: 0 0 6px; padding: 0; }
+.result-export-field { display: flex; flex-direction: column; }
+.result-export-field :is(select,input) { width: 100%; min-height: 42px; padding: 4px 10px; font: inherit; color: inherit; border: 1px solid var(--cw-corpus-line); background: var(--cw-corpus-surface); border-radius: 8px; }
+.result-export-segment { display: grid; grid-template-columns: 1fr 1fr; background: var(--cw-corpus-wash); border-radius: 10px; padding: 4px; }
+.result-export-segment button { color: var(--cw-corpus-soft); background: transparent; border: 0; border-radius: 7px; min-height: 40px; font: inherit; font-weight: var(--cw-weight-semibold); cursor: pointer; }
+.result-export-segment button[aria-pressed=true] { background: var(--cw-corpus-surface); color: var(--cw-corpus-ink); box-shadow: 0 1px 3px var(--cw-corpus-chosen-shadow); }
+.result-export-choice { display: flex; gap: 10px; align-items: center; min-height: 36px; }
+.result-export-choice input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--cw-corpus-accent); }
+.result-export-choice input:disabled + span { color: var(--cw-corpus-soft); }
+.result-export-save { border: 0; border-radius: 9px; min-height: 46px; color: var(--cw-corpus-surface); background: var(--cw-corpus-accent); font: inherit; font-weight: var(--cw-weight-semibold); cursor: pointer; }
+.result-export-save:disabled { opacity: .6; cursor: default; }
+.result-export-name { margin-top: -8px; font-size: var(--cw-type-settings-note-size); }
+.result-export-status:empty { display: none; }
+#result-export :focus-visible { outline: var(--cw-interaction-focus-outline); outline-offset: 2px; }
+@media (max-width: 1180px) {
+  body.with-result-export #app { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(110px, 28%) minmax(0,1fr) auto; }
+  body.with-result-export #status-bar { grid-row: 4; }
+  #result-export { grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--cw-corpus-line); }
+}
+/* On a phone the views share two rows, so that no name is broken. */
+@container frame-bar (max-width: 30rem) or (max-width: 480px) {
+  .frame-bar .frame-views {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 42px;
+    height: auto;
+  }
+  [data-surface=playground] .frame-bar .frame-views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .frame-bar .frame-views .frame-view { height: 42px; }
+}

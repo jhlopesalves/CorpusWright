@@ -1,3 +1,4 @@
+import { SITE } from "../../../shared/site";
 /** N-grams: the core interprets the field and computes every analytical answer. */
 import type { NgramsFieldSegment } from "../../../generated/NgramsFieldSegment";
 import type { NgramsFormRow } from "../../../generated/NgramsFormRow";
@@ -379,8 +380,8 @@ class NgramsPage {
       this.#tools.querySelector("[data-method]")?.setAttribute("aria-expanded",String(!this.#method.hidden));
     }, { "data-method": "", "aria-expanded": String(!this.#method.hidden) }));
     this.#method.replaceChildren(html("p", {}, METHODS[settings.tab]), html("p", {}, BOUNDARIES),
-      html("p", {}, html("a", { class: "corpus-link", href: "https://jhlopesalves.com/CorpusWright/concepts/overview.html#n-grams", target: "_blank", rel: "noopener" }, "Methods: N-grams"),
-        " and ", html("a", { class: "corpus-link", href: "https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-ngrams", target: "_blank", rel: "noopener" }, "Validation: N-grams")));
+      html("p", {}, html("a", { class: "corpus-link", href: SITE + "concepts/overview.html#n-grams", target: "_blank", rel: "noopener" }, "Methods: N-grams"),
+        " and ", html("a", { class: "corpus-link", href: SITE + "concepts/validation.html#validation-ngrams", target: "_blank", rel: "noopener" }, "Validation: N-grams")));
     if(this.#state.group) this.#method.append(html("p",{}, "The text selection is for the open corpus. Subcorpus and corpus filters apply across the selected corpora."));
     const focused = document.activeElement?.closest("label")?.textContent;
     this.#tools.replaceChildren(...controls);

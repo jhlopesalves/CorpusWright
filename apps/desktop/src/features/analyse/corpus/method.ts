@@ -1,3 +1,4 @@
+import { SITE } from "../../../shared/site";
 /** The Method panel: a formula, the same formula with the numbers of this corpus, and how to read it. */
 import katex from "katex";
 import "katex/dist/katex.min.css";
@@ -8,7 +9,7 @@ import { lengthMoments, maximumDispersion, maximumEntropy, naturalLogarithm } fr
 import { percent, whole } from "./format";
 import { button, html, svg } from "./markup";
 
-const DOCUMENTATION = "https://jhlopesalves.com/CorpusWright/concepts/overview.html";
+const DOCUMENTATION = SITE + "concepts/overview.html";
 
 const TITLES: Partial<Record<OverviewGlossaryId, string>> = {
   griesDp: "Deviation of proportions (DP)",

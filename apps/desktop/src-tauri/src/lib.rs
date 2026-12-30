@@ -171,6 +171,8 @@ pub fn run() {
             features::processing::commands::cancel_repeated_artifacts_command,
             features::files::save_config_file_command,
             features::files::save_svg_file_command,
+            features::files::make_result_file_command,
+            features::files::save_result_bytes_command,
             features::files::read_config_file_command,
             platform::commands::set_window_titlebar_color,
             features::project::create_corpus_project_command,

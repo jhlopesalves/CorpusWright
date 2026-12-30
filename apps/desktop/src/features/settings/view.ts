@@ -1,3 +1,4 @@
+import { SITE } from "../../shared/site";
 import release from "../../../../../release-metadata.json";
 import { DEFAULT_APPEARANCE, FONT_OPTIONS, type AppearancePreference } from "../../app/appearance";
 
@@ -36,7 +37,6 @@ export function keyboardPage(includePrepare = true) {
     + keys("Figures", [[["←", "→"], "Previous and next point"], [["Enter"], "Fix the values of the point"], [["Esc"], "Release the point"]]);
 }
 
-const SITE = "https://jhlopesalves.com/CorpusWright/";
 const REPO = "https://github.com/jhlopesalves/CorpusWright";
 const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 

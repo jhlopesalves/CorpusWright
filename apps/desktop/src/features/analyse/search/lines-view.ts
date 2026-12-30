@@ -1,3 +1,5 @@
+import { linesExport } from "../../result-export/lines";
+import type { Subcorpus } from "../scope/choice";
 /**
  * The lines of a search: one for each occurrence, with the query on one axis.
  *
@@ -145,6 +147,12 @@ export class LinesView {
     if (filter && filter.side !== "both" && filter.as === "neighbour") this.#settings.keys = PRESETS[filter.side];
     this.#open(null);
     this.#fitNeighbours();
+  }
+
+  exportSource(groups:readonly Subcorpus[],version:number) {
+    const total=this.#pages?.total;
+    if(!this.#answers||!total||this.#list.hasAttribute("aria-busy"))return null;
+    return linesExport(this.#answers,[...this.keys],this.#filter,total,groups,version);
   }
 
   /** The tab is shown again. */
