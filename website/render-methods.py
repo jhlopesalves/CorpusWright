@@ -87,13 +87,14 @@ for k, x in [
     ("medf", median([f for f in counts.values() if f >= 10])),
     ("deff", ov["balance"]["effectiveDocuments"]),
     ("gini", ov["balance"]["gini"]),
+    ("cv", np.std(lens) / np.mean(lens)),
 ]:
     setv(
         k,
         x,
         2
         if k
-        in ["pda", "pdb", "prnd", "low10", "low100", "low1000", "mdp", "mrnd", "gini"]
+        in ["pda", "pdb", "prnd", "low10", "low100", "low1000", "mdp", "mrnd", "gini", "cv"]
         else 0,
     )
 # Collocations are from the public command, with its own ordering and defaults.
@@ -206,6 +207,10 @@ number["afk"] = spell.get(a, str(a))
 number["amk"] = spell.get(b, str(b))
 setv("aft", lens[ai])
 setv("amt", lens[bi])
+setv("afr", a / lens[ai] * 1e4, 1)
+setv("amr", b / lens[bi] * 1e4, 1)
+for word in ["look", "at", "after", "for"]:
+    setv("f" + word, counts[word])
 ks = d["keyness"]
 rows = {r["word"]: r for r in ks["rows"]}
 for k, x in [
