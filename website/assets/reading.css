@@ -144,6 +144,9 @@
   margin-top: 32px;
 }
 
+.text figure .shot {
+  margin-top: 0;
+}
 .text .shot + p {
   margin-top: 1.6rem;
 }

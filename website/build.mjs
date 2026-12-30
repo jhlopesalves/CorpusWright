@@ -108,7 +108,7 @@ function picture(name, description, caption, missing) {
   }
   const images = files.map(([file, theme]) => {
     const [width, height] = pictureSize(join(HERE, "assets/pictures", `${file}.webp`));
-    return `<img${theme && ` class="${theme}"`} src="assets/pictures/${file}.webp" width="${width}" height="${height}"${caption ? "" : ' loading="lazy"'} alt="${escape(description)}">`;
+    return `<img${theme && ` class="${theme}"`} src="assets/pictures/${file}.webp" width="${width}" height="${height}"${name === "map" ? "" : ' loading="lazy"'} alt="${escape(description)}">`;
   });
   const button = `<button class="shot ${name}" type="button" aria-label="Enlarge the picture">${images.join("")}</button>`;
   return caption ? `<figure class="${name}">${button}<figcaption class="caption">${caption}</figcaption></figure>` : button;
