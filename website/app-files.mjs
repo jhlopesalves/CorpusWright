@@ -13,7 +13,7 @@ import {
   BROWSER, createProject, end, errorsOf, INTERNAL, inventedCorpus, launch, openPage, pick, prepared, runScenarios, serve,
   watchStorage, writeFiles,
 } from "./app-harness.mjs";
-import { readZip, storeZip } from "./app-zip.mjs";
+import { makeDocx, readZip, storeZip } from "./app-zip.mjs";
 
 const [stageArgument, program, screens, ...chosen] = process.argv.slice(2);
 if (!screens) throw new Error("Usage: node --experimental-strip-types website/app-files.mjs STAGE_DIR PROJECT_COMMANDS SCREENS_DIR [SCENARIO...]");
@@ -168,6 +168,122 @@ async function roomAgain(page, room) {
 }
 
 const scenarios = {
+  /** File decisions travel in the project file, in either direction. */
+  async fileDecisions(folder) {
+    const home = join(folder, "Portable");
+    const texts = {
+      "first.txt": "A plain text.",
+      "second.html": "<p>An HTML text.</p>",
+      "third.docx": makeDocx(["A Word document."]),
+    };
+    await writeFiles(home, texts);
+    const computer = startComputer(program);
+    try {
+      await computer.call("create_corpus_project_command", { request: { rootPath: home, name: "Portable", language: "en", description: null } });
+      await computer.call("fast_import_project_source_files_command", { rootPath: home, paths: Object.keys(texts).map(name => join(home, name)) });
+      const original = await computer.call("get_project_files_command", { rootPath: home });
+      assert.equal(original.length, 3);
+      const first = original.find(({ source }) => source.file_name === "first.txt").source;
+      await computer.call("set_project_files_aside_command", { rootPath: home, ids: [first.id], aside: true });
+      const shared = join(folder, "Portable.zip");
+      await writeFile(shared, await compressed(home, "Portable"));
+      const { context, page, errors } = await visitor();
+      try {
+        await choose(page, shared);
+        await opened(page, "Portable");
+        // The default rules retain HTML tags: five tokens in the HTML text and three in each of the other texts.
+        assert.equal(await tokens(page), 8);
+        const files = page.locator("#prep-tab-files"), pane = page.locator("#prep-files-pane");
+        const batchStatus = page.locator(".prep-top p");
+        await files.click();
+        await batchStatus.filter({ hasText: "2 of 3 files ready." }).waitFor();
+        assert.match(await pane.locator("li", { hasText: "first.txt" }).innerText(), /Set aside/);
+        for (const name of Object.keys(texts)) {
+          await pane.locator("li", { hasText: name }).waitFor();
+        }
+        assert.equal(await page.locator('#preparation [data-action="build"]').isVisible(), false);
+        assert.equal(await pane.getByRole("tab", { name: "Trial" }).count(), 0);
+        assert.equal(await pane.locator("[data-field^='move:']").count(), 0);
+        await page.emulateMedia({ colorScheme: "light" });
+        if (!(await page.locator("html").getAttribute("data-theme")).endsWith("-light")) await page.locator("#theme-toggle").click();
+        await page.waitForFunction(() => document.documentElement.dataset.theme.endsWith("-light"));
+        await picture(page, "files-browser-light");
+        await page.locator("#theme-toggle").click();
+        await page.waitForFunction(() => document.documentElement.dataset.theme.endsWith("-dark"));
+        await picture(page, "files-browser-dark");
+        await pane.getByRole("button", { name: "Set batch aside" }).click();
+        await batchStatus.filter({ hasText: "0 of 3 files ready." }).waitFor();
+        await pane.getByRole("button", { name: "Restore batch" }).waitFor();
+        await page.locator("#prep-tab-texts").click();
+        assert.equal(await page.locator('#preparation [data-action="build"]').isEnabled(), false);
+        await files.click();
+        const aside = await fromBar(page);
+        const taken = join(folder, "Returned");
+        await unpack(taken, readZip(aside.bytes));
+        const root = [...readZip(aside.bytes).keys()].find(name => name.endsWith(".corpuswright/project.json"))
+          .slice(0, -".corpuswright/project.json".length);
+        const returned = join(taken, root);
+        await computer.call("open_corpus_project_command", { path: returned });
+        const decided = await computer.call("get_project_files_command", { rootPath: returned });
+        assert.equal(decided.length, 3);
+        assert.ok(decided.every(({ source }) => source.file_intake?.set_aside));
+        await pane.getByRole("button", { name: "Restore batch" }).click();
+        await batchStatus.filter({ hasText: "3 of 3 files ready." }).waitFor();
+        await page.locator("#prep-tab-texts").click();
+        await prepared(page);
+        assert.equal(await tokens(page), 11);
+        await closeProject(page);
+        await entry(page, "Portable").locator(".recent-project-open").click();
+        await opened(page, "Portable");
+        await files.click();
+        await batchStatus.filter({ hasText: "3 of 3 files ready." }).waitFor();
+        assert.deepEqual(errors, []);
+        return { files: 3, restoredTokens: 11 };
+      } finally { await context.close(); }
+    } finally { computer.stop(); }
+  },
+
+  /** A desktop project can have plain files waiting for extraction in a mixed batch. */
+  async pendingFiles(folder) {
+    const home = join(folder, "Pending");
+    const texts = { "first.txt": "A plain text.", "second.html": "<p>An HTML text.</p>" };
+    await writeFiles(home, texts);
+    const computer = startComputer(program);
+    try {
+      await computer.call("create_corpus_project_command", { request: { rootPath: home, name: "Pending", language: "en", description: null } });
+      await computer.call("fast_import_project_source_files_command", { rootPath: home, paths: Object.keys(texts).map(name => join(home, name)) });
+      const shared = join(folder, "Pending.zip");
+      // Represent the same stored decision as the native Files registration step, with one
+      // supported file still waiting for extraction (the PDF itself is not portable).
+      await writeFile(shared, await compressed(home, "Pending", entry => {
+        if (!entry.name.endsWith(".corpuswright/sources.json")) return entry;
+        const manifest = JSON.parse(new TextDecoder().decode(entry.content));
+        const pending = manifest.sources.find(source => source.file_name === "second.html");
+        pending.status = "unprocessed";
+        pending.file_intake = { awaiting_extraction: true, set_aside: false, accepted_profile: null, suspended_exclusion: null };
+        return { ...entry, content: new TextEncoder().encode(JSON.stringify(manifest)) };
+      }));
+      const { context, page, errors } = await visitor();
+      try {
+        await choose(page, shared);
+        await opened(page, "Pending");
+        assert.equal(await tokens(page), 3);
+        const files = page.locator("#prep-tab-files");
+        await files.click();
+        const extract = page.locator('#preparation [data-action="build"]');
+        await extract.filter({ hasText: "Extract 1 file" }).waitFor();
+        assert.equal(await page.locator("#prep-files-pane").getByRole("tab", { name: "Trial" }).count(), 0);
+        await extract.click();
+        await extract.waitFor({ state: "hidden" });
+        await page.locator("#prep-tab-texts").click();
+        await prepared(page);
+        assert.equal(await tokens(page), 8);
+        assert.deepEqual(errors, []);
+        return { pending: 1, restoredTokens: 8 };
+      } finally { await context.close(); }
+    } finally { computer.stop(); }
+  },
+
   /** The list of projects comes after the page, and no button moves while it can be pressed. */
   async start(folder) {
     let letGo;

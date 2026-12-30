@@ -427,3 +427,79 @@ mod tests {
         assert!(!repeated_artifact_input().is_empty());
     }
 }
+
+/// Invented page kinds for testing page origin, bands and unreadable text.
+#[derive(Clone, Copy)]
+pub enum RecognitionFixturePage {
+    OneColumn,
+    TwoColumns,
+    Scan,
+    ScanWithText,
+    Damaged,
+    Empty,
+}
+
+/// Creates pages with predictable geometry and no copied text or images.
+pub fn recognition_pdf_bytes(pages: &[RecognitionFixturePage]) -> io::Result<Vec<u8>> {
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let font =
+        doc.add_object(dictionary!("Type"=>"Font","Subtype"=>"Type1","BaseFont"=>"Helvetica"));
+    let cmap = doc.add_object(Stream::new(dictionary!(), b"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Invented def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n1 beginbfchar\n<41> <E000>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend end\n".to_vec()));
+    let damaged_font = doc.add_object(
+        dictionary!("Type"=>"Font","Subtype"=>"Type1","BaseFont"=>"Helvetica","ToUnicode"=>cmap),
+    );
+    let image = doc.add_object(Stream::new(dictionary!("Type"=>"XObject","Subtype"=>"Image","Width"=>1,"Height"=>1,"BitsPerComponent"=>8,"ColorSpace"=>"DeviceGray"),vec![220]));
+    let mut page_ids = Vec::new();
+    for &page in pages {
+        let mut content = String::new();
+        if matches!(
+            page,
+            RecognitionFixturePage::Scan | RecognitionFixturePage::ScanWithText
+        ) {
+            content.push_str("q 595 0 0 842 0 0 cm /Scan Do Q\n");
+        }
+        match page {
+            RecognitionFixturePage::Scan | RecognitionFixturePage::Empty => {}
+            other => {
+                let font = if matches!(other, RecognitionFixturePage::Damaged) {
+                    "Bad"
+                } else {
+                    "F1"
+                };
+                let mode = if matches!(other, RecognitionFixturePage::ScanWithText) {
+                    3
+                } else {
+                    0
+                };
+                content.push_str(&format!("BT /{font} 10 Tf {mode} Tr\n"));
+                for row in 0..38 {
+                    let y = 795 - row * 19;
+                    match other {
+                        RecognitionFixturePage::TwoColumns=>{
+                            for x in [48,325] {
+                                content.push_str(&format!("1 0 0 1 {x} {y} Tm (Invented words make this column of text long enough.) Tj\n"));
+                            }
+                        },
+                        RecognitionFixturePage::Damaged=>content.push_str(&format!("1 0 0 1 48 {y} Tm (AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA) Tj\n")),
+                        _=>content.push_str(&format!("1 0 0 1 48 {y} Tm (An invented line of ordinary words fills the width of this synthetic page.) Tj\n")),
+                    }
+                }
+                content.push_str("ET\n");
+            }
+        }
+        let stream = doc.add_object(Stream::new(dictionary!(), content.into_bytes()));
+        let id=doc.add_object(dictionary!(
+            "Type"=>"Page","Parent"=>pages_id,"Contents"=>stream,
+            "Resources"=>dictionary!("Font"=>dictionary!("F1"=>font,"Bad"=>damaged_font),"XObject"=>dictionary!("Scan"=>image)),
+            "MediaBox"=>vec![0.into(),0.into(),595.into(),842.into()]
+        ));
+        page_ids.push(id);
+    }
+    doc.objects.insert(pages_id,Object::Dictionary(dictionary!("Type"=>"Pages","Kids"=>page_ids.iter().copied().map(Object::Reference).collect::<Vec<_>>(),"Count"=>page_ids.len() as i64)));
+    let catalog = doc.add_object(dictionary!("Type"=>"Catalog","Pages"=>pages_id));
+    doc.trailer.set("Root", catalog);
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).map_err(io::Error::other)?;
+    Ok(bytes)
+}

@@ -72,6 +72,7 @@ pub enum PdfTextSource {
     EmbeddedText,
     Ocr,
     ForceOcr,
+    ByPageOrigin,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash, TS)]

@@ -1,1 +1,1 @@
-export type PdfTextSource = "EmbeddedText" | "Ocr" | "ForceOcr";
+export type PdfTextSource = "EmbeddedText" | "Ocr" | "ForceOcr" | "ByPageOrigin";

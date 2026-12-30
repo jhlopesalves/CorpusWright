@@ -1,3 +1,4 @@
+import { inBrowser } from "../../../app/surface";
 import type { PreparationBlock } from "../../../generated/PreparationBlock";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { SpeakerLabelPlace } from "../../../generated/SpeakerLabelPlace";
@@ -147,7 +148,7 @@ export class Reader {
       source.status.endsWith("with_warnings") ? `<p>Extracted with warnings. ${escape(sourceReasonDescriptions(source).join(" "))}</p>` : ""}${icon("close", "Close text")}</div>`;
     if (extracting) html += '<div class="prep-scan"><p>Extracting text</p></div>';
     else if (!hasText(source)) {
-      html += `<div class="prep-scan"><p>${unavailable(source)}</p>${source.kind === "pdf"
+      html += `<div class="prep-scan"><p>${unavailable(source)}</p>${!inBrowser() && source.kind === "pdf"
         ? `<button class="primary-btn" data-action="ocr">${source.status === "needs_ocr" ? "Run OCR" : "Extract text"}</button>` : ""}</div>`;
     } else html += `<div class="prep-bar">${choice("View", this.processed ? "processed" : "original", { original: "Original text", processed: "Processed text" })}
       <span class="prep-find">${search("find", "Find in text", this.query)}<small role="status">${this.found()}</small></span>

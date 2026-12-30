@@ -176,7 +176,7 @@ async function enter(engine: BrowserAppWorkspace, projectId: string): Promise<vo
   }
 }
 
-const IMPORTS = new Set(["fast_import_project_source_files_command", "fast_import_project_source_folder_command"]);
+const IMPORTS = new Set(["fast_import_project_source_files_command", "fast_import_project_source_folder_command", "extract_project_file_batches_command"]);
 let imports = 0;
 /** What is being brought in, and whether the person has left it. */
 let importing: { left: boolean } | null = null;

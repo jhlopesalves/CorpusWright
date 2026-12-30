@@ -1,3 +1,4 @@
+import { inBrowser } from "../../../app/surface";
 import type { ProjectSource } from "../../../generated/ProjectSource";
 import type { PreparationTextSummary } from "../../../generated/PreparationTextSummary";
 import { folderInside, subcorpora, sourceLabels } from "./folders";
@@ -50,7 +51,7 @@ export class Texts {
     const selected = selectedProjectSources();
     if (selected.length) return `<span>${plural(selected.length, "text")} selected</span>
       <button class="prep-plain" data-action="remove">Remove from project</button><button class="prep-plain" data-action="clear">Clear selection</button>`
-      + (selected.every(source => source.kind === "pdf") ? '<button class="prep-plain" data-action="extract">Extract text</button><button class="prep-plain" data-action="handling">PDF handling</button>' : "");
+      + (!inBrowser() && selected.every(source => source.kind === "pdf") ? '<button class="prep-plain" data-action="extract">Extract text</button><button class="prep-plain" data-action="handling">PDF handling</button>' : "");
     return search("filter", "Filter by name", this.filter)
       + (this.sources.length > 60 ? `<label class="prep-check"><input type="checkbox" data-field="candidates" ${this.candidates ? "checked" : ""}> Candidates only</label>` : "")
       + `<button class="prep-plain" data-action="add" aria-expanded="${this.add}">Add texts</button>`

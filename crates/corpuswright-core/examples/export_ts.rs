@@ -95,6 +95,11 @@ use corpuswright_core::preparation::repeated_passages::{
 use corpuswright_core::preparation::speaker_labels::{
     SpeakerLabelPlace, SpeakerLabelPlaces, TextSpeakerLabels, WrittenSpeakerLabels,
 };
+use corpuswright_core::project::batch::{
+    FileBatchSource, FileExtractionPlan, FileExtractionSummary, FileIntakeDecision,
+    FileRegistration,
+};
+use corpuswright_core::project::recognition::RecognisedSource;
 use corpuswright_core::project::sources::{
     ProjectSource, ProjectSourceExtractionRoute, ProjectSourceImportPolicy,
     ProjectSourceImportReview, ProjectSourceKind, ProjectSourceKindCounts, ProjectSourceManifest,
@@ -107,6 +112,11 @@ use corpuswright_core::sources::decode::{DecodeStrategy, SourceEncoding};
 use corpuswright_core::sources::pdf::audit::{
     PdfAuditQuality, PdfAuditResult, PdfAuditSuggestedProfile,
 };
+use corpuswright_core::sources::pdf::recognition::{
+    FileRecognition, PageDetail, PageOrigin, PageRecognition, PdfKind, PdfRecognition,
+    RecognitionReason,
+};
+use corpuswright_core::sources::pdf::trial::{TrialBounds, TrialPage, TrialReading, TrialWord};
 use corpuswright_core::sources::pdf::{
     PdfPageExtractionMethod, PdfPageRangePage, PdfPageRangeResult,
 };
@@ -207,6 +217,139 @@ fn main() {
         &[TypeImport {
             name: "PdfPageRangePage",
             file: "PdfPageRangePage",
+        }],
+        &[],
+    );
+    export_type::<PdfKind>(&out_dir, &[], &[]);
+    export_type::<PageOrigin>(&out_dir, &[], &[]);
+    export_type::<RecognitionReason>(&out_dir, &[], &[]);
+    export_type::<PageDetail>(&out_dir, &[], &[]);
+    export_type::<PageRecognition>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PageOrigin",
+                file: "PageOrigin",
+            },
+            TypeImport {
+                name: "PageDetail",
+                file: "PageDetail",
+            },
+        ],
+        &[],
+    );
+    export_type::<PdfRecognition>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PdfKind",
+                file: "PdfKind",
+            },
+            TypeImport {
+                name: "RecognitionReason",
+                file: "RecognitionReason",
+            },
+            TypeImport {
+                name: "PageRecognition",
+                file: "PageRecognition",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileRecognition>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "PdfRecognition",
+                file: "PdfRecognition",
+            },
+            TypeImport {
+                name: "PdfKind",
+                file: "PdfKind",
+            },
+        ],
+        &[],
+    );
+    export_type::<RecognisedSource>(
+        &out_dir,
+        &[TypeImport {
+            name: "FileRecognition",
+            file: "FileRecognition",
+        }],
+        &[],
+    );
+    export_type::<FileIntakeDecision>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ProjectSourcePdfProfile",
+                file: "ProjectSourcePdfProfile",
+            },
+            TypeImport {
+                name: "StoredPreparationExclusion",
+                file: "StoredPreparationExclusion",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileRegistration>(&out_dir, &[], &[]);
+    export_type::<FileExtractionPlan>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ProjectSource",
+                file: "ProjectSource",
+            },
+            TypeImport {
+                name: "ProjectSourcePdfProfile",
+                file: "ProjectSourcePdfProfile",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileBatchSource>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "ProjectSource",
+                file: "ProjectSource",
+            },
+            TypeImport {
+                name: "FileRecognition",
+                file: "FileRecognition",
+            },
+        ],
+        &[],
+    );
+    export_type::<FileExtractionSummary>(&out_dir, &[], &[]);
+    export_type::<TrialBounds>(&out_dir, &[], &[]);
+    export_type::<TrialWord>(
+        &out_dir,
+        &[TypeImport {
+            name: "TrialBounds",
+            file: "TrialBounds",
+        }],
+        &[],
+    );
+    export_type::<TrialReading>(
+        &out_dir,
+        &[
+            TypeImport {
+                name: "TrialWord",
+                file: "TrialWord",
+            },
+            TypeImport {
+                name: "PdfPageExtractionMethod",
+                file: "PdfPageExtractionMethod",
+            },
+        ],
+        &[],
+    );
+    export_type::<TrialPage>(
+        &out_dir,
+        &[TypeImport {
+            name: "TrialReading",
+            file: "TrialReading",
         }],
         &[],
     );
@@ -372,6 +515,10 @@ fn main() {
             TypeImport {
                 name: "ProjectSourcePdfProfile",
                 file: "ProjectSourcePdfProfile",
+            },
+            TypeImport {
+                name: "FileIntakeDecision",
+                file: "FileIntakeDecision",
             },
         ],
         &[],

@@ -64,6 +64,7 @@ pub enum ProjectSourceExtractionRoute {
     Unsupported,
     #[default]
     Undecided,
+    ByPageOrigin,
 }
 
 /// Selected PDF handling for a PDF project source.
@@ -77,6 +78,7 @@ pub enum ProjectSourcePdfProfile {
     OcrRescue,
     ForceOcr,
     NoAutomaticOcr,
+    ByPageOrigin,
 }
 
 /// Batch PDF policy applied when confirming an import review.
@@ -108,6 +110,9 @@ pub struct ProjectSource {
     pub added_at: String,
     pub last_checked_at: Option<String>,
     pub last_processed_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub file_intake: Option<super::batch::FileIntakeDecision>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -125,6 +130,15 @@ struct ProjectSourceSerde {
     added_at: String,
     last_checked_at: Option<String>,
     last_processed_at: Option<String>,
+    file_intake: Option<super::batch::FileIntakeDecision>,
+}
+
+impl ProjectSource {
+    pub fn in_corpus(&self) -> bool {
+        self.file_intake
+            .as_ref()
+            .is_none_or(|state| !state.awaiting_extraction && !state.set_aside)
+    }
 }
 
 impl<'de> Deserialize<'de> for ProjectSource {
@@ -160,6 +174,7 @@ impl<'de> Deserialize<'de> for ProjectSource {
             added_at: helper.added_at,
             last_checked_at: helper.last_checked_at,
             last_processed_at: helper.last_processed_at,
+            file_intake: helper.file_intake,
         })
     }
 }
@@ -339,6 +354,9 @@ pub fn query_project_source_manifest(
     let mut items = Vec::with_capacity(limit);
 
     for source in &manifest.sources {
+        if !source.in_corpus() {
+            continue;
+        }
         update_project_source_summary(&mut inventory_summary, source);
         if query
             .status_filter
@@ -385,6 +403,9 @@ pub fn query_project_source_selection(
     let mut items = Vec::with_capacity(viewport_size);
 
     for source in &manifest.sources {
+        if !source.in_corpus() {
+            continue;
+        }
         let selected = if selection.all_matching {
             !excluded_ids.contains(&source.id) && project_source_matches_query(source, &query)
         } else {
@@ -438,6 +459,8 @@ pub fn project_source_matches_query(source: &ProjectSource, query: &str) -> bool
         ProjectSourceExtractionRoute::EmbeddedText => "embedded text",
         ProjectSourceExtractionRoute::OcrIfNeeded => "ocr if needed",
         ProjectSourceExtractionRoute::ForceOcr => "force ocr",
+
+        ProjectSourceExtractionRoute::ByPageOrigin => "by kind of page",
         ProjectSourceExtractionRoute::OcrRequired => "ocr required",
         ProjectSourceExtractionRoute::PlainText => "plain text",
         ProjectSourceExtractionRoute::DocxExtract => "docx extract",
@@ -1095,6 +1118,8 @@ impl ProjectSourceExtractionRoute {
             Self::EmbeddedText => Some(PdfTextSource::EmbeddedText),
             Self::OcrIfNeeded | Self::OcrRequired => Some(PdfTextSource::Ocr),
             Self::ForceOcr => Some(PdfTextSource::ForceOcr),
+
+            Self::ByPageOrigin => Some(PdfTextSource::ByPageOrigin),
             Self::PlainText
             | Self::DocxExtract
             | Self::HtmlExtract
@@ -1111,6 +1136,8 @@ impl ProjectSourcePdfProfile {
                 ProjectSourceExtractionRoute::EmbeddedText
             }
             Self::OcrRescue | Self::ForceOcr => ProjectSourceExtractionRoute::ForceOcr,
+
+            Self::ByPageOrigin => ProjectSourceExtractionRoute::ByPageOrigin,
         }
     }
 }
@@ -1136,8 +1163,17 @@ fn normalise_loaded_pdf_handling(
             Some(ProjectSourcePdfProfile::ForceOcr),
             ProjectSourceExtractionRoute::ForceOcr,
         ),
+
+        Some(ProjectSourcePdfProfile::ByPageOrigin) => (
+            Some(ProjectSourcePdfProfile::ByPageOrigin),
+            ProjectSourceExtractionRoute::ByPageOrigin,
+        ),
         Some(profile) => (Some(profile), extraction_route),
         None => match extraction_route {
+            ProjectSourceExtractionRoute::ByPageOrigin => (
+                Some(ProjectSourcePdfProfile::ByPageOrigin),
+                extraction_route,
+            ),
             ProjectSourceExtractionRoute::OcrIfNeeded
             | ProjectSourceExtractionRoute::OcrRequired => (
                 Some(ProjectSourcePdfProfile::ForceOcr),
@@ -1232,7 +1268,7 @@ async fn build_project_source_import_review<P: Pace>(
     }
 }
 
-fn new_project_source(source_id: String, source_path: PathBuf) -> ProjectSource {
+pub(super) fn new_project_source(source_id: String, source_path: PathBuf) -> ProjectSource {
     let kind = kind_for_path(&source_path);
     ProjectSource {
         id: source_id,
@@ -1248,6 +1284,7 @@ fn new_project_source(source_id: String, source_path: PathBuf) -> ProjectSource 
         added_at: current_timestamp(),
         last_checked_at: None,
         last_processed_at: None,
+        file_intake: None,
     }
 }
 
@@ -1295,6 +1332,9 @@ fn set_pdf_source_planned_status_for_profile(
     profile: ProjectSourcePdfProfile,
 ) {
     match profile {
+        ProjectSourcePdfProfile::ByPageOrigin => {
+            set_source_status(source, ProjectSourceStatus::NeedsOcr, &["ocr_required"]);
+        }
         ProjectSourcePdfProfile::OcrRescue | ProjectSourcePdfProfile::ForceOcr => {
             set_source_status(
                 source,
@@ -1321,6 +1361,8 @@ fn successful_pdf_review_reason(source: &ProjectSource) -> Option<&'static str> 
 
     match source.pdf_profile {
         Some(ProjectSourcePdfProfile::LayoutHeavy) => Some("layout_heavy_profile"),
+
+        Some(ProjectSourcePdfProfile::ByPageOrigin) => None,
         Some(ProjectSourcePdfProfile::OcrRescue | ProjectSourcePdfProfile::ForceOcr) => {
             Some("ocr_generated")
         }
@@ -1457,7 +1499,7 @@ fn append_reason_code_once(reason_codes: &mut Vec<String>, reason_code: &str) {
     }
 }
 
-fn current_timestamp() -> String {
+pub(super) fn current_timestamp() -> String {
     crate::support::now_rfc3339()
 }
 
@@ -1465,7 +1507,7 @@ fn canonical_or_original(path: PathBuf) -> PathBuf {
     fs::canonicalize_or_original(path)
 }
 
-fn source_path_for_storage(project_root: &Path, source_path: &Path) -> PathBuf {
+pub(super) fn source_path_for_storage(project_root: &Path, source_path: &Path) -> PathBuf {
     let path = if source_path.is_absolute() {
         source_path.to_path_buf()
     } else {
@@ -1514,6 +1556,7 @@ mod tests {
             added_at: "2026-01-01T00:00:00Z".to_string(),
             last_checked_at: Some("2026-01-01T00:00:00Z".to_string()),
             last_processed_at: None,
+            file_intake: None,
         }
     }
 
