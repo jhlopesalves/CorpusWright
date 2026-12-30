@@ -1,17 +1,17 @@
 <section id="validation-principle"><h2>Interpretation of the validation</h2>
-<p>The estimates of CorpusWright are calculated from the texts that it receives, and are as reliable as the compilation and the preparation of the corpus. A page read badly, a passage repeated in many files or a group with a single author changes the counts, and no measure recovers what was lost before it. The intervals describe the variation among the texts collected. They include neither the choice of the texts nor the errors of extraction and annotation, which are given on this page. Statistical uncertainty was measured separately on clean material; the intervals and tests have their own limits. The design of the corpus, the decisions of preparation, the reading of the occurrences and the conclusions belong to the researcher.</p>
+<p>Three kinds of error can separate the numbers of a corpus from the language that it is meant to represent. The first comes from the choice of the texts, the second from their preparation, in which a page can be misread or a passage repeated in many files, and the third from the statistics, which can express too much or too little certainty. This page measures the second and the third. The intervals calculated by the program express the uncertainty that comes from the variation among the texts collected, and include neither the choice of the texts nor the errors of extraction and annotation.</p>
 <figure class="validation-flow"><ol>
 <li><strong>Corpus</strong><span>Choice of texts, sources and units</span></li>
 <li><strong>Processing</strong><span>Extraction, preparation and annotation</span></li>
 <li><strong>Statistics</strong><span>Counts, estimates and intervals</span></li>
-</ol><figcaption>Three sources of error. A statistical failure on a clean corpus belongs to the method, not to the compilation.</figcaption></figure>
-<p>The intervals describe uncertainty in measurements on the tested texts. Counts from invented texts have no sampling interval. The <a href="#methods">Methods</a> page defines the measures.</p>
+</ol><figcaption>Three sources of error, in the order in which they enter a result.</figcaption></figure>
+<p>An exact check gives a number of disagreements and has no interval. The intervals of the other measurements express the uncertainty that comes from the number of pages, texts or comparisons measured. The <a href="#methods">Methods</a> page defines the measures.</p>
 <h3>Summary of results</h3>
 {{validation summary}}
-<p>The table separates exact checks from measurements on collected texts.</p>
 </section>
 
 <section id="validation-corpus"><h2>Corpus and preparation</h2>
+<p>The corpora of the tests are those of the <a href="#playground">Playground</a>. Five are in English. British English and OANC, the Open American National Corpus, have speech and writing, in about two million tokens each. AMALGUM has 2.7 million tokens from the web, Brown has 500 extracts of American prose printed in 1961, in one million tokens, and US Presidents has half a million tokens of speeches from 1789 to 2025. Two are in Brazilian Portuguese: Carolina, with court decisions, encyclopaedia articles, parliamentary records and news, in 1.8 million tokens, and the works of Machado de Assis, in 2.5 million.</p>
 <p>Repeated passages and speaker labels were checked against invented texts with known answers, and descriptive measures against separate calculations on British English, Carolina, Machado de Assis and small invented corpora.</p>
 <p>The speaker-label rule requires at least {{validation minimum turns}} recurring turns. The table uses invented conversations above this minimum, with both line layouts.</p>
 {{validation preparation}}
@@ -21,14 +21,13 @@
 <details><summary>Descriptive measures: independent calculations</summary>
 {{validation exact}}
 </details>
-<p>Repeated passages and speaker labels are proposed for exclusion, not removed automatically. Ordinary headings such as <em>Background:</em> and <em>Results:</em> can be proposed as labels. The researcher decides which proposals to accept.</p>
-<p><strong>To be checked by hand:</strong> proposed exclusions in their sources, the independence of texts, the division of a work into files, and the original and processed text.</p>
+<p>Repeated passages and speaker labels are proposed for exclusion, not removed automatically. In these texts every recurrent heading of the form <em>Background:</em> or <em>Results:</em> was proposed as a label, because the rule does not distinguish it from the name of a speaker. The researcher decides which proposals to accept.</p>
 </section>
 
 <section id="validation-files"><h2>Files and OCR</h2>
 <p>The OCR comparison used scanned pages in English, French and Portuguese with reference transcriptions. The development pages informed the choice of thresholding. The reserved pages did not. The two sets are reported separately. Word recovery counts matching occurrences regardless of order; each reference occurrence counts at most once. The ordered word error rate divides the substitutions, insertions and omissions needed to match the reference by its length in words.</p>
 {{validation ocr}}
-<p>Three reserved pages returned no words: illustrated pages in <em>The Magic Island</em> (1929) and <em>Les merveilles de l’île mystérieuse</em> (1911), and a one-column page from the 1886 Portuguese translation of <em>A Volta do Mundo em Oitenta Dias</em>. Two images were only 500 pixels wide; the French illustration was 1,280 pixels wide. The title page of <em>A Mulher Moderna</em> (1891) returned text, but no reference words matched. Recognition finished without a process error, and the exact cause of each omission was not established. Historical long s can be read as f: the reference <em>sont</em> was read as <em>font</em>. The recognition process can return successfully and still omit text.</p>
+<p>Three reserved pages returned no words: two illustrated pages, from <em>The Magic Island</em> (1929) and <em>Les merveilles de l’île mystérieuse</em> (1911), and a one-column page from the 1886 Portuguese translation of <em>A Volta do Mundo em Oitenta Dias</em>. The title page of <em>A Mulher Moderna</em> (1891) returned text, but no reference words matched. Recognition finished without a process error, and so a page can lose its text without a warning. Confidence values alone cannot detect every omission, and the cause of each was not established. Historical long s can be read as f: the reference <em>sont</em> was read as <em>font</em>.</p>
 <p>Digital extraction recovered all reference words except in PDFs containing ligatures; this result applies to the invented documents, not to arbitrary files.</p>
 <details><summary>Digital extraction and HTML settings</summary>
 {{validation extraction}}
@@ -37,22 +36,21 @@
 <p>The difference comes from the tags, which count as words when they are retained. Removing them reproduced the visible text in these invented documents. These files repeat short paragraphs; other HTML layouts can behave differently.</p>
 </details>
 <p>Handwriting and kinds of historical spelling beyond the tested pages were not measured.</p>
-<p><strong>To be checked by hand:</strong> accents, columns, headers, line-end hyphens, empty pages, and the markup setting for HTML. Confidence values alone cannot detect every omission.</p>
 </section>
 
 <section id="validation-tokens"><h2>Tokens</h2>
 <p>Token boundaries were compared with human-annotated surface units in the English, French and Portuguese treebanks. The reference convention differs from the application's for several classes, so disagreement is not always a tokenisation fault.</p>
 <details><summary>Boundary counts by class and corpus</summary>
+<p>A word that belongs to two classes, such as a number with a separator, is counted in both.</p>
 {{validation tokens}}
 </details>
-<p>In the British English corpus ordinary hyphens were replaced systematically with other Unicode characters.</p>
+<p>In a test on British English, every ordinary hyphen was replaced with another character, and the corpus was counted again.</p>
 {{validation hyphens}}
-<p>The ordinary hyphen and the two joining hyphens now give identical counts in this test. A dash separates words. Numeric separators and apostrophes account for substantial boundary disagreement, for example a decimal may become two number tokens. The source spelling is retained.</p>
-<p><strong>To be checked by hand:</strong> the definition of a token and concordances of numbers, abbreviations, hyphens and contractions.</p>
+<p>The ordinary hyphen and the two joining hyphens give identical counts in this test, and a dash separates words. Much of the disagreement with the treebanks comes from numbers with separators and from words with an apostrophe: a decimal, for example, may become two number tokens.</p>
 </section>
 
 <section id="validation-annotation"><h2>Parts of speech and lemmas</h2>
-<p>The annotation was compared with the references from Universal Dependencies, including test corpora from different text types. The first accuracy figure counts words whose boundaries match the reference. Boundary differences are reported separately; the full comparison also counts unmatched reference words. The intervals sample groups of reference text repeatedly, rather than individual words. Too few groups give no useful interval. Lemma agreement allows differences of Unicode composition, case and straight or curly apostrophes, but not grammatical substitutions. The lemma references of English-EWT, Portuguese-Bosque, English-PUD and Portuguese-PUD were produced automatically, in some cases with corrections, and agreement with them is not an independent measure of accuracy.</p>
+<p>The annotation was compared with the references from Universal Dependencies, including test corpora from different text types. The first accuracy figure counts the words whose boundaries match the reference; the full comparison also counts the other reference words as errors. The intervals come from repeated sampling of groups of reference text, and too few groups give no useful interval. Lemma agreement ignores differences of Unicode composition, of case and between straight and curly apostrophes. The lemma references of English-EWT, Portuguese-Bosque, English-PUD and Portuguese-PUD were produced automatically, in some cases with corrections, and agreement with them is not an independent measure of accuracy. Languages without an annotation model were not measured.</p>
 {{validation pos}}
 
 <details><summary>All nine corpora and full-reference agreement</summary>
@@ -63,45 +61,44 @@
 <details><summary>Ambiguous contractions by form</summary>
 {{validation contractions}}
 </details>
-<p>Known examples include <em>o pelo do gato</em> (noun <em>pelo</em>), <em>Eu consigo uma vaga</em> (verb <em>consigo</em>), <em>Ela nos surpreendeu</em> (pronoun <em>nos</em>) and <em>Je mange des pommes</em> (partitive determiner <em>des</em>). An apparently plausible split is not necessarily correct in its sentence.</p>
-<p>N-grams groups forms by their most frequent annotated lemma. Some contractions have more than one associated lemma. The table compares that grouping with the automatic annotation of each occurrence, not with independently checked annotations. Occurrences with several parts are excluded.</p>
+<p>The same form can be a contraction or another word. In <em>o pelo do gato</em>, <em>pelo</em> is a noun; in <em>Eu consigo uma vaga</em>, <em>consigo</em> is a verb; in <em>Ela nos surpreendeu</em>, <em>nos</em> is a pronoun; and in <em>Je mange des pommes</em>, <em>des</em> is a partitive determiner. A split that is right for one sentence can be wrong for another.</p>
+<p>N-grams groups forms by their most frequent annotated lemma. Some contractions have more than one associated lemma. The table compares that grouping with the automatic annotation of each occurrence, not with independently checked annotations. Occurrences with several parts are excluded. The two differ in {{validation lemmas lowest}} to {{validation lemmas highest}} of the occurrences, and most in Machado de Assis, {{validation lemmas machado}}, and Carolina, {{validation lemmas carolina}}.</p>
 <details><summary>Dominant and occurrence-level lemmas</summary>
 {{validation lemmas}}
 </details>
 <p>In Carolina, <em>são</em> is associated with <em>ser</em> even where another lemma is annotated. This can be misleading in names and in the adjective <em>são</em>.</p>
-<p><strong>To be checked by hand:</strong> parts of speech and lemmas in context, the Forms view, and errors by text type. Languages without an annotation model were not measured.</p>
 </section>
 
 <section id="validation-collocates"><h2>Collocates</h2>
-<p>The independent window counter made {{validation collocate checks}} exact comparisons and found {{validation collocate discrepancies}} discrepancies in the supported cases. Unequal nonzero left and right spans are not offered. Real-corpus resampling and token shuffles measured how rankings change when the texts or the order of their tokens change.</p>
+<p>The independent window counter made {{validation collocate checks}} exact comparisons and found {{validation collocate discrepancies}} discrepancies in the supported cases. Unequal nonzero left and right spans are not offered. Other tests on real corpora measured how the lists change when the texts change, and how high a value can be by chance.</p>
+<p>The line at 10.83 would be passed by about 0.1% of the collocates if words were independent. Two experiments measured how often it is passed without any association near the query. In the first, the words of each text are shuffled. In the second, the positions of the windows in one text are applied to another text. Each corpus is represented by the first 1,000 tokens of 40 texts. The table gives, for each corpus, the query with the highest share in the second. In AMALGUM, for <em>machine</em>, {{validation collocate machine}} of the collocates pass the line when whole texts are exchanged. A value above the line is therefore weak evidence for words that belong to a few texts.</p>
 {{validation collocates}}
+<p>The British English example <em>andv</em> is a form that occurs in the corpus, and is not the word <em>and</em>. Shuffling the words of each text retains the association between two words that belong to the same texts, and exchanging the texts removes it.</p>
 <details><summary>Stability of the collocate rankings</summary>
+<p>Overlap is the share of the original top 20 eligible collocates still listed after resampling texts. The table gives the query with the lowest tenth percentile in each corpus, with ties resolved by query frequency. The median and tenth percentile describe the middle and lower tenth of the measured overlaps. They are not confidence intervals.</p>
 {{validation collocate stability}}
 </details>
-<p>Overlap is the share of the original top 20 eligible collocates still listed after resampling texts. The table gives the query with the lowest tenth percentile in each corpus, with ties resolved by query frequency. The median and tenth percentile describe the middle and lower tenth of the measured overlaps. They are not confidence intervals.</p>
-<p>Each row selects the tested query with the largest mean share of collocates above the G² visual reference when the collocate counts are recomputed after exchanging whole texts. The share is not a false-discovery probability, and the runs are not independent estimates for every query. The British English example <em>andv</em> is the literal token in the corpus, not the word <em>and</em>. Exchanging texts and shuffling their words answer different questions; a collocate that appears because the two words belong to a few texts can persist when another shuffle destroys local association.</p>
-<p><strong>To be checked by hand:</strong> each collocate’s occurrences, distribution among texts, other measures and window sizes. The G² reference line is not a test of significance.</p>
 </section>
 
 <section id="validation-ngrams"><h2>N-grams</h2>
-<p>The slow sequence counter made {{validation ngram checks}} exact comparisons and found {{validation ngram discrepancies}} discrepancies. Generated texts with known rates and independent halves of real texts were used to examine interval coverage. A prediction of the next half includes variation in both halves and is not the confidence interval displayed by the application.</p>
-<p>Development tests of rate intervals support a minimum of {{validation min rate}} texts; the ratio interval requires {{validation min ratio}} texts on each side. The detailed table includes measurements at smaller sizes. For the ten-text predictions, coverage was {{validation ngram carolina ten}} in Carolina and {{validation ngram machado ten}} in Machado de Assis. For two separate groups of thirty texts with occurrences concentrated in a few texts, ratio coverage reached {{validation ngram ratio thirty}}, outside the acceptance range of 93% to 97%.</p>
+<p>An independent counter made {{validation ngram checks}} exact comparisons of sequences and found {{validation ngram discrepancies}} discrepancies. Generated texts with known rates and independent halves of real texts were used to examine interval coverage. A prediction of the next half includes variation in both halves and is not the confidence interval displayed by the application.</p>
+<p>An interval was accepted when it contained the known value in 93% to 97% of the tests. For rates, the intervals met this criterion in generated texts at every size. Predictions between halves of real texts failed with ten texts, with a coverage of {{validation ngram carolina ten}} in Carolina and {{validation ngram machado ten}} in Machado de Assis, and the minimum was therefore set at {{validation min rate}}. For the ratio of two separate groups of thirty texts with occurrences concentrated in a few texts, the coverage was {{validation ngram ratio thirty}}, above the criterion, and the ratio requires {{validation min ratio}} texts in each group.</p>
 {{validation ngram limits}}
 <details><summary>Generated texts: coverage by size and design</summary>
 {{validation ngrams}}
 </details>
-<p>Partly shared sets of texts have no ratio interval. A phrase confined to one text, an absent phrase, and proportional counts with no deletion variation also have no interval. A ratio of two rates can be displayed without an interval.</p>
+<p>Two groups of texts that overlap only in part have no ratio interval. A phrase confined to one text, an absent phrase, and proportional counts with no deletion variation also have no interval. A ratio of two rates can be displayed without an interval.</p>
 <details><summary>Real development texts: split-half predictions</summary>
 {{validation prediction}}
 </details>
-<p><strong>To be checked by hand:</strong> matched occurrences, text boundaries, the relation between the sets of texts, and the distinction between a rate comparison and a prediction.</p>
 </section>
 
-
 <section id="validation-key"><h2>Key words</h2>
-<p>{{validation key limit}} Words found in only one group are not marked. Their occurrences and evidence remain visible. The mark uses two comparisons of the rates, with correction for the number of words, and agreement between the fitted and observed directions. In the confirmation, within these limits, {{validation key permitted null}} of random comparisons contained at least one false mark. For words made four times as frequent, the share marked ranged from {{validation key permitted power}}. Among words with 20 to 49 occurrences, it ranged from {{validation key permitted rare}}. Words with few occurrences are seldom marked, even when the difference is large.</p>
+<p>Whole texts from the same corpus were dealt into two groups at random. If any word was marked, the comparison counted once as containing a false mark. At each size and ratio, at most 2% of random comparisons could contain false marks. The upper bound of a 95% Wilson confidence interval for that share also had to be below 3% in every corpus.</p>
+<p>In another set of comparisons, selected words were made four times as frequent in one group. Recovery is the share of those words marked, including words that no longer met the minimum occurrence count. In the second study and confirmation, recovery fails at a size and ratio when two corpora cannot establish at least 5% recovery. The intervals sample whole comparisons repeatedly. A final interval containing 5% is inconclusive.</p>
+<p>{{validation key limit}} Words found in only one group are not marked. Their occurrences and evidence remain visible. The mark uses two comparisons of the rates, with correction for the number of words, and agreement between the fitted and observed directions. In the confirmation test, within these limits, {{validation key permitted null}} of random comparisons contained at least one false mark. For words made four times as frequent, the share marked ranged from {{validation key permitted power}}. Among words with 20 to 49 occurrences, it ranged from {{validation key permitted rare}}. Words with few occurrences are seldom marked, even when the difference is large.</p>
 {{validation key permitted recovery}}
-<p>The first study compared equal groups and groups against the remaining texts; failures in very unequal groups suggested that the ratio of their sizes mattered. After the second study of four corpora, the proposed limits were changed to 20 to 320 texts in each group, with the larger at most four times the smaller. Those limits were tested once more on new eLife and English Wikipedia articles; both false-mark failures were at a larger group of 320 texts, so the maximum was reduced to 160.</p>
+<p>The first study compared equal groups and groups against the remaining texts; failures in very unequal groups suggested that the ratio of their sizes mattered. After the second study of four corpora, the marking limits were changed to 20 to 320 texts in each group, with the larger at most four times the smaller. Those limits were tested once more on new eLife and English Wikipedia articles, under a plan fixed before the test. The plan established that the maximum would fall to 160 if failures occurred only with a larger group of 320 texts, and this was the result.</p>
 <details><summary>First study: results by group size and corpus</summary>
 {{validation key first decisions}}
 <p>The unequal Wikipedia comparisons used 4,096 length-stratified whole articles. Equal groups used all 18,450 selected articles. The unfinished comparisons against all remaining articles are reported separately in the research records.</p>
@@ -113,15 +110,12 @@
 {{validation key decisions}}
 {{validation key ratios}}
 </details>
-<p>Whole texts from the same corpus were dealt into two groups at random. If any word was marked, the comparison counted once as containing a false mark. At each size and ratio, at most 2% of random comparisons could contain false marks. The upper bound of a 95% Wilson confidence interval for that share also had to be below 3% in every corpus.</p>
-<p>In another set of comparisons, selected words were made four times as frequent in one group. Recovery is the share of those words marked, including words that no longer met the minimum occurrence count. In the second study and confirmation, recovery fails at a size and ratio when two corpora cannot establish at least 5% recovery. The intervals sample whole comparisons repeatedly. A final interval containing 5% is inconclusive.</p>
 <details><summary>Confirmation: all 24 measurements</summary>
 <p>The two new corpora contain 2,370 eLife articles under CC BY 4.0 and 185,571 English Wikipedia articles under CC BY-SA 4.0. Each of the 12 sizes and ratios was tested in both corpora, with 3,000 random comparisons and 300 planted comparisons; where the recovery interval included 5%, the planted comparisons were extended to 1,000. The frequency bands use the number of occurrences before planting.</p>
 {{validation key confirmation}}
 </details>
-<p>The same {{validation key real total}} unique comparisons among the published subcorpora were calculated again. Previously, 141 had a test and 57 contained marks, with 17,894 marks in all. Under the final limits, 75 have a test and 70 contain marks, with 13,183 marks in all.</p>
+<p>Between the published subcorpora, {{validation key real total}} comparisons are possible. Of these, {{validation key real available}} are within the marking limits, and {{validation key real marked}} contain marks, {{validation key real marks}} in all.</p>
 <details><summary>Comparisons among the published subcorpora</summary>
 {{validation key real}}
 </details>
-<p><strong>To be checked by hand:</strong> which texts account for a difference, the direction of the observed rates and the distribution of occurrences. A word without a mark can still differ between the two groups.</p>
 </section>
