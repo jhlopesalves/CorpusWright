@@ -121,16 +121,15 @@
 #playground-text { width: min(850px, 95vw); max-height: 88vh; padding: 1.5rem; background: var(--cw-surface); color: var(--cw-text); }
 #playground-text header { display:flex; justify-content:space-between; align-items:start; gap:1rem; }
 #playground-text article { max-height: 58vh; overflow:auto; white-space:pre-wrap; line-height:1.65; }
-/* The way back takes room that a project does not need, so the planned views go sooner. */
+/* The way back takes room that a project does not need, so the dividers go sooner. */
 @container frame-bar (max-width: 66rem) {
-  .frame-view-planned, .frame-divider { display: none; }
+  .frame-divider { display: none; }
 }
 @media(max-width:950px) {
   .frame-bar-content { flex-wrap:wrap; height:auto; padding:6px 10px 0; gap:4px; }
   /* The views begin a second row, with the settings and the theme at its end. */
   #view-navigation { flex:1 1 calc(100% - 110px); min-width:0; order:3; justify-content:flex-start; overflow-x:auto; margin-left:0; }
   #settings-button, #theme-toggle { order:4; }
-  #view-navigation .frame-view-planned { display:inline-flex; align-items:center; gap:3px; flex:0 0 auto; }
   .frame-mark .frame-name { display:none; }
   .frame-bar .frame-project { max-width:150px; }
   .frame-bar #playground-close { max-width:none; }
@@ -157,5 +156,4 @@
   [data-surface=playground] #theme-toggle { grid-column:6; grid-row:1; }
   [data-surface=playground] #view-navigation { grid-column:1/-1; grid-row:2; width:100%; justify-content:space-between; }
   [data-surface=playground] #view-navigation .frame-view { flex:1 0 auto; white-space:nowrap; overflow-wrap:normal; }
-  [data-surface=playground] #view-navigation .frame-view-planned { display:none; }
 }

@@ -48,43 +48,14 @@ body.with-result-export .frame-bar { grid-column: 1 / -1; }
   body.with-result-export #status-bar { grid-row: 4; }
   #result-export { grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--cw-corpus-line); }
 }
-/* The extra control needs its place in a second row before the last frame control overflows. */
-@container frame-bar (max-width: 75rem) or (max-width: 1180px) {
-  .frame-bar-content:has(#result-export-button) {
-    height: auto;
-    min-height: 60px;
-    flex-wrap: wrap;
-  }
-  .frame-bar-content:has(#result-export-button) > .app-menu-anchor { flex: 1 1 0; min-width: 0; }
-  .frame-bar-content:has(#result-export-button) .frame-views {
-    order: 1;
-    flex: 1 0 100%;
+/* On a phone the views share two rows, so that no name is broken. */
+@container frame-bar (max-width: 30rem) or (max-width: 480px) {
+  .frame-bar .frame-views {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    justify-content: stretch;
-    height: 44px;
-    margin-left: 0;
-  }
-  .frame-bar-content:has(#result-export-button) .frame-divider { display: none; }
-  .frame-bar-content:has(#result-export-button) .frame-view {
-    min-width: 0;
-    height: 44px;
-    padding-inline: 3px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.2;
-  }
-}
-@container frame-bar (max-width: 480px) {
-  .frame-bar-content:has(#result-export-button) .frame-views {
-    grid-auto-flow: row;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-auto-rows: 42px;
     height: auto;
   }
-  [data-surface=playground] .frame-bar-content:has(#result-export-button) .frame-views {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .frame-bar-content:has(#result-export-button) .frame-view { height: 42px; }
+  [data-surface=playground] .frame-bar .frame-views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .frame-bar .frame-views .frame-view { height: 42px; }
 }

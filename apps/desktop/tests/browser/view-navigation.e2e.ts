@@ -38,7 +38,7 @@ describe("views in the bar", () => {
     await openProject();
     await view("words").click();
     await expect(exportButton).toBeDisabled();
-    await browser.execute((element: HTMLElement) => element.click(), exportButton);
+    await browser.execute((element: HTMLElement) => element.click(), await exportButton);
     await expectOnlyView("words");
     await buildAnalysis();
     await view("words").click();
@@ -205,9 +205,8 @@ describe("views in the bar", () => {
         expect({ width, ...bar }).toEqual({ width, overflow: 0, overlap: false, height: 60 });
         for (const name of views) await expect(view(name)).toBeDisplayed({ withinViewport: true });
         await expect($("#theme-toggle")).toBeDisplayed({ withinViewport: true });
-        const planned = await $(".frame-view-planned").isDisplayed();
-        expect(planned).toBe(await $(".frame-divider").isDisplayed());
-        if (width >= 1200) expect(planned).toBe(true);
+        await expect($("#result-export-button")).toBeDisplayed({ withinViewport: true });
+        if (width >= 1200) await expect($(".frame-divider")).toBeDisplayed();
       }
     });
   }
