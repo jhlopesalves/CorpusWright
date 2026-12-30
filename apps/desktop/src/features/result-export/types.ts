@@ -32,7 +32,7 @@ export interface ExportRows {
   count: number;
 }
 export interface ExportSource {
-  id: "words" | "lines" | "key" | "collocates";
+  id: "words" | "lines" | "key" | "collocates" | "dispersion";
   /** A snapshot identity; changes to the question invalidate a pending export. */
   identity: string;
   title: string;

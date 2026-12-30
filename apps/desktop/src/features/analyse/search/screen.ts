@@ -169,6 +169,7 @@ class SearchPage {
     if(!this.#found||this.#asking||!this.#found.first.totalHits)return null;
     const {first}=this.#found;
     if(this.#settings.tab==="collocates")return this.#collocates.exportSource(first.selectedDocumentsTotal,first.selectedTokensTotal,this.#state.run);
+    if(this.#settings.tab==="dispersion"&&this.#sizes)return this.#dispersion.exportSource(this.#found.question,this.#sizes,this.#subcorpora,first.selectedDocumentsTotal,first.selectedTokensTotal,this.#state.run);
     return this.#settings.tab==="lines"?this.#lines.exportSource(this.#state.subcorpora,this.#state.run):null;
   }
   #state: SearchScreenState;

@@ -6,6 +6,8 @@ import { PointExplorer, stepAlong } from "../corpus/points";
 import { figureFile, saveFigure } from "../corpus/save-figure";
 import { picker, segments, type Field } from "../fields";
 import type { ConcordanceProfile } from "../ipc";
+import type { SearchQuestion } from "./asks";
+import { dispersionExport, orderedTexts } from "../../result-export/dispersion";
 import type { Scope, Subcorpus } from "../scope/choice";
 import { RATES, rateName, type RateChoice } from "../words/names";
 import { dotAt, drawDispersion, type DispersionDrawing, type TextGroup, type TextRate } from "./dispersion-figure";
@@ -34,7 +36,6 @@ export interface DispersionHost {
   textScale(): number;
 }
 
-const compare = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true }).compare;
 
 /** The rates of the texts by subcorpus, from the occurrences of each text and its tokens. */
 export function textGroups(
@@ -135,6 +136,11 @@ export class DispersionView {
     new ResizeObserver(() => this.#drawFigure()).observe(this.#plot);
   }
 
+  exportSource(question:SearchQuestion,sizes:readonly TextSize[],subcorpora:readonly Subcorpus[],texts:number,tokens:number,version:number) {
+    if(!this.#groups||!this.#groups.some(g=>g.rates.length))return null;
+    return dispersionExport(question,{...this.#state,order:{...this.#state.order}},this.#groups,sizes,subcorpora,texts,tokens,version);
+  }
+
   /** The texts of another search, or null while their sizes are not known. */
   show(query: string, groups: TextGroup[] | null): void {
     this.#query = query;
@@ -222,11 +228,7 @@ export class DispersionView {
 
   #drawRows(): void {
     const { order: { by, ascending }, per } = this.#state;
-    const rows = this.#groups!.flatMap(({ rates }) => rates).sort((one, other) => {
-      const [first, second] = [one[by], other[by]];
-      const order = typeof first === "string" ? compare(first, second as string) : first - (second as number);
-      return order * (ascending ? 1 : -1) || other.occurrences - one.occurrences || one.id - other.id;
-    });
+    const rows = orderedTexts(this.#groups!.flatMap(({rates})=>rates),this.#state.order);
     const most = rows.reduce((highest, row) => Math.max(highest, row.occurrences), 0);
     const columns = this.#columns;
     const drawn = this.#body.dataset.order === `${by} ${ascending} ${per} ${this.#query}` ? this.#body.childElementCount : 0;
