@@ -52,11 +52,12 @@
 </section>
 
 <section id="validation-annotation"><h2>Parts of speech and lemmas</h2>
-<p>The annotation was compared with the references from Universal Dependencies, including test corpora from different text types. The first accuracy figure counts words whose boundaries match the reference. Boundary differences are reported separately; the full comparison also counts unmatched reference words. The intervals sample groups of reference text repeatedly, rather than individual words. Too few groups give no useful interval. Lemma agreement allows differences of Unicode composition, case and straight or curly apostrophes, but not grammatical substitutions. The English EWT and Portuguese Bosque lemma references were produced automatically or converted and corrected; their agreement figures are not independent measures of manual accuracy.</p>
+<p>The annotation was compared with the references from Universal Dependencies, including test corpora from different text types. The first accuracy figure counts words whose boundaries match the reference. Boundary differences are reported separately; the full comparison also counts unmatched reference words. The intervals sample groups of reference text repeatedly, rather than individual words. Too few groups give no useful interval. Lemma agreement allows differences of Unicode composition, case and straight or curly apostrophes, but not grammatical substitutions. The lemma references of English-EWT, Portuguese-Bosque, English-PUD and Portuguese-PUD were produced automatically, in some cases with corrections, and agreement with them is not an independent measure of accuracy.</p>
 {{validation pos}}
 
 <details><summary>All nine corpora and full-reference agreement</summary>
 {{validation pos full}}
+<p>Reference words without a lemma are left out of the lemma agreement. There are {{validation words without lemma}} of them in Portuguese-PUD, and at most three in each of the other corpora.</p>
 </details>
 <p>Errors in the annotations are not included in statistical confidence intervals. Ambiguous contractions can create or remove an article or preposition and change the neighbouring lemma. An alternative rule missed more contractions in French and did not improve Portuguese, and was not adopted.</p>
 <details><summary>Ambiguous contractions by form</summary>

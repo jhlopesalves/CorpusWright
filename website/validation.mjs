@@ -101,18 +101,20 @@ function hyphens() {
   return table("Replacement of ordinary hyphens in the British English corpus", ["Replacement", "Characters replaced", "Tokens before", "Tokens after", "Types after"],result("U1").typographic_hyphens.map((r,i)=>[r.replacement,...["characters_changed","baseline_tokens","new_tokens","new_types"].map(k=>metric(ref("U1","typographic_hyphens",i,k)))]));
 }
 const annotationRecheck="part-c/U2-boundary-reconciliation.json";
+// The same comparison without the reference words that have no lemma.
+const lemmaRecheck="part-c/U2-lemma-recheck.json";
 function annotations() {
   const reasons = {"UD_English-EWT":"Apostrophes, numbers and adjacent fragments","UD_French-Sequoia":"Apostrophe units, including l’ and d’","UD_Portuguese-Bosque":"Numbers, separators and currency signs"};
   return table("Agreement on words with matching boundaries",["Corpus","Part of speech","Boundary match","Frequent boundary differences","Lemma"],Object.entries(reasons).map(([c,reason])=>{
     const p=[annotationRecheck,"treebanks",c],r=lookup(p);
-    const lemma=rate([...p,"lemma_same_boundary_equivalent"])+(r.lemma_manual_or_converted_from_manual?"":" (reference agreement)");
+    const lemma=rate([lemmaRecheck,"treebanks",c,"lemma_same_boundary_equivalent"])+(r.lemma_manual_or_converted_from_manual?"":" (reference agreement)");
     return [c.replace("UD_",""),rate([...p,"pos_same_boundary"]),rate([...p,"boundary_match"]),escape(reason),lemma];
   }));
 }
 function annotationsFull() {
   return table("All nine corpora: matched boundaries and full reference",["Corpus","Boundary match","POS, same boundaries","POS, all reference words","Lemma agreement, same boundaries","Lemma agreement, all reference words"],Object.keys(lookup([annotationRecheck,"treebanks"])).map(c=>{
-    const p=[annotationRecheck,"treebanks",c];
-    return [c.replace("UD_",""),rate([...p,"boundary_match"]),rate([...p,"pos_same_boundary"]),rate([...p,"pos_end_to_end"]),rate([...p,"lemma_same_boundary_equivalent"]),rate([...p,"lemma_end_to_end_equivalent"])];
+    const p=[annotationRecheck,"treebanks",c],q=[lemmaRecheck,"treebanks",c];
+    return [c.replace("UD_",""),rate([...p,"boundary_match"]),rate([...p,"pos_same_boundary"]),rate([...p,"pos_end_to_end"]),rate([...q,"lemma_same_boundary_equivalent"]),rate([...q,"lemma_end_to_end_equivalent"])];
   }));
 }
 function contractions() {
@@ -299,7 +301,7 @@ export function validationFacts() {
   captionSequence = 0;
   const facts={
     "validation summary":summary(),"validation key decisions":keyDecisions(),"validation key first decisions":firstDecisions(),"validation key ratios":ratioCells(),"validation key limit":keyLimit(),"validation key permitted null":measuredRange(permittedCells(),["null","family_rate"]),"validation key permitted power":measuredRange(permittedCells(),["power","all","recovery",0]),"validation key permitted rare":measuredRange(permittedCells(),["power","20-49","recovery",0]),"validation key permitted recovery":permittedRecovery(),"validation key fresh":keyCells("fresh"),"validation key second":keyCells("second-look"),"validation key confirmation":confirmationCells(),"validation key real":keyReal(),"validation key real total":metric([confirmationStudy,"totals","real_comparisons"]),"validation key former withheld":metric([sealed,"totals","former_withheld"]),
-    "validation preparation":preparation(),"validation speaker threshold":speakerThreshold(),"validation minimum turns":metric([preparationRecheck,"result","minimum_turns"]),"validation exact":exactMeasures(),"validation ocr":ocr(),"validation extraction":files(),"validation html":htmlSettings(),"validation tokens":tokens(),"validation hyphens":hyphens(),"validation pos":annotations(),"validation pos full":annotationsFull(),"validation contractions":contractions(),"validation lemmas":lemmas(),"validation collocates":collocates(),"validation collocate stability":collocateStability(),"validation ngram limits":ngramLimits(),"validation ngrams":ngrams(),"validation prediction":prediction(),"validation min rate":metric([ngramRevision,"minimum_rate_texts"]),"validation min ratio":metric([ngramRevision,"minimum_ratio_texts"]),"validation ngram carolina ten":ngramExample("carolina",10),"validation ngram machado ten":ngramExample("machado",10),"validation ngram ratio thirty":ngramRatioExample(),
+    "validation preparation":preparation(),"validation speaker threshold":speakerThreshold(),"validation minimum turns":metric([preparationRecheck,"result","minimum_turns"]),"validation exact":exactMeasures(),"validation ocr":ocr(),"validation extraction":files(),"validation html":htmlSettings(),"validation tokens":tokens(),"validation hyphens":hyphens(),"validation pos":annotations(),"validation pos full":annotationsFull(),"validation words without lemma":metric([lemmaRecheck,"treebanks","UD_Portuguese-PUD","reference_words_without_lemma"]),"validation contractions":contractions(),"validation lemmas":lemmas(),"validation collocates":collocates(),"validation collocate stability":collocateStability(),"validation ngram limits":ngramLimits(),"validation ngrams":ngrams(),"validation prediction":prediction(),"validation min rate":metric([ngramRevision,"minimum_rate_texts"]),"validation min ratio":metric([ngramRevision,"minimum_ratio_texts"]),"validation ngram carolina ten":ngramExample("carolina",10),"validation ngram machado ten":ngramExample("machado",10),"validation ngram ratio thirty":ngramRatioExample(),
     "validation collocate checks":metric(ref("M2","exact","checks")),"validation collocate discrepancies":metric(ref("M2","exact","failures","length")),"validation ngram checks":metric(ref("M3","exact","checks")),"validation ngram discrepancies":metric(ref("M3","exact","failures","length")),
     "validation french false splits":metric(ref("U3","UD_French-Sequoia","des","false_split")),"validation french missed splits":metric(ref("U3","UD_French-Sequoia","des","missed_split"))
   };

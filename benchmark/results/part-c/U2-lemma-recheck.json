@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "area": "U2 lemma recheck",
+  "commit": "c82aa740740fdb962541b6f62726208fd0b46367",
+  "plan_sha256": "e42301c202b02da04e6f9c199947af1caa577fa828fa42a220d5f4cf8b5bb0f7",
+  "core_commit": "c82aa740740fdb962541b6f62726208fd0b46367",
+  "seed": 26122026,
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "machine": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "logical_cpus": 4,
+  "prior_source": "benchmark/results/part-c/U2-boundary-reconciliation.json",
+  "prior_source_sha256": "753f25497fbc6739eb40b2f78947c693c331a58b9992e4feb4627031c4b764b8",
+  "definition": "Lemma agreement over the reference words that have a lemma. Same-boundary agreement is over those whose span the application matches exactly, and end-to-end agreement over all of them. The equivalence of lemmas is that of the prior source.",
+  "uncertainty": "10,000 fixed-seed percentile bootstrap draws of the original source units.",
+  "treebanks": {
+    "UD_English-EWT": {
+      "reference_words": 21990,
+      "reference_words_without_lemma": 0,
+      "lemma_same_boundary_equivalent": {
+        "correct": 20335,
+        "denominator": 20593,
+        "estimate": 0.9874714708881659,
+        "interval": [
+          0.9855136788192911,
+          0.9892426888529023
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 20335,
+        "denominator": 21990,
+        "estimate": 0.9247385175079582,
+        "interval": [
+          0.9186852044801939,
+          0.930959023631273
+        ]
+      }
+    },
+    "UD_French-Sequoia": {
+      "reference_words": 8652,
+      "reference_words_without_lemma": 0,
+      "lemma_same_boundary_equivalent": {
+        "correct": 7398,
+        "denominator": 7591,
+        "estimate": 0.9745751547885654,
+        "interval": [
+          0.9698340610272452,
+          0.9788314941172275
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 7398,
+        "denominator": 8652,
+        "estimate": 0.8550624133148405,
+        "interval": [
+          0.8448543452722909,
+          0.8651971807785975
+        ]
+      }
+    },
+    "UD_Portuguese-Bosque": {
+      "reference_words": 8116,
+      "reference_words_without_lemma": 0,
+      "lemma_same_boundary_equivalent": {
+        "correct": 7849,
+        "denominator": 8030,
+        "estimate": 0.9774595267745952,
+        "interval": [
+          0.9741082928382714,
+          0.9806837035353573
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 7849,
+        "denominator": 8116,
+        "estimate": 0.9671020206998522,
+        "interval": [
+          0.9624320211188355,
+          0.9715658489480695
+        ]
+      }
+    },
+    "UD_English-PUD": {
+      "reference_words": 18603,
+      "reference_words_without_lemma": 1,
+      "lemma_same_boundary_equivalent": {
+        "correct": 17544,
+        "denominator": 18207,
+        "estimate": 0.9635854341736695,
+        "interval": [
+          0.960467787477303,
+          0.9666067011468406
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 17544,
+        "denominator": 18602,
+        "estimate": 0.9431243952263197,
+        "interval": [
+          0.9383435590554071,
+          0.9476714708724421
+        ]
+      }
+    },
+    "UD_French-PUD": {
+      "reference_words": 21577,
+      "reference_words_without_lemma": 3,
+      "lemma_same_boundary_equivalent": {
+        "correct": 18060,
+        "denominator": 19212,
+        "estimate": 0.9400374765771393,
+        "interval": [
+          0.9359350037369317,
+          0.9439776543099734
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 18060,
+        "denominator": 21574,
+        "estimate": 0.8371187540558079,
+        "interval": [
+          0.830102887789886,
+          0.8437746668683
+        ]
+      }
+    },
+    "UD_Portuguese-PUD": {
+      "reference_words": 19352,
+      "reference_words_without_lemma": 4484,
+      "lemma_same_boundary_equivalent": {
+        "correct": 14310,
+        "denominator": 14818,
+        "estimate": 0.9657173707652854,
+        "interval": [
+          0.9624095617410283,
+          0.9690611957898001
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 14310,
+        "denominator": 14868,
+        "estimate": 0.9624697336561744,
+        "interval": [
+          0.9589856660862334,
+          0.966015253472323
+        ]
+      }
+    },
+    "UD_English-GUM": {
+      "reference_words": 24436,
+      "reference_words_without_lemma": 1,
+      "lemma_same_boundary_equivalent": {
+        "correct": 23067,
+        "denominator": 24036,
+        "estimate": 0.9596854717923116,
+        "interval": [
+          0.9555621073653946,
+          0.9638823835589048
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 23067,
+        "denominator": 24435,
+        "estimate": 0.9440147329650093,
+        "interval": [
+          0.9387542828585184,
+          0.9496226608098806
+        ]
+      }
+    },
+    "UD_Portuguese-PetroGold": {
+      "reference_words": 24099,
+      "reference_words_without_lemma": 0,
+      "lemma_same_boundary_equivalent": {
+        "correct": 22682,
+        "denominator": 23484,
+        "estimate": 0.9658490887412706,
+        "interval": null
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 22682,
+        "denominator": 24099,
+        "estimate": 0.941200879704552,
+        "interval": null
+      }
+    },
+    "UD_French-Rhapsodie": {
+      "reference_words": 9943,
+      "reference_words_without_lemma": 0,
+      "lemma_same_boundary_equivalent": {
+        "correct": 7432,
+        "denominator": 8462,
+        "estimate": 0.8782793665800047,
+        "interval": [
+          0.8703901891155117,
+          0.8858540684052258
+        ]
+      },
+      "lemma_end_to_end_equivalent": {
+        "correct": 7432,
+        "denominator": 9943,
+        "estimate": 0.747460524992457,
+        "interval": [
+          0.736560040875835,
+          0.7582668555747941
+        ]
+      }
+    }
+  }
+}
