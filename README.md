@@ -4,7 +4,9 @@
 [![Release](https://img.shields.io/github/v/release/jhlopesalves/CorpusWright?include_prereleases&label=release&labelColor=222b36&color=016cd6)](https://github.com/jhlopesalves/CorpusWright/releases)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-536171?labelColor=222b36)](LICENSE)
 
-**Open-source desktop software for corpus preparation, descriptive statistics and concordancing.**
+**Open-source software for quantitative corpus linguistics.**
+
+Corpus preparation, concordance, collocation, frequency and dispersion, n-grams and keyness. Phrases and groups of texts are compared with confidence intervals. The measures are defined in [Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html), and their tests are in [Validation](https://jhlopesalves.com/CorpusWright/concepts/validation.html).
 
 CorpusWright is free, on the desktop and in the browser.
 
