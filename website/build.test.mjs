@@ -124,6 +124,17 @@ test("Methods distinguishes sample-length control and the independent-placement 
   assert.match(methods,/independent placement with replacement/);
 });
 
+test("each citation of Methods leads to its own entry, and each entry is cited", () => {
+  const html = pages.get("concepts/overview.html");
+  const [body, references] = html.split('<section id="references">');
+  const entries = [...references.split("<h3>General works</h3>")[0].matchAll(/<li id="(ref-[a-z]+-\d{4})">/g)].map((match) => match[1]);
+  const cited = [...body.matchAll(/href="#(ref-[a-z]+-(\d{4}))">([^<]+)<\/a>/g)];
+  assert.ok(entries.length > 20, "The entries of the references need a name");
+  for (const [, , year, words] of cited) assert.ok(words.includes(year), `${words} does not lead to a work of ${year}`);
+  assert.deepEqual([...new Set(cited.map((match) => match[1]))].sort(), [...entries].sort());
+  assert.doesNotMatch(body.slice(body.indexOf('<div class="text">')), /href="#references">[^<]*\d{4}/, "A citation leads to the whole list");
+});
+
 test("validation measurements are read from their benchmark records", () => {
   const html = pages.get("concepts/validation.html");
   const matches = [...html.matchAll(/<span data-result="([^"]+)" data-format="([^"]+)">([^<]+)<\/span>/g)];
