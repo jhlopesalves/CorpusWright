@@ -303,13 +303,30 @@ function collocateShare(corpus, query) {
   const i=result("M2").corpora[key].queries.findIndex(q=>q.query===query);
   return metric(ref("M2","corpora",key,"queries",i,"chance","exchange_text","mean_share"),"percent");
 }
+const partsStudy = Object.entries(result("K9").null);
+const partsShare = (corpus, i) => metric(ref("K9","null",corpus,"cells",i,"family_error"),"percent");
+function partsMarks() {
+  const sizes=[...new Set(partsStudy.flatMap(([,r])=>r.cells.map(c=>c.size)))];
+  const designs=[[false,"equal groups"],[true,"against the rest"]];
+  return table("Comparisons with at least one false key part of speech",["Texts in the smaller group",...designs.flatMap(([,name])=>partsStudy.map(([corpus])=>labels[corpus]+", "+name))],sizes.map(size=>
+    [String(size),...designs.flatMap(([unequal])=>partsStudy.map(([corpus,r])=>{
+      const i=r.cells.findIndex(c=>c.size===size&&c.unequal===unequal);
+      return i<0?"Not measured":partsShare(corpus,i);
+    }))]));
+}
+function partsRange(unequal, smallest, largest) {
+  const cells=partsStudy.flatMap(([corpus,r])=>r.cells.map((c,i)=>({corpus,i,c}))).filter(({c})=>c.unequal===unequal&&c.size>=smallest&&c.size<=largest);
+  const ordered=cells.sort((a,b)=>a.c.family_error-b.c.family_error);
+  return partsShare(ordered[0].corpus,ordered[0].i)+" to "+partsShare(ordered.at(-1).corpus,ordered.at(-1).i);
+}
 function summary() {
   return table("Selected measurements and limits",["Area","Measurement","Limit"],[
     ["Corpus",metric(["part-c/M1-entropy-recheck.json","result","synthetic","checks"])+" exact checks; "+metric(["part-c/M1-entropy-recheck.json","result","synthetic","failures"])+" disagreements","Invented texts"],
     ["OCR",metric(ref("T1","held_out","groups","all","words_right","estimate"),"percent")+" of the words recovered on "+metric(ref("T1","held_out","groups","all","pages"))+" reserved pages, with a word error rate of "+metric(ref("T1","held_out","groups","all","ordered_wer","estimate"),"percent")+"; "+metric(ref("T1","held_out","groups","all","empty_pages","length"))+" pages returned no text","A page can lose its text without a warning."],
     ["Parts of speech",annotationSummary("Same boundaries","pos_same_boundary")+"<br>"+annotationSummary("All reference words","pos_end_to_end"),"Texts similar to those used for training."],
     ["N-grams","Interval of a rate from "+metric([ngramRevision,"minimum_rate_texts"])+" texts, and of a ratio from "+metric([ngramRevision,"minimum_ratio_texts"])+" texts in each group","No interval below these sizes."],
-    ["Key words","A false mark in "+measuredRange(permittedCells(),["null","family_rate"])+" of the random comparisons<br>"+measuredRange(permittedCells(),["power","all","recovery",0])+" of the words made four times as frequent marked",keyLimit()]
+    ["Key words","A false mark in "+measuredRange(permittedCells(),["null","family_rate"])+" of the random comparisons<br>"+measuredRange(permittedCells(),["power","all","recovery",0])+" of the words made four times as frequent marked",keyLimit()],
+    ["Key parts of speech","A false mark in "+partsRange(false,5,40)+" of the random comparisons with equal groups of 5 to 40 texts, and in "+partsRange(true,2,2)+" with two texts against the rest","False marks are frequent with two or three texts against the rest."]
   ]);
 }
 
@@ -317,7 +334,7 @@ export function validationFacts() {
   captionSequence = 0;
   const facts={
     "validation summary":summary(),"validation key decisions":keyDecisions(),"validation key first decisions":firstDecisions(),"validation key ratios":ratioCells(),"validation key limit":keyLimit(),"validation key permitted null":measuredRange(permittedCells(),["null","family_rate"]),"validation key permitted power":measuredRange(permittedCells(),["power","all","recovery",0]),"validation key permitted rare":measuredRange(permittedCells(),["power","20-49","recovery",0]),"validation key permitted recovery":permittedRecovery(),"validation key fresh":keyCells("fresh"),"validation key second":keyCells("second-look"),"validation key confirmation":confirmationCells(),"validation key real":keyReal(),"validation key real total":metric([confirmationStudy,"totals","real_comparisons"]),"validation key real available":metric([confirmationStudy,"totals","real_available"]),"validation key real marked":metric([confirmationStudy,"totals","real_with_marks"]),"validation key real marks":metric([confirmationStudy,"totals","real_marks"]),"validation key former withheld":metric([sealed,"totals","former_withheld"]),
-    "validation preparation":preparation(),"validation speaker threshold":speakerThreshold(),"validation minimum turns":metric([preparationRecheck,"result","minimum_turns"]),"validation exact":exactMeasures(),"validation ocr":ocr(),"validation extraction":files(),"validation html":htmlSettings(),"validation tokens":tokens(),"validation hyphens":hyphens(),"validation pos":annotations(),"validation pos full":annotationsFull(),"validation words without lemma":metric([lemmaRecheck,"treebanks","UD_Portuguese-PUD","reference_words_without_lemma"]),"validation contractions":contractions(),"validation lemmas":lemmas(),"validation lemmas lowest":lemmaExtreme(-1),"validation lemmas highest":lemmaExtreme(1),"validation lemmas machado":lemmaShare("machado"),"validation lemmas carolina":lemmaShare("carolina"),"validation collocate machine":collocateShare("amalgum","machine"),"validation collocates":collocates(),"validation collocate stability":collocateStability(),"validation ngram limits":ngramLimits(),"validation ngrams":ngrams(),"validation prediction":prediction(),"validation min rate":metric([ngramRevision,"minimum_rate_texts"]),"validation min ratio":metric([ngramRevision,"minimum_ratio_texts"]),"validation ngram carolina ten":ngramExample("carolina",10),"validation ngram machado ten":ngramExample("machado",10),"validation ngram ratio thirty":ngramRatioExample(),
+    "validation preparation":preparation(),"validation speaker threshold":speakerThreshold(),"validation minimum turns":metric([preparationRecheck,"result","minimum_turns"]),"validation exact":exactMeasures(),"validation ocr":ocr(),"validation extraction":files(),"validation html":htmlSettings(),"validation tokens":tokens(),"validation hyphens":hyphens(),"validation pos":annotations(),"validation pos full":annotationsFull(),"validation words without lemma":metric([lemmaRecheck,"treebanks","UD_Portuguese-PUD","reference_words_without_lemma"]),"validation contractions":contractions(),"validation lemmas":lemmas(),"validation parts marks":partsMarks(),"validation parts equal":partsRange(false,5,40),"validation parts rest":partsRange(true,5,40),"validation parts two":partsRange(true,2,2),"validation parts three":partsRange(true,3,3),"validation lemmas lowest":lemmaExtreme(-1),"validation lemmas highest":lemmaExtreme(1),"validation lemmas machado":lemmaShare("machado"),"validation lemmas carolina":lemmaShare("carolina"),"validation collocate machine":collocateShare("amalgum","machine"),"validation collocates":collocates(),"validation collocate stability":collocateStability(),"validation ngram limits":ngramLimits(),"validation ngrams":ngrams(),"validation prediction":prediction(),"validation min rate":metric([ngramRevision,"minimum_rate_texts"]),"validation min ratio":metric([ngramRevision,"minimum_ratio_texts"]),"validation ngram carolina ten":ngramExample("carolina",10),"validation ngram machado ten":ngramExample("machado",10),"validation ngram ratio thirty":ngramRatioExample(),
     "validation collocate checks":metric(ref("M2","exact","checks")),"validation collocate discrepancies":metric(ref("M2","exact","failures","length")),"validation ngram checks":metric(ref("M3","exact","checks")),"validation ngram discrepancies":metric(ref("M3","exact","failures","length")),
     "validation french false splits":metric(ref("U3","UD_French-Sequoia","des","false_split")),"validation french missed splits":metric(ref("U3","UD_French-Sequoia","des","missed_split"))
   };

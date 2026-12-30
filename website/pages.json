@@ -161,7 +161,8 @@
             "validation-annotation",
             "validation-collocates",
             "validation-ngrams",
-            "validation-key"
+            "validation-key",
+            "validation-parts"
           ]
         ]
       ]

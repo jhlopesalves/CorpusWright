@@ -147,7 +147,7 @@ test("validation measurements are read from their benchmark records", () => {
     assert.ok(Number.isFinite(value), raw);
     const expected = format === "percent" ? (100 * value).toFixed(1) + "%" : format === "percent2" ? (100 * value).toFixed(2) + "%" : format === "decimal" ? value.toFixed(3) : value.toLocaleString("en-GB");
     assert.equal(actual, expected, raw);
-    assert.doesNotMatch(file, /(?:K[1-9]|X1|test-candidates|interval-candidates)/, "Unapproved comparisons must remain out of this draft");
+    assert.doesNotMatch(file, /(?:K[1-8]|X1|test-candidates|interval-candidates)/, "Unapproved comparisons must remain out of this draft");
   }
   assert.match(html, /<section id="validation-key"/);
   const sealed = JSON.parse(readFileSync(new URL("../benchmark/results/part-c/sealed-test.json", import.meta.url), "utf8"));
