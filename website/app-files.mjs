@@ -76,9 +76,16 @@ const fromBar = (page) => downloaded(page, page.getByRole("button", { name: "Dow
 async function closeProject(page) {
   // The menu closes by itself if the project is still being opened.
   await page.locator("#menu-close-project:enabled").waitFor({ state: "attached" });
+  // The start screen shows its former list until the new one is ready.
+  await page.evaluate(() => {
+    const former = document.createElement("i");
+    former.id = "former-list";
+    document.querySelector("#recent-projects-list").append(former);
+  });
   await page.locator("#app-menu-button").click();
   await page.locator("#menu-close-project").click();
   await page.locator("#welcome-screen").waitFor({ state: "visible" });
+  await page.locator("#former-list").waitFor({ state: "detached" });
 }
 
 const entry = (page, name) => page.locator(".recent-project-row").filter({ hasText: name });
