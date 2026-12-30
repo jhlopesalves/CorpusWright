@@ -90,6 +90,7 @@ fn document_and_distribution_queries_are_bounded() {
     assert_eq!(documents.total_count, 2);
     assert_eq!(documents.items.len(), 1);
     assert_eq!(documents.items[0].relative_path, "two.txt");
+    assert_eq!(documents.items[0].type_count, 2);
 
     let distribution = query_term_distribution(
         &corpus,
@@ -333,4 +334,17 @@ fn every_opened_annotated_row_adds_up_to_its_list() {
             );
         }
     }
+}
+
+#[test]
+fn document_type_counts_use_the_build_aggregation_keys() {
+    let corpus = corpus_for(&[("one.txt", "Alpha alpha beta"), ("two.txt", "beta beta")]);
+    let page = query_analysis_documents(&corpus, &AnalysisDocumentSelection::default(), "", 0, 500);
+    assert_eq!(
+        page.items
+            .iter()
+            .map(|item| (item.token_count, item.type_count))
+            .collect::<Vec<_>>(),
+        vec![(3, 2), (2, 1)]
+    );
 }

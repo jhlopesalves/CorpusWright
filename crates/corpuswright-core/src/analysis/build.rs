@@ -106,6 +106,7 @@ pub struct AnalysisBuildOptions {
 #[derive(Debug, Clone)]
 pub(super) struct AnalysisDocument {
     pub(super) summary: AnalysisDocumentSummary,
+    pub(super) type_count: usize,
     pub(super) surface_term_counts: Vec<(u32, u64)>,
     pub(super) annotated_term_counts: Vec<AnnotatedTermCount>,
     pub(super) annotation_available: bool,
@@ -553,6 +554,7 @@ where
                 surface_sparse_counts.push((term_id, local_term.count));
             }
             surface_sparse_counts.sort_unstable_by_key(|(term_id, _)| *term_id);
+            let type_count = document_term_counts.len();
             for (term_id, count) in document_term_counts {
                 let term = &mut terms[term_id as usize];
                 term.frequency += count;
@@ -590,6 +592,7 @@ where
                     mapped_document.language_confidence,
                     mapped_document.language_is_overridden,
                 ),
+                type_count,
                 surface_term_counts: surface_sparse_counts,
                 annotated_term_counts: Vec::new(),
                 annotation_available: false,

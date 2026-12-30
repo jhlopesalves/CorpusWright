@@ -11,6 +11,7 @@ import type { CleaningConfig } from "../../../generated/CleaningConfig.js";
 import type { CorpusOverview, DocumentGroup } from "../ipc";
 import type { OverviewGlossaryId } from "../overview/glossary";
 import { AnalysisStates, type AnalysisScreenState, type AnalysisStateActions } from "../states";
+import { corpusExport } from "../../result-export/corpus";
 import { BuiltCorpus, forgetBuild, type TextSize } from "./answers";
 import type { FigureHost } from "./figure-view";
 import { corpusSize } from "./format";
@@ -74,6 +75,8 @@ export class CorpusScreen {
     this.#page?.rename(state.name, state.description);
     this.#page?.choose(state.subcorpus, state.whole);
   }
+
+  exportSource() { return this.#page instanceof CorpusPage?this.#page.exportSource():null; }
 
   /** Fit the drawings to the width of the window, or draw them again whatever its width. */
   draw(again = false): void {
@@ -157,6 +160,7 @@ class CorpusPage {
   #lengths: number[] | null = null;
   #dispersions: number[] | null = null;
   #groups: DocumentGroup[] = [];
+  #groupsReady = false;
   #sizes: TextSize[] | null = null;
   #subcorpus: number | null = null;
   readonly #chooseSubcorpus: (index: number) => void;
@@ -205,11 +209,14 @@ class CorpusPage {
       },
       groups: (groups) => {
         this.#groups = groups;
+        this.#groupsReady = true;
+        this.#subcorpora.dataset.exportGroups = "ready";
         this.#profile.receiveGroups(groups);
         this.#drawSubcorpora();
       },
       sizes: (sizes) => {
         this.#sizes = sizes;
+        this.#subcorpora.dataset.exportSizes = "ready";
         this.#profile.receiveSizes(sizes);
         this.#drawSubcorpora();
       },
@@ -269,6 +276,8 @@ class CorpusPage {
     });
     return form;
   }
+
+  exportSource() { return this.#sizes&&this.#groupsReady?corpusExport(this.overview,this.#sizes,this.#groups):null; }
 
   #drawFacts(): void {
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".corpus-fact")?.dataset.part;

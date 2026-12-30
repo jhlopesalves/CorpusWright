@@ -278,6 +278,7 @@ fn overview_test_document(name: &str, tokens: u64, mattr: Option<f64>) -> Analys
             language_confidence: None,
             language_is_overridden: false,
         },
+        type_count: 0,
         surface_term_counts: Vec::new(),
         annotated_term_counts: Vec::new(),
         annotation_available: false,
