@@ -130,7 +130,7 @@ for k, x, dec in [
     ("bmtld", mtld(kipps), 1),
     ("hap", spec["hapaxCount"], 0),
     ("haps", spec["hapaxShare"] * 100, 1),
-    ("hn", spec["hapaxCount"] / N, 3),
+    ("hn", spec["hapaxCount"] / N, 4),
     ("r10", ranked[9][1], 0),
     ("r100", ranked[99][1], 0),
     ("zend", rf["fittedRankEnd"], 0),
@@ -146,7 +146,7 @@ for k, x, dec in [
     ("z4o", ranked[3][1], 0),
     ("zr", rf["rSquared"], 2),
     ("gk", gr["heapsK"], 2),
-    ("gb", gr["heapsBeta"], 2),
+    ("gb", gr["heapsBeta"], 3),
     ("gr", gr["rSquared"], 3),
     ("gend", gr["heapsK"] * N ** gr["heapsBeta"], 0),
     ("H", ec["shannonEntropyBits"], 2),
@@ -187,7 +187,8 @@ setv("ksr", 1 / ratio["ratio"], 2)
 setv("ksia", 1 / ratio["high"], 2)
 setv("ksib", 1 / ratio["low"], 2)
 meet = next(g for g in d["groups"] if g["name"] == "meetings")
-setv("mshare", meet["tokenCount"] / N * 100)
+setv("mtok", meet["tokenCount"])
+setv("mshare", meet["tokenCount"] / N * 100, 1)
 setv("sofe", ng["sort of"]["stats"]["count"] * meet["tokenCount"] / N)
 meet_row = next(r for r in d["ngram"]["rows"] if r["name"].lower() == "meetings")
 setv("sofm", meet_row["queries"][0]["count"])

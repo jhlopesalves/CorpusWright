@@ -1,6 +1,6 @@
 <section id="scope"><h2>Scope</h2>
-<p>This page defines each measure in Corpus, Words, Search, N-grams and Keyness, with its formula, an example and its limits. Most of the measures are descriptive and summarise the texts of a corpus. N-grams and Keyness also treat the texts as a sample. Both give confidence intervals, and Keyness tests the difference between two groups of texts.</p>
-<p>A hypothesis suggested by a corpus is not confirmed by the same corpus. Confirmation requires other data, or a plan fixed before the analysis (<a href="#references">Simmons, Nelson &amp; Simonsohn, 2011</a>).</p>
+<p>This page defines each measure in Corpus, Words, Search, N-grams and Keyness, with its formula and its limits, and gives an example for most of them. The majority are descriptive and summarise the texts of a corpus. N-grams and Keyness also treat the texts as a sample. Both give confidence intervals, and Keyness tests the difference between two groups of texts.</p>
+<p>A hypothesis suggested by a corpus is not confirmed by the same corpus. Confirmation requires other data (<a href="#references">Simmons, Nelson &amp; Simonsohn, 2011</a>), or a plan fixed before the analysis.</p>
 <p>Unless another source is given, the examples come from British English, a corpus of {{D}} texts in six subcorpora, with {{N}} tokens and {{V}} types.</p>
 </section>
 
@@ -47,7 +47,7 @@ $$\text{relative frequency}=\frac{f}{N}\times B$$
 <h3>Expected occurrences</h3>
 <p>Parts of a corpus with different numbers of tokens are compared by the occurrences that each would have if the word were spread evenly over the tokens. For a part with $N_j$ of the $N$ tokens, the expected number is:</p>
 $$E_j=f\,\frac{N_j}{N}$$
-<p>In British English, <em>sort of</em> occurs {{sof}} times. Meetings has {{mshare}}% of the tokens, and {{sofe}} occurrences would be expected there. It has {{sofm}}. The difference describes these texts. Whether other texts would show it depends on the variation between them.</p>
+<p>In British English, <em>sort of</em> occurs {{sof}} times. Meetings has {{mtok}} of the {{N}} tokens, or {{mshare}}%, and {{sofe}} occurrences would be expected there. It has {{sofm}}. The difference describes these texts. Whether other texts would show it depends on the variation between them.</p>
 </section>
 
 <section id="dispersion"><h2>Dispersion</h2>
@@ -60,9 +60,9 @@ $$DP=\frac{1}{2}\sum_{i=1}^{D}|v_i-s_i|$$
 <div class="two">{{drawing dispersion-even}}{{drawing dispersion-concentrated}}</div>
 <p class="calculation">For <em>tiger</em>, the shares of the occurrences are 1, 0, 0 and 0, and DP = ½ × (0.75 + 0.25 + 0.25 + 0.25) = 0.75.</p><figcaption>Two words with twelve occurrences in four texts of equal length. Outlined bars: share of the tokens. Filled bars: share of the occurrences, with their number above.</figcaption></figure>
 <h3>DP and frequency</h3>
-<p>DP depends on frequency. A word with ten occurrences is absent from at least {{D-10}} of the {{D}} texts, and its DP cannot be lower than {{low10}}. The minimum is {{low100}} for a hundred occurrences and {{low1000}} for a thousand. <a href="#references">Gries (2022)</a> reports the same dependence in five other corpora.</p>
+<p>DP depends on frequency. A word with ten occurrences is absent from at least {{D-10}} of the {{D}} texts, and its DP cannot be lower than {{low10}}. The minimum is {{low100}} for a hundred occurrences and {{low1000}} for a thousand. <a href="#references">Gries (2022, pp. 182–183)</a> finds that frequency accounts for 86% to 96% of the variation of DP in Brown, ICE-GB, the BNC and three selections from the BNC.</p>
 {{figure dpmap|4|DP by frequency|Types with ten or more occurrences. Solid line: lowest DP possible at each frequency. Dashed line: mean DP under independent placement with replacement.}}
-<p>DP is therefore comparable between words of similar frequency. For {{pf}} occurrences, random placement gives a mean of {{prnd}}. <em>original</em>, with {{pda}}, is slightly above that value, and <em>transmission</em>, with {{pdb}}, is far above it.</p>
+<p>DP is therefore comparable between words of similar frequency. For {{pf}} occurrences, random placement gives a mean of {{prnd}}. <em>original</em>, with {{pda}}, is above the values that random placement usually gives, and <em>transmission</em>, with {{pdb}}, is far above them.</p>
 <p>The corpus profile gives the median DP of the types with ten or more occurrences, {{mdp}} in British English, beside the median for random placement, {{mrnd}}. Half of these types occur at most {{medf}} times. The median alone says more about the number of rare types than about their distribution.</p>
 <p>A high DP can come from the topic, the text type, the author or a term used in few texts. The measure does not distinguish between them. Its minimum and maximum depend on the number and length of the texts, so that values from different corpora are not on the same scale.</p>
 <details><summary>Calculation of the two lines</summary>
@@ -99,7 +99,7 @@ $$E=\frac{WF}{N}$$
 <tr><th scope="row">Log ratio</th><td>$\log_2\dfrac{c/W}{(F-c)/(N-W)}$</td><td>Size of the difference: rate inside the windows against the rate outside. Each unit doubles the ratio.</td></tr>
 <tr><th scope="row">MI</th><td>$\log_2\dfrac{c}{E}$</td><td>Size of the difference: observed against expected. Each unit doubles the ratio.</td></tr>
 <tr><th scope="row">MI³</th><td>$\log_2\dfrac{c^3}{E}$</td><td>MI plus $2\log_2 c$, which favours frequent co-occurrences. Zero does not mean that the two numbers are equal.</td></tr>
-<tr><th scope="row">z-score</th><td>$\dfrac{c-E}{\sqrt{E}}$</td><td>Difference divided by the square root of the expected number. It is high when $E$ is small.</td></tr>
+<tr><th scope="row">z-score</th><td>$\dfrac{c-E}{\sqrt{E}}$</td><td>Difference divided by the square root of the expected number. For the same difference it is larger when $E$ is small, and so it favours rare words.</td></tr>
 <tr><th scope="row">t-score</th><td>$\dfrac{c-E}{\sqrt{c}}$</td><td>Difference divided by the square root of the observed number. It favours frequent words.</td></tr>
 </tbody></table></div>
 <p>The formulae and the way of counting are in <a href="#references">Evert (2008)</a>, and log ratio is in <a href="#references">Hardie (2014)</a>. The next table gives the first six collocates of <em>sort of</em> by each measure.</p>
@@ -152,37 +152,37 @@ $$\mathrm{logDice}=14+\log_2\frac{2O}{f_1+f_2}$$
 <p>The phrases <em>look after</em> and <em>look for</em> have almost the same frequency. The word <em>for</em> is much more frequent than <em>after</em>, and would follow <em>look</em> more often by chance.</p>
 <p>The value of logDice is 14 when neither word occurs without the other, and falls by one each time the Dice coefficient is halved. It does not depend on the size of the corpus.</p>
 <h3>Recurrent sequences</h3>
-<p>The list contains the sequences of two to five words that occur at least twice, with their range and DP. Sequences overlap: {{seq4}} of the {{seq3}} occurrences of <em>the secretary of</em> are also part of <em>secretary of state</em>, which occurs {{seq2}} times. Their frequencies cannot be added.</p>
+<p>The list contains the sequences of two to five words that occur at least twice, with their range and DP. Sequences overlap: {{seq4}} of the {{seq3}} occurrences of <em>the secretary of</em> continue as <em>the secretary of state</em>, and share two words with <em>secretary of state</em>, which occurs {{seq2}} times. Their frequencies cannot be added.</p>
 <p>Many of these sequences belong to one text type. The most frequent sequence of three words in British English, <em>my hon friend</em>, occurs {{seq1}} times, all of them in Parliament.</p>
 </section>
 
 <section id="keyness"><h2>Key words</h2>
 <p>Key words are the words marked for a difference in rates between two groups of texts. A mark requires the support of two statistical comparisons and is available only within the <a href="#validation-key">tested limits</a>. The words compared have at least 20 occurrences, in at least five texts, in the two groups together.</p>
 <h3>Model</h3>
-<p>The frequency of a word varies from text to text more than it would if its occurrences were independent (<a href="#references">Church &amp; Gale, 1995</a>). The $f_i$ occurrences among the $N_i$ tokens of text $i$ therefore follow a negative binomial distribution, with rate $r$ and variation between texts $\alpha$:</p>
+<p>The frequency of a word varies from text to text more than it would if its occurrences were independent (<a href="#references">Church &amp; Gale, 1995</a>). The $f_i$ occurrences among the $N_i$ tokens of text $i$ are modelled with a negative binomial distribution, which allows for this variation. Its rate, $r$, and the variation between texts, $\alpha$, which is the same in both groups, are estimated by maximum likelihood:</p>
 $$f_i\sim\mathrm{NB}(rN_i,\alpha)$$
 $$\mathrm{Var}(f_i)=rN_i+\alpha\,(rN_i)^2$$
-<p>When $\alpha$ is zero, the occurrences are independent and the distribution is that of Poisson.</p>
+<p>When $\alpha$ is zero, the variance equals the mean, as it does in the Poisson distribution, the model for independent occurrences.</p>
 <h3>Evidence</h3>
 <p>The model is fitted twice, with one rate for all the texts, and with one rate for each group. With $L_0$ and $L_1$ as the likelihoods of the two, the evidence is their likelihood ratio:</p>
 $$2\,(\ln L_1-\ln L_0)$$
 <p>The likelihood ratio measures evidence in the fitted model. Its p-value uses a chi-squared distribution with one degree of freedom. A p-value is the probability, under the model without a difference, of a result at least as extreme as the one observed. The mark uses the larger of this p-value and the p-value from the comparison based on leaving out one text at a time. The values are adjusted for the number of words compared (<a href="#references">Benjamini &amp; Hochberg, 1995</a>). A mark requires an adjusted p-value below 1%, occurrences in both groups, and no conflict between the fitted and observed directions.</p>
-<p>The marking limits and the measured frequency of false marks and missed differences are given in <a href="validation.html#validation-key">Validation</a>.</p>
+<p>In a test, groups of texts were drawn at random from the same corpus, so that no difference is real, and {{validation key permitted null}} of the comparisons contained a false mark. When words were made four times as frequent in one group, {{validation key permitted power}} of them were marked, and {{validation key permitted rare}} of those with 20 to 49 occurrences. A false mark is therefore rare, and most differences, even of this size, remain without a mark. The marking limits and the results of each test are in <a href="#validation-key">Validation</a>.</p>
 <h3>Ratio of the two groups</h3>
 <p>The ratio divides the observed rate in one group by the observed rate in the other. The variance of the logarithm of each rate is estimated by leaving out one whole text at a time. Let $V_A$ and $V_B$ be these variances, with $n_A$ and $n_B$ texts in the corresponding groups. Since the groups share no texts, the standard error and Welch–Satterthwaite degrees of freedom are:</p>
 $$s=\sqrt{V_A+V_B}$$
 $$\nu=\frac{(V_A+V_B)^2}{V_A^2/(n_A-1)+V_B^2/(n_B-1)}$$
 <p>The 95% interval is:</p>
 $$\frac{r_A}{r_B}\,e^{\pm t_{0.975,\nu}s}$$
-<p>An interval requires at least five texts in each group. It is withheld for a smaller group of five to nine texts when the larger has at least three times as many, because the reserved coverage test failed. It is also withheld if one text holds all occurrences in a group or the combined deletion variance is zero. A word absent from one group has no ratio or interval. Its evidence is calculated as for other words, and in the figures it is placed apart.</p>
+<p>An interval requires at least five texts in each group. It is withheld for a smaller group of five to nine texts when the larger has at least three times as many. In a test on reserved texts, with five texts against the rest, the intervals contained the true ratio in 90.8% of the cases, below the 93% required. It is also withheld if one text holds all occurrences in a group or the combined deletion variance is zero. A word absent from one group has no ratio or interval. Its evidence is calculated as for other words, and in the figures it is placed apart.</p>
 <h3>Shuffles of the texts</h3>
 <p>The texts of the two groups are dealt at random into two groups of the same sizes, and the ratios are calculated again. The ratios describe variation after random reassignment; any dependence among the texts remains.</p>
 <ul class="steps"><li>The grey bands summarise the 95th and 99th percentiles of absolute log ratios for words of similar frequency, over 300 shuffles. The bands are smoothed so that they do not widen with frequency. A word absent from one group counts there as half an occurrence. The bands do not determine the marks.</li><li>Where a test is available, it is repeated in ten shuffles; the mean number of marks in those shuffles is a descriptive comparison with the number observed.</li><li>For the chosen word, 2,000 shuffles give the distribution of its ratio.</li></ul>
 <p>Of the {{knb}} occurrences of <em>nature</em> in Non-fiction books, {{knt}} are in one text, <cite>The Concept of Nature</cite>. Its shuffled ratios form two hills, one for each group that can receive that text.</p>
 <h3>Shrunken ratio</h3>
-<p>The largest ratios often belong to words with few occurrences, whose ratios are the least precise. The shrunken ratio moves each one towards 1 in proportion to its uncertainty (<a href="#references">Stephens, 2017</a>). The amount is estimated from words with an available ratio variance, whether marked or not. The model is a mixture of normal distributions centred at zero on the logarithmic scale.</p>
+<p>The largest ratios often belong to words with few occurrences, whose ratios are the least precise. The shrunken ratio moves each one towards 1, and further when it is less certain (<a href="#references">Stephens, 2017</a>). The amount is estimated from words with an available ratio variance, whether marked or not. The model is a mixture of normal distributions centred at zero on the logarithmic scale.</p>
 <p>A shrunken ratio is calculated only where the variance is available. Its interval is a posterior approximation, not the confidence interval of the observed ratio.</p>
-<p>In a test with the texts divided into halves, the ratios of one half were used to predict those of the other. Shrinkage reduced the root mean square error of the binary logarithm of the ratio from 1.67 to 1.38 in British English and from 1.61 to 1.32 in Carolina.</p>
+<p>In a test, the texts were divided at random into halves, and the ratios of one half were used to predict those of the other. The median root mean square error of the binary logarithm of the ratio was 1.31 for the observed ratio and 1.30 for the shrunken one in British English, 1.28 and 1.30 in Carolina, and 1.28 and 1.24 in Machado de Assis. Shrinkage made little difference to the prediction.</p>
 <h3>Interpretation of key words</h3>
 <p>Key words describe a difference between two groups and depend on both. Against another group, the same texts have other key words. The test does not identify the origin of a difference, which can be the text type, the topic, the author, the period or the conventions of a transcription.</p>
 <p>Ratios, intervals and occurrence counts remain informative without a mark.</p>
@@ -208,7 +208,7 @@ $$\frac{f_A}{E}\,e^{\pm t\sqrt{s_A^2+s_B^2}}$$
 <tr><td>Noun</td><td>70,060</td><td>84,501</td><td>−14,441</td><td>1.21</td><td>1.15&nbsp;to&nbsp;1.26</td></tr>
 </tbody></table></div>
 <p>Fiction in British English, with the number expected at the rate of Non-fiction books. The ratio is that of the group with the higher rate, which for nouns is Non-fiction books. Pronouns and nouns are key. The interval for auxiliaries includes 1.</p>
-<p>The method was tested on 22 subcorpora of three corpora, divided at random into halves, so that no difference between the halves is real. Between 4.6% and 5.7% of the differences passed a limit of 5%, also when one text had up to 60% of the tokens of its half.</p>
+<p>The error was tested on 22 subcorpora of three corpora, divided at random into halves, so that no difference between the halves is real. For one part of speech at a time, between 4.6% and 5.7% of the differences passed a limit of 5%, also when one text had up to 60% of the tokens of its half. This test did not include groups smaller than half of a subcorpus.</p>
 <h3>Words of a part of speech</h3>
 <p>The difference of a part of speech is the sum of the differences of its words, each calculated in the same way. The words with the largest differences are listed for each group. A word is marked as key by the test of <a href="#keyness">Key words</a>, which compares all its occurrences, whatever their part of speech.</p>
 <h3>Interpretation of key parts of speech</h3>
@@ -237,7 +237,7 @@ $$\mathrm{MTLD}=\frac{N}{k+\dfrac{1-r}{1-0.72}}$$
 <p>The frequency spectrum gives the number of types that occur once, twice, three times and so on. A type that occurs once is a hapax legomenon, and one that occurs twice is a dis legomenon.</p>
 {{figure spectrum|3|Frequency spectrum|One point for each frequency observed.}}
 <p>In British English, {{hap}} types occur once, {{haps}}% of the vocabulary. Hapax legomena include rare words, names and numbers, as well as misspellings and extraction errors. Their share changes with the size of the corpus, and does not show whether the corpus is large enough.</p>
-<p>The number of hapax legomena divided by the number of tokens, $V_1/N$, estimates the probability that the next token is a new type, when tokens are sampled at random (<a href="#references">Baayen, 2001</a>). Here it is {{hn}}, or about ten new types in a thousand tokens.</p>
+<p>The number of hapax legomena divided by the number of tokens, $V_1/N$, estimates the probability that the next token is a new type, when tokens are sampled at random (<a href="#references">Baayen, 2001</a>). Here it is {{hn}}, or about eleven new types in a thousand tokens.</p>
 </section>
 
 <section id="rank-frequency"><h2>Rank and frequency</h2>
@@ -262,7 +262,7 @@ $$V(N)\approx K N^{\beta}$$
 </section>
 
 <section id="entropy"><h2>Entropy</h2>
-<p>Entropy measures how evenly the tokens are distributed among the types (<a href="#references">Shannon, 1948</a>). With $V$ types and a share $p_i=f_i/N$ of the tokens for each, it is given in bits:</p>
+<p>Entropy depends on how many types share the tokens and on how evenly they share them (<a href="#references">Shannon, 1948</a>). With $V$ types and a share $p_i=f_i/N$ of the tokens for each, it is given in bits:</p>
 $$H=-\sum_{i=1}^{V}p_i\log_2 p_i$$
 <p>It is highest, at $\log_2 V$, when all types have the same frequency, and falls as a few types account for more of the tokens.</p>
 <figure class="plot worked" id="example-entropy" style="--c:var(--t5)">
@@ -276,7 +276,7 @@ $$H=-\sum_{i=1}^{V}p_i\log_2 p_i$$
 <section id="corpus-design"><h2>Corpus design</h2>
 <p>Representativeness is a relation between a corpus and the language variety that it is meant to describe. It depends on how the texts were chosen, and no measure on this page can establish it (<a href="#references">Sinclair, 2005</a>, sections 2 to 4). A subcorpus selected from a representative corpus is not necessarily representative itself.</p>
 <p>Balance concerns the proportions of text types in relation to the purpose of the corpus. There is no general rule for them, because the proportions of a language in use are seldom known (<a href="#references">Sinclair, 2005</a>, sections 2 and 5).</p>
-<p>High DP, a large share of hapax legomena and texts of unequal length are properties of the texts collected. They are not evidence of a badly designed corpus.</p>
+<p>High DP, a large share of hapax legomena and texts of unequal length are properties of the texts collected. By themselves they do not show that a corpus is badly designed.</p>
 </section>
 
 <section id="interpretation"><h2>Interpretation of the corpus profile</h2>
