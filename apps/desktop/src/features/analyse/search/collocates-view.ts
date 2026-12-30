@@ -23,7 +23,9 @@ import {
 } from "./asks";
 import { collocateAt, drawCollocates, extentOf, isPlaced, type CollocatesDrawing, type Extent } from "./collocates-chart";
 import { contextParts, nodeParts } from "./line-text";
-import { isAttracted, measureName, MEASURES, score, windowName } from "./measures";
+import { measureName, MEASURES, score, windowName } from "./measures";
+
+import { collocatesExport, listedCollocates } from "../../result-export/collocates";
 
 type Positions = "shares" | "counts";
 
@@ -168,6 +170,11 @@ export class CollocatesView {
     new ResizeObserver(() => this.#drawChart()).observe(this.#plot);
   }
 
+  exportSource(texts:number,tokens:number,version:number) {
+    if(!this.#answers||!this.#received||this.element.getAttribute("aria-busy")==="true"||!this.#listed.length)return null;
+    return collocatesExport(this.#answers.question,{...this.#state.settings},{...this.#state.order},this.#received.answer,texts,tokens,version);
+  }
+
   /** Another search. Its collocates are asked for when the tab is open. */
   show(answers: SearchAnswers): void {
     this.#answers = answers;
@@ -306,10 +313,7 @@ export class CollocatesView {
 
   /** The rows of the list. Ordered by G², only the words that the query attracts are in it. */
   get #listed(): ConcordanceCollocateRow[] {
-    const { order: { measure, by } } = this.#state;
-    const { rows } = this.#received!.answer;
-    if (by !== "association") return rows;
-    return rows.filter((row) => row[measure] !== null && (measure !== "g2" || isAttracted(row)));
+    return listedCollocates(this.#received!.answer, this.#state.order);
   }
 
   #drawRows(): void {

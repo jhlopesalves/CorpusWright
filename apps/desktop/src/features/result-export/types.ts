@@ -32,7 +32,7 @@ export interface ExportRows {
   count: number;
 }
 export interface ExportSource {
-  id: "words" | "lines" | "key";
+  id: "words" | "lines" | "key" | "collocates";
   /** A snapshot identity; changes to the question invalidate a pending export. */
   identity: string;
   title: string;
@@ -40,5 +40,7 @@ export interface ExportSource {
   name: string;
   rows: { doc: ExportRows[]; data: ExportRows[] };
   columns: ExportColumn[];
+  mandatory?: string[];
+  dataHelp?: string;
   read(options: ExportOptions, signal: AbortSignal): Promise<Omit<ResultFile, "name"> & { noteDetails: string[] }>;
 }

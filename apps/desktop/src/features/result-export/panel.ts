@@ -48,7 +48,7 @@ export function initResultExport(host: ExportHost): void {
       kind=value;row="";saved="";draw(value);
     },{"data-export-focus":value,"aria-pressed":String(kind===value)})));
     const help=kind==="doc"?(source.id==="lines"?"Word. Numbered lines and their sources.":"Word. A table with its caption and a note.")
-      :source.id==="lines"?"One row for each line, with its full context.":"One row for each word, without rounding.";
+      :source.dataHelp??(source.id==="lines"?"One row for each line, with its full context.":"One row for each word, without rounding.");
     const formatField=kind==="data"?field("Format",[["xlsx","Excel workbook"],["csv","CSV"]],format,value=>{format=value as typeof format;draw("Format");}):null;
     const rowsField=field(source.id==="lines"?"Lines":"Rows",rowChoices().map(r=>[r.value,r.label] as const),row,value=>{row=value;draw(source!.id==="lines"?"Lines":"Rows");});
     const contextField=source.id==="lines"&&kind==="doc"?field("Context",[5,10,15].map(n=>[String(n),n+" words on each side"] as const),String(words),value=>{words=Number(value);draw("Context");}):null;
@@ -60,7 +60,7 @@ export function initResultExport(host: ExportHost): void {
       input.addEventListener("change",()=>{if(input.checked)columns.add(key);else columns.delete(key);});
       return html("label",{class:"result-export-choice"},input,html("span",{},label));
     }
-    if(source.id!=="lines")choiceList.append(checkbox("occurrences","Occurrences",true,true));
+    if(source.id!=="lines")for(const label of source.mandatory??["Occurrences"])choiceList.append(checkbox(label,label,true,true));
     for(const column of source.columns.filter(c=>!c.kind||c.kind===kind))choiceList.append(checkbox(column.key,column.label,columns.has(column.key)));
     const tooMany=kind==="data"&&format==="xlsx"&&selected().count>=1048576;
     const save=button("result-export-save","Save",()=>void write(),{disabled:!!active||tooMany||selected().count===0});

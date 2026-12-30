@@ -166,7 +166,10 @@ class SearchPage {
   readonly #empty = html("p", { class: "search-empty corpus-text" });
   readonly #announcer = html("p", { class: "corpus-announcer", "aria-live": "polite" });
   exportSource() {
-    return this.#settings.tab==="lines"&&this.#found&&!this.#asking?this.#lines.exportSource(this.#state.subcorpora,this.#state.run):null;
+    if(!this.#found||this.#asking||!this.#found.first.totalHits)return null;
+    const {first}=this.#found;
+    if(this.#settings.tab==="collocates")return this.#collocates.exportSource(first.selectedDocumentsTotal,first.selectedTokensTotal,this.#state.run);
+    return this.#settings.tab==="lines"?this.#lines.exportSource(this.#state.subcorpora,this.#state.run):null;
   }
   #state: SearchScreenState;
   #found: Found | null = null;
