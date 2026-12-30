@@ -117,24 +117,32 @@ $$O=\begin{pmatrix}c&W-c\\F-c&N-W-F+c\end{pmatrix}$$
 <p>The dispersion of a query gives, for each text, the number of occurrences, its tokens and the share of all the occurrences. The relative frequency is an option. A phrase counts as one occurrence, whatever its length. Range and DP are calculated over all the texts selected, including those without the query.</p>
 </section>
 
+<section id="intervals"><h2>Intervals from the variation between texts</h2>
+<p>Another collection of texts of the same kind would give other rates. In British English, <em>sort of</em> occurs {{sof}} times, but {{sofn}} of the {{D}} texts have no occurrence and one has {{sofx}}, so that the total depends on a small number of texts. Occurrences in the same text are not independent, because a corpus is a collection of texts and not of separate words (<a href="#references">Evert, 2006</a>). The variance between whole texts can be estimated whatever the dependence inside each one (<a href="#references">Williams, 2000</a>).</p>
+<p>The interval of a rate measures how much the rate depends on the texts collected. The rate is calculated again without the first text, then without the second, and so on for all of them, a method known as the jackknife (<a href="#references">Efron &amp; Stein, 1981</a>). The more these values differ, the wider the interval. With $f$ occurrences among the $N$ tokens of $D$ texts, the rate is $r=f/N$. The natural logarithm of the rate without text $i$, which has $f_i$ of the occurrences and $N_i$ of the tokens, is:</p>
+$$l_i=\ln\frac{f-f_i}{N-N_i}$$
+<p>With $\bar l$ as the mean of the $D$ values, the variance of the logarithm of the rate is:</p>
+$$s^2=\frac{D-1}{D}\sum_{i=1}^{D}(l_i-\bar l)^2$$
+<p>With $t_{\nu,0.975}$ as the 97.5% point of Student's distribution with $\nu$ degrees of freedom, here $D-1$, the 95% interval of the rate is:</p>
+$$r\,e^{\pm t_{D-1,0.975}\,s}$$
+<p>The interval of the frequency multiplies both limits by $N$. For <em>sort of</em> it goes from {{sofl}} to {{sofh}} occurrences. It expresses the uncertainty of the rate in the kind of text sampled: if many corpora were compiled in the same way, about 95% of the intervals calculated from them would contain that rate. The rates of single texts vary much more.</p>
+<h3>Ratio of two rates</h3>
+<p>The ratio of two rates has an interval of the same form. For two phrases in the same texts, the logarithm of the ratio itself is calculated again without each text, and the degrees of freedom are again $D-1$. In British English, <em>sort of</em> is {{ksr}} times as frequent as <em>kind of</em>, with an interval from {{ksia}} to {{ksib}}. The interval contains 1, and these texts are compatible both with equal rates and with a rate of <em>sort of</em> half as high again.</p>
+<p>For two groups of texts with no text in common, the variances of the two groups, $s_1^2$ and $s_2^2$, are added:</p>
+$$\frac{r_1}{r_2}\,e^{\pm t_{\nu,0.975}\sqrt{s_1^2+s_2^2}}$$
+<p>The degrees of freedom are those of Welch and Satterthwaite, with $D_1$ and $D_2$ texts in the groups:</p>
+$$\nu=\frac{(s_1^2+s_2^2)^2}{s_1^4/(D_1-1)+s_2^4/(D_2-1)}$$
+<p>An interval that contains 1 is compatible with equal rates and does not demonstrate them. Each interval is calculated for one ratio alone, so that among many ratios some intervals will miss the true value, about one in twenty.</p>
+<p>No interval is given when all the occurrences of a group of texts are in one of them, or when the values without each text are all equal, because the variance cannot be estimated. The number of texts required was set by tests, and is given below for each screen.</p>
+</section>
+
 <section id="n-grams"><h2>N-grams</h2>
 <p>An n-gram is a sequence of $n$ consecutive words. The N-grams screen counts the sequences that a query describes and lists those that recur in a corpus.</p>
 <h3>Limits of a sequence</h3>
 <p>A sequence has no punctuation between its words and does not pass from one sentence or paragraph to the next. The sign <code>...</code> admits up to four words between two others, with or without punctuation, in the same sentence. The end of a sentence is found by a rule, with lists of abbreviations for the three languages.</p>
 <p>A word in square brackets matches forms whose most frequent annotated lemma is that word. A contraction can also match a second lemma if assigned that part in more than half of its annotated occurrences. The {{left}} occurrences of <em>left</em> in British English are therefore counted with <em>leave</em>, including those that name a side.</p>
-<h3>Interval of a frequency</h3>
-<p>Occurrences in the same text are not independent, because a corpus is a collection of texts and not of separate words (<a href="#references">Evert, 2006</a>). For $D$ texts, $f$ occurrences and $N$ tokens, the rate is $r=f/N$. Let $l_i$ be the logarithm of the rate after removing text $i$, and let $\bar l$ be the mean of these deletion values.</p>
-$$l_i=\ln\frac{f-f_i}{N-N_i}$$
-$$s^2=\frac{D-1}{D}\sum_{i=1}^{D}(l_i-\bar l)^2$$
-<p>The interval of the rate is:</p>
-$$r\,e^{\pm t_{D-1,0.975}\,s}$$
-<p>The interval of the frequency multiplies both bounds by $N$. This is an interval for variation among texts of the sampled kind, not a prediction for a new corpus. A rate interval requires {{validation min rate}} texts, positive occurrences and nonzero deletion variance. When all occurrences belong to one text the deletion calculation is undefined.</p>
-<h3>Ratio of two rates</h3>
-<p>For two phrases in the same texts, the deletion values are the logarithms of the two rates divided by one another. Their variance is calculated by the same jackknife, retaining the pairing. For disjoint sets, the deletion variances of the logarithmic rates are added.</p>
-$$\frac{r_2}{r_1}\,e^{\pm t_{\nu,0.975}\sqrt{s_1^2+s_2^2}}$$
-<p>The disjoint calculation uses the degrees of freedom of Welch and Satterthwaite:</p>
-$$\nu=\frac{(s_1^2+s_2^2)^2}{s_1^4/(D_1-1)+s_2^4/(D_2-1)}$$
-<p>Ratios require {{validation min ratio}} texts on each side for an interval. Partly shared sets yield a ratio without an interval. An interval containing one is not evidence of equality; intervals for multiple phrases are not adjusted for multiplicity. Coverage at the tested sizes is in <a href="#validation-ngrams">Validation</a>.</p>
+<h3>Intervals</h3>
+<p>The <a href="#intervals">interval</a> of a rate requires {{validation min rate}} texts, and that of a ratio {{validation min ratio}} texts in each group. The ratio has no interval when the two groups overlap only in part. The coverage measured at different sizes is in <a href="#validation-ngrams">Validation</a>.</p>
 <h3>Neighbouring words</h3>
 <p>The words beside a single phrase are ordered by frequency. With two or more phrases, one is compared with the others, and the words are chosen by G², defined in <a href="#collocation">Collocation</a>. The rows of the table are the phrase and the others, and its columns are the occurrences with and without the word.</p>
 <p>The log ratio compares the two shares. With the word beside $a_1$ of the $n_1$ occurrences of the phrase, and beside $a_2$ of the $n_2$ occurrences of the others:</p>
@@ -166,15 +174,11 @@ $$\mathrm{Var}(f_i)=rN_i+\alpha\,(rN_i)^2$$
 <h3>Evidence</h3>
 <p>The model is fitted twice, with one rate for all the texts, and with one rate for each group. With $L_0$ and $L_1$ as the likelihoods of the two, the evidence is their likelihood ratio:</p>
 $$2\,(\ln L_1-\ln L_0)$$
-<p>The likelihood ratio measures evidence in the fitted model. Its p-value uses a chi-squared distribution with one degree of freedom. A p-value is the probability, under the model without a difference, of a result at least as extreme as the one observed. The mark uses the larger of this p-value and the p-value from the comparison based on leaving out one text at a time. The values are adjusted for the number of words compared (<a href="#references">Benjamini &amp; Hochberg, 1995</a>). A mark requires an adjusted p-value below 1%, occurrences in both groups, and no conflict between the fitted and observed directions.</p>
+<p>The likelihood ratio measures evidence in the fitted model. Its p-value uses a chi-squared distribution with one degree of freedom. A p-value is the probability, under the model without a difference, of a result at least as extreme as the one observed. The mark uses the larger of this p-value and the p-value of the comparison that leaves out one text at a time (the <a href="#intervals">jackknife</a>). The values are adjusted for the number of words compared (<a href="#references">Benjamini &amp; Hochberg, 1995</a>). A mark requires an adjusted p-value below 1%, occurrences in both groups, and no conflict between the fitted and observed directions.</p>
 <p>In a test, groups of texts were drawn at random from the same corpus, so that no difference is real, and {{validation key permitted null}} of the comparisons contained a false mark. When words were made four times as frequent in one group, {{validation key permitted power}} of them were marked, and {{validation key permitted rare}} of those with 20 to 49 occurrences. A false mark is therefore rare, and most differences, even of this size, remain without a mark. The marking limits and the results of each test are in <a href="#validation-key">Validation</a>.</p>
 <h3>Ratio of the two groups</h3>
-<p>The ratio divides the observed rate in one group by the observed rate in the other. The variance of the logarithm of each rate is estimated by leaving out one whole text at a time. Let $V_A$ and $V_B$ be these variances, with $n_A$ and $n_B$ texts in the corresponding groups. Since the groups share no texts, the standard error and Welch–Satterthwaite degrees of freedom are:</p>
-$$s=\sqrt{V_A+V_B}$$
-$$\nu=\frac{(V_A+V_B)^2}{V_A^2/(n_A-1)+V_B^2/(n_B-1)}$$
-<p>The 95% interval is:</p>
-$$\frac{r_A}{r_B}\,e^{\pm t_{0.975,\nu}s}$$
-<p>An interval requires at least five texts in each group. It is withheld for a smaller group of five to nine texts when the larger has at least three times as many. In a test on reserved texts, with five texts against the rest, the intervals contained the true ratio in 90.8% of the cases, below the 93% required. It is also withheld if one text holds all occurrences in a group or the combined deletion variance is zero. A word absent from one group has no ratio or interval. Its evidence is calculated as for other words, and in the figures it is placed apart.</p>
+<p>The ratio divides the observed rate in one group by the observed rate in the other. Its <a href="#intervals">interval</a> is that of two groups with no text in common.</p>
+<p>An interval requires at least five texts in each group. It is withheld for a smaller group of five to nine texts when the larger has at least three times as many. In a test on reserved texts, with five texts against the rest, the intervals contained the true ratio in 90.8% of the cases, below the 93% required. The ratio of two phrases requires more texts, because it was also tested on generated texts in which a few texts hold most of the occurrences. A word absent from one group has no ratio or interval. Its evidence is calculated as for other words, and in the figures it is placed apart.</p>
 <h3>Shuffles of the texts</h3>
 <p>The texts of the two groups are dealt at random into two groups of the same sizes, and the ratios are calculated again. The ratios describe variation after random reassignment; any dependence among the texts remains.</p>
 <ul class="steps"><li>The grey bands summarise the 95th and 99th percentiles of absolute log ratios for words of similar frequency, over 300 shuffles. The bands are smoothed so that they do not widen with frequency. A word absent from one group counts there as half an occurrence. The bands do not determine the marks.</li><li>Where a test is available, it is repeated in ten shuffles; the mean number of marks in those shuffles is a descriptive comparison with the number observed.</li><li>For the chosen word, 2,000 shuffles give the distribution of its ratio.</li></ul>
@@ -197,11 +201,7 @@ $$E=N_A\,\frac{f_B}{N_B}$$
 $$d=f_A-E$$
 <p>Over all the parts of speech, the differences $d$ sum to zero. A group with more pronouns than expected therefore has fewer occurrences of other parts of speech, and no difference is read in isolation.</p>
 <h3>Interval of the ratio</h3>
-<p>The ratio of the rates is $f_A/E$. Its error comes from the variation between texts. In each group, the logarithm of the rate is calculated again without one text at a time, a method known as the jackknife (<a href="#references">Efron &amp; Stein, 1981</a>). With $l_i$ as the logarithm without text $i$, $\bar l$ as the mean of these values and $D$ texts in the group:</p>
-$$s^2=\frac{D-1}{D}\sum_{i=1}^{D}(l_i-\bar l)^2$$
-<p>The variances of the two groups are added, and the 95% interval uses Student's $t$ with the degrees of freedom of Welch and Satterthwaite:</p>
-$$\frac{f_A}{E}\,e^{\pm t\sqrt{s_A^2+s_B^2}}$$
-<p>The interval of the difference is that of the ratio, for the occurrences observed in the first group. The test uses the same error and the same distribution. Key parts of speech are those below 1% after the correction of Benjamini and Hochberg for the number of parts of speech compared. As with words, at least 20 occurrences in at least five texts are needed.</p>
+<p>The ratio of the rates is $f_A/E$, and its <a href="#intervals">interval</a> is that of two groups with no text in common. It requires at least two texts in each group. The interval of the difference is calculated from that of the ratio, with the occurrences of the first group taken as observed. The test uses the same variance and the same distribution. Key parts of speech are those below 1% after the correction of Benjamini and Hochberg for the number of parts of speech compared. As with words, at least 20 occurrences in at least five texts are needed.</p>
 <div class="scroll"><table><thead><tr><th scope="col">Part of speech</th><th scope="col">Fiction</th><th scope="col">Expected</th><th scope="col">Difference</th><th scope="col">Ratio</th><th scope="col">95% interval</th></tr></thead><tbody>
 <tr><td>Pronoun</td><td>55,564</td><td>36,694</td><td>+18,870</td><td>1.51</td><td>1.36&nbsp;to&nbsp;1.69</td></tr>
 <tr><td>Auxiliary</td><td>26,491</td><td>25,341</td><td>+1,150</td><td>1.05</td><td>0.98&nbsp;to&nbsp;1.12</td></tr>

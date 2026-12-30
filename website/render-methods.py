@@ -186,6 +186,12 @@ ratio = ng["kind of"]["ratioToFirst"]
 setv("ksr", 1 / ratio["ratio"], 2)
 setv("ksia", 1 / ratio["high"], 2)
 setv("ksib", 1 / ratio["low"], 2)
+st = ng["sort of"]["stats"]
+setv("sofl", st["lowPerMillion"] * N / 1e6)
+setv("sofh", st["highPerMillion"] * N / 1e6)
+per_text = d["profiles"]["sort of"]["documentCounts"]
+setv("sofn", D - len(per_text))
+setv("sofx", max(per_text))
 meet = next(g for g in d["groups"] if g["name"] == "meetings")
 setv("mtok", meet["tokenCount"])
 setv("mshare", meet["tokenCount"] / N * 100, 1)

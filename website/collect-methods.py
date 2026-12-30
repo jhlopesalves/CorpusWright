@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as temporary, Driver(args.driver.resolve()) a
     d["groups"] = groups
     selected = selection()
     data = {}
-    for word in ["original", "transmission", "afraid", "the"]:
+    for word in ["original", "transmission", "afraid", "the", "sort of"]:
         data[word] = core.command(
             "query_concordance_profile_command",
             query={"selection": selected, "query": word, "intervals": 2000},

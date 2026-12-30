@@ -95,6 +95,7 @@
             "dispersion",
             "concentration",
             "collocation",
+            "intervals",
             "n-grams",
             "keyness",
             "keyness-parts"
