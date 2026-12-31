@@ -79,7 +79,7 @@ class Page {
   }
   render(state: KeynessScreenState): void { this.#state = state; this.#show(); }
   restore(tab: KeynessTab, location: KeynessLocation | null): void { this.#tab = tab; this.#wanted = location?.part ?? null; this.#words.restore(location); }
-  exportSource() { return this.#tab==="words"?this.#words.exportSource():null; }
+  exportSource() { return this.#tab==="words"?this.#words.exportSource():this.#state.annotation.kind==="ready"?this.#parts.exportSource():null; }
   suspend(): void { this.#words.suspend(); }
   close(): void { this.#words.close(); }
   /** The chosen part of speech is a part of the address. */

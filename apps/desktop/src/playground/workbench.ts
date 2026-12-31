@@ -442,8 +442,17 @@ async function loadLocal(data:{language:"en"|"pt"|"fr";files:Array<{name:string;
 initAppearance();initThemeToggle();initAppChrome();initViewNavigation(view=>{if(view!=="prepare")openView(view);});
 initSettingsPanel({version:"0.1.0",about:false,sample:async()=>null});
 initResultExport({
-  source:()=>!ready?null:route.view==="corpus"?corpusScreen.exportSource():route.view==="words"?wordsScreen.exportSource():route.view==="search"?searchScreen.exportSource():route.view==="keyness"?keynessScreen.exportSource():null,
-  context:()=>corpus&&!building?{name,overview:corpus,config,...(item&&!own?{version:item.version,checksum:item.package.sha256,address:SITE+"playground/"+format(route),licence:item.licence.name,sourceCitation:item.citation}:{})}:null,
+  source:()=>!ready?null:route.view==="corpus"?corpusScreen.exportSource():route.view==="words"?wordsScreen.exportSource():route.view==="search"?searchScreen.exportSource():route.view==="ngrams"?ngramsScreen.exportSource():route.view==="keyness"?keynessScreen.exportSource():null,
+  context:()=>{
+    if(!corpus||building||groupLoading)return null;
+    if(group&&route.view==="ngrams"&&route.query.trim()){
+      const members=available.filter(c=>c.language===group);
+      return {name:groupTitle(group),overview:{...corpus,documentCount:members.reduce((n,c)=>n+c.analysis.texts,0),
+        totalTokens:members.reduce((n,c)=>n+c.analysis.tokens,0)},config,
+        members:members.map(c=>({name:c.name,version:c.version,checksum:c.package.sha256,licence:c.licence.name,citation:c.citation}))};
+    }
+    return {name,overview:corpus,config,...(item&&!own?{version:item.version,checksum:item.package.sha256,address:SITE+"playground/"+format(route),licence:item.licence.name,sourceCitation:item.citation}:{})};
+  },
 });
 const scopeControl=new ScopeControl({anchor:dom.scopeAnchor,button:dom.scopeButton,menu:dom.scopeMenu},choice,texts,message=>{dom.statusBar.textContent=message;},()=>openView("keyness"));
 choice.onChange(render);

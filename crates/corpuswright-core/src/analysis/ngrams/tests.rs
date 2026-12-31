@@ -433,6 +433,70 @@ fn unknown_subcorpus_and_selection_filter_work_deterministically() {
 }
 
 #[test]
+fn selected_extent_covers_the_same_texts_as_the_ngram_answer() {
+    let first = build_test_slice(
+        "first",
+        "First",
+        StopwordLanguage::English,
+        &[
+            ("a.txt", "Fiction", "one two three", None),
+            ("b.txt", "Science", "one two four five", None),
+        ],
+        None,
+        false,
+    );
+    let second = build_test_slice(
+        "second",
+        "Second",
+        StopwordLanguage::English,
+        &[("c.txt", "", "one two six seven eight", None)],
+        None,
+        false,
+    );
+    let query = NgramsBaseQuery {
+        input: "one two, two four".into(),
+        selection: AnalysisDocumentSelection {
+            all_documents: false,
+            ids: vec![1],
+            excluded_ids: vec![],
+        },
+    };
+    let selected = query_ngrams_summary(std::slice::from_ref(&first), &query);
+    assert_eq!((selected.selected_texts, selected.selected_tokens), (1, 4));
+    assert!(
+        selected
+            .queries
+            .iter()
+            .all(|q| (q.stats.base_texts, q.stats.base_tokens) == (1, 4))
+    );
+    let grouped = query_ngrams_summary(&[first, second.clone()], &query);
+    assert_eq!((grouped.selected_texts, grouped.selected_tokens), (2, 9));
+    assert!(
+        grouped
+            .queries
+            .iter()
+            .all(|q| (q.stats.base_texts, q.stats.base_tokens) == (2, 9))
+    );
+    let sequences = NgramsSequenceCache::new().query(
+        &second,
+        &NgramsSequenceQuery {
+            selection: all_docs(),
+            length: 2,
+            minimum_texts: 1,
+            include_stopwords_only: true,
+            sort: NgramsSequenceSort::Dp,
+            offset: 0,
+            limit: 10,
+        },
+    );
+    assert!(sequences.group_tokens.is_empty());
+    assert_eq!(
+        (sequences.selected_texts, sequences.selected_tokens),
+        (1, 5)
+    );
+}
+
+#[test]
 fn tsv_lemma_list_round_trips_identically_to_map() {
     let original = NgramsLemmaMap::from_pairs(english_lemmas());
     let tsv = original.to_tsv();

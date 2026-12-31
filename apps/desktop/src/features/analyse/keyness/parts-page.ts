@@ -1,3 +1,4 @@
+import { partsExport } from "../../result-export/parts";
 import { SITE } from "../../../shared/site";
 /** Key parts of speech: the differences, every text, and the words of the chosen class. */
 import katex from "katex";
@@ -17,6 +18,7 @@ export interface Comparison {
   query: KeynessPartsQuery;
   /** The two names, as a sentence says them. */
   names: readonly [string, string];
+  customA?: boolean;
 }
 type View = "differences" | "table";
 const METHOD = "A contraction may have more than one annotated part. Each part contributes one occurrence and one unit to the denominator in Key parts of speech. Expected occurrences use the rate in the second group. Differences sum to zero. The ratio divides the two rates; its 95% interval measures variation when each text is excluded in turn. Strong bars mark adjusted p-values below 0.01. Annotation errors are not included in the interval.";
@@ -81,6 +83,7 @@ export class PartsPage {
       this.#render(); this.#read();
     }).catch((error) => { if (serial === this.#serial) { this.#failed = String(error); this.#render(); } });
   }
+  exportSource() { return this.#comparison && this.#result ? partsExport(this.#comparison,this.#result,this.#view,this.#rate,this.#build.corpusVersion) : null; }
   get chosen(): string | null { return this.#chosen; }
   /** Read the texts and the words of the chosen part of speech. */
   #read(): void {

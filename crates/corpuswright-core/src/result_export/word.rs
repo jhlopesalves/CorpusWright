@@ -275,6 +275,15 @@ fn row(
             cell.text()
         };
         paragraph_start(xml, align, !lines);
+        if text.is_empty() {
+            let end = xml.len() - "</w:pPr>".len();
+            xml.truncate(end);
+            write!(
+                xml,
+                r#"<w:rPr><w:sz w:val="{size}"/><w:szCs w:val="{size}"/></w:rPr></w:pPr>"#
+            )
+            .unwrap();
+        }
         labelled_runs(xml, &text, head || (lines && i == 2), size, lines && labels);
         xml.push_str("</w:p>");
         xml.push_str("</w:tc>");
@@ -295,12 +304,17 @@ pub fn docx(file: &ResultFile) -> Result<Vec<u8>, String> {
     let span = query.filter(|q| !q.is_empty()).and_then(|query| {
         let prefix = if file.concordance {
             ""
-        } else if file.caption.starts_with("Table 1. Collocates of ") {
-            "Table 1. Collocates of "
-        } else if file.caption.starts_with("Table 1. Dispersion of ") {
-            "Table 1. Dispersion of "
         } else {
-            return None;
+            [
+                "Table 1. Collocates of ",
+                "Table 1. Dispersion of ",
+                "Table 1. Frequency of ",
+                "Table 1. Neighbouring words of ",
+                "Table 1. Forms of ",
+                "Table 1. Statistics of ",
+            ]
+            .into_iter()
+            .find(|prefix| file.caption.starts_with(prefix))?
         };
         file.caption
             .strip_prefix(prefix)?
@@ -446,6 +460,43 @@ pub fn docx(file: &ResultFile) -> Result<Vec<u8>, String> {
 mod tests {
     use super::*;
     use std::io::{Cursor, Read};
+
+    #[test]
+    fn empty_cells_use_the_table_letter_size_and_query_captions_are_italic() {
+        let mut file: ResultFile = serde_json::from_str(r#"{"name":"test","caption":"Table 1. Frequency of sort of, kind of over time in Test","columns":["Phrase","Occurrences","Interval"],"rows":[["sort of","21",null]],"record":[["Query","sort of, kind of"]]}"#).unwrap();
+        let (widths, size) = table_widths(&file, 9360);
+        let mut xml = String::new();
+        row(
+            &mut xml,
+            &file.rows[0],
+            (&widths, size, &[false, true, true]),
+            false,
+            false,
+            false,
+            false,
+        );
+        assert!(xml.contains(&format!(
+            r#"<w:rPr><w:sz w:val="{size}"/><w:szCs w:val="{size}"/></w:rPr></w:pPr>"#
+        )));
+        for title in [
+            "Frequency",
+            "Dispersion",
+            "Neighbouring words",
+            "Forms",
+            "Statistics",
+        ] {
+            file.caption = format!("Table 1. {title} of sort of, kind of in Test");
+            let bytes = docx(&file).unwrap();
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+            let mut document = String::new();
+            std::io::Read::read_to_string(
+                &mut archive.by_name("word/document.xml").unwrap(),
+                &mut document,
+            )
+            .unwrap();
+            assert!(document.contains(r#"<w:i/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">sort of, kind of</w:t>"#));
+        }
+    }
 
     #[test]
     fn font_size_uses_the_widest_line_in_half_points() {

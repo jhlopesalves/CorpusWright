@@ -134,6 +134,9 @@ pub struct NgramsSummaryResult {
     pub omitted_queries: usize,
     pub multi_corpus: bool,
     pub dates_comparable: bool,
+    pub selected_texts: usize,
+    #[ts(type = "number")]
+    pub selected_tokens: u64,
     pub queries: Vec<NgramsQuerySummary>,
     pub share_of_first: Option<NgramsShareInterval>,
     pub rows: Vec<NgramsBreakdownRow>,
@@ -587,11 +590,20 @@ pub fn query_ngrams_summary(
     };
 
     let dates_comparable = slices.len() == 1 && slices[0].dates_comparable;
+    let (selected_texts, selected_tokens) = slices
+        .iter()
+        .zip(matcher::selection_masks(slices, &query.selection))
+        .flat_map(|(slice, mask)| slice.docs.iter().filter(move |doc| mask[doc.store_index]))
+        .fold((0, 0), |(texts, tokens), doc| {
+            (texts + 1, tokens + doc.token_count as u64)
+        });
     NgramsSummaryResult {
         segments: parsed.segments,
         omitted_queries: parsed.omitted_queries,
         multi_corpus,
         dates_comparable,
+        selected_texts,
+        selected_tokens,
         queries: summaries,
         share_of_first,
         rows,
