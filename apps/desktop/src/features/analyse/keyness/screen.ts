@@ -162,7 +162,7 @@ export class KeynessPage {
   comparison():Comparison|null{
     const a=this.#groups.find(g=>g.id===this.#aId),b=this.#groups.find(g=>g.id===this.#bId);
     if(!a||a.ids.length<2||(b?b.ids.length:this.#total-a.ids.length)<2)return null;
-    return {query:{a:selected(a.ids),b:b?selected(b.ids):null},names:[this.#name(this.#aId),this.#name(this.#bId)]};
+    return {query:{a:selected(a.ids),b:b?selected(b.ids):null},names:[this.#name(this.#aId),this.#name(this.#bId)],customA:this.#aId===OWN};
   }
   exportSource(){
     const result=this.#result;
