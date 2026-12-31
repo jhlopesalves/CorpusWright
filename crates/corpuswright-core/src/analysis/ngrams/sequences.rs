@@ -60,6 +60,9 @@ pub struct NgramsSequenceResult {
     pub offset: usize,
     pub limit: usize,
     pub groups: Vec<String>,
+    pub selected_texts: usize,
+    #[ts(type = "number")]
+    pub selected_tokens: u64,
     /// Tokens of the selected texts of each group.
     #[ts(type = "number[]")]
     pub group_tokens: Vec<u64>,
@@ -213,11 +216,15 @@ fn project_sequences(
     let page = &picked[offset..total_sequences.min(offset + limit)];
 
     let mut group_tokens = vec![0u64; slice.groups.len()];
+    let mut selected_texts = 0;
+    let mut selected_tokens = 0;
     for doc in &slice.docs {
-        if allowed[doc.store_index]
-            && let Some(group_idx) = doc.subcorpus_index
-        {
-            group_tokens[group_idx] += doc.token_count as u64;
+        if allowed[doc.store_index] {
+            selected_texts += 1;
+            selected_tokens += doc.token_count as u64;
+            if let Some(group_idx) = doc.subcorpus_index {
+                group_tokens[group_idx] += doc.token_count as u64;
+            }
         }
     }
 
@@ -300,6 +307,8 @@ fn project_sequences(
         offset,
         limit,
         groups: slice.groups.clone(),
+        selected_texts,
+        selected_tokens,
         group_tokens,
         rows,
     }

@@ -1,3 +1,5 @@
+import { summaryExport, placesExport, timeExport, neighboursExport, sequencesExport, formsExport, ngramLinesExport, type NgramsExportQuestion } from "../../result-export/ngrams";
+import type { ExportSource } from "../../result-export/types";
 import { SITE } from "../../../shared/site";
 /** N-grams: the core interprets the field and computes every analytical answer. */
 import type { NgramsFieldSegment } from "../../../generated/NgramsFieldSegment";
@@ -83,7 +85,7 @@ export interface NgramsActions extends AnalysisStateActions {
   read?(item: NgramsLineItem): ReturnType<typeof expandConcordanceContext>;
   attribution?(item: NgramsLineItem): Reading["source"];
 }
-interface Settings {
+export interface Settings {
   tab: NgramsTab;
   measure: "occurrences" | "range";
   per: RateChoice;
@@ -126,6 +128,7 @@ export class NgramsScreen {
     this.#page?.close(); this.#page = null; this.#run = -1; this.#settings = defaults(); this.#waiting = null;
   }
   setQuery(query: string, tab: NgramsTab): void { this.#waiting = { query, tab }; }
+  exportSource() { return this.#page?.exportSource()??null; }
   focusQuery(): void { this.#page?.focus(); }
   key(event: KeyboardEvent): boolean { return this.#page?.key(event) ?? false; }
   render(state: NgramsState): void {
@@ -160,6 +163,7 @@ class NgramsPage {
   #lastScope: Scope | null = null;
   #annotation = "";
   #summary: NgramsSummaryResult | null = null;
+  #export: ExportSource | null = null;
   #data: FigureAnswer | null = null;
   #drawing: SVGSVGElement | null = null;
   #generation = 0;
@@ -215,6 +219,14 @@ class NgramsPage {
     this.#opened = true; this.#lastScope = state.scope; this.#annotation = state.annotation;
     if (changed) { void this.#parse(); void this.#run(); }
   }
+  exportSource() { return this.#export; }
+  #exportQuestion(): NgramsExportQuestion {
+    const settings={...this.#settings},scope=this.#state.scope;
+    const summary=this.#summary;
+    return {settings,scope,summary,input:this.#input,identity:JSON.stringify([this.#state.build.corpusVersion,this.#generation,settings,scope.selection]),
+      addressable:scope.ids===null&&!this.#state.group&&JSON.stringify(settings)===JSON.stringify({...defaults(),tab:settings.tab}),
+      selectedTexts:summary?.selectedTexts,selectedTokens:summary?.selectedTokens};
+  }
   focus(): void { this.#query.focus(); this.#query.select(); }
   key(event: KeyboardEvent): boolean {
     if (event.key === "Escape") {
@@ -266,7 +278,7 @@ class NgramsPage {
   }
   #invalidate(): Promise<void> {
     this.#generation++; const cancelled = cancelNgrams().catch(() => {});
-    this.#summary = null; this.#data = null; this.#drawing = null; this.#closeLines();
+    this.#export = null; this.#summary = null; this.#data = null; this.#drawing = null; this.#closeLines();
     this.#reader.close(); this.#side.hidden = true; this.#side.replaceChildren(); this.#stage.classList.remove("is-open");
     this.#view.replaceChildren(); this.#legend.textContent = "Counting";
     return cancelled;
@@ -295,7 +307,11 @@ class NgramsPage {
         },v,c));
         if (!this.#current(generation)) return;
         this.#legend.textContent = "";
-        this.#sequences(answer); return;
+        this.#sequences(answer);
+        const question=this.#exportQuestion(), settings=question.settings, selection=question.scope.selection;
+        this.#export=answer.totalSequences?sequencesExport(question,answer,(offset,limit)=>this.#request((v,c)=>queryNgramsSequences({
+          selection,length:settings.length,minimumTexts:settings.minimum,includeStopwordsOnly:settings.stop,sort:settings.sequenceSort,offset,limit},v,c))):null;
+        return;
       }
       const summary = await this.#request((v,c) => queryNgramsSummary(this.#base,v,c));
       if (!this.#current(generation)) return;
@@ -304,15 +320,19 @@ class NgramsPage {
       this.#frame(false); this.#showLegend(summary);
       if (summary.queries.every(q => q.requiresAnnotation || q.invalidReason || q.noMatchingSubcorpus)) return;
       switch (this.#settings.tab) {
-        case "frequency": this.#redraw(); break;
-        case "statistics": this.#statistics(summary); break;
+        case "frequency": this.#redraw(); this.#export=summaryExport(this.#exportQuestion()); break;
+        case "statistics": this.#statistics(summary); this.#export=summaryExport(this.#exportQuestion()); break;
         case "dispersion": {
           const data = await this.#request((v,c) => queryNgramsPlaces({ ...this.#base, bins: Math.max(290, Math.round(this.#view.clientWidth)) },v,c));
-          if (this.#current(generation)) { this.#data = data; this.#redraw(); } break;
+          if (this.#current(generation)) {
+            this.#data = data; this.#redraw();
+            const question=this.#exportQuestion(), base={...this.#base};
+            this.#export=placesExport(question,()=>this.#request((v,c)=>queryNgramsPlaces({...base,bins:1000},v,c)));
+          } break;
         }
         case "time": {
           const data = await this.#request((v,c) => queryNgramsTime({ ...this.#base, periodYears: this.#settings.period },v,c));
-          if (this.#current(generation)) { this.#data = data; this.#redraw(); } break;
+          if (this.#current(generation)) { this.#data = data; this.#redraw(); this.#export=timeExport(this.#exportQuestion(),data); } break;
         }
         case "neighbours": {
           const valid=validQueries(summary);
@@ -320,13 +340,25 @@ class NgramsPage {
           const data = await this.#request((v,c) => queryNgramsNeighbours({ ...this.#base,
             input:valid.map(i=>summary.queries[i].text).join(", "), after: this.#settings.after,
             wide: this.#settings.wide, focus: valid.indexOf(this.#settings.focus) },v,c));
-          if (this.#current(generation)) { this.#data = data; this.#neighbours(data); } break;
+          if (this.#current(generation)) { this.#data = data; this.#neighbours(data); this.#export=neighboursExport(this.#exportQuestion(),data); } break;
         }
         case "forms": {
           const data = await this.#request((v,c) => queryNgramsForms({ ...this.#base, offset: this.#formsOffset, limit: 24 },v,c));
-          if (this.#current(generation)) this.#forms(data.queries); break;
+          if (this.#current(generation)) {
+            this.#forms(data.queries);const base={...this.#base};
+            this.#export=formsExport(this.#exportQuestion(),data.queries,async(offset,limit)=>(await this.#request((v,c)=>queryNgramsForms({...base,offset,limit},v,c))).queries);
+          } break;
         }
-        case "concordance": await this.#showLines(this.#view, null, generation); break;
+        case "concordance": {
+          await this.#showLines(this.#view, null, generation);
+          if(this.#current(generation)){
+            const base={...this.#base},sort=this.#settings.sort;
+            this.#export=ngramLinesExport(this.#exportQuestion(),this.#lines.flatMap(lines=>lines.total===null?[]:[{
+              index:lines.index,title:summary.queries[lines.index].text,total:lines.total,
+              ask:(offset,limit)=>this.#request((v,c)=>queryNgramsLines({...base,queryIndex:lines.index,filter:null,sort,offset,limit},v,c))
+            }]),this.#actions.attribution);
+          } break;
+        }
       }
     } catch (error) {
       if (this.#current(generation)) this.#legend.replaceChildren(html("p", { role: "alert" }, String(error)));

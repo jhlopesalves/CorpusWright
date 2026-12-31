@@ -131,14 +131,11 @@ export function dispersion(summary: NgramsSummaryResult, places: NgramsPlacesRes
   return figure("Places of each phrase in the corpus", width, places.series.length * band + 28, marks);
 }
 
-/** Each period with its occurrences and their interval, or with its rate when one is chosen. */
-export function time(summary: NgramsSummaryResult, data: NgramsTimeResult, width: number, smoothing: number, per: RateChoice): SVGSVGElement {
-  width = safeWidth(width);
-  const counts = per === "none";
-  const height = 380, left = 48, right = 20, bottom = height - 55;
-  const { bins } = data;
-  type Place = { value: number; low: number; high: number; expected: number | null; interval: boolean };
-  const series = summary.queries.map((query, i): Array<Place | null> => {
+/** The values plotted for each phrase and period, also used in result exports. */
+type Place = { value: number; low: number; high: number; expected: number | null; interval: boolean };
+export function timeValues(summary: NgramsSummaryResult, data: NgramsTimeResult, smoothing: number, per: RateChoice): Array<Array<Place|null>> {
+  const counts=per==="none", {bins}=data;
+  return summary.queries.map((query, i): Array<Place | null> => {
     const occurrences = bins.reduce((sum, bin) => sum + bin.counts[i], 0);
     const all = bins.reduce((sum, bin) => sum + bin.baseTokens[i], 0);
     return bins.map((bin, j) => {
@@ -158,6 +155,15 @@ export function time(summary: NgramsSummaryResult, data: NgramsTimeResult, width
       return { value, low: interval ? value / factor! : value, high: interval ? value * factor! : value, expected: null, interval };
     });
   });
+}
+
+/** Each period with its occurrences and their interval, or with its rate when one is chosen. */
+export function time(summary: NgramsSummaryResult, data: NgramsTimeResult, width: number, smoothing: number, per: RateChoice): SVGSVGElement {
+  width = safeWidth(width);
+  const counts = per === "none";
+  const height = 380, left = 48, right = 20, bottom = height - 55;
+  const { bins } = data;
+  const series = timeValues(summary,data,smoothing,per);
   const places = series.flatMap(each => each.filter((place): place is Place => place !== null));
   // An interval from two or three texts can be very long. It is cut at the edge, and its ends are given in the text.
   const maximum = Math.max(1, ...places.flatMap(({ value, expected }) => [value, expected ?? 0])) * 1.25;

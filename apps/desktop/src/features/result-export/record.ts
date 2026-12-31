@@ -16,6 +16,7 @@ export interface ResultContext {
   licence?: string;
   sourceCitation?: string;
   programVersion?: string;
+  members?: readonly {name:string; version:string; checksum:string; licence:string; citation:string}[];
 }
 
 export const slug = (text: string): string =>
@@ -39,6 +40,7 @@ export function provenance(context: ResultContext, fields: RecordFields, now = n
     ["Texts", String(overview.documentCount)],
     ["Tokens", String(overview.totalTokens)],
   ];
+  for(const member of context.members??[])result.push(["Corpus, "+member.name,member.version],["Checksum (SHA-256), "+member.name,member.checksum],["Licence, "+member.name,member.licence],["Citation, "+member.name,member.citation]);
   if (checksum) result.push(["Checksum of the corpus (SHA-256)", checksum]);
   result.push(...fields);
   // No source path or project root is part of the record. The build's signature
@@ -92,11 +94,15 @@ export function documentNote(record: RecordFields, detail: string[], now: Date):
   const corpus = fields.get("Corpus")!;
   const groups = fields.get("Groups");
   const selection = fields.get("Selection");
-  const extent = groups ?? [count(fields.get("Selected texts") ?? fields.get("Texts")!)+" texts", count(fields.get("Selected tokens") ?? fields.get("Tokens")!)+" tokens"].join(", ");
-  const scope = !groups && selection && selection !== "Whole corpus" ? selection + ", " : "";
+  const selectedTexts = fields.get("Selected texts"), selectedTokens = fields.get("Selected tokens");
+  const selectionKnown = selectedTexts !== undefined && selectedTokens !== undefined;
+  const ngrams = fields.get("Screen")?.startsWith("N-grams,") === true;
+  const incomplete = !selectionKnown && (ngrams || selectedTexts !== undefined || selectedTokens !== undefined);
+  const extent = groups ?? (incomplete ? "" : [count(selectedTexts ?? fields.get("Texts")!)+" texts", count(selectedTokens ?? fields.get("Tokens")!)+" tokens"].join(", "));
+  const scope = !groups && selection && selection !== "Whole corpus" ? selection : "";
   const cleaning = fields.get("Cleaning settings");
   const date = now.toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"});
-  const parts = [corpus + ". " + scope + extent + ".", ...detail];
+  const parts = [corpus + ".", [scope,extent].filter(Boolean).join(", ") ? [scope,extent].filter(Boolean).join(", ")+"." : "", ...detail].filter(Boolean);
   if (cleaning && cleaning !== "None") parts.push("Cleaning: "+cleaning+".");
   parts.push(fields.get("Program")+", "+date+".");
   return parts.join(" ");

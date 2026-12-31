@@ -32,9 +32,10 @@ export interface ExportRows {
   count: number;
 }
 export interface ExportSource {
-  id: "words" | "lines" | "key" | "collocates" | "dispersion" | "corpus";
+  id: "words" | "lines" | "key" | "collocates" | "dispersion" | "corpus" | "parts" | "ngrams" | "ngrams-lines";
   /** A snapshot identity; changes to the question invalidate a pending export. */
   identity: string;
+  variant?: string;
   title: string;
   addressable?: boolean;
   name: string;

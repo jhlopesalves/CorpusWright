@@ -375,7 +375,7 @@ function handleSearchKeys(event: KeyboardEvent): void {
 
 export function initWorkbenches(): void {
   initResultExport({
-    source:()=>state.activeView==="corpus"?corpusScreen?.exportSource()??null:state.activeView==="words"?wordsScreen?.exportSource()??null:state.activeView==="search"?searchScreen?.exportSource()??null:state.activeView==="keyness"?keynessScreen?.exportSource()??null:null,
+    source:()=>state.activeView==="corpus"?corpusScreen?.exportSource()??null:state.activeView==="words"?wordsScreen?.exportSource()??null:state.activeView==="search"?searchScreen?.exportSource()??null:state.activeView==="ngrams"?ngramsScreen?.exportSource()??null:state.activeView==="keyness"?keynessScreen?.exportSource()??null:null,
     context:()=>state.activeProject&&state.analysisCorpus&&state.analysisConfig&&!analysisBuildState().building?{name:state.activeProject.name,overview:state.analysisCorpus,config:state.analysisConfig}:null,
   });
   window.addEventListener("corpuswright:project-sources-updated", () => {

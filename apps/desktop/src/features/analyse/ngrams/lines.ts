@@ -45,6 +45,8 @@ export class NgramsLines {
       html("h3", {}, options.title, this.#amount), this.#list, this.#page);
   }
 
+  get total() { return this.#pages.total; }
+  get index() { return this.#options.index; }
   async show(offset = 0): Promise<void> {
     const generation = ++this.#generation;
     this.#offset = offset;

@@ -47,20 +47,20 @@ export function initResultExport(host: ExportHost): void {
     const fileOptions=html("div",{class:"result-export-segment",role:"group","aria-label":"File"},...(["doc","data"] as const).map(value=>button("",value==="doc"?"Document":"Data",()=>{
       kind=value;row="";saved="";draw(value);
     },{"data-export-focus":value,"aria-pressed":String(kind===value)})));
-    const help=kind==="doc"?(source.id==="lines"?"Word. Numbered lines and their sources.":"Word. A table with its caption and a note.")
-      :source.dataHelp??(source.id==="lines"?"One row for each line, with its full context.":"One row for each word, without rounding.");
+    const help=kind==="doc"?((source.id==="lines"||source.id==="ngrams-lines")?"Word. Numbered lines and their sources.":"Word. A table with its caption and a note.")
+      :source.dataHelp??((source.id==="lines"||source.id==="ngrams-lines")?"One row for each line, with its full context.":"One row for each word, without rounding.");
     const formatField=kind==="data"?field("Format",[["xlsx","Excel workbook"],["csv","CSV"]],format,value=>{format=value as typeof format;draw("Format");}):null;
-    const rowsField=field(source.id==="lines"?"Lines":"Rows",rowChoices().map(r=>[r.value,r.label] as const),row,value=>{row=value;draw(source!.id==="lines"?"Lines":"Rows");});
-    const contextField=source.id==="lines"&&kind==="doc"?field("Context",[5,10,15].map(n=>[String(n),n+" words on each side"] as const),String(words),value=>{words=Number(value);draw("Context");}):null;
+    const rowsField=field((source.id==="lines"||source.id==="ngrams-lines")?"Lines":"Rows",rowChoices().map(r=>[r.value,r.label] as const),row,value=>{row=value;draw((source!.id==="lines"||source!.id==="ngrams-lines")?"Lines":"Rows");});
+    const contextField=(source.id==="lines"||source.id==="ngrams-lines")&&kind==="doc"?field("Context",[5,10,15].map(n=>[String(n),n+" words on each side"] as const),String(words),value=>{words=Number(value);draw("Context");}):null;
     const seedInput=html("input",{type:"number",min:0,max:4294967295,step:1,value:seed,"aria-label":"Seed"});
     seedInput.addEventListener("input",()=>{seed=seedInput.valueAsNumber;});
-    const choiceList=html("fieldset",{},html("legend",{},source.id==="lines"?"Content":"Columns"));
+    const choiceList=html("fieldset",{},html("legend",{},(source.id==="lines"||source.id==="ngrams-lines")?"Content":"Columns"));
     function checkbox(key:string,label:string,checked:boolean,disabled=false) {
       const input=html("input",{type:"checkbox",checked,disabled});
       input.addEventListener("change",()=>{if(input.checked)columns.add(key);else columns.delete(key);});
       return html("label",{class:"result-export-choice"},input,html("span",{},label));
     }
-    if(source.id!=="lines")for(const label of source.mandatory??["Occurrences"])choiceList.append(checkbox(label,label,true,true));
+    if((source.id!=="lines"&&source.id!=="ngrams-lines"))for(const label of source.mandatory??["Occurrences"])choiceList.append(checkbox(label,label,true,true));
     for(const column of source.columns.filter(c=>!c.kind||c.kind===kind))choiceList.append(checkbox(column.key,column.label,columns.has(column.key)));
     const tooMany=kind==="data"&&format==="xlsx"&&selected().count>=1048576;
     const save=button("result-export-save","Save",()=>void write(),{disabled:!!active||tooMany||selected().count===0});
@@ -89,7 +89,7 @@ export function initResultExport(host: ExportHost): void {
       const answer=await current.read(opts,task.signal);
       task.signal.throwIfAborted();
       if(host.source()?.identity!==current.identity)throw Error("The result changed.");
-      const caption=current.id==="key"?answer.caption:answer.caption+" in "+ctx.name;
+      const caption=(current.id==="key"||current.id==="parts")?answer.caption:answer.caption+" in "+ctx.name;
       const {noteDetails,...result}=answer;
       const now=new Date();
       const record=provenance({...ctx,address:current.addressable?ctx.address:undefined},result.record,now);
@@ -106,7 +106,7 @@ export function initResultExport(host: ExportHost): void {
     if(!key&&!panel.hidden){close();return;}
     if(key===previous)return;
     previous=key;active?.abort();active=null;saved="";
-    const changeView=source?.id!==next?.id;
+    const changeView=source?.id!==next?.id||source?.variant!==next?.variant;
     source=next;context=nextContext;
     if(source&&changeView){row="";columns=new Set(source.columns.filter(c=>c.checked).map(c=>c.key));}
     if(source&&!source.rows[kind].some(r=>r.value===row))row="";
