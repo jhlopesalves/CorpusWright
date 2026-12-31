@@ -101,7 +101,10 @@ pub struct Workspace {
     corpus_version: Option<u64>,
     package_sha: Option<String>,
     collocations: Option<(
-        ConcordanceCollocationAggregationSignature,
+        (
+            AnalysisDocumentSelection,
+            ConcordanceCollocationAggregationSignature,
+        ),
         ConcordanceCollocationAggregate,
     )>,
     ngrams_sequence_cache: NgramsSequenceCache,
@@ -950,10 +953,11 @@ impl Workspace {
                 let query: ConcordanceCollocationQuery = argument(args, "query")?;
                 let signature = concordance_collocation_aggregation_signature(&query, &tokens)
                     .map_err(|error| error.to_string())?;
+                let key = (query.selection.clone(), signature);
                 if self
                     .collocations
                     .as_ref()
-                    .is_none_or(|(key, _)| *key != signature)
+                    .is_none_or(|(cached, _)| *cached != key)
                 {
                     let (index, _) = self
                         .search
@@ -972,7 +976,7 @@ impl Workspace {
                         cancellation,
                     )
                     .map_err(|error| error.to_string())?;
-                    self.collocations = Some((signature, aggregate));
+                    self.collocations = Some((key, aggregate));
                 }
                 value(query_concordance_collocations_from_aggregate(
                     &self.collocations.as_ref().expect("aggregate exists").1,
@@ -1278,6 +1282,35 @@ pub fn write_result_file(request: &str, format: &str) -> Result<Vec<u8>, JsValue
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collocates_follow_the_selected_texts_after_a_cached_answer() {
+        let mut workspace = Workspace::new("en").unwrap();
+        workspace
+            .add_text("a.txt", "red target red".into())
+            .unwrap();
+        workspace
+            .add_text("b.txt", "blue target blue blue target blue".into())
+            .unwrap();
+        let cleaning = CleaningConfig::default();
+        workspace.command("build_analysis_corpus_command",
+            &json!({"request": {"corpusVersion": 1, "cleaningConfig": cleaning, "indices": null, "buildSignature": "test"}}), "").unwrap();
+        let ask = |workspace: &mut Workspace, all, ids: Vec<usize>| {
+            workspace.command("query_concordance_collocations_command",
+                &json!({"corpusVersion": 1, "cleaningConfig": cleaning, "query": {
+                    "query": "target", "selection": {"allDocuments": all, "ids": ids, "excludedIds": []},
+                    "span": 1, "minCooccurrence": 1, "minCollocateFrequency": 1, "limit": 20}}), "").unwrap()
+        };
+        let all = ask(&mut workspace, true, vec![]);
+        assert_eq!(all["fNode"], 3);
+        for (id, count, word) in [(0, 1, "red"), (1, 2, "blue")] {
+            let selected = ask(&mut workspace, false, vec![id]);
+            assert_eq!(selected["fNode"], count);
+            assert_eq!(selected["rows"].as_array().unwrap().len(), 1);
+            assert_eq!(selected["rows"][0]["surface"], word);
+        }
+        assert_eq!(ask(&mut workspace, true, vec![]), all);
+    }
 
     #[test]
     fn ngrams_reuses_prepared_slice_and_invalidates_on_new_build() {
