@@ -33,6 +33,7 @@ export interface TextSize {
   /** The whole path of the file, by which its source is known. */
   sourcePath: string;
   tokens: number;
+  types?: number;
 }
 
 /** The answers that fill the screen, each as it arrives. */
@@ -117,7 +118,7 @@ export async function readTexts(
       defaultAnalysisDocumentSelection(), "", sizes.length, DOCUMENTS_PER_PAGE, config,
     );
     sizes.push(...page.items.map((item) => ({
-      id: item.id, path: item.relativePath, sourcePath: item.sourcePath, tokens: Number(item.tokenCount),
+      id: item.id, path: item.relativePath, sourcePath: item.sourcePath, tokens: Number(item.tokenCount), types: item.typeCount,
     })));
     if (page.items.length === 0 || sizes.length >= documentCount) break;
   }

@@ -302,6 +302,7 @@ export type ConcordanceResult = GeneratedConcordanceResult;
 export type ConcordanceSortKey = GeneratedConcordanceSortKey;
 
 export interface AnalysisDocumentPageItem extends AnalysisDocumentSummary {
+  typeCount?: number;
   selected: boolean;
 }
 

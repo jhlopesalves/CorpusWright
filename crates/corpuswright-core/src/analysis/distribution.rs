@@ -22,6 +22,7 @@ pub struct AnalysisDocumentPageItem {
     pub source_path: String,
     pub relative_path: String,
     pub token_count: u64,
+    pub type_count: usize,
     pub selected: bool,
 }
 
@@ -163,6 +164,7 @@ pub fn query_analysis_documents(
                 source_path: summary.source_path.clone(),
                 relative_path: summary.relative_path.clone(),
                 token_count: summary.token_count,
+                type_count: document.type_count,
                 selected: selected[summary.id],
             });
         }
