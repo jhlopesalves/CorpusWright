@@ -350,6 +350,7 @@ export class CollocatesView {
         ? `The chart uses ${whole(received.length)} of ${whole(totalCandidates)} candidates.` : "",
       unplaced > 0 ? `${counted(unplaced, "collocate occurs", "collocates occur")} only inside the window. ${
         unplaced === 1 ? "It has no log ratio and is" : "They have no log ratio and are"} not in the chart.` : "",
+      "Pale dots have G² below 10.83, a descriptive reference. At fixed proportions, G² grows with corpus size.",
     ].filter((sentence) => sentence !== "").join(" "));
   }
 

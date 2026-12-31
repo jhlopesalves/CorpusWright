@@ -6,7 +6,7 @@ import { decimal, spread, whole } from "../corpus/format";
 import { svg } from "../corpus/markup";
 import { WORD_RADIUS, wordMark } from "../marks";
 import type { Measure } from "./asks";
-import { isSignificant, measureName, score } from "./measures";
+import { passesPlotReference, measureName, score } from "./measures";
 
 /** The extremes of all the collocates. They set the axes, which the measure does not move. */
 export interface Extent {
@@ -37,7 +37,7 @@ const MOST_NAMES = 130;
 const COUNT_TICKS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000];
 
 /** The collocates that the chart can place. */
-export const isPlaced = ({ logRatio, g2 }: ConcordanceCollocateRow): boolean => logRatio !== null && g2 !== null;
+export const isPlaced = ({ logRatio, g2, o11 }: ConcordanceCollocateRow): boolean => o11 > 0 && logRatio !== null && Number.isFinite(logRatio) && g2 !== null && Number.isFinite(g2);
 
 export function extentOf(rows: readonly ConcordanceCollocateRow[]): Extent | null {
   const placed = rows.filter(isPlaced);
@@ -69,10 +69,10 @@ export function drawCollocates(
   const floor = height - 44 * scale;
   const least = extent.leastNear * 0.92;
   const most = extent.mostNear * 1.15;
-  const highest = extent.mostRatio + 0.35;
-  const lowest = Math.min(-0.5, Math.max(-6, extent.leastRatio - 0.2));
+  const highest = Math.max(0.5, extent.mostRatio + 0.35);
+  const lowest = Math.min(-0.5, extent.leastRatio - 0.2);
   const atX = (near: number): number => left + Math.log(near / least) / Math.log(most / least) * (right - left);
-  const atY = (ratio: number): number => top + (highest - Math.max(lowest, ratio)) / (highest - lowest) * (floor - top);
+  const atY = (ratio: number): number => top + (highest - ratio) / (highest - lowest) * (floor - top);
 
   const marks: SVGElement[] = [];
   const step = highest - lowest > 9 ? 2 : 1;
@@ -116,7 +116,7 @@ export function drawCollocates(
   for (const index of turns) {
     const { row, x, y } = placed[index];
     if (names.size > MOST_NAMES) break;
-    if (names.has(index) || !isSignificant(row)) continue;
+    if (names.has(index) || !passesPlotReference(row)) continue;
     const size = Math.min(27, 13 + Math.sqrt(row.g2!) * 0.42) * scale;
     const wide = widthOf(row.surface, size);
     for (const beside of [6, -wide - 6]) {
@@ -132,7 +132,7 @@ export function drawCollocates(
   const words = new Map<string, SVGGElement>();
   const points = placed.map(({ row, x, y }, index): FigurePoint => {
     const name = labels.get(index);
-    const pale = !isSignificant(row);
+    const pale = !passesPlotReference(row);
     words.set(row.surface, svg("g", { class: pale ? "search-word is-pale" : "search-word", "font-size": name?.size },
       wordMark(x, y, pale, WORD_RADIUS[pale ? "pale" : "strong"] * scale),
       name ? svg("text", { class: "search-name has-halo", x: name.x, y: name.y }, row.surface) : null));

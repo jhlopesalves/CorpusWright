@@ -560,7 +560,7 @@ describe("the collocates", () => {
     expect(rows()).toEqual(attracted.map(({ surface, o11, collocateFrequency, g2 }) =>
       [surface, String(o11), String(collocateFrequency), String(Math.round(g2!))]));
     expect(rows()[0]).toEqual(["road", "25", "25", "104"]);
-    expect(note()).toBe("Association lists include only words more frequent inside the window than outside. 1 collocate occurs only inside the window. It has no log ratio and is not in the chart.");
+    expect(note()).toBe("Association lists include only words more frequent inside the window than outside. 1 collocate occurs only inside the window. It has no log ratio and is not in the chart. Pale dots have G² below 10.83, a descriptive reference. At fixed proportions, G² grows with corpus size.");
     const asks = asked("query_concordance_collocations_command").length;
     await open("Concordance");
     await open("Collocates");

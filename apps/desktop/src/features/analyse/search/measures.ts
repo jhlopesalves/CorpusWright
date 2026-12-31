@@ -18,7 +18,7 @@ export function score(row: ConcordanceCollocateRow, measure: Measure, digits = m
 /** Critical value of the chi-squared distribution with one degree of freedom at p < 0.001. */
 export const CRITICAL_G2 = 10.83;
 
-export const isSignificant = ({ g2 }: ConcordanceCollocateRow): boolean => (g2 ?? 0) >= CRITICAL_G2;
+export const passesPlotReference = ({ g2 }: ConcordanceCollocateRow): boolean => (g2 ?? 0) >= CRITICAL_G2;
 
 export const windowName = ({ span, side }: Pick<CollocateSettings, "span" | "side">): string =>
   `${span === 1 ? "one token" : `${span} tokens`}${side === "both" ? "" : ` on the ${side}`}`;
