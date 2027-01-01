@@ -1,4 +1,4 @@
-# <img src="docs/assets/icon.png" alt="" width="34" height="34"> CorpusWright
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/mark-small-dark.svg"><img src="docs/assets/mark-small-light.svg" alt="" width="34" height="34"></picture> CorpusWright
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jhlopesalves/CorpusWright/ci.yml?branch=main&label=CI&labelColor=222b36)](https://github.com/jhlopesalves/CorpusWright/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/jhlopesalves/CorpusWright?include_prereleases&label=release&labelColor=222b36&color=016cd6)](https://github.com/jhlopesalves/CorpusWright/releases)
