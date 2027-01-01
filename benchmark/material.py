@@ -1,8 +1,11 @@
 """Download only checksum-pinned public source artifacts."""
 import argparse
+import gzip
 import hashlib
 import json
 import os
+import shutil
+import tempfile
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -64,6 +67,53 @@ def sources():
     return [r|{"local_path":str((root/regenerated[r["corpus"]]["file"]).resolve()),
                 "sha256":regenerated[r["corpus"]]["sha256"],"bytes":regenerated[r["corpus"]]["bytes"]}
             if r["kind"]=="annotation" and r["corpus"] in regenerated else r for r in records]
+
+
+def k9_source(name):
+    """Annotation bytes used in K9, distinct from the historical general manifest."""
+    pin=next((r for r in json.loads((ROOT/"k9-annotation-sources.json").read_text()) if r["corpus"]==name),None)
+    if pin is None:
+        raise ValueError(f"No K9 annotation pin for {name}")
+    override=os.getenv("CORPUSWRIGHT_BENCHMARK_ANNOTATION_ROOT")
+    if override:
+        root=Path(override)
+        catalogue=json.loads((root/"candidate-catalogue.json").read_text())
+        candidate=next(c["analysis"]["annotation"] for c in catalogue["corpora"] if c["id"]==name)
+        if candidate["sha256"]!=pin["sha256"] or candidate["bytes"]!=pin["bytes"]:
+            raise ValueError(f"{name}: local annotation differs from K9")
+        pin=pin|{"local_path":str((root/candidate["file"]).resolve())}
+    return pin
+
+
+def atomic_bytes(path, writer):
+    path=Path(path)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as stream:
+        temporary=Path(stream.name)
+        try:
+            writer(stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.close()
+            os.replace(temporary,path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def atomic_json(path, data):
+    atomic_bytes(path, lambda stream: stream.write((json.dumps(data,indent=2)+"\n").encode()))
+
+
+def annotation_file(source, target=None):
+    compressed=fetch(source)
+    target=Path(target) if target is not None else compressed.with_suffix("")
+    if target.resolve()==compressed.resolve():
+        raise ValueError("Annotation output would replace the compressed source")
+    def decompress(stream):
+        with gzip.open(compressed,"rb") as original:
+            shutil.copyfileobj(original,stream)
+    atomic_bytes(target,decompress)
+    return target
 
 
 def main():

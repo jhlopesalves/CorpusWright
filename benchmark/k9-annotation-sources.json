@@ -1,0 +1,35 @@
+[
+  {
+    "corpus": "british-english",
+    "kind": "annotation",
+    "version": "1.1.0",
+    "language": "en",
+    "url": "https://jhlopesalves.com/corpuswright-corpora/british-english/annotation-layer.v2.json.gz",
+    "sha256": "88542176140a9dcbbada121a9eb06b32605fe65ee4a86905ee0f4c7c6b76be1e",
+    "bytes": 4721286,
+    "path": "k9/british-english/annotation-layer.v2.json.gz",
+    "licence": "By subcorpus: OGL v3.0, Open Parliament Licence v3.0, CC BY 4.0, public domain"
+  },
+  {
+    "corpus": "carolina",
+    "kind": "annotation",
+    "version": "1.0.0",
+    "language": "pt",
+    "url": "https://jhlopesalves.com/corpuswright-corpora/carolina/annotation-layer.v2.json.gz",
+    "sha256": "661887113ebb94cb87e72f9f7a5308e290ee8557a4fc182d72e6580537bac5de",
+    "bytes": 5775483,
+    "path": "k9/carolina/annotation-layer.v2.json.gz",
+    "licence": "Corpus CC BY-NC-SA 4.0; each text under the licence in its metadata"
+  },
+  {
+    "corpus": "machado",
+    "kind": "annotation",
+    "version": "1.1.0",
+    "language": "pt",
+    "url": "https://jhlopesalves.com/corpuswright-corpora/machado/annotation-layer.v2.json.gz",
+    "sha256": "c88e688c21cf3ced94c6f7bc1925f64983972a847eafaf6bd7b5b652513b347d",
+    "bytes": 5118166,
+    "path": "k9/machado/annotation-layer.v2.json.gz",
+    "licence": "Public domain (Machado de Assis died in 1908)"
+  }
+]
