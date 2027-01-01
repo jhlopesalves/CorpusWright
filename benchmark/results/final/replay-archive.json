@@ -1,0 +1,81 @@
+{
+  "source_commit": "4159f195998f58eef29be1b5e35ad1ab6fd72d2e",
+  "archive": {
+    "file": "../archive/CorpusWright-statistical-research-records.zip",
+    "sha256": "85bc77fc8f6cab18ace8c43315c320db81a973edabc50269b2bf2ce16786e610",
+    "bytes": 142699
+  },
+  "summary_policy": "M2 ranked and exact-share retain every query and summary statistic; ordered chance draws are in the archive. K9 is lossless compact JSON. M2-attracted remains byte-identical for historical replay.",
+  "original_files": [
+    {
+      "name": "M2-attracted.json",
+      "sha256": "ac0f0a53848c30cadd3c55d99976913bb34fc8420f249a49a987ec82a281e6b7",
+      "bytes": 416738
+    },
+    {
+      "name": "M2-attracted-ranked.json",
+      "sha256": "b0b05784267006c2e5d4462aea92f00fc14ce20b9d03157ddeeb524315c04a3b",
+      "bytes": 1200595
+    },
+    {
+      "name": "M2-attracted-exact-share.json",
+      "sha256": "1c441be764c70edf2ca84403fe1fce237d8f85444f8edd1903fec3e34a0f4dee",
+      "bytes": 1200648
+    },
+    {
+      "name": "K9-marking-recheck.json",
+      "sha256": "1425a729709618a8828accd123c5b3b525288626a1f40fa6060c2f1cdb07d52f",
+      "bytes": 24280
+    },
+    {
+      "name": "K9-marking-audit.json",
+      "sha256": "885d5ab69347e467710bc145e61cafac1c36fc870bc26468c85ada45afaa5859",
+      "bytes": 24376
+    },
+    {
+      "name": "K7-convergence-diagnostic.json",
+      "sha256": "9abcc87a9212faa315147b540aef466ead874cd62b1de94b4bb7a19c5fd3d293",
+      "bytes": 1282
+    }
+  ],
+  "summary_files": [
+    {
+      "name": "M2-attracted.json",
+      "sha256": "ac0f0a53848c30cadd3c55d99976913bb34fc8420f249a49a987ec82a281e6b7",
+      "bytes": 416738
+    },
+    {
+      "name": "M2-attracted-ranked.json",
+      "sha256": "a5300504c4eba384b6f3f3af97714478227711f09b6684b8395f8456f4fe4e8f",
+      "bytes": 294062
+    },
+    {
+      "name": "M2-attracted-exact-share.json",
+      "sha256": "e14e287a4f92ef3b16c4fdee5645bb976e60248e33a75902a49323b6b4347f0c",
+      "bytes": 294115
+    },
+    {
+      "name": "K9-marking-recheck.json",
+      "sha256": "d73b43e31a8a7339c0447d6fc432f1900be755968c0cc39892cb0cd1d7685204",
+      "bytes": 16790
+    },
+    {
+      "name": "K9-marking-audit.json",
+      "sha256": "052bb2005d8cb4bcd6f8808b97ac5115b31eecb000af8dcd9517b283552a4e4a",
+      "bytes": 16886
+    },
+    {
+      "name": "K7-convergence-diagnostic.json",
+      "sha256": "9abcc87a9212faa315147b540aef466ead874cd62b1de94b4bb7a19c5fd3d293",
+      "bytes": 1282
+    }
+  ],
+  "source_archive": {
+    "file": "../archive/statistical-source-patches.zip",
+    "sha256": "bb1006e19f86ef5f2e37b549fd845d3fb2fd1dcfe24571705ff14ce0648cfb57",
+    "bytes": 361487,
+    "base_commit": "9e6c4e21f2e8e7540333ed11ffeb1e455500ca89",
+    "manifest": "manifest.json",
+    "format": "Ordered binary Git patches; tree and patch fingerprints in the archive manifest."
+  }
+}

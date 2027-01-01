@@ -15,6 +15,7 @@ const MARKDOWN_ALLOWLIST = new Set([
   "apps/desktop/src-tauri/resources/ocr/README.md",
   "apps/desktop/src-tauri/resources/udpipe/README.md",
   "apps/desktop/src/assets/fonts/README.md",
+  "benchmark/results/archive/README.md",
 ]);
 
 const AGENT_INSTRUCTION_NAMES = new Set([
