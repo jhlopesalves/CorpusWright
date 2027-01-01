@@ -210,7 +210,8 @@ body.with-settings .frame-bar { grid-column: 1 / -1; }
   place-items: center; border-radius: 7px; background: var(--cw-corpus-hold);
 }
 .settings-about { display: flex; gap: 16px; align-items: center; margin: 14px 0 18px; }
-.settings-about img { border-radius: 13px; flex: none; }
+.settings-about img { flex: none; }
+:root[data-theme$="-dark"] .settings-mark-light, :root[data-theme$="-light"] .settings-mark-dark { display: none; }
 .settings-about-name { font: var(--cw-weight-regular) var(--cw-type-settings-about-size)/1.1 var(--cw-font-title); }
 #settings .settings-links { list-style: none; padding: 0; margin-top: 14px; }
 .settings-links li { border-top: 1px solid var(--cw-corpus-line); }

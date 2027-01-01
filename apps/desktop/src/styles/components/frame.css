@@ -40,10 +40,6 @@
   margin-right: 18px;
 }
 
-.frame-mark img {
-  border-radius: 7px;
-}
-
 .frame-name {
   font-size: var(--cw-type-frame-name-size);
   font-weight: var(--cw-weight-bold);

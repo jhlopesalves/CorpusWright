@@ -29,7 +29,7 @@ function browserAppHtmlPolicy(html: string): string {
       `<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <meta http-equiv="Content-Security-Policy" content="${csp}" />`,
     )
     .replace('href="/favicon.png"', 'href="./favicon.png"')
-    .replace('src="/icoico.png"', 'src="./icoico.png"');
+    .replace('src="/mark-small-dark.svg"', 'src="./mark-small-dark.svg"');
 }
 
 export default defineConfig({
