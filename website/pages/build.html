@@ -1,0 +1,24 @@
+<section id="source-build"><h2>Source build</h2>
+<p>A source build requires Rust (through rustup), Python 3.12 or later, Node.js 22.6 or later, Git and the <a href="https://v2.tauri.app/start/prerequisites/">Tauri prerequisites</a> for the system. The OCR build also requires a C++ toolchain and, on Linux, curl, zip, unzip and tar.</p>
+<p>The following commands clone the repository and enter its directory:</p>
+<pre tabindex="0"><code>git clone https://github.com/jhlopesalves/CorpusWright.git
+cd CorpusWright</code></pre>
+<p>The Linux and macOS builds require PDFium for the platform shown in the table. The Windows library is included in the repository. The example below is for Linux x64:</p>
+<pre tabindex="0"><code>node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr</code></pre>
+<div class="scroll"><table class="facts"><thead><tr><th scope="col">System</th><th scope="col">PDFium</th><th scope="col">Triplet</th><th scope="col">Rust target</th></tr></thead><tbody>
+<tr><th scope="row">Linux x64</th><td><code>linux-x64</code></td><td><code>x64-linux</code></td><td><code>x86_64-unknown-linux-gnu</code></td></tr>
+<tr><th scope="row">macOS x64</th><td><code>macos-x64</code></td><td><code>x64-osx</code></td><td><code>x86_64-apple-darwin</code></td></tr>
+<tr><th scope="row">macOS Apple silicon</th><td><code>macos-arm64</code></td><td><code>arm64-osx</code></td><td><code>aarch64-apple-darwin</code></td></tr>
+<tr><th scope="row">Windows x64</th><td>Included</td><td><code>x64-windows-static</code></td><td><code>x86_64-pc-windows-msvc</code></td></tr>
+</tbody></table></div>
+<p>The following commands build the pinned OCR executable, verify its libraries and language models, and install them in the application. They run from the repository root, using the triplet and Rust target for the platform. On Windows, the Python executable is <code>python</code>.</p>
+<pre tabindex="0"><code>python3 scripts/ocr-packaging/prepare-dependencies.py target/ocr-vcpkg x64-linux
+python3 scripts/ocr-packaging/stage-ocr-sidecar.py sidecar --vcpkg-root target/ocr-vcpkg --installed target/ocr-vcpkg/installed --triplet x64-linux --max-glibc 2.41 --output target/ocr
+python3 scripts/ocr-packaging/install-release-ocr.py --payload target/ocr --tauri apps/desktop/src-tauri --target x86_64-unknown-linux-gnu</code></pre>
+<p>This example targets Linux x64 with glibc 2.41. On Linux, <code>--max-glibc</code> takes the host version reported by <code>getconf GNU_LIBC_VERSION</code>. The option applies to Linux builds. The first command requires a new target directory (<code>target/ocr-vcpkg</code>).</p>
+<p>The final commands install the desktop dependencies and launch the application in development mode:</p>
+<pre tabindex="0"><code>cd apps/desktop
+npm ci
+npm run tauri dev</code></pre>
+<p>The desktop build requires the packaged OCR executable and the three verified language models. OCR uses the packaged executable.</p>
+</section>

@@ -58,16 +58,35 @@ function releaseFacts(site) {
   };
 }
 
-/** The cleaning rules, with the names and descriptions of the Prepare screen. */
+/** The effect of each cleaning rule. The groups, the order and the names come from the Prepare screen. */
+const RULE_EFFECTS = {
+  normalize_unicode: "Uses canonical Unicode composition (NFC), for example by combining a letter and its separate accent mark where a composed character exists. Accents and case are preserved.",
+  expand_ligatures: "Expands joined characters into their component letters: ﬁ becomes fi, and ﬂ becomes fl.",
+  remove_invisible_controls: "Removes soft hyphens, zero-width spaces, byte-order marks and certain control characters.",
+  replace_diacritics: "Removes accents and other diacritics, which can merge distinct word forms. In Portuguese, <em>avó</em> and <em>avô</em> both become <em>avo</em>.",
+  lowercase: "Converts the processed text to lower case, including its appearance in the concordance. Type counts already ignore case by default.",
+  normalize_whitespace_line_endings: "Trims the ends of lines, collapses repeated spaces and consecutive blank lines, and normalises line endings.",
+  repair_wrapped_pdf_line_breaks: "Reconstructs paragraphs broken at a fixed line width. Paragraph boundaries are inferred, so check texts containing verse, lists or short headings.",
+  remove_isolated_page_markers: "Removes lines consisting solely of a page label, such as 23, - 23 -, Page 23 or xiv.",
+  remove_figure_table_captions: "Removes lines beginning with a caption label, such as Figure 1, Table 1, Tabela 1 or Quadro 1.",
+  remove_url_only_lines: "Removes lines consisting solely of a URL.",
+  remove_email_only_lines: "Removes lines consisting solely of an email address.",
+  remove_doi_only_lines: "Removes lines consisting solely of a DOI (digital object identifier).",
+  remove_obvious_extraction_noise: "Removes lines identified as obvious extraction noise, such as symbol sequences, markup fragments and illegible text.",
+  remove_pdf_code_like_blocks: "Removes blocks identified as source code in text extracted from PDF files.",
+  remove_pdf_formula_like_lines: "Removes lines identified as displayed formulae in text extracted from PDF files.",
+};
+
+/** The cleaning rules. A rule of the Prepare screen without an effect here stops the build. */
 function cleaningRules() {
   const literal = readFileSync(RULES, "utf8").match(/export const groups = (\[[\s\S]*?\n\]) as const;/)?.[1];
   assert.ok(literal, "The groups of cleaning rules were not found in rules.ts");
-  // The table shows the ligatures beside the letters, which look alike in this typeface.
-  const descriptions = { expand_ligatures: "The single characters ﬁ and ﬂ become the letters fi and fl." };
-  return new Function(`return ${literal}`)().map(([group, rules]) => {
-    const rows = rules.map(([key, name, description]) =>
-      `<tr><th scope="row">${escape(name)}</th><td>${escape(descriptions[key] ?? description)}</td></tr>`);
-    return `<table class="rules"><caption>${escape(group)}</caption><tbody>\n${rows.join("\n")}\n</tbody></table>`;
+  const groups = new Function(`return ${literal}`)();
+  assert.deepEqual(groups.flatMap(([, rules]) => rules.map(([key]) => key)).sort(), Object.keys(RULE_EFFECTS).sort(),
+    "The effects described here must be those of the rules in rules.ts");
+  return groups.map(([group, rules]) => {
+    const rows = rules.map(([key, name]) => `<tr><th scope="row">${escape(name)}</th><td>${RULE_EFFECTS[key]}</td></tr>`);
+    return `<table class="rules"><caption>${escape(group)}</caption><thead><tr><th scope="col">Rule</th><th scope="col">Effect</th></tr></thead><tbody>\n${rows.join("\n")}\n</tbody></table>`;
   }).join("\n");
 }
 
@@ -75,11 +94,11 @@ function cleaningRules() {
 function collocates({ collocates: lists }) {
   const measures = { g2: "G²", zScore: "z-score", mi: "MI", logRatio: "Log ratio", mi3: "MI³", tScore: "t-score" };
   const names = Object.keys(measures);
-  const rows = lists.g2.map((_, rank) => `<tr>${names.map((name) => {
+  const rows = lists.g2.map((_, rank) => `<tr><th scope="row">${rank + 1}</th>${names.map((name) => {
     const [word, count] = lists[name][rank];
     return `<td><em>${escape(word)}</em> <small>${count}</small></td>`;
   }).join("")}</tr>`);
-  return '<figure><div class="scroll"><table class="ranking"><thead><tr>'
+  return '<figure><div class="scroll"><table class="ranking"><thead><tr><td></td>'
     + `${names.map((name) => `<th scope="col">${measures[name]}</th>`).join("")}</tr></thead><tbody>\n${rows.join("\n")}\n</tbody></table></div>`
     + "<figcaption>Collocates of <em>sort of</em> in British English, five tokens on each side, with the number of co-occurrences. Words less frequent near the query than expected are not listed.</figcaption></figure>";
 }

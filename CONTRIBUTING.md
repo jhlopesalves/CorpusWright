@@ -24,7 +24,7 @@ legacy/pyside/                     CorpusAid, the earlier PySide prototype, froz
 
 ## Build
 
-The [source build instructions](https://jhlopesalves.com/CorpusWright/quick-start.html#source-build) cover PDFium, the pinned OCR executable and language models, and the desktop build. The Rust toolchain is pinned in `rust-toolchain.toml`, and rustup installs it on first use.
+The [source build instructions](https://jhlopesalves.com/CorpusWright/source-build.html) cover PDFium, the pinned OCR executable and language models, and the desktop build. The Rust toolchain is pinned in `rust-toolchain.toml`, and rustup installs it on first use.
 
 ## Checks
 
