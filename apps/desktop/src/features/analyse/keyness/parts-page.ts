@@ -21,7 +21,7 @@ export interface Comparison {
   customA?: boolean;
 }
 type View = "differences" | "table";
-const METHOD = "A contraction may have more than one annotated part. Each part contributes one occurrence and one unit to the denominator in Key parts of speech. Expected occurrences use the rate in the second group. Differences sum to zero. The ratio divides the two rates; its 95% interval measures variation when each text is excluded in turn. Strong bars mark adjusted p-values below 0.01. Annotation errors are not included in the interval.";
+const METHOD = "A contraction may have more than one annotated part. Each part contributes one occurrence and one unit to the denominator in Key parts of speech. Expected occurrences use the rate in the second group. Differences sum to zero. The ratio divides the two rates; its 95% interval measures variation when each text is excluded in turn. Texts without annotated parts do not enter the variance. Adjusted p-values are available for exploration; marks are unavailable pending validation. Annotation errors are not included in the interval.";
 const FORMULAS = [
   String.raw`k_A-r_B\,t_A,\qquad R=\frac{r_A}{r_B},\qquad r=\frac{k}{t}`,
   String.raw`s^2=\sum_{g\in\{A,B\}}\frac{n_g-1}{n_g}\sum_{d\in g}\left(\log r_{(-d)}-\overline{\log r_{(-d)}}\right)^2,\qquad R\,e^{\pm t\,s}`,
@@ -79,7 +79,10 @@ export class PartsPage {
     void this.#build.ask(() => queryKeynessParts(comparison.query, this.#build.config)).then((result) => {
       if (serial !== this.#serial) return;
       this.#result = result;
-      if (!result.rows.some((row) => row.upos === this.#chosen)) this.#chosen = result.rows[0]?.upos ?? null;
+      if (!result.rows.some((row) => row.upos === this.#chosen)) {
+        this.#chosen = result.rows[0]?.upos ?? null;
+        this.#announcer.textContent = this.#chosen ? partOfSpeech(this.#chosen) : "No parts of speech.";
+      }
       this.#render(); this.#read();
     }).catch((error) => { if (serial === this.#serial) { this.#failed = String(error); this.#render(); } });
   }
@@ -104,7 +107,7 @@ export class PartsPage {
     this.#announcer.textContent = partOfSpeech(upos);
   }
   #mark(): void {
-    this.#plot?.rows.forEach((node, upos) => node.classList.toggle("is-chosen", upos === this.#chosen));
+    this.#plot?.rows.forEach((node, upos) => { node.classList.toggle("is-chosen", upos === this.#chosen); node.setAttribute("aria-selected",String(upos===this.#chosen)); });
     this.#stage.querySelectorAll<HTMLElement>("[data-part-row]").forEach((node) => node.setAttribute("aria-selected", String(node.dataset.partRow === this.#chosen)));
   }
   #render(): void {
@@ -115,11 +118,15 @@ export class PartsPage {
       this.#caption.textContent = ""; this.#detail.replaceChildren(); this.#detail.hidden = true; return;
     }
     const keys = result.rows.filter((row) => row.isKey).length, compared = result.compared;
+    const status = result.testAvailable ? `${keys} key parts of speech among ${compared}.`
+      : `Marks unavailable pending validation. Rates compared for ${compared} parts of speech.`;
+    const excluded = ([["a", comparison.names[0]], ["b", comparison.names[1]]] as const)
+      .map(([side, name]) => `${name}: ${whole(result[side].contributingTexts)} of ${whole(result[side].texts)} selected texts, ${whole(result[side].tokens)} annotated parts.`).join(" ");
     const [a, b] = comparison.names, old = this.#plot;
     this.#plot = null; this.#stage.className = `key-stage${this.#view === "differences" ? " key-estimates parts-stage" : ""}`;
     if (this.#view === "table") {
       this.#stage.replaceChildren(this.#table());
-      this.#caption.textContent = `${keys} key parts of speech among ${compared}. Expected: at the rate of ${b}. The differences sum to zero.`;
+      this.#caption.textContent = `${status} Expected: at the rate of ${b}. The differences sum to zero.${excluded ? " " + excluded : ""}`;
     } else {
       const host = html("div", { class: "key-plot-host" }), side = html("div", { class: "key-side-host" });
       this.#stage.replaceChildren(host, side);
@@ -130,7 +137,7 @@ export class PartsPage {
         const px = (node: SVGRectElement, name: string): string => `${node.getAttribute(name)}px`;
         if (before) bar.animate([{ x: px(before, "x"), y: px(before, "y"), width: px(before, "width") }, { x: px(bar, "x"), y: px(bar, "y"), width: px(bar, "width") }] as Keyframe[], { duration: 650, easing: "cubic-bezier(.2,.8,.2,1)" });
       }
-      this.#caption.textContent = `${keys} key parts of speech among ${compared}. Bars: occurrences in ${a} above or below those expected at the rate of ${b}. They sum to zero. Thin lines: 95% intervals from the variation between texts. Pale: parts of speech that are not key.`;
+      this.#caption.textContent = `${status} Bars: occurrences in ${a} above or below those expected at the rate of ${b}. They sum to zero. Thin lines: 95% ratio intervals, transformed to the difference scale at the observed count. ${result.testAvailable ? "Pale: parts of speech that are not key." : "Colour shows the direction of each difference."}${excluded ? " " + excluded : ""}`;
       this.#renderSide();
     }
     this.#mark(); this.#renderDetail();
@@ -159,7 +166,7 @@ export class PartsPage {
     target.setAttribute("viewBox", `0 0 ${width} ${drawing.height}`); target.append(...drawing.marks);
     const long = ([[result.a.longestShare, names[0]], [result.b.longestShare, names[1]]] as const).filter(([share]) => share >= 1 / 3)
       .map(([share, name]) => ` One text has ${Math.round(share * 100)}% of the annotated parts in ${name}.`).join("");
-    caption.textContent = `One dot per text, logarithmic scales. Lines: the rate of each group. The distance between them is the ratio.${long}`;
+    caption.textContent = `One dot per text with annotated parts, logarithmic scales. Lines: the rate of each group. Their vertical separation is proportional to the logarithm of the ratio.${row.a===0||row.b===0?" A zero rate has no line on a logarithmic scale.":""}${long}`;
     new PointExplorer({
       target, plot, holds: false, count: () => drawing.points.length,
       point: (index) => { const each = drawing.points[index]; return { x: each.x, y: each.y, word: fileName(each.title), lines: [`${whole(each.occurrences)} in ${whole(each.tokens)} annotated parts${optionalRate(each.occurrences, each.tokens, this.#rate)}`] }; },
@@ -170,12 +177,12 @@ export class PartsPage {
   #renderDetail(): void {
     const row = this.#row(), comparison = this.#comparison, result = this.#result; this.#detail.hidden = !row;
     if (!row || !comparison || !result) return;
-    const side = sideOf(row), [a, b] = comparison.names, own = side === "a" ? a : b, name = partOfSpeech(row.upos);
+    const side = sideOf(row), [a, b] = comparison.names, own = side === "a" ? a : b, other = side === "a" ? b : a, name = partOfSpeech(row.upos);
     const clear = row.low !== null && (row.low > 1 || row.high! < 1);
-    const summary = html("div", { class: "key-summary" }, html("h2", { class: side }, name),
+    const summary = html("div", { class: "key-summary" }, html("h2", { class: row.difference === 0 ? "neutral" : side }, name),
       html("p", {}, `${whole(row.a)} occurrences in ${a}${optionalRate(row.a, result.a.tokens, this.#rate)}, ${whole(row.expected)} expected at the rate of ${b}${optionalRate(row.b, result.b.tokens, this.#rate)}.`),
-      row.low === null ? html("p", {}, "Too few occurrences or texts for an interval.")
-        : clear ? html("p", {}, html("b", { class: side }, `${timesOf(row)} times`), ` more frequent in ${own}. `, html("small", {}, `95% interval: ${intervalOf(row)}.`))
+      row.low === null ? html("p", {}, row.ratio === null ? "Ratio unavailable. " : `Ratio of first to second: ${row.ratio.toPrecision(3)}. `, "Interval unavailable. ", row.comparisonUnavailable ?? "The rate comparison is unavailable.")
+        : clear ? html("p", {}, `The rate in ${own} is `, html("b", { class: side }, `${timesOf(row)} times`), ` the rate in ${other}. `, html("small", {}, `95% interval: ${intervalOf(row)}.`))
           : html("p", {}, `Ratio: ${timesOf(row)}. `, html("small", {}, `95% interval: ${intervalOf(row)}. It includes 1.`)));
     const words = html("div", { class: "part-words" });
     this.#detail.replaceChildren(summary, words);
@@ -191,7 +198,7 @@ export class PartsPage {
           () => this.#openWord(each.word), { title: `${each.word}: ${whole(each.a)} occurrences in ${a}, ${whole(each.expected)} expected`, "aria-label": `${each.word}, ${signed(each.difference)}` });
       }) : [html("p", { class: "key-caption" }, "None.")]));
     words.append(html("div", { class: "part-columns" }, column(`More in ${a}`, more, "a"), column(`More in ${b}`, fewer, "b")),
-      html("p", { class: "key-caption" }, "The words that make the difference: occurrences above or below those expected. Strong: key words. Up to 12 words on each side."));
+      html("p", { class: "key-caption" }, "The words that make the difference: occurrences above or below those expected. Strong: words marked in the separate Key words comparison, across all parts of speech. Up to 12 words on each side."));
   }
   #table(): HTMLElement {
     const result = this.#result!, [a, b] = this.#comparison!.names, withRate = this.#rate !== "none", per = Number(this.#rate);
@@ -202,7 +209,7 @@ export class PartsPage {
         head(`Occurrences, ${a}`, "a"), head("Expected"), head("Difference"), head("Ratio"), head("95% interval"), head(`Occurrences, ${b}`, "b"),
         ...(withRate ? [head(`${a}, ${rateLabel(this.#rate)}`, "a"), head(`${b}, ${rateLabel(this.#rate)}`, "b")] : []))),
       html("tbody", {}, ...result.rows.map((row) => html("tr", { "data-part-row": row.upos }, html("td", {}, button("key-row-word", partOfSpeech(row.upos), () => this.#pick(row.upos))),
-        cell(row.isKey ? sideOf(row) === "a" ? a : b : "", sideOf(row)), cell(whole(row.a)), cell(whole(row.expected)), cell(signed(row.difference)),
+        cell(row.difference > 0 ? a : row.difference < 0 ? b : "", sideOf(row)), cell(whole(row.a)), cell(whole(row.expected)), cell(signed(row.difference)),
         cell(timesOf(row)), cell(intervalOf(row)), cell(whole(row.b)),
         ...(withRate ? [cell(rate(proportional(row.a, result.a.tokens, per))), cell(rate(proportional(row.b, result.b.tokens, per)))] : [])))))));
   }

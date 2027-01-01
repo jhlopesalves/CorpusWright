@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PartsPage } from "../../src/features/analyse/keyness/parts-page";
+import { differencePlot } from "../../src/features/analyse/keyness/parts-figures";
 import { KeynessScreen, type KeynessScreenState } from "../../src/features/analyse/keyness/workspace";
 import { WHOLE_CORPUS } from "../../src/features/analyse/scope/choice";
 import type { AnnotationScreenState } from "../../src/features/analyse/annotation/control";
@@ -19,11 +21,11 @@ const word = (name: string, isKey: boolean) => ({
 });
 const words: KeynessResult = { a: { texts: 3, contributingTexts: 3, tokens: 600 }, b: { texts: 3, contributingTexts: 3, tokens: 500 }, wordsCompared: 2, testAvailable: true, keyWords: 1, rows: [word("she", true), word("it", false)] };
 const parts: KeynessPartsResult = {
-  a: { texts: 3, tokens: 610, longestShare: 0.5 }, b: { texts: 3, tokens: 505, longestShare: 0.3 }, compared: 2,
+  a: { texts: 3, contributingTexts: 3, tokens: 610, longestShare: 0.5 }, b: { texts: 3, contributingTexts: 3, tokens: 505, longestShare: 0.3 }, compared: 2, testAvailable: false,
   rows: [
-    { upos: "PRON", a: 90, b: 40, expected: 48.3, difference: 41.7, ratio: 1.86, low: 1.4, high: 2.5, differenceLow: 25.7, differenceHigh: 54, adjustedP: 0.002, isKey: true },
-    { upos: "INTJ", a: 4, b: 0, expected: 0, difference: 4, ratio: null, low: null, high: null, differenceLow: null, differenceHigh: null, adjustedP: null, isKey: false },
-    { upos: "NOUN", a: 120, b: 137, expected: 165.7, difference: -45.7, ratio: 0.72, low: 0.5, high: 1.04, differenceLow: -120, differenceHigh: 4.6, adjustedP: 0.08, isKey: false },
+    { upos: "PRON", a: 90, b: 40, expected: 48.3, difference: 41.7, ratio: 1.86, low: 1.4, high: 2.5, comparisonUnavailable:null,differenceLow: 25.7, differenceHigh: 54, adjustedP: 0.002, isKey: false },
+    { upos: "INTJ", a: 4, b: 0, expected: 0, difference: 4, ratio: null, low: null, high: null, comparisonUnavailable:"The class is absent from one group.",differenceLow: null, differenceHigh: null, adjustedP: null, isKey: false },
+    { upos: "NOUN", a: 120, b: 137, expected: 165.7, difference: -45.7, ratio: 0.72, low: 0.5, high: 1.04, comparisonUnavailable:null,differenceLow: -120, differenceHigh: 4.6, adjustedP: 0.08, isKey: false },
   ],
 };
 const texts = (first: number) => [0, 1, 2].map((place) => ({ id: first + place, title: `text ${first + place}.txt`, occurrences: place * 20, tokens: 100 + place * 100 }));
@@ -76,11 +78,12 @@ describe("Keyness", () => {
     expect(asked("query_keyness_parts_command").at(-1)![1].query).toEqual({ a: { allDocuments: false, ids: [0, 1, 2], excludedIds: [] }, b: null });
     expect([...root.querySelectorAll(".part-name")].map((name) => name.textContent)).toEqual(["Pronoun", "Interjection", "Noun"]);
     expect([...root.querySelectorAll(".part-count")].map((count) => count.textContent)).toEqual(["+42", "+4", "−46"]);
-    // Only a part of speech with evidence is drawn strong, and one without an interval has none.
-    expect(root.querySelectorAll(".part-row.is-pale")).toHaveLength(2);
+    // The unavailable marking decision must not be styled as a negative decision.
+    expect(root.querySelectorAll(".part-row.is-pale")).toHaveLength(0);
+    expect(root.querySelector(".parts-page > .key-caption")!.textContent).toContain("Marks unavailable pending validation.");
     expect(root.querySelectorAll(".part-interval")).toHaveLength(2);
     expect(root.querySelector(".part-detail")!.textContent).toContain("90 occurrences in Stories, 48 expected at the rate of the other texts.");
-    expect(root.querySelector(".part-detail")!.textContent).toContain("1.86 times more frequent in Stories. 95% interval: 1.40 to 2.50.");
+    expect(root.querySelector(".part-detail")!.textContent).toContain("The rate in Stories is 1.86 times the rate in the other texts. 95% interval: 1.40 to 2.50.");
     expect(root.querySelector(".key-side-host")!.textContent).toContain("One text has 50% of the annotated parts in Stories.");
   });
 
@@ -118,4 +121,62 @@ describe("Keyness", () => {
     expect(root.textContent).toContain("They come from the first folder below the path shared by all texts.");
     expect(asked("query_keyness_command")).toHaveLength(0);
   });
+});
+
+it("draws the same ratio and interval coordinates regardless of marking availability",()=>{
+  const sample = {...parts,rows:[
+    {...parts.rows[0],ratio:3.8,low:3.6,high:4,isKey:true},
+    {...parts.rows[2],ratio:0.08,low:0.03,high:0.15,isKey:false},
+    {...parts.rows[1],ratio:150,low:120,high:200,isKey:false},
+  ]};
+  const geometry=(result:KeynessPartsResult)=>{
+    const plot=differencePlot(result,["A","B"],1000,1);
+    return [...plot.rows.values()].map(group=>{
+      const line=group.querySelector(".key-interval")!, point=group.querySelector(".part-estimate")!;
+      return [Number(line.getAttribute("x1")),Number(point.getAttribute("cx")),Number(line.getAttribute("x2"))];
+    });
+  };
+  const available=geometry({...sample,testAvailable:true});
+  const withheld=geometry({...sample,testAvailable:false,rows:sample.rows.map(row=>({...row,isKey:false}))});
+  expect(withheld).toEqual(available);
+  for(const [low,point,high] of withheld){
+    expect(low).toBeLessThan(point);
+    expect(point).toBeLessThan(high);
+    expect(low).toBeGreaterThan(0);
+    expect(high).toBeLessThan(1000);
+  }
+});
+
+it("centres the zero line and draws no directional bar when every rate is equal",()=>{
+  const result={...parts,rows:[{...parts.rows[0],a:29,b:29,expected:29,difference:0,ratio:1,low:null,high:null,comparisonUnavailable:null,differenceLow:null,differenceHigh:null}]};
+  for(const width of [360,900]){
+    const plot=differencePlot(result,["A","B"],width,1);
+    expect(plot.element.querySelectorAll("[data-bar]")).toHaveLength(0);
+    expect(plot.element.querySelector(".part-estimate.a,.part-estimate.b")).toBeNull();
+    expect(plot.element.querySelector("title")?.textContent).toContain("ratio of first to second: 1.00");
+    if(width===900) expect(plot.element.querySelectorAll(".key-axis")).toSatisfy((nodes:NodeListOf<Element>)=>Array.from(nodes).some(n=>n.textContent==="0.5"));
+  }
+});
+
+it("announces the replacement class and supports keyboard selection after the comparison changes",async()=>{
+ const page=new PartsPage(state().build,()=>{},()=>null,()=>{});
+ root.append(page.element);
+ const select=(ids:number[])=>({allDocuments:false,ids,excludedIds:[]});
+ page.show({names:["A","B"],query:{a:select([0,1,2]),b:null}});
+ await settle();
+ const plot=()=>page.element.querySelector("svg.parts-plot")!;
+ expect(plot().querySelector('[aria-selected="true"]')?.getAttribute("data-part")).toBe("PRON");
+ plot().dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}));
+ await settle();
+ expect(page.chosen).toBe("INTJ");
+ expect(page.element.querySelector(".corpus-announcer")?.textContent).toBe("Interjection");
+ invoke.mockImplementationOnce(async()=>({...parts,rows:[parts.rows[2],parts.rows[0]]}));
+ page.show({names:["C","B"],query:{a:select([1,2,3]),b:null}});
+ await settle();
+ expect(page.chosen).toBe("NOUN");
+ expect(page.element.querySelector(".corpus-announcer")?.textContent).toBe("Noun");
+ expect(plot().querySelector('[aria-selected="true"]')?.getAttribute("data-part")).toBe("NOUN");
+ plot().dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}));
+ await settle();
+ expect(page.chosen).toBe("PRON");
 });

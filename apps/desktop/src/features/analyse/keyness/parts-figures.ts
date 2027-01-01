@@ -10,8 +10,8 @@ import type { KeynessPartsRow } from "../../../generated/KeynessPartsRow";
 
 export type Side = "a" | "b";
 export const sideOf = (row: KeynessPartsRow): Side => row.difference >= 0 ? "a" : "b";
-export const signed = (value: number): string => `${value >= 0.5 ? "+" : value <= -0.5 ? "−" : ""}${whole(Math.abs(value))}`;
-const digits = (value: number): string => value >= 100 ? whole(value) : value >= 10 ? value.toFixed(1) : value.toFixed(2);
+export const signed = (value: number): string => value === 0 ? "0" : `${value > 0 ? "+" : "−"}${Math.abs(value)<0.5?Math.abs(value).toPrecision(3):whole(Math.abs(value))}`;
+const digits = (value: number): string => value >= 100 ? whole(value) : value < 0.01 && value > 0 ? value.toPrecision(3) : value !== 1 && value.toFixed(2) === "1.00" ? String(value) : value >= 10 ? value.toFixed(1) : value.toFixed(2);
 /** How many times more frequent the class is on its side. */
 export const timesOf = (row: KeynessPartsRow): string => row.ratio === null ? "only here" : digits(row.ratio >= 1 ? row.ratio : 1 / row.ratio);
 export const intervalOf = (row: KeynessPartsRow): string => row.low === null || row.high === null ? ""
@@ -29,9 +29,10 @@ export function differencePlot(result: KeynessPartsResult, names: readonly [stri
   // The second panel gives the ratio. On a narrow figure the ratio is written.
   const second = narrow ? 0 : Math.max(190 * scale, (width - label) * 0.33), gap = narrow ? 0 : 74 * scale;
   const from = label + (narrow ? 62 * scale : 58 * scale), to = narrow ? width - 104 * scale : width - second - gap;
-  const lowest = Math.min(0, ...rows.map((row) => Math.min(row.difference, row.differenceLow ?? 0)));
-  const highest = Math.max(0, ...rows.map((row) => Math.max(row.difference, row.differenceHigh ?? 0)));
-  const reach = highest - lowest || 1, at = (value: number): number => from + (value - lowest) / reach * (to - from);
+  let lowest = Math.min(0, ...rows.map((row) => Math.min(row.difference, row.differenceLow ?? 0)));
+  let highest = Math.max(0, ...rows.map((row) => Math.max(row.difference, row.differenceHigh ?? 0)));
+  if (lowest === highest) { lowest = -1; highest = 1; }
+  const reach = highest - lowest, at = (value: number): number => from + (value - lowest) / reach * (to - from);
   const bottom = height - 26 * scale, marks: SVGElement[] = [];
   const zero = at(0);
   marks.push(
@@ -45,18 +46,19 @@ export function differencePlot(result: KeynessPartsResult, names: readonly [stri
     marks.push(line(at(value), top - 8 * scale, at(value), bottom, "key-grid"), svg("text", { class: "key-axis", x: at(value), y: height - 6 * scale, "text-anchor": "middle" }, signed(value)));
   }
   // The scale of the ratio.
-  const left = width - second, logs = rows.flatMap((row) => row.ratio === null || !row.isKey ? [] : [row.ratio, row.low ?? row.ratio, row.high ?? row.ratio].map(Math.log2));
-  const l0 = Math.max(-7, Math.min(-1, ...logs)) - 0.15, l1 = Math.min(7, Math.max(1, ...logs)) + 0.15;
-  const across = (value: number): number => left + (Math.max(l0, Math.min(l1, Math.log2(value))) - l0) / (l1 - l0) * (width - left - 4);
+  const left = width - second, logs = rows.flatMap(({ ratio, low, high }) =>
+    [ratio, low, high].filter((value): value is number => value !== null && Number.isFinite(value) && value > 0).map(Math.log2));
+  const l0 = Math.min(-1, ...logs) - 0.15, l1 = Math.max(1, ...logs) + 0.15;
+  const across = (value: number): number => left + (Math.log2(value) - l0) / (l1 - l0) * (width - left - 4);
   if (!narrow) {
-    marks.push(text(left, 15 * scale, "Ratio of the rates", "start", "say"));
+    marks.push(text(left, 15 * scale, "Ratio of rates (first / second)", "start", "say"));
     let last = -99;
     for (const value of [1 / 100, 1 / 10, 1 / 5, 1 / 2, 1, 2, 5, 10, 100]) {
       const log = Math.log2(value);
       if (log < l0 || log > l1 || across(value) - last < 24 * scale && value !== 1) continue;
       last = across(value);
       marks.push(line(last, top - 8 * scale, last, bottom, value === 1 ? "key-zero" : "key-grid"),
-        svg("text", { class: "key-axis", x: last, y: height - 6 * scale, "text-anchor": "middle" }, whole(value >= 1 ? value : 1 / value)));
+        svg("text", { class: "key-axis", x: last, y: height - 6 * scale, "text-anchor": last > width - 24 * scale ? "end" : last < left + 12 * scale ? "start" : "middle" }, String(value)));
     }
   }
   const drawn = new Map<string, SVGElement>();
@@ -66,18 +68,18 @@ export function differencePlot(result: KeynessPartsResult, names: readonly [stri
     const ends = [at(row.difference), row.differenceLow === null ? zero : at(row.differenceLow), row.differenceHigh === null ? zero : at(row.differenceHigh)];
     const beyond = side === "a" ? Math.max(...ends, zero) + 8 * scale : Math.min(...ends, zero) - 8 * scale;
     const name = partOfSpeech(row.upos);
-    const group = svg("g", { class: `part-row${row.isKey ? "" : " is-pale"}`, "data-part": row.upos },
+    const group = svg("g", { class: `part-row${!result.testAvailable || row.isKey ? "" : " is-pale"}`, "data-part": row.upos, role:"option", "aria-selected":"false" },
       svg("rect", { class: "part-back", x: 0, y: y + 1, width, height: deep - 2, rx: 4 }),
       svg("text", { class: "corpus-word part-name", x: 8 * scale, y: narrow ? y + 17 * scale : middle + 5.5 * scale }, name),
-      svg("rect", { class: `part-bar ${side}`, "data-bar": row.upos, x: x0, y: middle - thick / 2, width: Math.max(1, wide), height: thick }),
+      row.difference === 0 ? null : svg("rect", { class: `part-bar ${side}`, "data-bar": row.upos, x: x0, y: middle - thick / 2, width: wide, height: thick }),
       row.differenceLow === null ? null : line(at(row.differenceLow), middle, at(row.differenceHigh!), middle, "part-interval"),
       svg("text", { class: "key-axis part-count", x: beyond, y: middle + 4.5 * scale, "text-anchor": side === "a" ? "start" : "end" }, signed(row.difference)),
       narrow ? svg("text", { class: `key-axis${row.isKey ? ` ${side}` : ""}`, x: width - 4, y: y + 17 * scale, "text-anchor": "end" },
-        row.ratio === null ? "only here" : row.low === null ? "" : `${timesOf(row)} times`) : null,
+        row.ratio === null ? "No ratio" : `Ratio: ${digits(row.ratio)}`) : null,
       ...(narrow || row.ratio === null ? [] : [
         row.low === null ? null : line(across(row.low), middle, across(row.high!), middle, `key-interval ${side}`),
-        svg("circle", { class: `part-estimate ${side}`, cx: across(row.ratio), cy: middle, r: 4.6 * scale })]),
-      svg("title", {}, `${name}: ${whole(row.a)} occurrences in ${names[0]}, ${whole(row.expected)} expected`));
+        svg("circle", { class: `part-estimate ${row.difference === 0 ? "neutral" : side}`, cx: across(row.ratio), cy: middle, r: 4.6 * scale })]),
+      svg("title", {}, `${name}: ${whole(row.a)} occurrences in ${names[0]}, ${whole(row.b)} in ${names[1]}, ${whole(row.expected)} expected; ratio of first to second: ${row.ratio === null ? "not available" : digits(row.ratio)}; ratio interval: ${row.low === null ? "not available. "+(row.comparisonUnavailable??"") : digits(row.low)+" to "+digits(row.high!)}`));
     drawn.set(row.upos, group); marks.push(group);
   });
   marks.push(line(zero, top - 8 * scale, zero, bottom, "key-zero"));
@@ -91,7 +93,7 @@ export interface TextPoint { id: number; title: string; x: number; y: number; to
 export function textsOfPart(part: KeynessPartResult, row: KeynessPartsRow, result: KeynessPartsResult,
   names: readonly [string, string], width: number, scale: number): { marks: SVGElement[]; points: TextPoint[]; height: number } {
   const height = Math.min(470, width * 0.98) + 38 * scale, left = 52 * scale, right = width - 12, top = 58 * scale, floor = height - 46 * scale;
-  const all = (["a", "b"] as const).flatMap((side) => part[side].map((each) => ({ ...each, side })));
+  const all = (["a", "b"] as const).flatMap((side) => part[side].filter(({ tokens }) => tokens > 0).map((each) => ({ ...each, side })));
   const some = all.filter(({ occurrences }) => occurrences > 0), none = all.length - some.length;
   const xs = all.map(({ tokens }) => Math.max(1, tokens)), ys = some.map(({ occurrences }) => occurrences);
   const range = (values: number[]): [number, number] => [Math.min(...values) / 1.25, Math.max(...values) * 1.25];

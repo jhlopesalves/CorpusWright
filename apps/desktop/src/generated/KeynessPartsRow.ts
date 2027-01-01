@@ -18,6 +18,10 @@ ratio: number | null,
  */
 low: number | null, high: number | null,
 /**
+ * Reason that an inferential rate comparison is unavailable.
+ */
+comparisonUnavailable: string | null,
+/**
  * The same interval as a difference, for the occurrences observed in A.
  */
 differenceLow: number | null, differenceHigh: number | null, adjustedP: number | null, isKey: boolean, };
