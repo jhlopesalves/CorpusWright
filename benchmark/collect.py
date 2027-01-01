@@ -171,7 +171,9 @@ def small_directory(area):
             if area=="K9":
                 value = {**value,"cells":[{k:v for k,v in cell.items() if k!="rows"} | {
                     "coverage_distribution": distribution([r["covered"]/r["defined"] for r in cell["rows"] if r["defined"]]),
-                    "false_count_distribution": distribution([r["keys"] for r in cell["rows"]],loss=True),
+                    "false_count_distribution": distribution([r["historical_keys"] if "historical_keys" in r else r["keys"] for r in cell["rows"]],loss=True),
+                    **({"current_mark_count_distribution": distribution([r["current_keys"] for r in cell["rows"]],loss=True)}
+                       if cell["rows"] and all("current_keys" in r for r in cell["rows"]) else {}),
                  } for cell in value.get("cells",[])]}
             else:
                 raw = value.get("rows",[])
