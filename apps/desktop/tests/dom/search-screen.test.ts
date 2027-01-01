@@ -560,7 +560,7 @@ describe("the collocates", () => {
     expect(rows()).toEqual(attracted.map(({ surface, o11, collocateFrequency, g2 }) =>
       [surface, String(o11), String(collocateFrequency), String(Math.round(g2!))]));
     expect(rows()[0]).toEqual(["road", "25", "25", "104"]);
-    expect(note()).toBe("G² is listed for words more frequent inside the window than outside. 1 collocate occurs only inside the window. It has no log ratio and is not in the chart.");
+    expect(note()).toBe("Association lists include only words more frequent inside the window than outside. 1 collocate occurs only inside the window. It has no log ratio and is not in the chart.");
     const asks = asked("query_concordance_collocations_command").length;
     await open("Concordance");
     await open("Collocates");
@@ -581,6 +581,7 @@ describe("the collocates", () => {
     expect(lastQuery()).toMatchObject({ sortMeasure: "logRatio", sortKey: "association", sortDirection: "desc" });
     expect(head("association").textContent).toBe("Log ratio");
     expect(rows().map(([word]) => word)).not.toContain("road");
+    expect(note()).toContain("Words without a defined log ratio are omitted when the association list is ordered by log ratio.");
     expect(rows()[0][0]).toBe("morning");
   });
 
@@ -726,7 +727,7 @@ describe("the collocates", () => {
   it("say how many of them are included when there are too many", async () => {
     invoke.mockImplementation(async (command: keyof typeof core, args: never) => {
       const result = core[command](args);
-      return command === "query_concordance_collocations_command" ? { ...result, totalCandidates: 20_431 } : result;
+      return command === "query_concordance_collocations_command" ? { ...result, totalCandidates: 20_431, associationCandidates: 20_431 } : result;
     });
     await set("Window", "4");
     expect(note()).toMatch(/^The first \d+ of 20,431 collocates are included\./);

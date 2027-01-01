@@ -185,6 +185,21 @@ fn naive_collocations_for(
         )
     });
     let total_candidates = rows.len();
+    let mut association_rows = if query.sort_key == ConcordanceCollocationSortKey::Association {
+        rows.iter()
+            .filter(|row| {
+                u128::from(row.o11) * u128::from(row.o22)
+                    > u128::from(row.o21) * u128::from(row.o12)
+                    && collocation_score_for_measure(row, query.sort_measure)
+                        .is_some_and(f64::is_finite)
+            })
+            .cloned()
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let association_candidates = association_rows.len();
+    association_rows.truncate(limit);
     rows.truncate(limit);
 
     Ok(ConcordanceCollocationResult {
@@ -204,6 +219,8 @@ fn naive_collocations_for(
         f_node,
         total_candidates,
         rows,
+        association_rows,
+        association_candidates,
     })
 }
 
@@ -2012,5 +2029,52 @@ fn a_query_component_outside_the_node_has_the_correct_marginal() {
             .expect("of outside the node is eligible");
         assert_eq!(of.o11, 1);
         assert_eq!(of.collocate_frequency, 2);
+    }
+}
+
+#[test]
+fn attracted_rows_are_ranked_before_the_limit() {
+    let documents = vec![concordance_document(
+        0,
+        "one.txt",
+        "rare target common target common target common common common common common common common common common common",
+    )];
+    let mut query = collocation_query("target");
+    query.direction = ConcordanceCollocationDirection::Left;
+    query.span = 1;
+    query.sort_measure = ConcordanceCollocationMeasure::Mi;
+    query.sort_direction = SortDirection::Asc;
+    query.limit = 1;
+    let answer = collocations_for(&documents, query).unwrap();
+    assert_eq!(answer.rows[0].surface, "common");
+    assert_eq!(answer.association_rows[0].surface, "rare");
+    assert_eq!(answer.association_candidates, 1);
+}
+
+#[test]
+fn identical_collocate_shares_use_identical_ties_at_the_limit() {
+    let text = format!(
+        "{}{}{}{}{}",
+        "node alfa ".repeat(5),
+        "node beta ".repeat(15),
+        "alfa ".repeat(2),
+        "beta ".repeat(6),
+        "gamma ".repeat(13)
+    );
+    let documents = vec![concordance_document(0, "one.txt", &text)];
+    for direction in [SortDirection::Asc, SortDirection::Desc] {
+        for measure in [
+            ConcordanceCollocationMeasure::Mi,
+            ConcordanceCollocationMeasure::LogRatio,
+        ] {
+            let mut query = collocation_query("node");
+            query.span = 1;
+            query.direction = ConcordanceCollocationDirection::Right;
+            query.sort_measure = measure;
+            query.sort_direction = direction;
+            query.limit = 1;
+            let answer = collocations_for(&documents, query).unwrap();
+            assert_eq!(answer.association_rows[0].surface, "beta");
+        }
     }
 }

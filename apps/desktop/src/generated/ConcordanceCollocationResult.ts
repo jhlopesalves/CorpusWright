@@ -17,4 +17,8 @@ n: number,
 /**
  * Occurrences of the query.
  */
-fNode: number, totalCandidates: number, rows: Array<ConcordanceCollocateRow>, };
+fNode: number, totalCandidates: number, rows: Array<ConcordanceCollocateRow>,
+/**
+ * The independently bounded association list; the plot retains all candidates in rows.
+ */
+associationRows: Array<ConcordanceCollocateRow>, associationCandidates: number, };

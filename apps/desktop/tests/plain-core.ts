@@ -421,8 +421,10 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
       rows.sort((one, other) => (query.sortKey === "nearQuery" ? (one.o11 - other.o11) * direction
         : query.sortKey === "corpusFrequency" ? (one.collocateFrequency - other.collocateFrequency) * direction : byScore(one, other, direction))
         || byScore(one, other, -1) || other.o11 - one.o11 || other.collocateFrequency - one.collocateFrequency || compare(one.surface, other.surface));
+      const associated = query.sortKey === "association" ? rows.filter(row => row[query.sortMeasure] !== null && row.o11 * row.o22 > row.o21 * row.o12) : [];
       const { selection: _, language: __, ...asked } = query;
-      return { ...asked, query: query.query.trim(), r1, n, fNode: found.length, totalCandidates: rows.length, rows: rows.slice(0, query.limit) };
+      return { ...asked, query: query.query.trim(), r1, n, fNode: found.length, totalCandidates: rows.length, rows: rows.slice(0, query.limit),
+        associationRows: associated.slice(0, query.limit), associationCandidates: associated.length };
     },
     expand_concordance_context_command({ query }) {
       const { documentIndex, tokenIndex, nodeTokenLength, windowTokens } = query;
