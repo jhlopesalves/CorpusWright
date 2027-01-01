@@ -158,3 +158,14 @@ test("validation measurements are read from their benchmark records", () => {
   assert.equal(sealed.size_decisions.filter((r) => r.unequal && (r.any_null_failure || r.power_withdrawal)).length, 4);
   assert.equal((html.match(/Words with few occurrences are seldom marked, even when the difference is large\./g) ?? []).length, 1);
 });
+
+test("the generated phrase examples retain all six fields", () => {
+  const html=pages.get("concepts/overview.html");
+  for (const [phrase,frequency] of [["look at","9,498"],["look after","1,715"],["look for","23,178"]]) {
+    const row=html.match(new RegExp(`<tr><td><em>${phrase}</em></td>(.*?)</tr>`))?.[1];
+    assert.ok(row, phrase);
+    const cells=[...row.matchAll(/<td>(.*?)<\/td>/g)].map(match=>match[1]);
+    assert.equal(cells.length,5,phrase);
+    assert.equal(cells[0],frequency,phrase);
+  }
+});
