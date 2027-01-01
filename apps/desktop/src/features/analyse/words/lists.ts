@@ -63,6 +63,7 @@ export interface WordRow {
   /** Texts in which it occurs. */
   texts: number;
   dispersion: number;
+  randomDp: number | null;
   /** Occurrences for each token of the selected texts. */
   share: number;
 }
@@ -127,6 +128,7 @@ export async function askList(question: ListQuestion, offset: number, build: Bui
         frequency: item.frequency,
         texts: item.documentFrequency,
         dispersion: item.dispersion,
+        randomDp: item.randomDp,
         share: item.ratePerMillion / 1_000_000,
       })),
       totalRows: page.totalTerms,
@@ -153,6 +155,7 @@ export async function askList(question: ListQuestion, offset: number, build: Bui
       frequency: row.raw,
       texts: row.docFreq,
       dispersion: row.dp,
+      randomDp: row.randomDp,
       share: row.per10k / 10_000,
     })),
     totalRows: page.totalRows,

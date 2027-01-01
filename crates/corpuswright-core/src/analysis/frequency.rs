@@ -8,6 +8,7 @@ use super::annotation_build::{AnnotationCacheAvailability, AnnotationCacheState}
 use super::build::{
     AnalysisCorpus, AnalysisDocument, AnalysisDocumentSelection, compute_dispersion,
 };
+use super::dispersion_reference::RandomDispersion;
 use super::distribution::selected_document_mask;
 use super::shared::{
     ANNOTATED_DP_BROADLY_DISPERSED_MAX, ANNOTATED_DP_HIGHLY_CONCENTRATED_MIN, MAX_QUERY_WINDOW,
@@ -131,6 +132,7 @@ pub struct FrequencyTermItem {
     pub rate_per_10k: f64,
     pub rate_per_million: f64,
     pub dispersion: f64,
+    pub random_dp: Option<f64>,
 }
 
 /// Bounded frequency-list response.
@@ -201,6 +203,7 @@ pub struct PosFrequencyRow {
     pub doc_freq: usize,
     pub doc_total: usize,
     pub dp: f64,
+    pub random_dp: Option<f64>,
     pub dispersion_label: String,
     pub top_doc_share: f64,
 }
@@ -218,6 +221,7 @@ pub struct LexFrequencyRow {
     pub doc_freq: usize,
     pub doc_total: usize,
     pub dp: f64,
+    pub random_dp: Option<f64>,
     pub dispersion_label: String,
     pub top_doc_share: f64,
 }
@@ -805,6 +809,7 @@ fn pos_frequency_rows(
                 doc_freq: stats.doc_freq,
                 doc_total: selected_document_count,
                 dp: stats.dp,
+                random_dp: None,
                 dispersion_label: annotated_dispersion_label(stats.dp).to_string(),
                 top_doc_share: stats.top_doc_share,
             })
@@ -864,6 +869,7 @@ fn lemma_pos_frequency_rows(
                 doc_freq: stats.doc_freq,
                 doc_total: selected_document_count,
                 dp: stats.dp,
+                random_dp: None,
                 dispersion_label: annotated_dispersion_label(stats.dp).to_string(),
                 top_doc_share: stats.top_doc_share,
             })
@@ -933,6 +939,13 @@ fn annotated_frequency(
         );
     }
 
+    let mut random = RandomDispersion::new(
+        corpus
+            .documents
+            .iter()
+            .filter(|d| selected[d.summary.id])
+            .map(|d| d.summary.token_count),
+    );
     match query.mode {
         AnnotatedFrequencyMode::Pos => {
             let text_match = match AnnotatedTextMatch::new(&query.query, query.match_mode, true) {
@@ -956,7 +969,15 @@ fn annotated_frequency(
             sort_pos_frequency_rows(&mut rows, query.sort_key, query.sort_direction);
             let total_rows = rows.len();
             let offset = query.offset.min(total_rows);
-            let pos_rows = rows.into_iter().skip(offset).take(limit).collect();
+            let pos_rows = rows
+                .into_iter()
+                .skip(offset)
+                .take(limit)
+                .map(|mut row| {
+                    row.random_dp = random.mean(row.raw);
+                    row
+                })
+                .collect();
             AnnotatedFrequencyResult {
                 mode: query.mode,
                 cache,
@@ -1011,7 +1032,15 @@ fn annotated_frequency(
             sort_lex_frequency_rows(&mut rows, query.sort_key, query.sort_direction);
             let total_rows = rows.len();
             let offset = query.offset.min(total_rows);
-            let lex_rows = rows.into_iter().skip(offset).take(limit).collect();
+            let lex_rows = rows
+                .into_iter()
+                .skip(offset)
+                .take(limit)
+                .map(|mut row| {
+                    row.random_dp = random.mean(row.raw);
+                    row
+                })
+                .collect();
             AnnotatedFrequencyResult {
                 mode: query.mode,
                 cache,
@@ -1145,6 +1174,7 @@ fn frequency_list(
                 0.0
             },
             dispersion,
+            random_dp: None,
         });
     }
 
@@ -1171,7 +1201,22 @@ fn frequency_list(
     let total_terms = items.len();
     let limit = query.limit.min(maximum);
     let offset = query.offset.min(total_terms);
-    let items = items.into_iter().skip(offset).take(limit).collect();
+    let mut random = RandomDispersion::new(
+        corpus
+            .documents
+            .iter()
+            .filter(|d| selected[d.summary.id])
+            .map(|d| d.summary.token_count),
+    );
+    let items = items
+        .into_iter()
+        .skip(offset)
+        .take(limit)
+        .map(|mut row| {
+            row.random_dp = random.mean(row.frequency);
+            row
+        })
+        .collect();
 
     FrequencyPage {
         total_terms,

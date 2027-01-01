@@ -6,7 +6,7 @@ import { wordsExport } from "../../result-export/words";
  * that are there, so what holds the focus or the pointer is not made again.
  */
 import { GenerationCounter } from "../../../app/generation";
-import { counted, fileName, rate, whole } from "../corpus/format";
+import { dpPair, counted, fileName, rate, whole } from "../corpus/format";
 import { button, html, svg } from "../corpus/markup";
 import type { Subcorpus } from "../scope/choice";
 import {
@@ -242,7 +242,7 @@ export class ListView {
       { key: "frequency", name: "Frequency" },
       ...(this.#per === "none" ? [] : [{ key: null, name: rateName(this.#per).replace("per", "Per"), class: "is-number is-wide" }]),
       { key: "range", name: "Texts", class: "is-wide" },
-      { key: "dispersion", name: "DP", class: "is-wide" },
+      { key: "dispersion", name: "DP (random mean)", class: "is-wide" },
       ...(this.#split ? [{ key: null, name: "Occurrences by subcorpus", note: "Line: expected from the tokens", class: "is-wide is-groups" }] : []),
     ];
   }
@@ -250,7 +250,7 @@ export class ListView {
   #drawHead(): void {
     const held = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-order]");
     const key = held && this.#head.contains(held) ? held.dataset.order : null;
-    this.#head.replaceChildren(...this.#headings().map((heading) => html("th", { scope: "col", class: heading.class },
+    this.#head.replaceChildren(...this.#headings().map((heading) => html("th", { scope: "col", class: heading.class, title: heading.key === "dispersion" ? "Observed DP (mean under random placement at the same frequency and text lengths)" : undefined },
       heading.key === null ? heading.name : html("button", { type: "button", "data-order": heading.key }, heading.name),
       heading.note ? html("small", {}, heading.note) : null)));
     this.#markOrder();
@@ -285,7 +285,7 @@ export class ListView {
       html("td", { class: "words-frequency" }, html("span", { class: "words-bar" }, html("span", {}, whole(row.frequency)), bar)),
       html("td", { class: "is-wide" }, `${whole(row.texts)} of ${whole(this.#documents)}`),
       html("td", { class: "is-wide" }, html("span", { class: "words-dispersion" },
-        html("span", { class: `words-track is-tone-${tone}`, "aria-hidden": "true" }, dot), row.dispersion.toFixed(2))),
+        html("span", { class: `words-track is-tone-${tone}`, "aria-hidden": "true" }, dot), dpPair(row.dispersion, row.randomDp))),
       groups);
     const drawn: DrawnRow = { row, element, opener, rate: rateCell, groups, counts: null };
     this.#drawRate(drawn);

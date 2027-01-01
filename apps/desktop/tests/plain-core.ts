@@ -85,6 +85,21 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
     return ids.reduce((sum, id) =>
       sum + Math.abs((byText.get(id) ?? 0) / all - texts[id].words.length / size(ids)), 0) / 2;
   };
+  // Independent binomial summation for the deliberately small test corpora.
+  const randomDP = (frequency: number, ids: number[]): number | null => {
+    const n = size(ids);
+    if (!frequency || !n) return null;
+    return ids.reduce((sum, id) => {
+      const p = texts[id].words.length / n;
+      if (p === 0 || p === 1) return sum;
+      let probability = (1 - p) ** frequency, deviation = 0;
+      for (let k = 0; k <= frequency; k++) {
+        deviation += probability * Math.abs(k / frequency - p);
+        probability *= (frequency - k) / (k + 1) * p / (1 - p);
+      }
+      return sum + deviation / 2;
+    }, 0);
+  };
   const named = (groupBy: string, caseFold: boolean, tokenClass: string) => (word: string): string | null => {
     if (!allowed(word, tokenClass)) return null;
     const key = caseFold ? word.toLowerCase() : word;
@@ -188,6 +203,7 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
           ratePer10k: row.frequency / size(ids) * 10_000,
           ratePerMillion: row.frequency / size(ids) * 1_000_000,
           dispersion: row.dispersion,
+          randomDp: randomDP(row.frequency, ids),
         })),
         selectedDocumentCount: ids.length,
         totalDocumentCount: texts.length,
@@ -212,6 +228,7 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
         docFreq: row.byText.size,
         docTotal: ids.length,
         dp: row.dispersion,
+        randomDp: randomDP(row.frequency, ids),
         dispersionLabel: "",
         topDocShare: Math.max(...row.byText.values()) / row.frequency,
         lemma: row.token.split("\t")[0],

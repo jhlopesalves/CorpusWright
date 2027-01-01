@@ -56,3 +56,7 @@ export function roundPercent(share: number): string {
   if (share >= 0.995) return share === 1 ? "100%" : "over 99%";
   return share < 0.005 ? "under 1%" : percent(share, 0);
 }
+
+/** Observed DP with its conditional random mean. */
+export const dpPair = (observed: number | null, random: number | null): string =>
+  observed === null ? "" : random === null ? observed.toFixed(2) : observed.toFixed(2) + " (" + random.toFixed(2) + ")";

@@ -85,7 +85,7 @@ export const count = (n: number|string): string => Number(n).toLocaleString("en-
 export const documentRate = (rate: number): string => rate >= 100
   ? Math.round(rate).toLocaleString("en-GB")
   : rate.toLocaleString("en-GB", { minimumSignificantDigits: 3, maximumSignificantDigits: 3 });
-export const dpMeaning = "Deviation of proportions, near 0 when occurrences follow the lengths of the texts and near 1 when they are concentrated in few texts.";
+export const dpMeaning = "Deviation of proportions, near 0 when occurrences follow the lengths of the texts and near 1 when they are concentrated in few texts. DP can be high at low frequencies under random placement. Random DP is the mean at the same frequency and text lengths under independent placement with replacement.";
 export const dpNote = "DP: "+dpMeaning[0].toLowerCase()+dpMeaning.slice(1);
 
 /** The document note is separate from the detailed machine-readable record. */
@@ -106,4 +106,12 @@ export function documentNote(record: RecordFields, detail: string[], now: Date):
   if (cleaning && cleaning !== "None") parts.push("Cleaning: "+cleaning+".");
   parts.push(fields.get("Program")+", "+date+".");
   return parts.join(" ");
+}
+
+/** Overall query dispersion belongs to the record and note, not each text or line. */
+export function resultDp(dp: {dp: number; randomDp: number | null} | null) {
+  return dp === null || dp.randomDp === null ? { record: [] as [string,string][], notes: [] as string[] } : {
+    record: [["DP", String(dp.dp)], ["Random DP", String(dp.randomDp)], ["Dispersion", dpMeaning]] as [string,string][],
+    notes: ["DP " + dp.dp.toFixed(2) + "; random DP " + dp.randomDp.toFixed(2) + ".", dpNote],
+  };
 }

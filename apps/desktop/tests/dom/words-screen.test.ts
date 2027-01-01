@@ -137,19 +137,33 @@ it("opens a row with the texts, the language and the kind of token of its list",
   }
 });
 
+it("exports both dispersion columns with matching headers in every Words list", async () => {
+  for (const tab of ["Types", "Stems", "Lemmas", "Parts of speech"]) {
+    await open(tab);
+    const source = screen.exportSource()!;
+    const options = {kind:"data" as const,format:"xlsx" as const,rows:"all",context:10,seed:1,columns:new Set(["dp","texts","subs"])};
+    const result = await source.read(options,new AbortController().signal);
+    const index = result.columns.indexOf("dp");
+    expect(index).toBeGreaterThan(0);
+    expect(result.columns[index + 1]).toBe("random_dp");
+    expect(result.rows.every(row=>row.length===result.columns.length)).toBe(true);
+    expect(result.rows[0][index+1]).toBeGreaterThanOrEqual(0);
+  }
+});
+
 describe("the list of types", () => {
   it("has the numbers that the texts were made with", () => {
     const tokens = knownTexts.flatMap((text) => text.words);
     const the = tokens.filter((word) => word === "the").length;
     expect(answer()).toBe(`${new Set(tokens.filter((word) => /^\p{L}/u.test(word))).size} alphabetic types.`);
     expect(small()).toBe("");
-    expect(headings()).toEqual(["Type", "Frequency", "Texts", "DP", GROUPS]);
+    expect(headings()).toEqual(["Type", "Frequency", "Texts", "DP (random mean)", GROUPS]);
     expect(listed()[0]).toBe("the");
-    expect(cells("the")).toEqual(["the", String(the), "8 of 8", "0.00", ""]);
+    expect(cells("the")).toEqual(["the", String(the), "8 of 8", "0.00 (0.07)", ""]);
     const dear = tokens.filter((word) => word === "dear").length;
     expect(dear).toBe(52);
     // "dear" is only in the letters: 52 of their 520 tokens.
-    expect(cells("dear")).toEqual(["dear", "52", "4 of 8", "0.74", ""]);
+    expect(cells("dear")).toEqual(["dear", "52", "4 of 8", "0.74 (0.14)", ""]);
     expect(one("[title]", row("dear")).title)
       .toBe("Reports: 0 occurrences, 38 expected, 1,480 tokens\nLetters: 52 occurrences, 14 expected, 520 tokens");
     // Each bar is as high as its occurrences, and its line as high as those that its tokens would give it.
@@ -157,7 +171,7 @@ describe("the list of types", () => {
     const lines = all(".words-groups line", row("dear")).map((line) => 26 - Number(line.getAttribute("y1")));
     expect(bars).toEqual([0, 24]);
     expect(lines.map((height) => height / 24 * 52)).toEqual([expect.closeTo(52 * 1480 / 2000), expect.closeTo(52 * 520 / 2000)]);
-    expect(cells("almanac")).toEqual(["almanac", "1", "1 of 8", "0.95", ""]);
+    expect(cells("almanac")).toEqual(["almanac", "1", "1 of 8", "0.95 (0.82)", ""]);
   });
 
   it("is limited by the field, the match, the minimum, what it includes and the stopwords", async () => {
@@ -217,7 +231,7 @@ describe("the list of types", () => {
     named("Type").click();
     await settle();
     expect(listed()).toEqual([...listed()].sort().reverse());
-    named("DP").click();
+    named("DP (random mean)").click();
     await settle();
     expect(listed()[0]).toBe("the");
     named("Texts").click();
@@ -431,8 +445,8 @@ describe("the choice of texts", () => {
   it("gives the lists of those texts, without the occurrences by subcorpus", async () => {
     await choose(() => choice.chooseSubcorpus(1));
     expect(answer()).toMatch(/^\d+ alphabetic types in Letters\.$/);
-    expect(headings()).toEqual(["Type", "Frequency", "Texts", "DP"]);
-    expect(cells("dear")).toEqual(["dear", "52", "4 of 4", "0.00"]);
+    expect(headings()).toEqual(["Type", "Frequency", "Texts", "DP (random mean)"]);
+    expect(cells("dear")).toEqual(["dear", "52", "4 of 4", "0.00 (0.09)"]);
     expect(listed()).not.toContain("council");
     await open("Stems");
     row("dear").click();

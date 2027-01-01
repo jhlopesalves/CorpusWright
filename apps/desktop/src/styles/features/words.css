@@ -108,6 +108,17 @@
   letter-spacing: 0.01em;
 }
 
+.words-table[aria-label="Lemma"] .words-word.is-fold {
+  display: inline-flex;
+  min-inline-size: 3.6em;
+  align-items: center;
+  text-align: left;
+}
+
+.words-table[aria-label="Lemma"] .words-word.is-fold::before {
+  flex: none;
+}
+
 .words-word.is-fold::before {
   display: inline-block;
   width: 7px;
@@ -146,7 +157,7 @@
 
 .words-dispersion {
   display: grid;
-  grid-template-columns: minmax(70px, 150px) 2.6em;
+  grid-template-columns: minmax(70px, 150px) max-content;
   align-items: center;
   gap: 14px;
 }
@@ -392,8 +403,13 @@
     padding-right: 22px;
   }
 
+  .words-table .words-kind,
+  .words-table th.is-groups {
+    white-space: normal;
+  }
+
   .words-dispersion {
-    grid-template-columns: minmax(50px, 110px) 2.6em;
+    grid-template-columns: minmax(50px, 110px) max-content;
   }
 }
 
