@@ -1,143 +1,243 @@
-<section id="new-project"><h2>New project</h2>
-<p>A project starts from a folder or from separate files. It has a name, a language and an optional description. The language determines the list of stopwords and the model for lemmas and parts of speech.</p>
-<p>Each subcorpus corresponds to the first folder below the path shared by all texts. In a project with the folders <em>corpus/fiction</em> and <em>corpus/news</em>, the subcorpora are <em>fiction</em> and <em>news</em>. Texts directly in the shared path form a group. There are no subcorpora when there is only one group.</p>
-<p>The list of files, the exclusions and the cleaning rules are stored in the project folder. Source files stay in place and are never modified.</p>
-{{picture start|New project|New project, with an area for files or a folder and the list of projects.}}
+<section id="corpora-and-projects"><h2>Corpora and projects</h2>
+<p>A corpus is a collection of texts assembled for linguistic study. It may be treated as one collection or organised into <em>subcorpora</em>, groups of texts with something in common, such as their type, period, author or source. The purpose of the study helps determine which texts to include and how to organise them.</p>
+<p>Before adding files, take a moment to consider what you want the corpus to represent. For example, a collection of published interviews provides evidence about the interviews collected. A claim about everyday conversation would require consideration of the speakers and situations represented. The <a href="#corpus-design">design of a corpus</a> concerns these decisions.</p>
+<p>In CorpusWright, a <em>project</em> brings the texts together with their language and preparation settings. You can start with your own files or explore one of the built-in corpora in the <a href="#playground">Playground</a>. The built-in corpora are already prepared for analysis. A project based on your own files begins with preparation.</p>
+<p>You can follow this guide with your own texts. If you are working with one of the built-in corpora, you can begin with the <a href="#corpus-profile">corpus profile</a>. The preparation section introduces the decisions behind the counts; the analytical sections explain the views, the measures and how to read their results.</p>
+<p>For the calculations behind the figures, see <a href="#methods">Methods</a>. The <a href="#validation">Validation</a> page describes how the measures were tested and where their limits lie.</p>
 </section>
+
+<section id="new-project"><h2>Project creation</h2>
+<p>Begin with the texts you intend to study. If the research involves a comparison, give some thought to how the texts will be grouped before adding them to the project.</p>
+<p>A project starts from files or a folder dropped into the window, or selected through <strong>Select folder</strong> or <strong>Select files</strong>. CorpusWright identifies supported files and reports the number of unsupported files skipped.</p>
+<p>Give the project a name, choose its language (English, French or Portuguese) and, if useful, add a description of the material. The desktop application also has a setting for the project folder.</p>
+<p>The project language determines the stopword list and the resources for linguistic annotation. <em>Stopwords</em> are forms designated by a list, often common grammatical words such as articles and prepositions. They can be hidden from certain results. <em>Linguistic annotation</em> assigns information to the words, such as their dictionary forms and grammatical categories.</p>
+<p>Subcorpora correspond to the first folder below the path shared by all texts. For example, <code>corpus/fiction</code> and <code>corpus/news</code> form the subcorpora <em>fiction</em> and <em>news</em>. Texts directly inside <code>corpus/</code> form the group <strong>Other texts</strong>. A project containing a single group is treated as one corpus.</p>
+<p>A text is the unit used when the program counts how many texts contain a form and when it estimates variation between texts. If a book is divided into a file for each chapter, those chapters are treated as separate texts. Keep the original grouping of the material in mind when interpreting the results.</p>
+<p>The desktop application stores the project information in the hidden <code>.corpuswright</code> folder inside the project directory. Source files remain unchanged in their original locations. The browser stores projects and source files locally. <strong>Download project</strong> saves a portable project (.zip) for opening in another browser or the desktop application. Clearing browser data removes the projects stored there; a downloaded project provides a separate copy.</p>
+{{picture start|New project|New project, with space to add files or a folder.}}
+</section>
+
 <section id="file-formats"><h2>File formats</h2>
+<p>The application supports the following source formats.</p>
 <table class="facts"><thead><tr><th scope="col">Format</th><th scope="col">Text extracted</th></tr></thead><tbody>
-<tr><th scope="row">Plain text <small>.txt</small></th><td>The whole file, in UTF-8 or Windows-1252.</td></tr>
-<tr><th scope="row">HTML <small>.html, .htm</small></th><td>The text with its markup. By default the tags are retained and counted as words; a setting removes them.</td></tr>
-<tr><th scope="row">Word <small>.docx</small></th><td>The body text. Headers, footers, notes, comments and tables of contents can be excluded. Tables can be retained with tabs, converted to paragraphs or excluded.</td></tr>
-<tr><th scope="row">PDF <small>.pdf</small></th><td>The embedded text, or OCR for scanned pages. The result depends on the quality of the source and on the extraction chosen.</td></tr>
+<tr><th scope="row">Plain text (.txt)</th><td>The whole file. CorpusWright tries UTF-8 first and falls back to Windows-1252 if the file is not valid UTF-8.</td></tr>
+<tr><th scope="row">HTML (.html, .htm)</th><td>The text with its markup. By default, markup is retained, so words and numbers inside it may be counted. Under <strong>HTML extraction</strong> in Cleaning rules, set <strong>Markup</strong> to <strong>Removed</strong> to extract the text without the tags.</td></tr>
+<tr><th scope="row">Word (.docx)</th><td>The body text and, by default, headers, footers, footnotes, endnotes, comments and tables of contents. Each of these additional elements can be excluded. Tables can be retained with tab separators, converted to paragraphs or excluded.</td></tr>
+<tr><th scope="row">PDF (.pdf)</th><td>The embedded text, or text recovered from page images through optical character recognition (OCR). The result depends on the source file and the extraction method. PDF extraction is available in the desktop application.</td></tr>
 </tbody></table>
-<p>PDF files are grouped by their contents: embedded text, scanned pages or undetermined. For a group or a single file, the text comes from the embedded text, from OCR (the recognition of characters in an image), or from the first with OCR where it is needed. Extraction can be deferred or repeated. OCR reads English, Portuguese and French, in the language of the project, and may replace an old or unusual spelling with a modern one. It runs on the computer in the background, and each text is available as soon as it is ready.</p>
+<p>The browser application opens plain text, HTML and Word files. New browser projects can contain up to 5,000 source files and a total of 30 MB of source data.</p>
 </section>
-<section id="texts"><h2>Texts</h2>
-<p>The list gives each text with its number of tokens and a strip that represents it from start to end. Outlined segments are candidates for exclusion, and filled segments are excluded.</p>
-<p>The selected text appears beside the list in two versions. The original text shows the exclusions struck through. The processed text is the one that the analysis reads.</p>
-{{picture texts|Prepare|Prepare, with fourteen books in two subcorpora and the original text of the first.}}
+
+<section id="files"><h2>File identification and extraction</h2>
+<p>For the next stage, open <strong>Prepare</strong>. Here, text extraction turns the contents of your files into text that the program can process. The tabs let you inspect the extracted material, decide what belongs in the analysis and see how those decisions affect the text.</p>
+<p><strong>Files</strong> in Prepare lists files by their identified contents. Plain text, HTML and Word files form one batch. PDF files are grouped into digital pages with one or more columns, scanned pages with or without embedded text, mixed digital and scanned pages, damaged embedded text, and uncertain or unreadable files.</p>
+<p>A PDF can contain text, page images or a mixture of both. Optical character recognition (OCR) estimates characters and words from an image. Page trials help you inspect the result before accepting an extraction method, especially for scanned or historical documents.</p>
+<p>For batches offering a choice of extraction method, the <strong>Trial</strong> tab displays sample page images beside their extracted text. The preview shows reading order, highlighted differences and uncertain occurrences of words. Trial extraction is separate from the corpus. Files with uncertain classifications can be moved to another batch. Unreadable files require replacement before extraction.</p>
+<p>Available methods depend on the kind of PDF:</p>
+<ul class="plain"><li><strong>Embedded text:</strong> reads the text stored in the file.</li>
+<li><strong>OCR:</strong> reads the text from page images.</li>
+<li><strong>By kind of page:</strong> uses embedded text on digital pages and OCR on scanned pages.</li></ul>
+<p>An extraction method can be accepted for a batch or changed for an individual PDF. Extraction can be deferred or repeated. A different extraction method may change the correspondence between previously excluded passages and the extracted text.</p>
+<p>Batches and individual files can be set aside and restored. The analysis uses the retained files. In the browser, Files supports reviewing, setting aside and restoring files. PDF extraction and page trials are available in the desktop application.</p>
+<p>OCR runs locally in the project language. It may replace historical or unusual spellings with familiar forms. Research on historical spelling requires attention to the original pages. The text of each file becomes available for preparation as extraction finishes.</p>
+<p class="doc-related"><a href="#text-processing">Methods: Text processing</a> <span>/</span> <a href="#validation-files">Validation: Files and OCR</a></p>
 </section>
+
+<section id="texts"><h2>Original and processed text</h2>
+<p>Once a file has been read, the <em>original text</em> is the extracted material. Exclusions and cleaning rules produce the <em>processed text</em>, the version that the analysis uses. You can examine the two versions while making preparation decisions.</p>
+<p>The <strong>Texts</strong> tab lists texts by subcorpus, where applicable. Each row shows the processed token count and a strip representing the text from its beginning to its end. Outlined and filled segments indicate the locations of candidates and exclusions:</p>
+<ul class="plain"><li><strong>Outlined segments:</strong> candidates for exclusion, retained in the processed text until excluded.</li>
+<li><strong>Filled segments:</strong> passages excluded from the analysis.</li></ul>
+<p>Selecting a text opens it in the reading pane. The control above it switches between two views:</p>
+<ul class="plain"><li><strong>Original text:</strong> the extracted text with line numbers, candidates and excluded passages struck through. Candidates can be inspected and excluded, and excluded passages restored.</li>
+<li><strong>Processed text:</strong> shows the text that the analysis uses, after exclusions and cleaning.</li></ul>
+<p>The original text view displays the text extracted from the source file. Changing the extraction method can change the text shown.</p>
+{{picture texts|Prepare|Prepare, with the list of texts and a source text.}}
+</section>
+
 <section id="repeated-passages"><h2>Repeated passages</h2>
-<p>Lines that recur in at least three texts, or at least five times, are listed and grouped by probable type. Notices and imprints, web boilerplate, running headers and footers, and page numbers are candidates for exclusion. Other types, such as headings and speaker labels, are only listed. The minimum number of texts can be changed.</p>
-<p>The classification is heuristic, and nothing is excluded until it is chosen. An exclusion applies to the lines where the passage was found; the same words elsewhere are retained.</p>
-{{picture prepare|Repeated passages|Repeated passages, with a notice of twenty lines excluded from fourteen texts.}}
+<p>Material such as a notice at the bottom of every page may occur many times simply because of the way the documents were produced. Inspecting these passages is part of deciding what the corpus should contain.</p>
+<p>The <strong>Repeated passages</strong> tab groups recurring lines and passages. By default, passages of several lines recur in at least three texts; individual lines qualify if they recur at least five times. The minimum number of texts is adjustable, and the list can be filtered and sorted by content, position and subcorpus.</p>
+<p>The results fall into two groups:</p>
+<ul class="plain"><li><strong>Candidates for exclusion:</strong> likely non-body material, such as notices and imprints, web boilerplate, running headers and footers, and page numbers.</li>
+<li><strong>Other repeated material:</strong> recurring headings, speaker labels, list items and fields, listed separately from the candidates for exclusion.</li></ul>
+<p>The program uses a heuristic, a rule based on characteristics such as recurrence and position, to propose candidates. <strong>Exclude</strong> applies an exclusion to a passage; <strong>Exclude all</strong> applies the exclusions in a group. Retaining an excluded passage reverses the decision. Review the candidate in the context of the source text before deciding.</p>
+<p>An exclusion in Repeated passages applies to the detected lines. Occurrences of the same words elsewhere are retained.</p>
+{{picture prepare|Repeated passages|Repeated passages, with a selected group of lines.}}
 </section>
+
 <section id="cleaning-rules"><h2>Cleaning rules</h2>
-<p>Each rule shows the number of lines it affects in the project, as if it were applied alone. Rules change the processed text only.</p>
+<p>Cleaning rules make systematic changes to the processed text, such as rejoining lines or normalising characters. Consider each rule in relation to the material you are studying: a rule that helps with extracted prose might remove information relevant to a study of spelling or layout.</p>
+<p>Each cleaning rule shows the number of lines it affects when applied alone. Selecting the number of affected lines enables the rule and opens an example. Cleaning rules modify the processed text; the source file and original text are preserved.</p>
+<details><summary>Cleaning rules and their effects</summary>
 {{cleaning rules}}
-<p>When a project has HTML entities or line-break tags inside its lines, one more rule converts them to the characters that they represent. Custom exclusions remove a given string from every text. The rules can be saved to a file and loaded in another project.</p>
-{{picture cleaning|Cleaning rules|Cleaning rules, each with the number of lines affected.}}
+<h3 id="additional-options">Additional options</h3>
+<p><strong>Convert HTML entities and line breaks</strong> appears when the program finds recognised inline markup. It converts entities such as <code>&amp;amp;</code> to their corresponding characters and replaces recognised line-break tags such as <code>&lt;br&gt;</code> with spaces.</p>
+<p><strong>Custom exclusions</strong> removes occurrences of a specified literal string throughout the project.</p>
+<p>Cleaning settings can be saved to a file and loaded into another project.</p></details>
+{{picture cleaning|Cleaning rules|Cleaning rules and the number of affected lines.}}
 </section>
-<section id="analysis"><h2>Analysis</h2>
-<p>The analysis is built from the processed text and supplies the corpus profile, the frequency list and the searches. After a change in the texts, the exclusions or the rules, the last analysis stays on screen, marked as out of date, until it is built again.</p>
+
+<section id="speakers"><h2>Speakers</h2>
+<p>Transcripts often identify speakers at the beginning of a turn. If you are studying the language of the conversation, the speaker labels can be retained for context while leaving them out of the word counts.</p>
+<p><strong>Speakers</strong> lists recurring labels at the beginning of paragraphs in transcripts and other texts. Likely speaker labels are grouped by subcorpus or text; other recurring labels are listed separately. Classification is heuristic.</p>
+<p>Individual labels or groups can be selected for exclusion from the counts. <strong>Leave out the speaker labels</strong> excludes the corresponding labels. Excluded labels remain visible in the texts and concordance. Reversing a selection restores the labels to the counts. Labels absent from detection can also be specified manually.</p>
 </section>
-<section id="corpus-profile"><h2>Corpus</h2>
-<p>The map places every type, or distinct word form, with ten or more occurrences by its frequency and by its dispersion, that is, how evenly it occurs across the texts. Below it are the subcorpora, with one point per text, and the corpus profile in five parts: extraction quality, text length, vocabulary, frequency and dispersion.</p>
-<p>Each figure can be saved as SVG and has a panel with its formula, the same formula with the values of the corpus, its calculation, its limits and its reference. The definitions are in <a href="#methods">Methods and measures</a>.</p>
-{{picture corpus|Corpus|The frequency spectrum of British English beside its method.}}
+
+<section id="analysis"><h2>Building an analysis</h2>
+<p>Once the preparation is in place, select <strong>Build analysis</strong>. CorpusWright reads the processed texts, counts their tokens and types, and builds the information used by the analytical views.</p>
+<p>These two terms distinguish occurrences from distinct forms. A <em>token</em> is one occurrence of a word or number in the text. A <em>type</em> is a distinct form: several occurrences of the same form contribute several tokens but one type. For example, the sentence in the illustration contains nine tokens and seven types because <em>the</em> occurs three times.</p>
+<figure>
+<div class="tokens">
+<div><b>Tokens</b><i>In</i><i class="again">the</i><i>labyrinth</i><i>of</i><i class="again">the</i><i>library</i><i class="again">the</i><i>tiger</i><i>sleeps</i><small>9 tokens</small></div>
+<div><b>Types</b><i>in</i><i class="again">the</i><i>labyrinth</i><i>of</i><i>library</i><i>tiger</i><i>sleeps</i><small>7 types</small></div>
+</div>
+<figcaption><em>In the labyrinth of the library, the tiger sleeps.</em></figcaption></figure>
+<p>The process of dividing text into tokens is called <em>tokenisation</em>. For type counts, equivalent spellings that differ only in case, the supported forms of apostrophes or joining hyphens, or the encoding of an accented character are grouped together by default. The <a href="#tokens-and-types">tokenisation and counting rules</a> explain what counts as a token.</p>
+<p>Changes to source texts, exclusions or cleaning rules mark the existing analysis as out of date. <strong>Rebuild analysis</strong> applies the revised settings to a new analysis.</p>
 </section>
-<section id="frequency-list"><h2>Words</h2>
-<p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and random mean, and its occurrences in each subcorpus, with a line at the number expected from the tokens of the subcorpus. DP is 0 when each text’s share of occurrences equals its share of tokens. A rare word can have a high DP under random placement alone. The value in parentheses gives the random mean at that frequency. It is grouped by word, lemma, part of speech or stem. For annotated Words the denominator and random-placement reference use the original token counts. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
-<p>The list can be filtered by part of a word, by its beginning, by exact form, by regular expression (a pattern of characters) and by a minimum number of occurrences. Matching can distinguish letter case. The list starts with alphabetic types of two or more characters; single letters, numbers or all types can also be included. Stopwords, very frequent words such as <em>the</em> and <em>of</em>, can be hidden. A rate per 10,000, per 100,000 or per million tokens can be added to the occurrences.</p>
-<p>A type in the list opens its search. A lemma or a stem opens under its row, with its forms and the five texts with most occurrences; a part of speech opens in the same way, with its lemmas.</p>
-<p>Words, Search and N-grams describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to the three.</p>
-{{picture words|Words|The frequency list of British English without stopwords.}}
+
+<section id="corpus-profile"><h2>Corpus profile</h2>
+<p>After building the analysis, open <strong>Corpus</strong> to examine the number and lengths of your texts, their vocabulary and the distribution of word forms. These characteristics give context to the results of the other analyses.</p>
+<p>The map plots the types with ten or more occurrences, up to the first 100,000 in descending frequency order. The horizontal axis gives its frequency, the number of times it occurs; the vertical axis gives its dispersion (deviation of proportions, DP), which describes how its occurrences are distributed across texts. The reference curves give the lowest possible dispersion and the mean under random placement at each frequency. Below the map are the subcorpora plot, with one point per text, and the corpus profile: extraction quality, text length, vocabulary, frequency and dispersion.</p>
+<p>Each point or bar represents a particular unit, such as a type, a text or a subcorpus. Look first at what the axes measure. Some plots use a logarithmic scale, where equal distances represent equal ratios; for example, 10 to 100 occupies the same distance as 100 to 1,000.</p>
+<p>The median is the middle value of an ordered set of values, or the mean of its two middle values. It helps describe a typical text when a few texts are very long. The ranges and distributions in Corpus show the variation hidden by that single summary. For the definitions of lexical diversity and the other corpus measures, see the <a href="#lexical-diversity">Methods</a> page.</p>
+<p>Each figure has a <strong>Method</strong> panel with its formula, values from the current corpus, calculation, interpretation, limits and reference. Figures can be saved as SVG. Full definitions are in <a href="#methods">Methods and measures</a>.</p>
+{{picture corpus|Corpus|Corpus, showing the frequency spectrum and its method.}}
+<p class="doc-related"><a href="#concentration">Methods: Corpus profile</a> <span>/</span> <a href="#validation-corpus">Validation: Corpus</a></p>
 </section>
+
+<section id="frequency-list"><h2>Words: frequency and dispersion</h2>
+<p>The <strong>Words</strong> view is a frequency list: it brings together the distinct forms in the selected texts, along with how often they occur. <em>Frequency</em> is the number of occurrences of a form; its <em>range</em> is the number of texts containing it.</p>
+<p>The frequency list shows the occurrences, texts containing the form, DP and counts by subcorpus. A line marks the count expected from each subcorpus’s share of the tokens, assuming the form occurred at the same rate throughout the selected corpus.</p>
+<p>When comparing corpora of different lengths, the <em>rate</em> expresses the number of occurrences relative to the number of tokens. Suppose a word occurs 20 times in 20,000 tokens. Divide 20 by 20,000 and multiply by 10,000: 10 occurrences per 10,000 tokens. A word occurring 2 times in 2,000 tokens has the same rate. The two counts, however, come from different amounts of material. <strong>Rate</strong> displays the normalised frequency alongside the count.</p>
+<p>Dispersion describes the distribution of occurrences across texts. A word may be found throughout a corpus, or its occurrences may come mainly from a few texts. Deviation of proportions (DP) compares the share of occurrences in each text with its share of the corpus tokens.</p>
+<p>DP is 0 when the two shares are equal in every text. For a form with one occurrence, all its occurrences necessarily belong to one text. Such a form can have a high DP under random placement alone. CorpusWright accompanies observed DP with its mean under independent random placement at the same frequency. Read the count, range and both DP values together; the mean is a descriptive reference. Its calculation is defined in <a href="#dispersion">Methods</a>.</p>
+<p>The four tabs are <strong>Types</strong>, <strong>Lemmas</strong>, <strong>Stems</strong> and <strong>Parts of speech</strong>. A lemma is a dictionary form: for example, <em>walked</em> and <em>walks</em> can belong to the lemma <em>walk</em>. A stem is a reduced form produced by algorithmic rules; a part of speech is a grammatical category such as noun, verb or adjective. Lemmas and parts of speech require linguistic annotation. The desktop application annotates English, French and Portuguese. The Playground provides the annotations of the built-in corpora; locally opened browser texts are unannotated.</p>
+<p>The list can be filtered by part of a form (<strong>Contains</strong>), its beginning, its exact form or a regular expression (a pattern of characters). <strong>Aa</strong> enables case-sensitive matching where available. <strong>Minimum frequency</strong> sets the minimum number of occurrences. By default, Types includes letter-containing forms of at least two characters and excludes forms with numerals. <strong>Include</strong> also offers single letters, forms containing numerals or all types. <strong>Hide stopwords</strong> excludes stopwords from the displayed list. <strong>Rate</strong> adds a rate per 10,000, per 100,000 or per million tokens.</p>
+<p>Selecting a type opens its query in Search. Selecting a lemma or stem expands its row to show its word forms and the five texts with the most occurrences. A part of speech expands to show its lemmas.</p>
+<p>The selection bar sets the scope for Words, Search and N-grams: the whole corpus, one subcorpus or a selection of texts.</p>
+{{picture words|Words|Words, showing the frequency list without stopwords.}}
+<p class="doc-related"><a href="#frequency">Methods: Frequency</a> <span>/</span> <a href="#dispersion">Methods: Dispersion</a></p>
+</section>
+
 <section id="concordance"><h2>Search: concordance</h2>
-<p>A search takes a word or a phrase. The concordance has one line for each occurrence, with the query aligned at the centre, a layout also called keyword in context (KWIC). The strip divides the corpus into intervals and marks those containing occurrences. Above 4,000 occurrences, the shade shows their density relative to the most crowded interval.</p>
-<p>Lines are sorted by left context, by right context or in corpus order, or by up to three positions chosen above them, from the third word on the left to the third on the right. The most frequent words on each side of the query filter the lines, and each line opens a longer passage of its text.</p>
+<p>Open <strong>Search</strong> to examine how a word or phrase is used. A concordance brings together its occurrences in their surrounding context. The expression entered in the field is the <em>query</em>; the <strong>Aa</strong> control enables case-sensitive matching. The matching word or phrase, also called the <em>node</em>, appears in the centre of each line with the words to its left and right. This layout is called <em>keyword in context</em> (KWIC). Each line represents one occurrence; several lines may come from the same text.</p>
+<p>You can read the lines in corpus order or bring similar contexts together by sorting. Select an occurrence to read a longer passage from the source text. A longer passage can help clarify the meaning or function of a form.</p>
+<p>The strip above the lines divides the corpus into intervals and marks those containing occurrences, grouped by subcorpus where applicable. Above 4,000 occurrences, the shade indicates density relative to the most crowded interval.</p>
+<p>The lines can be sorted by <strong>Left context</strong>, <strong>Right context</strong> or <strong>Corpus order</strong>, or by up to three positions chosen above them, from 3L (the third word to the left) to 3R (the third word to the right). Numbered badges indicate the order of the sort keys, and the corresponding words are highlighted. Frequent words displayed on either side of the node filter the lines; selecting a line opens a longer passage from its source text.</p>
 {{picture search|Search, concordance|Concordance of <em>sort of</em>, sorted by left context.}}
 </section>
+
 <section id="collocates"><h2>Search: collocates</h2>
-<p>Collocates are the forms that occur near the query, within a window of five tokens on each side that can be changed to any size from one to twenty, on one side or on both. The plot places each collocate by its number of co-occurrences and by its log ratio, which is positive when the form is more frequent near the query than elsewhere. The plot shows candidates with a defined log ratio, including those less frequent near the query than expected. Ordering the list by an association measure keeps words more frequent than expected with a defined score for that measure. Ordering by either count shows candidates in both directions. The plot and list have separate limits. G² measures departure from the expected counts in either direction.</p>
-<p>Each collocate opens with its expected frequency, the six measures, the numbers from which they are calculated and its concordance lines.</p>
-<p>The measures are defined in <a href="#collocation">Collocation</a>.</p>
-{{picture collocates|Search, collocates|Collocates of <em>sort of</em>, by frequency and log ratio, with the list ordered by G².}}
+<p>The words found near a query are called <em>collocates</em>. A <em>co-occurrence</em> here is a token of a collocate found inside the selected window around the query. Association measures describe how often forms occur near the query in relation to their overall frequencies.</p>
+<p>The default <strong>Window</strong> extends five tokens to either side of the query. It can be adjusted from one to twenty tokens on the left, right or both sides. <strong>Minimum co-occurrences</strong> and <strong>Minimum frequency</strong> set the inclusion thresholds; <strong>Hide stopwords</strong> filters the displayed list. Each token in overlapping windows is counted once. Tokens in matched query spans are excluded from the collocation population.</p>
+<p>For a frequent word, many co-occurrences might be expected simply because it appears throughout the corpus. The expected count gives a reference for judging the observed count. The details of a collocate show both counts: compare them and then read the concordance lines to examine what the combination means in context.</p>
+<p>The horizontal axis of the scatter plot gives the number of co-occurrences on a logarithmic scale. Its vertical axis gives the <em>log ratio</em>, the binary logarithm of the rate inside the windows divided by the rate outside. A value of 1 means twice the rate inside; 0 means equal rates; −1 means half the rate inside. Forms occurring exclusively within the windows have undefined log ratios and are listed in the note accompanying the chart. The plot can be saved as SVG.</p>
+<p>The table gives positional distributions (<strong>Position: Shares</strong> or <strong>Counts</strong>), co-occurrences (<strong>Near</strong>), occurrences in the eligible population (<strong>Corpus</strong>) and the selected association measure. Ordering by an association measure includes forms with a higher rate inside the windows than outside them. The default measure is G² (log likelihood ratio), a descriptive measure of departure from expected counts that also increases with the amount of data when proportions are fixed. The log ratio describes the size and direction of the rate difference. The table can also be ordered by counts.</p>
+<p>Selecting a collocate opens its expected co-occurrences, six association measures, the counts used in their calculation and its concordance.</p>
+<p>A frequent collocate may owe much of its count to a few texts on the same topic. The distribution of its occurrences and the concordance help relate a numerical result to its textual sources.</p>
+{{picture collocates|Search, collocates|Collocates of <em>sort of</em>, with the plot and list.}}
+<p class="doc-related"><a href="#collocation">Methods: Collocation</a> <span>/</span> <a href="#validation-collocates">Validation: Collocates</a></p>
 </section>
-<section id="dispersion-by-text"><h2>Search: dispersion</h2>
-<p>The figure gives the occurrences of the query in each text, by subcorpus, or their rate. Each point is a text that contains the query, and the vertical mark is the median of all texts in the subcorpus. The same values are listed in a table, with the tokens of each text. This figure, the plot of collocates and the strip above the lines can be saved as SVG.</p>
-{{picture spread|Search, dispersion|Occurrences of <em>sort of</em> in each text, by subcorpus.}}
+
+<section id="dispersion-by-text"><h2>Search: dispersion by text</h2>
+<p>A concordance gives us the context of each occurrence. Its dispersion across the texts provides another perspective: a large collection of lines might represent widespread usage or many occurrences in a small number of texts.</p>
+<p>The Figure view plots the occurrences of the query in each text, grouped by subcorpus. <strong>Rate</strong> changes the scale to normalised frequency. Each point represents a text containing at least one occurrence; coincident points are offset slightly so that they remain visible. The vertical mark is the median across all texts in the subcorpus, including those with zero occurrences. A median of zero is compatible with many occurrences in the remaining texts.</p>
+<p>The <strong>Table</strong> view lists the same texts and their values, alongside their token counts. The query’s DP and its mean under random placement refer to all the selected texts, including those without an occurrence. The dispersion figure, collocate plot and distribution strip above the concordance can each be saved as SVG.</p>
+{{picture spread|Search, dispersion|Occurrences of <em>sort of</em> in each text, grouped by subcorpus.}}
+<p class="doc-related"><a href="#distribution">Methods: Dispersion by text</a></p>
 </section>
+
 <section id="phrases"><h2>N-grams: phrases</h2>
-<p>N-grams compares up to six words or phrases, separated by commas. Each one can contain the signs below. The list beside the field gives examples in the language of the project. The Playground also compares all its English corpora or all its Portuguese corpora; selection of individual texts applies to the open corpus.</p>
-<table class="facts"><thead><tr><th scope="col">Query</th><th scope="col">Occurrences found</th></tr></thead><tbody>
-<tr><th scope="row">[bring] about</th><td>Forms associated with the lemma <em>bring</em>, such as <em>brought</em> and <em>bringing</em>. Requires annotation. Ambiguous forms follow the grouping described in <a href="#n-grams">Methods</a>.</td></tr>
-<tr><th scope="row">succeed in *ing</th><td>Zero or more characters in place of the asterisk.</td></tr>
-<tr><th scope="row">look * to</th><td>One token (a word or a number) between the two.</td></tr>
-<tr><th scope="row">make|do a mistake</th><td>Either word.</td></tr>
-<tr><th scope="row">[pick] ... up</th><td>Up to four words between the two, in the same sentence.</td></tr>
-<tr><th scope="row">. however</th><td>The beginning of a sentence. A separate full stop after the phrase finds the end.</td></tr>
-<tr><th scope="row">look at @fiction</th><td>Only subcorpora or corpora whose names begin with <em>fiction</em>.</td></tr>
-</tbody></table>
-<p>Capital and lower-case letters are counted together. The words of a phrase have no punctuation between them, whereas Search also finds the phrase across punctuation.</p>
+<p>An n-gram is a sequence of <em>n</em> consecutive words. A sequence of two words is called a bigram; one of three words is a trigram. The <strong>N-grams</strong> view gives both a way to compare specified sequences and a way to discover recurring sequences in the corpus.</p>
+<p>N-grams compares up to six words or phrases, separated by commas. Queries can contain the operators below. The list beside the query field gives examples in the project language. In the Playground, a comparison can span all available English corpora or all available Portuguese corpora. Selecting individual texts applies to the currently open corpus.</p>
+<details><summary>Query operators and examples</summary><table class="facts"><thead><tr><th scope="col">Query</th><th scope="col">Occurrences found</th></tr></thead><tbody>
+<tr><th scope="row"><code>[bring] about</code></th><td>Forms linked to the lemma <em>bring</em>, such as <em>brought</em> and <em>bringing</em>. Requires annotation; forms are grouped by their most frequent annotated lemma, as described in Methods.</td></tr>
+<tr><th scope="row"><code>succeed in *ing</code></th><td>Zero or more characters in place of the asterisk within a word.</td></tr>
+<tr><th scope="row"><code>look * to</code></th><td>Exactly one token (a word or number) between the two terms.</td></tr>
+<tr><th scope="row"><code>make|do a mistake</code></th><td>Either <em>make a mistake</em> or <em>do a mistake</em>.</td></tr>
+<tr><th scope="row"><code>[pick] ... up</code></th><td>Up to four intervening words within the same sentence.</td></tr>
+<tr><th scope="row"><code>. however</code></th><td>Occurrences at the beginning of a sentence. A separate full stop after a phrase (such as <code>however .</code>) matches its end.</td></tr>
+<tr><th scope="row"><code>look at @fiction</code></th><td>Occurrences in subcorpora or corpora whose names begin with <em>fiction</em>.</td></tr>
+</tbody></table></details>
+<p>Queries are case-insensitive. Consecutive sequences in N-grams consist of adjacent words within a sentence, excluding intervening punctuation. Search also matches phrases across punctuation.</p>
+<p>The following views describe different aspects of the phrases, and their figures can be saved as SVG.</p>
 <table class="facts"><thead><tr><th scope="col">View</th><th scope="col">Content</th></tr></thead><tbody>
-<tr><th scope="row">Frequency</th><td>Occurrences of each phrase, with 95% confidence intervals where estimable, in the whole corpus and by subcorpus, where a line gives the number expected from the tokens. A rate, or the share of the texts that contain each phrase, can be chosen.</td></tr>
-<tr><th scope="row">Dispersion</th><td>The places of the occurrences, from the first text to the last, and DP with its random mean.</td></tr>
-<tr><th scope="row">Neighbouring words</th><td>The words before and after a phrase. With two or more phrases, the words that distinguish one from the others.</td></tr>
-<tr><th scope="row">Forms</th><td>The sequences that each query finds, with their frequencies.</td></tr>
-<tr><th scope="row">Concordance</th><td>One line for each occurrence, with its text beside it.</td></tr>
-<tr><th scope="row">Statistics</th><td>The values of the other views in one table, and the association between two words.</td></tr>
+<tr><th scope="row">Frequency</th><td>Occurrences of each phrase in the whole corpus and by subcorpus, with 95% intervals where available. In the counts view, a line marks the occurrences expected from each subcorpus’s share of tokens. Measure and Rate offer the share of texts containing the phrase or its normalised frequency.</td></tr>
+<tr><th scope="row">Dispersion</th><td>The positions of occurrences from the first text to the last, together with DP and its mean under random placement.</td></tr>
+<tr><th scope="row">Neighbouring words</th><td>Words before and after a phrase. The adjacent position may contain punctuation or a sentence boundary; the wider window uses up to five tokens in the same sentence. Comparisons show neighbours that distinguish the phrases.</td></tr>
+<tr><th scope="row">Forms</th><td>Distinct sequences matched by each query, with their frequencies.</td></tr>
+<tr><th scope="row">Concordance</th><td>One line per occurrence, with its source text listed beside it.</td></tr>
+<tr><th scope="row">Statistics</th><td>The counts, rates, range, DP with its random reference, and ratios between phrases, with intervals where available. For two adjacent words, the table also gives the expected count, MI and logDice.</td></tr>
 </tbody></table>
-<p>A neighbouring word or a form opens its lines, and the figures can be saved as SVG.</p>
-<p>The Time view compares periods of 5, 10 or 20 years in a corpus whose texts have comparable dates, at present Machado de Assis and US presidents. Periods with fewer than 1,500 tokens have no rate, and smoothed rates, which are averaged with those of the neighbouring periods, have no interval.</p>
-<p>The measures are defined in <a href="#n-grams">N-grams</a>.</p>
-{{picture ngrams|N-grams, frequency|<em>Kind of</em> and <em>sort of</em> compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens.}}
+<p>Selecting a neighbouring word or matched form opens its concordance lines.</p>
+<p>The <strong>Time</strong> view compares periods of five, ten or twenty years in dated corpora, currently Machado de Assis and US presidents. Rates require at least 1,500 tokens per period. Smoothing combines neighbouring rates weighted by token counts. Confidence intervals are unavailable for smoothed rates.</p>
+<p>A confidence interval expresses uncertainty in the estimated rate or rate ratio associated with the texts collected. Count-scale and rate intervals require at least {{validation min rate}} texts; ratio intervals require at least {{validation min ratio}} texts in each group. Overlapping but non-identical groups have no ratio interval. The observed counts remain fixed. The measures, assumptions and limits are defined in <a href="#n-grams">Methods</a>.</p>
+{{picture ngrams|N-grams, frequency|Frequency comparison of <em>kind of</em> and <em>sort of</em>.}}
 </section>
+
 <section id="recurrent-sequences"><h2>N-grams: recurrent sequences</h2>
-<p>When the field is empty, the screen lists the sequences of two, three, four or five words that recur in the corpus, with their frequency, number of texts, DP with its random mean and occurrences in each subcorpus. The list is ordered by any of the first three.</p>
-<p>By default, a sequence occurs in at least five texts, and those made only of stopwords are excluded. Each sequence opens as a phrase.</p>
-{{picture sequences|N-grams, recurrent sequences|Recurrent sequences of three words in British English: <em>my hon friend</em>, <em>secretary of state</em>, <em>the secretary of</em>. Each has its occurrences, texts, DP and occurrences by subcorpus.}}
+<p>If you are interested in which combinations recur in the material, begin with an empty query. The resulting list can help you identify sequences for closer inspection in their concordances.</p>
+<p>When the query field is empty, N-grams lists recurring sequences of two to five words, with their occurrences, the number of texts containing them, DP with its random reference, and counts by subcorpus. Each sequence occurs at least twice. By default, sequences must occur in at least five texts, and those consisting only of stopwords are excluded.</p>
+<p>The list can be ordered by occurrences, texts or DP. Selecting a sequence opens it as a phrase query.</p>
+{{picture sequences|N-grams, recurrent sequences|Recurrent sequences of three words.}}
 </section>
+
 <section id="key-words"><h2>Keyness: key words</h2>
-<p>Keyness compares two groups of texts, chosen in the sentence at the top of the screen: a subcorpus, or the texts selected in Words or Search, against another subcorpus or all the other texts. Subcorpora come from the folders of the texts. Each group needs at least two texts for a descriptive comparison.</p>
-<p>A mark identifies evidence of a difference between the groups. Marks are available only within the <a href="#validation-key">marking limits</a>, which concern the number of texts in each group. Most differences remain without a mark: in the tests, {{validation key permitted power}} of the words made four times as frequent in one group were marked, and almost none of those with fewer than 50 occurrences. Key words has four views:</p>
-<table class="facts"><tbody>
-<tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area summarises ratios after shuffling the groups; it does not determine the marks.</td></tr>
-<tr><th scope="row">Texts</th><td>Every word compared, by the share of the texts that contain it in each group, and a list with the occurrences of each key word in every text.</td></tr>
-<tr><th scope="row">Table</th><td>Marked words, and words for which the model and the observed rates point in opposite directions. All compared words can be displayed, and are shown when marks are unavailable. The columns include ratios, intervals, evidence, adjusted p-values, occurrences, texts and DP with its random mean.</td></tr>
-<tr><th scope="row">Words</th><td>Words placed by rate ratio and sized by the higher of their two rates. Marked words with most evidence take precedence.</td></tr>
+<p><em>Keyness</em> concerns differences in frequency between two groups of texts. The comparison may be relevant, for example, to a study of the vocabulary of different kinds of text or of change across periods. The two groups and their composition determine the interpretation of the results.</p>
+<p>In the Playground and the desktop application’s separate Keyness screen, you can compare two groups of texts chosen in the comparison header: a subcorpus or a selection from Words or Search, against another subcorpus or the remaining texts. Descriptive comparisons require at least two texts in each group. Key words compares word forms.</p>
+<p>The <em>ratio of rates</em> describes the size of a difference: a ratio of 2 means that the rate in one group is twice the rate in the other. A confidence interval describes uncertainty in that ratio associated with the choice of texts. An interval containing 1 describes a range of ratios compatible with the data under the sampling model, including equal rates.</p>
+<p>A mark identifies evidence of a difference between the groups within the <a href="#validation-key">tested limits</a>. CorpusWright combines two statistical comparisons that account for variation between texts and adjusts for the number of words compared. Each group must contain between 20 and 160 texts with tokens, and the larger may contain at most four times as many texts as the smaller. Eligible words occur at least 20 times across at least five texts in the two groups combined. A word without a mark may still differ. In the confirmation experiments, 5.09% to 21.54% of the words made four times as frequent in one group were marked. Words with few occurrences were seldom marked, even when the difference was large.</p>
+<p>Key words has four views:</p>
+<table class="facts"><thead><tr><th scope="col">View</th><th scope="col">Content</th></tr></thead><tbody>
+<tr><th scope="row">Estimates</th><td>Every compared word by its combined occurrences and rate ratio, with separate bands labelled Only here for words absent from one group. The grey bands summarise ratios from shuffled groups, rather than determining the marks. Selecting a word shows the distribution of its ratio across the shuffles.</td></tr>
+<tr><th scope="row">Texts</th><td>Every compared word by the share of texts containing it in each group, beside a list showing individual text counts, rate ratios and their intervals where available.</td></tr>
+<tr><th scope="row">Table</th><td>Marked words and words for which the fitted and observed directions disagree. All compared words can also be displayed, and are shown when marks are unavailable. The table includes ratios, intervals, evidence, adjusted p-values, occurrences, texts and DP with its random reference for each group.</td></tr>
+<tr><th scope="row">Words</th><td>Words positioned by rate ratio and sized by the higher of their two group rates. Marked words with the strongest evidence take precedence.</td></tr>
 </tbody></table>
-{{picture keywords|Keyness, estimates of the key words|Fiction against Non-fiction books: 243 key words among 3,160. The word <em>yes</em>, 14 times as frequent in Fiction, is selected. Its ratio lies outside those of 2,000 shuffles of the texts, in the grey histogram.}}
-<p>A word chosen in one view stays chosen in the others. Below the views are its occurrences in each text of the two groups and in each subcorpus, and it opens in Search. The figures can be saved as SVG.</p>
-<p>The ratio is the observed one or the shrunken one, in which uncertain ratios are moved towards 1, and a rate can be added to the occurrences. Stopwords are included unless they are hidden. The comparison is made by word, without lemmas or stems.</p>
-<p>The model, the ratio and the shuffles are defined in <a href="#keyness">Key words</a>, in Methods. Keyness is available in the Playground and as a separate desktop screen from version 0.1.0-beta.5.</p>
-{{picture keywords-texts|Keyness, texts of the key words|Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: <em>yes</em>, <em>said</em>, <em>it's</em>, <em>oh</em>, <em>looked</em>, <em>face</em>, <em>asked</em>.}}
+<p>A word can have a higher DP in one group simply because it occurs less often there. Its random reference accounts for the frequency and the lengths of the texts in each group.</p>
+<p>A word selected in one view remains selected when the view changes. Its details show occurrences by text and subcorpus, and it can be opened in Search. Figures can be saved as SVG, and <strong>Method</strong> explains the calculations.</p>
+<p>The comparison describes these two groups of texts. A different reference group could produce a different list. Topic, authorship, period and preparation can all contribute to differences between groups. Examine the sources of the occurrences before interpreting a mark as a characteristic of a text type.</p>
+<p><strong>Ratio</strong> offers the observed rate ratio and a shrunken ratio. The latter draws uncertain estimates towards 1, using information from the compared vocabulary. <strong>Rate</strong> adds normalised frequencies alongside occurrences. <strong>Include</strong> filters the displayed types; stopwords remain included unless <strong>Hide stopwords</strong> is selected.</p>
+{{picture keywords|Keyness, estimates of the key words|Key words: Estimates, with <em>yes</em> selected.}}
+{{picture keywords-texts|Keyness, texts of the key words|Key words: Texts, showing occurrences by text.}}
+<p class="doc-related"><a href="#keyness">Methods: Key words</a> <span>/</span> <a href="#validation-key">Validation: Key words</a></p>
 </section>
+
 <section id="key-parts-of-speech"><h2>Keyness: key parts of speech</h2>
-<p>The same two groups are compared by part of speech. This requires annotation, available for English, French and Portuguese in the desktop application. In the Playground, the built-in corpora are annotated, and a folder opened there is not. Estimates and intervals are shown where calculable. Marks are withheld pending further <a href="#validation-parts">validation</a>.</p>
-<table class="facts"><tbody>
-<tr><th scope="row">Differences</th><td>For each part of speech, the occurrences of the first group above or below those expected at the rate of the second, and the ratio of the rates, with 95% ratio intervals where estimable. The lines on the difference scale transform the ratio interval at the observed count of the first group.</td></tr>
-<tr><th scope="row">Table</th><td>The occurrences in each group, the number expected, the difference, the ratio and its interval.</td></tr>
+<p>The comparison can also concern grammatical categories instead of individual word forms. For example, you might be interested in the relative frequency of pronouns in two collections of texts. CorpusWright compares the rates of the annotated parts and gives the difference from the number expected at the other group’s rate.</p>
+<p>Key parts of speech compares the two groups by their annotated parts of speech. The desktop application annotates English, French and Portuguese. The Playground provides annotation for the built-in corpora; locally opened browser texts are unannotated.</p>
+<p>The rates, displayed alongside the counts when you select <strong>Rate</strong>, use the number of annotated parts as the denominator, since a contraction can have several parts. The intervals reflect variation between texts and exclude annotation uncertainty. Estimates and intervals are shown where available. Marks are withheld pending further <a href="#validation-parts">validation</a>: in tests with random groups of texts, the marking rule gave false marks too often in some designs.</p>
+<p>A contraction illustrates why the denominator differs: in Portuguese, <em>do</em> can be annotated as <em>de</em> and <em>o</em>, two parts within one surface token. The part-of-speech counts are conditional on those annotations. The <a href="#validation-annotation">annotation checks</a> show where they can disagree with reference texts.</p>
+<table class="facts"><thead><tr><th scope="col">View</th><th scope="col">Content</th></tr></thead><tbody>
+<tr><th scope="row">Differences</th><td>For each part of speech, the difference between the first group’s observed occurrences and those expected at the second group’s rate, alongside the ratio of the rates. Intervals are shown where available.</td></tr>
+<tr><th scope="row">Table</th><td>Observed occurrences in each group, expected occurrences, the difference, the ratio and its interval where available.</td></tr>
 </tbody></table>
-{{picture keyness-parts|Keyness, key parts of speech|Fiction against Non-fiction books by part of speech. Fiction has 18,870 pronouns and 12,186 verbs above the number expected, and 14,441 nouns below it. Beside the bars, the ratio of the rates and the pronouns of every text.}}
-<p>For the part of speech chosen, a figure gives its occurrences in each text with annotated parts. Below are the words that make most of the difference, up to 12 for each group, with the key words in the stronger colour. Those words were compared across all their uses, regardless of part of speech. Each word opens in Key words.</p>
-<p>The calculation is given in <a href="#keyness-parts">Key parts of speech</a>, in Methods.</p>
+<p>For the selected part of speech, the figure plots its occurrences against the number of annotated parts in each text, on logarithmic scales. Lines mark the rate of each group. The figures can be saved as SVG, and <strong>Method</strong> explains the calculation. Below are the words contributing most to the difference, up to twelve on each side, with marked key words shown in a stronger colour. Each word opens in Key words.</p>
+{{picture keyness-parts|Keyness, key parts of speech|Key parts of speech, comparing Fiction and Non-fiction books.}}
+<p class="doc-related"><a href="#keyness-parts">Methods: Key parts of speech</a> <span>/</span> <a href="#validation-parts">Validation: Key parts of speech</a></p>
 </section>
+
+<section id="portable-project"><h2>Saving projects</h2>
+<p>A project records the source files and preparation decisions so that you can return to the same material and work on it again. The browser stores projects locally. <strong>Download project</strong> saves a portable project (.zip) for opening in another browser or the desktop application.</p>
+<p>A result export contains a selected analysis; a cleaned-corpus export contains the processed texts. A portable project preserves the files and preparation decisions for further analysis. Keeping these outputs together allows you to record what was counted and how the result was obtained.</p>
+<p class="doc-related"><a href="#new-project">Guide: New project</a> / <a href="#reproducibility">Methods: Reproducibility</a></p>
+</section>
+
+<section id="export"><h2>Exporting results</h2>
+<p>When you want to use a result in an article, an assignment or further analysis, open the <strong>Export</strong> panel in the relevant analytical view. The export corresponds to the result and selection on the screen. In <strong>Corpus</strong>, it is the table of texts.</p>
+<p>The <strong>Export</strong> panel saves the selected analysis results as a Word document with a short explanatory note, or as an Excel workbook or CSV data export with a record of the analysis and its settings. The panel provides row or line selection and optional columns, where applicable. Where DP is exported, its mean under random placement accompanies it.</p>
+</section>
+
 <section id="cleaned-corpus"><h2>Cleaned corpus</h2>
-<p>The processed texts can be exported as plain text files. A record accompanies them, with the settings, the exclusions, the warnings and the SHA-256 checksums of the source and processed files.</p>
+<p>Processed texts can be exported as plain-text files. A record accompanies them, with the settings, exclusions, warnings and SHA-256 checksums of the source and processed files.</p>
 </section>
+
 <section id="settings"><h2>Settings</h2>
-<p>Settings open beside the current screen, and each change applies at once: theme, contrast, text size and the typeface of the corpus. Charis SIL supplies the phonetic symbols that the chosen typeface lacks. The panel also lists the keyboard shortcuts, the version, the citation and the licences.</p>
+<p>The <strong>Settings</strong> panel opens beside the current view. Theme, contrast, text size and corpus typeface changes take effect immediately. Charis SIL provides fallback glyphs for phonetic symbols missing from the selected typeface. The panel also lists keyboard shortcuts, the application version, citation details and software licences.</p>
 </section>
-<section id="source-build"><h2>Source build</h2>
-<p>A source build requires Rust (through rustup), Python 3.12 or later, Node.js 22.6 or later and the <a href="https://v2.tauri.app/start/prerequisites/">Tauri prerequisites</a> for the system. The OCR build also needs a C++ toolchain and Git. On Linux it needs curl, zip, unzip and tar.</p>
-<pre tabindex="0"><code>git clone https://github.com/jhlopesalves/CorpusWright.git
-cd CorpusWright
-node scripts/fetch-pdfium.cjs linux-x64 --output-dir apps/desktop/src-tauri/resources/ocr</code></pre>
-<p>PDFium is fetched on Linux and macOS using the system’s value in the table. The Windows library is included in the repository. The following commands build the pinned OCR executable, verify its libraries and language models, and install them in the application. The commands run from the repository root with the system’s target and triplet.</p>
-<div class="scroll"><table class="facts"><thead><tr><th scope="col">System</th><th scope="col">PDFium</th><th scope="col">Triplet</th><th scope="col">Rust target</th></tr></thead><tbody>
-<tr><th scope="row">Linux x64</th><td><code>linux-x64</code></td><td><code>x64-linux</code></td><td><code>x86_64-unknown-linux-gnu</code></td></tr>
-<tr><th scope="row">macOS x64</th><td><code>macos-x64</code></td><td><code>x64-osx</code></td><td><code>x86_64-apple-darwin</code></td></tr>
-<tr><th scope="row">macOS Apple silicon</th><td><code>macos-arm64</code></td><td><code>arm64-osx</code></td><td><code>aarch64-apple-darwin</code></td></tr>
-<tr><th scope="row">Windows x64</th><td>Included</td><td><code>x64-windows-static</code></td><td><code>x86_64-pc-windows-msvc</code></td></tr>
-</tbody></table></div>
-<pre tabindex="0"><code>python3 scripts/ocr-packaging/prepare-dependencies.py target/ocr-vcpkg x64-linux
-python3 scripts/ocr-packaging/stage-ocr-sidecar.py sidecar --vcpkg-root target/ocr-vcpkg --installed target/ocr-vcpkg/installed --triplet x64-linux --max-glibc 2.41 --output target/ocr
-python3 scripts/ocr-packaging/install-release-ocr.py --payload target/ocr --tauri apps/desktop/src-tauri --target x86_64-unknown-linux-gnu</code></pre>
-<p>The example is for Linux with glibc 2.41. The value of <code>--max-glibc</code> is the host version printed by <code>getconf GNU_LIBC_VERSION</code>. The option applies only to Linux. On Windows the Python command is <code>python</code> rather than <code>python3</code>. The first command needs a directory that does not yet exist.</p>
-<pre tabindex="0"><code>cd apps/desktop
-npm ci
-npm run tauri dev</code></pre>
-<p>The executable and the three verified language models are required for the desktop build. The operating system's Tesseract installation is not used.</p>
+
+<section id="installation"><h2>Installation from source</h2>
+<p>The <a href="#build">source build instructions</a> describe the dependencies and commands for building the desktop application from the repository.</p>
 </section>
