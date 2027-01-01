@@ -180,7 +180,7 @@ describe("a query", () => {
     const letters = known.filter(({ path }) => path.startsWith("Letters/"));
     expect(count("garden", letters)).toBe(total);
     expect(answer()).toBe(`${total} occurrences in 4 of 8 texts. 100% of the occurrences and 26% of the tokens are in Letters.`);
-    expect(small()).toBe("DP 0.74");
+    expect(small()).toBe("DP 0.74 (0.19)");
     await search("bramble");
     expect(answer()).toMatch(/^1 occurrence in 1 of 8 texts\./);
   });
@@ -202,9 +202,9 @@ describe("a query", () => {
     await search("the");
     await choose(() => choice.chooseSubcorpus(1));
     expect(answer()).toBe("52 occurrences in 4 of 4 texts.");
-    expect(small()).toBe("DP 0.00, subcorpus: Letters");
+    expect(small()).toBe("DP 0.00 (0.09), subcorpus: Letters");
     await choose(() => choice.chooseTexts(new Set([0, 4, 7])));
-    expect(small()).toMatch(/^DP 0\.00, 3 texts selected$/);
+    expect(small()).toBe("DP 0.00 (0.05), 3 texts selected");
     await search("nowhere");
     expect(one(".search-empty").textContent).toMatch(/^No occurrences of “nowhere” in 3 texts\./);
   });

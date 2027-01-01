@@ -2,7 +2,7 @@ import type { ConcordanceCollocationResult, ConcordanceCollocateRow } from "../a
 import type { CollocateSettings, CollocateOrder, SearchQuestion } from "../analyse/search/asks";
 import { MEASURES, measureName, windowName, undefinedLogRatioNote } from "../analyse/search/measures";
 import { wordRowChoices } from "./options";
-import { count, selectionRecord, slug } from "./record";
+import { resultDp, count, selectionRecord, slug } from "./record";
 import type { ExportSource, Cell, RecordFields } from "./types";
 
 const meanings = {
@@ -19,7 +19,7 @@ export function listedCollocates(answer: ConcordanceCollocationResult, order: Co
 }
 
 export function collocatesExport(question: SearchQuestion, settings: CollocateSettings, order: CollocateOrder,
-  answer: ConcordanceCollocationResult, texts: number, tokens: number, version: number): ExportSource {
+  answer: ConcordanceCollocationResult, texts: number, tokens: number, version: number, dp:Parameters<typeof resultDp>[0]=null): ExportSource {
   const listed=listedCollocates(answer,order);
   const measure=measureName(order.measure);
   const orderName=order.by==="nearQuery"?"Co-occurrences":order.by==="corpusFrequency"?"Occurrences in the selected texts":measure;
@@ -52,7 +52,7 @@ export function collocatesExport(question: SearchQuestion, settings: CollocateSe
           ...(has("position")?(doc?counts.map(count):counts):[])]);
       }
       const limit=omitted?"The core returns the first "+count(listed.length)+" of "+count(eligible)+" candidates.":"The core returns all "+count(eligible)+" candidates.";
-      const record:RecordFields=[["Screen","Search, Collocates"],...selectionRecord(question.scope),["Selected texts",String(texts)],["Selected tokens",String(tokens)],
+      const record:RecordFields=[...resultDp(dp).record,["Screen","Search, Collocates"],...selectionRecord(question.scope),["Selected texts",String(texts)],["Selected tokens",String(tokens)],
         ["Query",question.query],["Case",question.caseSensitive?"Sensitive":"Ignored"],["Occurrences of the query",String(answer.fNode)],
         ["Window",window],["Side",side],["Minimum co-occurrences",String(settings.minimumNear)],["Minimum frequency",String(settings.minimumFrequency)],
         ["Stopwords",settings.hideStopwords?"Excluded":"Included"],["Measure",measure],["Order",orderName+", "+direction],["Candidates",limit],["Listed collocates",String(listed.length)],
@@ -63,7 +63,7 @@ export function collocatesExport(question: SearchQuestion, settings: CollocateSe
         ...(has("position")?[["Position","Occurrences at the nearest of the first five positions on each chosen side."] as [string,string]]:[])];
       const noteDetails=[(choice.value==="all"?"All "+count(choice.count):"The first "+count(choice.count)+" of "+count(listed.length))+" collocates, in "+direction+" order of "+orderName+".",
         count(answer.fNode)+" occurrences of the query; window: "+window+"; minimum "+count(settings.minimumNear)+" co-occurrences and "+count(settings.minimumFrequency)+" occurrences in the selected texts.",
-        ...(question.caseSensitive?["Case sensitive."]:[]),...(settings.hideStopwords?["Stopwords excluded."]:[]),...(omitted?[limit]:[]),
+        ...resultDp(dp).notes,...(question.caseSensitive?["Case sensitive."]:[]),...(settings.hideStopwords?["Stopwords excluded."]:[]),...(omitted?[limit]:[]),
         ...(restricted?["Association lists include only words more frequent inside the window than outside."]:[]),
         ...(undefinedRatios?[undefinedLogRatioNote]:[]),
         "Co-occurrences count each token inside the windows once, excluding the matched query spans.",

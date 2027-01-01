@@ -170,9 +170,9 @@ export class CollocatesView {
     new ResizeObserver(() => this.#drawChart()).observe(this.#plot);
   }
 
-  exportSource(texts:number,tokens:number,version:number) {
+  exportSource(texts:number,tokens:number,version:number,dp:{dp:number;randomDp:number|null}) {
     if(!this.#answers||!this.#received||this.element.getAttribute("aria-busy")==="true"||!this.#listed.length)return null;
-    return collocatesExport(this.#answers.question,{...this.#state.settings},{...this.#state.order},this.#received.answer,texts,tokens,version);
+    return collocatesExport(this.#answers.question,{...this.#state.settings},{...this.#state.order},this.#received.answer,texts,tokens,version,dp);
   }
 
   /** Another search. Its collocates are asked for when the tab is open. */

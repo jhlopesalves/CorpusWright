@@ -138,7 +138,7 @@ describe("the Search screen", () => {
       const rows = Array.from({ length: Math.max(0, Math.min(limit, ${total} - offset)) }, (_, at) =>
         ({ ...${JSON.stringify(row)}, tokenIndex: offset + at, leftText: "line " + (offset + at) + " " }));
       return { ...args.query, ...${JSON.stringify({
-        totalHits: total, documentsWithHits: 12, selectedDocumentsTotal: 12, selectedTokensTotal: 9_000_000, dp: 0.1,
+        totalHits: total, documentsWithHits: 12, selectedDocumentsTotal: 12, selectedTokensTotal: 9_000_000, dp: 0.1, randomDp: 0.04,
       } satisfies Partial<ConcordanceResult>)}, rows };`));
     await browser.setViewport({ width: 1200, height: 800 });
     await ask("The");

@@ -6,7 +6,7 @@ import type { TextGroup, TextRate } from "../analyse/search/dispersion-figure";
 import { rateName } from "../analyse/words/names";
 import type { Subcorpus } from "../analyse/scope/choice";
 import { wordRowChoices } from "./options";
-import { count, documentRate, selectionRecord, slug } from "./record";
+import { resultDp, count, documentRate, selectionRecord, slug } from "./record";
 import type { Cell, ExportSource, RecordFields } from "./types";
 
 const names = {title:"Text",subcorpus:"Subcorpus",occurrences:"Occurrences",tokens:"Tokens",rate:"Rate",share:"Share of occurrences"};
@@ -20,7 +20,7 @@ export function orderedTexts(rows: readonly TextRate[], {by,ascending}: Dispersi
 }
 
 export function dispersionExport(question:SearchQuestion,state:DispersionState,groups:readonly TextGroup[],sizes:readonly TextSize[],
-  subcorpora:readonly Subcorpus[],texts:number,tokens:number,version:number):ExportSource {
+  subcorpora:readonly Subcorpus[],texts:number,tokens:number,version:number,dp:Parameters<typeof resultDp>[0]=null):ExportSource {
   const {query,scope,caseSensitive}=question;
   const hits=groups.flatMap(g=>g.rates);
   const hitIds=new Set(hits.map(r=>r.id));
@@ -52,14 +52,14 @@ export function dispersionExport(question:SearchQuestion,state:DispersionState,g
           ...(hasShare?[doc?(row.share*100).toFixed(1)+"%":row.share]:[])]);
       }
       const rowNote=doc?"The first "+count(choice.count)+" of "+count(listed.length)+" texts with the query":choice.label;
-      const record:RecordFields=[["Screen","Search, Dispersion"],...selectionRecord(scope),["Selected texts",String(texts)],["Selected tokens",String(tokens)],
+      const record:RecordFields=[...resultDp(dp).record,["Screen","Search, Dispersion"],...selectionRecord(scope),["Selected texts",String(texts)],["Selected tokens",String(tokens)],
         ["Query",query],["Case",caseSensitive?"Sensitive":"Ignored"],["Occurrences of the query",String(total)],["Texts with the query",String(hits.length)],
         ["Texts without the query",String(texts-hits.length)],["Order",order],["Rows",rowNote],
         ...(hasRate?[["Rate","Occurrences per "+count(base)+" tokens."] as [string,string]]:[]),
         ...(hasShare?[["Share of occurrences","Fraction of all occurrences of the query in the selected texts."] as [string,string]]:[])];
       const noteDetails=[rowNote+", in "+(state.order.ascending?"ascending":"descending")+" order of "+names[state.order.by].toLowerCase()+".",
         count(total)+" occurrences in "+count(hits.length)+" texts; "+count(texts-hits.length)+" texts without the query.",
-        ...(caseSensitive?["Case sensitive."]:[]),...(hasRate?["Rate: occurrences per "+count(base)+" tokens."]:[]),
+        ...resultDp(dp).notes,...(caseSensitive?["Case sensitive."]:[]),...(hasRate?["Rate: occurrences per "+count(base)+" tokens."]:[]),
         ...(hasShare?["Share of occurrences: proportion of all occurrences of the query in the selected texts."]:[])];
       return {caption:"Table 1. Dispersion of "+query,columns:doc?columns:columns.map(c=>c.startsWith("Per ")?base===1000000?"per_million":"per_"+base:slug(c).replace(/-/g,"_")),rows:body,record,noteDetails};
     }};

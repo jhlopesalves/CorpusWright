@@ -318,6 +318,7 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
         selectedDocumentsTotal: ids.length,
         selectedTokensTotal: size(ids),
         dp: kept.length === 0 ? 0 : deviation(byText, ids),
+        randomDp: randomDP(kept.length, ids),
         dispersionLabel: "",
         topDocumentShare: kept.length === 0 ? 0 : Math.max(...byText.values()) / kept.length,
         offset: query.offset,

@@ -4,7 +4,7 @@ import type { Subcorpus } from "../analyse/scope/choice";
 import { contextPieces, tidy, nodeText } from "../analyse/search/line-text";
 import type { LineFilter, LineKey, SearchAnswers } from "../analyse/search/asks";
 import { withoutLabelMarks } from "../../shared/speaker-labels";
-import { selectionRecord, slug, count } from "./record";
+import { resultDp, selectionRecord, slug, count } from "./record";
 import { lineRowChoices, sampleIndices } from "./options";
 import type { Cell, ExportSource, RecordFields } from "./types";
 
@@ -26,6 +26,7 @@ export function linesExport(answers:SearchAnswers, keys:readonly LineKey[],filte
       const rows:Cell[][]=[];
       const style={keys,filter,caseSensitive,words:options.kind==="doc"?options.context:0};
       let docs=0,tokens=0;
+      let dispersion: Parameters<typeof resultDp>[0]=null;
       function add(row:ConcordanceRow){
         const credit=textAttribution(row.sourcePath);
         const group=groups.find(g=>g.ids.includes(row.documentIndex));
@@ -46,7 +47,7 @@ export function linesExport(answers:SearchAnswers, keys:readonly LineKey[],filte
         const page=await answers.lines(keys,filter,offset,500);
         signal.throwIfAborted();
         if(page.totalHits!==total||!page.rows)throw Error("The concordance changed.");
-        docs=page.selectedDocumentsTotal;tokens=page.selectedTokensTotal;
+        docs=page.selectedDocumentsTotal;tokens=page.selectedTokensTotal;dispersion=page;
         for(const [i,row] of page.rows.entries()){
           if(wanted?wanted.has(offset+i):rows.length<selected.count)add(row);
         }
@@ -57,12 +58,14 @@ export function linesExport(answers:SearchAnswers, keys:readonly LineKey[],filte
         ["Screen","Search, Concordance"],...selectionRecord(scope),["Selected texts",String(docs)],["Selected tokens",String(tokens)],
         ["Query",query],["Case",caseSensitive?"Sensitive":"Ignored"],
         ["Order",order],["Rows",selected.value==="all"?selected.label+" occurrences":selected.label+" of "+total.toLocaleString("en-GB")],
+        ...resultDp(dispersion).record,
         ["Context",options.kind==="doc"?options.context+" words on each side":"Full context (20 tokens on each side)"],
         ...(filter?[["Line filter",filterText] as [string,string]]:[]),
         ...(sample?[["Sample seed",String(options.seed)] as [string,string]]:[]),
       ];
       const sorted = order==="First, second and third word to the right"?"the first, second and third words to the right":order.toLowerCase();
       const noteDetails=[(sample?"A random sample of "+count(selected.count)+" of "+count(total)+" occurrences, seed "+options.seed:selected.value==="all"?"All "+count(total)+" occurrences":"The first "+count(selected.count)+" of "+count(total)+" occurrences")+", "+(keys.length?"sorted by "+sorted:"in corpus order")+".",
+        ...resultDp(dispersion).notes,
         ...(caseSensitive?["Case sensitive."]:[]),...(filter?["Filter: "+filterText+"."]:[]),
         ...(options.context!==10?["Context: "+options.context+" words on each side."]:[]),
         ...(options.columns.has("gap")?["The query is blanked in each line."]:[])];
