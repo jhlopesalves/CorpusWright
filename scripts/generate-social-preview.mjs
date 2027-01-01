@@ -27,7 +27,7 @@ header img { width: 44px; height: 44px; }
 p { margin: 20px 0 30px; font: 400 36px/1.2 Newsreader; letter-spacing: -0.012em; }
 .map { display: block; width: 1088px; border-radius: 14px 14px 0 0; }
 </style>
-<header><img src="${asset("icon.png")}" alt="">CorpusWright</header>
+<header><img src="${asset("mark-small-light.svg")}" alt="">CorpusWright</header>
 <p>Open-source software for quantitative corpus linguistics.</p>
 <img class="map" src="${asset("pictures/map.webp")}" alt="">
 </html>`);

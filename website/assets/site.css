@@ -252,9 +252,6 @@ td a:focus-visible .down path:first-child {
 .brand:hover {
   color: var(--ink);
 }
-.brand img {
-  border-radius: 8px;
-}
 .bar nav {
   display: flex;
   gap: 0 clamp(18px, 2.6vw, 36px);
