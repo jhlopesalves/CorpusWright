@@ -64,6 +64,8 @@ pub struct KeynessQuery {
 #[ts(export)]
 pub struct KeynessGroup {
     pub texts: usize,
+    /// Selected texts with positive token exposure.
+    pub contributing_texts: usize,
     #[ts(type = "number")]
     pub tokens: u64,
 }
@@ -76,6 +78,7 @@ pub struct KeynessSide {
     pub occurrences: u64,
     pub texts: usize,
     pub dp: Option<f64>,
+    pub random_dp: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -126,6 +129,7 @@ struct Word {
 }
 
 struct Prepared {
+    selected: Vec<(usize, bool)>,
     ids: Vec<usize>,
     lengths: Vec<f64>,
     a: Vec<bool>,
@@ -162,8 +166,13 @@ impl Prepared {
         let mut side = Vec::new();
         let mut lengths = Vec::new();
         let mut lookup = vec![None; corpus.document_count()];
+        let mut selected = Vec::new();
         for (id, &first) in a.iter().enumerate() {
             if first || b[id] {
+                selected.push((id, first));
+                if corpus.documents[id].summary.token_count == 0 {
+                    continue;
+                }
                 lookup[id] = Some(ids.len());
                 ids.push(id);
                 side.push(first);
@@ -216,6 +225,7 @@ impl Prepared {
             })
             .collect();
         Ok(Self {
+            selected,
             ids,
             lengths,
             a: side,
@@ -255,6 +265,7 @@ impl<'a> Split<'a> {
             .collect();
         let group = |v: &[f64]| KeynessGroup {
             texts: v.len(),
+            contributing_texts: v.len(),
             tokens: v.iter().sum::<f64>() as u64,
         };
         Self {
@@ -311,6 +322,7 @@ fn side_summary(cells: &[Cell], lengths: &[f64], count: u64, tokens: u64) -> Key
     KeynessSide {
         occurrences: count,
         texts: cells.len(),
+        random_dp: None,
         dp: deviation_of_proportions(
             count,
             tokens,
@@ -500,7 +512,18 @@ impl KeynessWork {
         let available = estimates.iter().flatten().copied().collect::<Vec<_>>();
         let mut fitted = shrink::shrink(&available).into_iter();
         let posterior = estimates.iter().map(|v| v.and_then(|_| fitted.next()));
+        let mut random_a = super::dispersion_reference::RandomDispersion::new(
+            split.a_lengths.iter().map(|length| *length as u64),
+        );
+        let mut random_b = super::dispersion_reference::RandomDispersion::new(
+            split.b_lengths.iter().map(|length| *length as u64),
+        );
         for ((r, p), s) in rows.iter_mut().zip(adjusted).zip(posterior) {
+            if cancel.is_cancelled() {
+                return Err("Key words request was cancelled.".into());
+            }
+            r.a.random_dp = random_a.mean(r.a.occurrences);
+            r.b.random_dp = random_b.mean(r.b.occurrences);
             r.adjusted_p = test_available.then_some(p);
             r.is_key = r.adjusted_p.is_some_and(|q| q < KEY_THRESHOLD)
                 && r.a.occurrences > 0
@@ -523,8 +546,18 @@ impl KeynessWork {
         });
         Ok(Some(KeynessResult {
             test_available,
-            a: split.a,
-            b: split.b,
+            a: KeynessGroup {
+                texts: prepared.selected.iter().filter(|(_, first)| *first).count(),
+                ..split.a
+            },
+            b: KeynessGroup {
+                texts: prepared
+                    .selected
+                    .iter()
+                    .filter(|(_, first)| !*first)
+                    .count(),
+                ..split.b
+            },
             words_compared: rows.len(),
             key_words: rows.iter().filter(|r| r.is_key).count(),
             rows,
@@ -636,8 +669,8 @@ pub fn query_keyness_previews(
         .map(|word| type_key(word, true))
         .collect::<BTreeSet<_>>();
     let prepared = Prepared::prepare(corpus, &query.comparison, cancel, Some(&keys))?;
-    let a_texts = prepared.a.iter().filter(|&&first| first).count();
-    let b_texts = prepared.a.len() - a_texts;
+    let a_texts = prepared.selected.iter().filter(|(_, first)| *first).count();
+    let b_texts = prepared.selected.len() - a_texts;
     let mut rows = Vec::with_capacity(prepared.words.len());
     for word in prepared.words {
         if cancel.is_cancelled() {
@@ -765,7 +798,7 @@ pub fn query_keyness_word(
     }
     let mut a = Vec::new();
     let mut b = Vec::new();
-    for (&id, &first) in prepared.ids.iter().zip(&prepared.a) {
+    for &(id, first) in &prepared.selected {
         let doc = &corpus.documents[id].summary;
         let tokens = doc.token_count;
         let occurrences = counts[id];
@@ -834,6 +867,124 @@ mod tests {
     }
 
     #[test]
+    fn empty_selected_texts_cannot_change_inference() {
+        for (na, nb) in [(4, 5), (9, 30), (19, 20), (20, 20), (40, 160), (160, 160)] {
+            let names = (0..na + nb + 2)
+                .map(|i| format!("g/{i:03}.txt"))
+                .collect::<Vec<_>>();
+            let bodies = (0..na + nb + 2)
+                .map(|i| {
+                    if i >= na + nb {
+                        "!!!".into()
+                    } else {
+                        let n = (if i < na { 75 } else { 20 }) + i % 5;
+                        format!("{}{}", "fox ".repeat(n), "dog ".repeat(100 - n))
+                    }
+                })
+                .collect::<Vec<String>>();
+            let sources = names
+                .iter()
+                .zip(&bodies)
+                .map(|(n, t)| (n.as_str(), t.as_str()))
+                .collect::<Vec<_>>();
+            let corpus = corpus_for(&sources);
+            let cancel = CancellationToken::new();
+            let ask = |a, b| KeynessQuery {
+                a: select(a),
+                b: Some(select(b)),
+                token_class: FrequencyTokenClass::Alphabetic,
+                language: Some("en".into()),
+            };
+            let a = (0..na).collect::<Vec<_>>();
+            let b = (na..na + nb).collect::<Vec<_>>();
+            let q = ask(a.clone(), b.clone());
+            let original = query_keyness(&corpus, &q, &cancel).unwrap();
+            for (pad_a, pad_b) in [(true, false), (false, true), (true, true)] {
+                let (mut a, mut b) = (a.clone(), b.clone());
+                if pad_a {
+                    a.push(na + nb);
+                }
+                if pad_b {
+                    b.push(na + nb + 1);
+                }
+                let q2 = ask(a, b);
+                let mut padded = query_keyness(&corpus, &q2, &cancel).unwrap();
+                assert_eq!(padded.a.texts, na + usize::from(pad_a));
+                assert_eq!(padded.b.texts, nb + usize::from(pad_b));
+                assert_eq!(
+                    (padded.a.contributing_texts, padded.b.contributing_texts),
+                    (na, nb)
+                );
+                padded.a.texts = na;
+                padded.b.texts = nb;
+                assert_eq!(padded, original);
+                if na == 19 {
+                    let detail = |q| {
+                        query_keyness_word(
+                            &corpus,
+                            &KeynessWordQuery {
+                                comparison: q,
+                                word: "fox".into(),
+                            },
+                            &cancel,
+                        )
+                        .unwrap()
+                    };
+                    let before = detail(q.clone());
+                    let after = detail(q2.clone());
+                    assert_eq!(before.shuffle, after.shuffle);
+                    if pad_a && pad_b {
+                        assert_eq!(
+                            query_keyness_chance(&corpus, &q, &cancel).unwrap(),
+                            query_keyness_chance(&corpus, &q2, &cancel).unwrap()
+                        );
+                    }
+                    assert_eq!(after.a.len(), na + usize::from(pad_a));
+                    assert_eq!(after.b.len(), nb + usize::from(pad_b));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_positive_exposure_without_the_word_is_not_an_empty_text() {
+        let names = (0..43).map(|i| format!("g/{i:03}.txt")).collect::<Vec<_>>();
+        let bodies = (0..43)
+            .map(|i| match i {
+                40 | 42 => "!!!".to_string(),
+                41 => "dog".to_string(),
+                _ => format!("{}{}", "fox ".repeat(30 + i % 4), "dog ".repeat(70 - i % 4)),
+            })
+            .collect::<Vec<_>>();
+        let sources = names
+            .iter()
+            .zip(&bodies)
+            .map(|(n, t)| (n.as_str(), t.as_str()))
+            .collect::<Vec<_>>();
+        let corpus = corpus_for(&sources);
+        let ask = |a, b| KeynessQuery {
+            a: select(a),
+            b: Some(select(b)),
+            token_class: FrequencyTokenClass::Alphabetic,
+            language: Some("en".into()),
+        };
+        let b = (20..40).collect::<Vec<_>>();
+        let result = query_keyness(
+            &corpus,
+            &ask((0..19).chain([41]).collect(), b.clone()),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+        assert_eq!(
+            (result.a.texts, result.a.contributing_texts, result.a.tokens),
+            (20, 20, 1901)
+        );
+        assert!(result.test_available);
+        let empty = query_keyness(&corpus, &ask(vec![40, 42], b), &CancellationToken::new());
+        assert_eq!(empty.unwrap_err(), "Each group needs tokens.");
+    }
+
+    #[test]
     fn marking_uses_two_references_and_never_marks_an_absent_word() {
         let paths: Vec<String> = (0..40).map(|i| format!("text{i:03}.txt")).collect();
         let bodies: Vec<String> = (0..40)
@@ -867,6 +1018,9 @@ mod tests {
         assert_eq!(contrast.is_key, result.test_available);
         assert!(!absent.is_key);
         assert_eq!(absent.b.occurrences, 0);
+        assert_eq!(absent.b.random_dp, None);
+        assert!(contrast.a.random_dp.unwrap() < contrast.b.random_dp.unwrap());
+        assert!(contrast.a.random_dp.unwrap() > 0.0);
         assert!(contrast.ratio.is_some() && contrast.low.is_some() && contrast.high.is_some());
         assert_eq!(absent.adjusted_p, result.test_available.then_some(1.0));
     }

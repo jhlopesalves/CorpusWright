@@ -16,10 +16,10 @@ const groups: Subcorpus[]=[
 ];
 const list:ListSettings={query:"",include:"includeSingles",hideStopwords:false,caseSensitive:false,matchMode:"contains",upos:"",minimum:1};
 const row=(word:string,score:number,log2Ratio:number,stop=false):KeynessRow=>({
-  word,a:{occurrences:40,texts:6,dp:.2},b:{occurrences:10,texts:5,dp:.3},
+  word,a:{occurrences:40,texts:6,dp:.2, randomDp: 0.1},b:{occurrences:10,texts:5,dp:.3, randomDp: 0.1},
   evidence:score,adjustedP:.001,isKey:true,fittedRateA:.04,fittedRateB:.02,directionDisagreement:false,isStopword:stop,log2Ratio,ratio:2**log2Ratio,low:2**(log2Ratio-1),high:2**(log2Ratio+1),shrunken:log2Ratio*.89,shrunkenLow:log2Ratio-1,shrunkenHigh:log2Ratio+1,
 });
-const answer:KeynessResult={a:{texts:6,tokens:600},b:{texts:8,tokens:600},wordsCompared:3,testAvailable:true,keyWords:3,rows:[row("garden",82,3),row("road",64,-2),row("the",51,1,true)]};
+const answer:KeynessResult={a:{texts:6,contributingTexts: 6, tokens:600},b:{texts:8,contributingTexts: 8, tokens:600},wordsCompared:3,testAvailable:true,keyWords:3,rows:[row("garden",82,3),row("road",64,-2),row("the",51,1,true)]};
 const detail=(word:string):KeynessWordResult=>({
   word,a:[{id:0,title:"Garden",occurrences:4,tokens:80}],b:[{id:6,title:"Roads",occurrences:2,tokens:80}],
   subcorpora:[{name:"reports",path:"reports",occurrences:4,tokens:80,texts:1,expectedOccurrences:3},{name:"letters",path:"letters",occurrences:2,tokens:80,texts:1,expectedOccurrences:3}],
@@ -153,7 +153,7 @@ it("shows occurrences first and adds rates without moving the points or changing
 });
 
 it("gives a word absent from one group a place of its own, without an invented ratio",async()=>{
-  const alone:KeynessRow={...row("yonder",90,9),b:{occurrences:0,texts:0,dp:null},ratio:null,low:null,high:null};
+  const alone:KeynessRow={...row("yonder",90,9),b:{occurrences:0,texts:0,dp:null, randomDp: null},ratio:null,low:null,high:null};
   invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows:[alone,...answer.rows]}));
   open();await settle();
   expect(chosen()).toBe("yonder");
@@ -195,9 +195,9 @@ it("restores a question, view and chosen word by name, without repeating the sam
 });
 
 it("assigns an absent word from its actual occurrences, not its smoothed ratio",async()=>{
-  const onlyA:KeynessRow={...row("rare",90,Math.log2(.04)),a:{occurrences:20,texts:5,dp:.9},
-    b:{occurrences:0,texts:0,dp:null},ratio:null,low:null,high:null};
-  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,a:{texts:6,tokens:100000},b:{texts:8,tokens:100},rows:[onlyA,...answer.rows]}));
+  const onlyA:KeynessRow={...row("rare",90,Math.log2(.04)),a:{occurrences:20,texts:5,dp:.9, randomDp: 0.1},
+    b:{occurrences:0,texts:0,dp:null, randomDp: null},ratio:null,low:null,high:null};
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,a:{texts:6,contributingTexts: 6, tokens:100000},b:{texts:8,contributingTexts: 8, tokens:100},rows:[onlyA,...answer.rows]}));
   open();await settle();
   expect(chosen()).toBe("rare");
   expect(host.querySelector(".key-summary h2")?.classList.contains("a")).toBe(true);
@@ -208,7 +208,7 @@ it("assigns an absent word from its actual occurrences, not its smoothed ratio",
 });
 
 it("distinguishes the four observed relation states",()=>{
-  const a={occurrences:20,texts:5,dp:.2},b={occurrences:20,texts:5,dp:.4},zero={occurrences:0,texts:0,dp:null};
+  const a={occurrences:20,texts:5,dp:.2, randomDp: 0.1},b={occurrences:20,texts:5,dp:.4, randomDp: 0.1},zero={occurrences:0,texts:0,dp:null, randomDp: null};
   expect(relation({...row("rare",80,-3),a,b:zero,ratio:null})).toEqual({kind:"only-a",side:"a"});
   expect(relation({...row("rare",80,3),a:zero,b,ratio:null})).toEqual({kind:"only-b",side:"b"});
   expect(relation({...row("equal",80,0),a,b,ratio:1})).toEqual({kind:"equal",side:"neutral"});
@@ -244,7 +244,7 @@ it("allows a failed comparison to be retried without changing its question",asyn
 });
 
 it("distinguishes marked words from grey words and exposes the corrected p-value",async()=>{
-  const neutral={...row("neutral",0,0),a:{occurrences:20,texts:5,dp:.2},b:{occurrences:20,texts:5,dp:.2},isKey:false,adjustedP:1};
+  const neutral={...row("neutral",0,0),a:{occurrences:20,texts:5,dp:.2, randomDp: 0.1},b:{occurrences:20,texts:5,dp:.2, randomDp: 0.1},isKey:false,adjustedP:1};
   invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows:[...answer.rows,neutral],wordsCompared:4}));
   open();await settle();click("Method");
   expect(host.querySelector(".key-method")?.textContent).not.toContain("The words shown are below 1%");
@@ -276,7 +276,7 @@ it("announces and restores ratio and rate, including the defaults of old address
 });
 
 it("selects the genuinely nearest point and reaches grey words with the keyboard",async()=>{
-  const near={...row("near",82,3),a:{occurrences:4000,texts:6,dp:.2},b:{occurrences:1000,texts:5,dp:.3}};
+  const near={...row("near",82,3),a:{occurrences:4000,texts:6,dp:.2, randomDp: 0.1},b:{occurrences:1000,texts:5,dp:.3, randomDp: 0.1}};
   const grey={...near,...row("grey",1,3.05),a:near.a,b:near.b,isKey:false,adjustedP:.8};
   invoke.mockImplementation(async(command:string,args:{query?:{word?:string}})=>{
     if(command==="query_keyness_command")return {...answer,wordsCompared:2,keyWords:1,rows:[near,grey]};
@@ -393,7 +393,7 @@ it("shows observed counts and ratios when the test is not available",async()=>{
   open();await settle();click("Table");
   expect(host.querySelectorAll("tbody tr")).toHaveLength(3);
   expect(host.textContent).toContain("Not tested");
-  expect(host.querySelector(".key-legend")?.textContent).toContain("No marks: the groups have 6 and 8 texts.");
+  expect(host.querySelector(".key-legend")?.textContent).toContain("No marks: the groups have 6 and 8 texts with tokens.");
 });
 
 it("opens the first permitted pair in list order, preserving explicit questions",async()=>{
@@ -410,9 +410,9 @@ it("opens the first permitted pair in list order, preserving explicit questions"
 
 it("shows evidence in grey and no test claim when marks are unavailable",async()=>{
   const rows=answer.rows.map(r=>({...r,isKey:false,adjustedP:null}));
-  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows,keyWords:0,testAvailable:false,a:{texts:82,tokens:600},b:{texts:440,tokens:600}}));
+  invoke.mockImplementationOnce(async()=>null).mockImplementationOnce(async()=>({...answer,rows,keyWords:0,testAvailable:false,a:{texts:82,contributingTexts: 82, tokens:600},b:{texts:440,contributingTexts: 440, tokens:600}}));
   open();await settle();
-  expect(host.querySelector(".key-legend")?.textContent).toContain("No marks: the groups have 82 and 440 texts.");
+  expect(host.querySelector(".key-legend")?.textContent).toContain("No marks: the groups have 82 and 440 texts with tokens.");
   expect(host.querySelector(".keyness-content > .key-caption")?.textContent).toContain("3 words compared.");
   expect(host.querySelector(".keyness-content > .key-caption")?.textContent).not.toContain("key words among");
   expect(host.querySelector(".keyness-content > .key-caption")?.textContent).not.toContain("from 20 to 160");

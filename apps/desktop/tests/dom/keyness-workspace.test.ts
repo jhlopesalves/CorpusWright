@@ -12,12 +12,12 @@ const subcorpora = [
   { name: "Stories", ids: [0, 1, 2], tokens: 600, path: "stories" },
   { name: "Essays", ids: [3, 4, 5], tokens: 500, path: "essays" },
 ];
-const side = { occurrences: 40, texts: 3, dp: 0.2 };
+const side = { occurrences: 40, texts: 3, dp: 0.2, randomDp: 0.1 };
 const word = (name: string, isKey: boolean) => ({
   word: name, fittedRateA: 0.04, fittedRateB: 0.02, directionDisagreement: false, a: side, b: side, evidence: 20, adjustedP: 0.001, isKey, isStopword: false, log2Ratio: 1, ratio: 2, low: 1.5, high: 3,
   shrunken: 1, shrunkenLow: 0.5, shrunkenHigh: 1.5,
 });
-const words: KeynessResult = { a: { texts: 3, tokens: 600 }, b: { texts: 3, tokens: 500 }, wordsCompared: 2, testAvailable: true, keyWords: 1, rows: [word("she", true), word("it", false)] };
+const words: KeynessResult = { a: { texts: 3, contributingTexts: 3, tokens: 600 }, b: { texts: 3, contributingTexts: 3, tokens: 500 }, wordsCompared: 2, testAvailable: true, keyWords: 1, rows: [word("she", true), word("it", false)] };
 const parts: KeynessPartsResult = {
   a: { texts: 3, tokens: 610, longestShare: 0.5 }, b: { texts: 3, tokens: 505, longestShare: 0.3 }, compared: 2,
   rows: [
