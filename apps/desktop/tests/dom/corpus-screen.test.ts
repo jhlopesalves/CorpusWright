@@ -250,8 +250,7 @@ describe("the numbers on the screen", () => {
   it("set the median DP against random placement", () => {
     const { medianDp, medianRandomDp, highDpFrequentTypes, frequentTypes } = overview.dispersion;
     expect(one('[data-part="dispersion"] .corpus-finding').textContent).toBe(
-      `Types with ten or more occurrences: median DP ${medianDp!.toFixed(2)}, against ${medianRandomDp!.toFixed(2)} for random placement. `
-      + `DP is 0.5 or higher for ${highDpFrequentTypes} of the ${frequentTypes}.`);
+      `Types with ten or more occurrences: median DP ${medianDp!.toFixed(2)}, against ${medianRandomDp!.toFixed(2)} for random placement.`);
   });
 
   it("record how the analysis was built", () => {
@@ -357,9 +356,49 @@ describe("the lists of types", () => {
     const [numeric, single, , widespread] = notes();
     expect(numeric).toBe("In descending order of frequency. Possible sources: page numbers, table cells, references and numerals in running text. The first 8 are listed.");
     expect(single).toBe("None in this corpus.");
-    expect(widespread).toBe(`1,200 types, with DP. The first ${profile.widespreadTypes.items.length} are listed.`);
+    expect(widespread).toBe(`1,200 types, with DP and its random mean in parentheses. The first ${profile.widespreadTypes.items.length} are listed.`);
   });
 
+  it("describes the empty concentration list without claiming a count", async () => {
+    const profile = knownAnswers.profile;
+    ipc.queryCorpusProfile.mockResolvedValueOnce({
+      ...profile, frequentConcentratedTypes: {totalCount: 0, items: []},
+    });
+    screen.render(built);
+    await settle();
+    expect(notes()[2]).toBe("No types with at least 1,000 occurrences and DP above its random mean.");
+    expect(all(".corpus-concentration-table")).toHaveLength(0);
+  });
+
+  it("describes only the types shown rather than all frequent candidates", async () => {
+    const profile = knownAnswers.profile;
+    const items = Array.from({length: 24}, (_, i) => ({
+      token: `type${i}`, frequency: 1200, documentFrequency: 3, dispersion: .67, randomDp: .12,
+    }));
+    ipc.queryCorpusProfile.mockResolvedValueOnce({
+      ...profile, frequentConcentratedTypes: {totalCount: 216, items},
+    });
+    screen.render(built);
+    await settle();
+    expect(notes()[2]).toBe("The 24 types with the largest positive differences between DP and its random mean, among types with at least 1,000 occurrences.");
+    expect(all(".corpus-concentration-table tbody tr")).toHaveLength(24);
+  });
+
+  it("shows the approved concentration table with the random reference and opens Search", async () => {
+    const profile = knownAnswers.profile;
+    ipc.queryCorpusProfile.mockResolvedValueOnce({
+      ...profile, frequentConcentratedTypes: {totalCount: 1, items: [
+        {token: "example", frequency: 1200, documentFrequency: 3, dispersion: .67, randomDp: .12},
+      ]},
+    });
+    screen.render(built);
+    await settle();
+    expect(notes()[2]).toBe("The type with the largest positive difference between DP and its random mean, among types with at least 1,000 occurrences.");
+    expect(all(".corpus-concentration-table th").map(cell => cell.textContent)).toEqual(["Type", "Occurrences", "DP", "Random DP"]);
+    expect(all(".corpus-concentration-table td").map(cell => cell.textContent)).toEqual(["example", "1,200", "0.67", "0.12"]);
+    one(".corpus-concentration-table button").click();
+    expect(actions.search).toHaveBeenLastCalledWith("example");
+  });
   it("say nothing of it when all of them are listed", async () => {
     screen.render(built);
     await settle();

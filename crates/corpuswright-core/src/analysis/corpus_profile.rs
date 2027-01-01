@@ -6,8 +6,7 @@
 use super::build::AnalysisCorpus;
 use super::dispersion_reference::{DispersionReference, reference_for};
 use super::overview::{
-    FrequencySpectrumPoint, HIGH_DISPERSION_THRESHOLD, PLANE_LOUD_MIN_FREQUENCY,
-    document_frequency_threshold, numeric_only,
+    FrequencySpectrumPoint, PLANE_LOUD_MIN_FREQUENCY, document_frequency_threshold, numeric_only,
 };
 use super::overview_distribution::quantile;
 use super::vocabulary::{CorpusType, ranked_corpus_types};
@@ -39,7 +38,7 @@ pub struct CorpusProfile {
     pub numeric_only_types: ProfileTypeList,
     /// Types of one Unicode scalar that is not a digit.
     pub single_character_types: ProfileTypeList,
-    /// Types with 1,000 or more occurrences and DP of 0.5 or higher, highest DP first.
+    /// Types with at least 1,000 occurrences and DP above its random mean, by descending excess.
     pub frequent_concentrated_types: ProfileTypeList,
     /// Types in at least 90% of the documents.
     pub widespread_types: ProfileTypeList,
@@ -106,6 +105,7 @@ pub struct ProfileType {
     pub frequency: u64,
     pub document_frequency: usize,
     pub dispersion: f64,
+    pub random_dp: Option<f64>,
 }
 
 /// Computes the profile of the whole corpus.
@@ -120,15 +120,23 @@ pub fn query_corpus_profile(corpus: &AnalysisCorpus) -> CorpusProfile {
     let widespread_minimum =
         document_frequency_threshold(corpus.documents.len(), WIDESPREAD_DOCUMENT_SHARE);
 
-    // The stable sort keeps the frequency and token order among types with equal DP.
+    // Compare a type with its own reference, and keep the frequency and token
+    // order when the differences are identical.
+    let references = &corpus.dispersion_references;
+    let excess = |term: &CorpusType| {
+        reference_for(references, term.frequency)
+            .map(|reference| term.dispersion - reference.random_dispersion)
+    };
     let mut concentrated = types
         .iter()
-        .filter(|corpus_type| {
-            corpus_type.frequency >= PLANE_LOUD_MIN_FREQUENCY
-                && corpus_type.dispersion >= HIGH_DISPERSION_THRESHOLD
+        .filter(|term| term.frequency >= PLANE_LOUD_MIN_FREQUENCY)
+        .filter_map(|term| {
+            excess(term)
+                .filter(|value| *value > 0.0)
+                .map(|value| (term, value))
         })
         .collect::<Vec<_>>();
-    concentrated.sort_by(|left, right| right.dispersion.total_cmp(&left.dispersion));
+    concentrated.sort_by(|left, right| right.1.total_cmp(&left.1));
 
     CorpusProfile {
         document_lengths,
@@ -140,19 +148,26 @@ pub fn query_corpus_profile(corpus: &AnalysisCorpus) -> CorpusProfile {
                 .iter()
                 .filter(|corpus_type| numeric_only(&corpus_type.token)),
             EXTRACTION_LIST_LIMIT,
+            references,
         ),
         single_character_types: type_list(
             types
                 .iter()
                 .filter(|corpus_type| single_character_without_digit(&corpus_type.token)),
             EXTRACTION_LIST_LIMIT,
+            references,
         ),
-        frequent_concentrated_types: type_list(concentrated.into_iter(), DISPERSION_LIST_LIMIT),
+        frequent_concentrated_types: type_list(
+            concentrated.into_iter().map(|(term, _)| term),
+            DISPERSION_LIST_LIMIT,
+            references,
+        ),
         widespread_types: type_list(
             types
                 .iter()
                 .filter(|corpus_type| corpus_type.document_frequency >= widespread_minimum),
             DISPERSION_LIST_LIMIT,
+            references,
         ),
     }
 }
@@ -267,6 +282,7 @@ fn single_character_without_digit(token: &str) -> bool {
 fn type_list<'types>(
     matching: impl Iterator<Item = &'types CorpusType>,
     limit: usize,
+    references: &[DispersionReference],
 ) -> ProfileTypeList {
     let mut total_count = 0usize;
     let mut items = Vec::with_capacity(limit);
@@ -278,6 +294,8 @@ fn type_list<'types>(
                 frequency: corpus_type.frequency,
                 document_frequency: corpus_type.document_frequency,
                 dispersion: corpus_type.dispersion,
+                random_dp: reference_for(references, corpus_type.frequency)
+                    .map(|reference| reference.random_dispersion),
             });
         }
     }
