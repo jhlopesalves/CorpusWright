@@ -19,6 +19,7 @@ import { cancelNgrams, expandConcordanceContext, parseNgramsInput, queryNgramsFo
 import { AnalysisStates, type AnalysisScreenState, type AnalysisStateActions } from "../states";
 import type { Scope } from "../scope/choice";
 import type { Build } from "../words/lists";
+import { dpPair } from "../corpus/format";
 import { button, html, svg } from "../corpus/markup";
 import { picker, tabs } from "../fields";
 import { saveFigure, figureFile } from "../corpus/save-figure";
@@ -58,13 +59,13 @@ const INTERVAL = "A count or rate interval requires at least 20 texts; a ratio i
 const BOUNDARIES = "A sequence does not cross punctuation. Search crosses it. A lemma is the dictionary form of a word. A query matches forms linked to their most frequent annotated lemma. The Forms view lists the forms found; some occurrences may have another lemma.";
 const METHODS: Record<NgramsTab, string> = {
   frequency: INTERVAL + " Expected: the occurrences that a subcorpus would have if the phrase were spread evenly over the tokens. A ratio interval uses paired deletions for identical groups and separate deletions for groups with no texts in common. Overlapping groups that differ have no ratio interval.",
-  dispersion: "The marks give the places of occurrences in the corpus. The width is the number of tokens. DP compares each text's share of the occurrences with its share of the tokens.",
+  dispersion: "The marks give the places of occurrences in the corpus. The width is the number of tokens. DP compares each text's share of the occurrences with its share of the tokens. Rare sequences can have high DP under random placement alone. The mean under random placement is in parentheses.",
   time: INTERVAL + " Expected: the occurrences that a period would have if the phrase were spread evenly over the tokens. Grey bars: tokens of each period. With a rate, periods with fewer than 1,500 tokens are left out, and smoothing gives the mean of the period and its neighbours, weighted by tokens.",
   neighbours: "Next word includes the adjacent token, punctuation or a sentence boundary. Up to 5 counts lemmas (or forms without annotation) within five tokens in the same sentence. Stopwords are excluded and each neighbour counts once per occurrence of the phrase. A comparison orders neighbours by G², a measure of how the occurrence shares differ, without testing each neighbour. A neighbour must occur in at least two texts for a comparison, but not for a single phrase.",
   forms: "The sequences of words that each query finds.",
   concordance: "The lines are shown in pages, in corpus order or by the three words of the left or right context.",
   statistics: INTERVAL + " Expected, in a subcorpus: the occurrences that it would have if the phrase were spread evenly over the tokens. Ratio: the rate of the phrase divided by the rate of the first one. A ratio interval uses paired deletions for identical groups and separate deletions for groups with no texts in common. Overlapping groups that differ have no ratio interval. MI is the binary logarithm of observed over expected; logDice is 14 plus the binary logarithm of the Dice coefficient. Both are given for two words side by side, and their expected number assumes that they are independent.",
-  sequences: "Consecutive words of one text. A sequence does not cross punctuation or the end of a paragraph. DP is Gries's deviation of proportions, not normalised: 0 is an even distribution over the texts, 1 is concentration.",
+  sequences: "Consecutive words of one text. A sequence does not cross punctuation or the end of a paragraph. DP is Gries's deviation of proportions, not normalised: 0 means occurrences follow the lengths of the texts; higher values indicate concentration. Rare sequences can have high DP under random placement alone. The mean under random placement is in parentheses.",
 };
 
 export interface NgramsState extends AnalysisScreenState {
@@ -427,11 +428,11 @@ class NgramsPage {
         this.#state.local || (this.#state.playground && this.#state.annotation==="loading") ? null : button("corpus-link", this.#state.playground ? "Try again" : "Annotate corpus", this.#actions.annotate))
       : q.noMatchingSubcorpus ? html("small", {}, "No subcorpus with this name")
       : q.invalidReason ? html("small", {}, q.invalidReason)
-      : `${number(q.stats.count)} ${q.stats.count === 1 ? "occurrence" : "occurrences"}${summary.queries.length > 2 ? "" : ` in ${number(q.stats.texts)} of ${number(q.stats.baseTexts)} texts`}`)));
+      : `${number(q.stats.count)} ${q.stats.count === 1 ? "occurrence" : "occurrences"}${summary.queries.length > 2 ? "" : ` in ${number(q.stats.texts)} of ${number(q.stats.baseTexts)} texts${q.stats.contributingTexts===q.stats.baseTexts?"":` (${number(q.stats.contributingTexts)} with tokens)`}`}`)));
     if (summary.omittedQueries) this.#legend.append(html("small", {}, `${number(summary.omittedQueries)} further ${summary.omittedQueries === 1 ? "query" : "queries"} not counted.`));
     if (summary.queries.length === 1 && !summary.queries[0].requiresAnnotation) {
       const q = summary.queries[0].stats;
-      this.#legend.append(html("small", {}, [plural(q.baseTokens, "token"), rateText(q.ratePerMillion, this.#settings.per), q.dp === null ? "" : `DP ${q.dp.toFixed(2)}`].filter(Boolean).join(", ")));
+      this.#legend.append(html("small", {}, [plural(q.baseTokens, "token"), rateText(q.ratePerMillion, this.#settings.per), q.dp === null ? "" : `DP ${dpPair(q.dp, q.randomDp)}`].filter(Boolean).join(", ")));
     }
   }
   #redraw(): void {
@@ -450,7 +451,7 @@ class NgramsPage {
         break;
       }
       case "dispersion": if (this.#data && "series" in this.#data) { drawing=dispersion(summary,this.#data,width); caption="Each mark gives a place in the corpus."; } break;
-      case "time": if(this.#data && "periodYears" in this.#data) { const { per, smoothing } = this.#settings; drawing=time(summary,this.#data,width,smoothing,per); caption=`${per === "none" ? "Occurrences, with 95% intervals, by date of the texts. Broken line: occurrences expected from the tokens of each period." : `Occurrences ${rateName(per)} tokens${smoothing ? "" : ", with 95% intervals"}, by date of the texts.`} Grey: tokens of each period.${this.#data.undatedTexts ? ` ${plural(this.#data.undatedTexts, "text")} without a year.` : ""}`; } break;
+      case "time": if(this.#data && "periodYears" in this.#data) { const { per, smoothing } = this.#settings; drawing=time(summary,this.#data,width,smoothing,per); caption=`${per === "none" ? "Occurrences, with 95% intervals, by date of the texts. Broken line: occurrences expected from the tokens of each period." : `Occurrences ${rateName(per)} tokens${smoothing ? "" : ", with 95% intervals"}, by date of the texts.`} Grey: tokens of each period. Intervals use texts with tokens.${this.#data.undatedTexts ? ` ${plural(this.#data.undatedTexts, "text")} without a year.` : ""}`; } break;
     }
     if (!drawing) return;
     this.#drawing = drawing;
@@ -483,7 +484,7 @@ class NgramsPage {
     const pair = queries.some(q=>q.pair);
     const per=this.#settings.per;
     const base=per==="none"?0:Number(per)/1e6;
-    const columns=["Phrase","Occurrences","95% interval",...(per==="none"?[]:[rateName(per).replace("per","Per"),"95% interval"]),"Texts","Share of texts","DP",
+    const columns=["Phrase","Occurrences","95% interval",...(per==="none"?[]:[rateName(per).replace("per","Per"),"95% interval"]),"Texts","Share of texts","DP (random mean)",
       ...(more?["Ratio to the first","95% interval"]:[]),...(pair?["Expected","MI","logDice"]:[])];
     this.#view.replaceChildren(this.#table(columns,queries.map((q,i)=>{
       const s=q.stats,t=q.ratioToFirst,p=q.pair;
@@ -491,7 +492,7 @@ class NgramsPage {
       const occurrences=(perMillion:number|null)=>perMillion===null?null:s.count*perMillion/s.ratePerMillion;
       const values=invalid?Array<string>(per==="none"?5:7).fill(""):[number(s.count),interval(occurrences(s.lowPerMillion),occurrences(s.highPerMillion),amount),
         ...(per==="none"?[]:[rate(s.ratePerMillion*base),interval(s.lowPerMillion,s.highPerMillion,v=>rate(v*base))]),
-        `${number(s.texts)} of ${number(s.baseTexts)}`,percent(s.baseTexts?s.texts/s.baseTexts:0),s.dp===null?"":decimal(s.dp)];
+        `${number(s.texts)} of ${number(s.baseTexts)}${s.contributingTexts===s.baseTexts?"":` (${number(s.contributingTexts)} with tokens)`}`,percent(s.baseTexts?s.texts/s.baseTexts:0),dpPair(s.dp,s.randomDp)];
       return [html("span",{style:`color:${colour(i)}`},q.text),...values,
         ...(more?[t?decimal(t.ratio):"",t?interval(t.low,t.high,decimal):""]:[]),...(pair?[p?decimal(p.expected):"",p?decimal(p.mi):"",p?decimal(p.logDice):""]:[])];
     })),html("h3",{class:"ngrams-heading"},`Occurrences by ${summary.multiCorpus?"corpus":"subcorpus"}`),
@@ -507,8 +508,8 @@ class NgramsPage {
   #sequences(data:NgramsSequenceResult):void {
     const per=this.#settings.per;
     const sortable=(key:NgramsSequenceSort,label:string)=>button("corpus-link",label,()=>{this.#settings.sequenceSort=key;this.#sequenceOffset=0;void this.#run();});
-    const table=this.#table(["Sequence",sortable("count","Occurrences"),sortable("texts","Texts"),sortable("dp","DP"),...data.groups.map((name,g)=>html("span",{class:"ngrams-group"},name,html("small",{},plural(data.groupTokens[g],"token"))))],
-      data.rows.map(r=>[button("corpus-link",r.text,()=>this.#set(r.text)),number(r.count),number(r.texts),r.dp===null?"":r.dp.toFixed(2),...r.groupCounts.map((count,g)=>per==="none"||!count?number(count):`${number(count)} (${rate(count/data.groupTokens[g]*Number(per))})`)]));
+    const table=this.#table(["Sequence",sortable("count","Occurrences"),sortable("texts","Texts"),sortable("dp","DP (random mean)"),...data.groups.map((name,g)=>html("span",{class:"ngrams-group"},name,html("small",{},plural(data.groupTokens[g],"token"))))],
+      data.rows.map(r=>[button("corpus-link",r.text,()=>this.#set(r.text)),number(r.count),number(r.texts),dpPair(r.dp,r.randomDp),...r.groupCounts.map((count,g)=>per==="none"||!count?number(count):`${number(count)} (${rate(count/data.groupTokens[g]*Number(per))})`)]));
     this.#view.replaceChildren(...(this.#state.group?[html("h3",{class:"ngrams-heading"},this.#state.primary??"")]:[]),table,html("p",{class:"ngrams-caption"},`${plural(data.totalSequences,"sequence")} in ${this.#settings.minimum} texts or more. ${data.groups.length?`Subcorpora: occurrences${per==="none"?"":`, and in brackets ${rateName(per)} tokens`}.`:""}`),
       this.#pager(data.offset,data.totalSequences,data.limit,offset=>{this.#sequenceOffset=offset;void this.#run();}));
   }

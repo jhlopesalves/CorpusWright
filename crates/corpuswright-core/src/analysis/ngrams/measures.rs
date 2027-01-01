@@ -51,6 +51,21 @@ pub fn rate_and_interval(
     {
         return no_interval;
     }
+    if counts
+        .iter()
+        .zip(&tokens)
+        .any(|(&count, &tokens)| tokens == 0 && count != 0)
+    {
+        return no_interval;
+    }
+    let (counts, tokens): (Vec<_>, Vec<_>) = counts
+        .into_iter()
+        .zip(tokens)
+        .filter(|&(_, t)| t > 0)
+        .unzip();
+    if tokens.len() < MIN_RATE_TEXTS {
+        return no_interval;
+    }
     let Some(rate) = jackknife_rate(&counts, &tokens) else {
         return no_interval;
     };
@@ -96,6 +111,12 @@ pub fn paired_ratio_and_interval(
     let (mut a, mut b, mut na, mut nb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut shared = 0;
     for (in_1, kd1, in_0, kd0, td) in docs {
+        if td == 0 {
+            if kd1 != 0 || kd0 != 0 {
+                return missing;
+            }
+            continue;
+        }
         if in_1 {
             a.push(kd1);
             na.push(td);
@@ -509,5 +530,54 @@ mod tests {
             ((3.5_f64 / 8.0) / (1.5_f64 / 8.0)).log2(),
             1e-12,
         );
+    }
+}
+
+#[cfg(test)]
+mod exposure_tests {
+    use super::*;
+    #[test]
+    fn zero_token_documents_do_not_enable_or_change_rate_intervals() {
+        for n in [19, 20] {
+            let original = (0..n).map(|i| (40 + i % 5, 100)).collect::<Vec<_>>();
+            let count = original.iter().map(|(c, _)| *c).sum();
+            let before = rate_and_interval(count, n * 100, n as usize, original.iter().copied());
+            let after = rate_and_interval(
+                count,
+                n * 100,
+                n as usize + 1,
+                original.iter().copied().chain([(0, 0)]),
+            );
+            assert_eq!(before, after);
+            assert_eq!(before.low_per_million.is_some(), n == 20);
+        }
+    }
+    #[test]
+    fn zero_token_documents_do_not_enable_or_change_ratio_intervals() {
+        for n in [49, 50] {
+            let docs = (0..n)
+                .map(|i| (true, 40 + i % 5, true, 60 - i % 5, 100))
+                .collect::<Vec<_>>();
+            let a = docs.iter().map(|r| r.1).sum();
+            let b = docs.iter().map(|r| r.3).sum();
+            let before =
+                paired_ratio_and_interval(a, n * 100, b, n * 100, docs.iter().copied()).unwrap();
+            for extra in [
+                (true, 0, true, 0, 0),
+                (true, 0, false, 0, 0),
+                (false, 0, true, 0, 0),
+            ] {
+                let after = paired_ratio_and_interval(
+                    a,
+                    n * 100,
+                    b,
+                    n * 100,
+                    docs.iter().copied().chain([extra]),
+                )
+                .unwrap();
+                assert_eq!(before, after);
+            }
+            assert_eq!(before.low.is_some(), n == 50);
+        }
     }
 }

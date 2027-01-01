@@ -54,12 +54,15 @@ pub struct NgramsRatePoint {
     pub count: u64,
     pub texts: usize,
     pub base_texts: usize,
+    /// Base texts with positive token exposure.
+    pub contributing_texts: usize,
     #[ts(type = "number")]
     pub base_tokens: u64,
     pub rate_per_million: f64,
     pub low_per_million: Option<f64>,
     pub high_per_million: Option<f64>,
     pub dp: Option<f64>,
+    pub random_dp: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -337,6 +340,7 @@ pub struct NgramsTimeBin {
     pub base_tokens: Vec<u64>,
     /// For each query, the texts of the period in its base, and those that contain it.
     pub base_texts: Vec<usize>,
+    pub contributing_texts: Vec<usize>,
     pub texts: Vec<usize>,
     /// The 95% interval of each count goes from the count divided by this factor to the count
     /// multiplied by it. It comes from the variation between the texts of the period, and is
@@ -392,6 +396,7 @@ fn compute_rate_point(
     let mut texts = 0usize;
     let mut base_tokens = 0u64;
     let mut base_texts = 0usize;
+    let mut contributing_texts = 0usize;
     let mut doc_entries: Vec<(u64, u64)> = Vec::new();
     let mut nonzero_docs: Vec<(u64, u64)> = Vec::new();
 
@@ -418,6 +423,7 @@ fn compute_rate_point(
             let t = doc.token_count as u64;
             base_tokens += t;
             base_texts += 1;
+            contributing_texts += usize::from(t > 0);
             total_count += c;
             doc_entries.push((c, t));
             if c > 0 {
@@ -427,6 +433,14 @@ fn compute_rate_point(
         }
     }
 
+    let random_dp = if total_count == 0 {
+        None
+    } else {
+        super::dispersion_reference::RandomDispersion::new(
+            doc_entries.iter().map(|&(_, tokens)| tokens),
+        )
+        .mean(total_count)
+    };
     let rate = rate_and_interval(
         total_count,
         base_tokens,
@@ -438,11 +452,13 @@ fn compute_rate_point(
         count: total_count,
         texts,
         base_texts,
+        contributing_texts,
         base_tokens,
         rate_per_million: rate.rate_per_million,
         low_per_million: rate.low_per_million,
         high_per_million: rate.high_per_million,
         dp,
+        random_dp,
     }
 }
 
@@ -464,7 +480,16 @@ pub fn query_ngrams_summary(
         let ratio_to_first = if q_idx > 0 {
             let h0 = &all_hits[0];
             let s0 = compute_rate_point(slices, h0, None);
-            let same_base = hits.iter().zip(h0).all(|(a, b)| a.base_docs == b.base_docs);
+            let same_base = slices
+                .iter()
+                .zip(hits.iter().zip(h0))
+                .all(|(slice, (a, b))| {
+                    slice
+                        .docs
+                        .iter()
+                        .filter(|d| d.token_count > 0)
+                        .all(|d| a.base_docs[d.store_index] == b.base_docs[d.store_index])
+                });
             let mut iter_docs = Vec::new();
             for (slice, (hi, h_zero)) in slices.iter().zip(hits.iter().zip(h0.iter())) {
                 let mut map_i: HashMap<usize, u64> = hi.by_doc.iter().copied().collect();
@@ -1308,6 +1333,7 @@ pub fn query_ngrams_time(
             counts: vec![0; q_len],
             base_tokens: vec![0; q_len],
             base_texts: vec![0; q_len],
+            contributing_texts: vec![0; q_len],
             texts: vec![0; q_len],
             interval_factors: vec![None; q_len],
         })
@@ -1334,6 +1360,7 @@ pub fn query_ngrams_time(
             if all_hits[q_idx][0].base_docs[doc.store_index] {
                 bin.base_tokens[q_idx] += t;
                 bin.base_texts[q_idx] += 1;
+                bin.contributing_texts[q_idx] += usize::from(t > 0);
                 counts_by_text[bin_idx][q_idx].push((count, t));
             }
             bin.counts[q_idx] += count;

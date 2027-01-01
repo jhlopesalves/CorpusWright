@@ -45,6 +45,7 @@ pub struct NgramsSequenceRow {
     pub count: u64,
     pub texts: usize,
     pub dp: Option<f64>,
+    pub random_dp: Option<f64>,
     /// Occurrences in each group, in the order of the groups.
     #[ts(type = "number[]")]
     pub group_counts: Vec<u64>,
@@ -288,6 +289,13 @@ fn project_sequences(
         }
     }
 
+    let mut random = super::super::dispersion_reference::RandomDispersion::new(
+        slice
+            .docs
+            .iter()
+            .filter(|doc| allowed[doc.store_index])
+            .map(|doc| doc.token_count as u64),
+    );
     let rows = page
         .iter()
         .enumerate()
@@ -296,6 +304,7 @@ fn project_sequences(
             count: entry.count as u64,
             texts: entry.texts as usize,
             dp: Some(entry.dp),
+            random_dp: random.mean(entry.count as u64),
             group_counts: std::mem::take(&mut group_counts[idx]),
         })
         .collect();
