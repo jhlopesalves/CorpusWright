@@ -248,7 +248,6 @@ pub(in crate::analysis) fn compare(a: &Rate, b: &Rate) -> Option<Comparison> {
     })
 }
 
-/// Compare every part of speech that occurs in the two groups.
 /// Compare integer rates before rounding their difference.
 fn rate_difference(a: u64, b: u64, total_a: u64, total_b: u64) -> (f64, f64, Option<f64>) {
     let left = u128::from(a) * u128::from(total_b);
@@ -264,6 +263,7 @@ fn rate_difference(a: u64, b: u64, total_a: u64, total_b: u64) -> (f64, f64, Opt
     (expected, difference, ratio)
 }
 
+/// Compare every part of speech that occurs in the two groups.
 pub fn query_keyness_parts(
     corpus: &AnalysisCorpus,
     query: &KeynessPartsQuery,
