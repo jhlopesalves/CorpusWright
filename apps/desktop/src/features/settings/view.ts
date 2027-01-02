@@ -45,7 +45,7 @@ export function citation(version: string) {
 }
 
 export function aboutPage(version: string) {
-  return `<div class="settings-about"><img src="${import.meta.env.BASE_URL}icoico.png" alt="" width="56" height="56"><div>
+  return `<div class="settings-about">${["light", "dark"].map(tone => `<img class="settings-mark-${tone}" src="${import.meta.env.BASE_URL}mark-${tone}.svg" alt="" width="56" height="56">`).join("")}<div>
     <p class="settings-about-name">CorpusWright</p><p class="settings-note">Version ${version}</p></div></div>
     <p>Software for quantitative corpus linguistics. Corpora are processed on this computer.</p>
     <p>Created and maintained by Jhonatan H. Lopes. MIT licence.</p>
