@@ -80,7 +80,8 @@ test("the text follows the rules of the site", () => {
 
 test("the section names of the earlier site still arrive", () => {
   const earlier = {
-    "quick-start.html": ["build-from-source"],
+    "quick-start.html": ["build-from-source", "source-build"],
+    "source-build.html": ["source-build"],
     "about.html": ["what-it-is", "origin", "maintainer", "citation", "status"],
     "concepts/overview.html": [
       "how-to-read-this-section", "how-the-workbench-treats-your-text", "tokens-and-types-why-the-definition-comes-first",
@@ -119,16 +120,19 @@ test("the published folder is what these pages build", () => {
 test("Methods distinguishes sample-length control and the independent-placement bound",()=>{
   const methods=readFileSync(new URL("pages/methods.html",import.meta.url),"utf8");
   assert.match(methods,/type-token ratio[\s\S]*?tends to fall as a text grows/);
-  assert.match(methods,/Every sequence has the same length[\s\S]*?overlap[\s\S]*?precision/);
-  assert.match(methods,/upper bound[\s\S]*?shortest text can contain every occurrence/);
+  assert.match(methods,/Equal-length windows reduce the dependence on text length[\s\S]*?windows of 100 tokens share 99 tokens[\s\S]*?dependent/);
+  assert.match(methods,/upper bound[\s\S]*?all occurrences can fit in a shortest text/);
   assert.match(methods,/independent placement with replacement/);
 });
 
 test("each citation of Methods leads to its own entry, and each entry is cited", () => {
   const html = pages.get("concepts/overview.html");
-  const [body, references] = html.split('<section id="references">');
-  const entries = [...references.split("<h3>General works</h3>")[0].matchAll(/<li id="(ref-[a-z]+-\d{4})">/g)].map((match) => match[1]);
-  const cited = [...body.matchAll(/href="#(ref-[a-z]+-(\d{4}))">([^<]+)<\/a>/g)];
+  const [body, after] = html.split('<section id="references">');
+  const references = after.slice(0, after.indexOf("</section>"));
+  const entries = [...references.matchAll(/<li id="(ref-[a-z-]+-\d{4})">/g)].map((match) => match[1]);
+  assert.equal(entries.length, references.match(/<li\b/g).length, "Every entry needs a name");
+  const cited = [...body.matchAll(/href="#(ref-[a-z-]+-(\d{4}))">([^<]+)<\/a>/g)];
+  assert.equal(cited.length, body.match(/href="#ref-/g).length, "Every citation needs the form of these names");
   assert.ok(entries.length > 20, "The entries of the references need a name");
   for (const [, , year, words] of cited) assert.ok(words.includes(year), `${words} does not lead to a work of ${year}`);
   assert.deepEqual([...new Set(cited.map((match) => match[1]))].sort(), [...entries].sort());
@@ -162,7 +166,7 @@ test("validation measurements are read from their benchmark records", () => {
 test("the generated phrase examples retain all six fields", () => {
   const html=pages.get("concepts/overview.html");
   for (const [phrase,frequency] of [["look at","9,498"],["look after","1,715"],["look for","23,178"]]) {
-    const row=html.match(new RegExp(`<tr><td><em>${phrase}</em></td>(.*?)</tr>`))?.[1];
+    const row=html.match(new RegExp(`<tr><th scope="row"><em>${phrase}</em></th>(.*?)</tr>`))?.[1];
     assert.ok(row, phrase);
     const cells=[...row.matchAll(/<td>(.*?)<\/td>/g)].map(match=>match[1]);
     assert.equal(cells.length,5,phrase);

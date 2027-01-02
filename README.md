@@ -106,9 +106,9 @@ Two groups of texts compared by their words and by their parts of speech. The co
   <img src="docs/assets/pictures/keyness-parts-light.webp" width="100%" alt="Fiction against Non-fiction books by part of speech. Fiction has 18,870 pronouns and 12,186 verbs above the number expected, and 14,441 nouns below it. Beside the bars, the ratio of the rates and the pronouns of every text.">
 </picture>
 
-### Planned
+### Export
 
-**Export.** Frequency lists, collocates and concordance lines, with the record of the analysis.
+Results from Corpus, Words, Search, N-grams and Keyness, as a Word document with a short explanatory note, or as an Excel workbook or CSV data with a record of the analysis and its settings.
 
 ## Measures
 

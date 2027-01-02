@@ -11,28 +11,26 @@
       "source": "guide.html",
       "output": "quick-start.html",
       "navigation": "Guide",
-      "heading": "Guide",
-      "title": "Guide: CorpusWright",
-      "description": "Projects, corpus preparation, analysis and searches.",
+      "heading": "Quickstart",
+      "title": "Quickstart: CorpusWright",
+      "description": "An introduction to corpus preparation, analysis and interpretation in CorpusWright.",
       "contents": [
         [
-          "Projects",
+          "Projects and preparation",
           [
+            "corpora-and-projects",
             "new-project",
-            "file-formats"
-          ]
-        ],
-        [
-          "Prepare",
-          [
+            "file-formats",
+            "files",
             "texts",
             "repeated-passages",
             "cleaning-rules",
+            "speakers",
             "analysis"
           ]
         ],
         [
-          "Corpus, Words, Search, N-grams and Keyness",
+          "Exploring a corpus",
           [
             "corpus-profile",
             "frequency-list",
@@ -40,37 +38,46 @@
             "collocates",
             "dispersion-by-text",
             "phrases",
-            "recurrent-sequences",
+            "recurrent-sequences"
+          ]
+        ],
+        [
+          "Comparing groups",
+          [
             "key-words",
             "key-parts-of-speech"
           ]
         ],
         [
-          "Files",
+          "Saving and settings",
           [
-            "cleaned-corpus"
-          ]
-        ],
-        [
-          "Application",
-          [
+            "portable-project",
+            "export",
+            "cleaned-corpus",
             "settings",
-            "source-build"
+            "installation"
           ]
         ]
       ],
-      "labels": {
-        "concordance": "Concordance",
-        "collocates": "Collocates",
-        "dispersion-by-text": "Dispersion by text",
-        "phrases": "Phrases",
-        "recurrent-sequences": "Recurrent sequences",
-        "key-words": "Key words",
-        "key-parts-of-speech": "Key parts of speech"
-      },
       "formerNames": {
-        "build-from-source": "source-build"
+        "source-build": "installation",
+        "build-from-source": "installation"
       }
+    },
+    {
+      "source": "build.html",
+      "output": "source-build.html",
+      "heading": "Source build",
+      "title": "Source build: CorpusWright",
+      "description": "Prerequisites and commands for building the desktop application.",
+      "contents": [
+        [
+          "Installation",
+          [
+            "source-build"
+          ]
+        ]
+      ]
     },
     {
       "source": "methods.html",
@@ -78,52 +85,60 @@
       "navigation": "Methods",
       "heading": "Methods and measures",
       "title": "Methods and measures: CorpusWright",
-      "description": "Definition, calculation and limits of each measure in CorpusWright.",
+      "description": "Definitions, calculations and limits of the measures in CorpusWright.",
       "contents": [
         [
-          "Foundations",
+          "Scope, corpus and units",
           [
             "scope",
+            "corpus-design",
             "text-processing",
             "tokens-and-types"
           ]
         ],
         [
-          "Counts and distribution",
+          "Frequency and distribution",
           [
             "frequency",
             "dispersion",
+            "distribution"
+          ]
+        ],
+        [
+          "Corpus profile and vocabulary",
+          [
             "concentration",
+            "lexical-diversity",
+            "frequency-spectrum",
+            "rank-frequency",
+            "vocabulary-growth",
+            "entropy",
+            "interpretation"
+          ]
+        ],
+        [
+          "Association and sequences",
+          [
             "collocation",
+            "n-grams"
+          ]
+        ],
+        [
+          "Comparison and uncertainty",
+          [
             "intervals",
-            "n-grams",
             "keyness",
             "keyness-parts"
           ]
         ],
         [
-          "Vocabulary",
+          "Reproducibility and references",
           [
-            "lexical-diversity",
-            "frequency-spectrum",
-            "rank-frequency",
-            "vocabulary-growth",
-            "entropy"
-          ]
-        ],
-        [
-          "Design and interpretation",
-          [
-            "corpus-design",
-            "interpretation",
             "reproducibility",
             "references"
           ]
         ]
       ],
-      "labels": {
-        "interpretation": "Interpretation of the profile"
-      },
       "formerNames": {
         "how-to-read-this-section": "scope",
         "how-the-workbench-treats-your-text": "text-processing",
@@ -152,15 +167,31 @@
       "description": "Measured errors, uncertainty and limits of corpus preparation and analysis.",
       "contents": [
         [
-          "Evidence",
+          "Findings and limits",
           [
-            "validation-principle",
+            "validation-findings",
+            "validation-principle"
+          ]
+        ],
+        [
+          "Preparation and annotation",
+          [
             "validation-corpus",
             "validation-files",
             "validation-tokens",
-            "validation-annotation",
+            "validation-annotation"
+          ]
+        ],
+        [
+          "Counts and association",
+          [
             "validation-collocates",
-            "validation-ngrams",
+            "validation-ngrams"
+          ]
+        ],
+        [
+          "Statistical estimates and marks",
+          [
             "validation-key",
             "validation-parts"
           ]
@@ -202,7 +233,7 @@
     "method.html": "concepts/overview.html",
     "method-and-measures.html": "concepts/overview.html",
     "roadmap.html": "index.html",
-    "technical-docs.html": "quick-start.html#source-build"
+    "technical-docs.html": "source-build.html"
   },
   "packages": [
     {

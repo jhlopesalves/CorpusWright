@@ -32,12 +32,21 @@ function bounds(path, interval) {
   return metric(path, "percent") + ` <span class="validation-interval">[${metric([...interval, 0], "percent")}, ${metric([...interval, 1], "percent")}]</span>`;
 }
 let captionSequence = 0;
+/** A stacked table shows each row as a block on a narrow screen, with the headings beside the cells. */
+function stacked(html, headings) {
+  return html.replace('class="validation-table-wrap"', 'class="validation-table-wrap validation-summary-wrap"')
+    .replace('class="validation-table"', 'class="validation-table validation-summary"')
+    .replace(/<tr><th scope="row">.*?<\/tr>/g, (row) => {
+      let column = 0;
+      return row.replaceAll("<td>", () => `<td data-label="${escape(headings[++column])}">`);
+    });
+}
 function table(caption, headings, rows) {
   const head = headings.map((s) => `<th scope="col">${escape(s)}</th>`).join("");
   const id = "validation-caption-" + (++captionSequence);
   return `<div class="validation-table-wrap"><p class="validation-caption" id="${id}">${escape(caption)}</p><div class="scroll"><table class="validation-table" aria-labelledby="${id}"><thead><tr>${head}</tr></thead><tbody>${rows.map(([label, ...cells]) => `<tr><th scope="row">${escape(label)}</th>${cells.map((s) => `<td>${s}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
 }
-const labels = { all: "All", en: "English", fr: "French", pt: "Portuguese", "british-english": "British English", carolina: "Carolina", machado: "Machado de Assis", amalgum: "AMALGUM", oanc: "OANC", "us-presidents": "US Presidents", brown: "Brown" };
+const labels = { all: "All", en: "English", fr: "French", pt: "Portuguese", "british-english": "British English", carolina: "Carolina", machado: "Machado de Assis", amalgum: "AMALGUM", oanc: "OANC", "us-presidents": "US presidents", brown: "Brown" };
 const result = (area) => lookup(ref(area));
 
 
@@ -144,7 +153,10 @@ function collocates() {
 }
 function collocateStability() {
   const corpus=result("M2-attracted-exact-share").corpora;
-  return table("Stability and concentration of G² collocates in resampled texts",["Corpus and query","Original list size","Median overlap","Tenth-percentile overlap","Mean share in the largest text"],Object.entries(corpus).filter(([,r])=>r.queries).map(([key,r])=>{
+  const order=Object.keys(result("M2").corpora); // the order of the table before this one
+  assert.ok(Object.keys(corpus).every((key)=>order.includes(key)), "Every corpus needs a place in the order");
+  return table("Stability and concentration of G² collocates in resampled texts",["Corpus and query","Original list","Median overlap","Tenth-percentile overlap","Mean share in the largest text"],order.filter((key)=>corpus[key]?.queries).map((key)=>{
+    const r=corpus[key];
     const i=r.queries.reduce((best,q,j)=>{
       if (q.stability.g2.worst_tenth === null) return best;
       if (best === -1) return j;
@@ -158,17 +170,20 @@ function collocateStability() {
 }
 function partsMarkingRecheck() {
   const corpus=result("K9-marking-audit");
-  return table("Historical marking rule in the extended development comparisons",
-    ["Corpus and group size","Comparisons","Comparisons with a mark","Share and 95% Wilson interval","Coverage of defined intervals","Criteria"],
+  return table("The earlier marking rule in 3,000 random comparisons per design",
+    ["Corpus and texts","With a false mark","Share and 95% interval","Coverage","Criteria"],
     Object.entries(corpus).flatMap(([name,data])=>data.cells.flatMap((cell,i)=>{
       if(cell.size<20)return [];
       const p=ref("K9-marking-audit",name,"cells",i);
+      assert.equal(cell.draws,3000,"The caption gives the number of comparisons");
       return [[`${labels[name]}: ${cell.size} against ${cell.unequal?"the rest":cell.size}`,
-        metric([...p,"draws"]),metric([...p,"historical_false_families"]),
+        metric([...p,"historical_false_families"]),
         metric([...p,"historical_family_error"],"percent2")+" ["+metric([...p,"historical_wilson",0],"percent2")+", "+metric([...p,"historical_wilson",1],"percent2")+"]",
         metric([...p,"coverage"],"percent2"),cell.criterion_pass?"Met":"Not met"]];
     })));
 }
+const extendedDesigns = Object.values(result("K9-marking-audit")).flatMap((data) => data.cells.filter((cell) => cell.size >= 20));
+const unmetDesigns = extendedDesigns.filter((cell) => !cell.criterion_pass).length;
 const ngramRevision = "part-c/ngram-interval-revision.json";
 function ngramLimits() {
   return table("Minimum number of texts for intervals", ["Measure", "Texts"], [
@@ -324,7 +339,7 @@ const partsShare = (corpus, i) => metric(ref("K9","null",corpus,"cells",i,"famil
 function partsMarks() {
   const sizes=[...new Set(partsStudy.flatMap(([,r])=>r.cells.map(c=>c.size)))];
   const designs=[[false,"equal groups"],[true,"against the rest"]];
-  return table("Comparisons with at least one false key part of speech under the former rule",["Texts in the smaller group",...designs.flatMap(([,name])=>partsStudy.map(([corpus])=>labels[corpus]+", "+name))],sizes.map(size=>
+  return table("Comparisons with at least one false key part of speech under the earlier marking rule",["Texts in the smaller group",...designs.flatMap(([,name])=>partsStudy.map(([corpus])=>labels[corpus]+", "+name))],sizes.map(size=>
     [String(size),...designs.flatMap(([unequal])=>partsStudy.map(([corpus,r])=>{
       const i=r.cells.findIndex(c=>c.size===size&&c.unequal===unequal);
       return i<0?"Not measured":partsShare(corpus,i);
@@ -336,21 +351,25 @@ function partsRange(unequal, smallest, largest) {
   return partsShare(ordered[0].corpus,ordered[0].i)+" to "+partsShare(ordered.at(-1).corpus,ordered.at(-1).i);
 }
 function summary() {
-  return table("Selected measurements and limits",["Area","Measurement","Limit"],[
-    ["Corpus",metric(["part-c/M1-entropy-recheck.json","result","synthetic","checks"])+" exact checks; "+metric(["part-c/M1-entropy-recheck.json","result","synthetic","failures"])+" disagreements","Invented texts"],
-    ["OCR",metric(ref("T1","held_out","groups","all","words_right","estimate"),"percent")+" of the words recovered on "+metric(ref("T1","held_out","groups","all","pages"))+" reserved pages, with a word error rate of "+metric(ref("T1","held_out","groups","all","ordered_wer","estimate"),"percent")+"; "+metric(ref("T1","held_out","groups","all","empty_pages","length"))+" pages returned no text","A page can lose its text without a warning."],
-    ["Parts of speech",annotationSummary("Same boundaries","pos_same_boundary")+"<br>"+annotationSummary("All reference words","pos_end_to_end"),"Texts similar to those used for training."],
-    ["N-grams","Interval of a rate from "+metric([ngramRevision,"minimum_rate_texts"])+" texts, and of a ratio from "+metric([ngramRevision,"minimum_ratio_texts"])+" texts in each group","No interval below these sizes."],
-    ["Key words","A false mark in "+measuredRange(permittedCells(),["null","family_rate"])+" of the random comparisons<br>"+measuredRange(permittedCells(),["power","all","recovery",0])+" of the words made four times as frequent marked",keyLimit()],
-    ["Key parts of speech","Under the former rule, a false mark in "+partsRange(false,5,40)+" of the random comparisons with equal groups of 5 to 40 texts, and in "+partsRange(true,2,2)+" with two texts against the rest","Marks are withheld pending further validation."]
-  ]);
+  const headings=["Area","Measurement","Limit"];
+  const rows=[
+    ["Corpus","validation-corpus",metric(["part-c/M1-entropy-recheck.json","result","synthetic","checks"])+" exact checks; "+metric(["part-c/M1-entropy-recheck.json","result","synthetic","failures"])+" disagreements","Invented texts"],
+    ["OCR","validation-files",metric(ref("T1","held_out","groups","all","words_right","estimate"),"percent")+" of the words recovered on "+metric(ref("T1","held_out","groups","all","pages"))+" reserved pages, with a word error rate of "+metric(ref("T1","held_out","groups","all","ordered_wer","estimate"),"percent")+"; "+metric(ref("T1","held_out","groups","all","empty_pages","length"))+" pages returned no text","A page can lose its text without a warning."],
+    ["Parts of speech (annotation)","validation-annotation",annotationSummary("Same boundaries","pos_same_boundary")+"<br>"+annotationSummary("All reference words","pos_end_to_end"),"Test partitions of the three training treebanks; agreement does not extend automatically to other texts."],
+    ["N-grams","validation-ngrams","Interval of a rate from "+metric([ngramRevision,"minimum_rate_texts"])+" texts, and of a ratio from "+metric([ngramRevision,"minimum_ratio_texts"])+" texts in each group","No interval below these sizes."],
+    ["Key words","validation-key","A false mark in "+measuredRange(permittedCells(),["null","family_rate"])+" of the random comparisons<br>"+measuredRange(permittedCells(),["power","all","recovery",0])+" of the words made four times as frequent marked",keyLimit()],
+    ["Key parts of speech","validation-parts","Under the earlier marking rule, a false mark in "+partsRange(false,5,40)+" of the random comparisons with equal groups of 5 to 40 texts, and in "+partsRange(true,2,2)+" with two texts against the rest","Marks are withheld pending further validation. Of the "+extendedDesigns.length+" designs with at least 20 texts in each group, "+unmetDesigns+" did not meet the criteria."]
+  ];
+  let html=stacked(table("Selected measurements and limits",headings,rows.map(([area,,...cells])=>[area,...cells])),headings);
+  for(const [area,section] of rows)html=html.replace(`<th scope="row">${area}</th>`,`<th scope="row"><a href="#${section}">${area}</a></th>`);
+  return html;
 }
 
 export function validationFacts() {
   captionSequence = 0;
   const facts={
     "validation summary":summary(),"validation key decisions":keyDecisions(),"validation key first decisions":firstDecisions(),"validation key ratios":ratioCells(),"validation key limit":keyLimit(),"validation key permitted null":measuredRange(permittedCells(),["null","family_rate"]),"validation key permitted power":measuredRange(permittedCells(),["power","all","recovery",0]),"validation key permitted rare":measuredRange(permittedCells(),["power","20-49","recovery",0]),"validation key permitted recovery":permittedRecovery(),"validation key fresh":keyCells("fresh"),"validation key second":keyCells("second-look"),"validation key confirmation":confirmationCells(),"validation key real":keyReal(),"validation key real total":metric([confirmationStudy,"totals","real_comparisons"]),"validation key real available":metric([confirmationStudy,"totals","real_available"]),"validation key real marked":metric([confirmationStudy,"totals","real_with_marks"]),"validation key real marks":metric([confirmationStudy,"totals","real_marks"]),"validation key former withheld":metric([sealed,"totals","former_withheld"]),
-    "validation preparation":preparation(),"validation speaker threshold":speakerThreshold(),"validation minimum turns":metric([preparationRecheck,"result","minimum_turns"]),"validation exact":exactMeasures(),"validation ocr":ocr(),"validation extraction":files(),"validation html":htmlSettings(),"validation tokens":tokens(),"validation hyphens":hyphens(),"validation pos":annotations(),"validation pos full":annotationsFull(),"validation words without lemma":metric([lemmaRecheck,"treebanks","UD_Portuguese-PUD","reference_words_without_lemma"]),"validation contractions":contractions(),"validation lemmas":lemmas(),"validation parts marks":partsMarks(),"validation parts marking recheck":partsMarkingRecheck(),"validation parts equal":partsRange(false,5,40),"validation parts rest":partsRange(true,5,40),"validation parts two":partsRange(true,2,2),"validation parts three":partsRange(true,3,3),"validation lemmas lowest":lemmaExtreme(-1),"validation lemmas highest":lemmaExtreme(1),"validation lemmas machado":lemmaShare("machado"),"validation lemmas carolina":lemmaShare("carolina"),"validation collocate machine":collocateShare("amalgum","machine"),"validation collocates":collocates(),"validation collocate stability":collocateStability(),"validation ngram limits":ngramLimits(),"validation ngrams":ngrams(),"validation prediction":prediction(),"validation min rate":metric([ngramRevision,"minimum_rate_texts"]),"validation min ratio":metric([ngramRevision,"minimum_ratio_texts"]),"validation ngram carolina ten":ngramExample("carolina",10),"validation ngram machado ten":ngramExample("machado",10),"validation ngram ratio thirty":ngramRatioExample(),
+    "validation preparation":preparation(),"validation speaker threshold":speakerThreshold(),"validation minimum turns":metric([preparationRecheck,"result","minimum_turns"]),"validation exact":exactMeasures(),"validation ocr":ocr(),"validation extraction":files(),"validation html":htmlSettings(),"validation tokens":tokens(),"validation hyphens":hyphens(),"validation pos":annotations(),"validation pos full":annotationsFull(),"validation words without lemma":metric([lemmaRecheck,"treebanks","UD_Portuguese-PUD","reference_words_without_lemma"]),"validation contractions":contractions(),"validation lemmas":lemmas(),"validation parts marks":partsMarks(),"validation parts marking recheck":partsMarkingRecheck(),"validation parts equal":partsRange(false,5,40),"validation parts rest":partsRange(true,5,40),"validation parts two":partsRange(true,2,2),"validation parts equal twenty":partsRange(false,20,40),"validation parts rest twenty":partsRange(true,20,40),"validation parts extended":String(extendedDesigns.length),"validation parts unmet":String(unmetDesigns),"validation parts three":partsRange(true,3,3),"validation lemmas lowest":lemmaExtreme(-1),"validation lemmas highest":lemmaExtreme(1),"validation lemmas machado":lemmaShare("machado"),"validation lemmas carolina":lemmaShare("carolina"),"validation collocate machine":collocateShare("amalgum","machine"),"validation collocates":collocates(),"validation collocate stability":collocateStability(),"validation ngram limits":ngramLimits(),"validation ngrams":ngrams(),"validation prediction":prediction(),"validation min rate":metric([ngramRevision,"minimum_rate_texts"]),"validation min ratio":metric([ngramRevision,"minimum_ratio_texts"]),"validation ngram carolina ten":ngramExample("carolina",10),"validation ngram machado ten":ngramExample("machado",10),"validation ngram ratio thirty":ngramRatioExample(),
     "validation collocate checks":metric(ref("M2","exact","checks")),"validation collocate discrepancies":metric(ref("M2","exact","failures","length")),"validation ngram checks":metric(ref("M3","exact","checks")),"validation ngram discrepancies":metric(ref("M3","exact","failures","length")),
     "validation french false splits":metric(ref("U3","UD_French-Sequoia","des","false_split")),"validation french missed splits":metric(ref("U3","UD_French-Sequoia","des","missed_split"))
   };
