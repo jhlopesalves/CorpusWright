@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { serveCorpora } from "./staged-corpora.mjs";
 
 const [stage, output] = process.argv.slice(2).map(v => resolve(v));
 const { chromium, firefox, webkit } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
@@ -89,7 +90,7 @@ try {
     if(process.env.PLAYGROUND_BROWSER_ENGINE && process.env.PLAYGROUND_BROWSER_ENGINE!==engine)continue;
     const browser = await type.launch({headless:true,...(engine==="chromium"&&process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
     try {
-      const context = await browser.newContext({viewport:{width:1440,height:900}, acceptDownloads:true});
+      const context = await serveCorpora(await browser.newContext({viewport:{width:1440,height:900}, acceptDownloads:true}),stage);
       const page = await context.newPage();
       const errors = [];
       const requests = [];
@@ -389,7 +390,7 @@ try {
       await context.close();
       const fixture=corpora[0];
       if(process.env.PLAYGROUND_BENCHMARK!=="1") {
-        const noStorage=await browser.newContext();
+        const noStorage=await serveCorpora(await browser.newContext(),stage);
         await noStorage.addInitScript(()=>Object.defineProperty(window,"indexedDB",{get(){throw Error("Storage blocked");}}));
         const storagePage=await noStorage.newPage();
         await landing(storagePage);
@@ -459,7 +460,7 @@ try {
         await noStorage.close();
         const extra=corpora.find(c=>c.id==="fixture-en-extra");
         if(extra) {
-          const groupContext=await browser.newContext();
+          const groupContext=await serveCorpora(await browser.newContext(),stage);
           const groupPage=await groupContext.newPage();
           await landing(groupPage);await enter(groupPage,fixture);
           const gf=frame(groupPage);
@@ -477,7 +478,7 @@ try {
           // A cancelled transfer leaves the original corpus and its query open.
           await groupPage.route("**/"+extra.package.file, async route=>{
             await new Promise(resolve=>setTimeout(resolve,1500));
-            await route.continue().catch(()=>{});
+            await route.fallback().catch(()=>{});
           });
           await choose("en");
           await gf.locator("#playground-cover").getByRole("button",{name:"Cancel",exact:true}).click();
@@ -527,7 +528,7 @@ try {
           assert.equal(await gf.getByRole("row",{name:/All corpora/}).count(),0);
           await groupContext.close();
           // A missing lemma map must not yield partial group counts.
-          const missingContext=await browser.newContext();
+          const missingContext=await serveCorpora(await browser.newContext(),stage);
           const missingPage=await missingContext.newPage();
           await missingPage.route("**/"+extra.analysis.lemmas.file, route=>route.fulfill({body:"corrupt"}));
           await landing(missingPage);await enter(missingPage,fixture);
@@ -549,7 +550,7 @@ try {
           assert.equal(await again.count(),0);
           await missingContext.close();
         }
-        const cached=await browser.newContext();
+        const cached=await serveCorpora(await browser.newContext(),stage);
         const first=await cached.newPage(), second=await cached.newPage();
         await Promise.all([landing(first),landing(second)]);
         await Promise.all([enter(first,fixture),enter(second,fixture)]);
@@ -573,7 +574,7 @@ try {
         assert.ok(repaired,"A corrupted cache was not replaced");
         await cached.close();
 
-        const keyboardContext=await browser.newContext();
+        const keyboardContext=await serveCorpora(await browser.newContext(),stage);
         const keyboardPage=await keyboardContext.newPage();
         await landing(keyboardPage);
         async function tabTo(test) {

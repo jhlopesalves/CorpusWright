@@ -14,6 +14,7 @@ import { createServer } from "node:http";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { serveCorpora } from "./staged-corpora.mjs";
 
 const [stage, output] = process.argv.slice(2, 4).map((folder) => resolve(folder));
 const names = process.argv.slice(4);
@@ -78,6 +79,7 @@ const server = createServer(async (request, response) => {
 async function take(browser, root, name) {
   const { address, size: [width, height], complete, also, steps, end, bar, room = 120 } = PICTURES[name];
   const context = await browser.newContext({ viewport: { width, height: height + room }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  await serveCorpora(context, stage);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
