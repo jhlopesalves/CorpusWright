@@ -51,3 +51,19 @@ it("keeps strong effects and distinguishes withheld decisions at both size bound
    expect(doc.noteDetails).toContain("Marks are unavailable pending validation.");
  }
 });
+
+
+it("rounds near-equal ratios and intervals in Word, preserving exact data",async()=>{
+ const ratio=1.0006382882463154,low=0.9993617117536846,high=1.000849284312;
+ const near={...result,rows:[{...result.rows[0],difference:0.1,ratio,low,high},
+  {...result.rows[0],difference:-0.1,ratio:1/ratio,low:1/high,high:1/low}]};
+ for(const view of ["differences","table"] as const){
+  const source=partsExport(comparison,near,view,"none",1);
+  const doc=await source.read({...options,kind:"doc",format:"docx"},signal);
+  expect(doc.rows.map(row=>row.slice(-4,-2))).toEqual([["1.0006","0.9994 to 1.0008"],["1.0006","0.9994 to 1.0008"]]);
+  for(const format of ["xlsx","csv"] as const){
+   const data=await source.read({...options,format},signal);
+   expect(data.rows.map(row=>row.slice(8,11))).toEqual([[ratio,low,high],[1/ratio,1/high,1/low]]);
+  }
+ }
+});

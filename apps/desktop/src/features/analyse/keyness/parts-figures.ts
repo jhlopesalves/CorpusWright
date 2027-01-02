@@ -1,6 +1,6 @@
 /** The figures of Key parts of speech. */
 import { decadeTicks, evenTicks, text } from "../corpus/axes";
-import { whole } from "../corpus/format";
+import { nearUnitRatio, whole } from "../corpus/format";
 import { svg } from "../corpus/markup";
 import { textMark } from "../marks";
 import { partOfSpeech } from "../words/names";
@@ -11,7 +11,7 @@ import type { KeynessPartsRow } from "../../../generated/KeynessPartsRow";
 export type Side = "a" | "b";
 export const sideOf = (row: KeynessPartsRow): Side => row.difference >= 0 ? "a" : "b";
 export const signed = (value: number): string => value === 0 ? "0" : `${value > 0 ? "+" : "−"}${Math.abs(value)<0.5?Math.abs(value).toPrecision(3):whole(Math.abs(value))}`;
-const digits = (value: number): string => value >= 100 ? whole(value) : value < 0.01 && value > 0 ? value.toPrecision(3) : value !== 1 && value.toFixed(2) === "1.00" ? String(value) : value >= 10 ? value.toFixed(1) : value.toFixed(2);
+const digits = (value: number): string => nearUnitRatio(value) ?? (value >= 100 ? whole(value) : value < 0.01 && value > 0 ? value.toPrecision(3) : value >= 10 ? value.toFixed(1) : value.toFixed(2));
 /** How many times more frequent the class is on its side. */
 export const timesOf = (row: KeynessPartsRow): string => row.ratio === null ? "only here" : digits(row.ratio >= 1 ? row.ratio : 1 / row.ratio);
 export const intervalOf = (row: KeynessPartsRow): string => row.low === null || row.high === null ? ""

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PartsPage } from "../../src/features/analyse/keyness/parts-page";
-import { differencePlot } from "../../src/features/analyse/keyness/parts-figures";
+import { differencePlot, intervalOf, timesOf } from "../../src/features/analyse/keyness/parts-figures";
 import { KeynessScreen, type KeynessScreenState } from "../../src/features/analyse/keyness/workspace";
 import { WHOLE_CORPUS } from "../../src/features/analyse/scope/choice";
 import type { AnnotationScreenState } from "../../src/features/analyse/annotation/control";
@@ -179,4 +179,21 @@ it("announces the replacement class and supports keyboard selection after the co
  plot().dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}));
  await settle();
  expect(page.chosen).toBe("PRON");
+});
+
+
+it("rounds near-equal part-of-speech ratios without losing their direction",()=>{
+  const row={...parts.rows[0],ratio:1.0006382882463154,low:0.9993617117536846,high:1.000849284312,difference:0.1};
+  expect(timesOf(row)).toBe("1.0006");
+  expect(intervalOf(row)).toBe("0.9994 to 1.0008");
+  const reversed={...row,ratio:1/row.ratio,difference:-0.1,low:1/row.high,high:1/row.low};
+  expect(timesOf(reversed)).toBe("1.0006");
+  expect(intervalOf(reversed)).toBe("0.9994 to 1.0008");
+  const title=differencePlot({...parts,rows:[row]},["A","B"],900,1).element.querySelector("title")?.textContent;
+  expect(title).toContain("ratio of first to second: 1.0006; ratio interval: 0.9994 to 1.0008");
+  expect(title).not.toContain(String(row.ratio));
+  expect(timesOf({...row,ratio:1})).toBe("1.00");
+  expect(Number(timesOf({...row,ratio:1+Number.EPSILON}))).toBeGreaterThan(1);
+  expect(intervalOf({...row,low:1-Number.EPSILON,high:1+Number.EPSILON})).toBe("0.9999999999999998 to 1.0000000000000002");
+  expect(timesOf({...row,ratio:1.000049284312})).toBe("1.00005");
 });

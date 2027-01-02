@@ -1,6 +1,7 @@
 import type { Comparison } from "../analyse/keyness/parts-page";
 import type { KeynessPartsResult } from "../../generated/KeynessPartsResult";
 import { partOfSpeech, rateName, type RateChoice } from "../analyse/words/names";
+import { nearUnitRatio } from "../analyse/corpus/format";
 import { count, documentRate, slug } from "./record";
 import type { Cell, ExportSource, RecordFields } from "./types";
 
@@ -10,7 +11,7 @@ export function partsExport(comparison: Comparison, result: KeynessPartsResult, 
   const base=rate==="none"?1000000:Number(rate);
   const whole=(n:number)=>count(n);
   const display=(v:number)=>v<0?"−"+documentRate(-v):documentRate(v);
-  const ratioDisplay=(v:number)=>v!==1&&Number(v.toPrecision(3))===1?String(v):display(v);
+  const ratioDisplay=(v:number)=>nearUnitRatio(v)??display(v);
   return {
     id:"parts",identity:JSON.stringify([version,comparison.query,view,rate]),title:a+" against "+b+", "+whole(total)+" parts of speech",
     name:"key-parts-of-speech-"+slug(a)+"-"+slug(b),addressable:!comparison.customA&&view==="differences"&&rate==="none",
