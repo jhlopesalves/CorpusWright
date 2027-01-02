@@ -267,7 +267,7 @@ export function build(output, { release = false } = {}) {
     };
     let html = layout.replace(/\{\{([^{}]+)\}\}/g, (_, name) => parts[name]);
     if (page.id === "playground") {
-      html = html.replace("<head>", `<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">`)
+      html = html.replace("<head>", `<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self' ${site.corpora}; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">`)
         .replace("</body>", '<!-- playground-runtime -->\n</body>');
     }
     const own = new Map([...owners, ...[...html.matchAll(/\bid="([^"]+)"/g)].map((match) => [match[1], page])]);

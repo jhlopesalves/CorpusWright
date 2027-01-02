@@ -55,6 +55,17 @@ test("nothing is loaded from another site", () => {
   }
 });
 
+test("the program and the Playground use the addresses of the site", () => {
+  const program = readFileSync(new URL("../apps/desktop/src/shared/site.ts", import.meta.url), "utf8");
+  assert.equal(program.match(/SITE = "([^"]+)"/)[1], site.address);
+  assert.equal(program.match(/CORPORA = "([^"]+)"/)[1], site.corpora);
+  // Both the page and the workbench inside it download from the corpora's own site, and from no other.
+  const workbench = readFileSync(new URL("../apps/desktop/playground-workbench.html", import.meta.url), "utf8");
+  for (const html of [pages.get("playground/index.html"), workbench]) {
+    assert.equal(html.match(/connect-src ([^;]+);/)[1], `'self' ${site.corpora}`);
+  }
+});
+
 test("each page has one heading of the first level, no skipped level and no repeated name", () => {
   for (const { output: name } of site.pages) {
     const html = pages.get(name);

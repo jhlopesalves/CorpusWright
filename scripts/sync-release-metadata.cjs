@@ -8,7 +8,7 @@ const { execFileSync } = require("node:child_process");
 const ROOT = path.resolve(__dirname, "..");
 const REPOSITORY_URL = "https://github.com/jhlopesalves/CorpusWright";
 const WEBSITE = "website/build.mjs";
-const WEBSITE_URL = "https://jhlopesalves.com/CorpusWright/";
+const WEBSITE_URL = "https://corpuswright.com/";
 const DOWNLOAD_PLATFORMS = [
   { id: "macos-arm64", suffix: "_aarch64.dmg" },
   { id: "macos-x64", suffix: "_x64.dmg" },

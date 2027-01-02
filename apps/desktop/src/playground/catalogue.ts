@@ -1,4 +1,5 @@
 /** The published catalogue, never a second source of corpus descriptions. */
+import { CORPORA } from "../shared/site";
 import type { Listing } from "./listing";
 export interface Resource { file: string; bytes: number; sha256: string }
 export interface Corpus {
@@ -31,11 +32,11 @@ export interface Credit {
   file: string; title: string; author: string; source: string; licence: string;
   link: string; credit: string; subcorpus: string;
 }
-export const catalogueRoot = new URL("/corpuswright-corpora/", location.origin);
+export const catalogueRoot = new URL(CORPORA);
 export const catalogueUrl = new URL("catalogue.json", catalogueRoot);
 export function resourceUrl(file: string): URL {
   const url = new URL(file, catalogueRoot);
-  if (url.origin !== location.origin || !url.pathname.startsWith(catalogueRoot.pathname) || url.search || url.hash) {
+  if (url.origin !== catalogueRoot.origin || !url.pathname.startsWith(catalogueRoot.pathname) || url.search || url.hash) {
     throw Error("Invalid corpus address.");
   }
   return url;

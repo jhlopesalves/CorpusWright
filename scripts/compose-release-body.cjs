@@ -6,8 +6,8 @@ const path = require("node:path");
 
 const { ROOT, getReleaseMetadata, releaseStage } = require("./sync-release-metadata.cjs");
 
-const DOCUMENTATION_URL = "https://jhlopesalves.com/CorpusWright/";
-const METHODS_URL = "https://jhlopesalves.com/CorpusWright/concepts/overview.html";
+const DOCUMENTATION_URL = "https://corpuswright.com/";
+const METHODS_URL = "https://corpuswright.com/concepts/overview.html";
 
 const EXPECTED_MATRIX = new Map([
   [

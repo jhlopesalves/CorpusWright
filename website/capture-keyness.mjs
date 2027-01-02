@@ -4,6 +4,7 @@ import {createServer} from "node:http";
 import {mkdir,readFile,stat,writeFile} from "node:fs/promises";
 import {extname,join,resolve,sep} from "node:path";
 import {pathToFileURL} from "node:url";
+import {serveCorpora} from "./staged-corpora.mjs";
 
 const [stage,output,examples]=process.argv.slice(2).map(v=>resolve(v));
 const {chromium}=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
@@ -35,6 +36,7 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXEC
 const messages=[];
 try{
   const context=await browser.newContext({viewport:{width:1200,height:1120},deviceScaleFactor:2,reducedMotion:"reduce"});
+  await serveCorpora(context,stage);
   const page=await context.newPage();
   const frame=page.frameLocator("#playground-frame");
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
