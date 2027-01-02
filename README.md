@@ -8,9 +8,9 @@
 
 Corpus preparation, concordance, collocation, frequency and dispersion, n-grams and keyness. Phrases and groups of texts are compared with confidence intervals. The measures are defined in [Methods](https://corpuswright.com/concepts/overview.html), and their tests are in [Validation](https://corpuswright.com/concepts/validation.html).
 
-CorpusWright is free, on the desktop and in the browser.
+A desktop application for Windows, macOS and Ubuntu. The Playground runs in the browser, with built-in corpora or your own texts.
 
-<a href="https://corpuswright.com/playground/"><img src="docs/assets/pictures/open-playground.svg" height="64" alt="Open Playground, in the browser"></a>
+<a href="https://corpuswright.com/playground/"><img src="docs/assets/pictures/open-playground.svg" height="40" alt="Open Playground, in the browser"></a>
 
 [Download](https://github.com/jhlopesalves/CorpusWright/releases) |
 [Guide](https://corpuswright.com/quick-start.html) |
