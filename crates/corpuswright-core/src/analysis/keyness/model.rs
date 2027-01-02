@@ -225,7 +225,7 @@ pub(super) fn evidence(
 /// A power series near zero and continued fraction in the tail avoid subtracting tiny p-values.
 pub(super) fn p_value(evidence: f64) -> f64 {
     let x = evidence / 2.0;
-    if x <= 0.0 {
+    if x.is_nan() || x <= 0.0 {
         return 1.0;
     }
     if !x.is_finite() {
@@ -404,6 +404,9 @@ mod tests {
         assert!((p_value(6.6348966010212145) - 0.01).abs() < 1e-13);
         assert!((p_value(10.827566170662733) - 0.001).abs() < 1e-14);
         assert_eq!(p_value(0.0), 1.0);
+        assert_eq!(p_value(f64::NAN), 1.0);
+        assert_eq!(p_value(f64::NEG_INFINITY), 1.0);
+        assert_eq!(p_value(f64::INFINITY), 0.0);
         assert_eq!(p_value(2000.0), 0.0);
         let q = adjust(&[0.04, 0.001, 0.03, 0.2]);
         for (x, y) in q

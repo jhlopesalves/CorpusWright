@@ -119,7 +119,7 @@ fn logarithms_of_factorials_join_at_the_series() {
 }
 
 #[test]
-fn random_mean_stays_exact_for_frequent_types() {
+fn random_mean_stays_within_asymptotic_tolerance_for_frequent_types() {
     // For large counts half the mean absolute deviation of a binomial count approaches
     // sqrt(variance / (2 * pi)), to within one part in the number of occurrences.
     let frequency = 1_000_000u64;
@@ -215,4 +215,69 @@ fn bands_and_overview_give_the_median_of_the_random_mean() {
     let one = corpus_for(&[("1.txt", &first)]);
     assert_eq!(one.overview().dispersion.median_dp, None);
     assert_eq!(one.overview().dispersion.median_random_dp, None);
+}
+
+#[test]
+fn query_reference_matches_every_placement() {
+    let mut reference = RandomDispersion::new([5, 3, 2, 0].into_iter());
+    for count in 1..=4 {
+        assert_near(
+            reference.mean(count).unwrap(),
+            every_placement(count as u32, &[5, 3, 2, 0]).1,
+        );
+    }
+    assert_eq!(reference.mean(0), None);
+    assert_eq!(RandomDispersion::new([0].into_iter()).mean(1), None);
+    assert_eq!(RandomDispersion::new([12].into_iter()).mean(9), Some(0.0));
+}
+
+#[test]
+fn equal_exposure_random_mean_matches_high_precision_oracle() {
+    // 80-digit log-gamma evaluation of binomial(f,f/2)/2^(f+1).
+    for (frequency, reference) in [
+        (1_000, 0.012_612_509_089_180_4),
+        (1_000_000, 0.000_398_942_180_665_875),
+        (100_000_000, 0.000_039_894_227_940_407_7),
+        (1_000_000_000, 0.000_012_615_662_606_946_885),
+    ] {
+        let actual = references(frequency, &[frequency * 2, frequency * 2]).1;
+        assert!(
+            (actual - reference).abs() < 3e-11,
+            "{frequency}: {actual} vs {reference}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "explicit performance measurement"]
+fn distinct_lengths_random_reference_timing() {
+    use std::hint::black_box;
+    use std::time::Instant;
+    let sizes = (1..=4096u64).map(|n| 200 + n).collect::<Vec<_>>();
+    let start = Instant::now();
+    let mut reference = RandomDispersion::new(sizes.iter().copied());
+    let build = start.elapsed();
+    let start = Instant::now();
+    let expected = (10..110)
+        .map(|f| black_box(reference.mean(f)))
+        .collect::<Vec<_>>();
+    let first = start.elapsed();
+    let start = Instant::now();
+    let actual = (10..110)
+        .map(|f| black_box(reference.mean(f)))
+        .collect::<Vec<_>>();
+    let repeat = start.elapsed();
+    assert_eq!(expected, actual);
+    let start = Instant::now();
+    let rebuilt = (10..110)
+        .map(|f| black_box(RandomDispersion::new(sizes.iter().copied()).mean(f)))
+        .collect::<Vec<_>>();
+    assert_eq!(expected, rebuilt);
+    eprintln!(
+        "4096 distinct lengths, 100 frequencies: histogram {:?}; cold {:?}; repeat {:?}; rebuild {:?}",
+        build,
+        first,
+        repeat,
+        start.elapsed()
+    );
 }

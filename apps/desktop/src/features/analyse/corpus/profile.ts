@@ -24,7 +24,7 @@ import {
   type LengthView,
 } from "./figures";
 import { FigureView, type FigureHost } from "./figure-view";
-import { counted, fileName, percent, texts, whole } from "./format";
+import { dpPair, counted, fileName, percent, texts, whole } from "./format";
 import { button, html } from "./markup";
 import { TextsTable } from "./texts-table";
 
@@ -96,17 +96,25 @@ export class ProfileView {
       profile.singleCharacterTypes.totalCount === 0
         ? "None in this corpus."
         : `In descending order of frequency, digits omitted. Unexpected letters may indicate words split during extraction.${listed(profile.singleCharacterTypes)}`);
-    const plane = this.#overview.dispersion.plane;
-    const threshold = `${whole(plane?.loudButLocalMinFrequency ?? 1000)} or more occurrences and DP of ${plane?.highDispersionThreshold ?? 0.5} or higher`;
+    const minimum = whole(this.#overview.dispersion.plane?.loudButLocalMinFrequency ?? 1000);
     const concentrated = profile.frequentConcentratedTypes;
-    this.#fillList("frequentConcentratedTypes", concentrated.items.map(byDispersion),
-      concentrated.totalCount === 0
-        ? `No type has ${threshold}.`
-        : `${counted(concentrated.totalCount, "type", "types")} with ${threshold}. In descending order of DP.${listed(concentrated)}`);
+    const card = this.#lists.get("frequentConcentratedTypes")!;
+    card.append(html("p", {}, concentrated.items.length === 0
+      ? `No types with at least ${minimum} occurrences and DP above its random mean.`
+      : `The ${concentrated.items.length === 1 ? "type with the largest positive difference" : `${counted(concentrated.items.length, "type", "types")} with the largest positive differences`} between DP and its random mean, among types with at least ${minimum} occurrences.`));
+    if (concentrated.items.length) {
+      const table = html("table", { class: "corpus-concentration-table" },
+        html("thead", {}, html("tr", {}, ...["Type", "Occurrences", "DP", "Random DP"].map(label => html("th", { scope: "col" }, label)))),
+        html("tbody", {}, ...concentrated.items.map(term => html("tr", {},
+          html("td", {}, button("corpus-link", term.token, () => this.#host.openWord(term.token))),
+          html("td", {}, whole(term.frequency)), html("td", {}, term.dispersion.toFixed(2)),
+          html("td", {}, term.randomDp === null ? "" : term.randomDp.toFixed(2))))));
+      card.append(html("div", { class: "corpus-concentration-scroll" }, table));
+    }
     this.#fillList("widespreadTypes", profile.widespreadTypes.items.map(byDispersion),
       profile.widespreadTypes.totalCount === 0
         ? "None in this corpus."
-        : `${counted(profile.widespreadTypes.totalCount, "type", "types")}, with DP.${listed(profile.widespreadTypes)}`);
+        : `${counted(profile.widespreadTypes.totalCount, "type", "types")}, with DP and its random mean in parentheses.${listed(profile.widespreadTypes)}`);
     const drawn = ["lorenz", "spectrum", "zipf", "coverage", "bands"].map((id) => () => this.#figures.get(id)?.draw(true));
     if (inBrowser()) inTurns(drawn);
     else for (const draw of drawn) draw();
@@ -291,7 +299,7 @@ export class ProfileView {
     return this.#part("dispersion", "Dispersion",
       dispersion.medianDp === null
         ? "No type has ten or more occurrences."
-        : `Types with ten or more occurrences: median DP ${dispersion.medianDp.toFixed(2)}, against ${orNone(dispersion.medianRandomDp, (value) => value.toFixed(2))} for random placement. DP is 0.5 or higher for ${whole(dispersion.highDpFrequentTypes)} of the ${whole(dispersion.frequentTypes)}.`, [
+        : `Types with ten or more occurrences: median DP ${dispersion.medianDp.toFixed(2)}, against ${orNone(dispersion.medianRandomDp, (value) => value.toFixed(2))} for random placement.`, [
         this.#measure("Median DP", orNone(dispersion.medianDp, (value) => value.toFixed(2)), "griesDp"),
         this.#measure("In one text only", percent(dispersion.dfIn1Share ?? 0), "documentFrequencySpectrum"),
         this.#measure("In at least half of the texts", whole(dispersion.dfAtLeast50pctCount), "documentFrequencySpectrum"),
@@ -403,7 +411,7 @@ const listed = ({ items, totalCount }: CorpusProfile["widespreadTypes"]): string
   totalCount > items.length ? ` The first ${whole(items.length)} are listed.` : "";
 
 const byFrequency = (type: ProfileType): ListedType => ({ token: type.token, value: whole(type.frequency) });
-const byDispersion = (type: ProfileType): ListedType => ({ token: type.token, value: type.dispersion.toFixed(2) });
+const byDispersion = (type: ProfileType): ListedType => ({ token: type.token, value: dpPair(type.dispersion, type.randomDp) });
 
 function extremes(title: string, witnesses: MattrWitness[]): HTMLElement {
   return html("div", { class: "corpus-list" },

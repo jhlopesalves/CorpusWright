@@ -100,8 +100,13 @@ impl BenchmarkVocabulary {
         let mut side = Vec::new();
         let mut lengths = Vec::new();
         let mut by_word = BTreeMap::<usize, Vec<Cell>>::new();
+        let mut selected = Vec::new();
         for (id, &first) in a.iter().enumerate() {
             if first || b[id] {
+                selected.push((id, first));
+                if self.lengths[id] == 0 {
+                    continue;
+                }
                 let index = ids.len();
                 ids.push(id);
                 side.push(first);
@@ -130,6 +135,7 @@ impl BenchmarkVocabulary {
             })
             .collect();
         Ok(Prepared {
+            selected,
             ids,
             lengths,
             a: side,

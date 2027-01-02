@@ -8,8 +8,8 @@ import type { NgramsSummaryResult } from "../../src/generated/NgramsSummaryResul
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("../../src/app/system-ipc", () => ({ invoke, listen: vi.fn() }));
 const config = createDefaultCleaningConfig();
-const point = { count: 7, texts: 2, baseTexts: 3, baseTokens: 1000, ratePerMillion: 7000,
-  lowPerMillion: 3000, highPerMillion: 9000, dp: .26 };
+const point = { count: 7, texts: 2, baseTexts: 3,contributingTexts:3, baseTokens: 1000, ratePerMillion: 7000,
+  lowPerMillion: 3000, highPerMillion: 9000, dp: .26, randomDp: 0.1 };
 const summary = (input: string): NgramsSummaryResult => ({
   segments: [{ text: input, role: "queryText", queryIndex: 0 }], omittedQueries: 0,
   multiCorpus: false, datesComparable: false, selectedTexts:3, selectedTokens:1000, shareOfFirst: null,
@@ -32,7 +32,7 @@ beforeEach(async () => {
     if(name==="cancel_ngrams_command")return null;
     if(name==="parse_ngrams_input_command")return {segments:[{text:args.input,role:"queryText",queryIndex:0}],omittedQueries:0};
     if(name==="query_ngrams_summary_command")return summary(args.query!.input);
-    if(name==="query_ngrams_sequences_command")return {corpusName:"Test",length:3,totalSequences:1,offset:0,limit:100,groups:["Letters"],selectedTexts:3,selectedTokens:1000,groupTokens:[1000],rows:[{text:"the garden path",count:7,texts:2,dp:.26,groupCounts:[7]}]};
+    if(name==="query_ngrams_sequences_command")return {corpusName:"Test",length:3,totalSequences:1,offset:0,limit:100,groups:["Letters"],selectedTexts:3,selectedTokens:1000,groupTokens:[1000],rows:[{text:"the garden path",count:7,texts:2,dp:.26, randomDp: 0.1,groupCounts:[7]}]};
     if(name==="query_ngrams_places_command")return args.query?.bins===1000?{bins:1000,parts:[],series:[Array.from({length:1000},(_,i)=>i<7?1:0)]}:{bins:3,parts:[],series:[[2,3,2]]};
     throw Error(name);
   });

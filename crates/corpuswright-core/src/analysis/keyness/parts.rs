@@ -3,7 +3,7 @@
 //! Every token has one part of speech, and a contraction counts once in each of its parts. The unit is the text: the
 //! error of a ratio comes from calculating each rate again without one text at a time, and its interval from Student's t.
 
-use super::{KEY_THRESHOLD, KeynessTextCount, MIN_OCCURRENCES, MIN_TEXTS, model};
+use super::{KeynessTextCount, MIN_OCCURRENCES, MIN_TEXTS, model};
 use crate::analysis::build::{AnalysisCorpus, AnalysisDocumentSelection};
 use crate::analysis::distribution::selected_document_mask;
 use crate::annotation::UniversalPos;
@@ -30,6 +30,8 @@ pub struct KeynessPartsQuery {
 #[ts(export)]
 pub struct KeynessPartsGroup {
     pub texts: usize,
+    /// Selected texts with at least one annotated part. Only these enter the variance.
+    pub contributing_texts: usize,
     /// Tokens with a part of speech, a contraction counting once in each of its parts.
     #[ts(type = "number")]
     pub tokens: u64,
@@ -55,6 +57,8 @@ pub struct KeynessPartsRow {
     /// 95% interval of the ratio, absent where it cannot be estimated.
     pub low: Option<f64>,
     pub high: Option<f64>,
+    /// Reason that an inferential rate comparison is unavailable.
+    pub comparison_unavailable: Option<String>,
     /// The same interval as a difference, for the occurrences observed in A.
     pub difference_low: Option<f64>,
     pub difference_high: Option<f64>,
@@ -69,6 +73,8 @@ pub struct KeynessPartsResult {
     pub a: KeynessPartsGroup,
     pub b: KeynessPartsGroup,
     pub compared: usize,
+    /// Whether the marking policy has been validated and is available.
+    pub test_available: bool,
     /// From the largest difference above zero to the largest below it.
     pub rows: Vec<KeynessPartsRow>,
 }
@@ -242,13 +248,34 @@ pub(in crate::analysis) fn compare(a: &Rate, b: &Rate) -> Option<Comparison> {
     })
 }
 
+/// Compare integer rates before rounding their difference.
+fn rate_difference(a: u64, b: u64, total_a: u64, total_b: u64) -> (f64, f64, Option<f64>) {
+    let left = u128::from(a) * u128::from(total_b);
+    let right = u128::from(b) * u128::from(total_a);
+    let expected = if left == right {
+        a as f64
+    } else {
+        right as f64 / total_b as f64
+    };
+    let magnitude = left.abs_diff(right) as f64 / total_b as f64;
+    let difference = if left < right { -magnitude } else { magnitude };
+    let ratio = (a > 0 && b > 0).then(|| left as f64 / right as f64);
+    (expected, difference, ratio)
+}
+
 /// Compare every part of speech that occurs in the two groups.
 pub fn query_keyness_parts(
     corpus: &AnalysisCorpus,
     query: &KeynessPartsQuery,
 ) -> Result<KeynessPartsResult, String> {
     let groups = Groups::new(corpus, query)?;
-    let (a, b) = (classes_of(corpus, &groups.a), classes_of(corpus, &groups.b));
+    let contributing = |ids: &[usize]| {
+        let mut classes = classes_of(corpus, ids);
+        // A text with no annotation exposure supplies no deletion replicate.
+        classes.retain(|counts| counts.iter().any(|&count| count > 0));
+        classes
+    };
+    let (a, b) = (contributing(&groups.a), contributing(&groups.b));
     let lengths =
         |texts: &[Classes]| -> Vec<u64> { texts.iter().map(|text| text.iter().sum()).collect() };
     let (tokens_a, tokens_b) = (lengths(&a), lengths(&b));
@@ -267,15 +294,35 @@ pub fn query_keyness_parts(
         if in_a + in_b == 0 {
             continue;
         }
-        let expected = in_b as f64 / total_b as f64 * total_a as f64;
+        let (expected, difference, ratio) = rate_difference(in_a, in_b, total_a, total_b);
         let texts = counts_a
             .iter()
             .chain(&counts_b)
             .filter(|count| **count > 0)
             .count();
-        let comparison = (in_a + in_b >= MIN_OCCURRENCES && texts >= MIN_TEXTS)
-            .then(|| compare(&rate(&counts_a, &tokens_a)?, &rate(&counts_b, &tokens_b)?))
-            .flatten();
+        let reason = if in_a == 0 || in_b == 0 {
+            Some("The class is absent from one group.")
+        } else if in_a + in_b < MIN_OCCURRENCES || texts < MIN_TEXTS {
+            Some("The class needs at least 20 occurrences in five texts.")
+        } else if a.len() < 2 || b.len() < 2 {
+            Some("Each group needs at least two texts with annotated parts.")
+        } else if counts_a.contains(&in_a) || counts_b.contains(&in_b) {
+            Some("One text contains every occurrence in its group.")
+        } else {
+            None
+        };
+        let comparison = if reason.is_none() {
+            rate(&counts_a, &tokens_a)
+                .zip(rate(&counts_b, &tokens_b))
+                .and_then(|(a, b)| compare(&a, &b))
+        } else {
+            None
+        };
+        let comparison_unavailable = comparison.is_none().then(|| {
+            reason
+                .unwrap_or("The combined deletion variance is zero or cannot be estimated.")
+                .to_string()
+        });
         if let Some(comparison) = &comparison {
             tested.push((rows.len(), comparison.p));
         }
@@ -286,10 +333,11 @@ pub fn query_keyness_parts(
             a: in_a,
             b: in_b,
             expected,
-            difference: in_a as f64 - expected,
-            ratio: (in_a > 0 && in_b > 0).then(|| in_a as f64 / expected),
+            difference,
+            ratio,
             low: bound(|c| c.low),
             high: bound(|c| c.high),
+            comparison_unavailable,
             difference_low: bound(|c| c.low).map(as_difference),
             difference_high: bound(|c| c.high).map(as_difference),
             adjusted_p: None,
@@ -299,18 +347,20 @@ pub fn query_keyness_parts(
     let adjusted = model::adjust(&tested.iter().map(|(_, p)| *p).collect::<Vec<_>>());
     for ((row, _), p) in tested.iter().zip(adjusted) {
         rows[*row].adjusted_p = Some(p);
-        rows[*row].is_key = p < KEY_THRESHOLD;
+        // Adjusted values remain available; marking limits require further validation.
     }
     rows.sort_by(|one, other| other.difference.total_cmp(&one.difference));
-    let group = |tokens: &[u64], total: u64| KeynessPartsGroup {
-        texts: tokens.len(),
+    let group = |selected: usize, tokens: &[u64], total: u64| KeynessPartsGroup {
+        texts: selected,
+        contributing_texts: tokens.len(),
         tokens: total,
-        longest_share: *tokens.iter().max().expect("two texts or more") as f64 / total as f64,
+        longest_share: *tokens.iter().max().expect("positive group exposure") as f64 / total as f64,
     };
     Ok(KeynessPartsResult {
-        a: group(&tokens_a, total_a),
-        b: group(&tokens_b, total_b),
+        a: group(groups.a.len(), &tokens_a, total_a),
+        b: group(groups.b.len(), &tokens_b, total_b),
         compared: tested.len(),
+        test_available: false,
         rows,
     })
 }
@@ -360,29 +410,32 @@ pub fn query_keyness_part(
     if totals.contains(&0) {
         return Err("Each group needs tokens.".into());
     }
-    let share = totals[0] as f64 / totals[1] as f64;
     let mut words = words
         .into_iter()
         .map(|(word, [a, b])| {
-            let expected = b as f64 * share;
+            let (expected, difference, _) = rate_difference(a, b, totals[0], totals[1]);
             KeynessPartWord {
                 word,
                 a,
                 b,
                 expected,
-                difference: a as f64 - expected,
+                difference,
             }
         })
         .collect::<Vec<_>>();
     // The words are in alphabetical order, which decides between equal differences.
     words.sort_by(|one, other| other.difference.total_cmp(&one.difference));
-    let fewer = words
+    let mut fewer = words
         .iter()
-        .rev()
-        .take_while(|word| word.difference < 0.0)
-        .take(WORDS)
+        .filter(|word| word.difference < 0.0)
         .cloned()
-        .collect();
+        .collect::<Vec<_>>();
+    fewer.sort_by(|one, other| {
+        one.difference
+            .total_cmp(&other.difference)
+            .then_with(|| one.word.cmp(&other.word))
+    });
+    fewer.truncate(WORDS);
     words.truncate(WORDS);
     words.retain(|word| word.difference > 0.0);
     Ok(KeynessPartResult {
@@ -477,6 +530,9 @@ pub(in crate::analysis) fn student_limit(freedom: f64) -> f64 {
     let (mut low, mut high) = (0.0, 700.0);
     for _ in 0..80 {
         let middle = f64::midpoint(low, high);
+        if middle == low || middle == high {
+            break;
+        }
         if student_p(middle, freedom) > 0.05 {
             low = middle;
         } else {

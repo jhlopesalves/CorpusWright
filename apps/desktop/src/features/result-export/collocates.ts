@@ -1,8 +1,8 @@
 import type { ConcordanceCollocationResult, ConcordanceCollocateRow } from "../analyse/ipc";
 import type { CollocateSettings, CollocateOrder, SearchQuestion } from "../analyse/search/asks";
-import { MEASURES, isAttracted, measureName, windowName } from "../analyse/search/measures";
+import { MEASURES, measureName, windowName, undefinedLogRatioNote } from "../analyse/search/measures";
 import { wordRowChoices } from "./options";
-import { count, selectionRecord, slug } from "./record";
+import { resultDp, count, selectionRecord, slug } from "./record";
 import type { ExportSource, Cell, RecordFields } from "./types";
 
 const meanings = {
@@ -15,19 +15,21 @@ const meanings = {
 };
 export function listedCollocates(answer: ConcordanceCollocationResult, order: CollocateOrder): ConcordanceCollocateRow[] {
   if(order.by!=="association") return answer.rows;
-  return answer.rows.filter(row=>row[order.measure]!==null&&(order.measure!=="g2"||isAttracted(row)));
+  return answer.associationRows;
 }
 
 export function collocatesExport(question: SearchQuestion, settings: CollocateSettings, order: CollocateOrder,
-  answer: ConcordanceCollocationResult, texts: number, tokens: number, version: number): ExportSource {
+  answer: ConcordanceCollocationResult, texts: number, tokens: number, version: number, dp:Parameters<typeof resultDp>[0]=null): ExportSource {
   const listed=listedCollocates(answer,order);
   const measure=measureName(order.measure);
   const orderName=order.by==="nearQuery"?"Co-occurrences":order.by==="corpusFrequency"?"Occurrences in the selected texts":measure;
   const direction=order.direction==="desc"?"descending":"ascending";
   const side=settings.side==="both"?"both sides":settings.side==="left"?"left":"right";
   const window=windowName(settings)+(settings.side==="both"?" on each side":"");
-  const omitted=answer.totalCandidates>answer.rows.length;
-  const restricted=order.by==="association"&&order.measure==="g2";
+  const eligible=order.by==="association"?answer.associationCandidates:answer.totalCandidates;
+  const omitted=eligible>listed.length;
+  const restricted=order.by==="association";
+  const undefinedRatios=restricted&&order.measure==="logRatio";
   const reach=Math.min(settings.span,5);
   const positions=[...(settings.side!=="right"?Array.from({length:reach},(_,i)=>({side:"left" as const,offset:reach-i})):[]),...(settings.side!=="left"?Array.from({length:reach},(_,i)=>({side:"right" as const,offset:i+1})):[])];
   return {id:"collocates",identity:JSON.stringify([version,question,settings,order,answer.totalCandidates]),
@@ -49,20 +51,21 @@ export function collocatesExport(question: SearchQuestion, settings: CollocateSe
           ...measures.map(([key])=>number(row[key],key==="g2"?1:2)),
           ...(has("position")?(doc?counts.map(count):counts):[])]);
       }
-      const limit=omitted?"The core returns the first "+count(answer.rows.length)+" of "+count(answer.totalCandidates)+" candidates.":"The core returns all "+count(answer.totalCandidates)+" candidates.";
-      const record:RecordFields=[["Screen","Search, Collocates"],...selectionRecord(question.scope),["Selected texts",String(texts)],["Selected tokens",String(tokens)],
+      const limit=omitted?"The core returns the first "+count(listed.length)+" of "+count(eligible)+" candidates.":"The core returns all "+count(eligible)+" candidates.";
+      const record:RecordFields=[...resultDp(dp).record,["Screen","Search, Collocates"],...selectionRecord(question.scope),["Selected texts",String(texts)],["Selected tokens",String(tokens)],
         ["Query",question.query],["Case",question.caseSensitive?"Sensitive":"Ignored"],["Occurrences of the query",String(answer.fNode)],
         ["Window",window],["Side",side],["Minimum co-occurrences",String(settings.minimumNear)],["Minimum frequency",String(settings.minimumFrequency)],
         ["Stopwords",settings.hideStopwords?"Excluded":"Included"],["Measure",measure],["Order",orderName+", "+direction],["Candidates",limit],["Listed collocates",String(listed.length)],
         ["Rows",choice.value==="all"?choice.label+" collocates":choice.label+" of "+count(listed.length)+" collocates"],
         ["Co-occurrences","Tokens within at least one window, counted once; matched query spans excluded."],
-        ...(restricted?[["Filter","G² is listed for words more frequent inside the window than outside."] as [string,string]]:[]),
+        ...(restricted?[["Filter","Association lists include only words more frequent inside the window than outside."+(undefinedRatios?" "+undefinedLogRatioNote:"")] as [string,string]]:[]),
         ...measures.map(([key,name]):[string,string]=>[name,meanings[key].split(": ")[1]]),
         ...(has("position")?[["Position","Occurrences at the nearest of the first five positions on each chosen side."] as [string,string]]:[])];
       const noteDetails=[(choice.value==="all"?"All "+count(choice.count):"The first "+count(choice.count)+" of "+count(listed.length))+" collocates, in "+direction+" order of "+orderName+".",
         count(answer.fNode)+" occurrences of the query; window: "+window+"; minimum "+count(settings.minimumNear)+" co-occurrences and "+count(settings.minimumFrequency)+" occurrences in the selected texts.",
-        ...(question.caseSensitive?["Case sensitive."]:[]),...(settings.hideStopwords?["Stopwords excluded."]:[]),...(omitted?[limit]:[]),
-        ...(restricted?["G² is listed for words more frequent inside the window than outside."]:[]),
+        ...resultDp(dp).notes,...(question.caseSensitive?["Case sensitive."]:[]),...(settings.hideStopwords?["Stopwords excluded."]:[]),...(omitted?[limit]:[]),
+        ...(restricted?["Association lists include only words more frequent inside the window than outside."]:[]),
+        ...(undefinedRatios?[undefinedLogRatioNote]:[]),
         "Co-occurrences count each token inside the windows once, excluding the matched query spans.",
         ...measures.map(([key])=>meanings[key]),...(has("position")?["Positions: L1 and R1 are the first words to the left and right of the query; the remaining numbers give the distance in words, up to five per side."]:[])];
       return {caption:"Table 1. Collocates of "+question.query,columns:doc?columns:columns.map(c=>slug(c).replace(/-/g,"_")),rows:body,record,noteDetails};

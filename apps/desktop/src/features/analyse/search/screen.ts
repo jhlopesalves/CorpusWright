@@ -6,7 +6,7 @@
  */
 import { GenerationCounter } from "../../../app/generation";
 import type { TextSize } from "../corpus/answers";
-import { counted, texts, whole } from "../corpus/format";
+import { dpPair, counted, texts, whole } from "../corpus/format";
 import { button, html } from "../corpus/markup";
 import { tabs, type Tabs } from "../fields";
 import type { ConcordancePhase, ConcordanceProfile, ConcordanceProgress, ConcordanceResult } from "../ipc";
@@ -49,7 +49,7 @@ const TABS: ReadonlyArray<readonly [Tab, string]> = [
 const PANEL = "search-panel";
 /** How long a search may take before the screen says how far it is. */
 const PATIENCE_MS = 300;
-const DP_MEANING = "Deviation of proportions (Gries 2008). 0 means that occurrences are spread in proportion to text length; higher values mean concentration in fewer texts.";
+const DP_MEANING = "Deviation of proportions (Gries 2008). 0 means that occurrences are spread in proportion to text length; higher values mean concentration in fewer texts. A rare word can have a high DP under random placement alone. The value in parentheses is the mean under random placement at the same frequency and text lengths.";
 
 interface SearchSettings {
   tab: Tab;
@@ -168,8 +168,8 @@ class SearchPage {
   exportSource() {
     if(!this.#found||this.#asking||!this.#found.first.totalHits)return null;
     const {first}=this.#found;
-    if(this.#settings.tab==="collocates")return this.#collocates.exportSource(first.selectedDocumentsTotal,first.selectedTokensTotal,this.#state.run);
-    if(this.#settings.tab==="dispersion"&&this.#sizes)return this.#dispersion.exportSource(this.#found.question,this.#sizes,this.#subcorpora,first.selectedDocumentsTotal,first.selectedTokensTotal,this.#state.run);
+    if(this.#settings.tab==="collocates")return this.#collocates.exportSource(first.selectedDocumentsTotal,first.selectedTokensTotal,this.#state.run,first);
+    if(this.#settings.tab==="dispersion"&&this.#sizes)return this.#dispersion.exportSource(this.#found.question,this.#sizes,this.#subcorpora,first.selectedDocumentsTotal,first.selectedTokensTotal,this.#state.run,first);
     return this.#settings.tab==="lines"?this.#lines.exportSource(this.#state.subcorpora,this.#state.run):null;
   }
   #state: SearchScreenState;
@@ -432,7 +432,7 @@ class SearchPage {
     const most = scope.ids === null ? mostOccurrences(profile, named) : "";
     this.#say(`${counted(first.totalHits, "occurrence", "occurrences")} in ${whole(first.documentsWithHits)} of ${
       texts(first.selectedDocumentsTotal)}.${most === "" ? "" : ` ${most}`}`,
-    html("span", { title: DP_MEANING }, `DP ${first.dp.toFixed(2)}`),
+    html("span", { title: DP_MEANING }, `DP ${dpPair(first.dp, first.randomDp)}`),
     scope.name === null ? "" : scope.subcorpus === null ? `, ${scope.name} selected` : `, subcorpus: ${scope.name}`);
     const drawable = profile.groups.length === Math.max(1, named.length);
     this.#strip.element.hidden = this.#strip.save.hidden = !drawable;

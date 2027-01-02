@@ -56,3 +56,14 @@ export function roundPercent(share: number): string {
   if (share >= 0.995) return share === 1 ? "100%" : "over 99%";
   return share < 0.005 ? "under 1%" : percent(share, 0);
 }
+
+/** Keep a near-equal ratio distinguishable from one without exposing floating-point digits. */
+export function nearUnitRatio(value: number): string | null {
+  if (value === 1 || value.toFixed(2) !== "1.00") return null;
+  const digits = Math.max(4, Math.ceil(-Math.log10(Math.abs(value - 1))));
+  return value.toFixed(digits);
+}
+
+/** Observed DP with its conditional random mean. */
+export const dpPair = (observed: number | null, random: number | null): string =>
+  observed === null ? "" : random === null ? observed.toFixed(2) : observed.toFixed(2) + " (" + random.toFixed(2) + ")";

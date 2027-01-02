@@ -136,9 +136,9 @@ export class DispersionView {
     new ResizeObserver(() => this.#drawFigure()).observe(this.#plot);
   }
 
-  exportSource(question:SearchQuestion,sizes:readonly TextSize[],subcorpora:readonly Subcorpus[],texts:number,tokens:number,version:number) {
+  exportSource(question:SearchQuestion,sizes:readonly TextSize[],subcorpora:readonly Subcorpus[],texts:number,tokens:number,version:number,dp:{dp:number;randomDp:number|null}) {
     if(!this.#groups||!this.#groups.some(g=>g.rates.length))return null;
-    return dispersionExport(question,{...this.#state,order:{...this.#state.order}},this.#groups,sizes,subcorpora,texts,tokens,version);
+    return dispersionExport(question,{...this.#state,order:{...this.#state.order}},this.#groups,sizes,subcorpora,texts,tokens,version,dp);
   }
 
   /** The texts of another search, or null while their sizes are not known. */

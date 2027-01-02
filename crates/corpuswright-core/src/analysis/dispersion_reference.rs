@@ -2,15 +2,15 @@
 //! and the DP that it would have by chance.
 //!
 //! DP depends on frequency: a type with two occurrences cannot be spread over forty documents.
-//! After Gries (2022), an observed value is therefore read against the lowest one possible at the
-//! same frequency and against the mean when the occurrences are placed at random among the tokens.
+//! Gries (2022) discusses the lowest possible DP at the same frequency.
+//! CorpusWright also uses the mean under independent random placement among the tokens.
 
 use super::build::{AnalysisBuildError, AnalysisDocument};
 use crate::support::steps::{Pace, on_many_threads};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use ts_rs::TS;
 
@@ -37,6 +37,38 @@ struct DocumentLength {
     documents: u64,
     ln_share: f64,
     ln_remainder: f64,
+}
+
+/// The random reference for a fixed set of text lengths. Reuses a result for every
+/// query row with the same number of occurrences.
+pub(super) struct RandomDispersion {
+    lengths: Vec<DocumentLength>,
+    total: u64,
+    cache: HashMap<u64, f64>,
+}
+
+impl RandomDispersion {
+    pub(super) fn new(token_counts: impl Iterator<Item = u64>) -> Self {
+        let lengths = document_lengths(token_counts);
+        let total = total_tokens(&lengths);
+        Self {
+            lengths,
+            total,
+            cache: HashMap::new(),
+        }
+    }
+
+    pub(super) fn mean(&mut self, frequency: u64) -> Option<f64> {
+        if frequency == 0 || self.total == 0 {
+            return None;
+        }
+        Some(
+            *self
+                .cache
+                .entry(frequency)
+                .or_insert_with(|| random_dispersion(frequency, &self.lengths, self.total)),
+        )
+    }
 }
 
 /// Computes the references of each frequency, which must be in ascending order without repeats.

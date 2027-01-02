@@ -256,3 +256,40 @@ fn curve_ranks_are_consecutive_then_logarithmic_and_end_on_the_last_type() {
         }
     }
 }
+
+#[test]
+fn concentrated_types_rank_excess_not_absolute_dp() {
+    let first = format!(
+        "{}{}{}{}",
+        "higher ".repeat(520),
+        "lower ".repeat(5170),
+        "even ".repeat(500),
+        "fill ".repeat(810)
+    );
+    let second = format!(
+        "{}{}{}{}",
+        "higher ".repeat(480),
+        "lower ".repeat(4830),
+        "even ".repeat(500),
+        "fill ".repeat(1190)
+    );
+    let corpus = corpus_for(&[("first.txt", &first), ("second.txt", &second)]);
+    let list = query_corpus_profile(&corpus).frequent_concentrated_types;
+    let higher = list
+        .items
+        .iter()
+        .position(|row| row.token == "higher")
+        .unwrap();
+    let lower = list
+        .items
+        .iter()
+        .position(|row| row.token == "lower")
+        .unwrap();
+    assert!(lower < higher);
+    assert!(list.items[lower].dispersion < list.items[higher].dispersion);
+    assert!(
+        list.items[lower].dispersion - list.items[lower].random_dp.unwrap()
+            > list.items[higher].dispersion - list.items[higher].random_dp.unwrap()
+    );
+    assert!(!list.items.iter().any(|row| row.token == "even"));
+}

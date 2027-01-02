@@ -48,7 +48,7 @@ export const ratio = (row: KeynessRow): string => absent(row) ? "only here" : ti
 export const CAPTIONS = {
   estimates: "Colour: key words. Grey: the other words compared.",
   texts: "Share of texts containing each word, by group. Grey identifies words without a mark.",
-  table: "Evidence: twice the difference of the log likelihoods of the negative binomial model. DP: Gries's deviation of proportions among the texts of each group. Shrunken: the ratio pulled towards 1 in proportion to its uncertainty.",
+  table: "Evidence: twice the difference of the log likelihoods of the negative binomial model. DP: Gries's deviation of proportions among the texts of each group, with the mean under random placement in parentheses. Shrunken: the ratio pulled towards 1 in proportion to its uncertainty.",
   words: "Place: how many times more frequent the word is on its side; the line in the middle is the same rate. Size: its occurrences in proportion to the tokens of its side.",
 };
 export interface Point { row: KeynessRow; x: number; y: number; radius: number; key: boolean }

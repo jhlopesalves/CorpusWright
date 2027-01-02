@@ -38,7 +38,7 @@
 {{picture corpus|Corpus|The frequency spectrum of British English beside its method.}}
 </section>
 <section id="frequency-list"><h2>Words</h2>
-<p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and its occurrences in each subcorpus, with a line at the number expected from the tokens of the subcorpus. DP is 0 when a word is spread evenly over the texts, and near 1 when it is concentrated in few. It is grouped by word, lemma, part of speech or stem. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
+<p>The frequency list gives each type with its frequency, the number of texts in which it occurs, its DP and random mean, and its occurrences in each subcorpus, with a line at the number expected from the tokens of the subcorpus. DP is 0 when each text’s share of occurrences equals its share of tokens. A rare word can have a high DP under random placement alone. The value in parentheses gives the random mean at that frequency. It is grouped by word, lemma, part of speech or stem. For annotated Words the denominator and random-placement reference use the original token counts. Lemmas and parts of speech require annotation, available for English, French and Portuguese.</p>
 <p>The list can be filtered by part of a word, by its beginning, by exact form, by regular expression (a pattern of characters) and by a minimum number of occurrences. Matching can distinguish letter case. The list starts with alphabetic types of two or more characters; single letters, numbers or all types can also be included. Stopwords, very frequent words such as <em>the</em> and <em>of</em>, can be hidden. A rate per 10,000, per 100,000 or per million tokens can be added to the occurrences.</p>
 <p>A type in the list opens its search. A lemma or a stem opens under its row, with its forms and the five texts with most occurrences; a part of speech opens in the same way, with its lemmas.</p>
 <p>Words, Search and N-grams describe the whole corpus, one subcorpus or a selection of texts. The choice is made in the bar and applies to the three.</p>
@@ -50,7 +50,7 @@
 {{picture search|Search, concordance|Concordance of <em>sort of</em>, sorted by left context.}}
 </section>
 <section id="collocates"><h2>Search: collocates</h2>
-<p>Collocates are the forms that occur near the query, within a window of five tokens on each side that can be changed to any size from one to twenty, on one side or on both. The plot places each collocate by its number of co-occurrences and by its log ratio, which is positive when the form is more frequent near the query than elsewhere. The list gives the same forms with their positions. It is ordered by G², a measure of the evidence that the form is more frequent inside the windows than outside, or by any of the other measures and frequencies.</p>
+<p>Collocates are the forms that occur near the query, within a window of five tokens on each side that can be changed to any size from one to twenty, on one side or on both. The plot places each collocate by its number of co-occurrences and by its log ratio, which is positive when the form is more frequent near the query than elsewhere. The plot shows candidates with a defined log ratio, including those less frequent near the query than expected. Ordering the list by an association measure keeps words more frequent than expected with a defined score for that measure. Ordering by either count shows candidates in both directions. The plot and list have separate limits. G² measures departure from the expected counts in either direction.</p>
 <p>Each collocate opens with its expected frequency, the six measures, the numbers from which they are calculated and its concordance lines.</p>
 <p>The measures are defined in <a href="#collocation">Collocation</a>.</p>
 {{picture collocates|Search, collocates|Collocates of <em>sort of</em>, by frequency and log ratio, with the list ordered by G².}}
@@ -72,8 +72,8 @@
 </tbody></table>
 <p>Capital and lower-case letters are counted together. The words of a phrase have no punctuation between them, whereas Search also finds the phrase across punctuation.</p>
 <table class="facts"><thead><tr><th scope="col">View</th><th scope="col">Content</th></tr></thead><tbody>
-<tr><th scope="row">Frequency</th><td>Occurrences of each phrase, with 95% confidence intervals, in the whole corpus and by subcorpus, where a line gives the number expected from the tokens. A rate, or the share of the texts that contain each phrase, can be chosen.</td></tr>
-<tr><th scope="row">Dispersion</th><td>The places of the occurrences, from the first text to the last, and DP.</td></tr>
+<tr><th scope="row">Frequency</th><td>Occurrences of each phrase, with 95% confidence intervals where estimable, in the whole corpus and by subcorpus, where a line gives the number expected from the tokens. A rate, or the share of the texts that contain each phrase, can be chosen.</td></tr>
+<tr><th scope="row">Dispersion</th><td>The places of the occurrences, from the first text to the last, and DP with its random mean.</td></tr>
 <tr><th scope="row">Neighbouring words</th><td>The words before and after a phrase. With two or more phrases, the words that distinguish one from the others.</td></tr>
 <tr><th scope="row">Forms</th><td>The sequences that each query finds, with their frequencies.</td></tr>
 <tr><th scope="row">Concordance</th><td>One line for each occurrence, with its text beside it.</td></tr>
@@ -85,7 +85,7 @@
 {{picture ngrams|N-grams, frequency|<em>Kind of</em> and <em>sort of</em> compared by frequency: 555 and 683 occurrences in the whole corpus, with 95% intervals, and their occurrences in six subcorpora, each with the number expected from its tokens.}}
 </section>
 <section id="recurrent-sequences"><h2>N-grams: recurrent sequences</h2>
-<p>When the field is empty, the screen lists the sequences of two, three, four or five words that recur in the corpus, with their frequency, number of texts, DP and occurrences in each subcorpus. The list is ordered by any of the first three.</p>
+<p>When the field is empty, the screen lists the sequences of two, three, four or five words that recur in the corpus, with their frequency, number of texts, DP with its random mean and occurrences in each subcorpus. The list is ordered by any of the first three.</p>
 <p>By default, a sequence occurs in at least five texts, and those made only of stopwords are excluded. Each sequence opens as a phrase.</p>
 {{picture sequences|N-grams, recurrent sequences|Recurrent sequences of three words in British English: <em>my hon friend</em>, <em>secretary of state</em>, <em>the secretary of</em>. Each has its occurrences, texts, DP and occurrences by subcorpus.}}
 </section>
@@ -95,7 +95,7 @@
 <table class="facts"><tbody>
 <tr><th scope="row">Estimates</th><td>Every word compared, by its occurrences and by the ratio of its rates in the two groups. The grey area summarises ratios after shuffling the groups; it does not determine the marks.</td></tr>
 <tr><th scope="row">Texts</th><td>Every word compared, by the share of the texts that contain it in each group, and a list with the occurrences of each key word in every text.</td></tr>
-<tr><th scope="row">Table</th><td>Marked words, and words for which the model and the observed rates point in opposite directions. All compared words can be displayed, and are shown when marks are unavailable. The columns include ratios, intervals, evidence, adjusted p-values, occurrences, texts and DP.</td></tr>
+<tr><th scope="row">Table</th><td>Marked words, and words for which the model and the observed rates point in opposite directions. All compared words can be displayed, and are shown when marks are unavailable. The columns include ratios, intervals, evidence, adjusted p-values, occurrences, texts and DP with its random mean.</td></tr>
 <tr><th scope="row">Words</th><td>Words placed by rate ratio and sized by the higher of their two rates. Marked words with most evidence take precedence.</td></tr>
 </tbody></table>
 {{picture keywords|Keyness, estimates of the key words|Fiction against Non-fiction books: 243 key words among 3,160. The word <em>yes</em>, 14 times as frequent in Fiction, is selected. Its ratio lies outside those of 2,000 shuffles of the texts, in the grey histogram.}}
@@ -105,13 +105,13 @@
 {{picture keywords-texts|Keyness, texts of the key words|Words by the share of texts that contain them in Fiction and in Non-fiction books, beside the list of key words of Fiction with their occurrences in every text: <em>yes</em>, <em>said</em>, <em>it's</em>, <em>oh</em>, <em>looked</em>, <em>face</em>, <em>asked</em>.}}
 </section>
 <section id="key-parts-of-speech"><h2>Keyness: key parts of speech</h2>
-<p>The same two groups are compared by part of speech. This requires annotation, available for English, French and Portuguese in the desktop application. In the Playground, the built-in corpora are annotated, and a folder opened there is not. With only two or three texts in one of the groups, <a href="#validation-parts">false marks</a> are frequent.</p>
+<p>The same two groups are compared by part of speech. This requires annotation, available for English, French and Portuguese in the desktop application. In the Playground, the built-in corpora are annotated, and a folder opened there is not. Estimates and intervals are shown where calculable. Marks are withheld pending further <a href="#validation-parts">validation</a>.</p>
 <table class="facts"><tbody>
-<tr><th scope="row">Differences</th><td>For each part of speech, the occurrences of the first group above or below those expected at the rate of the second, and the ratio of the rates, with 95% intervals.</td></tr>
+<tr><th scope="row">Differences</th><td>For each part of speech, the occurrences of the first group above or below those expected at the rate of the second, and the ratio of the rates, with 95% ratio intervals where estimable. The lines on the difference scale transform the ratio interval at the observed count of the first group.</td></tr>
 <tr><th scope="row">Table</th><td>The occurrences in each group, the number expected, the difference, the ratio and its interval.</td></tr>
 </tbody></table>
 {{picture keyness-parts|Keyness, key parts of speech|Fiction against Non-fiction books by part of speech. Fiction has 18,870 pronouns and 12,186 verbs above the number expected, and 14,441 nouns below it. Beside the bars, the ratio of the rates and the pronouns of every text.}}
-<p>For the part of speech chosen, a figure gives its occurrences in every text. Below are the words that make most of the difference, up to 12 for each group, with the key words in the stronger colour. Each word opens in Key words.</p>
+<p>For the part of speech chosen, a figure gives its occurrences in each text with annotated parts. Below are the words that make most of the difference, up to 12 for each group, with the key words in the stronger colour. Those words were compared across all their uses, regardless of part of speech. Each word opens in Key words.</p>
 <p>The calculation is given in <a href="#keyness-parts">Key parts of speech</a>, in Methods.</p>
 </section>
 <section id="cleaned-corpus"><h2>Cleaned corpus</h2>

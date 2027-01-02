@@ -617,3 +617,30 @@
     font-size: var(--cw-type-corpus-heading-size);
   }
 }
+
+.corpus-concentration-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 12px;
+}
+.corpus-concentration-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cw-type-corpus-note-size);
+}
+.corpus-concentration-table th,
+.corpus-concentration-table td {
+  padding: 6px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+.corpus-concentration-table th:first-child,
+.corpus-concentration-table td:first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.corpus-concentration-table th {
+  color: var(--cw-corpus-soft);
+  font-weight: var(--cw-weight-medium);
+}

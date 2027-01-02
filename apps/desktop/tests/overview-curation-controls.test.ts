@@ -48,5 +48,7 @@ assert.match(corpusFigures, /`Slope −\$\{zipfExponent\.toFixed\(2\)\}, R² \$\
 assert.match(method, /V\\\\approx \$\{growth\.heapsK\.toFixed\(2\)\}/);
 
 assert.match(styles, /grid-template-columns: minmax\(min\(540px, 100%\), 1fr\) auto/);
-// The count of frequent types with a high DP is stated with its threshold and its total.
-assert.match(dispersionPanel, /DP is 0\.5 or higher for \$\{whole\(dispersion\.highDpFrequentTypes\)\} of the \$\{whole\(dispersion\.frequentTypes\)\}/);
+// The profile uses the random reference and no arbitrary raw-DP threshold.
+assert.doesNotMatch(dispersionPanel, /DP is 0\.5 or higher/);
+assert.match(profile, /with the largest positive differences/);
+assert.match(profile, /No types with at least .* occurrences and DP above its random mean/);

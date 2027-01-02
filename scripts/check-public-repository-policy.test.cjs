@@ -26,6 +26,16 @@ test("Markdown requires an explicit approved or provenance path", () => {
   );
 });
 
+test("only the archive README is approved for statistical research records", () => {
+  assert.deepEqual(
+    inspectRepositorySnapshot([
+      ["benchmark/results/archive/README.md", "# Archived research records"],
+      ["benchmark/results/archive/other.md", "# Draft"],
+    ]),
+    ["benchmark/results/archive/other.md: tracked Markdown is outside the explicit public allowlist"],
+  );
+});
+
 test("agent and prompt instruction filenames are rejected", () => {
   assert.equal(isAgentInstructionPath("AGENTS.md"), true);
   assert.equal(isAgentInstructionPath(".github/copilot-instructions.md"), true);

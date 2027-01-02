@@ -28,6 +28,6 @@ it("takes the date from the local calendar",()=>{
 
 it("formats Word rates consistently without changing the data or repeating DP in the record",()=> {
   expect([5722.4,100.1,99.123,4.2,.001234,0].map(documentRate)).toEqual(["5,722","100","99.1","4.20","0.00123","0.00"]);
-  expect(dpNote).toBe("DP: deviation of proportions, near 0 when occurrences follow the lengths of the texts and near 1 when they are concentrated in few texts.");
+  expect(dpNote).toBe("DP: deviation of proportions, near 0 when occurrences follow the lengths of the texts and near 1 when they are concentrated in few texts. DP can be high at low frequencies under random placement. Random DP is the mean at the same frequency and text lengths under independent placement with replacement.");
   expect(dpMeaning).not.toContain("DP:");
 });

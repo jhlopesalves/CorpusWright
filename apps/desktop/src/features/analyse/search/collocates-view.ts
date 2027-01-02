@@ -23,7 +23,7 @@ import {
 } from "./asks";
 import { collocateAt, drawCollocates, extentOf, isPlaced, type CollocatesDrawing, type Extent } from "./collocates-chart";
 import { contextParts, nodeParts } from "./line-text";
-import { measureName, MEASURES, score, windowName } from "./measures";
+import { measureName, MEASURES, score, windowName, undefinedLogRatioNote } from "./measures";
 
 import { collocatesExport, listedCollocates } from "../../result-export/collocates";
 
@@ -170,9 +170,9 @@ export class CollocatesView {
     new ResizeObserver(() => this.#drawChart()).observe(this.#plot);
   }
 
-  exportSource(texts:number,tokens:number,version:number) {
+  exportSource(texts:number,tokens:number,version:number,dp:{dp:number;randomDp:number|null}) {
     if(!this.#answers||!this.#received||this.element.getAttribute("aria-busy")==="true"||!this.#listed.length)return null;
-    return collocatesExport(this.#answers.question,{...this.#state.settings},{...this.#state.order},this.#received.answer,texts,tokens,version);
+    return collocatesExport(this.#answers.question,{...this.#state.settings},{...this.#state.order},this.#received.answer,texts,tokens,version,dp);
   }
 
   /** Another search. Its collocates are asked for when the tab is open. */
@@ -288,7 +288,7 @@ export class CollocatesView {
         windowName(this.#state.settings)} and a frequency of ${whole(minimumFrequency)} or more.`);
       return;
     }
-    const chosen = this.#word === null ? undefined : answer.rows.find(({ surface }) => surface === this.#word);
+    const chosen = this.#word === null ? undefined : (answer.associationRows.find(({ surface }) => surface === this.#word) ?? answer.rows.find(({ surface }) => surface === this.#word));
     if (chosen) {
       this.#side.replaceChildren(this.#card(chosen));
       return;
@@ -311,7 +311,7 @@ export class CollocatesView {
     }
   }
 
-  /** The rows of the list. Ordered by G², only the words that the query attracts are in it. */
+  /** The rows of the list. Ordered by association, only the words that the query attracts are in it. */
   get #listed(): ConcordanceCollocateRow[] {
     return listedCollocates(this.#received!.answer, this.#state.order);
   }
@@ -321,6 +321,7 @@ export class CollocatesView {
     const { settings, order: { measure, by }, positions } = this.#state;
     const { totalCandidates, rows: received } = this.#received.answer;
     const listed = this.#listed;
+    const eligible = by === "association" ? this.#received.answer.associationCandidates : totalCandidates;
     const rows = listed.slice(0, this.#shown);
     const held = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".collocates-rows [data-word]")?.dataset.word;
     const most = positions === "counts"
@@ -339,12 +340,17 @@ export class CollocatesView {
 
     const unplaced = received.filter((row) => !isPlaced(row)).length;
     this.#note.replaceChildren(...[
-      totalCandidates > received.length
-        ? `The first ${whole(received.length)} of ${whole(totalCandidates)} collocates are included.`
-        : by === "association" && measure === "g2" ? "" : `${counted(totalCandidates, "collocate reaches", "collocates reach")} both minimums.`,
-      by === "association" && measure === "g2" ? "G² is listed for words more frequent inside the window than outside." : "",
+      eligible > listed.length
+        ? `The first ${whole(listed.length)} of ${whole(eligible)} collocates are included.`
+        : by === "association" ? "" : `${counted(totalCandidates, "collocate reaches", "collocates reach")} both minimums.`,
+      by === "association" ? "Association lists include only words more frequent inside the window than outside." : "",
+      by === "association" && measure === "logRatio" ? undefinedLogRatioNote : "",
+      by === "association" && !listed.length ? "No collocate meets the attraction condition with a defined score." : "",
+      by === "association" && totalCandidates > received.length
+        ? `The chart uses ${whole(received.length)} of ${whole(totalCandidates)} candidates.` : "",
       unplaced > 0 ? `${counted(unplaced, "collocate occurs", "collocates occur")} only inside the window. ${
         unplaced === 1 ? "It has no log ratio and is" : "They have no log ratio and are"} not in the chart.` : "",
+      "Pale dots have G² below 10.83, a descriptive reference. At fixed proportions, G² grows with corpus size.",
     ].filter((sentence) => sentence !== "").join(" "));
   }
 
@@ -453,7 +459,7 @@ export class CollocatesView {
         title,
         caption: `${counted(this.#received!.answer.fNode, "occurrence", "occurrences")} of the query. Words within ${
           windowName(settings)}, with ${whole(settings.minimumNear)} or more co-occurrences and a frequency of ${
-          whole(settings.minimumFrequency)} or more. The words named have the highest ${measure === "logRatio" ? "" : `${measureName(measure)} or `}log ratio. Pale dots have G² below 10.83.`,
+          whole(settings.minimumFrequency)} or more. The words named have the highest ${measure === "logRatio" ? "" : `${measureName(measure)} or `}log ratio. Pale dots have G² below 10.83. At fixed proportions, G² grows with corpus size; the reference is descriptive.`,
       }, this.#host.textScale());
     });
   }

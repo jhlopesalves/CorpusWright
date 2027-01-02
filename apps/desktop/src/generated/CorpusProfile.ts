@@ -25,7 +25,7 @@ numericOnlyTypes: ProfileTypeList,
  */
 singleCharacterTypes: ProfileTypeList,
 /**
- * Types with 1,000 or more occurrences and DP of 0.5 or higher, highest DP first.
+ * Types with at least 1,000 occurrences and DP above its random mean, by descending excess.
  */
 frequentConcentratedTypes: ProfileTypeList,
 /**

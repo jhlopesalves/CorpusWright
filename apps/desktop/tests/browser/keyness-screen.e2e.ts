@@ -4,9 +4,9 @@ import type { KeynessResult } from "../../src/generated/KeynessResult.js";
 import type { KeynessWordResult } from "../../src/generated/KeynessWordResult.js";
 
 const result: KeynessResult = {
-  a:{texts:6,tokens:1400},b:{texts:6,tokens:900},wordsCompared:4,testAvailable:true,keyWords:4,
+  a:{texts:6,contributingTexts: 6, tokens:1400},b:{texts:6,contributingTexts: 6, tokens:900},wordsCompared:4,testAvailable:true,keyWords:4,
   rows:["garden","roads","minister","counterrevolutionaries"].map((word,i)=>({
-    word,a:{occurrences:25+i,texts:5,dp:.25},b:{occurrences:i?4:0,texts:i?3:0,dp:i?.2:null},
+    word,a:{occurrences:25+i,texts:5,dp:.25,randomDp:.1},b:{occurrences:i?4:0,texts:i?3:0,dp:i?.2:null,randomDp:i?.1:null},
     evidence:80-i*10,adjustedP:.001,isKey:true,fittedRateA:.04,fittedRateB:.02,directionDisagreement:false,isStopword:false,log2Ratio:i===1?-2:3,ratio:i?2**(i===1?-2:3):null,
     low:i?.1:null,high:i?3:null,shrunken:i===1?-1.8:2.6,shrunkenLow:-2,shrunkenHigh:4,
   })),

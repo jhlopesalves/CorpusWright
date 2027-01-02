@@ -85,6 +85,21 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
     return ids.reduce((sum, id) =>
       sum + Math.abs((byText.get(id) ?? 0) / all - texts[id].words.length / size(ids)), 0) / 2;
   };
+  // Independent binomial summation for the deliberately small test corpora.
+  const randomDP = (frequency: number, ids: number[]): number | null => {
+    const n = size(ids);
+    if (!frequency || !n) return null;
+    return ids.reduce((sum, id) => {
+      const p = texts[id].words.length / n;
+      if (p === 0 || p === 1) return sum;
+      let probability = (1 - p) ** frequency, deviation = 0;
+      for (let k = 0; k <= frequency; k++) {
+        deviation += probability * Math.abs(k / frequency - p);
+        probability *= (frequency - k) / (k + 1) * p / (1 - p);
+      }
+      return sum + deviation / 2;
+    }, 0);
+  };
   const named = (groupBy: string, caseFold: boolean, tokenClass: string) => (word: string): string | null => {
     if (!allowed(word, tokenClass)) return null;
     const key = caseFold ? word.toLowerCase() : word;
@@ -188,6 +203,7 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
           ratePer10k: row.frequency / size(ids) * 10_000,
           ratePerMillion: row.frequency / size(ids) * 1_000_000,
           dispersion: row.dispersion,
+          randomDp: randomDP(row.frequency, ids),
         })),
         selectedDocumentCount: ids.length,
         totalDocumentCount: texts.length,
@@ -212,6 +228,7 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
         docFreq: row.byText.size,
         docTotal: ids.length,
         dp: row.dispersion,
+        randomDp: randomDP(row.frequency, ids),
         dispersionLabel: "",
         topDocShare: Math.max(...row.byText.values()) / row.frequency,
         lemma: row.token.split("\t")[0],
@@ -301,6 +318,7 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
         selectedDocumentsTotal: ids.length,
         selectedTokensTotal: size(ids),
         dp: kept.length === 0 ? 0 : deviation(byText, ids),
+        randomDp: randomDP(kept.length, ids),
         dispersionLabel: "",
         topDocumentShare: kept.length === 0 ? 0 : Math.max(...byText.values()) / kept.length,
         offset: query.offset,
@@ -421,8 +439,10 @@ export function plainCore(texts: PlainText[], { stems = {}, annotation, stopword
       rows.sort((one, other) => (query.sortKey === "nearQuery" ? (one.o11 - other.o11) * direction
         : query.sortKey === "corpusFrequency" ? (one.collocateFrequency - other.collocateFrequency) * direction : byScore(one, other, direction))
         || byScore(one, other, -1) || other.o11 - one.o11 || other.collocateFrequency - one.collocateFrequency || compare(one.surface, other.surface));
+      const associated = query.sortKey === "association" ? rows.filter(row => row[query.sortMeasure] !== null && row.o11 * row.o22 > row.o21 * row.o12) : [];
       const { selection: _, language: __, ...asked } = query;
-      return { ...asked, query: query.query.trim(), r1, n, fNode: found.length, totalCandidates: rows.length, rows: rows.slice(0, query.limit) };
+      return { ...asked, query: query.query.trim(), r1, n, fNode: found.length, totalCandidates: rows.length, rows: rows.slice(0, query.limit),
+        associationRows: associated.slice(0, query.limit), associationCandidates: associated.length };
     },
     expand_concordance_context_command({ query }) {
       const { documentIndex, tokenIndex, nodeTokenLength, windowTokens } = query;

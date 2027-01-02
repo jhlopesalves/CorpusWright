@@ -10,7 +10,7 @@ import type { AnalysisDocumentSelection, ConcordanceRow, FrequencyTokenClass, Ke
 import { cancelKeyness, queryKeyness, queryKeynessChance, queryKeynessPreviews, queryKeynessWord, searchConcordance } from "../ipc";
 import { button, html, svg } from "../corpus/markup";
 import { PointExplorer, stepAlong } from "../corpus/points";
-import { whole } from "../corpus/format";
+import { dpPair, whole } from "../corpus/format";
 import { figureFile, saveFigure } from "../corpus/save-figure";
 import { picker, segments, tick } from "../fields";
 import { dotAt, drawDispersion } from "../search/dispersion-figure";
@@ -42,7 +42,6 @@ const OWN = "selected";
 const titleCase=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameIds=(a: readonly number[],b: readonly number[])=>a.length===b.length&&a.every((id,i)=>id===b[i]);
 export const overlap=(a:readonly number[],b:readonly number[]):boolean=>{const ids=new Set(a);return b.some(id=>ids.has(id));};
-const decimal=(value:number|null)=>value===null?"":value.toFixed(2);
 type Sort = "evidence" | "ratio" | "shrunk" | "ca" | "cb" | "ra" | "rb" | "ta" | "tb";
 const PAGE=40;
 // Mirrors the core marking limits solely to choose the initial question.
@@ -298,8 +297,8 @@ export class KeynessPage {
       if(this.#comparisonState==="failed")this.#legend.append(button("key-link","Try again",()=>this.#ask()));
       this.#tools.hidden=true;this.#stage.replaceChildren();this.#caption.textContent="";this.#detail.replaceChildren();this.#detail.hidden=true;return;}
     this.#tools.hidden=false;
-    this.#legend.append(...([r.a,r.b] as const).map((g,i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(g.tokens)} tokens in ${whole(g.texts)} texts`)));
-    if(!r.testAvailable)this.#legend.append(html("p",{},`No marks: the groups have ${whole(r.a.texts)} and ${whole(r.b.texts)} texts. Key words are marked when each group has from 20 to 160 texts and the larger has at most four times as many as the smaller.`));
+    this.#legend.append(...([r.a,r.b] as const).map((g,i)=>html("p",{},html("b",{class:i===0?"a":"b"},this.#labels()[i]),` ${whole(g.tokens)} tokens in ${whole(g.texts)} texts${g.contributingTexts===g.texts?"":` (${whole(g.contributingTexts)} with tokens)`}`)));
+    if(!r.testAvailable)this.#legend.append(html("p",{},`No marks: the groups have ${whole(r.a.contributingTexts)} and ${whole(r.b.contributingTexts)} texts with tokens. Key words are marked when each group has from 20 to 160 texts with tokens and the larger has at most four times as many as the smaller.`));
     if(this.#message)this.#legend.append(html("p",{role:"status"},this.#message));
     const rows=this.#rows();
     if(this.#chosen&&!rows.some(row=>row.word===this.#chosen)){this.#chosen=(rows.find(row=>row.isKey)??rows[0])?.word??null;this.#word=null;this.#lines=[];this.#announce(true);this.#readWord();}
@@ -351,7 +350,7 @@ export class KeynessPage {
       :far?["In ",html("b",{},whole(far)),` of ${shuffles} shuffles the ratio of `,word," is as large as the one observed."]:[`In ${shuffles} shuffles the ratio of `,word," was ",html("b",{},"never")," as large as the one observed."];
     const outside=alone||shuffle.noneInA+shuffle.allInA>0;
     this.#sideHost.append(html("p",{},...says),histogram(shuffle,this.#labels(),chosen,Math.max(280,this.#sideHost.clientWidth||400)),
-      html("p",{class:"key-caption"},`The ${whole(r.a.texts+r.b.texts)} texts are dealt again to two groups of ${whole(r.a.texts)} and ${whole(r.b.texts)}, and the ratio is calculated each time. Grey: ratios for this word in ${shuffles} shuffles. Line: the observed ratio.${outside?` Outside the thin lines: ${this.#name(this.#aId)} has none or all of the occurrences, and there is no ratio.`:""}`));
+      html("p",{class:"key-caption"},`The ${whole(r.a.contributingTexts+r.b.contributingTexts)} texts with tokens are dealt again to two groups of ${whole(r.a.contributingTexts)} and ${whole(r.b.contributingTexts)}, and the ratio is calculated each time. Grey: ratios for this word in ${shuffles} shuffles. Line: the observed ratio.${outside?` Outside the thin lines: ${this.#name(this.#aId)} has none or all of the occurrences, and there is no ratio.`:""}`));
   }
   #sorted(rows:KeynessRow[]):KeynessRow[]{
     const r=this.#result!;
@@ -381,13 +380,13 @@ export class KeynessPage {
     const fixed=(name:string)=>html("th",{rowspan:2},name);
     const withRate=this.#rate!=="none",columnsPerGroup=withRate?4:3;
     const top=html("tr",{},fixed("Word"),fixed("More in"),head("ratio","Ratio",{rowspan:2}),fixed("95% interval"),head("shrunk","Shrunken",{rowspan:2}),head("evidence","Evidence",{rowspan:2}),fixed("Adjusted p-value"),html("th",{colspan:columnsPerGroup,class:"a"},this.#labels()[0]),html("th",{colspan:columnsPerGroup,class:"b"},this.#labels()[1]));
-    const columns=html("tr",{},head("ca","Occurrences"),withRate?head("ra",titleCase(rateLabel(this.#rate))):null,head("ta","Texts"),html("th",{},"DP"),head("cb","Occurrences"),withRate?head("rb",titleCase(rateLabel(this.#rate))):null,head("tb","Texts"),html("th",{},"DP"));
+    const columns=html("tr",{},head("ca","Occurrences"),withRate?head("ra",titleCase(rateLabel(this.#rate))):null,head("ta","Texts"),html("th",{},"DP (random mean)"),head("cb","Occurrences"),withRate?head("rb",titleCase(rateLabel(this.#rate))):null,head("tb","Texts"),html("th",{},"DP (random mean)"));
     const cell=(n:string,cls?:string)=>html("td",{class:cls},n);
     this.#clampPage(rows.length);
     const body=html("tbody",{},...rows.slice(this.#page*PAGE,(this.#page+1)*PAGE).map(row=>html("tr",{"data-key-row":row.word,"aria-selected":String(row.word===this.#chosen)},
       html("td",{},button("key-row-word",row.word,()=>this.#pick(row.word)),row.directionDisagreement?html("small",{},"Directions disagree"):null),cell(side(row)==="neutral"?"":this.#labels()[side(row)==="a"?0:1],side(row)),cell(ratio(row)),cell(interval(row)),cell(row.shrunken===null?"Not available":times(row.shrunken)),cell(whole(row.evidence)),cell(row.adjustedP===null?"Not tested":row.adjustedP.toPrecision(3)),
-      cell(whole(row.a.occurrences)),withRate?cell(rate(proportional(row.a.occurrences,r.a.tokens,Number(this.#rate)))):null,cell(`${whole(row.a.texts)} (${Math.round(100*row.a.texts/r.a.texts)}%)`),cell(decimal(row.a.dp)),
-      cell(whole(row.b.occurrences)),withRate?cell(rate(proportional(row.b.occurrences,r.b.tokens,Number(this.#rate)))):null,cell(`${whole(row.b.texts)} (${Math.round(100*row.b.texts/r.b.texts)}%)`),cell(decimal(row.b.dp)))));
+      cell(whole(row.a.occurrences)),withRate?cell(rate(proportional(row.a.occurrences,r.a.tokens,Number(this.#rate)))):null,cell(`${whole(row.a.texts)} (${Math.round(100*row.a.texts/r.a.texts)}%)`),cell(dpPair(row.a.dp,row.a.randomDp)),
+      cell(whole(row.b.occurrences)),withRate?cell(rate(proportional(row.b.occurrences,r.b.tokens,Number(this.#rate)))):null,cell(`${whole(row.b.texts)} (${Math.round(100*row.b.texts/r.b.texts)}%)`),cell(dpPair(row.b.dp,row.b.randomDp)))));
     const all=tick("Show all words",this.#allWords,value=>{this.#allWords=value;this.#page=0;this.#render();});
     return html("div",{class:"key-table-wrap"},all.element,html("div",{class:"key-table-scroll",tabindex:0,role:"region","aria-label":"Table"},html("table",{class:"words-table key-table","aria-label":"Key words"},html("thead",{},top,columns),body)),
       rows.length?this.#pagination(rows.length):html("p",{},"No word reaches the evidence required."));

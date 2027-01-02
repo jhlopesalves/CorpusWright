@@ -99,7 +99,7 @@ for k, x in [
     )
 # Collocations are from the public command, with its own ordering and defaults.
 v["collocates"] = {
-    m: [[r["surface"], r["o11"]] for r in x["rows"][:6]]
+    m: [[r["surface"], r["o11"]] for r in x["associationRows"][:6]]
     for m, x in d["collocates"].items()
 }
 mi_words = [x[0] for x in v["collocates"]["mi"][:5]]
@@ -931,10 +931,10 @@ for size in ["wide", "small"]:
 # Update the numerical tables from the same current command answers.
 p = site / "pages/methods.html"
 s = p.read_text()
-for w in ["look at", "look after", "look for"]:
+for w, key in [("look at", "fat"), ("look after", "fafter"), ("look for", "ffor")]:
     q = ng[w]
     row = q["pair"]
-    replacement = f"<tr><td><em>{w}</em></td><td>{fmt(q['stats']['count'])}</td><td>{row['expected']:.2f}</td><td>{row['mi']:.2f}</td><td>{row['logDice']:.2f}</td></tr>"
+    replacement = f"<tr><td><em>{w}</em></td><td>{{{{{key}}}}}</td><td>{fmt(q['stats']['count'])}</td><td>{row['expected']:.2f}</td><td>{row['mi']:.2f}</td><td>{row['logDice']:.2f}</td></tr>"
     s, n = re.subn(r"<tr><td><em>" + w + r"</em></td>.*?</tr>", replacement, s)
     assert n == 1
 for name, tag in [("Pronoun", "PRON"), ("Auxiliary", "AUX"), ("Noun", "NOUN")]:

@@ -1,0 +1,50 @@
+{
+  "british-english": {
+    "groups": [
+      "government",
+      "parliament"
+    ],
+    "texts": [
+      217,
+      114
+    ],
+    "words": 2962,
+    "log_likelihood_gain_89_to_90": 0.08431804099700457,
+    "log_likelihood_gain_90_to_2000": 3.573663482486154,
+    "max_log2_ratio_change": 0.41734894165120995,
+    "max_log2_interval_bound_change": 0.6716724606460422,
+    "max_core_reference_difference": 3.552713678800501e-15
+  },
+  "carolina": {
+    "groups": [
+      "news",
+      "encyclopaedia"
+    ],
+    "texts": [
+      390,
+      310
+    ],
+    "words": 3277,
+    "log_likelihood_gain_89_to_90": 0.03022550494006282,
+    "log_likelihood_gain_90_to_2000": 1.7770299334747506,
+    "max_log2_ratio_change": 0.22665509833672903,
+    "max_log2_interval_bound_change": 0.3007585852977268,
+    "max_core_reference_difference": 4.440892098500626e-15
+  },
+  "machado": {
+    "groups": [
+      "stories",
+      "criticism"
+    ],
+    "texts": [
+      137,
+      45
+    ],
+    "words": 3251,
+    "log_likelihood_gain_89_to_90": 0.012975039120647125,
+    "log_likelihood_gain_90_to_2000": 0.4316544804928526,
+    "max_log2_ratio_change": 0.30855774938732683,
+    "max_log2_interval_bound_change": 0.5065787929241381,
+    "max_core_reference_difference": 2.220446049250313e-15
+  }
+}

@@ -18,11 +18,9 @@ export function score(row: ConcordanceCollocateRow, measure: Measure, digits = m
 /** Critical value of the chi-squared distribution with one degree of freedom at p < 0.001. */
 export const CRITICAL_G2 = 10.83;
 
-export const isSignificant = ({ g2 }: ConcordanceCollocateRow): boolean => (g2 ?? 0) >= CRITICAL_G2;
-
-/** Whether a word is more frequent inside the window than outside it. */
-export const isAttracted = ({ o11, o12, o21, o22 }: ConcordanceCollocateRow): boolean =>
-  o11 * (o21 + o22) > o21 * (o11 + o12);
+export const passesPlotReference = ({ g2 }: ConcordanceCollocateRow): boolean => (g2 ?? 0) >= CRITICAL_G2;
 
 export const windowName = ({ span, side }: Pick<CollocateSettings, "span" | "side">): string =>
   `${span === 1 ? "one token" : `${span} tokens`}${side === "both" ? "" : ` on the ${side}`}`;
+
+export const undefinedLogRatioNote = "Words without a defined log ratio are omitted when the association list is ordered by log ratio.";

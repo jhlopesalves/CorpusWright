@@ -238,6 +238,7 @@ pub struct ConcordanceResult {
     #[ts(type = "number")]
     pub selected_tokens_total: u64,
     pub dp: f64,
+    pub random_dp: Option<f64>,
     pub dispersion_label: String,
     pub top_document_share: f64,
     pub offset: usize,
@@ -1519,6 +1520,14 @@ where
             selected_documents_total,
             selected_tokens_total,
             dp,
+            random_dp: if total_hits == 0 {
+                None
+            } else {
+                super::dispersion_reference::RandomDispersion::new(
+                    document_token_counts.values().copied(),
+                )
+                .mean(total_hits as u64)
+            },
             dispersion_label: annotated_dispersion_label(dp).to_string(),
             top_document_share,
             offset,
@@ -1750,6 +1759,14 @@ where
             selected_documents_total: selected_document_ids.len(),
             selected_tokens_total,
             dp,
+            random_dp: if total_hits == 0 {
+                None
+            } else {
+                super::dispersion_reference::RandomDispersion::new(
+                    document_token_counts.values().copied(),
+                )
+                .mean(total_hits as u64)
+            },
             dispersion_label: annotated_dispersion_label(dp).to_string(),
             top_document_share: if total_hits == 0 {
                 0.0
@@ -2300,6 +2317,14 @@ fn search_concordance_documents_scan_with_stats(
             selected_documents_total: selected_document_ids.len(),
             selected_tokens_total,
             dp,
+            random_dp: if total_hits == 0 {
+                None
+            } else {
+                super::dispersion_reference::RandomDispersion::new(
+                    document_token_counts.values().copied(),
+                )
+                .mean(total_hits as u64)
+            },
             dispersion_label: annotated_dispersion_label(dp).to_string(),
             top_document_share,
             offset,

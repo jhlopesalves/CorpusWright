@@ -155,6 +155,41 @@ describe("the Words screen", () => {
   });
 
   for (const fontSize of [12, 16, 20]) {
+    it(`keeps DP and random DP clear of subcorpus bars at a text size of ${fontSize}`, async () => {
+      await openWords(fontSize);
+      await tab("Lemmas").click();
+      await expect(rows()).toBeElementsArrayOfSize({ gte: 3 });
+      const rate=words().$("select:has(option[value='1000000'])");
+      await rate.selectByAttribute("value","1000000");
+      for (const width of [900,960,1024,1920]) {
+        await browser.setViewport({width,height:800});
+        if(width===1920)await expect($$(".words-groups")).toBeElementsArrayOfSize({gte:1});
+        const layout=await browser.execute(async()=>{
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          const checks=[...document.querySelectorAll<HTMLElement>(".words-table tr[data-word]")].flatMap(row=>{
+            const dp=row.querySelector(".words-dispersion"), groups=row.querySelector(".words-groups");
+            if(!dp||!groups||groups.getClientRects().length===0)return [];
+            const last=dp.lastChild!;
+            const range=document.createRange(); range.selectNodeContents(last);
+            return [range.getBoundingClientRect().right<=groups.getBoundingClientRect().left+0.5];
+          });
+          const shortForms=[...document.querySelectorAll<HTMLElement>(".words-table[aria-label='Lemma'] .words-word.is-fold")].flatMap(button=>{
+            const node=button.firstChild;
+            if(!node||node.nodeType!==Node.TEXT_NODE||!node.textContent||node.textContent.length>3)return [];
+            const range=document.createRange();range.selectNodeContents(node);
+            return [range.getClientRects().length<=1];
+          });
+          const pane=document.querySelector("#words-view")!;
+          return {checked:checks.length,overlap:checks.filter(ok=>!ok).length,brokenShortForms:shortForms.filter(ok=>!ok).length,
+            overflow:Math.max(0,pane.scrollWidth-pane.clientWidth)};
+        });
+        if(width===1920)expect(layout.checked).toBeGreaterThan(0);
+        expect(layout.overlap).toBe(0);
+        expect(layout.brokenShortForms).toBe(0);
+        expect(layout.overflow).toBe(0);
+      }
+    });
+
     it(`fits in the window at a text size of ${fontSize}, with each list, an open row, the menu and the dialogue`, async () => {
       await openWords(fontSize);
       await chooseScope("Letters");

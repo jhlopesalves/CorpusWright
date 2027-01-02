@@ -69,7 +69,7 @@ export function keynessExport(q:KeyExportQuestion): ExportSource {
       if(has("evidence"))columns.push("Evidence");
       if(has("p"))columns.push("Adjusted p-value");
       if(has("texts"))columns.push("Texts, "+a,"Texts, "+b);
-      if(has("dp"))columns.push("DP, "+a,"DP, "+b);
+      if(has("dp"))columns.push("DP, "+a,"Random DP, "+a,"DP, "+b,"Random DP, "+b);
       const base=rate==="none"?1000000:Number(rate);
       if(has("rate"))columns.push("Per "+whole(base)+", "+a,"Per "+whole(base)+", "+b);
       const body:Cell[][]=[];
@@ -89,7 +89,7 @@ export function keynessExport(q:KeyExportQuestion): ExportSource {
           cells.push(data||p===null?p:p<0.001?"< 0.001":p.toFixed(3));
         }
         if(has("texts"))cells.push(integer(row.a.texts),integer(row.b.texts));
-        if(has("dp"))cells.push(display(row.a.dp),display(row.b.dp));
+        if(has("dp"))cells.push(display(row.a.dp),display(row.a.randomDp),display(row.b.dp),display(row.b.randomDp));
         if(has("rate")){
           const values=[proportional(row.a.occurrences,result.a.tokens,base),proportional(row.b.occurrences,result.b.tokens,base)];
           cells.push(...values.map(value=>value===null||data?value:documentRate(value)));
@@ -103,6 +103,7 @@ export function keynessExport(q:KeyExportQuestion): ExportSource {
       const record:RecordFields=[
         ["Screen","Keyness, Key words"],
         ["Groups",a+": "+whole(result.a.texts)+" texts, "+whole(result.a.tokens)+" tokens; "+b+": "+whole(result.b.texts)+" texts, "+whole(result.b.tokens)+" tokens"],
+        ["Contributing texts",whole(result.a.contributingTexts)+" / "+whole(result.b.contributingTexts)],
         ...q.settings,
         ["Words compared",String(result.wordsCompared)],
         ["Test","Negative binomial likelihood ratio and comparison of rates between texts; larger p-value, adjusted by Benjamini and Hochberg, limit 0.01."],
@@ -119,7 +120,7 @@ export function keynessExport(q:KeyExportQuestion): ExportSource {
       if(has("evidence"))dataHeaders.push("evidence");
       if(has("p"))dataHeaders.push("p_adjusted");
       if(has("texts"))dataHeaders.push("texts_"+key(a),"texts_"+key(b));
-      if(has("dp"))dataHeaders.push("dp_"+key(a),"dp_"+key(b));
+      if(has("dp"))dataHeaders.push("dp_"+key(a),"random_dp_"+key(a),"dp_"+key(b),"random_dp_"+key(b));
       if(has("rate"))dataHeaders.push("per_"+base+"_"+key(a),"per_"+base+"_"+key(b));
       const settings = new Map(q.settings);
       const order=settings.get("Order")??"Evidence, descending";

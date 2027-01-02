@@ -25,7 +25,7 @@ export function wordsExport(question: ListQuestion, total: number, build: Build,
       const base=rate==="none"?1000000:Number(rate);
       const columns=[head,...(unit==="lemmas"?["Part of speech"]:[]),"Occurrences",
         ...(withRate?[base===1000000?"Per million":"Per "+base.toLocaleString("en-GB")]:[]),
-        ...(withTexts?["Texts"]:[]),...(withDp?["DP"]:[]),...(withGroups?groups.map(g=>"Occurrences, "+g.name):[])];
+        ...(withTexts?["Texts"]:[]),...(withDp?["DP","Random DP"]:[]),...(withGroups?groups.map(g=>"Occurrences, "+g.name):[])];
       const rows: Cell[][]=[];
       signal.throwIfAborted();
       const page=await askList(question,0,build,chosen.count,true);
@@ -39,7 +39,7 @@ export function wordsExport(question: ListQuestion, total: number, build: Build,
         if(withGroups && counts[i]?.length!==groups.length) throw Error("Subcorpus counts are unavailable.");
         const doc=options.kind==="doc";
         rows.push([row.token,...(unit==="lemmas"?[row.upos]:[]),doc?row.frequency.toLocaleString("en-GB"):row.frequency,
-          ...(withRate?[doc?documentRate(row.share*base):row.share*base]:[]),...(withTexts?[doc?row.texts.toLocaleString("en-GB"):row.texts]:[]),...(withDp?[doc?row.dispersion.toFixed(2):row.dispersion]:[]),
+          ...(withRate?[doc?documentRate(row.share*base):row.share*base]:[]),...(withTexts?[doc?row.texts.toLocaleString("en-GB"):row.texts]:[]),...(withDp?[doc?row.dispersion.toFixed(2):row.dispersion,row.randomDp===null?null:doc?row.randomDp.toFixed(2):row.randomDp]:[]),
           ...(withGroups?groups.map((_,j)=>counts[i][j]):[])]);
       }
       const filters = unit === "partsOfSpeech" ? [] : [
@@ -61,7 +61,7 @@ export function wordsExport(question: ListQuestion, total: number, build: Build,
       const name=unit==="types"&&settings.include==="alphabetic"?"alphabetic types":label.toLowerCase();
       const caption="Table 1. "+(order.key==="frequency"&&order.direction==="desc"?"The "+rows.length+" most frequent "+name:"The first "+rows.length+" "+name);
       const dataHeaders=[unit==="partsOfSpeech"?"part_of_speech":head.toLowerCase(),...(unit==="lemmas"?["part_of_speech"]:[]),"occurrences",
-        ...(withRate?[base===1000000?"per_million":"per_"+base]:[]),...(withTexts?["texts"]:[]),...(withDp?["dp"]:[]),
+        ...(withRate?[base===1000000?"per_million":"per_"+base]:[]),...(withTexts?["texts"]:[]),...(withDp?["dp","random_dp"]:[]),
         ...(withGroups?groups.map(g=>"occurrences_"+slug(g.name).replace(/-/g,"_")):[])];
       const noteDetails = ["The first "+count(rows.length)+" of "+count(total)+" "+label.toLowerCase()+", in "+(order.direction==="desc"?"descending":"ascending")+" order of "+({frequency:"occurrences",token:head.toLowerCase(),range:"texts",dispersion:"DP"}[order.key])+".",
         ...filters.filter(f=>f!=="Alphabetic").map(f=>f+"."),

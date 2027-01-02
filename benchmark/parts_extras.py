@@ -15,12 +15,12 @@ from scipy.stats import t
 
 from corpora import texts
 from driver import ROOT, selection
-from material import fetch, sources
+from material import fetch, sources, k9_source, annotation_file
 from reference.inference import bh, wilson, cluster_ratio_interval, paired_bootstrap
 
 
 def matrix(source):
-    item=next(x for x in sources() if x["corpus"]==source["corpus"] and x["kind"]=="annotation")
+    item=k9_source(source["corpus"])
     with gzip.open(fetch(item),"rt",encoding="utf8") as stream:
         docs=json.load(stream)["layer"]["documents"]
     names=sorted({row["upos"].upper() for doc in docs for row in doc["term_counts"]})
@@ -34,7 +34,9 @@ def matrix(source):
     return names,counts,groups,[doc["relative_path"] for doc in ordered]
 
 
-def compare(a,b):
+def estimate(a,b):
+    a=a[a.sum(axis=1)>0]
+    b=b[b.sum(axis=1)>0]
     def side(x):
         total=x.sum(axis=1)
         count=x.sum(axis=0)
@@ -43,8 +45,15 @@ def compare(a,b):
             leave=np.log((count-x)/(exposure-total[:,None]))
             var=np.var(leave,axis=0)*(len(x)-1)
             log=np.log(count/exposure)
+        # The core tests equality before logarithms. A rounded mean of identical
+        # floats can otherwise create a spurious positive deletion variance.
+        for j,k in enumerate(count):
+            if any(int(v)==int(k) or int(n)==int(exposure) for v,n in zip(x[:,j],total)):
+                var[j]=np.nan
+            elif all(int(v)*int(exposure)==int(n)*int(k) for v,n in zip(x[:,j],total)):
+                var[j]=0.
         return log,var
-    if min(len(a),len(b))<2:return np.full(a.shape[1],np.nan),np.full(a.shape[1],np.nan),np.zeros(a.shape[1],dtype=bool)
+    if min(len(a),len(b))<2:return np.full(a.shape[1],np.nan),np.full(a.shape[1],np.nan),np.zeros(a.shape[1],dtype=bool),np.full(a.shape[1],np.nan)
     with np.errstate(divide="ignore",invalid="ignore"):
         ra,va=side(a);rb,vb=side(b);diff=ra-rb
         v=va+vb
@@ -55,8 +64,15 @@ def compare(a,b):
         lo[valid]=np.exp(diff[valid]-reach);hi[valid]=np.exp(diff[valid]+reach)
         p=2*t.sf(abs(diff[valid])/np.sqrt(v[valid]),freedom[valid])
         keys=np.zeros(len(valid),dtype=bool)
-        if p.size:keys[valid]=bh(p)<.01
-    return lo,hi,keys
+        adjusted=np.full(len(valid),np.nan)
+        if p.size:
+            adjusted[valid]=bh(p)
+            keys[valid]=adjusted[valid]<.01
+    return lo,hi,keys,adjusted
+
+
+def compare(a,b):
+    return estimate(a,b)[:3]
 
 
 def score(result,truth):
@@ -82,25 +98,37 @@ def summarise(rows,seed):
 
 def verify_reference(driver,source,names,data,groups):
     driver.load(source,fetch(source))
-    annotation=next(x for x in sources() if x["corpus"]==source["corpus"] and x["kind"]=="annotation")
-    path=fetch(annotation).with_suffix("")
-    if not path.exists():path.write_bytes(gzip.decompress(fetch(annotation).read_bytes()))
+    annotation=k9_source(source["corpus"])
+    path=annotation_file(annotation)
     driver.call("annotation",path=str(path))
-    ids=next(ids for ids in groups.values() if len(ids)>=20)
-    a,b=ids[:10],ids[10:20]
-    low,high,key=compare(data[a],data[b])
-    actual=driver.command("query_keyness_parts_command",query={"a":selection(a),"b":selection(b)})
-    errors=[];largest=0.
-    for row in actual["rows"]:
-        i=names.index(row["upos"].upper())
-        if row["a"]!=data[a,i].sum() or row["b"]!=data[b,i].sum() or row["isKey"]!=key[i]:
-            errors.append(row["upos"])
-        if row["low"] is not None:
-            largest=max(largest,abs(row["low"]-low[i]),abs(row["high"]-high[i]))
-            if not (np.isclose(row["low"],low[i],rtol=1e-9) and np.isclose(row["high"],high[i],rtol=1e-9)):
-                errors.append(row["upos"]+": interval")
-        elif np.isfinite(low[i]):errors.append(row["upos"]+": withholding")
-    return {"rows":len(actual["rows"]),"errors":errors,"max_absolute":largest}
+    errors=[];largest=0.;checked=0;positive=0;negative=0
+    for size_a,size_b in ((10,10),(19,20),(20,19),(20,20),(40,20)):
+        eligible=[ids for ids in groups.values() if len(ids)>=size_a+size_b]
+        if not eligible:continue
+        for ids in eligible:
+            a,b=ids[:size_a],ids[size_a:size_a+size_b]
+            low,high,key,adjusted=estimate(data[a],data[b])
+            actual=driver.command("query_keyness_parts_command",query={"a":selection(a),"b":selection(b)})
+            if actual["testAvailable"]:errors.append("marking unexpectedly available")
+            if actual["a"]["contributingTexts"]!=int((data[a].sum(axis=1)>0).sum()) or actual["b"]["contributingTexts"]!=int((data[b].sum(axis=1)>0).sum()):
+                errors.append("contributing counts")
+            for row in actual["rows"]:
+                checked+=1
+                i=names.index(row["upos"].upper())
+                if row["a"]!=data[a,i].sum() or row["b"]!=data[b,i].sum() or row["isKey"]:
+                    errors.append(row["upos"])
+                if row["low"] is not None:
+                    largest=max(largest,abs(row["low"]-low[i]),abs(row["high"]-high[i]))
+                    if not (np.isclose(row["low"],low[i],rtol=1e-9) and np.isclose(row["high"],high[i],rtol=1e-9)):
+                        errors.append(row["upos"]+": interval")
+                elif np.isfinite(low[i]):errors.append(row["upos"]+": withholding")
+                if np.isfinite(adjusted[i]):
+                    positive+=int(key[i]);negative+=int(not key[i])
+                    if row["adjustedP"] is None or not np.isclose(row["adjustedP"],adjusted[i],rtol=1e-8,atol=1e-12):
+                        errors.append(row["upos"]+": adjusted p")
+                elif row["adjustedP"] is not None:errors.append(row["upos"]+": unavailable p")
+    return {"rows":checked,"errors":errors,"max_absolute":largest,"historical_positive":positive,"historical_negative":negative}
+
 
 
 def plant(data,groups,names,seed,draws):

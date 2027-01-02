@@ -81,7 +81,7 @@ function collocates({ collocates: lists }) {
   }).join("")}</tr>`);
   return '<figure><div class="scroll"><table class="ranking"><thead><tr>'
     + `${names.map((name) => `<th scope="col">${measures[name]}</th>`).join("")}</tr></thead><tbody>\n${rows.join("\n")}\n</tbody></table></div>`
-    + "<figcaption>Collocates of <em>sort of</em> in British English, five tokens on each side, with the number of co-occurrences.</figcaption></figure>";
+    + "<figcaption>Collocates of <em>sort of</em> in British English, five tokens on each side, with the number of co-occurrences. Words less frequent near the query than expected are not listed.</figcaption></figure>";
 }
 
 function figure(name, colour, title, caption) {

@@ -2,6 +2,7 @@
 import type { NgramsPlacesResult } from "../../../generated/NgramsPlacesResult";
 import type { NgramsSummaryResult } from "../../../generated/NgramsSummaryResult";
 import type { NgramsTimeResult } from "../../../generated/NgramsTimeResult";
+import { dpPair } from "../corpus/format";
 import { html, svg } from "../corpus/markup";
 import { rateName, type RateChoice } from "../words/names";
 
@@ -113,7 +114,7 @@ export function dispersion(summary: NgramsSummaryResult, places: NgramsPlacesRes
     }
     marks.push(svg("text", { x: 0, y: y + 18, style: `fill:${colour(i)}`, class: "ngrams-serif" }, q.text),
       svg("text", { x: width, y: y + 18, "text-anchor": "end", class: "ngrams-axis" },
-        `${number(q.stats.count)}${q.stats.dp === null ? "" : `, DP ${q.stats.dp.toFixed(2)}`}`),
+        `${number(q.stats.count)}${q.stats.dp === null ? "" : `, DP ${dpPair(q.stats.dp,q.stats.randomDp)}`}`),
       svg("rect", { x: 0, y: y + 27, width, height: 43, class: "ngrams-wash" }));
     series.forEach((count, bin) => {
       if (count) marks.push(svg("rect", { x: bin * width / places.bins, y: y + 27,

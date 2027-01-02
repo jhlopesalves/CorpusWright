@@ -273,6 +273,9 @@ pub struct ConcordanceCollocationResult {
     pub f_node: u64,
     pub total_candidates: usize,
     pub rows: Vec<ConcordanceCollocateRow>,
+    /// The independently bounded association list; the plot retains all candidates in rows.
+    pub association_rows: Vec<ConcordanceCollocateRow>,
+    pub association_candidates: usize,
 }
 
 /// Aggregation inputs normalised with the same tokenisation as KWIC.
@@ -802,8 +805,17 @@ fn compare_collocation_rows(
             collocation_score_for_measure(left, measure),
             collocation_score_for_measure(right, measure),
         ) {
-            (Some(left), Some(right)) => {
-                let ordering = left.partial_cmp(&right).unwrap_or(Ordering::Equal);
+            (Some(left_score), Some(right_score)) => {
+                let ordering = match measure {
+                    ConcordanceCollocationMeasure::Mi | ConcordanceCollocationMeasure::LogRatio => {
+                        // The common query denominator cancels. Compare shares without rounding.
+                        (u128::from(left.o11) * u128::from(right.collocate_frequency))
+                            .cmp(&(u128::from(right.o11) * u128::from(left.collocate_frequency)))
+                    }
+                    _ => left_score
+                        .partial_cmp(&right_score)
+                        .unwrap_or(Ordering::Equal),
+                };
                 match sort_direction {
                     SortDirection::Asc => ordering,
                     SortDirection::Desc => ordering.reverse(),
@@ -835,6 +847,7 @@ fn compare_collocation_rows(
         .then_with(|| left.surface.cmp(&right.surface))
 }
 
+#[derive(Clone)]
 struct NumericCollocationRow {
     symbol_id: u32,
     row: ConcordanceCollocateRow,
@@ -1684,6 +1697,8 @@ pub fn query_concordance_collocations_from_aggregate(
     let mut retained = Vec::<NumericCollocationRow>::new();
     let _ = retained.try_reserve(limit);
     let mut total_candidates = 0usize;
+    let mut association_candidates = 0usize;
+    let mut associated = Vec::<NumericCollocationRow>::new();
     for (&symbol_id, counts) in &aggregate.candidate_counts {
         let Some(surface) = aggregate.symbols.get(symbol_id as usize) else {
             continue;
@@ -1709,23 +1724,33 @@ pub fn query_concordance_collocations_from_aggregate(
             continue;
         }
         total_candidates += 1;
-        push_bounded_collocation_row(
-            &mut retained,
-            NumericCollocationRow {
-                symbol_id,
-                row: collocation_row(
-                    String::new(),
-                    o11,
-                    collocate_frequency,
-                    r1,
-                    aggregate.n,
-                    counts.first_five(span, direction),
-                ),
-            },
-            limit,
-            query,
-            &aggregate.symbols,
-        );
+        let row = NumericCollocationRow {
+            symbol_id,
+            row: collocation_row(
+                String::new(),
+                o11,
+                collocate_frequency,
+                r1,
+                aggregate.n,
+                counts.first_five(span, direction),
+            ),
+        };
+        if query.sort_key == ConcordanceCollocationSortKey::Association
+            && u128::from(row.row.o11) * u128::from(row.row.o22)
+                > u128::from(row.row.o21) * u128::from(row.row.o12)
+            && collocation_score_for_measure(&row.row, query.sort_measure)
+                .is_some_and(f64::is_finite)
+        {
+            association_candidates += 1;
+            push_bounded_collocation_row(
+                &mut associated,
+                row.clone(),
+                limit,
+                query,
+                &aggregate.symbols,
+            );
+        }
+        push_bounded_collocation_row(&mut retained, row, limit, query, &aggregate.symbols);
     }
     retained.sort_by(|left, right| {
         compare_numeric_collocation_rows(left, right, query, &aggregate.symbols)
@@ -1738,6 +1763,16 @@ pub fn query_concordance_collocations_from_aggregate(
         })
         .collect::<Vec<_>>();
 
+    associated.sort_by(|left, right| {
+        compare_numeric_collocation_rows(left, right, query, &aggregate.symbols)
+    });
+    let association_rows = associated
+        .into_iter()
+        .map(|mut retained| {
+            retained.row.surface = aggregate.symbols[retained.symbol_id as usize].clone();
+            retained.row
+        })
+        .collect();
     ConcordanceCollocationResult {
         query: aggregate.signature.query.clone(),
         case_sensitive: aggregate.signature.case_sensitive,
@@ -1755,6 +1790,8 @@ pub fn query_concordance_collocations_from_aggregate(
         f_node: aggregate.f_node,
         total_candidates,
         rows,
+        association_rows,
+        association_candidates,
     }
 }
 
