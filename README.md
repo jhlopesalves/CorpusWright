@@ -6,15 +6,15 @@
 
 **Open-source software for quantitative corpus linguistics.**
 
-Corpus preparation, concordance, collocation, frequency and dispersion, n-grams and keyness. Phrases and groups of texts are compared with confidence intervals. The measures are defined in [Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html), and their tests are in [Validation](https://jhlopesalves.com/CorpusWright/concepts/validation.html).
+Corpus preparation, concordance, collocation, frequency and dispersion, n-grams and keyness. Phrases and groups of texts are compared with confidence intervals. The measures are defined in [Methods](https://corpuswright.com/concepts/overview.html), and their tests are in [Validation](https://corpuswright.com/concepts/validation.html).
 
 CorpusWright is free, on the desktop and in the browser.
 
-<a href="https://jhlopesalves.com/CorpusWright/playground/"><img src="docs/assets/pictures/open-playground.svg" height="64" alt="Open Playground, in the browser"></a>
+<a href="https://corpuswright.com/playground/"><img src="docs/assets/pictures/open-playground.svg" height="64" alt="Open Playground, in the browser"></a>
 
 [Download](https://github.com/jhlopesalves/CorpusWright/releases) |
-[Guide](https://jhlopesalves.com/CorpusWright/quick-start.html) |
-[Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html) |
+[Guide](https://corpuswright.com/quick-start.html) |
+[Methods](https://corpuswright.com/concepts/overview.html) |
 [Citation](#citation)
 
 <img src="docs/assets/pictures/map.webp" width="100%" alt="The Corpus screen for a corpus of British English. A map places each type by frequency and by DP: the, of and to at the top right, frequent and evenly dispersed; vat and palliative lower down, concentrated in few texts.">
@@ -32,11 +32,11 @@ Cleaning changes the text that is counted. CorpusWright keeps the preparation, t
 
 ## Playground
 
-The [Playground](https://jhlopesalves.com/CorpusWright/playground/) opens built-in corpora in the browser, without an account or an installation. Its page lists them, with the contents, the size, the source, the licence and the citation of each. Some licences exclude commercial use.
+The [Playground](https://corpuswright.com/playground/) opens built-in corpora in the browser, without an account or an installation. Its page lists them, with the contents, the size, the source, the licence and the citation of each. Some licences exclude commercial use.
 
 Corpus, Words, Search, N-grams and Keyness use the desktop application’s analysis core. Each corpus has its map of frequency and dispersion, its frequency list by word, lemma, part of speech or stem, its concordance lines, collocates and recurrent sequences, and the key words and key parts of speech of its subcorpora.
 
-<a href="https://jhlopesalves.com/CorpusWright/playground/#machado/search/olhos/lines"><picture>
+<a href="https://corpuswright.com/playground/#machado/search/olhos/lines"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pictures/playground-dark.webp">
   <img src="docs/assets/pictures/playground-light.webp" width="100%" alt="The Playground with the works of Machado de Assis. Concordance of olhos, sorted by right context: 3,965 occurrences in 210 of 246 texts.">
 </picture></a>
@@ -117,13 +117,13 @@ Results from Corpus, Words, Search, N-grams and Keyness, as a Word document with
 | Dispersion | Unnormalised deviation of proportions | Gries, 2008; Lijffijt & Gries, 2012 |
 | Lexical diversity | Moving-average type-token ratio and measure of textual lexical diversity | Covington & McFall, 2010; McCarthy & Jarvis, 2010 |
 | Collocation | Association within a context window | Evert, 2008; Hardie, 2014 |
-| Key words | Negative binomial likelihood ratio and comparison of rates between texts, adjusted for the number of words compared ([tested limits](https://jhlopesalves.com/CorpusWright/concepts/validation.html#validation-key)); ratio of rates, observed or shrunken | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
+| Key words | Negative binomial likelihood ratio and comparison of rates between texts, adjusted for the number of words compared ([tested limits](https://corpuswright.com/concepts/validation.html#validation-key)); ratio of rates, observed or shrunken | Church & Gale, 1995; Benjamini & Hochberg, 1995; Stephens, 2017 |
 | Key parts of speech | Occurrences above or below those expected, and ratio of rates with a jackknife interval over the texts | Efron & Stein, 1981; Benjamini & Hochberg, 1995 |
 | N-grams | Confidence intervals from the variation between texts, and association between adjacent words | Evert, 2006; Williams, 2000; Rychlý, 2008 |
 | Concentration | Effective document count and entropy-equivalent vocabulary size | Hill, 1973; Shannon, 1948 |
 | Vocabulary | Frequency spectrum, rank and frequency, and vocabulary growth over all orders of the texts | Baayen, 2001; Clauset, Shalizi & Newman, 2009; Colwell, Mao & Chang, 2004 |
 
-[Methods](https://jhlopesalves.com/CorpusWright/concepts/overview.html) gives the calculation of each measure and the limits on its interpretation.
+[Methods](https://corpuswright.com/concepts/overview.html) gives the calculation of each measure and the limits on its interpretation.
 
 ## Installation
 
